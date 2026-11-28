@@ -37,7 +37,13 @@ class PromptStore(context: Context) {
         const val KEY_SYSTEM = "system"
         const val KEY_USER = "user"
         const val KEY_TRANSLATE = "translate"
-        private const val PREFS_NAME = "polished_recognition_prompts"
+
+        /**
+         * #223: the prompt overrides file — public so
+         * `ConfigTransfer` exports and replaces it.
+         */
+        const val PREFS_NAME = "polished_recognition_prompts"
+        private const val DEFAULTS_ASSET = "prompts.json"
     }
 
     private fun loadDefaults(context: Context): Map<String, String> {

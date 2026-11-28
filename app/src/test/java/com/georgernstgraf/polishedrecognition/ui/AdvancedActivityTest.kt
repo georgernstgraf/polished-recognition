@@ -1,10 +1,15 @@
 package com.georgernstgraf.polishedrecognition.ui
 
+import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
 import android.widget.CheckBox
 import android.widget.EditText
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
+import com.georgernstgraf.polishedrecognition.config.ConfigTransfer
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
+import com.georgernstgraf.polishedrecognition.config.SttProviderConfig
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -14,7 +19,12 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import android.os.Looper
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowAlertDialog
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.nio.charset.StandardCharsets
 
 /**
  * #212: the AdvancedActivity tests — the fragment-geometry auto/lock
@@ -32,16 +42,26 @@ class AdvancedActivityTest {
     fun setUp() {
         store = (RuntimeEnvironment.getApplication() as PolishedRecognitionApp).settingsStore
         prefs().edit().clear().commit()
+        secretsPrefs().edit().clear().commit()
+        promptsPrefs().edit().clear().commit()
         SettingsDraft.clear()
     }
 
     @After
     fun tearDown() {
         prefs().edit().clear().commit()
+        secretsPrefs().edit().clear().commit()
+        promptsPrefs().edit().clear().commit()
         SettingsDraft.clear()
         File(RuntimeEnvironment.getApplication().filesDir, DictationStore.DIR_NAME)
             .deleteRecursively()
     }
+
+    private fun secretsPrefs() = RuntimeEnvironment.getApplication()
+        .getSharedPreferences(SettingsStore.SECRETS_PREFS_NAME, 0)
+
+    private fun promptsPrefs() = RuntimeEnvironment.getApplication()
+        .getSharedPreferences("polished_recognition_prompts", 0)
 
     private fun launch(): AdvancedActivity =
         Robolectric.buildActivity(AdvancedActivity::class.java).setup().get()
@@ -135,6 +155,131 @@ class AdvancedActivityTest {
         slider.progress = 4
 
         assertThat(SettingsDraft.evidenceRetentionPosition).isEqualTo(4)
+    }
+
+    // ------------------------------------------------- config transfer (#223)
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    /** Confirms the latest shown dialog (the platform dispatches the button
+     *  click via a Handler — the looper must idle first). */
+    private fun confirmLatestDialog(): Boolean {
+        val dialog = ShadowAlertDialog.getLatestAlertDialog() ?: return false
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+        return true
+    }
+
+    private fun registerStream(uri: Uri, body: String) {
+        shadowOf(RuntimeEnvironment.getApplication().contentResolver).registerInputStream(
+            uri,
+            ByteArrayInputStream(body.toByteArray(StandardCharsets.UTF_8))
+        )
+    }
+
+    /** #223: the export flow warns about the plaintext keys, then opens SAF create. */
+    @Test
+    fun `export confirms the plaintext warning and starts the create-document picker`() {
+        val activity = launch()
+
+        activity.findViewById<android.widget.Button>(R.id.config_export).performClick()
+        idle()
+        assertThat(confirmLatestDialog()).isTrue()
+
+        val started = shadowOf(activity).nextStartedActivity
+        assertThat(started.action).isEqualTo(Intent.ACTION_CREATE_DOCUMENT)
+        assertThat(started.type).isEqualTo(ConfigTransfer.MIME_TYPE)
+        // The suggested file name is the second plaintext warning.
+        assertThat(started.getStringExtra(Intent.EXTRA_TITLE))
+            .isEqualTo(ConfigTransfer.SUGGESTED_FILE_NAME)
+    }
+
+    /** #223: the import flow — SAF open, file validated BEFORE the confirmation,
+     *  then a REPLACE-ALL that discards the pending draft and re-loads the screen. */
+    @Test
+    fun `import replaces the whole config after the confirmation`() {
+        // The exported config, produced by the REAL exporter.
+        store.sttProvider = SttProviderConfig(
+            displayName = "STT",
+            baseUrl = "https://stt.example/v1",
+            apiToken = "imported-secret",
+            model = "whisper-1"
+        )
+        store.compressAudio = true
+        store.workbenchFifoSize = 9
+        val exported = ConfigTransfer.exportJson(RuntimeEnvironment.getApplication()).toString()
+
+        // A different config + a pending draft edit are on the device now.
+        prefs().edit().clear().commit()
+        secretsPrefs().edit().clear().commit()
+        store.sttProvider = SttProviderConfig(
+            displayName = "Old",
+            baseUrl = "https://old.example/v1",
+            apiToken = "old-secret",
+            model = "old"
+        )
+        SettingsDraft.compressAudio = false
+
+        val activity = launch()
+        val uri = Uri.parse("content://config/config.json")
+        registerStream(uri, exported)
+
+        activity.findViewById<android.widget.Button>(R.id.config_import).performClick()
+        idle()
+        val picker = shadowOf(activity).nextStartedActivity
+        assertThat(picker.action).isEqualTo(Intent.ACTION_OPEN_DOCUMENT)
+        shadowOf(activity).receiveResult(
+            picker,
+            android.app.Activity.RESULT_OK,
+            Intent().setData(uri)
+        )
+
+        // The file was validated BEFORE the replace-all warning shows.
+        assertThat(confirmLatestDialog()).isTrue()
+
+        assertThat(store.sttProvider!!.displayName).isEqualTo("STT")
+        assertThat(store.sttProvider!!.apiToken).isEqualTo("imported-secret")
+        assertThat(store.compressAudio).isTrue()
+        assertThat(store.workbenchFifoSize).isEqualTo(9)
+        // The old config is gone (replace-all)...
+        assertThat(store.vaultTokenFor("https://old.example/v1")).isNull()
+        // ...the pending draft was discarded, and the screen re-loaded.
+        assertThat(SettingsDraft.compressAudio).isNull()
+        assertThat(activity.field(R.id.workbench_fifo_size).text.toString()).isEqualTo("9")
+    }
+
+    /** #223: a malformed file fails BEFORE the confirmation — nothing is replaced. */
+    @Test
+    fun `import of a malformed file shows no confirmation and changes nothing`() {
+        val activity = launch()
+        val uri = Uri.parse("content://config/broken.json")
+        registerStream(uri, """{"version":99,"files":{}}""")
+
+        activity.findViewById<android.widget.Button>(R.id.config_import).performClick()
+        idle()
+        val picker = shadowOf(activity).nextStartedActivity
+        shadowOf(activity).receiveResult(
+            picker,
+            android.app.Activity.RESULT_OK,
+            Intent().setData(uri)
+        )
+
+        assertThat(ShadowAlertDialog.getLatestAlertDialog()).isNull()
+        assertThat(store.sttProvider).isNull()
+
+        // And a GARBAGE file (no JSON at all) behaves the same.
+        val garbage = Uri.parse("content://config/garbage.json")
+        registerStream(garbage, "not json at all")
+        activity.findViewById<android.widget.Button>(R.id.config_import).performClick()
+        idle()
+        val garbagePicker = shadowOf(activity).nextStartedActivity
+        shadowOf(activity).receiveResult(
+            garbagePicker,
+            android.app.Activity.RESULT_OK,
+            Intent().setData(garbage)
+        )
+        assertThat(ShadowAlertDialog.getLatestAlertDialog()).isNull()
+        assertThat(store.sttProvider).isNull()
     }
 
     private fun promptStore() = (RuntimeEnvironment.getApplication() as PolishedRecognitionApp).promptStore

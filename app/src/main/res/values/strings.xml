@@ -32,8 +32,7 @@
          not on a field. -->
     <string name="search_percent_auto">Search window: auto</string>    <string name="search_percent" formatted="false">Search window in % of the slice</string>
     <string name="search_percent_hint" formatted="false">The last N % of the slice is the only region where a cut may land — it is where the app looks for a pause. Auto keeps it as small as possible while almost every seam still finds a silence. Manual: 10–60 %.</string>
-    <string name="audio_evidence">Keep session audio for diagnostics</string>
-    <string name="audio_evidence_hint">Dictated audio is retained locally for diagnostics: the actually-uploaded fragments plus a session.json manifest (timestamps, statistics, transcripts, delivery) under files/audio, adb-readable. The slider sets how long — from no retention (nothing is written) up to 50 years. Storage pressure evicts the oldest sessions invisibly.</string>
+    <string name="audio_evidence">Keep session audio for diagnostics</string>    <string name="audio_evidence_hint">Dictated audio is retained locally for diagnostics: the actually-uploaded fragments plus a session.json manifest (timestamps, statistics, transcripts, delivery) under files/audio, adb-readable. The slider sets how long — from no retention (nothing is written) up to 50 years. Storage pressure evicts the oldest sessions invisibly.</string>
     <string name="target_language">Target language</string>
     <string name="target_language_hint">Enter language names in English (e.g. "German" not "Deutsch", "Italian" not "Italiano"). "LLM, keep language" polishes without translating. Tap to pick, long-press to edit or add.</string>
     <string name="delete_language">Delete this language</string>
@@ -263,4 +262,27 @@
     <string name="recovery_store_failed">Could not store the transcript</string>
     <string name="recovery_share_empty">No audio left to share</string>
     <string name="recovery_chooser">Share audio</string>
+    <!-- #223: the plaintext config export/import (Settings → Advanced). The
+         file carries the API keys IN PLAINTEXT — the export dialog and the
+         section hint both warn, and the suggested file name is the second
+         warning. -->
+    <string name="config_section">Config backup / migration</string>
+    <string name="config_export">Export config…</string>
+    <string name="config_import">Import config…</string>
+    <string name="config_hint">Export writes the complete configuration to ONE JSON file — including your API keys in plaintext. Import replaces the ENTIRE configuration with the file\'s contents.</string>
+    <string name="config_export_title">Export config</string>
+    <string name="config_export_warning">The file will contain your API keys in PLAINTEXT. Keep it safe and delete it after use — the suggested file name warns you of it.</string>
+    <string name="config_import_title">Import config</string>
+    <string name="config_import_warning">This REPLACES the ENTIRE current configuration with the file\'s contents — providers (incl. API keys), prompts, languages and all behavior settings. Anything not in the file is lost; unsaved edits on the Settings screens are discarded.</string>
+    <!-- The counts are plurals: config_exported_settings / config_imported_settings. -->
+    <plurals name="config_exported_settings">
+        <item quantity="one">Config exported — %1$d setting</item>
+        <item quantity="other">Config exported — %1$d settings</item>
+    </plurals>
+    <plurals name="config_imported_settings">
+        <item quantity="one">Config imported — %1$d setting</item>
+        <item quantity="other">Config imported — %1$d settings</item>
+    </plurals>
+    <string name="config_export_failed">Export failed: %1$s</string>
+    <string name="config_import_failed">Import failed: %1$s</string>
 </resources>

@@ -1,25 +1,33 @@
 package com.georgernstgraf.polishedrecognition.ui
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.util.Log
+import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.SeekBar
 import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
+import com.georgernstgraf.polishedrecognition.config.ConfigTransfer
 import com.georgernstgraf.polishedrecognition.config.EvidenceRetention
 import com.georgernstgraf.polishedrecognition.config.SttFragmentSizer
 import com.georgernstgraf.polishedrecognition.config.SttLatencyProfile
+import com.google.gson.JsonObject
 
 /**
  * #212: the Advanced / Debugging sub-screen — fragment geometry (#124), the
  * Workbench FIFO depth (#172), compression, the live-preview kill switch
  * (#205), the audio-evidence retention slider (#142) and the cross-app keep
- * checkbox (#219), moved verbatim from
- * the old single-screen SettingsActivity. Edits land in [SettingsDraft].
+ * checkbox (#219) and the plaintext config export/import (#223), moved
+ * verbatim from the old single-screen SettingsActivity (the transfer is
+ * new). Edits land in [SettingsDraft].
  */
 class AdvancedActivity : Activity() {
 
@@ -39,6 +47,9 @@ class AdvancedActivity : Activity() {
     private val searchPercentField: EditText by lazy { findViewById(R.id.search_percent) }
     /** #172: Workbench FIFO depth (epic #166 D2). */
     private val workbenchFifoSizeField: EditText by lazy { findViewById(R.id.workbench_fifo_size) }
+    /** #223: the plaintext config transfer buttons. */
+    private val configExportButton: Button by lazy { findViewById(R.id.config_export) }
+    private val configImportButton: Button by lazy { findViewById(R.id.config_import) }
 
     /** Guards the programmatic loads: only USER edits write the draft. */
     private var silenceDraftWatchers = false
@@ -50,6 +61,11 @@ class AdvancedActivity : Activity() {
         settings = (application as PolishedRecognitionApp).settingsStore
 
         setupListeners()
+        reloadFromStore()
+    }
+
+    /** Re-loads every control from the persisted config (create + after an import, #223). */
+    private fun reloadFromStore() {
         silenceDraftWatchers = true
         loadToggles()
         loadRetentionSlider()
@@ -109,6 +125,10 @@ class AdvancedActivity : Activity() {
         searchPercentField.addTextChangedListener(clearErrorWatcher { draft.searchPercent = it })
         // #172: clear the red error as soon as the user corrects the value.
         workbenchFifoSizeField.addTextChangedListener(clearErrorWatcher { draft.workbenchFifoSize = it })
+
+        // #223: the plaintext config transfer.
+        configExportButton.setOnClickListener { showExportWarning() }
+        configImportButton.setOnClickListener { startImportPicker() }
     }
 
     /** TextWatcher that writes the raw text into the draft. */
@@ -183,5 +203,136 @@ class AdvancedActivity : Activity() {
         // Take the enabled variant so the greyed value stays readable.
         val state = if (locked) intArrayOf(android.R.attr.state_enabled) else field.drawableState
         field.setTextColor(colors.getColorForState(state, colors.defaultColor))
+    }
+
+    // ------------------------------------------------------------- config transfer (#223)
+
+    /**
+     * The export warning BEFORE the SAF dialog: the file will contain the API
+     * keys in plaintext (the suggested file name carries the second warning).
+     * Nothing is written until the user confirms here AND picks a target.
+     */
+    private fun showExportWarning() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.config_export_title)
+            .setMessage(R.string.config_export_warning)
+            .setPositiveButton(android.R.string.ok) { _, _ -> startExportPicker() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun startExportPicker() {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = ConfigTransfer.MIME_TYPE
+            putExtra(Intent.EXTRA_TITLE, ConfigTransfer.SUGGESTED_FILE_NAME)
+        }
+        runCatching { startActivityForResult(intent, REQUEST_EXPORT) }
+            .onFailure { reportExportFailure(it) }
+    }
+
+    private fun exportTo(uri: Uri?) {
+        if (uri == null) return
+        runCatching {
+            val json = ConfigTransfer.exportJson(this)
+            val count = ConfigTransfer.settingsCount(json)
+            contentResolver.openOutputStream(uri)?.use { stream ->
+                stream.write(ConfigTransfer.pretty(json).toByteArray(Charsets.UTF_8))
+            } ?: throw ConfigTransfer.TransferException("cannot open the target file")
+            Toasts.show(
+                this,
+                resources.getQuantityString(
+                    R.plurals.config_exported_settings,
+                    count,
+                    count
+                )
+            )
+        }.onFailure { reportExportFailure(it) }
+    }
+
+    private fun reportExportFailure(cause: Throwable) {
+        Log.w(TAG, "config export failed", cause)
+        Toasts.show(this, getString(R.string.config_export_failed, cause.message ?: "unknown error"))
+    }
+
+    /**
+     * The SAF open-document picker — the filters are deliberately loose (an
+     * all-files picker; the file is validated by CONTENT after the pick,
+     * before the replace-all confirmation shows).
+     */
+    private fun startImportPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        runCatching { startActivityForResult(intent, REQUEST_IMPORT) }
+            .onFailure { reportImportFailure(it) }
+    }
+
+    /**
+     * Reads and validates the picked file FIRST (a malformed file fails with
+     * a toast, before any "everything is replaced" warning), then asks for
+     * the explicit replace-all confirmation.
+     */
+    private fun readImport(uri: Uri?) {
+        if (uri == null) return
+        val json = runCatching { readImportDocument(uri) }
+            .getOrElse { reportImportFailure(it); return }
+        runCatching { ConfigTransfer.validate(json) }
+            .getOrElse { reportImportFailure(it); return }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.config_import_title)
+            .setMessage(R.string.config_import_warning)
+            .setPositiveButton(android.R.string.ok) { _, _ -> applyImport(json) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun applyImport(json: JsonObject) {
+        runCatching {
+            val count = ConfigTransfer.importJson(this, json)
+            // The imported config must not be overwritten by the pending
+            // edits of this Settings visit — replace-all discards them, and
+            // the screen re-loads from the persisted values.
+            SettingsDraft.clear()
+            reloadFromStore()
+            Toasts.show(
+                this,
+                resources.getQuantityString(
+                    R.plurals.config_imported_settings,
+                    count,
+                    count
+                )
+            )
+        }.onFailure { reportImportFailure(it) }
+    }
+
+    private fun readImportDocument(uri: Uri): JsonObject {
+        val text = contentResolver.openInputStream(uri)?.use { stream ->
+            stream.bufferedReader().readText()
+        } ?: throw ConfigTransfer.TransferException("cannot open the selected file")
+        return com.google.gson.JsonParser().parse(text).asJsonObject
+    }
+
+    private fun reportImportFailure(cause: Throwable) {
+        Log.w(TAG, "config import failed", cause)
+        Toasts.show(this, getString(R.string.config_import_failed, cause.message ?: "unknown error"))
+    }
+
+    // The classic Activity result route — no androidx ActivityResult API
+    // exists in this Material-free app (plain Activity, #61).
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        when (requestCode) {
+            REQUEST_EXPORT -> if (resultCode == RESULT_OK) exportTo(data?.data)
+            REQUEST_IMPORT -> if (resultCode == RESULT_OK) readImport(data?.data)
+        }
+    }
+
+    companion object {
+        private const val TAG = "AdvancedActivity"
+        private const val REQUEST_EXPORT = 2231
+        private const val REQUEST_IMPORT = 2232
     }
 }

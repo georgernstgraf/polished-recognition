@@ -74,7 +74,8 @@ class SettingsStore(
 ) {
 
     private val appContext = context.applicationContext
-    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val prefs =
+        context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
 
     /**
      * #101: API tokens — EXCLUDED from OS backup both ways (see
@@ -791,7 +792,12 @@ class SettingsStore(
 
     companion object {
         private const val TAG = "SettingsStore"
-        private const val PREFS_NAME = "polished_recognition_settings"
+        /**
+         * #223: the main config file — public so [ConfigTransfer] exports
+         * and replaces it (it must always be the same name [SECRETS_PREFS_NAME]
+         * is tested against in `BackupRulesTest`).
+         */
+        const val SETTINGS_PREFS_NAME = "polished_recognition_settings"
 
         /**
          * #214: the canonical vault key for a provider URL — trimmed, scheme +

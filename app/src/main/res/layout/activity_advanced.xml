@@ -181,5 +181,44 @@
             android:layout_marginStart="4dp"
             android:layout_marginBottom="16dp" />
 
+        <View style="@style/SettingsDivider" />
+
+        <!-- #223: plaintext config export/import — export writes the
+             complete config to ONE JSON file (SAF create-document), import
+             replaces the ENTIRE config with the file's contents after an
+             explicit confirmation. Both buttons warn about the plaintext
+             API keys; the suggested file name carries the second warning. -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/config_section"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="?android:attr/textColorPrimary"
+            android:layout_marginBottom="8dp" />
+
+        <Button
+            android:id="@+id/config_export"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/config_export"
+            style="@style/AppButton" />
+
+        <Button
+            android:id="@+id/config_import"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/config_import"
+            style="@style/AppButton" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/config_hint"
+            android:textSize="12sp"
+            android:textColor="?android:attr/textColorTertiary"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="16dp" />
+
     </LinearLayout>
 </ScrollView>
