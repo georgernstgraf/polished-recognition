@@ -3,13 +3,16 @@ type: Pitfalls
 title: Pitfalls — Devices and the Lab
 description: Oplus/OnePlus and Samsung behaviour, adb and shell tricks, emulators and the on-device capture pipeline.
 tags: [knowledge, pitfalls, device-lab]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-25T19:55:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-28T21:55:00Z }
 status: stable
 ---
 
 # Pitfalls — Devices and the Lab
 
 Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this area are appended here.
+
+- **GrapheneOS blocks USB data while the screen is locked — adb "disappears" after every reboot (2026-11-28).** The Pixel 10a (`68251JEA307489`) runs GrapheneOS with its default USB-C-port policy „Charging-only when locked": after a reboot adb cannot connect until the owner unlocks the screen once (`lsusb` shows no Google device at all). Unlock once, adb returns. Dev-friendly exception: Settings → Security → Exploit protection → USB-C port.
+- **GrapheneOS app-level DNS dies behind the OpenVPN split tunnel with no pushed DNS (2026-11-28, UNRESOLVED diagnosis).** The phone's VPN profile (`pixel10a-inline`, fleet-only `10.8.0.0/24`, the server pushes NO DNS) resolves fine from the adb shell but apps failed with `UnknownHostException: No address associated with hostname` (GrapheneOS App Store, Termux apt). Working hypotheses (not yet proven): OpenVPN-for-Android's **„Block connections without VPN"** makes the DNS-less VPN network the only one apps may use, or the empty DNS list of the VPN network starves app-level resolution while the shell bypasses it. Owner's stance: trust the DHCP/WiFi resolver — murl-side unbound-on-10.8.0.1 was tried and REVERTED the same evening (server stays DNS-free). Do not re-add `dhcp-option DNS` to murl's `openvpn.conf` without an explicit owner decision.
 
 - **Rotating log-ring files are NOT the current session's call list (2026-11-25, #207).** The `/sdcard/.../logs` streams (`stt-upload_*`, `llm-response_*`, `insertion_*`, …) each keep their own rotation depth (6–100 slots), which spans DAYS — the file count of a stream says nothing about how many calls one session made. Evidence: 33 `llm-response` files existed, but take `20261125-1911-7299db48` made exactly ONE LLM call (`created: 1795630605` = 19:16:45, whole transcript in the prompt); the other 32 reached back over previous days — the initial reading "polish runs per fragment" was wrong (the polish IS one session-level full-context pass, per the owner decision in decisions/audio-pipeline.md). Rule: count a session's calls from the records' `created`/`ts` fields (or correlate with `ime-lifecycle.log` epochs), never from the ring's file count. Second trap in the same run: `adb pull` does NOT preserve device mtimes — local file times are the PULL time; read the device-side `ls -lt` (or `shell date`) BEFORE pulling to anchor the chronology.
 

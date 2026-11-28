@@ -3,13 +3,13 @@ type: State
 title: Project State
 description: Current project status and pointers to the open threads.
 tags: [knowledge, state]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-28T10:15:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-28T21:55:00Z }
 status: stable
 ---
 
 # Project State
 
-Current status as of 2026-11-28: **#219 is IMPLEMENTED (five commits `40ddfdc`/`5c766a4`/`7bcbcca`/`a4d4890`/`9bb3cb9`) and stays OPEN (`owner-verdict`, auto-closes after 30 days of silence)** — cross-app leftovers become Workbench dictations automatically: the Advanced checkbox `cross_app_keep` (default ON) decides whether a foreign-app leftover is saved at all; ON confirms with ONE toast naming the app (`SettingsStore.appDisplayName`), OFF discards pre-#217-style and says so (quoting the real checkbox name) on every fresh dictation; a COMPLETED journal session without stored text is DELETED (zombie pruning, `prune: zombie session …`), the leftover hint is reason-aware, and all recovery toasts render in the owned toast strip at ~60 % screen height (IME dock + Workbench overlay, #222). Two-axis code review (Standards + Spec): no hard violations. 876 `:app` tests, lint 0, release on BOTH devices (2026-11-28). Before that: **#218 is IMPLEMENTED (`a23f9d4`, `owner-verdict`)** — a paused take shows „Paused…" with the pause icon instead of „Listening…" + mic; the FGS stays up (#83 untouched). And **#217 is IMPLEMENTED (`1edb349`, `owner-verdict`)** — the cross-app entry releases an uncommitted take to the Workbench instead of stalling the auto-start; the switch button carries the keyboard icon again. Still open, all `owner-verdict`: #222 (the toast strip), #214 (token vault), #153 (reasoning efforts), #207/#210/#205 (owner device matrices), plus #156 (screenshots) — see [HANDOFF.md](HANDOFF.md).
+Current status as of 2026-11-28: **#223 is IMPLEMENTED (`b6f5872`) and stays OPEN (`owner-verdict`)** — import/export plaintext config in Settings → Advanced: export writes the three config prefs files as one versioned JSON (`PLAINTEXT-KEYS-DELETE-AFTER-USE-polished-config.json`, plaintext API keys, warning dialog), import validates atomically and replaces everything after explicit confirmation; tests 1245 → 1255 forced, lint 0, release on BOTH devices (Pixel 10a + A03). Before that: **#219 is IMPLEMENTED (five commits `40ddfdc`/`5c766a4`/`7bcbcca`/`a4d4890`/`9bb3cb9`) and stays OPEN (`owner-verdict`, auto-closes after 30 days of silence)** — cross-app leftovers become Workbench dictations automatically: the Advanced checkbox `cross_app_keep` (default ON) decides whether a foreign-app leftover is saved at all; ON confirms with ONE toast naming the app (`SettingsStore.appDisplayName`), OFF discards pre-#217-style and says so (quoting the real checkbox name) on every fresh dictation; a COMPLETED journal session without stored text is DELETED (zombie pruning, `prune: zombie session …`), the leftover hint is reason-aware, and all recovery toasts render in the owned toast strip at ~60 % screen height (IME dock + Workbench overlay, #222). Two-axis code review (Standards + Spec): no hard violations. 876 `:app` tests, lint 0, release on BOTH devices (2026-11-28). Before that: **#218 is IMPLEMENTED (`a23f9d4`, `owner-verdict`)** — a paused take shows „Paused…" with the pause icon instead of „Listening…" + mic; the FGS stays up (#83 untouched). And **#217 is IMPLEMENTED (`1edb349`, `owner-verdict`)** — the cross-app entry releases an uncommitted take to the Workbench instead of stalling the auto-start; the switch button carries the keyboard icon again. Still open, all `owner-verdict`: #223 (config import/export), #222 (the toast strip), #214 (token vault), #153 (reasoning efforts), #207/#210/#205 (owner device matrices), plus #156 (screenshots) — see [HANDOFF.md](HANDOFF.md).
 
 ## Shipped work by area
 
@@ -20,7 +20,7 @@ Current status as of 2026-11-28: **#219 is IMPLEMENTED (five commits `40ddfdc`/`
 * [Audio Pipeline](state/audio-pipeline.md) — 14 sections
 * [STT, LLM and Providers](state/stt-providers.md) — 4 sections
 * [Workbench](state/workbench.md) — 11 sections
-* [Settings](state/settings.md) — 5 sections
+* [Settings](state/settings.md) — 6 sections
 
 Per-issue detail lives in those files; only the status line, the focus, the pending
 list and the device notes stay here. A "see the section below" points into the area
@@ -28,7 +28,7 @@ file listed above.
 
 ## Current Focus
 
-No epic is active. The open surface is the owner-verdict queue: #219, #222, #218, #217, #214, #153, #207, #210 and #205 wait for device checks — the weekly `issue-janitor` automation auto-closes them after 30 days of silence once its retarget lands (see HANDOFF.md). Owner-gated research: #129 (seam-parameter proposal) has no deadline; #156 (screenshot refresh) is unblocked.
+No epic is active. The open surface is the owner-verdict queue: #223, #219, #222, #218, #217, #214, #153, #207, #210 and #205 wait for device checks — the weekly `issue-janitor` automation auto-closes them after 30 days of silence once its retarget lands (see HANDOFF.md). Owner-gated research: #129 (seam-parameter proposal) has no deadline; #156 (screenshot refresh) is unblocked.
 
 ## Pending
 
@@ -39,8 +39,9 @@ No epic is active. The open surface is the owner-verdict queue: #219, #222, #218
 - [ ] **Automation retarget (agent)** — retarget the weekly automation to the `issue-janitor` agent; see HANDOFF.md.
 
 ## Device Notes
+- `68251JEA307489` = **Pixel 10a — new lab member 2026-11-28**: GrapheneOS 2026111801, bootloader RE-LOCKED (verified boot active), VPN fleet member `pixel10a` @ 10.8.0.6. The release build with `b6f5872` (#223) installed via `installRelease`. Open question: app-level DNS behind the OpenVPN split tunnel (see `pitfalls/device-lab.md`); Play/BAWAG test pending.
 - `f6de166c` = OnePlus 7T — the owner's DAILY DRIVER. **The release build with `9bb3cb9` installed IN PLACE 2026-11-28** (`installRelease`, "Installed on 1 device."; config, permissions and `firstInstallTime` preserved) — carries #219 (all four waves + review fix), #222, #218, #217, #214, #153, #213.
-- `R7SRB06XF5K` = SM-A032F — **the same `9bb3cb9` release installed IN PLACE 2026-11-28** ("Installed on 1 device."). The full study corpus (38 WAVs) stays at `files/samples/`.
+- `R7SRB06XF5K` = SM-A032F — **the same `9bb3cb9` release installed IN PLACE 2026-11-28** ("Installed on 1 device."); now also carries #223 (`b6f5872`, installed with the Pixel 2026-11-28). The full study corpus (38 WAVs) stays at `files/samples/`.
 - gregor up (2026-10-12): reachable via `htl.graf.priv.at` (nginx 80→443, OpenAI-compatible `/v1/`); the #129 research arms measured ~16–20 s per arm (probe 16 s end-to-end incl. join + shadow reference).
 - Research results LIVE IN THE REPO (git-ignored, /tmp is unreliable): `samples/results/` (per-arm dirs + `winners.txt`), corpus `samples/corpus/` (38 WAVs, sha256-verified), retained pulls `samples/retained/` (3 research-run sessions, md5-verified). Derived CSV: `tools/seam-study/quality_results.csv` (git-ignored, regenerated per arm).
 - F-Droid: the app is LIVE on f-droid.org — v1.5.1 (10501, suggested, added 2026-10-25) and v1.5.0 (added 2026-10-16); the 1.5.0 pickup watch is resolved (verified 2026-11-28).

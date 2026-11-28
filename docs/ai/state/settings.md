@@ -3,9 +3,9 @@ type: State
 title: Project State — Settings
 description: The settings overview, its four category screens and the draft/apply save model.
 tags: [knowledge, state, settings]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-28T10:15:00Z }
-sources: ["#219", "#212", "#153", "#214"]
-verified: { by: opencode/knowledge-persistence, at: 2026-11-28T10:15:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-28T21:55:00Z }
+sources: ["#223", "#219", "#212", "#153", "#214"]
+verified: { by: opencode/knowledge-persistence, at: 2026-11-28T21:55:00Z }
 status: stable
 ---
 
@@ -13,6 +13,32 @@ status: stable
 
 The settings surface as its own theme since #212 (the overview + the four category
 screens). Sections are verbatim, newest first.
+
+## #223 — import/export plaintext config (2026-11-28, implemented — OPEN until the owner's smoke test)
+
+- **Commit `b6f5872`:** Settings → Advanced gains a „Config backup / migration" section
+  with two actions. **Export:** warning dialog (API keys in plaintext) → SAF
+  `ACTION_CREATE_DOCUMENT`, suggested name `PLAINTEXT-KEYS-DELETE-AFTER-USE-polished-config.json`.
+  **Import:** SAF `ACTION_OPEN_DOCUMENT` → validate → explicit replace-all confirmation
+  → apply → `SettingsDraft.clear()` + screen reload.
+- **`config/ConfigTransfer.kt` (new):** versioned (v1) JSON, type-tagged dump of the
+  three config prefs files (`polished_recognition_settings`, `_secrets`, `_prompts`),
+  plaintext tokens included; import validates + decodes EVERYTHING before touching a
+  file (atomic on malformed input) and uses `commit()` (not `apply()`) for crash safety.
+- **Excluded as device-learned data** (documented in code): `known_apps`,
+  `opencode_session_id`, `stt_profiles`/`stt_profiles_version`. Model-list caches ARE
+  included (imported provider validation works immediately). The `stt_profiles`
+  learned-measurement keys are still wiped by a replace-all import (they re-learn).
+- **Supporting changes:** `SettingsStore.SETTINGS_PREFS_NAME` and `PromptStore.PREFS_NAME`
+  made public (needed by ConfigTransfer); strings + two count plurals
+  (`config_exported_settings`/`config_imported_settings`); classic
+  `startActivityForResult` (no androidx in this app); `reloadFromStore()` extracted
+  from `AdvancedActivity.onCreate`.
+- **Verification:** tests 1245 → 1255 forced full-suite (`ConfigTransferTest` 7 new,
+  `AdvancedActivityTest` +3), `:app:lintRelease` pass (warningsAsErrors),
+  `installRelease` on BOTH devices 2026-11-28 (Pixel 10a `68251JEA307489`, A03 `R7SRB06XF5K`).
+- **Owner check:** export on the Pixel → the JSON contains keys in plaintext; import it
+  back after a config change → replace-all + count toast, screen reloaded.
 
 ## #219 — `cross_app_keep` (2026-11-28, implemented)
 

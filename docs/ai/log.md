@@ -1,5 +1,14 @@
 # Persistence Log
 
+## 2026-11-28 (#223 — Import/Export Plaintext Config, b6f5872)
+
+* **Update**: [state/settings.md](state/settings.md) — neuer #223-Abschnitt (ConfigTransfer v1 JSON, drei Prefs-Dateien, replace-all atomar, excluded device-learned data, beide SAF-Flows mit Warn-Dialogen, Verifikationsstand, Owner-Check); `sources` um #223 ergänzt.
+* **Update**: [pitfalls/foundations.md](pitfalls/foundations.md) — neuer Bullet: literales `*/*` in einem KDoc-Blockkommentar terminiert den Kommentar auch in Backticks (zwei Compile-Zyklen in #223).
+* **Update**: [pitfalls/device-lab.md](pitfalls/device-lab.md) — zwei neue Bullets: Pixel 10a/GrapheneOS blockiert USB-Daten bei gesperrtem Bildschirm (adb verschwindet nach Reboot), und die offene App-DNS-Diagnose hinter dem OpenVPN-Split-Tunnel (Shell löst auf, Apps nicht; „Block connections without VPN" als Hauptverdächtiger; murl-unbound-Experiment reverted).
+* **Update**: [HANDOFF.md](HANDOFF.md) — #223 als neuer Top-Eintrag mit Owner-Check; Rest unverändert.
+* **Update**: [STATE.md](STATE.md) — Statuszeile führt #223, Settings-Count 5 → 6, Device Notes um den Pixel 10a ergänzt, A03-Zeile aktualisiert.
+* **Update**: [index.md](index.md), [state/index.md](state/index.md), [pitfalls/index.md](pitfalls/index.md) — Counts neu gezählt.
+
 ## 2026-11-28 (#219 — Cross-App-Leftovers automatisch: Keep-Checkbox, Zombie-Pruning, owned Toast-Strip)
 
 * **Update**: [decisions/session-lifecycle.md](decisions/session-lifecycle.md) — Entscheidung 2026-11-28: die `cross_app_keep`-Checkbox entscheidet über die Sicherung fremd-app-Leftovers (EIN Toast mit App-Namen vs. pre-#217-Discard mit Benennungs-Toast), Zombie-Löschung Owner-gesegnet, Hint bleibt zweiwegig, Toast-Dauer 5,5 s bleibt; Preparer-Idle-Poll dokumentiert, nicht gefixt.
