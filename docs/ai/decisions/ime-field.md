@@ -3,13 +3,23 @@ type: Decisions
 title: Decisions — IME and the Target Field
 description: The keyboard surface: its bar, icons and pulse, keyboard switching, the composing region, insertion, spacing and line wrap.
 tags: [knowledge, decisions, ime-field]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-25T12:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
+sources: ["#230", "#229", "#205"]
 status: stable
 ---
 
 # Decisions — IME and the Target Field
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-11-29: #230 — Vertrag C, Welle 2: Send ist der einzige Commit (`ime_live_preview` Default OFF), die Mitschrift kriegt ein eigenes Gate
+
+- **Choice**: (a) `SettingsStore.imeLivePreview` fällt auf **Default OFF** — eine frische Installation schreibt NIE in die Composing-Region; der Terminal-Pfad ist byte-identisch zur Welt vor #205 (`before == null` → Fallback → `commitWithSpacing` → `InsertionSpacingPolicy` → `commitText`). Der Advanced-Checkbox-Eintrag für die Feld-Vorschau ist GELÖSCHT (ersetzt durch den Mitschrift-Schalter `ime_transcript` aus #229); der Pref-Key `ime_live_preview` bleibt inert bestehen (#175-Präzedenz, keine Migration) — nur ein Alt-Install mit stale Pref kann die Vorschau noch einschalten. Die Clear-/Reconcile-Maschinerie (#205: `abandonLivePreview`, `reconcileLivePreviewAtBind`, `attemptRecomposeAtBind`) bleibt im Code, läuft mit OFF aber nie — das Löschen ist Welle 3. (b) **Die Mitschrift wird entkoppelt**: der Controller hält das neue Feld `transcriptEnabled` (`!shared && settings.imeTranscript`, am selben Sessionstart-Seam gelesen wie `livePreview.begin(...)`), und beide Transkript-Gates im IME (`updateTranscript`, `applyUiState`-Sichtbarkeit) hängen daran statt an `livePreview.enabled`. Damit überlebt die Mitschrift (Default `ime_transcript` = AN) den Default-Wechsel der Vorschau; der Kill-Switch wird wie #205 D1 einmal pro Session gelesen (nicht mehr pro Tick).
+- **Reason**: Der Owner-Beschluss zum Epic #227: die Composing-Region ist **wortskaliert** (Sekunden-Lebensdauer), unser #205-Fenster hielt sie über Minuten offen — 3–4 Größenordnungen jenseits des Designpunkts. Welle 2 schaltet sie still, Welle 3 entfernt sie. Der AOSP-Vertrag bleibt die Begründung: Composing ist für das aktuell formulierte Wort, nicht für ein wachsendes Diktat; die #229-Mitschrift in der Leiste ist die display-only-Ersatzfläche, die Send-commit-Fluss (#207 held delivery) bleibt unverändert.
+- **Tradeoff**: Der Transkript-Kill-Switch greift erst mit der NÄCHSTEN Session (Read-once- statt Read-per-Tick-Semantik) — bewusst, spiegelt das #205-D1-Muster. Eine restored Take zeigt weiterhin keine Mitschrift (#229-Kopplung, Welle 3 entscheidet das Endverhalten). Die ⌫-Kollision verschwindet automatisch (deleteSurroundingText trifft nur echten Text).
+- **Verification**: Suite forced grün (`:app:test :core:test --rerun-tasks`, 903 `:app`-Tests), `lintDebug` grün, Release auf dem Pixel 10a (`68251JEA307489`); OnePlus + A03 nicht angeschlossen — Reinstall-Pending. Pins: `imeLivePreview defaults to off - Send is the only commit`, `the transcript survives the live-preview default off` (Mitschrift wächst, `composingWrites == 0`), `the IME's own session opens the transcript gate with the preview off` (Controller-Ebene).
+- **Owner-Check (offen)**: Diktat in Markor → Feld bleibt leer → Send → GENAU der polierte Text liegt einmalig im Feld.
 
 ## 2026-11-25: #205 — die Live-Vorschau ist implementiert (eine Abweichung von der Entscheidungstabelle)
 

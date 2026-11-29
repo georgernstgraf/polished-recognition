@@ -3,7 +3,7 @@ type: Decisions
 title: Decisions
 description: Index of the architectural and technical decisions still in force, grouped into theme concepts.
 tags: [knowledge, decisions]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
 status: stable
 ---
 
@@ -34,15 +34,15 @@ body.
 
 ## Newest decisions
 
+* 2026-11-29: #230 — Vertrag C Welle 2a: `ime_live_preview` Default OFF — Send ist der einzige Commit; die Mitschrift hängt am eigenen `transcriptEnabled`-Gate → [ime-field](decisions/ime-field.md)
+* 2026-11-29: #230 — Vertrag C Welle 2b: der stille Park — PAUSED hält KEIN FGS mehr (bewusste #83-Abweichung; Snapshot + Journal + `restore()` sind der Vertrag) → [session-lifecycle](decisions/session-lifecycle.md)
 * 2026-11-29: #226 — Leftovers never announce themselves: der Banner stirbt, Recovery läuft lautlos ab Prozessstart → [session-lifecycle](decisions/session-lifecycle.md)
 * 2026-11-29: #225 — A fixed cause heals its own residue: Auto-Retry als Ausschlussliste (AUTH/BUDGET draußen), einmal pro Prozess → [session-lifecycle](decisions/session-lifecycle.md)
 * 2026-11-28: #219 — Cross-App-Leftovers werden automatisch zu Workbench-Diktaten (Keep-Checkbox) → [session-lifecycle](decisions/session-lifecycle.md)
-* 2026-11-28: #218 — Pause korrigiert nur die Notification, nie das FGS → [session-lifecycle](decisions/session-lifecycle.md)
 * 2026-11-27: #217 — der Cross-App-Einstieg sichert den Take, statt zu stallen (Release statt Kept) → [session-lifecycle](decisions/session-lifecycle.md)
 * 2026-11-26: #214 — Tokens gehören zur URL: geteilter Tresor, aktiv schlägt Tresor, Unvalidiertes ist wertlos → [stt-providers](decisions/stt-providers.md)
 * 2026-11-25: #208 — Promote ist ein Zug, kein Kopieren; der MRU-Ring bleibt; nur ＋ erzeugt ein Diktat → [workbench](decisions/workbench.md)
 * 2026-11-25: #205 — die Live-Vorschau ist implementiert (eine Abweichung von der Entscheidungstabelle) → [ime-field](decisions/ime-field.md)
 * 2026-11-25: #205 — die Live-Vorschau ist entschieden (ersetzt #190) → [ime-field](decisions/ime-field.md)
-* 2026-11-25: #205 — GIT_HASH/VERSION_DISPLAY statisch, CI übergibt die echten Werte → [build-release](decisions/build-release.md)
 * 2026-11-24: #189 — Sektionen klappen wieder zu, Promote zeigt nach oben, die Zonen B und C sind identisch → [workbench](decisions/workbench.md)
 * 2026-11-24: #202/#203 — ein RAW-Edit wird beim Tippen gespeichert, und Polish committet zuerst → [workbench](decisions/workbench.md)

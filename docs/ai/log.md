@@ -1,5 +1,15 @@
 # Persistence Log
 
+## 2026-11-29 (#230 — Welle 2 des Epics #227: Vertrag C Default OFF + stiller Park, `ca635d9`)
+
+* **Update**: [decisions/ime-field.md](decisions/ime-field.md) — neue Entscheidung 2026-11-29 (#230, Welle 2a): `ime_live_preview` Default OFF (Send ist der einzige Commit), Checkbox-Eintrag gelöscht (Pref-Key inert, #175), Mitschrift am eigenen `transcriptEnabled`-Gate (Read-once pro Session, entkoppelt von `livePreview.enabled`); AOSP-Wortskalierung als Begründung.
+* **Update**: [decisions/session-lifecycle.md](decisions/session-lifecycle.md) — neue Entscheidung 2026-11-29 (#230, Welle 2b): der stille Park — PAUSED hält kein FGS mehr (beide Handler + `onDestroy`), #218-Notification gelöscht, bewusste #83-Abweichung (Snapshot + Journal + `restore()` sind der Vertrag).
+* **Deprecation**: der #218-Entry („Pause korrigiert nur die Notification, nie das FGS", 2026-11-28) ist supersedet und nach [HISTORY.md](HISTORY.md) verlagert; ein Einzeiler-Pointer bleibt in `decisions/session-lifecycle.md`, der Router `DECISIONS.md` verlor die #218-Zeile.
+* **Update**: [pitfalls/ime-field.md](pitfalls/ime-field.md) — neuer Pitfall: „Composing ist wortskaliert — die Dehnung erzeugte die ganze Reconcile-Maschinerie."
+* **Update**: [state/ime-field.md](state/ime-field.md), [state/session-lifecycle.md](state/session-lifecycle.md) — je ein #230-Abschnitt (2a bzw. 2b) mit Tests, Geräte-Install und Owner-Checks; `sources` um #230 ergänzt (#218 aus session-lifecycle-`sources` entfernt).
+* **Update**: [HANDOFF.md](HANDOFF.md), [STATE.md](STATE.md) — #230 als neuer Top-Eintrag (Owner-Check a/b/c, Geräte-Install: Pixel 10a installiert, OnePlus + A03 nicht angeschlossen); Current Focus: Welle 2 implementiert; der gelöste Follow-up-Kandidat (`else -> Unit`) ist aus HANDOFF raus; die #218-Owner-Checks sind im HANDOFF-Entry als supersedet vermerkt; der erledigte Automation-Retarget-Punkt ist aus STATE-Pending raus.
+* **Update (not knowledge)**: `docs/FEATURES.md` — zwei Nutzersätze (2a: Send committet, das Feld bleibt bis dahin leer; 2b: Pause lässt die Statusleiste schweigen) und der überholte #218-Satz (Pausen-Icon in der Statusleiste) entfernt.
+
 ## 2026-11-29 (#229 — Welle 1 des Epics #227: die Mitschrift in der Tastaturleiste, 57a8484)
 
 * **Update**: [state/ime-field.md](state/ime-field.md) — neuer #229-Abschnitt (Layout `dictation_transcript` zwischen den Reihen, Datenquelle `Event.DisplayChanged` vor den Stream-Guards, Content an der #118-Drossel vorbei, Sichtbarkeitsmatrix, Gate am `livePreview.begin(!shared && …)`-Seam mit den dokumentierten Welle-1-Kopplungen, Kill-Switch `ime_transcript`, Tests, Geräte-Install); `sources` um #229 ergänzt.

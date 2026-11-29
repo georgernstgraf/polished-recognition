@@ -3,9 +3,9 @@ type: Decisions
 title: Decisions — Session Lifecycle
 description: Recording state: pause, resume, cancel, auto-start, rotation, the post-send park, the journal and the recovery path.
 tags: [knowledge, decisions, session-lifecycle]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-28T10:15:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-28T10:15:00Z }
-sources: ["#219", "#218", "#217"]
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
+sources: ["#230", "#226", "#225", "#219"]
 status: stable
 ---
 
@@ -46,19 +46,16 @@ ob ein fremd-app-Leftover überhaupt gesichert wird.
   `9bb3cb9` (review-fix). Tests: `ImeLeftoverPolicyTest` +1 Matrixfall, `ImePauseEntryTest`
   +2; 876 `:app` grün, lint 0, Release auf BEIDEN Geräten (2026-11-28).
 
-## 2026-11-28: #218 — Pause korrigiert nur die Notification, nie das FGS
+- (2026-11-28: „#218 — Pause korrigiert nur die Notification, nie das FGS" — **SUPERSEDED 2026-11-29 by #230**: der geparkte Take hält kein FGS mehr; der Entry lebt in HISTORY.md, die Nachfolge-Entscheidung steht unten.)
 
-Owner-Screenshot-Befund: pausierter Take (0:05), aber „Listening… · 2m"
-und das Mikro-Icon in der Statusleiste. Die Ursache war ein reines
-Anzeige-Loch (PAUSED fiel in beiden `StateChanged`-Handlern in
-`else -> Unit`), die Verlockung „Notification weg in der Pause" wäre
-falsch: **der #83-Pitfall bleibt die harte Randbedingung — das Mic-FGS
-wird nur bei IDLE released**, weil Oplus den Prozess ohne es reaped, während
-die pausierte Session nur im RAM lebt. Die Entscheidung: die Anzeige wird
-umgeschaltet (Text `paused_notification` + `ic_notification_pause`), das
-FGS bleibt. Nebeneffekt, der den Fix trägt: Pause/Resume ist jetzt ein
-echter Textwechsel, also ein ehrlicher #118-Churn-Zeitstempel — der
-„2m"-Quirk im Pausefall ist mitgelöst.
+## 2026-11-29: #230 — Vertrag C, Welle 2b: der stille Park — PAUSED hält KEIN FGS mehr (die bewusste #83-Abweichung)
+
+- **Choice**: Die FGS-Ziel-Landkarte (Owner-Beschluss): RECORDING → mic FGS „Listening…" BLEIBT; PROCESSING → FGS bleibt (Upload in flight); **PAUSED → FGS AUS, Statusleiste schweigt, immer** (auch bei sichtbarer Tastatur); IDLE → aus. Beide `StateChanged`-Handler (IME + gebundener `PolishedRecognitionService`) mappen PAUSED jetzt auf `stopMicForeground()`/`stopServiceForeground()` statt auf die #218-Pausen-Notification; der PAUSED-Zweig des IME-`onDestroy`-Teardowns ruft `stopMicForeground()` neben `snapshot()` + `detach()`. Die #218-Darstellung (`paused_notification`, `ic_notification_pause`) ist unerreichbar und gelöscht (Strings, Icon, Test-Pins); die Notification-Politik behält „Listening…" (RECORDING) und die PROCESSING-Zeile. Churn: Rebind in RECORDING re-assertet weiterhin nicht (FREEZE-Zweig, `foregroundAssertions`-Zähler unverändert korrekt); Rebind in PAUSED mit gleichem Ziel startet RESUME → RECORDING → FGS wieder an. NAV-Close parkt über `onKeyboardDismissed()` und ist damit automatisch unsichtbar; `AutoStartPolicy`/`ImeStartDecision` (#192) sind UNVERÄNDERT.
+- **Reason**: Owner-Beschluss zum stillen Park: eine pausierte Tastatur soll in der Statusleiste NICHTS behaupten — kein Mikro, kein Pausezeichen, auch nicht bei sichtbarer Leiste. Das kauft bewusst die #83-Abweichung: **ohne FGS kann der Prozess mid-pause gereapt werden** — der Snapshot (`pause()` schreibt synchron auf Platte), das Fragment-Journal und `restore()` sind jetzt der ganze Vertrag; die pausierte Session ist nicht mehr auf das FGS als Reaping-Schutz angewiesen.
+- **Tradeoff**: Das Oplus-Reaping-Fenster mid-pause ist offen (dokumentiert im Handler-Kommentar); ein Reap kostet die RAM-Session, nicht die Daten — Snapshot + Journal decken den Restore. Die #118-„Paused…"-Zeile in der Leiste bleibt (RecTimeFormatter), nur die Statusleiste schweigt.
+- **Verification**: Pins umgebaut/neu in `ImeRebindChurnTest`: `a parked take drops the foreground service - the status bar goes silent` (RECORDING → FGS an, PAUSED → FGS weg + Notification gecancelt, Repeat-PAUSED no-op, Resume re-assertet frisch), `a rebind storm while recording keeps the foreground service up` (Rotation mid-RECORDING, churn `fgs:0`-Linie, FGS bleibt). Suite forced grün, `lintDebug` grün, Release auf dem Pixel 10a; OnePlus + A03 nicht angeschlossen — Reinstall-Pending.
+- **Owner-Check (offen)**: Pause → Statusleiste leer, Leiste zeigt „Paused…"; NAV-Close mid-take → nirgends ein Pausezeichen; gleiche App → Resume aus dem Buffer; andere App → Leftover-Pfad wie heute (#219).
+- **Supersedes**: die #218-Entscheidung „Pause korrigiert nur die Notification, nie das FGS" (2026-11-28 — nach HISTORY.md verlagert); die #83-FGS-Retention gilt nur noch für RECORDING/PROCESSING.
 
 ## 2026-11-27: #217 — der Cross-App-Einstieg sichert den Take, statt zu stallen (Release statt Kept)
 

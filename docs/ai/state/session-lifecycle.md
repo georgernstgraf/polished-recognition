@@ -3,13 +3,20 @@ type: State
 title: Project State — Session Lifecycle
 description: Pause/resume/cancel, auto-start, rotation resilience, the journal and recovery.
 tags: [knowledge, state, session-lifecycle]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
-sources: ["#226", "#225", "#219", "#218", "#217"]
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
+sources: ["#230", "#226", "#225", "#219", "#217"]
 status: stable
 ---
 
 # Project State — Session Lifecycle
+
+## #230 (Welle 2b) — der stille Park: PAUSED hält kein FGS mehr (2026-11-29, `ca635d9` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
+
+- **Verhalten:** FGS-Landkarte (Owner-Beschluss): RECORDING → mic FGS „Listening…" bleibt; PROCESSING → FGS bleibt (Upload in flight); **PAUSED → FGS AUS, Statusleiste schweigt, immer** (auch bei sichtbarer Tastatur); IDLE → aus. Beide `StateChanged`-Handler (IME + `PolishedRecognitionService`) mappen PAUSED auf `stopMicForeground()`/`stopServiceForeground()`; der IME-`onDestroy`-PAUSED-Zweig ruft `stopMicForeground()` neben `snapshot()` + `detach()`. Die #218-Pausen-Notification (`paused_notification`, `ic_notification_pause`) ist gelöscht; Rebind in PAUSED mit gleichem Ziel startet RESUME → RECORDING → FGS wieder an; `AutoStartPolicy`/`ImeStartDecision` (#192) unverändert.
+- **Der eingekaufte Vertrag (im Handler-Kommentar dokumentiert):** ohne FGS kann der Prozess mid-pause gereapt werden — der Snapshot (`pause()` schreibt synchron auf Platte), das Fragment-Journal und `restore()` sind der ganze Vertrag. Die #83-FGS-Retention gilt nur noch für RECORDING/PROCESSING.
+- **Tests:** `ImeRebindChurnTest` — `a parked take drops the foreground service - the status bar goes silent` (PAUSED → FGS weg + Notification gecancelt, genau-idempotent, Resume re-assertet) + `a rebind storm while recording keeps the foreground service up` (Rotation mid-RECORDING, churn `fgs:0`, FGS bleibt). Suite forced grün, `lintDebug` 0.
+- **Owner-Check (offen):** Pause → Statusleiste leer, Leiste zeigt „Paused…"; NAV-Close mid-take → nirgends ein Pausezeichen; gleiche App → Resume aus dem Buffer; andere App → Leftover-Pfad wie heute (#219).
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 

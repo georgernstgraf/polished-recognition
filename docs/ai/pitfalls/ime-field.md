@@ -3,7 +3,8 @@ type: Pitfalls
 title: Pitfalls — IME and the Target Field
 description: The keyboard surface: its bar, icons, pulse, theme colours, dropdowns, the composing region, insertion, spacing and keyboard switching.
 tags: [knowledge, pitfalls, ime-field]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-25T23:55:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
 status: stable
 ---
 
@@ -93,3 +94,4 @@ Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this a
 - **`applyUiState()` re-enables every quick setting — a per-target disable must live INSIDE `setQuickSettingsEnabled` (2026-11-19, #168).** `PolishedVoiceInputIME.refreshQuickSettings()` disables the LLM toggle for our own app, but `onStartInputView` calls `applyUiState()` right after, whose IDLE/RECORDING branches call `setQuickSettingsEnabled(true)` — the toggle came back enabled and the UI test caught it while the unit test on the policy passed. Any state that must survive a session-state change belongs in `setQuickSettingsEnabled`, not only in the refresh path.
 
 - **`AutoCompleteTextView` is NOT an `AdapterView` (2026-11-19, #171).** It delegates `setOnItemClickListener` to an internal popup, so a test cannot drive an item click through the listener (`ClassCastException: AutoCompleteTextView cannot be cast to AdapterView`). Expose the selection handler as an `internal fun onLanguageSelected(index)` and call that from both the listener and the test.
+- **Composing ist wortskaliert — die Dehnung erzeugte die ganze Reconcile-Maschinerie (2026-11-29, #230).** Die Composing-Region (`setComposingText`) ist für die Lebensdauer des aktuell formulierten WORTS entworfen (Sekunden); das #205-Fenster hielt sie über MINUTEN offen — 3–4 Größenordnungen jenseits des Designpunkts. Aus dieser Dehnung entstand fast alles, was heute `LivePreviewReconcile`/`LivePreviewTerminal`/`abandonLivePreview`/Bind-Recompose heißt (Bind-Commit der Plattform, Unterstrich, ⌫-Kollision, Fenster-Probes). Seit #230 Welle 2 ist der Default OFF (Send ist der einzige Commit) und die Maschinerie läuft nicht mehr; sie wird in Welle 3 gelöscht. Regel: den Composing-Kanal nie wieder für dauerhafte Anzeigen benutzen — die display-only-Fläche ist die #229-Mitschrift in der Leiste.

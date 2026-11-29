@@ -303,3 +303,19 @@ Origin file: docs/ai/PITFALLS.md. Reason superseded: debug-keystore era long ove
   - [x] #202/#203 edit-survives-polish check — closed 2026-11-24.
   - [x] #189 summary-row device check — closed 2026-11-26.
 - STATE.md pending items pruned the same way: the #142 on-device spot check (issue closed 2026-11-14), the #138 send-check (closed), the #120 re-check (closed on code evidence), the #123 loop guard (closed), the residue line for #112/#113/#116/#110/#101/#99/#74/#109 (all closed), and the F-Droid 1.5.0 pickup watch (f-droid.org lists v1.5.0 added 2026-10-16 and v1.5.1 added 2026-10-25 — verified 2026-11-28). The stale "Current Focus" block about epic #141/#142/#144 (already self-marked history on 2026-11-14) left STATE.md with its replacement.
+
+## 2026-11-29 (SUPERSEDED 2026-11-29, origin: docs/ai/decisions/session-lifecycle.md, reason: #230 Welle 2b — der geparkte Take hält kein FGS mehr, die bewusste #83-Abweichung): #218 — Pause korrigiert nur die Notification, nie das FGS
+
+Owner-Screenshot-Befund: pausierter Take (0:05), aber „Listening… · 2m"
+und das Mikro-Icon in der Statusleiste. Die Ursache war ein reines
+Anzeige-Loch (PAUSED fiel in beiden `StateChanged`-Handlern in
+`else -> Unit`), die Verlockung „Notification weg in der Pause" wäre
+falsch: **der #83-Pitfall bleibt die harte Randbedingung — das Mic-FGS
+wird nur bei IDLE released**, weil Oplus den Prozess ohne es reaped, während
+die pausierte Session nur im RAM lebt. Die Entscheidung: die Anzeige wird
+umgeschaltet (Text `paused_notification` + `ic_notification_pause`), das
+FGS bleibt. Nebeneffekt, der den Fix trägt: Pause/Resume ist jetzt ein
+echter Textwechsel, also ein ehrlicher #118-Churn-Zeitstempel — der
+„2m"-Quirk im Pausefall ist mitgelöst.
+
+(Superseding entry: `docs/ai/decisions/session-lifecycle.md` — „2026-11-29: #230 — Vertrag C, Welle 2b: der stille Park".)

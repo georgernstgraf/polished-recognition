@@ -5,6 +5,10 @@ ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
 - While you dictate, the transcript grows in the keyboard bar itself — the text
   field stays untouched until you press Send. (2026-11-29, #229)
+- A fresh install never types into your text field while you dictate — only Send
+  commits, and exactly the polished text once. (2026-11-29, #230)
+- Pausing a take silences the status bar completely — no microphone or pause symbol,
+  even while the keyboard is visible. (2026-11-29, #230)
 - The trash (Mistkübel) shows 0:00 immediately after the press — even for a paused
   take, whose timer used to freeze on the discarded duration. (2026-11-29, #228)
 - A dictation that failed because of a fixed problem heals itself silently in the
@@ -15,7 +19,5 @@ ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
   instead). (2026-11-28, #219)
 - Toasts appear above the lower third of the screen — over the keyboard and in the
   Workbench — instead of hugging the bottom edge. (2026-11-28, #219)
-- A paused take now shows ‚Paused…' with a pause icon instead of ‚Listening…' and the
-  mic symbol. (2026-11-28, #218)
 - Entering another app while a take is paused no longer stalls the keyboard — the take
   is secured in the Workbench and a fresh recording starts immediately. (2026-11-27, #217)

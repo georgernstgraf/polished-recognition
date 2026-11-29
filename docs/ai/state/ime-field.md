@@ -3,13 +3,20 @@ type: State
 title: Project State — IME and the Target Field
 description: The keyboard surface, its output control, the palette and the live preview.
 tags: [knowledge, state, ime-field]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
-sources: ["#219", "#222", "#228", "#229"]
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
+sources: ["#229", "#219", "#222", "#228"]
 status: stable
 ---
 
 # Project State — IME and the Target Field
+
+## #230 (Welle 2a) — Send ist der einzige Commit: `ime_live_preview` Default OFF, Mitschrift am eigenen Gate (2026-11-29, `ca635d9` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
+
+- **Verhalten:** eine frische Installation schreibt NIE in das Zielfeld — die Composing-Region (#205) bleibt zu, Send commitet GENAU den polierten Text einmalig über den heutigen Fallback-Pfad (`before == null` → `commitWithSpacing` → `InsertionSpacingPolicy` → `commitText`). Die #229-Mitschrift wächst unverändert in der Leiste: der neue Controller-Flag `transcriptEnabled` (`!shared && imeTranscript`, einmal pro Session am `beginRecording`-Seam) trägt ihr Gate, entkoppelt von `livePreview.enabled`. Der Advanced-Checkbox-Eintrag für die Feld-Vorschau ist GELÖSCHT; der Pref-Key `ime_live_preview` bleibt inert (#175). Die #205-Clear-/Reconcile-Maschinerie bleibt im Code (inaktiv, Welle 3 löscht).
+- **Tests:** `SettingsStoreTest` (Default-OFF-Pin), `ImeTranscriptTest` +`the transcript survives the live-preview default off` (`composingWrites == 0`, Mitschrift sichtbar), `VoiceSessionControllerSecondaryTest` +`the IME's own session opens the transcript gate with the preview off`; die #205-Kill-Switch-Suite bleibt unverändert grün. Suite forced grün, `lintDebug` 0.
+- **Owner-Check (offen):** Diktat in Markor → Feld bleibt leer → Send → GENAU der polierte Text liegt einmalig im Feld.
+- **Follow-up:** der Transkript-Kill-Switch greift erst zur nächsten Session (Read-once); restored Takes zeigen keine Mitschrift (#229-Kopplung) — beides Welle-3-Themen.
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
