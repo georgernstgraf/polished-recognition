@@ -77,10 +77,6 @@ object WorkbenchPages {
         return pages
     }
 
-    /** The last leftover — the page the banner jumps to. `null` at zero. */
-    fun newestLeftoverIndex(pages: List<WorkbenchPage>): Int? =
-        pages.indexOfLast { it is WorkbenchPage.Leftover }.takeIf { it >= 0 }
-
     /** How many pages are real dictations (the ones a FIFO cap applies to). */
     fun storedCount(pages: List<WorkbenchPage>): Int =
         pages.count { it is WorkbenchPage.Stored }

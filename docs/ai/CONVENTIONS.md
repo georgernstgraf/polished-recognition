@@ -3,8 +3,8 @@ type: Conventions
 title: Conventions
 description: Coding patterns, naming rules, and file-layout rules for this project.
 tags: [knowledge, conventions]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-28T10:15:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-26T16:10:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
 status: stable
 ---
 
@@ -110,7 +110,7 @@ Follow these without question. Do not deviate unless explicitly told.
 - **Auto-retry what may heal (exclusion list, #225)**: every failure class is auto-attempted ONCE per process — including `PROTOCOL` and `TERMINAL`, because a failure shaped by our own shipped code (the #224 Groq 400s) is obsolete after the fix, and a fixed cause must heal its own residue instead of leaving a standing banner. Only `AUTH` (a dead token) and `BUDGET` (an empty balance, #75) stay for the manual Retry STT — asking again cannot clear either. The bound is `RecoveryCoordinator.autoAttempted` (one attempt per process); the rule is `RecoveryReason.autoRetryable`, not a condition in an Activity.
 - **The text is stored before the journal is deleted** (append to `DictationStore`, verify, then `markCompleted` + `deleteSession`). A failed polish falls back to the RAW transcript; a failed store keeps the journal. Deleting the audio first would be the one unrecoverable mistake.
 - **Enablement comes from `ui/RecoveryActions.enabled(...)`** (house pattern) — the page and the layout carry no rule of their own. Since #188 the actions live on the leftover page in the Workbench (`workbench_retry_stt` / `_restore_text` / `_share_audio` / `_dismiss_leftover`); there is no recovery screen any more, so the leftovers are part of `ContrastMatrix` through the Workbench.
-- **The Workbench banner is the only entry point** and is `GONE` at zero pending (no dead UI). The feedback Toast goes out BEFORE the first request.
+- **Leftovers never announce themselves (#226)**: there is NO banner — the #191 accent bar is deleted; a leftover is a silent ring page (reachable by paging) with the four actions. The automatic recovery path is fully silent (no pre-request toast, no outcome toast — the only visible effect of healing is the page disappearing); only a MANUAL Retry STT gives feedback (`Outcome.manual`). Triggers: process start (`PolishedRecognitionApp.startBackgroundRecovery`, once per process) + Workbench entry + a validated reconnect edge — all sharing `autoAttempted`. A replay failure that never reached the network (`JournalReplay.ReplayBlocked`) is recorded ON the session (`markReplayFailure` → `lastReplayFailure` in `session.json`); the when-line prefers it over the class reason, because it is the fresher fact.
 
 ## The merged ring (#188)
 

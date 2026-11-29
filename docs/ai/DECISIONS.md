@@ -3,7 +3,7 @@ type: Decisions
 title: Decisions
 description: Index of the architectural and technical decisions still in force, grouped into theme concepts.
 tags: [knowledge, decisions]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T11:20:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
 status: stable
 ---
 
@@ -34,6 +34,7 @@ body.
 
 ## Newest decisions
 
+* 2026-11-29: #226 — Leftovers never announce themselves: der Banner stirbt, Recovery läuft lautlos ab Prozessstart → [session-lifecycle](decisions/session-lifecycle.md)
 * 2026-11-29: #225 — A fixed cause heals its own residue: Auto-Retry als Ausschlussliste (AUTH/BUDGET draußen), einmal pro Prozess → [session-lifecycle](decisions/session-lifecycle.md)
 * 2026-11-28: #219 — Cross-App-Leftovers werden automatisch zu Workbench-Diktaten (Keep-Checkbox) → [session-lifecycle](decisions/session-lifecycle.md)
 * 2026-11-28: #218 — Pause korrigiert nur die Notification, nie das FGS → [session-lifecycle](decisions/session-lifecycle.md)

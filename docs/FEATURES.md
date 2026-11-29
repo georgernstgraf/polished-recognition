@@ -3,9 +3,9 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
-- A dictation that failed because of a fixed problem heals itself the next time
-  the Workbench is opened — the text arrives without a manual Retry STT.
-  (2026-11-29, #225)
+- A dictation that failed because of a fixed problem heals itself silently in the
+  background — there is no banner and no toast; an unhealable one is a quiet page you
+  can page to, whose reason names the real failure. (2026-11-29, #226)
 - Discarded cross-app dictations land in the Workbench automatically — one toast
   confirms it; an Advanced checkbox turns the feature off (then every discard says so
   instead). (2026-11-28, #219)

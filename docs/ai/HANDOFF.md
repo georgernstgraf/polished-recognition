@@ -3,11 +3,14 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T11:20:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
 status: stable
 ---
 
 # Hand Off
+
+**#226 (2026-11-29, IMPLEMENTED — OPEN, `owner-verdict`): leftovers never announce themselves — the banner is DELETED, recovery runs silent at process start.**
+`bd63136`: the #191 banner (view, bind, tap, strings, drawable, test, `newestLeftoverIndex`) is gone — a leftover is ONLY a silent ring page, reachable by paging; the AUTO recovery path is fully silent (`Outcome.manual`: only manual Retry STT toasts, an auto outcome quietly rescans); **process start is the first recovery trigger** (`PolishedRecognitionApp.startBackgroundRecovery`, once per process, same `autoAttempted` set as the Workbench path); a BLOCKED replay failure (no provider config / missing journal audio — never reached a fragment record) is recorded on the session (`FragmentJournal.markReplayFailure` → `lastReplayFailure`) and the when-line prefers it — no more lying "interrupted". Diagnosis byproduct: the Pixel's three leftovers from 00:33 are INTERRUPTED sessions whose #225 auto-run failed on a blocked path — their when-lines now name the real reason. Tests forced green (`:core` + `:app`), lint 0, release `bd63136` on OnePlus + Pixel; **the A03 (`R7SRB06XF5K`) dropped off USB mid-run — reinstall when it's back**. **Owner check:** (a) no banner anywhere, ever; (b) the Pixel's three leftover pages name their real failure reason; (c) a healable leftover disappears silently after a process restart. See `decisions/session-lifecycle.md` + `state/session-lifecycle.md` + `state/workbench.md`.
 
 **#225 (2026-11-29, IMPLEMENTED — OPEN, `owner-verdict`): a fixed cause heals its own residue — auto-retry PROTOCOL/TERMINAL once per process.**
 `525779c`: `RecoveryReason.autoRetryable` is now an exclusion list — only `AUTH` (dead token), `BUDGET` (spend wall, #75) and `COMPLETED` stay manual; `PROTOCOL`/`TERMINAL` sessions get ONE auto-replay per process on Workbench entry (bound by the untouched `autoAttempted`). The one-to-one rule is untouched and explicit: HTTP 4xx is never retried 1:1 (`attemptsFor` byte-identical; a session-level replay through the CURRENT code is a new request shape, not a repeat). Motivating counterexample: the two Groq-400 dictations of 09:25 still bannered the Workbench at 09:53 — after the #224 fix was installed — because `TERMINAL` never self-healed. Tests forced green (`:core` + `:app`), lint 0, release installed on ALL THREE devices 2026-11-29 (OnePlus `f6de166c`, A03 `R7SRB06XF5K`, Pixel `68251JEA307489`). **Owner check:** open the Workbench ONCE on the OnePlus — the two 09:25 dictations self-heal through Groq (one „Recovering 2 pending dictations…" toast), journal deleted, banner GONE without manual Retry STT. See `decisions/session-lifecycle.md` + `state/session-lifecycle.md` + CONVENTIONS.md (4xx principle sentence).

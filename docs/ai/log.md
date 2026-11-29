@@ -1,5 +1,16 @@
 # Persistence Log
 
+## 2026-11-29 (#226 — Leftovers never announce themselves: Banner gelöscht, lautlose Recovery ab Prozessstart, bd63136)
+
+* **Update**: [decisions/session-lifecycle.md](decisions/session-lifecycle.md) — neue Entscheidung 2026-11-29 (#226): Banner gelöscht (supersede #188-D6/#191-Banner-Klausel), Prozessstart-Trigger, stummer Auto-Pfad (`Outcome.manual`), `ReplayBlocked` → `markReplayFailure` → When-line bevorzugt `lastReplayFailure`.
+* **Update**: [decisions/workbench.md](decisions/workbench.md) — die #191-Banner-Klausel um den SUPERSEDED-Hinweis ergänzt; Verweis auf die #226-Entscheidung in session-lifecycle.
+* **Update**: [state/session-lifecycle.md](state/session-lifecycle.md), [state/workbench.md](state/workbench.md) — neue #226-Abschnitte (Pixel-Diagnose: drei INTERRUPTED-Sessions, blockierter #225-Lauf, ehrliche When-line); `sources` um #226 ergänzt.
+* **Update**: [CONVENTIONS.md](CONVENTIONS.md) — die „Banner is the only entry point"-Regel ersetzt durch „Leftovers never announce themselves" (#226: stille Seiten, stummer Auto-Pfad, drei Trigger, `lastReplayFailure`).
+* **Update**: [ARCHITECTURE.md](ARCHITECTURE.md) — `WorkbenchPage(s)`-Zeile (newestLeftoverIndex tot), `WorkbenchActivity`-Zeile (#226: Banner gelöscht, stiller Auto-Pfad), `PolishedRecognitionApp`-Zeile (Prozessstart-Trigger).
+* **Update**: [HANDOFF.md](HANDOFF.md), [STATE.md](STATE.md) — #226 als neuer Top-Eintrag; A03-USB-Ausfall vermerkt.
+* **Update**: [DECISIONS.md](DECISIONS.md), [decisions/index.md](decisions/index.md) — neuer Eintrag, Counts (28 → 29).
+* **Update (not knowledge)**: `FEATURES.md` (repo root) — der #226-Nutzersatz ersetzt den #225-Satz.
+
 ## 2026-11-29 (#225 — A fixed cause heals its own residue: Auto-Retry als Ausschlussliste, 525779c)
 
 * **Update**: [decisions/session-lifecycle.md](decisions/session-lifecycle.md) — neue Entscheidung 2026-11-29 (#225): `autoRetryable` als Ausschlussliste (AUTH/BUDGET/COMPLETED draußen, PROTOCOL/TERMINAL einmal pro Prozess drin), das Owner-Prinzip „kein bleibender Störzustand durch ein unvollständiges Diktat", die unberührte 1:1-Retry-Regel (4xx nie wiederholen); der #185-Eintrag (d) um den SUPERSEDED-Hinweis zur Auto-Retry-Scope ergänzt.

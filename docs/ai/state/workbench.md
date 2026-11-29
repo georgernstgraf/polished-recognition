@@ -3,15 +3,28 @@ type: State
 title: Project State — Workbench
 description: The Workbench pages, the entry model, the polish sites and the recovery surface.
 tags: [knowledge, state, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-28T10:15:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-28T10:15:00Z }
-sources: ["#219"]
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
+sources: ["#226", "#219"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #226 — Der Banner ist gelöscht; Leftovers verkünden sich nie (2026-11-29, implemented `bd63136` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
+
+- **Die Banner-Views/Strings/Tests sind WEG** (`workbench_recovery`, `recovery_banner`,
+  `recovery_banner_tap_to_open`, `recovery_started`, das Drawable, `WorkbenchRecoveryBannerTest`,
+  `newestLeftoverIndex`); der Layout-Order-Test (#191-Regel) gilt ohne die Banner-Stufe.
+  Die folgenden #185/#188/#191-Abschnitte beschreiben historische Stände — überall, wo
+  „Banner" steht, gilt: **gelöscht, #226**; der Auto-Pfad ist lautlos (kein Vorab-Toast,
+  kein Outcome-Toast, `Outcome.manual`); der erste Recovery-Trigger ist der Prozessstart
+  (`PolishedRecognitionApp.startBackgroundRecovery`, gleiche `autoAttempted`-Menge);
+  eine blockierte Replay-Failure steht in `session.json` (`lastReplayFailure`) und die
+  When-line zieht sie dem Klassen-Grund vor. Die volle Entscheidung:
+  [decisions/session-lifecycle.md](../decisions/session-lifecycle.md) (2026-11-29, #226).
 
 ## #219-Welle (2026-11-28): Zombie-Pruning im Scan, reason-aware Hint, der Toast-Strip-Overlay
 

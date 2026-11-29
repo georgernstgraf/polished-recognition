@@ -3,7 +3,7 @@ type: Decisions
 title: Decisions — Workbench
 description: The Workbench pages, the entry model, the polish sites, the unfinished-dictation ring and its actions.
 tags: [knowledge, decisions, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-26T10:30:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
 status: stable
 ---
 
@@ -123,6 +123,8 @@ gehe, nicht der aktuellste Text aus dem Eingabe-RAW-Feld verwendet wird."
   Produktionsdatei rot (verifiziert per `git stash`).
 
 ## 2026-11-23: #191 — auf einer unfertigen Seite stehen Grund und Ausweg zusammen; der Banner ist der EINE Weg dorthin
+
+*(Banner-Klausel SUPERSEDED 2026-11-29 durch #226: der Banner ist gelöscht — „Leftovers never announce themselves"; die Reihenfolge-Regel gilt ohne die Banner-Stufe: Header → When-line mit dem Grund → Aktionen → Sprach-/Polish-Zone → Raw.)*
 
 Der Gerätetest des #186-Fluges (Samsung, Flugmodus) hat die Anordnung aus #188
 widerlegt: auf einer unfertigen Seite standen die vier Aktionen (Retry STT,

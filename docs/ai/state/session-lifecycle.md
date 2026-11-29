@@ -3,15 +3,40 @@ type: State
 title: Project State — Session Lifecycle
 description: Pause/resume/cancel, auto-start, rotation resilience, the journal and recovery.
 tags: [knowledge, state, session-lifecycle]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T11:20:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-29T11:20:00Z }
-sources: ["#225", "#219", "#218", "#217"]
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
+sources: ["#226", "#225", "#219", "#218", "#217"]
 status: stable
 ---
 
 # Project State — Session Lifecycle
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #226 — Leftovers never announce themselves (2026-11-29, implemented `bd63136` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
+
+- **Der Banner (#188/#191) ist gelöscht** — View, Bind, Tap, Strings, Drawable,
+  `WorkbenchRecoveryBannerTest`, `newestLeftoverIndex` (nur sein Sprungziel);
+  der Layout-Order-Test prüft jetzt When-line → Aktionen → Zone A OHNE Banner.
+- **Prozessstart ist der erste Recovery-Trigger** (`PolishedRecognitionApp.startBackgroundRecovery`,
+  einmal pro Prozess, App-Scope) — gleicher Filter, gleiche `autoAttempted`-Menge
+  wie der Workbench-Pfad; Eintritt + Reconnect bleiben Trigger, aber ohne Toast.
+- **Der Auto-Pfad ist stumm**: `Outcome.manual` entscheidet — nur der manuelle
+  Retry STT toastet; ein Auto-Outcome rescanst still. Die einzige sichtbare
+  Wirkung einer Heilung ist die verschwindende Seite.
+- **Blockierte Replay-Failures sind ehrlich**: `JournalReplay.ReplayBlocked`
+  (keine Provider-Konfig / keine Fragmente / fehlendes Journal-Audio — nie ein
+  Request, nie ein Fragment-Record) → `FragmentJournal.markReplayFailure`
+  (`lastReplayFailure` in `session.json`) → die When-line zieht ihn dem
+  Klassen-Grund vor. Diagnose-Befund vom Pixel: DREI INTERRUPTED-Sessions von
+  00:33, der #225-Auto-Lauf feuerte und scheiterte an einem Blockierungspfad —
+  genaue Ursache zeigt jetzt die When-line (Steckbrief: „STT provider not
+  configured" oder „journal audio is missing").
+- **Verifikation**: forced grün (`:core` + `:app`), lint 0, pre-push grün,
+  Release `bd63136` auf OnePlus + Pixel; der A03 fiel mid-Run vom USB
+  (Nachholfeile). **Owner-Check**: nie wieder ein Banner; die drei
+  Pixel-Leftover-Seiten benennen ihren echten Grund; eine heilbare Session
+  verschwindet lautlos nach einem Prozess-Neustart.
 
 ## #225 — Auto-Retry als Ausschlussliste: eine behobene Ursache heilt ihren eigenen Rückstand (2026-11-29, implemented `525779c` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
 

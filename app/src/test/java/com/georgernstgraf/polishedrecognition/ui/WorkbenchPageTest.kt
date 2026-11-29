@@ -65,7 +65,6 @@ class WorkbenchPageTest {
         )
 
         assertThat(WorkbenchPages.idOf(merged.last())).isEqualTo("s-undated")
-        assertThat(WorkbenchPages.newestLeftoverIndex(merged)).isEqualTo(2)
     }
 
     @Test
@@ -78,7 +77,6 @@ class WorkbenchPageTest {
         val newest = merged.last()
         assertThat(newest).isInstanceOf(WorkbenchPage.Leftover::class.java)
         assertThat(WorkbenchPages.idOf(newest)).isEqualTo("s-new")
-        assertThat(WorkbenchPages.newestLeftoverIndex(merged)).isEqualTo(1)
     }
 
     @Test
@@ -106,6 +104,5 @@ class WorkbenchPageTest {
 
         assertThat(merged.map { WorkbenchPages.idOf(it) }).containsExactly("a", "b").inOrder()
         assertThat(WorkbenchPages.storedCount(merged)).isEqualTo(2)
-        assertThat(WorkbenchPages.newestLeftoverIndex(merged)).isNull()
     }
 }
