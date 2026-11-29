@@ -1,5 +1,15 @@
 # Persistence Log
 
+## 2026-11-29 (#225 — A fixed cause heals its own residue: Auto-Retry als Ausschlussliste, 525779c)
+
+* **Update**: [decisions/session-lifecycle.md](decisions/session-lifecycle.md) — neue Entscheidung 2026-11-29 (#225): `autoRetryable` als Ausschlussliste (AUTH/BUDGET/COMPLETED draußen, PROTOCOL/TERMINAL einmal pro Prozess drin), das Owner-Prinzip „kein bleibender Störzustand durch ein unvollständiges Diktat", die unberührte 1:1-Retry-Regel (4xx nie wiederholen); der #185-Eintrag (d) um den SUPERSEDED-Hinweis zur Auto-Retry-Scope ergänzt.
+* **Update**: [state/session-lifecycle.md](state/session-lifecycle.md) — neuer #225-Abschnitt (Gegenbeispiel 09:25/09:53, Fix 525779c, unveränderte `attemptsFor`, Dok-Updates, Verifikation, Owner-Check); `sources` um #225 ergänzt.
+* **Update**: [CONVENTIONS.md](CONVENTIONS.md) — die explizite 4xx-Prinzip-Sentence oben in „STT failure classes"; die Recovery-Regel auf „Auto-retry what may heal (exclusion list, #225)" umgeschrieben. (Bereits im Code-Commit 525779c.)
+* **Update**: [HANDOFF.md](HANDOFF.md) — #225 als neuer Top-Eintrag mit Owner-Check.
+* **Update**: [STATE.md](STATE.md) — Statuszeile führt #225, Current Focus um #225 ergänzt.
+* **Update (not knowledge)**: `FEATURES.md` (repo root) — ein Nutzersatz (#225, im Code-Commit).
+* **Update**: [DECISIONS.md](DECISIONS.md), [decisions/index.md](decisions/index.md) — neuer Eintrag, Count 27 → 28.
+
 ## 2026-11-29 (#224 — Groq-Regression: die Wire-Identitätsfelder sind weg, die Kopplung bleibt lokal, 6fb6e87)
 
 * **Update**: [decisions/stt-providers.md](decisions/stt-providers.md) — neue Entscheidung 2026-11-29 (#224): Request↔Fragment-Kopplung ist LOKAL, die Leitung trägt keine Identität; #184s Entscheidung (gleicher Eintrag) nach [HISTORY.md](HISTORY.md) verschoben; der #183-Eintragaires `@PartMap`-Verweis korrigiert.

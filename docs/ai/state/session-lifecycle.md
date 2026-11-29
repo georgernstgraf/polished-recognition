@@ -3,15 +3,45 @@ type: State
 title: Project State — Session Lifecycle
 description: Pause/resume/cancel, auto-start, rotation resilience, the journal and recovery.
 tags: [knowledge, state, session-lifecycle]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-28T10:15:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-28T10:15:00Z }
-sources: ["#219", "#218", "#217"]
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T11:20:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-11-29T11:20:00Z }
+sources: ["#225", "#219", "#218", "#217"]
 status: stable
 ---
 
 # Project State — Session Lifecycle
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #225 — Auto-Retry als Ausschlussliste: eine behobene Ursache heilt ihren eigenen Rückstand (2026-11-29, implemented `525779c` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
+
+- **`RecoveryReason.autoRetryable` ist jetzt eine Ausschlussliste**: nur `AUTH`,
+  `BUDGET` und `COMPLETED` bleiben draußen — neu auto-attempted werden
+  `PROTOCOL` und `TERMINAL` (einmal pro Prozess, Grenze bleibt das unveränderte
+  `autoAttempted`).
+- **Motiv (der lebende Gegenbeweis):** die zwei Groq-400-Diktate von 09:25
+  (#224) zeigten 09:53 — nach Fix und Installation — noch immer das Banner
+  „2 incomplete dictations · 09:25 — tap to open" über dem frischen Blatt, weil
+  ein 400 als `TERMINAL` klassifiziert und nie auto-geheilt wurde. Der Owner
+  hätte manuelles Retry STT leisten müssen — genau die bleibende Störung, die
+  das neue Prinzip ausschließt.
+- **Die 1:1-Retry-Regel ist UNBERÜHRT** (Owner, bindend): HTTP 4xx ist ein
+  Clientfehler und wird nie 1:1 wiederholt; `attemptsFor` bleibt
+  byte-identisch (TRANSIENT 3, sonst 1), #75-Body-Gate und #122-Prompt-Drop
+  stehen. Die Änderung lebt auf der Session-Ebene — ein Replay durch den
+  AKTUELLEN Code ist ein neues Request-Shape, keine Wiederholung.
+- **Dokumentation**: CONVENTIONS.md — die 4xx-Prinzip-Sentence oben in „STT
+  failure classes", die Recovery-Regel auf „Auto-retry what may heal
+  (exclusion list, #225)" umgeschrieben; FEATURES.md ein Nutzersatz.
+  Leftover-Reason-Strings geprüft — alle faktisch, keiner behauptet
+  TERMINAL sei manuell.
+- **Verifikation**: Suite forced grün, lint 0, pre-push grün,
+  `assembleRelease` grün, kein Version Bump; Release auf ALLEN DREI Geräten
+  (OnePlus `f6de166c`, A03 `R7SRB06XF5K`, Pixel `68251JEA307489`).
+- **Owner-Check**: Workbench EINMAL öffnen (OnePlus) → die zwei 09:25-Diktate
+  heilen SELBST durch Groq (ein „Recovering 2 pending dictations…"-Toast),
+  Text geliefert, Journal gelöscht, Banner WEG ohne Retry STT. Worst Case:
+  ein Replay pro Session pro Prozess, Klasse neu aufgezeichnet, Banner bleibt.
 
 ## #219 — Cross-App-Leftovers automatisch + Keep-Checkbox (2026-11-28, implemented `40ddfdc`/`5c766a4`/`9bb3cb9` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
 

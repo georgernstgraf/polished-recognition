@@ -3,11 +3,14 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T09:55:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T11:20:00Z }
 status: stable
 ---
 
 # Hand Off
+
+**#225 (2026-11-29, IMPLEMENTED — OPEN, `owner-verdict`): a fixed cause heals its own residue — auto-retry PROTOCOL/TERMINAL once per process.**
+`525779c`: `RecoveryReason.autoRetryable` is now an exclusion list — only `AUTH` (dead token), `BUDGET` (spend wall, #75) and `COMPLETED` stay manual; `PROTOCOL`/`TERMINAL` sessions get ONE auto-replay per process on Workbench entry (bound by the untouched `autoAttempted`). The one-to-one rule is untouched and explicit: HTTP 4xx is never retried 1:1 (`attemptsFor` byte-identical; a session-level replay through the CURRENT code is a new request shape, not a repeat). Motivating counterexample: the two Groq-400 dictations of 09:25 still bannered the Workbench at 09:53 — after the #224 fix was installed — because `TERMINAL` never self-healed. Tests forced green (`:core` + `:app`), lint 0, release installed on ALL THREE devices 2026-11-29 (OnePlus `f6de166c`, A03 `R7SRB06XF5K`, Pixel `68251JEA307489`). **Owner check:** open the Workbench ONCE on the OnePlus — the two 09:25 dictations self-heal through Groq (one „Recovering 2 pending dictations…" toast), journal deleted, banner GONE without manual Retry STT. See `decisions/session-lifecycle.md` + `state/session-lifecycle.md` + CONVENTIONS.md (4xx principle sentence).
 
 **#224 (2026-11-29, IMPLEMENTED — OPEN, `owner-verdict`): the Groq regression is fixed — the request↔fragment coupling stays local.**
 `6fb6e87`: #184's wire identity fields (`session_id`/`fragment_index`/`attempt`) broke Groq (`HTTP 400 unknown param`); the serialization is reverted (multipart byte-identical to pre-#184), `OpenAiSttApiService` lost `@PartMap extraFields`, and the LOCAL attribution stays (`run(sessionId, fragmentIndex)` → `stt-upload.json`/`stt-latency.json`, journal, `SessionBundle`). Tests green (`:core` + `:app`), lint 0, release installed on ALL THREE devices 2026-11-29 (OnePlus `f6de166c`, A03 `R7SRB06XF5K`, Pixel `68251JEA307489`). **Owner check:** (a) Workbench → Retry STT on the two dictations from 09:25 — both transcribe through Groq; (b) fresh dictation — no 400 toast. See `decisions/stt-providers.md` + `state/stt-providers.md` + `pitfalls/stt-providers.md`.
