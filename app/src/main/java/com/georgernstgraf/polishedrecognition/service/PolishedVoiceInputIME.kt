@@ -399,6 +399,16 @@ open class PolishedVoiceInputIME : InputMethodService() {
                     // selection snapshot before the controller forgets it.
                     abandonLivePreview(restoreSelection = true)?.let { showToast(it) }
                     controller.flush()
+                    // #228: a deliberate user action beats the #118 render
+                    // throttle. flush() keeps the state (RECORDING keeps
+                    // capturing, PAUSED stays paused), so the emitted
+                    // StateChanged carries an unchanged UiSignature and was
+                    // suppressed — the timer kept showing the discarded
+                    // duration, frozen in PAUSED where no tick runs. The
+                    // invalidated signature repaints: both states read 0:00
+                    // immediately. Flush starts nothing and changes nothing.
+                    invalidateUiRender()
+                    applyUiState()
                 }
                 else -> Unit
             }
