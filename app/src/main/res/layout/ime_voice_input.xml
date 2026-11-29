@@ -82,6 +82,21 @@
 
     </LinearLayout>
 
+    <!-- #229: the dictation transcript — the take's text grows here while it
+         is transcribed. Display only: it reflects the take, never delivers it
+         (only Send commits), so it starts GONE and the bar collapses at IDLE. -->
+    <TextView
+        android:id="@+id/dictation_transcript"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text=""
+        android:textColor="@color/recording_text_primary"
+        android:textSize="13sp"
+        android:maxLines="3"
+        android:ellipsize="start"
+        android:layout_marginBottom="4dp"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/ime_row_buttons"
         android:layout_width="match_parent"

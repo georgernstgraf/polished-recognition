@@ -36,6 +36,8 @@ class AdvancedActivity : Activity() {
     private val compressAudioCheckbox: CheckBox by lazy { findViewById(R.id.compress_audio) }
     /** #205: the live-preview kill switch (read at session start). */
     private val livePreviewCheckbox: CheckBox by lazy { findViewById(R.id.ime_live_preview) }
+    /** #229: the dictation-transcript kill switch (read on every tick). */
+    private val transcriptCheckbox: CheckBox by lazy { findViewById(R.id.ime_transcript) }
     /** #219: keep cross-app leftover takes in the Workbench. */
     private val crossAppKeepCheckbox: CheckBox by lazy { findViewById(R.id.cross_app_keep) }
     /** #142: the 0→50-years log slider (0 = no retention, complete off). */
@@ -85,6 +87,9 @@ class AdvancedActivity : Activity() {
         }
         livePreviewCheckbox.setOnCheckedChangeListener { _, checked ->
             if (!silenceDraftWatchers) draft.imeLivePreview = checked
+        }
+        transcriptCheckbox.setOnCheckedChangeListener { _, checked ->
+            if (!silenceDraftWatchers) draft.imeTranscript = checked
         }
         crossAppKeepCheckbox.setOnCheckedChangeListener { _, checked ->
             if (!silenceDraftWatchers) draft.crossAppKeep = checked
@@ -143,6 +148,7 @@ class AdvancedActivity : Activity() {
     private fun loadToggles() {
         compressAudioCheckbox.isChecked = SettingsValidation.compressAudio(draft, settings)
         livePreviewCheckbox.isChecked = SettingsValidation.imeLivePreview(draft, settings)
+        transcriptCheckbox.isChecked = SettingsValidation.imeTranscript(draft, settings)
         crossAppKeepCheckbox.isChecked = SettingsValidation.crossAppKeep(draft, settings)
     }
 

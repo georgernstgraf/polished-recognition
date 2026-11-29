@@ -96,6 +96,9 @@ object SettingsValidation {
     fun imeLivePreview(draft: SettingsDraft, store: SettingsStore): Boolean =
         draft.imeLivePreview ?: store.imeLivePreview
 
+    fun imeTranscript(draft: SettingsDraft, store: SettingsStore): Boolean =
+        draft.imeTranscript ?: store.imeTranscript
+
     fun crossAppKeep(draft: SettingsDraft, store: SettingsStore): Boolean =
         draft.crossAppKeep ?: store.crossAppKeep
 
@@ -250,6 +253,7 @@ object SettingsValidation {
 
         store.compressAudio = compressAudio(draft, store)
         store.imeLivePreview = imeLivePreview(draft, store)
+        store.imeTranscript = imeTranscript(draft, store)
         store.crossAppKeep = crossAppKeep(draft, store)
         store.evidenceRetentionSeconds =
             EvidenceRetention.secondsFor(evidenceRetentionPosition(draft, store))

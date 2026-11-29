@@ -1,0 +1,314 @@
+package com.georgernstgraf.polishedrecognition.service
+
+import android.Manifest
+import android.app.Application
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.ImageButton
+import android.widget.TextView
+import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
+import com.georgernstgraf.polishedrecognition.R
+import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
+import com.georgernstgraf.polishedrecognition.testing.CaptureThreadGuard
+import com.google.common.truth.Truth.assertThat
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import java.io.File
+
+/**
+ * #229: the dictation transcript — the take's text grows in the keyboard bar
+ * while it is transcribed, and the target field stays untouched. The
+ * transcript REFLECTS the take, it never delivers it: only Send commits.
+ *
+ * Pinned here: the display-tick routing into the view (with NO extra
+ * composing write on that path), the visibility matrix
+ * (RECORDING/PAUSED/IDLE/PROCESSING), the kill switch, the shared-session
+ * gate (a keyboard-less `startShared()` caller gets no transcript) and the
+ * `<pending>` markers staying visible.
+ *
+ * The states are REAL controller states (`applyUiState` reads
+ * `controller.state`, so a synthetic event cannot paint them): the paused
+ * take comes through the process-death snapshot ([VoiceSessionController.restore]
+ * — the `ImePauseEntryTest`/`ImeFlushTimerTest` seam), the live take through
+ * its resume tap, PROCESSING through `stopAndTranscribe` (whose pipeline job
+ * is parked on Robolectric's un-pumped main looper).
+ */
+@RunWith(RobolectricTestRunner::class)
+class ImeTranscriptTest {
+
+    /**
+     * A minimal editable model (`ImeLivePreviewTest.FakeEditor` shape): a text
+     * buffer with one composing region — `setComposing` REPLACES it. Counts
+     * the composing writes so the transcript path can prove it adds none.
+     */
+    private class CountingEditor : EditorPort {
+        val buffer = StringBuilder()
+        private var compStart = -1
+        private var compEnd = -1
+        private var cursor = 0
+        var composingWrites = 0
+
+        override fun textBefore(length: Int): CharSequence? =
+            buffer.substring(maxOf(0, cursor - length), cursor)
+
+        override fun textAfter(length: Int): CharSequence? =
+            buffer.substring(cursor, minOf(buffer.length, cursor + length))
+
+        override fun commit(text: CharSequence) {
+            compStart = -1
+            compEnd = -1
+            buffer.insert(cursor, text)
+            cursor += text.length
+        }
+
+        override fun deleteBefore(length: Int) {
+            val start = maxOf(0, cursor - length)
+            buffer.delete(start, cursor)
+            cursor = start
+            compStart = -1
+            compEnd = -1
+        }
+
+        override fun setComposing(text: CharSequence) {
+            composingWrites++
+            if (compStart >= 0) {
+                buffer.delete(compStart, compEnd)
+                cursor = compStart
+            }
+            compStart = cursor
+            buffer.insert(cursor, text)
+            cursor += text.length
+            compEnd = cursor
+        }
+
+        override fun finishComposing() {
+            compStart = -1
+            compEnd = -1
+        }
+
+        override fun selection(): EditorPort.Selection? = null
+
+        override fun setSelection(start: Int, end: Int) {
+            cursor = end
+        }
+    }
+
+    /** The start path is counted, not executed (`ImePauseEntryTest` pattern). */
+    private class RecordingIme : PolishedVoiceInputIME() {
+        var startCalls = 0
+        val editor = CountingEditor()
+
+        override fun editorPort(): EditorPort = editor
+
+        override fun startIfPermitted() {
+            startCalls++
+        }
+
+        override fun insertResultText(text: String) {
+        }
+    }
+
+    private lateinit var app: PolishedRecognitionApp
+    private lateinit var service: RecordingIme
+    private lateinit var rootView: View
+
+    private val controller: VoiceSessionController
+        get() = app.voiceSessionController
+
+    @Before
+    fun setUp() {
+        app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
+        shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        app.imeConfigChangeMs = 0L
+        app.imeLastField = null
+        sessionFile("session.pcm").delete()
+        sessionFile("session.meta").delete()
+        CaptureThreadGuard.install()
+        service = Robolectric.buildService(RecordingIme::class.java).create().get()
+    }
+
+    @After
+    fun tearDown() {
+        if (controller.state != VoiceSessionController.State.IDLE) controller.cancel()
+        service.onDestroy()
+        sessionFile("session.pcm").delete()
+        sessionFile("session.meta").delete()
+        CaptureThreadGuard.restoreAndFail()
+    }
+
+    private fun sessionFile(name: String) = File(app.cacheDir, name)
+
+    private fun field(fieldId: Int = 1) = EditorInfo().apply {
+        packageName = "com.example.chat"
+        this.fieldId = fieldId
+    }
+
+    /** Puts the controller into a real PAUSED take with buffered audio. */
+    private fun pauseViaSnapshot(durationMs: Long = 4200) {
+        sessionFile("session.pcm").writeBytes(ByteArray(320))
+        sessionFile("session.meta").writeText(
+            "{\"durationMs\":$durationMs,\"sessionId\":\"s1\"," +
+                "\"pausePackage\":\"com.example.chat\"}"
+        )
+        assertThat(controller.restore()).isTrue()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
+    }
+
+    private fun transcriptView(): TextView {
+        rootView = service.onCreateInputView()
+        return rootView.findViewById(R.id.dictation_transcript)
+    }
+
+    /**
+     * A live take of THIS keyboard with the session gate open: the gate
+     * `begin(true)` (the session start's flag), the restored snapshot, then
+     * the resume tap (real RECORDING). Returns the transcript view (VISIBLE).
+     */
+    private fun liveTake(): TextView {
+        val view = transcriptView()
+        service.onStartInputView(field(), false)
+        controller.livePreview.begin(true)
+        pauseViaSnapshot()
+        rootView.findViewById<ImageButton>(R.id.ime_pause_resume_button).performClick()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+        assertThat(view.visibility).isEqualTo(View.VISIBLE)
+        return view
+    }
+
+    private fun tick(view: TextView, text: String, markers: Int = 0) {
+        controller.livePreview.onFragments(text, markers)
+        service.handleEvent(VoiceSessionController.Event.DisplayChanged(text, markers))
+    }
+
+    // ------------------------------------------------------------- routing
+
+    @Test
+    fun `a display tick fills the transcript view without an extra composing write`() {
+        val view = liveTake()
+
+        tick(view, "hallo")
+        assertThat(view.text.toString()).isEqualTo("hallo")
+        // Exactly ONE composing write — the field preview's own (#205, still
+        // in place in Welle 1); the transcript path adds none.
+        assertThat(service.editor.composingWrites).isEqualTo(1)
+
+        tick(view, "hallo welt")
+        assertThat(view.text.toString()).isEqualTo("hallo welt")
+        assertThat(service.editor.composingWrites).isEqualTo(2)
+
+        // The kill-switch-off tick also adds no composing write.
+        app.settingsStore.imeTranscript = false
+        tick(view, "hallo welt und mehr")
+        assertThat(service.editor.composingWrites).isEqualTo(3)
+        assertThat(view.text.toString()).isEqualTo("hallo welt")
+    }
+
+    @Test
+    fun `a pending marker stays visible in the transcript`() {
+        val view = liveTake()
+
+        tick(view, "hallo <pending> welt", markers = 1)
+
+        assertThat(view.text.toString()).isEqualTo("hallo <pending> welt")
+    }
+
+    // ---------------------------------------------------------- visibility
+
+    @Test
+    fun `the transcript follows the visibility matrix of the take`() {
+        val view = transcriptView()
+        service.onStartInputView(field(), false)
+
+        // IDLE (no take): hidden.
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
+        assertThat(view.visibility).isEqualTo(View.GONE)
+
+        // PAUSED (a parked take): visible.
+        controller.livePreview.begin(true)
+        pauseViaSnapshot()
+        assertThat(view.visibility).isEqualTo(View.VISIBLE)
+
+        // RECORDING (the same take resumed): visible.
+        rootView.findViewById<ImageButton>(R.id.ime_pause_resume_button).performClick()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+        assertThat(view.visibility).isEqualTo(View.VISIBLE)
+
+        // PROCESSING (the take is being delivered): hidden.
+        controller.stopAndTranscribe("com.example.chat")
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.PROCESSING)
+        assertThat(view.visibility).isEqualTo(View.GONE)
+    }
+
+    @Test
+    fun `hiding the transcript clears it - a fresh take never shows the old text`() {
+        val view = liveTake()
+        tick(view, "hallo")
+        assertThat(view.text.toString()).isEqualTo("hallo")
+
+        controller.pause("com.example.chat")
+        assertThat(view.visibility).isEqualTo(View.VISIBLE)
+
+        // Send → PROCESSING/IDLE: the transcript leaves with the take.
+        controller.stopAndTranscribe("com.example.chat")
+        assertThat(view.visibility).isEqualTo(View.GONE)
+        assertThat(view.text.toString()).isEmpty()
+    }
+
+    @Test
+    fun `a display tick outside a live take writes nothing`() {
+        val view = transcriptView()
+        service.onStartInputView(field(), false)
+        // IDLE — the send-completed state. A late tick (drain tail, replay)
+        // must not fill the hidden view.
+        tick(view, "hallo")
+
+        assertThat(view.text.toString()).isEmpty()
+        assertThat(view.visibility).isEqualTo(View.GONE)
+    }
+
+    // ---------------------------------------------------------- kill switch
+
+    @Test
+    fun `the kill switch off keeps the transcript gone - the timer only`() {
+        val view = transcriptView()
+        app.settingsStore.imeTranscript = false
+        service.onStartInputView(field(), false)
+        controller.livePreview.begin(true)
+        pauseViaSnapshot()
+        rootView.findViewById<ImageButton>(R.id.ime_pause_resume_button).performClick()
+
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+        assertThat(view.visibility).isEqualTo(View.GONE)
+
+        tick(view, "hallo")
+        assertThat(view.text.toString()).isEmpty()
+
+        controller.pause("com.example.chat")
+        assertThat(view.visibility).isEqualTo(View.GONE)
+    }
+
+    // ----------------------------------------------------------- shared gate
+
+    @Test
+    fun `a shared session (startShared) shows no transcript`() {
+        val view = transcriptView()
+        service.onStartInputView(field(), false)
+        // Exactly what beginRecording(shared = true) produces at session
+        // start: the preview gate is closed for a keyboard-less caller (#82).
+        controller.livePreview.begin(false)
+        pauseViaSnapshot()
+        rootView.findViewById<ImageButton>(R.id.ime_pause_resume_button).performClick()
+
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+        assertThat(view.visibility).isEqualTo(View.GONE)
+
+        tick(view, "hallo")
+        assertThat(view.text.toString()).isEmpty()
+    }
+}

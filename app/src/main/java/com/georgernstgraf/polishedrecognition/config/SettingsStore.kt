@@ -168,6 +168,17 @@ class SettingsStore(
         set(value) = prefs.edit { putBoolean(IME_LIVE_PREVIEW_KEY, value) }
 
     /**
+     * #229: the dictation transcript in the keyboard bar — the take's text
+     * grows in the bar while it is transcribed, and the target field is
+     * untouched until Send. OFF: the bar shows the timer only. Read on every
+     * display tick and repaint. No migration of the old `ime_live_preview`
+     * key — it stays inert (the #175 precedent).
+     */
+    var imeTranscript: Boolean
+        get() = prefs.getBoolean(IME_TRANSCRIPT_KEY, true)
+        set(value) = prefs.edit { putBoolean(IME_TRANSCRIPT_KEY, value) }
+
+    /**
      * #219: keep a cross-app leftover take in the Workbench at all. ON (the
      * default): the #217 release secures the take (raw text or journal →
      * recovery) and the fresh dictation state confirms with a toast naming
@@ -863,6 +874,7 @@ class SettingsStore(
         private const val LLM_MODEL_LISTS_KEY = "llm_model_lists"
         private const val RAW_MODE_KEY = "raw_mode"
         private const val IME_LIVE_PREVIEW_KEY = "ime_live_preview"
+        private const val IME_TRANSCRIPT_KEY = "ime_transcript"
         private const val CROSS_APP_KEEP_KEY = "cross_app_keep"
         private const val COMPRESS_AUDIO_KEY = "compress_audio"
         private const val WORKBENCH_FIFO_SIZE_KEY = "workbench_fifo_size"

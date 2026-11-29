@@ -84,6 +84,13 @@ open class PolishedVoiceInputIME : InputMethodService() {
     private var quickSettingsDivider: View? = null
     private var recTimer: TextView? = null
     private var stageText: TextView? = null
+    /**
+     * #229: the dictation transcript — the take's text grows in the bar. The
+     * CONTENT is written straight from the display ticks (bypassing the #118
+     * render throttle, like [recTick]); only the GONE/VISIBLE visibility is
+     * bar state and belongs to [applyUiState].
+     */
+    private var transcriptView: TextView? = null
     private var breathAlpha = BREATH_CEIL
     private var breathAnimator: ValueAnimator? = null
     private var silenceLangListener = false
@@ -308,6 +315,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
         quickSettingsDivider = view.findViewById(R.id.ime_quick_settings_divider)
         recTimer = view.findViewById(R.id.ime_rec_timer)
         stageText = view.findViewById(R.id.ime_stage_text)
+        transcriptView = view.findViewById(R.id.dictation_transcript)
 
         sendButton?.setOnClickListener {
             when (controller.state) {
@@ -1574,12 +1582,17 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * classifies the field.
      */
     private fun handleDisplayChanged(event: VoiceSessionController.Event.DisplayChanged) {
-        val stream = controller.livePreview
-        if (!stream.active || !stream.enabled || stream.aborted) return
         if (Looper.myLooper() != Looper.getMainLooper()) {
             recTickHandler.post { handleDisplayChanged(event) }
             return
         }
+        // #229: the transcript mirrors the take in the bar — display only,
+        // it never touches the field (no composing write on this path). The
+        // content write runs on EVERY tick, bypassing the #118 render throttle
+        // (like recTick); the <pending> markers stay visible.
+        updateTranscript(event.text)
+        val stream = controller.livePreview
+        if (!stream.active || !stream.enabled || stream.aborted) return
         val field = currentFieldId()
         if (field == null) {
             stream.aborted = true
@@ -1657,6 +1670,25 @@ open class PolishedVoiceInputIME : InputMethodService() {
         }
         stream.committedPrefix = decision.committedPrefix
         stream.sent = decision.composing
+    }
+
+    /**
+     * #229: the transcript's content write — bypasses the render throttle on
+     * purpose (the user watches the text grow). Only a live take of THIS
+     * keyboard fills it: no transcript outside RECORDING/PAUSED (a draining
+     * PROCESSING tail must not repopulate the hidden view), never for a
+     * shared session (`livePreview.enabled` is the `!shared && …` gate set at
+     * session start — Welle 3 gives it the standalone `transcriptEnabled`
+     * flag), and never when the kill switch is off.
+     */
+    private fun updateTranscript(text: String) {
+        val view = transcriptView ?: return
+        val state = controller.state
+        if (state != VoiceSessionController.State.RECORDING &&
+            state != VoiceSessionController.State.PAUSED
+        ) return
+        if (!settings.imeTranscript || !controller.livePreview.enabled) return
+        view.text = text
     }
 
     /**
@@ -2108,6 +2140,16 @@ open class PolishedVoiceInputIME : InputMethodService() {
         // ↺, whose content description already says "New take".
         stageText?.visibility =
             if (s == VoiceSessionController.State.PROCESSING) View.VISIBLE else View.GONE
+        // #229: the transcript's VISIBILITY is bar state (a pure function of
+        // the session state + the session gate + the kill switch, so the
+        // #118 signature scheme covers it). Hidden also CLEARS the content,
+        // so a fresh take never shows the previous take's text.
+        val transcriptVisible = (s == VoiceSessionController.State.RECORDING ||
+            s == VoiceSessionController.State.PAUSED) &&
+            settings.imeTranscript && controller.livePreview.enabled
+        if (!transcriptVisible) transcriptView?.text = ""
+        transcriptView?.visibility =
+            if (transcriptVisible) View.VISIBLE else View.GONE
         updateRecTimer(s)
         updateLanguageEnabled()
     }
@@ -2246,6 +2288,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
         settingsGear?.imageTintList = tint
         recTimer?.setTextColor(color)
         stageText?.setTextColor(color)
+        transcriptView?.setTextColor(color)
         llmCheckbox?.setTextColor(color)
         llmCheckbox?.buttonTintList = tint
     }

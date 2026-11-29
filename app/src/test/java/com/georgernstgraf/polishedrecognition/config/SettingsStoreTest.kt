@@ -132,6 +132,21 @@ class SettingsStoreTest {
         assertThat(settingsPrefs().getBoolean("ime_live_preview", true)).isFalse()
     }
 
+    // ---- #229: the dictation-transcript kill switch --------------------------
+
+    @Test
+    fun `imeTranscript defaults to on`() {
+        clearPrefs()
+        assertThat(freshStore().imeTranscript).isTrue()
+    }
+
+    @Test
+    fun `imeTranscript saves and loads off`() {
+        store.imeTranscript = false
+        assertThat(store.imeTranscript).isFalse()
+        assertThat(settingsPrefs().getBoolean("ime_transcript", true)).isFalse()
+    }
+
     // ---- #219: keep cross-app leftover takes in the Workbench ---------------
 
     @Test
