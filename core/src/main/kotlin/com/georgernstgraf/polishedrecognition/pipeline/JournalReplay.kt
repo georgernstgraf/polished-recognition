@@ -17,8 +17,9 @@ import java.io.File
  * - the acoustic pre-roll echo is trimmed against the previous transcript
  *   ([EchoTrim] — the same function the live worker uses),
  * - a forced seam gets the same [LoopGuard] collapse,
- * - `session_id`/`fragment_index` stay the durable identity (#184), so a
- *   server that dedupes answers from its cache instead of appending twice.
+ * - `session_id`/`fragment_index` stay the durable identity (#184) — locally,
+ *   in the journal and the `stt-upload`/`stt-latency` records (#224: the wire
+ *   copy was reverted, Groq 400s on unknown params).
  *
  * Reconstructing one WAV from the pieces would only work for WAV (`compress
  * audio` uploads OGG, which needs a decoder the app does not have) and would
@@ -44,7 +45,7 @@ import java.io.File
  * ## Known limitations (deliberate)
  *
  * - The attempt counter restarts at 1; the identity `session_id:fragment_index`
- *   is unchanged, which is what a deduping server keys on.
+ *   is unchanged — LOCAL bookkeeping (#224: no wire identity, no server dedupe).
  * - No language is reported (the journal does not store one), so the polish
  *   pass runs without a source-language clause.
  * - Byte-identical audio exists only for fragments whose upload is still on

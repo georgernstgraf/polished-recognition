@@ -478,9 +478,10 @@ class FragmentTranscriber(
                         config = config,
                         chunk = fragment.index + 1,
                         prompt = prompt,
-                        // #184: the fragment's durable identity on the wire — the
-                        // same pair a retry repeats, so a server can dedupe on
-                        // session_id:fragment_index.
+                        // #184, wire copy reverted in #224: the fragment's
+                        // durable identity — the same pair a retry repeats —
+                        // is recorded locally (stt-upload record + journal),
+                        // it never rides the multipart body.
                         sessionId = sessionId,
                         fragmentIndex = fragment.index
                     )

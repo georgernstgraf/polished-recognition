@@ -71,13 +71,13 @@ class SttRequestRunnerTest {
     private fun mockStt(response: Response<SttResponse>) {
         val call = mockk<Call<SttResponse>>()
         every { call.execute() } returns response
-        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) } returns call
+        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns call
     }
 
     private fun mockSttMany(vararg responses: Response<SttResponse>) {
         val call = mockk<Call<SttResponse>>()
         every { call.execute() } returnsMany responses.toList()
-        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) } returns call
+        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns call
     }
 
     private fun success(text: String = "hallo welt") =
@@ -188,7 +188,7 @@ class SttRequestRunnerTest {
     fun `IOException is transient and fails after three attempts`() = kotlinx.coroutines.runBlocking {
         val call = mockk<Call<SttResponse>>()
         every { call.execute() } throws IOException("read timeout")
-        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) } returns call
+        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns call
 
         val result = runner().run(wavFile(), config)
 
@@ -220,7 +220,7 @@ class SttRequestRunnerTest {
         val call = mockk<Call<SttResponse>>()
         every { call.execute() } returns success()
         every {
-            sttApi.transcribeAudioSync(any(), any(), any(), any(), captureNullable(promptSlot), any())
+            sttApi.transcribeAudioSync(any(), any(), any(), any(), captureNullable(promptSlot))
         } returns call
         return promptSlot
     }
@@ -251,29 +251,18 @@ class SttRequestRunnerTest {
         assertThat(readLog("stt-latency").containsKey("promptChars")).isFalse()
     }
 
-    // ---- #184: idempotent fragment uploads --------------------------------
+    // ---- #184 → #224: fragment identity is LOCAL, never on the wire --------
 
-    /** Captures the `@PartMap` of every attempt, in order. */
-    private fun captureIdempotencyFields(vararg responses: Response<SttResponse>): MutableList<Map<String, okhttp3.RequestBody>> {
-        val captured = mutableListOf<Map<String, okhttp3.RequestBody>>()
-        val call = mockk<Call<SttResponse>>()
-        every { call.execute() } returnsMany responses.toList()
-        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) } answers {
-            captured += arg<Map<String, okhttp3.RequestBody>>(5)
-            call
-        }
-        return captured
-    }
-
-    private fun okhttp3.RequestBody.text(): String {
-        val buffer = okio.Buffer()
-        writeTo(buffer)
-        return buffer.readUtf8()
-    }
+    /**
+     * #224: the Retrofit interface has no `extraFields` part anymore — the
+     * compiled five-argument signature IS the "no identity fields on the
+     * wire" guarantee. What these tests pin at runtime is the local side:
+     * the identity the runner receives reaches the log records intact.
+     */
 
     @Test
-    fun `a fragment request carries session id, fragment index and attempt`() = kotlinx.coroutines.runBlocking {
-        val fields = captureIdempotencyFields(success())
+    fun `a fragment request records its identity in the local upload log`() = kotlinx.coroutines.runBlocking {
+        mockStt(success())
 
         val result = runner().run(
             wavFile(),
@@ -284,16 +273,14 @@ class SttRequestRunnerTest {
         )
 
         assertThat(result.isSuccess).isTrue()
-        val sent = fields.single()
-        assertThat(sent.keys).containsExactly("session_id", "fragment_index", "attempt")
-        assertThat(sent.getValue("session_id").text()).isEqualTo("20260101-1200-aaaaaaaa")
-        assertThat(sent.getValue("fragment_index").text()).isEqualTo("7")
-        assertThat(sent.getValue("attempt").text()).isEqualTo("1")
+        val upload = readLog("stt-upload")
+        assertThat(upload["sessionId"]).isEqualTo("20260101-1200-aaaaaaaa")
+        assertThat(upload["fragmentIndex"]).isEqualTo(7.0)
     }
 
     @Test
-    fun `every retry repeats the same identity and bumps only the attempt`() = kotlinx.coroutines.runBlocking {
-        val fields = captureIdempotencyFields(httpError(500), httpError(429), success())
+    fun `a retry repeats the same local identity and bumps the attempt`() = kotlinx.coroutines.runBlocking {
+        mockSttMany(httpError(500), httpError(429), success())
 
         runner().run(
             wavFile(),
@@ -302,22 +289,22 @@ class SttRequestRunnerTest {
             fragmentIndex = 2
         )
 
-        assertThat(fields).hasSize(3)
-        assertThat(fields.map { it.getValue("session_id").text() })
-            .containsExactly("20260101-1200-bbbbbbbb", "20260101-1200-bbbbbbbb", "20260101-1200-bbbbbbbb")
-        assertThat(fields.map { it.getValue("fragment_index").text() })
-            .containsExactly("2", "2", "2")
-        assertThat(fields.map { it.getValue("attempt").text() }).containsExactly("1", "2", "3").inOrder()
+        // one pre-send upload record, identity intact across all three attempts
+        assertThat(readLog("stt-upload")["sessionId"]).isEqualTo("20260101-1200-bbbbbbbb")
+        assertThat(readLog("stt-upload")["fragmentIndex"]).isEqualTo(2.0)
+        // the completion records count the attempts 1 → 2 → 3
+        assertThat((readLog("stt-latency")["attempt"] as Double).toInt()).isEqualTo(3)
+        assertThat((readLog("stt-latency_1")["attempt"] as Double).toInt()).isEqualTo(2)
+        assertThat((readLog("stt-latency_2")["attempt"] as Double).toInt()).isEqualTo(1)
     }
 
     @Test
-    fun `without a session identity the wire format is unchanged`() = kotlinx.coroutines.runBlocking {
-        val fields = captureIdempotencyFields(success())
+    fun `without a session identity the upload log carries none`() = kotlinx.coroutines.runBlocking {
+        mockStt(success())
 
         val result = runner().run(wavFile(), config, chunk = 1, chunkCount = 2)
 
         assertThat(result.isSuccess).isTrue()
-        assertThat(fields.single()).isEmpty()
         // the pre-send record stays byte-shape-identical (Gson omits nulls)
         assertThat(readLog("stt-upload").containsKey("sessionId")).isFalse()
     }
@@ -368,7 +355,7 @@ class SttRequestRunnerTest {
         assertThat(failureOf(result).httpCode).isEqualTo(401)
         assertThat(failureOf(result).failure).isEqualTo(SttFailure.AUTH)
         assertThat(delays).isEmpty()
-        verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -405,7 +392,7 @@ class SttRequestRunnerTest {
             assertThat(result.isFailure).isTrue()
             assertThat(failureOf(result).message).contains("Retry-After 60s")
             assertThat(delays).isEmpty()
-            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) }
+            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
         }
 
     @Test
@@ -419,7 +406,7 @@ class SttRequestRunnerTest {
 
             assertThat(result.isFailure).isTrue()
             assertThat(delays).isEmpty()
-            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) }
+            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
         }
 
     @Test
@@ -437,7 +424,7 @@ class SttRequestRunnerTest {
             assertThat(failureOf(result).message).isEqualTo("HTTP 200 (unusable response body)")
             assertThat(delays).isEmpty()
             assertThat((readLog("stt-latency")["error"] as String)).isEqualTo("unusableEnvelope")
-            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) }
+            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
         }
 
     @Test
@@ -449,20 +436,20 @@ class SttRequestRunnerTest {
 
             assertThat(result.isSuccess).isTrue()
             assertThat(result.getOrThrow().text).isEmpty()
-            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) }
+            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
         }
 
     @Test
     fun `an undecodable body is protocol with exactly one request`() = kotlinx.coroutines.runBlocking {
         val call = mockk<Call<SttResponse>>()
         every { call.execute() } throws com.google.gson.JsonSyntaxException("Expected BEGIN_OBJECT")
-        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) } returns call
+        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns call
 
         val result = runner().run(wavFile(), config)
 
         assertThat(result.isFailure).isTrue()
         assertThat(failureOf(result).failure).isEqualTo(SttFailure.PROTOCOL)
-        verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
     }
 
     // ---- #75: the provider's own refusal ----------------------------------
@@ -517,7 +504,7 @@ class SttRequestRunnerTest {
             )
             assertThat(failure.providerError!!.type).isEqualTo("budget_exceeded")
             assertThat(delays).isEmpty()
-            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) }
+            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
         }
 
     @Test
@@ -529,7 +516,7 @@ class SttRequestRunnerTest {
         // one minute later the same request may work — this is not a spend cap
         assertThat(result.isSuccess).isTrue()
         assertThat(delays).containsExactly(1L).inOrder()
-        verify(exactly = 2) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 2) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -565,7 +552,7 @@ class SttRequestRunnerTest {
 
         assertThat(result.isFailure).isTrue()
         assertThat(failureOf(result).failure).isEqualTo(SttFailure.TRANSIENT)
-        verify(exactly = 3) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 3) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -644,7 +631,7 @@ class SttRequestRunnerTest {
         // a transport failure has neither body nor headers — nothing to record
         val call = mockk<Call<SttResponse>>()
         every { call.execute() } throws IOException("read timeout")
-        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) } returns call
+        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns call
         assertThat(failureOf(runner().run(wavFile("timeout.wav"), config)).rateLimitBlock()).isNull()
     }
 
@@ -658,7 +645,7 @@ class SttRequestRunnerTest {
             val result = runner { false }.run(wavFile(), config, chunk = 1, chunkCount = 1)
 
             // no attempt at all — not even the pre-send record: nothing went out
-            verify(exactly = 0) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) }
+            verify(exactly = 0) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
             assertThat(File(logDir, "stt-upload.json").exists()).isFalse()
             assertThat(File(logDir, "stt-latency.json").exists()).isFalse()
             assertThat(delays).isEmpty()
@@ -680,13 +667,13 @@ class SttRequestRunnerTest {
                 online = false
                 throw java.net.UnknownHostException("no dns")
             }
-            every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) } returns call
+            every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns call
 
             val failure = failureOf(runner { online }.run(wavFile(), config))
 
             assertThat(failure.failure).isEqualTo(SttFailure.OFFLINE)
             // one attempt: an offline request is not retried
-            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) }
+            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
             assertThat(delays).isEmpty()
             // the attempt really happened, so its completion record exists
             val record = readLog("stt-latency")
@@ -698,7 +685,7 @@ class SttRequestRunnerTest {
         kotlinx.coroutines.runBlocking {
             val call = mockk<Call<SttResponse>>()
             every { call.execute() } throws java.net.UnknownHostException("no dns")
-            every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any()) } returns call
+            every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns call
 
             val failure = failureOf(runner { true }.run(wavFile(), config))
 

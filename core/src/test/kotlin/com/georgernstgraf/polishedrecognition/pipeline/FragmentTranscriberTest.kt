@@ -441,7 +441,7 @@ class FragmentTranscriberTest {
 
         // not one upload: the gate returned before the request
         io.mockk.verify(exactly = 0) {
-            sttApi.transcribeAudioSync(any(), any(), any(), any(), any(), any())
+            sttApi.transcribeAudioSync(any(), any(), any(), any(), any())
         }
         assertThat(drained.failedIndex).isEqualTo(0)
         assertThat(drained.failure!!.failure).isEqualTo(SttFailure.OFFLINE)

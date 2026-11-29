@@ -56,10 +56,12 @@ import java.io.File
  *   be read after the fact ("how much budget was left at 14:12?"). Both
  *   fields are omitted when absent, so a pre-#75 record keeps its shape.
  *
- * #184: a fragment request ALSO carries `session_id`, `fragment_index` and
- * `attempt` as ordinary multipart fields (see [run]); the pre-send record
- * mirrors the identity into `stt-upload.json`. The legacy chunk path passes
- * none of them, so its request is byte-identical to the pre-#184 format.
+ * #184 → #224: the runner receives the fragment identity (`session_id`,
+ * `fragment_index`, `attempt`) and mirrors it into the LOCAL `stt-upload.json`
+ * record — the wire carries none of them. #184 originally also sent them as
+ * multipart fields; that serialization is reverted because schema-strict
+ * OpenAI-compatible providers (Groq) answer HTTP 400 `unknown param` to any
+ * extra field. A request belongs to its fragment locally, never on the wire.
  *
  * Completion records go into a dedicated rotation stream instead of extra
  * `stt-upload.json` entries: [RotatingJsonLogger] shifts history per call,
@@ -190,12 +192,14 @@ class SttRequestRunner(
         chunkCount: Int? = null,
         prompt: String? = null,
         /**
-         * #184: the fragment's durable identity. When [sessionId] is non-null
-         * every attempt carries `session_id`, `fragment_index` and `attempt`
-         * as ordinary multipart fields, so a server can dedupe on
-         * `session_id:fragment_index` and a post-mortem can tell a retry from
-         * a new fragment. `null` (the legacy batch/chunk path) sends NOTHING
-         * extra — byte-identical to the pre-#184 request.
+         * The fragment's durable identity — LOCAL only (#224): it feeds the
+         * `stt-upload` record below and the journal/bundle, never the wire.
+         * #184 originally also sent `session_id`, `fragment_index` and
+         * `attempt` as multipart fields so a server could dedupe on
+         * `session_id:fragment_index`; that wire copy is reverted —
+         * schema-strict OpenAI-compatible providers (Groq) answer HTTP 400
+         * `unknown param` to any extra field. `null` (the legacy batch/chunk
+         * path) logs no fragment identity.
          */
         sessionId: String? = null,
         fragmentIndex: Int? = null
@@ -242,8 +246,7 @@ class SttRequestRunner(
                     ),
                     model = config.model.toRequestBody("text/plain".toMediaTypeOrNull()),
                     responseFormat = "verbose_json".toRequestBody("text/plain".toMediaTypeOrNull()),
-                    prompt = prompt?.toRequestBody("text/plain".toMediaTypeOrNull()),
-                    extraFields = idempotencyFields(sessionId, fragmentIndex, attempt)
+                    prompt = prompt?.toRequestBody("text/plain".toMediaTypeOrNull())
                 ).execute()
                 val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
                 val code = response.code()
@@ -402,27 +405,6 @@ class SttRequestRunner(
             }
         }
         return limits.ifEmpty { null }
-    }
-
-    /**
-     * #184: the optional idempotency fields. An EMPTY map (no [sessionId])
-     * leaves the multipart body exactly as it was before #184 — that is what
-     * keeps the legacy chunk path and every "unknown fields are ignored"
-     * server working unchanged. The attempt counter is included only
-     * alongside an identity: on its own it says nothing a server could use.
-     */
-    private fun idempotencyFields(
-        sessionId: String?,
-        fragmentIndex: Int?,
-        attempt: Int
-    ): Map<String, okhttp3.RequestBody> {
-        if (sessionId == null) return emptyMap()
-        val plain = "text/plain".toMediaTypeOrNull()
-        return buildMap {
-            put("session_id", sessionId.toRequestBody(plain))
-            if (fragmentIndex != null) put("fragment_index", fragmentIndex.toString().toRequestBody(plain))
-            put("attempt", attempt.toString().toRequestBody(plain))
-        }
     }
 
     private fun logCompletion(
