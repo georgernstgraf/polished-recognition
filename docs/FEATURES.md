@@ -3,6 +3,8 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- While you dictate, the transcript grows in the keyboard bar itself — the text
+  field stays untouched until you press Send. (2026-11-29, #229)
 - The trash (Mistkübel) shows 0:00 immediately after the press — even for a paused
   take, whose timer used to freeze on the discarded duration. (2026-11-29, #228)
 - A dictation that failed because of a fixed problem heals itself silently in the

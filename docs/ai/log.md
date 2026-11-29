@@ -1,5 +1,12 @@
 # Persistence Log
 
+## 2026-11-29 (#229 — Welle 1 des Epics #227: die Mitschrift in der Tastaturleiste, 57a8484)
+
+* **Update**: [state/ime-field.md](state/ime-field.md) — neuer #229-Abschnitt (Layout `dictation_transcript` zwischen den Reihen, Datenquelle `Event.DisplayChanged` vor den Stream-Guards, Content an der #118-Drossel vorbei, Sichtbarkeitsmatrix, Gate am `livePreview.begin(!shared && …)`-Seam mit den dokumentierten Welle-1-Kopplungen, Kill-Switch `ime_transcript`, Tests, Geräte-Install); `sources` um #229 ergänzt.
+* **Update**: [HANDOFF.md](HANDOFF.md), [STATE.md](STATE.md) — #229 als neuer Top-Eintrag (Owner-Check, Geräte-Install: Pixel 10a installiert, OnePlus + A03 nicht angeschlossen); Current Focus: Welle 1 implementiert.
+* **Update**: [index.md](index.md), [state/index.md](state/index.md) — Counts neu gezählt (state 66 → 67, ime-field 12 → 13).
+* **Update (not knowledge)**: `FEATURES.md` (repo root) — ein Nutzersatz (#229: die Mitschrift wächst in der Leiste, das Feld bleibt bis Send unberührt).
+
 ## 2026-11-29 (#228 — Welle 0 des Epics #227: der Mistkübel zeigt sofort 0:00, 52aba27)
 
 * **Update**: [state/ime-field.md](state/ime-field.md) — neuer #228-Abschnitt (Befund: Timer zeigte die weggeworfene Dauer, im PAUSED eingefroren; Ursache: `flush()` erhält den State, die unveränderte Ui-Signatur fiel unter die #118-Drossel; Fix `52aba27`: `invalidateUiRender()` + `applyUiState()` im Flush-Handler — Nutzeraktion schlägt die Drossel, Prinzip wie Pause/Resume #218; `ImeFlushTimerTest.kt`, Owner-Check); `sources` um #228 ergänzt.

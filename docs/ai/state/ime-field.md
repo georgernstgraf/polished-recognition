@@ -3,15 +3,80 @@ type: State
 title: Project State — IME and the Target Field
 description: The keyboard surface, its output control, the palette and the live preview.
 tags: [knowledge, state, ime-field]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T17:00:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-29T17:00:00Z }
-sources: ["#219", "#222", "#228"]
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
+sources: ["#219", "#222", "#228", "#229"]
 status: stable
 ---
 
 # Project State — IME and the Target Field
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #229 — Welle 1: die Mitschrift in der Tastaturleiste (2026-11-29, `57a8484` — offen bis Owner-Gerätecheck)
+
+- **Was:** Epic #227 („IME-Vertrag C — nur Send committet"), Welle 1. Die
+  **Mitschrift** ist der wachsende Diktattext in der Tastaturleiste — sie
+  **reflektiert** das Take, sie liefert es nicht: sie kommt mit der Aufnahme,
+  geht mit der Tastatur, und hinterlässt nichts im Zielfeld. Nur Send committet.
+  Welle 1 fügt die Leiste NUR HINZU: die Composing-Preview (#205) bleibt
+  bestehen, ihr Rückbau ist Welle 2a/W3, und das `imeLivePreview`-Default wird
+  hier nicht geändert.
+- **Layout:** neuer TextView `dictation_transcript` in `ime_voice_input.xml`,
+  zwischen `ime_row_top` und `ime_row_buttons` (kein zweites Overlay — die
+  Leiste wird höher, solange ein Take existert, und kollabiert bei IDLE).
+  Default `GONE`, `maxLines=3` + `ellipsize=start` (konservative Grundhöhe;
+  Feinjustierung Höhe/Scroll später am Gerät mit dem Owner). Textfarbe
+  `@color/recording_text_primary` wie alle Geschwister in diesem Layout — die
+  `@color/text_*`-Selektoren sind als Layout-Referenz nicht rule-3-konform
+  (`text_primary` ist ein `res/color/`-Selektor ohne `<color>`-Eintrag in den
+  Paletten, XmlColorPolicyTest Regel 3 würde rot); keine rohen Farbliterale.
+  Die `ImeWindowInsets`-Padding-Logik (#157/#216) wirkt weiter nur auf `ime_root`.
+- **Datenquelle:** der bestehende `Event.DisplayChanged(text, markers)`-Tick.
+  Der IME-Handler (`handleDisplayChanged`) schreibt das Event-Text VOR den
+  Stream-Guards in den Mitschrift-View (`updateTranscript`) — die Mitschrift
+  überlebt deshalb auch einen `stream.aborted` (sie reflektiert das Take, nicht
+  das Feld). `<pending>`-Marker bleiben sichtbar (display-only).
+- **Render-Drossel:** Content-Updates laufen an der #118-Drossel VORBEI (wie
+  `recTick`) — direkter `setText` pro Tick, NICHT in der churn-getakteten
+  `applyUiState`. Nur die GONE/VISIBLE-Sichtbarkeit hängt an `applyUiState`
+  (reine Funktion von State + Gate + Kill-Switch, vom #118-Signatur-Schema
+  gedeckt). `updateTranscript` wacht zusätzlich über den echten
+  Controller-State: nur RECORDING/PAUSED schreibt — ein nachdrängender
+  PROCESSING-Drain-Tick kann die versteckte View nicht wieder füllen. Das
+  Verstecken LÖSCHT den Text — ein frisches Take zeigt nie den Text des alten.
+- **Sichtbarkeitsmatrix:** RECORDING VISIBLE, PAUSED VISIBLE, IDLE GONE,
+  PROCESSING GONE (gepinnt in `ImeTranscriptTest`).
+- **Gate (IME-eigene Sessions):** in Welle 1 hängt das Gate am Sessionstart-Flag
+  `livePreview.begin(!shared && imeLivePreview)` (`livePreview.enabled`) —
+  ein tastaturloser `startShared()`-Caller (RecognitionService, #82) bekommt
+  keine Mitschrift. Bekannte Welle-1-Kopplung (bewusst, vom Spec so
+  verlangt — „sauberhalten", bis Welle 3 das eigenständige
+  `transcriptEnabled`-Flag baut): solange die Feld-Vorschau am Sessionstart
+  AUS war (`imeLivePreview` OFF), gibt es auch keine Mitschrift; und ein
+  RESTORED Take (Prozess-Tod → `restore()` → `resume()`) hat nie ein `begin`
+  gesehen — keine Mitschrift für die restaurierte Restaufnahme.
+- **Kill-Switch:** `SettingsStore.imeTranscript` (Key `ime_transcript`, Default
+  AN), gelesen pro Tick/Repaint; Settings-Eintrag in Advanced (Checkbox + Hint)
+  über den `SettingsDraft`/`SettingsValidation`-Mechanismus, analog dem
+  `ime_live_preview`-Eintrag. OFF → Mitschrift GONE, nur Timer. Keine Migration
+  des alten `ime_live_preview`-Keys (inert, Präzedenz #175).
+- **Puls:** `applyAlpha` zieht die Mitschrift in die Schriftfarben-Familie des
+  Balkens (`transcriptView?.setTextColor(color)`) — device-tunable.
+- **Tests:** neuer `ImeTranscriptTest.kt` (7 Robolectric-Tests: Routing mit
+  Zähl-Fake-Editor — Text steht im View, KEIN zusätzlicher
+  `setComposingText`-Aufruf aus diesem Pfad; Sichtbarkeitsmatrix mit ECHTEN
+  Controller-States über den Restore-Snapshot-Seam, denn `applyUiState` liest
+  `controller.state` — ein synthetisches `StateChanged` kann sie nicht
+  zeichnen; Kill-Switch OFF; Shared-Gate; Marker sichtbar; Clear beim Hide) +
+  2 `SettingsStoreTest` (Default AN, Round-Trip). Suite 1216 grün
+  (`--rerun-tasks`), `lintDebug` 0. Release `57a8484` installiert auf dem
+  Pixel 10a (`68251JEA307489`); OnePlus (`f6de166c`) und A03
+  (`R7SRB06XF5K`) nicht angeschlossen — Reinstall beim nächsten USB-Besuch.
+- **Owner-Check (steht im Issue #229):** in Markor diktieren → Feld bleibt
+  LEER, die Mitschrift wächst in der Leiste; eine Lücke bleibt sichtbar,
+  während ein Fragment krankt; Kill-Switch OFF → nur Timer; Rotation →
+  Mitschrift bleibt stehen.
 
 ## #228 — der Mistkübel zeigt sofort 0:00 (2026-11-29, `52aba27` — offen bis Owner-Gerätecheck)
 
