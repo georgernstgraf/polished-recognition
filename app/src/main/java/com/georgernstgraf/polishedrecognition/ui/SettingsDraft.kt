@@ -63,7 +63,6 @@ object SettingsDraft {
     var searchPercent: String? = null
     var workbenchFifoSize: String? = null
     var compressAudio: Boolean? = null
-    var imeLivePreview: Boolean? = null
     var imeTranscript: Boolean? = null
     var crossAppKeep: Boolean? = null
     var evidenceRetentionPosition: Int? = null
@@ -77,7 +76,7 @@ object SettingsDraft {
             wrapWidth == null && appWrapWidths.isEmpty() && pendingAppWrap == null &&
             appWrapForgotten.isEmpty() &&
             sliceAuto == null && sliceSeconds == null && searchAuto == null && searchPercent == null &&
-            workbenchFifoSize == null && compressAudio == null && imeLivePreview == null &&
+            workbenchFifoSize == null && compressAudio == null &&
             imeTranscript == null &&
             crossAppKeep == null &&
             evidenceRetentionPosition == null
@@ -105,7 +104,6 @@ object SettingsDraft {
         searchPercent = null
         workbenchFifoSize = null
         compressAudio = null
-        imeLivePreview = null
         imeTranscript = null
         crossAppKeep = null
         evidenceRetentionPosition = null

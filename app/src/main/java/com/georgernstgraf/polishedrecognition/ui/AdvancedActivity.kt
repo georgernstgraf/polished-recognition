@@ -34,9 +34,7 @@ class AdvancedActivity : Activity() {
     private lateinit var settings: com.georgernstgraf.polishedrecognition.config.SettingsStore
 
     private val compressAudioCheckbox: CheckBox by lazy { findViewById(R.id.compress_audio) }
-    /** #205: the live-preview kill switch (read at session start). */
-    private val livePreviewCheckbox: CheckBox by lazy { findViewById(R.id.ime_live_preview) }
-    /** #229: the dictation-transcript kill switch (read on every tick). */
+    /** #229: the dictation-transcript kill switch (read once per session since #230). */
     private val transcriptCheckbox: CheckBox by lazy { findViewById(R.id.ime_transcript) }
     /** #219: keep cross-app leftover takes in the Workbench. */
     private val crossAppKeepCheckbox: CheckBox by lazy { findViewById(R.id.cross_app_keep) }
@@ -84,9 +82,6 @@ class AdvancedActivity : Activity() {
             // The resolved values depend on provider + model + FORMAT — the format
             // is switched on this very screen, so re-resolve when it flips.
             refreshAutoValues()
-        }
-        livePreviewCheckbox.setOnCheckedChangeListener { _, checked ->
-            if (!silenceDraftWatchers) draft.imeLivePreview = checked
         }
         transcriptCheckbox.setOnCheckedChangeListener { _, checked ->
             if (!silenceDraftWatchers) draft.imeTranscript = checked
@@ -147,7 +142,6 @@ class AdvancedActivity : Activity() {
 
     private fun loadToggles() {
         compressAudioCheckbox.isChecked = SettingsValidation.compressAudio(draft, settings)
-        livePreviewCheckbox.isChecked = SettingsValidation.imeLivePreview(draft, settings)
         transcriptCheckbox.isChecked = SettingsValidation.imeTranscript(draft, settings)
         crossAppKeepCheckbox.isChecked = SettingsValidation.crossAppKeep(draft, settings)
     }

@@ -161,10 +161,18 @@ class SettingsStore(
      * #205 D1: the LIVE PREVIEW kill switch — the dictation grows in the target
      * field through the composing region while it is transcribed. Read once at
      * session start; OFF means zero composing writes and a terminal step that
-     * is byte-identical to the world before the feature. Default ON.
+     * is byte-identical to the world before the feature.
+     *
+     * #230 (Vertrag C, Welle 2): the DEFAULT is OFF — Send is the only commit.
+     * The composing region is word-scaled (a seconds-long lifetime); the
+     * #205 window held it open over minutes, far beyond the design point. The
+     * Settings entry is GONE (replaced by the `ime_transcript` Mitschrift
+     * switch); this pref key stays inert (#175 precedent, no migration) and
+     * only an old install's stale value can still turn the preview on. Welle 3
+     * removes the machinery.
      */
     var imeLivePreview: Boolean
-        get() = prefs.getBoolean(IME_LIVE_PREVIEW_KEY, true)
+        get() = prefs.getBoolean(IME_LIVE_PREVIEW_KEY, false)
         set(value) = prefs.edit { putBoolean(IME_LIVE_PREVIEW_KEY, value) }
 
     /**

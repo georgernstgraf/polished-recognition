@@ -103,12 +103,9 @@ class AdvancedActivityTest {
     fun `toggles write the draft without touching the store`() {
         val activity = launch()
         activity.checkbox(R.id.compress_audio).isChecked = true
-        activity.checkbox(R.id.ime_live_preview).isChecked = false
 
         assertThat(SettingsDraft.compressAudio).isTrue()
-        assertThat(SettingsDraft.imeLivePreview).isFalse()
         assertThat(store.compressAudio).isFalse()
-        assertThat(store.imeLivePreview).isTrue()
     }
 
     /** #219: the cross-app keep checkbox follows the same draft/apply flow. */

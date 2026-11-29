@@ -293,6 +293,18 @@ class VoiceSessionController(
     val livePreview = com.georgernstgraf.polishedrecognition.service.LivePreview()
 
     /**
+     * #230 (Vertrag C, Welle 2): the transcript gate — `!shared &&
+     * imeTranscript`, read ONCE per session at the same seam as
+     * [livePreview]. Deliberately its own flag: the composing preview's
+     * default went OFF in #230 (Send is the only commit), and the Mitschrift
+     * in the keyboard bar must survive that default change. A restored take
+     * never sets it (the pre-#229 behaviour for takes that outlive the
+     * process); a pause/resume within the session keeps it.
+     */
+    var transcriptEnabled: Boolean = false
+        internal set
+
+    /**
      * #185: the session the controller currently owns (recording, parked or
      * processing). The recovery UI must hide it — the IME can still retry it,
      * and a recovery re-run of the same journal would race that retry.
@@ -381,10 +393,14 @@ class VoiceSessionController(
         sessionForcedRaw = false
         // #205: the kill switch is read ONCE per session (owner D1); OFF keeps
         // the whole path byte-identical to the world before this feature.
+        // #230: the default is OFF — Send is the only commit.
         // #205: a keyboard-less caller (RecognitionService, #82) has no field
         // of its own — only the IME's own session may display into the
         // focused field, so a shared session never streams.
         livePreview.begin(!shared && settings.imeLivePreview)
+        // #230: the transcript gate is separate from the composing preview —
+        // the Mitschrift (default ON) survives the live-preview default OFF.
+        transcriptEnabled = !shared && settings.imeTranscript
         state = State.RECORDING
         // Fragment preparation starts BEFORE the capture so a recorder
         // failure can never leave the session without its preparer (#115).

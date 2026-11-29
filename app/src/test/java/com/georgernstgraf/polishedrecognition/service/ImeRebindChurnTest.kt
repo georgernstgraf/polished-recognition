@@ -5,7 +5,6 @@ import android.app.Application
 import android.app.NotificationManager
 import android.view.inputmethod.EditorInfo
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
-import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.georgernstgraf.polishedrecognition.testing.CaptureThreadGuard
 import com.google.common.truth.Truth.assertThat
@@ -131,14 +130,16 @@ class ImeRebindChurnTest {
     }
 
     /**
-     * #218: a parked take keeps the mic FGS up (#83 — Oplus reaps the process
-     * without it), but the microphone is OFF. The notification must switch to
-     * the paused text with the pause icon, and the switch must be a REAL
-     * change under #118 churn suppression (fresh timestamp); a repeated PAUSED
-     * event stays suppressed, the resume back to RECORDING goes through.
+     * #230 (stiller Park): a parked take holds NO foreground service — the
+     * status bar goes silent, always, even while the keyboard is visible. The
+     * deliberate #83 deviation is documented on the handler: without the FGS
+     * the process may be reaped mid-pause — the synchronous snapshot in
+     * pause(), the fragment journal and restore() are the whole contract.
+     * Pinned: RECORDING holds the FGS, PAUSED drops it, a repeated PAUSED
+     * event stays a no-op, the resume re-asserts the FGS fresh.
      */
     @Test
-    fun `a paused take swaps the notification to paused text and pause icon, a repeat is suppressed`() {
+    fun `a parked take drops the foreground service - the status bar goes silent`() {
         val nm = RuntimeEnvironment.getApplication()
             .getSystemService(NotificationManager::class.java)
         val recording = VoiceSessionController.Event.StateChanged(
@@ -149,33 +150,52 @@ class ImeRebindChurnTest {
         )
 
         service.handleEvent(recording)
-        // The first "Listening…" notification rides on the FGS assert — it
-        // counts as `fgs`, never as `notify` (#118 Phase C).
-        assertThat(service.notificationPosts).isEqualTo(0)
         assertThat(service.foregroundAssertions).isEqualTo(1)
+        assertThat(shadowOf(service).lastForegroundNotification).isNotNull()
 
         service.handleEvent(paused)
-        assertThat(service.notificationPosts).isEqualTo(1)
-        val pausedNotification = shadowOf(nm).allNotifications.last()
-        assertThat(shadowOf(pausedNotification).getContentText())
-            .isEqualTo(app.getString(R.string.paused_notification))
-        assertThat(shadowOf(pausedNotification.smallIcon).resId)
-            .isEqualTo(R.drawable.ic_notification_pause)
+        // The FGS (and its notification with it) is GONE.
+        assertThat(shadowOf(service).lastForegroundNotification).isNull()
+        assertThat(shadowOf(nm).getAllNotifications()).isEmpty()
 
-        // The identical paused state is pure churn — no re-post (#118).
+        // A repeated PAUSED event is a no-op — nothing comes back.
         service.handleEvent(paused)
-        assertThat(service.notificationPosts).isEqualTo(1)
+        assertThat(shadowOf(service).lastForegroundNotification).isNull()
 
-        // Resuming is a real change again: the FGS is already asserted, only
-        // the notification text/icon is repaired back to the mic look.
+        // The resume re-asserts the FGS (#230: RECORDING → FGS an).
         service.handleEvent(recording)
-        assertThat(service.notificationPosts).isEqualTo(2)
-        assertThat(service.foregroundAssertions).isEqualTo(1)
-        val resumedNotification = shadowOf(nm).allNotifications.last()
-        assertThat(shadowOf(resumedNotification).getContentText())
-            .isEqualTo(app.getString(R.string.listening_notification))
-        assertThat(shadowOf(resumedNotification.smallIcon).resId)
-            .isEqualTo(R.drawable.ic_notification_mic)
+        assertThat(service.foregroundAssertions).isEqualTo(2)
+        assertThat(shadowOf(service).lastForegroundNotification).isNotNull()
+    }
+
+    /**
+     * #230: a rotation storm mid-RECORDING must not touch the FGS — the rebind
+     * cycle re-asserts nothing (churn `fgs:0`) and the service stays up. The
+     * FREEZE branch keeps the take alive; only PAUSED drops the FGS. The
+     * RECORDING state is real here — the auto-start runs through the
+     * production path (`onInputViewDrawn` → `runAutoStart` →
+     * `controller.start`), exactly like the breath test below.
+     */
+    @Test
+    fun `a rebind storm while recording keeps the foreground service up`() {
+        service.onCreateInputView()
+        service.onStartInputView(field(), false)
+        service.onInputViewDrawn()
+
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+        assertThat(shadowOf(service).lastForegroundNotification).isNotNull()
+
+        // The rotation's rebind cycles on the same instance. The FIRST rebind
+        // line still carries the auto-start's own churn (the interval since
+        // bind 1 spans it); the SECOND one is the quiet storm interval. The
+        // counters reset right after each trace line.
+        service.onStartInputView(field(), false)
+        service.onStartInputView(field(), false)
+
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+        assertThat(shadowOf(service).lastForegroundNotification).isNotNull()
+        assertThat(bindLines().last()).contains("fgs:0")
+        assertThat(service.foregroundAssertions).isEqualTo(0)
     }
 
     /**

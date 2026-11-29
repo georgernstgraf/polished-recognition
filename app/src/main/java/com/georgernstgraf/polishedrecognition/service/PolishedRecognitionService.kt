@@ -171,12 +171,11 @@ class PolishedRecognitionService : RecognitionService() {
                     VoiceSessionController.State.PROCESSING ->
                         updateNotification(getString(R.string.processing_notification))
                     VoiceSessionController.State.PAUSED ->
-                        // #218: the mic is off while the take is parked (the
-                        // FGS stays up, #83) — the notification must say so.
-                        updateNotification(
-                            getString(R.string.paused_notification),
-                            R.drawable.ic_notification_pause
-                        )
+                        // #230 (stiller Park): same mapping as the IME — the
+                        // parked take holds no foreground service; the
+                        // snapshot + journal + restore() contract covers the
+                        // pause (the deliberate #83 deviation).
+                        stopServiceForeground()
                     VoiceSessionController.State.IDLE ->
                         if (awaitingResult) {
                             // Session died without a result (foreign cancel).

@@ -1115,15 +1115,15 @@ open class PolishedVoiceInputIME : InputMethodService() {
                     VoiceSessionController.State.PROCESSING ->
                         updateNotification(getString(R.string.processing_notification))
                     VoiceSessionController.State.PAUSED ->
-                        // #218: a parked take holds the mic FGS up (#83 — Oplus
-                        // reaps the process without it), but the mic is OFF.
-                        // The notification must say so: paused text + pause
-                        // icon; the text change also yields a fresh timestamp
-                        // under #118 churn suppression.
-                        updateNotification(
-                            getString(R.string.paused_notification),
-                            R.drawable.ic_notification_pause
-                        )
+                        // #230 (stiller Park): a parked take holds NO foreground
+                        // service — the status bar goes silent, always, even
+                        // while the keyboard is visible. This deliberately
+                        // deviates from #83 (the FGS used to guard the parked
+                        // take against the Oplus reaper): without the FGS the
+                        // process may be reaped mid-pause — the synchronous
+                        // snapshot in pause(), the fragment journal and
+                        // restore() are the whole contract now.
+                        stopMicForeground()
                     VoiceSessionController.State.IDLE -> {
                         // #205 I1: every path that ends the take without a
                         // delivery (a cancel, an external teardown) clears the
@@ -1133,7 +1133,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
                         abandonLivePreview(restoreSelection = true)?.let { showToast(it) }
                         stopMicForeground()
                     }
-                    else -> Unit
                 }
             }
             is VoiceSessionController.Event.DisplayChanged -> handleDisplayChanged(event)
@@ -1676,10 +1675,11 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * #229: the transcript's content write — bypasses the render throttle on
      * purpose (the user watches the text grow). Only a live take of THIS
      * keyboard fills it: no transcript outside RECORDING/PAUSED (a draining
-     * PROCESSING tail must not repopulate the hidden view), never for a
-     * shared session (`livePreview.enabled` is the `!shared && …` gate set at
-     * session start — Welle 3 gives it the standalone `transcriptEnabled`
-     * flag), and never when the kill switch is off.
+     * PROCESSING tail must not repopulate the hidden view) and never for a
+     * shared session or when the kill switch was off at session start — both
+     * ride the session-start gate `transcriptEnabled` (#230: decoupled from
+     * `livePreview.enabled`, whose `imeLivePreview` default went OFF; the
+     * kill switch is read once per session, like the #205 D1 preview switch).
      */
     private fun updateTranscript(text: String) {
         val view = transcriptView ?: return
@@ -1687,7 +1687,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
         if (state != VoiceSessionController.State.RECORDING &&
             state != VoiceSessionController.State.PAUSED
         ) return
-        if (!settings.imeTranscript || !controller.livePreview.enabled) return
+        if (!controller.transcriptEnabled) return
         view.text = text
     }
 
@@ -2141,12 +2141,13 @@ open class PolishedVoiceInputIME : InputMethodService() {
         stageText?.visibility =
             if (s == VoiceSessionController.State.PROCESSING) View.VISIBLE else View.GONE
         // #229: the transcript's VISIBILITY is bar state (a pure function of
-        // the session state + the session gate + the kill switch, so the
-        // #118 signature scheme covers it). Hidden also CLEARS the content,
-        // so a fresh take never shows the previous take's text.
+        // the session state + the session gate, so the #118 signature scheme
+        // covers it). Hidden also CLEARS the content, so a fresh take never
+        // shows the previous take's text. (#230: the gate is the standalone
+        // `transcriptEnabled`, not `livePreview.enabled`.)
         val transcriptVisible = (s == VoiceSessionController.State.RECORDING ||
             s == VoiceSessionController.State.PAUSED) &&
-            settings.imeTranscript && controller.livePreview.enabled
+            controller.transcriptEnabled
         if (!transcriptVisible) transcriptView?.text = ""
         transcriptView?.visibility =
             if (transcriptVisible) View.VISIBLE else View.GONE
@@ -2478,6 +2479,11 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 controller.detach()
             }
             VoiceSessionController.State.PAUSED -> {
+                // #230 (stiller Park): the parked take holds no FGS any more —
+                // make sure the status bar is silent even when the pause
+                // happened while this instance was already detached from the
+                // event stream.
+                stopMicForeground()
                 controller.snapshot()
                 controller.detach()
             }

@@ -192,11 +192,15 @@ class VoiceSessionControllerSecondaryTest {
         // streaming its transcript into whatever field the IME is bound to
         // would be wrong by construction.
         assertThat(controller.livePreview.active).isFalse()
+        // #230: the transcript gate is closed for a shared session too.
+        assertThat(controller.transcriptEnabled).isFalse()
         controller.cancel()
     }
 
     @Test
     fun `the IME's own session starts the live preview`() {
+        // #230: the default is OFF — turn the stale pref on for this pin.
+        settings.imeLivePreview = true
         val controller = newController()
         try {
             controller.start { }
@@ -205,6 +209,27 @@ class VoiceSessionControllerSecondaryTest {
 
         assertThat(controller.livePreview.active).isTrue()
         assertThat(controller.livePreview.enabled).isTrue()
+        controller.cancel()
+    }
+
+    /**
+     * #230 (Vertrag C): with `ime_live_preview` at its new default OFF, the
+     * composing preview never starts — but the transcript gate
+     * (`transcriptEnabled`) still opens for the IME's own session. This is
+     * the decoupling that lets the Mitschrift survive the default change.
+     */
+    @Test
+    fun `the IME's own session opens the transcript gate with the preview off`() {
+        assertThat(settings.imeLivePreview).isFalse()
+        val controller = newController()
+        try {
+            controller.start { }
+        } catch (_: Throwable) {
+        }
+
+        assertThat(controller.transcriptEnabled).isTrue()
+        assertThat(controller.livePreview.enabled).isFalse()
+        assertThat(controller.livePreview.active).isFalse()
         controller.cancel()
     }
 }

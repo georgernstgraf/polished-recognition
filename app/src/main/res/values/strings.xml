@@ -17,8 +17,6 @@
     <string name="reasoning_level">Reasoning level</string>
     <string name="test_token">Test Token</string>
     <string name="compress_audio">Slow connection: upload OGG/Opus</string>
-    <string name="live_preview">Live preview in the text field</string>
-    <string name="live_preview_hint">While you dictate, the transcript grows in the field you are typing into. It is display only — Send still inserts the finished text exactly once. Off: nothing is written until Send.</string>
     <string name="ime_transcript">Show the dictation transcript in the keyboard</string>
     <string name="ime_transcript_hint">While you dictate, the transcript grows in the keyboard bar itself. It is display only — nothing is written into the text field until Send. Off: the bar shows the timer only.</string>
     <!-- #219: keep cross-app leftover takes in the Workbench (default ON). -->
@@ -94,7 +92,6 @@
     <string name="custom_provider">Custom provider…</string>
     <string name="listening_notification">Listening…</string>
     <string name="processing_notification">Processing voice input…</string>
-    <string name="paused_notification">Paused…</string>
     <string name="reset_prompt">Reset</string>
     <string name="prompt_variables" translatable="false">Variables:</string>
     <string name="enable_voice_keyboard">Enable Voice Keyboard (IME)</string>
