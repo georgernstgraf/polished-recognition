@@ -1,5 +1,15 @@
 # Persistence Log
 
+## 2026-11-29 (#224 — Groq-Regression: die Wire-Identitätsfelder sind weg, die Kopplung bleibt lokal, 6fb6e87)
+
+* **Update**: [decisions/stt-providers.md](decisions/stt-providers.md) — neue Entscheidung 2026-11-29 (#224): Request↔Fragment-Kopplung ist LOKAL, die Leitung trägt keine Identität; #184s Entscheidung (gleicher Eintrag) nach [HISTORY.md](HISTORY.md) verschoben; der #183-Eintragaires `@PartMap`-Verweis korrigiert.
+* **Update**: [state/stt-providers.md](state/stt-providers.md) — neuer #224-Abschnitt (Vorfall, Wurzel, Fix 6fb6e87, Prinzip, bewusst aufgegebenes serverseitiges Dedupe, Owner-Check); der #184-Abschnitt nach [HISTORY.md](HISTORY.md) verschoben.
+* **Update**: [pitfalls/stt-providers.md](pitfalls/stt-providers.md) — neuer Bullet: „unknown fields are ignored" ist eine Annahme, Groq 400t unbekannte multipart-Felder; die Leitung bekommt nur dokumentierte Felder.
+* **Update**: [HISTORY.md](HISTORY.md) — zwei SUPERSEDED-Einträge (decisions + state #184) mit Grund #224.
+* **Update**: [HANDOFF.md](HANDOFF.md) — #224 als neuer Top-Eintrag mit Owner-Check; Rest unverändert.
+* **Update**: [STATE.md](STATE.md) — Statuszeile führt #224, Current Focus um #224 ergänzt.
+* **Update**: [index.md](index.md), [pitfalls/index.md](pitfalls/index.md) — Counts neu gezählt (294 → 295).
+
 ## 2026-11-28 (#223 — Import/Export Plaintext Config, b6f5872)
 
 * **Update**: [state/settings.md](state/settings.md) — neuer #223-Abschnitt (ConfigTransfer v1 JSON, drei Prefs-Dateien, replace-all atomar, excluded device-learned data, beide SAF-Flows mit Warn-Dialogen, Verifikationsstand, Owner-Check); `sources` um #223 ergänzt.

@@ -3,14 +3,40 @@ type: State
 title: Project State — STT, LLM and Providers
 description: Failure classification, uploads, provider behaviour.
 tags: [knowledge, state, stt-providers]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-26T19:40:00Z }
-sources: ["#206", "#153"]
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T09:55:00Z }
+sources: ["#206", "#153", "#224"]
 status: stable
 ---
 
 # Project State — STT, LLM and Providers
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #224 — the wire identity fields are dropped; Groq works again (2026-11-29, shipped — `owner-verdict`)
+
+- **Incident:** switching STT to Groq Whisper broke every dictation with
+  `HTTP 400 — unknown param 'session_id'` (OnePlus screenshot 2026-11-29 09:25). The two takes
+  of that morning survived as incomplete Workbench dictations (the #182 journal — nothing lost).
+- **Root cause:** #184 sent `session_id`/`fragment_index`/`attempt` as multipart fields; Groq's
+  schema-strict API 400s on the first unknown param. "Unknown fields are ignored" was an
+  assumption, not a property of OpenAI-compatible servers.
+- **Fix (6fb6e87):** the serialization is gone, the LOCAL attribution stays —
+  `SttRequestRunner.idempotencyFields()` deleted, the multipart body is byte-identical to
+  pre-#184 (file / model / response_format / prompt); `OpenAiSttApiService` lost the
+  `@PartMap extraFields` parameter from both variants (the runner was its only caller — the
+  compiled five-arg signature IS the no-extra-fields guarantee). `run(sessionId, fragmentIndex)`
+  and the local log records are KEPT: the fragment identity still lands in `stt-upload.json`
+  (sessionId, fragmentIndex) and `stt-latency.json` (attempt 1→2→3).
+- **Principle (owner):** a specific request object belongs to a specific fragment — the
+  assignment lives in our own code objects and can never become a provider-compatibility
+  problem. See `decisions/stt-providers.md`.
+- **Consciously given up:** server-side dedupe of repeated uploads (only the own aitranscribe
+  gateway ever saw the fields).
+- **Tests:** the three #184 wire assertions inverted (local records MUST carry the identity);
+  full suite green (`:core:test` + `:app:testDebugUnitTest`), lint 0, release on all three
+  devices (OnePlus `f6de166c`, A03 `R7SRB06XF5K`, Pixel `68251JEA307489`).
+- **Owner check:** (a) Retry STT on the two saved dictations — both transcribe through Groq;
+  (b) a fresh dictation — no 400 toast.
 
 ## #153 — reasoning_effort on the LLM chat wire (2026-11-26, shipped)
 

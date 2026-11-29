@@ -3,13 +3,38 @@ type: Decisions
 title: Decisions — STT, LLM and Providers
 description: Endpoint configuration, model listing, prompts, failure classification, retries, uploads, language handling and latency.
 tags: [knowledge, decisions, stt-providers]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-26T21:05:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T09:55:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-11-29T09:55:00Z }
+sources: ["#206", "#214", "#224"]
 status: stable
 ---
 
 # Decisions — STT, LLM and Providers
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-11-29: #224 — Die Request↔Fragment-Kopplung ist LOKAL; die Leitung trägt keine Identität
+
+#184s wire copy (`session_id`, `fragment_index`, `attempt` als multipart-Felder) ist REVERTIERT
+(6fb6e87): Groq antwortet auf jedes unbekannte multipart-Feld mit HTTP 400 `unknown param` —
+„unknown fields are ignored" war eine Annahme über OpenAI-kompatible Server, die schema-strenge
+Provider brechen. Owner-Prinzip, das die Entscheidung trägt:
+
+- **Ein spezifisches Request-Objekt gehört zu einem spezifischen Fragment — und diese Zuordnung
+  lebt in den eigenen Code-Objekten, nie auf der Leitung.** Der Runner erhält `sessionId`/
+  `fragmentIndex`/`attempt` weiter und schreibt sie in die LOKALEN `stt-upload`/`stt-latency`-
+  Records; Journal und `SessionBundle` tragen die Identität ohnehin. Die Zuordnung ist damit
+  lokal vollständig und kann niemals ein Provider-Kompatibilitätsproblem werden.
+- **Der multipart-Body ist wieder byte-identisch zu pre-#184** (file / model / response_format /
+  prompt). `OpenAiSttApiService` hat den `@PartMap extraFields`-Parameter ganz verloren — die
+  kompilierte Fünffach-Signatur ist selbst die „nichts Extra auf die Leitung"-Garantie.
+- **Bewusst aufgegeben:** serverseitiges Dedupe wiederholter Uploads. Nur das eigene
+  aitranscribe-Gateway hat die Felder je gesehen; der Client (`offer()`/Worker-Sortierung,
+  `transcripts.putIfAbsent`) war ohnehin die erste Garantie.
+- **Testbild verschoben, nicht gelöscht:** die drei #184-Wire-Assertions in
+  `SttRequestRunnerTest` sind invertiert — die lokalen Records MÜSSEN die Identität tragen
+  (sessionId/fragmentIndex im Upload-Record, attempt 1→2→3 über die Rotation), während der
+  Wire keine Extra-Felder mehr haben kann.
 
 ## 2026-11-26: #214 — Tokens gehören zur URL: geteilter Tresor, aktiv schlägt Tresor, Unvalidiertes ist wertlos
 
@@ -131,7 +156,8 @@ Stellen benutzt: Runner (Versuche), Journal (Grund), UI (Aktion).
   die AUTH/PROTOCOL in einen Hinweis übersetzt (`SttFailureText`) und den
   technischen Detailtext ANHÄNGT statt ihn zu ersetzen (CONVENTIONS: der Nutzer
   muss sehen, was kaputt ist).
-- **Kein Wire-Feld für die Klasse:** #184s `@PartMap` bleibt unverändert. Ein
+- **Kein Wire-Feld für die Klasse:** die Klasse reist nur in Journal/Bundle/Exception (#224
+  reverting sogar #184s ganze `@PartMap` — die Leitung trägt gar keine Extra-Felder mehr). Ein
   Server, der eine Fehlerklasse vom Client braucht, existiert nicht; das Journal
   ist der Ort, an dem die Klasse gebraucht wird (#185).
 - **Redaction statt Verzicht auf den Body:** `LogRedaction` (Bearer, `sk-`/`gsk_`
@@ -139,37 +165,6 @@ Stellen benutzt: Runner (Versuche), Journal (Grund), UI (Aktion).
   forensisch (10-MB-Cap unverändert), nur Credentials werden ersetzt — die
   Token-Zeichenklasse schließt `"`/`'` aus, sonst frisst sie das schließende
   Quote und macht das JSON ungültig.
-
-## 2026-11-20: #184 — Identität als EIN `@PartMap`, leerer Map = unverändertes Wire-Format
-
-Ein Retry darf nie ein neues Fragment vortäuschen; die Fragment-Identität muss
-auf die Leitung. Die Form ist bewusst so gewählt, dass **kein bestehender
-Server** etwas merken kann.
-
-- **Ein `@PartMap` statt drei `@Part`-Parametern:** `session_id`,
-  `fragment_index`, `attempt` sind gewöhnliche multipart-Felder in EINER Map.
-  Neue Felder (z. B. #183s Fehlerklasse, #186s Offline-Zustand) erweitern nur
-  die Map, nicht die Retrofit-Signatur — und damit nicht die ~36 Mock-Stellen
-  in den Tests.
-- **Leerer Map = byte-identisch zu vorher:** der Legacy-Chunk-Pfad
-  (`TranscriptionPipeline.runStt`) und der Analyzer übergeben keine Identität,
-  senden also exakt das alte Request. Das ist der Grund, `sessionId == null`
-  als alles-oder-nichts zu behandeln statt „attempt immer mitschicken".
-- **`fragment_index` ist 0-basiert** und identisch mit dem Schlüssel in
-  `session.json` und im Journal; die Log-Spalte `chunk` bleibt die 1-basierte
-  Menschen-Nummerierung (#115). Zwei Zahlen, zwei Bedeutungen — bewusst, weil
-  ein Umnummerieren des Wire-Feldes die Idempotenz-Key-Zusage bräche.
-- **Der Client ist die eigentliche Garantie, nicht der Server:** `offer()`
-  und der Worker sortieren pro Index, `transcripts.putIfAbsent` ist die zweite
-  Linie gegen einen zweiten Erfolg. Ein verlorenes Ack + Retry kann serverseitig
-  doppelt transkribieren — genau dafür existiert der Key
-  `session_id:fragment_index`, den ein Gateway später adoptieren kann.
-- **Keine neuen `session.json`-Felder:** die im Issue geforderten Identifikatoren
-  sind dort bereits vorhanden — `SessionBundle.sessionId` ist exakt die
-  gesendete `session_id` (derselbe Controller-Wert) und der Fragment-Record ist
-  per `fragment_index` verschlüsselt. Sie zu duplizieren wäre Redundanz ohne
-  Prüfwert; das Journal trägt die Identität ohnehin im Verzeichnis- und
-  Dateinamen.
 
 ## 2026-10-07: Source-language clause carries Whisper language probability; ISO codes mapped via LanguageMapper (#105, CLOSED)
 - **Choice**: `SttResponse`/`SttResult` gained `languageProbability: Float?` (Gson `@SerializedName("language_probability")`). The clause has three branches: probability present → `"The Whisper service detected the recognized language as <Name> with a probability of X percent."` (owner wording variant B, `Math.round(prob * 100)`); absent (e.g. GROQ) → the old `"The STT service transcribed audio spoken in <Name>."`; language null/blank/`"unknown"` → clause dropped (unchanged). No confidence threshold, no preferred-language setting — the owner decided the LLM should see the number and judge for itself. New `config/LanguageMapper` (complete 100-entry Whisper `LANGUAGES` table) maps ISO codes (`"de"`) and full names (`"German"`, case-insensitive) to display names with a capitalized-words fallback; both clause branches use it (replacing the private `capitalizeWords`).

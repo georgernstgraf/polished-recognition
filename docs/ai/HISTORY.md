@@ -3,7 +3,7 @@ type: History Archive
 title: History
 description: Append-only archive of superseded decisions and pruned entries.
 tags: [knowledge, history, audit]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-28T10:15:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T09:55:00Z }
 status: stable
 ---
 
@@ -11,6 +11,47 @@ status: stable
 
 Chronological archive of superseded decisions and pruned entries.
 Entries here are no longer active truth. Never delete from this file.
+
+## 2026-11-20 (SUPERSEDED 2026-11-29, origin: decisions/stt-providers.md, reason: #224 — the wire copy of the fragment identity breaks schema-strict providers (Groq: HTTP 400 `unknown param`); the request↔fragment coupling stays local, decision entry "Die Request↔Fragment-Kopplung ist LOKAL"): #184 — Identität als EIN `@PartMap`, leerer Map = unverändertes Wire-Format
+
+Ein Retry darf nie ein neues Fragment vortäuschen; die Fragment-Identität muss
+auf die Leitung. Die Form ist bewusst so gewählt, dass **kein bestehender
+Server** etwas merken kann.
+
+- **Ein `@PartMap` statt drei `@Part`-Parametern:** `session_id`,
+  `fragment_index`, `attempt` sind gewöhnliche multipart-Felder in EINER Map.
+  Neue Felder (z. B. #183s Fehlerklasse, #186s Offline-Zustand) erweitern nur
+  die Map, nicht die Retrofit-Signatur — und damit nicht die ~36 Mock-Stellen
+  in den Tests.
+- **Leerer Map = byte-identisch zu vorher:** der Legacy-Chunk-Pfad
+  (`TranscriptionPipeline.runStt`) und der Analyzer übergeben keine Identität,
+  senden also exakt das alte Request. Das ist der Grund, `sessionId == null`
+  als alles-oder-nichts zu behandeln statt „attempt immer mitschicken".
+- **`fragment_index` ist 0-basiert** und identisch mit dem Schlüssel in
+  `session.json` und im Journal; die Log-Spalte `chunk` bleibt die 1-basierte
+  Menschen-Nummerierung (#115). Zwei Zahlen, zwei Bedeutungen — bewusst, weil
+  ein Umnummerieren des Wire-Feldes die Idempotenz-Key-Zusage bräche.
+- **Der Client ist die eigentliche Garantie, nicht der Server:** `offer()`
+  und der Worker sortieren pro Index, `transcripts.putIfAbsent` ist die zweite
+  Linie gegen einen zweiten Erfolg. Ein verlorenes Ack + Retry kann serverseitig
+  doppelt transkribieren — genau dafür existiert der Key
+  `session_id:fragment_index`, den ein Gateway später adoptieren kann.
+- **Keine neuen `session.json`-Felder:** die im Issue geforderten Identifikatoren
+  sind dort bereits vorhanden — `SessionBundle.sessionId` ist exakt die
+  gesendete `session_id` (derselbe Controller-Wert) und der Fragment-Record ist
+  per `fragment_index` verschlüsselt. Sie zu duplizieren wäre Redundanz ohne
+  Prüfwert; das Journal trägt die Identität ohnehin im Verzeichnis- und
+  Dateinamen.
+
+## 2026-11-20 (SUPERSEDED 2026-11-29, origin: state/stt-providers.md, reason: #224 reverted the wire identity; the local-attribution half of this section is preserved verbatim in the new #224 section): #184 — idempotent fragment uploads (2026-11-20, shipped)
+
+- **Was:** every request was a bare multipart WAV with an optional prompt — the third attempt of fragment 7 was indistinguishable from fragment 8, so a lost acknowledgement plus a retry could append the same text twice at a server that does not dedupe.
+- **Wire:** `session_id`, `fragment_index` (0-based, the journal/`session.json` key) and `attempt` go out as ordinary multipart fields through ONE `@PartMap` on `transcribeAudioSync`/`transcribeAudio`. An **empty** map omits all three, so the legacy chunk path and every server that ignores unknown fields keep the exact pre-#184 request.
+- **Retries:** all attempts repeat the same identity and bump only `attempt`; the #117 prompt-rejection retry (HTTP 400) also re-sends the same identity, or a server would see two fragments.
+- **Client guarantee:** `offer()` + the worker already key on the fragment index, and `transcripts.putIfAbsent` is the second line — a second success for one index is dropped with a `duplicate success … dropped` log line instead of doubling the joined text.
+- **Pitfall found:** Retrofit rejects Kotlin's `Map<String, out RequestBody>` (`? extends` wildcard) — `@JvmSuppressWildcards` is mandatory, and the failure appears only at the first REAL call; the `:analyzer` `ReplayCommandTest` (real Retrofit) caught it, no mocked test could.
+- **Deviation:** no new `session.json` fields — `SessionBundle.sessionId` IS the sent `session_id` and the fragment record is keyed by the same index, so duplicating them would add no verifiable information (DECISIONS entry).
+- **Tests:** 802 → **806** (`SttRequestRunnerTest` +3: identity fields, retry identity, empty map; `FragmentTranscriberTest` +1: per-fragment identity). No version bump.
 
 ## 2026-10-14 (SUPERSEDED 2026-10-15, origin: DECISIONS.md, reason: signing facts were verified on claw only and are wrong for think; the "exclusively CI" deployment rule was an agent overgeneralization of a one-time owner availability statement — corrected by the 2026-10-15 #147 entry): #139 — device deployments run exclusively through CI release downloads (keyless local hosts by design) + harness CI workflow
 

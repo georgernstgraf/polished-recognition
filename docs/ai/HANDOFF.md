@@ -3,11 +3,14 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-28T21:55:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T09:55:00Z }
 status: stable
 ---
 
 # Hand Off
+
+**#224 (2026-11-29, IMPLEMENTED — OPEN, `owner-verdict`): the Groq regression is fixed — the request↔fragment coupling stays local.**
+`6fb6e87`: #184's wire identity fields (`session_id`/`fragment_index`/`attempt`) broke Groq (`HTTP 400 unknown param`); the serialization is reverted (multipart byte-identical to pre-#184), `OpenAiSttApiService` lost `@PartMap extraFields`, and the LOCAL attribution stays (`run(sessionId, fragmentIndex)` → `stt-upload.json`/`stt-latency.json`, journal, `SessionBundle`). Tests green (`:core` + `:app`), lint 0, release installed on ALL THREE devices 2026-11-29 (OnePlus `f6de166c`, A03 `R7SRB06XF5K`, Pixel `68251JEA307489`). **Owner check:** (a) Workbench → Retry STT on the two dictations from 09:25 — both transcribe through Groq; (b) fresh dictation — no 400 toast. See `decisions/stt-providers.md` + `state/stt-providers.md` + `pitfalls/stt-providers.md`.
 
 **#223 (2026-11-28, IMPLEMENTED — OPEN, `owner-verdict`): import/export plaintext config in Settings → Advanced.**
 `b6f5872`: export (plaintext-keys warning dialog → SAF create, filename `PLAINTEXT-KEYS-DELETE-AFTER-USE-polished-config.json`) and import (SAF open → validate → replace-all confirmation → apply → reload); `ConfigTransfer.kt` (v1 JSON over the three config prefs files, atomic on malformed input, commit() not apply(); device-learned data `known_apps`/`opencode_session_id`/`stt_profiles` excluded). Tests 1245 → 1255 forced, lint 0, release installed on BOTH devices 2026-11-28 (Pixel 10a `68251JEA307489`, A03 `R7SRB06XF5K`). **Owner check:** export on the Pixel → JSON contains keys in plaintext; import back after a config change → replace-all + count toast. See `state/settings.md`, `pitfalls/foundations.md` (the KDoc `*/*` gotcha), `pitfalls/device-lab.md` (the Pixel's DNS saga).

@@ -3,13 +3,15 @@ type: Pitfalls
 title: Pitfalls — STT, LLM and Providers
 description: HTTP shape, provider endpoints and models, uploads, language handling, Whisper behaviour and latency.
 tags: [knowledge, pitfalls, stt-providers]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-25T12:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T09:55:00Z }
 status: stable
 ---
 
 # Pitfalls — STT, LLM and Providers
 
 Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this area are appended here.
+
+- **„OpenAI-kompatible Server ignorieren unbekannte Felder" ist eine Annahme, kein Eigentum der API — Groq antwortet `HTTP 400 unknown param` (2026-11-29, #224).** #184 legte `session_id`/`fragment_index`/`attempt` als multipart-Felder auf JEDEN STT-Upload; die eigene Gateway-Welt (aitranscribe, LiteLLM) tolerierte das, Groqs schema-strenge API brach damit auf jedem Fragment. Regel, die bleibt: die Request↔Fragment-Kopplung ist LOKAL (Runner-Parameter, `stt-upload`/`stt-latency`-Records, Journal) — die Leitung bekommt nur Felder, die der Provider DOKUMENTIERT. Ein `@PartMap`-Extra ist ein opt-in für Server, die man selbst betreibt. (Das Retrofit-`@JvmSuppressWildcards`-Fallstrick-Bullet unten bleibt wahr für den Tag, wo wieder eine PartMap nötig ist — der #224-Undo hat sie entfernt, nicht die Lektion.)
 
 - **Der Provider-Fehler-BODY ist das Signal, die Rate-Limit-Header sind es NICHT (2026-11-22, #75).** Das School-Gateway (nginx + LiteLLM) darf `x-ratelimit-*` und `retry-after` strippen oder ersetzen — in den 100 gemessenen Request-Records waren sie nie die Grundlage einer Entscheidung, der Body war immer da. Deshalb entscheidet `ProviderError` (aus dem Body) über `SttFailure.BUDGET`, und `headers`/`rateLimit` sind reine Diagnose. Wer eine Nutzer-Entscheidung an einen Header hängt, baut ein Feature, das auf genau der Installation verschwindet, für die es gedacht war. Zweiter Teil derselben Falle: `response.errorBody()` ist EINMALIG lesbar — einmal lesen, das Ergebnis auf der Exception tragen; ein zweiter Lesezugriff (z. B. im Transcriber) sieht nichts mehr. Und: die Feld-Kappung in `ProviderError` (64 Zeichen für `type`/`code`) darf NICHT auf `message` angewendet werden — sie kappte den Provider-Satz mitten im Satz (`… Spend=5.0006,` / Test `the measured budget body parses and is a budget refusal` hat es gefangen).
 
