@@ -107,7 +107,7 @@ Follow these without question. Do not deviate unless explicitly told.
 - **Re-run sends only the missing fragments.** The `DONE` text is spliced in index order; a fragment costs a request only when it has no stored transcript. The upload is the journal's own composed file (byte-identical), the prompt is the RECORDED one, and the echo is trimmed by `EchoTrim` — the same rule the live worker uses. Never reconstruct a session WAV for a re-run (OGG cannot be decoded on device, and the prompts would be lost); reconstruction exists only for **sharing** (`recovery/RecoveryAudio`).
 - **The re-run stops at the first failure** and leaves the journal as it is (`markFailed` with class + HTTP code); a `DONE` flip is durable, so a cancelled run resumes. Never let a recovery become a second retry storm — the runner's own transient retries inside one fragment are the only retries.
 - **A recovery never competes with a dictation.** `JournalReplay.beforeFragment` yields while the controller is RECORDING or PROCESSING, and `RecoveryCoordinator` refuses to start a second run. The auto path remembers the sessions it tried per PROCESS (`autoAttempted`) so re-entering the launcher does not re-upload a session that just failed; a manual re-run from the list is always allowed.
-- **Auto-retry only what can heal**: `TRANSIENT` (network) and "no failure class" (interruption). `AUTH`, `PROTOCOL`/`NEEDS_MANUAL`, `TERMINAL` and `BUDGET` stay for the manual Retry STT — waiting cannot fix a dead token, a broken provider envelope or an empty balance. The rule is `RecoveryReason.autoRetryable`, not a condition in an Activity.
+- **Auto-retry what may heal (exclusion list, #225)**: every failure class is auto-attempted ONCE per process — including `PROTOCOL` and `TERMINAL`, because a failure shaped by our own shipped code (the #224 Groq 400s) is obsolete after the fix, and a fixed cause must heal its own residue instead of leaving a standing banner. Only `AUTH` (a dead token) and `BUDGET` (an empty balance, #75) stay for the manual Retry STT — asking again cannot clear either. The bound is `RecoveryCoordinator.autoAttempted` (one attempt per process); the rule is `RecoveryReason.autoRetryable`, not a condition in an Activity.
 - **The text is stored before the journal is deleted** (append to `DictationStore`, verify, then `markCompleted` + `deleteSession`). A failed polish falls back to the RAW transcript; a failed store keeps the journal. Deleting the audio first would be the one unrecoverable mistake.
 - **Enablement comes from `ui/RecoveryActions.enabled(...)`** (house pattern) — the page and the layout carry no rule of their own. Since #188 the actions live on the leftover page in the Workbench (`workbench_retry_stt` / `_restore_text` / `_share_audio` / `_dismiss_leftover`); there is no recovery screen any more, so the leftovers are part of `ContrastMatrix` through the Workbench.
 - **The Workbench banner is the only entry point** and is `GONE` at zero pending (no dead UI). The feedback Toast goes out BEFORE the first request.
@@ -161,6 +161,13 @@ The transcription pipeline resolves the following template variables at runtime.
 
 ## STT failure classes (#183, extended by #75)
 
+- **HTTP 4xx is a client error and is never retried one-to-one** (owner,
+  2026-11-29): only the transient family (IOException/timeouts, 408, 429, 5xx)
+  backs off and re-asks, and the only 4xx re-send is a MODIFIED request (the
+  #122 prompt drop on a 400 that names our own parameter). A 4xx whose BODY
+  names a spend wall is BUDGET (#75) — one request, never retried. Session-level
+  recovery (`RecoveryCoordinator`) replays a failed session once per process
+  through the current code — a NEW request shape after a fix, not a repeat.
 - **Every STT failure is classified BEFORE anything acts on it**
   (`pipeline/SttFailureClassifier`, pure): TRANSIENT (IOException/timeouts,
   408, 429, 5xx), AUTH (401/403), BUDGET (#75: a 4xx whose error BODY names a

@@ -90,8 +90,10 @@ class RecoveryCoordinator(
 
     /**
      * `true` when the Workbench may retry this session on its own: unfinished,
-     * a retryable reason (#183 class), audio still present, not the session the
-     * IME is currently holding, and not already attempted in this process.
+     * not a wall (#225: everything except AUTH and BUDGET is attempted once —
+     * a fixed cause heals its own residue), audio still present, not the
+     * session the IME is currently holding, and not already attempted in this
+     * process.
      */
     fun shouldAutoRecover(summary: FragmentJournal.SessionSummary): Boolean {
         if (summary.completed) return false

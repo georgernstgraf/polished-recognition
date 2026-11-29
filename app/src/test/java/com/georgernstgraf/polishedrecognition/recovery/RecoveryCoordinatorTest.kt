@@ -98,6 +98,26 @@ class RecoveryCoordinatorTest {
     }
 
     @Test
+    fun `a terminal failure is auto-attempted once per process, a budget wall never`() {
+        // #225: a TERMINAL failure may be shaped by our own shipped code (the
+        // #224 Groq 400s) — the fixed app heals its own residue with one
+        // replay per process. A budget wall is never asked again (#75).
+        seed(session, failureClass = "TERMINAL")
+        seed(other, failureClass = "BUDGET")
+
+        assertThat(coordinator.shouldAutoRecover(summaryOf(session))).isTrue()
+        assertThat(coordinator.shouldAutoRecover(summaryOf(other))).isFalse()
+
+        coEvery { replay.replay(session, any()) } returns
+            Result.failure(IllegalStateException("still broken"))
+        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns Result.success("x")
+
+        assertThat(coordinator.startAuto(listOf(summaryOf(session)))).isTrue()
+        assertThat(coordinator.shouldAutoRecover(summaryOf(session))).isFalse()
+        assertThat(coordinator.startAuto(listOf(summaryOf(session)))).isFalse()
+    }
+
+    @Test
     fun `an interrupted session and a completed one are treated differently`() {
         seed(session)
         seed(other, failureClass = "TRANSIENT")

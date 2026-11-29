@@ -37,13 +37,17 @@ class RecoveryReasonTest {
     }
 
     @Test
-    fun `only network failures and interruptions are retried automatically`() {
+    fun `a protocol or terminal failure is retried automatically, a dead token and a budget wall never`() {
+        // #225: a TERMINAL/PROTOCOL failure may be shaped by our own shipped
+        // code (the #224 Groq 400s) — obsolete after the fix, so the session
+        // is replayed through the current code. AUTH and BUDGET stay manual.
         assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.NETWORK)).isTrue()
         assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.INTERRUPTED)).isTrue()
+        assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.PROTOCOL)).isTrue()
+        assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.TERMINAL)).isTrue()
 
         assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.AUTH)).isFalse()
-        assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.PROTOCOL)).isFalse()
-        assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.TERMINAL)).isFalse()
+        assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.BUDGET)).isFalse()
         assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.COMPLETED)).isFalse()
     }
 

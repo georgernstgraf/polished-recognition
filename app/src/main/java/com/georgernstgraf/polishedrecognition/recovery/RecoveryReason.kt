@@ -58,10 +58,21 @@ object RecoveryReason {
     }
 
     /**
-     * #185: what the Workbench retries on its own when it is entered. A dead
-     * token, a provider protocol problem, a rejected request — and #75's
-     * exhausted budget — do not heal by waiting, so they stay for the manual
-     * list. Network failures and interruptions do.
+     * #225: what the Workbench retries on its own when it is entered. The
+     * principle is "a fixed cause heals its own residue" (owner, 2026-11-29):
+     * a failure whose shape was our own shipped code — the #224 Groq 400s —
+     * is obsolete after the fix, so the session is replayed through the
+     * CURRENT code and settings instead of waiting for a manual Retry STT
+     * that leaves a standing banner behind. Only the real walls stay manual:
+     * `AUTH` (a rejected token — asking again is wrong) and `BUDGET` (#75 —
+     * asking again cannot fill the balance). `COMPLETED` is not a failure.
+     *
+     * This is NOT a one-to-one retry. The per-request rule
+     * (`SttRequestRunner.attemptsFor`) is untouched: a 4xx costs exactly one
+     * request. The bound lives at the session level —
+     * `RecoveryCoordinator.autoAttempted` gives every session ONE auto
+     * attempt per process, so a genuinely still-broken request costs one
+     * replay per session per process and then re-records its class.
      *
      * #186: an OFFLINE session is the strongest case of "heals by waiting" —
      * it never reached the provider at all — so it is auto-retryable like a
@@ -69,5 +80,5 @@ object RecoveryReason {
      * still offline at zero requests.
      */
     fun autoRetryable(kind: Kind): Boolean =
-        kind == Kind.NETWORK || kind == Kind.INTERRUPTED || kind == Kind.OFFLINE
+        kind != Kind.AUTH && kind != Kind.BUDGET && kind != Kind.COMPLETED
 }
