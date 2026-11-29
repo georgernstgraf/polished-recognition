@@ -3,11 +3,16 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T17:00:00Z }
 status: stable
 ---
 
 # Hand Off
+
+**#228 (2026-11-29, IMPLEMENTED — OPEN, `owner-verdict`): the trash (Mistkübel) shows 0:00 immediately — user action beats the render throttle.**
+`52aba27`: in the flush handler (`PolishedVoiceInputIME.kt` ~390–413) the Ui signature is invalidated right after `controller.flush()` (`invalidateUiRender()` + `applyUiState()`) — a deliberate user action beats the #118 render throttle (the same principle as Pause/Resume #218); `flush()` keeps the state, so the emitted `StateChanged` carried an unchanged signature and was suppressed — the timer kept showing the discarded duration, frozen in PAUSED where no tick runs. Semantics unchanged: flush starts nothing and switches nothing. Tests: new `ImeFlushTimerTest.kt` (2 Robolectric tests at the `ImePauseEntryTest` seam). Release installed on the Pixel 10a `68251JEA307489`; the OnePlus (`f6de166c`) and the A03 (`R7SRB06XF5K`) were not attached — reinstall on their next USB visit. **Owner check (issue #228):** (a) parked take at 1:23 → trash → immediately 0:00; (b) resume counts from 0; (c) running dictation → trash → keeps counting from 0:00. See `state/ime-field.md`.
+
+**Follow-up candidate (pre-existing, belongs to no issue):** the redundant `else -> Unit` at `PolishedVoiceInputIME.kt:1128` sits in an exhaustive `when (event.state)` and makes the release compiler emit a warning — one-line fix, take it whenever someone is next in that file (do NOT file an issue for it).
 
 **#226 (2026-11-29, IMPLEMENTED — OPEN, `owner-verdict`): leftovers never announce themselves — the banner is DELETED, recovery runs silent at process start.**
 `bd63136`: the #191 banner (view, bind, tap, strings, drawable, test, `newestLeftoverIndex`) is gone — a leftover is ONLY a silent ring page, reachable by paging; the AUTO recovery path is fully silent (`Outcome.manual`: only manual Retry STT toasts, an auto outcome quietly rescans); **process start is the first recovery trigger** (`PolishedRecognitionApp.startBackgroundRecovery`, once per process, same `autoAttempted` set as the Workbench path); a BLOCKED replay failure (no provider config / missing journal audio — never reached a fragment record) is recorded on the session (`FragmentJournal.markReplayFailure` → `lastReplayFailure`) and the when-line prefers it — no more lying "interrupted". Diagnosis byproduct: the Pixel's three leftovers from 00:33 are INTERRUPTED sessions whose #225 auto-run failed on a blocked path — their when-lines now name the real reason. Tests forced green (`:core` + `:app`), lint 0, release `bd63136` on OnePlus + Pixel; **the A03 (`R7SRB06XF5K`) dropped off USB mid-run — reinstall when it's back**. **Owner check:** (a) no banner anywhere, ever; (b) the Pixel's three leftover pages name their real failure reason; (c) a healable leftover disappears silently after a process restart. See `decisions/session-lifecycle.md` + `state/session-lifecycle.md` + `state/workbench.md`.

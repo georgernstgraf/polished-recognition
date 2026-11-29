@@ -3,6 +3,8 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The trash (Mistkübel) shows 0:00 immediately after the press — even for a paused
+  take, whose timer used to freeze on the discarded duration. (2026-11-29, #228)
 - A dictation that failed because of a fixed problem heals itself silently in the
   background — there is no banner and no toast; an unhealable one is a quiet page you
   can page to, whose reason names the real failure. (2026-11-29, #226)

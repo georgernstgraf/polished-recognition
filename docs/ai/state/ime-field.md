@@ -3,15 +3,35 @@ type: State
 title: Project State — IME and the Target Field
 description: The keyboard surface, its output control, the palette and the live preview.
 tags: [knowledge, state, ime-field]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-28T10:15:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-28T10:15:00Z }
-sources: ["#219", "#222"]
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T17:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-11-29T17:00:00Z }
+sources: ["#219", "#222", "#228"]
 status: stable
 ---
 
 # Project State — IME and the Target Field
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #228 — der Mistkübel zeigt sofort 0:00 (2026-11-29, `52aba27` — offen bis Owner-Gerätecheck)
+
+- **Befund:** nach dem Flush (Mistkübel) zeigte der Timer die weggeworfene Dauer
+  weiter an — im PAUSED zusätzlich eingefroren, weil dort kein Tick läuft.
+- **Ursache:** `controller.flush()` erhält die Semantik (RECORDING bleibt
+  RECORDING, PAUSED bleibt PAUSED), das emittierte `StateChanged` trägt daher
+  eine UNVERÄNDERTE Ui-Signatur und fiel unter die #118-Render-Drossel — kein
+  Repaint, der Timer zeigte die alte Dauer.
+- **Fix (`52aba27`):** im Flush-Handler (`PolishedVoiceInputIME.kt` ~390–413)
+  nach `controller.flush()` die Ui-Signatur invalidieren
+  (`invalidateUiRender()` + `applyUiState()`) — eine bewusste Nutzeraktion
+  schlägt die Render-Drossel, dasselbe Prinzip wie Pause/Resume (#218). Beide
+  Zustände lesen sofort 0:00. Die Flush-Semantik ist unverändert: Flush startet
+  nichts, wechselt nichts — der State bleibt.
+- **Tests:** neuer `ImeFlushTimerTest.kt` (2 Robolectric-Tests am
+  `ImePauseEntryTest`-Seam).
+- **Owner-Check (steht im Issue #228):** geparktes Take bei 1:23 → Mistkübel →
+  sofort 0:00; Resume zählt ab 0; laufendes Diktat → Mistkübel → läuft ab
+  0:00 weiter.
 
 ## #219/#222 — Owned Toast-Strip im IME-Fenster (2026-11-28, `7bcbcca` + `9bb3cb9`)
 

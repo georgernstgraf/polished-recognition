@@ -1,5 +1,13 @@
 # Persistence Log
 
+## 2026-11-29 (#228 — Welle 0 des Epics #227: der Mistkübel zeigt sofort 0:00, 52aba27)
+
+* **Update**: [state/ime-field.md](state/ime-field.md) — neuer #228-Abschnitt (Befund: Timer zeigte die weggeworfene Dauer, im PAUSED eingefroren; Ursache: `flush()` erhält den State, die unveränderte Ui-Signatur fiel unter die #118-Drossel; Fix `52aba27`: `invalidateUiRender()` + `applyUiState()` im Flush-Handler — Nutzeraktion schlägt die Drossel, Prinzip wie Pause/Resume #218; `ImeFlushTimerTest.kt`, Owner-Check); `sources` um #228 ergänzt.
+* **Update**: [HANDOFF.md](HANDOFF.md) — #228 als neuer Top-Eintrag mit Owner-Check und Geräte-Install-Vermerk (Pixel 10a installiert, OnePlus + A03 nicht angeschlossen); Follow-up-Notiz: redundantens `else -> Unit` an `PolishedVoiceInputIME.kt:1128` (Release-Kompiler-Warnung, pre-existing, gehört zu keinem Issue, nicht fixen).
+* **Update**: [STATE.md](STATE.md) — Statuszeile führt #228 (Geräte-Install-Vermerk, Reinstall-Pending); Current Focus: Epic #227 als aktiv vermerkt (Drift-Korrektur — die Zeile behauptete „No epic is active"), Owner-verdict-Queue um #228/#226/#225 ergänzt.
+* **Update (not knowledge)**: `FEATURES.md` (repo root) — ein Nutzersatz (#228: Mistkübel zeigt nach dem Druck sofort 0:00, auch bei geparktem Take).
+* **Update**: [index.md](index.md), [state/index.md](state/index.md) — Counts neu gezählt (state 65 → 66, ime-field 11 → 12).
+
 ## 2026-11-29 (#226 — Leftovers never announce themselves: Banner gelöscht, lautlose Recovery ab Prozessstart, bd63136)
 
 * **Update**: [decisions/session-lifecycle.md](decisions/session-lifecycle.md) — neue Entscheidung 2026-11-29 (#226): Banner gelöscht (supersede #188-D6/#191-Banner-Klausel), Prozessstart-Trigger, stummer Auto-Pfad (`Outcome.manual`), `ReplayBlocked` → `markReplayFailure` → When-line bevorzugt `lastReplayFailure`.
