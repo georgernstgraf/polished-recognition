@@ -52,6 +52,14 @@ class WorkbenchActivityTest {
         context.getSharedPreferences("polished_recognition_settings", 0).edit().clear().commit()
         File(context.filesDir, DictationStore.DIR_NAME).deleteRecursively()
         File(context.filesDir, FragmentJournal.DIR_NAME).deleteRecursively()
+        // #226: these tests assert the when-line's CLASS reason on seeded
+        // leftovers — a provider-less environment blocks every replay, and the
+        // blocked failure would (honestly, but irrelevantly here) overwrite
+        // the seeded reason. The display tests run with the recording off;
+        // the recording itself is covered by BackgroundRecoveryTriggerTest
+        // and the coordinator tests.
+        context.recoveryCoordinator.recordReplayFailures = false
+        context.backgroundRecoveryStarted = true
     }
 
     private fun seed(vararg texts: String): DictationStore {
@@ -1093,7 +1101,7 @@ class WorkbenchActivityTest {
         seedZombie(zombie)
         val activity = launch()
 
-        // pruned, not hidden: the journal dir is gone, ring and banner stay empty
+        // pruned, not hidden: the journal dir is gone, the ring stays empty
         assertThat(journal.sessionDir(zombie).exists()).isFalse()
         assertThat(journal.recoverableSessions()).isEmpty()
         assertThat(activity.position()).isEqualTo("new")
@@ -1156,7 +1164,7 @@ class WorkbenchActivityTest {
     }
 
     @Test
-    fun `a failed run lands as a toast naming the failure`() {
+    fun `a failed MANUAL run lands as a toast naming the failure`() {
         seedLeftover()
         val activity = launch()
         activity.showNewest()
@@ -1165,12 +1173,59 @@ class WorkbenchActivityTest {
             RecoveryCoordinator.Outcome(
                 recovered = 0,
                 failures = listOf(RecoveryCoordinator.Failure(leftoverSession, "HTTP 500")),
-                skipped = 0
+                skipped = 0,
+                manual = true
             )
         )
         idle()
 
         assertThat(activity.toastStripText()).isEqualTo("Re-run failed: HTTP 500")
+    }
+
+    /**
+     * #226: the AUTO path is fully silent — no toast on failure (or success);
+     * the page stays with the replay failure recorded on the session, the
+     * when-line names it. The only visible effect of healing is the page
+     * disappearing.
+     */
+    @Test
+    fun `a failed AUTO run is silent - no toast, no page jump`() {
+        seedLeftover()
+        val activity = launch()
+        activity.showNewest()
+
+        context.recoveryCoordinator.onFinished!!.invoke(
+            RecoveryCoordinator.Outcome(
+                recovered = 0,
+                failures = listOf(RecoveryCoordinator.Failure(leftoverSession, "HTTP 500")),
+                skipped = 0,
+                manual = false
+            )
+        )
+        idle()
+
+        assertThat(activity.toastStripText()).isNull()
+        // the page the user was reading stays exactly where it is
+        assertThat(activity.position()).isEqualTo("1 / 1")
+    }
+
+    /**
+     * #226: a recorded replay failure is the freshest fact — the when-line
+     * shows it INSTEAD of the class reason (the class only says why the
+     * PROVIDER refused; the replay failure says why the re-run could not even
+     * ask).
+     */
+    @Test
+    fun `a recorded replay failure replaces the class reason on the when-line`() {
+        seedLeftover(failureClass = "AUTH")
+        journal.markReplayFailure(leftoverSession, "fragment 0: journal audio is missing")
+
+        val activity = launch()
+        activity.showNewest()
+
+        assertThat(activity.stamp())
+            .contains("recovery failed: fragment 0: journal audio is missing")
+        assertThat(activity.stamp()).doesNotContain("STT token rejected")
     }
 
     // ------------------------------------------- #186: offline dictations

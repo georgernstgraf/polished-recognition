@@ -126,9 +126,6 @@ class WorkbenchActivity : Activity() {
     /** #188: the page's "when" line — empty on the compose slot, so GONE there. */
     private lateinit var stampLabel: TextView
 
-    /** #185/#188/#191: "<n> incomplete · <stamp> — tap to open", GONE at zero. */
-    private lateinit var recoveryBanner: TextView
-
     /** #188: the four actions of a leftover page — GONE on every other page. */
     private lateinit var leftoverActions: LinearLayout
     private lateinit var retryButton: Button
@@ -295,7 +292,6 @@ class WorkbenchActivity : Activity() {
         positionLabel = findViewById(R.id.workbench_position)
         emptyHint = findViewById(R.id.workbench_empty_hint)
         stampLabel = findViewById(R.id.workbench_stamp)
-        recoveryBanner = findViewById(R.id.workbench_recovery)
         leftoverActions = findViewById(R.id.workbench_leftover_actions)
         retryButton = findViewById(R.id.workbench_retry_stt)
         restoreButton = findViewById(R.id.workbench_restore_text)
@@ -505,17 +501,16 @@ class WorkbenchActivity : Activity() {
         scope.launch {
             leftovers = scanLeftovers()
             syncPositions()
-            bindRecoveryBanner()
         }
     }
 
     /**
      * #185: entering the Workbench (and every finished run) picks the
-     * leftovers up and retries what can heal by itself (network failures and
-     * interruptions — never a dead token or a provider protocol problem). The
-     * Toast goes out before the first request, so the user never wonders
-     * whether anything is happening; the run itself yields to a live dictation
-     * at every fragment boundary.
+     * leftovers up and retries what can heal by itself (#225: everything but
+     * AUTH/BUDGET, once per process). #226: the AUTO path is fully silent —
+     * no pre-request toast, no outcome toast; the only visible effect of
+     * healing is the page disappearing. The run itself yields to a live
+     * dictation at every fragment boundary.
      */
     private fun recoverLeftovers() {
         recoverRequests++
@@ -524,16 +519,9 @@ class WorkbenchActivity : Activity() {
             val scanned = scanLeftovers()
             leftovers = scanned
             syncPositions()
-            bindRecoveryBanner()
             if (coordinator.isRunning()) return@launch
             val auto = scanned.map { it.summary }.filter { coordinator.shouldAutoRecover(it) }
-            if (auto.isEmpty()) return@launch
-            if (coordinator.startAuto(auto)) {
-                Toasts.show(
-                    this@WorkbenchActivity,
-                    resources.getQuantityString(R.plurals.recovery_started, auto.size, auto.size)
-                )
-            }
+            if (auto.isNotEmpty()) coordinator.startAuto(auto)
         }
     }
 
@@ -552,9 +540,14 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #188: one [RecoveryCoordinator.Outcome], one Toast, one reload — the
-     * Workbench is the only owner of the coordinator's single `onFinished`
-     * slot now.
+     * #188: one [RecoveryCoordinator.Outcome], one reload — the Workbench is
+     * the only owner of the coordinator's single `onFinished` slot now.
+     *
+     * #226: only a MANUAL run (the Retry STT button) speaks. An AUTO run
+     * (process start, Workbench entry, reconnect) is silent — it rescans so a
+     * healed page disappears under no-one's eyes, and a failed one keeps its
+     * page with the replay failure now recorded on the session (the when-line
+     * names it).
      *
      * A recovered session leaves the ring, so the page that was shown is gone;
      * [refreshPages] then selects the **newest stored page**, which is exactly
@@ -564,6 +557,13 @@ class WorkbenchActivity : Activity() {
      */
     private fun onRecoveryFinished(outcome: RecoveryCoordinator.Outcome) {
         if (isFinishing || isDestroyed) return
+        if (!outcome.manual) {
+            scope.launch {
+                leftovers = scanLeftovers()
+                syncPositions()
+            }
+            return
+        }
         val retried = manualSession
         manualSession = null
         val failure = outcome.failures.firstOrNull()
@@ -593,33 +593,6 @@ class WorkbenchActivity : Activity() {
         }
     }
 
-    /**
-     * #188: count plus the newest leftover's stamp. A tap jumps to that page
-     * ([WorkbenchPages.newestLeftoverIndex]) instead of opening a list — the
-     * leftover IS a page of the ring now.
-     *
-     * #191: the banner is the ONE affordance that leads to a leftover, so it
-     * says what it does ("— tap to open") and is GONE at zero (no count = no
-     * element, hence no tap target).
-     */
-    private fun bindRecoveryBanner() {
-        val count = leftovers.size
-        recoveryBanner.visibility = if (count > 0) View.VISIBLE else View.GONE
-        if (count == 0) return
-        val newest = WorkbenchPages.newestLeftoverIndex(pages)
-            ?.let { pages[it] as? WorkbenchPage.Leftover }
-            ?: leftovers.lastOrNull()
-        val stamp = WorkbenchStamp.label(
-            newest?.summary?.startedAtMs,
-            System.currentTimeMillis(),
-            locale()
-        )
-        val countText = resources.getQuantityString(R.plurals.recovery_banner, count, count)
-        val detail = if (stamp == null) countText else "$countText · $stamp"
-        recoveryBanner.text =
-            getString(R.string.recovery_banner_tap_to_open, detail)
-    }
-
     /** The resource locale — the stamp's day/month names follow it. */
     private fun locale(): Locale = resources.configuration.locales[0]
 
@@ -633,7 +606,6 @@ class WorkbenchActivity : Activity() {
             leftovers = scanLeftovers()
             val merged = WorkbenchPages.merge(store.loadAll(), leftovers)
             applyPages(merged, select(merged), rewriteFields = true)
-            bindRecoveryBanner()
         }
     }
 
@@ -669,7 +641,6 @@ class WorkbenchActivity : Activity() {
         settingsButton.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
-        recoveryBanner.setOnClickListener { jumpToNewestLeftover() }
         retryButton.setOnClickListener { retryLeftover() }
         restoreButton.setOnClickListener { restoreLeftover() }
         shareButton.setOnClickListener { shareLeftover() }
@@ -965,6 +936,13 @@ class WorkbenchActivity : Activity() {
 
     /** #185: the one reason a leftover shows — never a rule written here. */
     private fun reasonLabel(summary: FragmentJournal.SessionSummary): String {
+        // #226: a recorded replay failure is the fresher fact — it says why the
+        // RE-RUN could not even ask, where the class only says why the PROVIDER
+        // refused (or why the take died). Without it an early failure (no
+        // provider config, missing journal audio) would leave the page lying.
+        summary.lastReplayFailure?.let {
+            return getString(R.string.recovery_failed_reason, it)
+        }
         val kind = RecoveryReason.of(summary.completed, summary.failureClass)
         return getString(
             when (kind) {
@@ -1136,19 +1114,6 @@ class WorkbenchActivity : Activity() {
     }
 
     // ------------------------------------------------- leftover page actions
-
-    /**
-     * #188: the banner's tap. It jumps to the newest leftover page
-     * ([WorkbenchPages.newestLeftoverIndex]) — there is no list behind it any
-     * more, the leftover is one of the ring's pages.
-     */
-    private fun jumpToNewestLeftover() {
-        commitEdits()
-        materialiseCompose()
-        val target = WorkbenchPages.newestLeftoverIndex(pages) ?: return
-        index = target
-        render()
-    }
 
     /**
      * Retry STT: the explicit re-run of THIS session ([RecoveryCoordinator.startManual]).

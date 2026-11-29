@@ -33,6 +33,7 @@ import com.georgernstgraf.polishedrecognition.ui.CrashDialogActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -128,6 +129,34 @@ class PolishedRecognitionApp : Application() {
             name = STARTUP_MAINTENANCE_THREAD_NAME
             priority = Thread.MIN_PRIORITY
             start()
+        }
+        startBackgroundRecovery()
+    }
+
+    /** #226: guards [startBackgroundRecovery] — the trigger fires once. */
+    internal var backgroundRecoveryStarted = false
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * #226: the FIRST recovery trigger — the process itself. A dictation that
+     * failed (overnight, mid-take) heals the next time the process comes up,
+     * without the Workbench ever being opened: leftovers never announce
+     * themselves, so the automatic path must not depend on entering a screen.
+     * The same [RecoveryCoordinator] filter and the same `autoAttempted` set
+     * as the Workbench path — one attempt per session per process across all
+     * triggers — and the run yields to a live dictation at every fragment
+     * boundary. Fully silent (#226): an outcome goes nowhere visible.
+     */
+    internal fun startBackgroundRecovery() {
+        if (backgroundRecoveryStarted) return
+        backgroundRecoveryStarted = true
+        appScope.launch {
+            val coordinator = recoveryCoordinator
+            if (coordinator.isRunning()) return@launch
+            val auto = fragmentJournal.recoverableSessions()
+                .filter { coordinator.shouldAutoRecover(it) }
+            if (auto.isNotEmpty()) coordinator.startAuto(auto)
         }
     }
 

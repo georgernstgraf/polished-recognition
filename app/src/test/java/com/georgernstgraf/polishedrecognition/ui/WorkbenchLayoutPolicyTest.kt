@@ -276,12 +276,12 @@ class WorkbenchLayoutPolicyTest {
      * language/Polish zone — the reason and the way out stay together at the
      * top of an incomplete page (the device check paged through the whole ring
      * before finding Retry STT at the bottom). The file order is the screen
-     * order, so it is the assertion.
+     * order, so it is the assertion. #226: the banner above the when-line is
+     * GONE — leftovers never announce themselves.
      */
     @Test
     fun `the leftover actions sit directly under the when-line`() {
         val order = orderOf(
-            "workbench_recovery",
             "workbench_stamp",
             "workbench_leftover_actions",
             "workbench_language_a",
@@ -289,9 +289,6 @@ class WorkbenchLayoutPolicyTest {
         fun at(id: String) = order.getValue(id)
 
         val violations = mutableListOf<String>()
-        if (at("workbench_recovery") > at("workbench_stamp")) {
-            violations += "the banner must precede the when-line (#191: directly under the header)"
-        }
         if (at("workbench_leftover_actions") < at("workbench_stamp")) {
             violations += "workbench_leftover_actions must follow workbench_stamp (#191)"
         }

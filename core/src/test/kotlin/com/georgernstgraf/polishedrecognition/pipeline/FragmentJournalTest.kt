@@ -294,6 +294,32 @@ class FragmentJournalTest {
     }
 
     @Test
+    fun `a replay failure is recorded on the session and reaches the summary (#226)`() {
+        val j = journal()
+        j.writePending(session, record(0), audio("i.wav"))
+
+        assertThat(j.markReplayFailure(session, "fragment 0: journal audio is missing")).isTrue()
+
+        val summary = j.recoverableSessions().single()
+        assertThat(summary.lastReplayFailure)
+            .isEqualTo("fragment 0: journal audio is missing")
+        // the fragment records are untouched — the class stays absent
+        assertThat(summary.failureClass).isNull()
+        // latest wins
+        j.markReplayFailure(session, "STT provider not configured")
+        assertThat(j.recoverableSessions().single().lastReplayFailure)
+            .isEqualTo("STT provider not configured")
+        // a failure never completes or dismisses the session
+        assertThat(j.recoverableSessions().single().completed).isFalse()
+    }
+
+    @Test
+    fun `a replay failure on a foreign session is rejected`() {
+        val j = journal()
+        assertThat(j.markReplayFailure("no-such-session", "x")).isFalse()
+    }
+
+    @Test
     fun `a completed session is recoverable and flagged as completed`() {
         val j = journal()
         j.writePending(session, record(0), audio("c.wav"))

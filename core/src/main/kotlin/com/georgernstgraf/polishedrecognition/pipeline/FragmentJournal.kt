@@ -135,7 +135,16 @@ class FragmentJournal(
         /** #185: explicit dismissal (tombstone — audio + records deleted). */
         var dismissedAtMs: Long? = null,
         /** #185: why it was dismissed (`user_discarded`). */
-        var dismissReason: String? = null
+        var dismissReason: String? = null,
+        /**
+         * #226: the LAST replay failure that never reached a fragment record
+         * (a request failure is recorded per fragment via [markFailed]; an
+         * early one — no provider config, missing journal audio — leaves the
+         * records untouched, so the session itself must say why it cannot
+         * heal). Latest win; cleared only by the session's delete.
+         */
+        var lastReplayFailure: String? = null,
+        var lastReplayFailureAtMs: Long? = null
     )
 
     /**
@@ -156,7 +165,14 @@ class FragmentJournal(
         val totalBytes: Long,
         /** #183 class of the LOWEST incomplete fragment, when one was recorded. */
         val failureClass: String?,
-        val failureHttpCode: Int?
+        val failureHttpCode: Int?,
+        /**
+         * #226: the last replay failure that never reached a fragment record —
+         * the when-line prefers it over [failureClass] because it is the
+         * fresher fact (a class says why the PROVIDER refused, this says why
+         * the RE-RUN could not even ask).
+         */
+        val lastReplayFailure: String? = null
     ) {
         /** Fragments without a stored transcript — what a re-run would send. */
         val unfinishedCount: Int get() = fragmentCount - doneCount
@@ -376,6 +392,20 @@ class FragmentJournal(
         updateSession(sessionId) { it.completedAtMs = now() }
 
     /**
+     * #226: records the last replay failure ON THE SESSION — for the failures
+     * that never reach a fragment record (no provider config, missing journal
+     * audio): without it the leftover page keeps claiming the old reason
+     * ("interrupted") and the recovery looks like it never ran. Best-effort
+     * like every journal write; the success path deletes the session anyway,
+     * so there is no clear call.
+     */
+    fun markReplayFailure(sessionId: String, message: String): Boolean =
+        updateSession(sessionId) {
+            it.lastReplayFailure = message.take(200)
+            it.lastReplayFailureAtMs = now()
+        }
+
+    /**
      * #185: the explicit dismissal. The marker records WHY first (a dismissal
      * is never silent — the requirement is a RECORD before the delete), then
      * every fragment record and audio file is removed. The marker itself stays
@@ -451,7 +481,8 @@ class FragmentJournal(
                 durationMs = records.sumOf { it.durationMs ?: 0L },
                 totalBytes = sizeOf(dir),
                 failureClass = firstFailure?.failureClass,
-                failureHttpCode = firstFailure?.failureHttpCode
+                failureHttpCode = firstFailure?.failureHttpCode,
+                lastReplayFailure = session.lastReplayFailure
             )
         }
     } catch (_: Throwable) {

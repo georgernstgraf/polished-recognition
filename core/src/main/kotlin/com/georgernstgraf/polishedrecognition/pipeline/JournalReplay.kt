@@ -78,6 +78,16 @@ class JournalReplay(
     )
 
     /**
+     * #226: the replay failed BEFORE it could ask the network — no provider
+     * config, no fragments, missing journal audio. No fragment record was
+     * written (a REQUEST failure records its class via [FragmentJournal.markFailed]),
+     * so the coordinator records this ON the session instead — without it the
+     * leftover page would keep its old reason forever and the recovery would
+     * look like it never ran.
+     */
+    class ReplayBlocked(message: String) : IllegalStateException(message)
+
+    /**
      * Re-runs [sessionId]. Never throws for a provider/IO problem — the
      * `Result` carries a message that names the fragment.
      */
@@ -86,10 +96,10 @@ class JournalReplay(
         onProgress: (Progress) -> Unit = {}
     ): Result<ReplayResult> {
         val config = configProvider()
-            ?: return Result.failure(IllegalStateException("STT provider not configured"))
+            ?: return Result.failure(ReplayBlocked("STT provider not configured"))
         val records = journal.readRecords(sessionId)
         if (records.isEmpty()) {
-            return Result.failure(IllegalStateException("no fragments to replay"))
+            return Result.failure(ReplayBlocked("no fragments to replay"))
         }
 
         val texts = HashMap<Int, String>()
@@ -110,7 +120,7 @@ class JournalReplay(
             val upload = record.uploadFile?.let { File(journal.sessionDir(sessionId), it) }
             if (upload == null || !upload.isFile) {
                 return Result.failure(
-                    IllegalStateException("fragment ${record.index}: journal audio is missing")
+                    ReplayBlocked("fragment ${record.index}: journal audio is missing")
                 )
             }
 

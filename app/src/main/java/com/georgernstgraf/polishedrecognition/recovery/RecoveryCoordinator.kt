@@ -55,11 +55,19 @@ class RecoveryCoordinator(
 
     
 
-    /** What one run did — the UI turns this into a Toast. */
+    /**
+     * What one run did — the UI turns this into a Toast.
+     *
+     * #226: [manual] says who asked. A MANUAL run (the Workbench's Retry STT)
+     * keeps its feedback toasts; an AUTO run (process start, Workbench entry,
+     * reconnect) is fully silent — the only visible effect of healing is that
+     * the leftover page disappears.
+     */
     data class Outcome(
         val recovered: Int,
         val failures: List<Failure>,
-        val skipped: Int
+        val skipped: Int,
+        val manual: Boolean
     ) {
         val attempted: Int get() = recovered + failures.size
         val stillPending: Int get() = attempted - recovered
@@ -69,11 +77,24 @@ class RecoveryCoordinator(
 
     private sealed interface Single {
         data class Recovered(val sessionId: String) : Single
-        data class Failed(val sessionId: String, val message: String) : Single
+        data class Failed(
+            val sessionId: String,
+            val message: String,
+            /** #226: the replay never reached the network (blocked path). */
+            val blocked: Boolean = false
+        ) : Single
         object Skipped : Single
     }
 
     private val running = AtomicBoolean(false)
+
+    /**
+     * #226: the test seam for the session-level replay-failure record — the
+     * display tests run provider-less, where every replay is blocked, and
+     * their seeded pages must keep the class reason they are asserting on.
+     */
+    @Volatile
+    internal var recordReplayFailures = true
 
     /**
      * Sessions the AUTO path already attempted in THIS process. Deliberately
@@ -114,7 +135,7 @@ class RecoveryCoordinator(
             .filter { shouldAutoRecover(it) }
             .map { it.sessionId }
         if (ids.isEmpty()) return false
-        if (!start(ids)) return false
+        if (!start(ids, manual = false)) return false
         // Only a run that actually STARTED counts as the one attempt — a
         // refused start (another run won the race) must stay retryable.
         autoAttempted.addAll(ids)
@@ -123,9 +144,9 @@ class RecoveryCoordinator(
 
     /** The explicit re-run of one row. */
     fun startManual(sessionId: String): Boolean =
-        start(listOf(sessionId))
+        start(listOf(sessionId), manual = true)
 
-    private fun start(ids: List<String>): Boolean {
+    private fun start(ids: List<String>, manual: Boolean): Boolean {
         if (!running.compareAndSet(false, true)) return false
         scope.launch {
             val recovered = mutableListOf<String>()
@@ -141,7 +162,18 @@ class RecoveryCoordinator(
                     }
                     when (val single = recoverOne(id)) {
                         is Single.Recovered -> recovered += single.sessionId
-                        is Single.Failed -> failed += Failure(single.sessionId, single.message)
+                        is Single.Failed -> {
+                            failed += Failure(single.sessionId, single.message)
+                            // #226: a BLOCKED replay (no provider config, missing
+                            // journal audio) wrote no fragment record — the page
+                            // would keep its old reason forever, so the session
+                            // itself records the failure. A request failure
+                            // already recorded its fresh class per fragment
+                            // (markFailed) and needs no second fact.
+                            if (single.blocked && recordReplayFailures) {
+                                journal.markReplayFailure(single.sessionId, single.message)
+                            }
+                        }
                         Single.Skipped -> skipped++
                     }
                 }
@@ -149,7 +181,7 @@ class RecoveryCoordinator(
                 running.set(false)
             }
             withContext(mainDispatcher) {
-                onFinished?.invoke(Outcome(recovered.size, failed, skipped))
+                onFinished?.invoke(Outcome(recovered.size, failed, skipped, manual))
             }
         }
         return true
@@ -160,7 +192,8 @@ class RecoveryCoordinator(
         val raw = replayed.getOrElse { error ->
             return@withContext Single.Failed(
                 sessionId,
-                error.message ?: error.javaClass.simpleName
+                error.message ?: error.javaClass.simpleName,
+                blocked = error is JournalReplay.ReplayBlocked
             )
         }
         val polished = try {

@@ -210,14 +210,9 @@
     <!--
       #185/#188: unfinished dictations live in the Workbench ring. The screen
       #185 added for them is gone — these strings are what the leftover page,
-      its actions and the recovery Toasts say.
+      its actions and the recovery Toasts say. #226: the banner strings are
+      gone with the banner — leftovers never announce themselves.
     -->
-    <plurals name="recovery_banner">
-        <item quantity="one">%1$d incomplete dictation</item>
-        <item quantity="other">%1$d incomplete dictations</item>
-    </plurals>
-    <!-- #191: the banner is the one affordance — it says what a tap does. -->
-    <string name="recovery_banner_tap_to_open">%1$s — tap to open</string>
     <plurals name="workbench_leftover_detail">
         <item quantity="one">%1$d s · %2$d fragment · %3$s</item>
         <item quantity="other">%1$d s · %2$d fragments · %3$s</item>
@@ -239,10 +234,6 @@
     <string name="recovery_reason_completed">transcribed — text available</string>
     <!-- #186: recorded without a usable network; nothing was lost. -->
     <string name="recovery_reason_offline">Offline — saved, will transcribe when online</string>
-    <plurals name="recovery_started">
-        <item quantity="one">Recovering %1$d pending dictation…</item>
-        <item quantity="other">Recovering %1$d pending dictations…</item>
-    </plurals>
     <plurals name="recovery_recovered">
         <item quantity="one">Recovered %1$d dictation into the Workbench</item>
         <item quantity="other">Recovered %1$d dictations into the Workbench</item>
@@ -252,6 +243,9 @@
         <item quantity="other">%1$d pending transcriptions left — open them in the Workbench for details</item>
     </plurals>
     <string name="recovery_failed">Re-run failed: %1$s</string>
+    <!-- #226: the when-line's reason segment when a replay failed before any
+         request — the freshest fact about why the session cannot heal. -->
+    <string name="recovery_failed_reason">recovery failed: %1$s</string>
     <string name="recovery_busy">A recovery is already running</string>
     <string name="recovery_dismiss_title">Dismiss this dictation?</string>
     <string name="recovery_dismiss_message">The audio will be deleted. A record that you dismissed it is kept, so nothing disappears silently.</string>
