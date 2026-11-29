@@ -1,22 +1,30 @@
 ---
 type: State
 title: Project State — IME and the Target Field
-description: The keyboard surface, its output control, the palette and the live preview.
+description: The keyboard surface, its output control, the palette and the dictation transcript.
 tags: [knowledge, state, ime-field]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
-sources: ["#229", "#219", "#222", "#228"]
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
+sources: ["#231", "#229", "#219", "#222", "#228"]
 status: stable
 ---
 
 # Project State — IME and the Target Field
 
+## #231 (Welle 3) — der kontrollierte Rückbau: die Composing-Maschinerie ist entfernt (2026-11-29, `320694f` — CLOSED, Owner-Gerätecheck pending)
+
+- **Was:** Epic #227 („IME-Vertrag C — nur Send committet"), Welle 3 — die reine Lösch-Welle. Gelöscht samt Tests: `service/LivePreview.kt` komplett (`LivePreview`, `LivePreviewReconcile`, `LivePreviewTerminal`, `StreamOutcome`), `reconcileLivePreviewAtBind` / `attemptRecomposeAtBind` / `abandonLivePreview` samt Selection-Restore, der Display-Tick-Composing-Pfad, die Terminal-Klassifikation (die drei Preview-Toasts `ime_raw_kept`/`ime_polished_copied`/`ime_stream_incomplete` samt Strings sind weg), `logStreamAppend` (+ `InsertionReason.STREAM`), die `insertion.json`-Preview-Felder (`logInsertion` bleibt), `Event.Completed.streamed/streamOutcome`, `VoiceSessionController.livePreview`, `selectionSnapshot`/`selectionCaptured` und der inert gewordene `imeLivePreview`-Settings-Wrapper (kein Leser mehr; der Pref-Key alter Instanzen bleibt inert, #175).
+- **Der eine Lieferweg:** Send → Feld lesbar ⇒ `insertResultText` (`commitWithSpacing`), Feld unlesbar ⇒ Held Delivery (#207) — der Lesbarkeits-Check des alten `UNREADABLE`-Zweigs ist jetzt der einzige Terminal-Pfad und deckt jeden Send. Die drei `handleCompletedSuccess`-Suiten pinnen jetzt die lesbare Welt (`fieldReadable() = true`), `ImeHeldDeliveryTest` die unlesbare.
+- **Die Mitschrift überlebt:** `Event.DisplayChanged` füttert die Leiste unverändert über das eigenständige `transcriptEnabled`-Gate (#230); `ImeTranscriptTest` pinnt `composingWrites == 0` über den `EditorPort`-Seam (der laut Spec-Bleiben-Liste unangetasst bleibt — `setComposingText` hat keinen Produktions-Aufrufer mehr, die zwei Grep-Treffer in `EditorPort.kt` sind KDoc + der ungerufene Adapter).
+- **Tests:** Suite forced grün (1160 Tests, `--rerun-tasks`, 0 Failures), `lintDebug` 0; `grep livePreview` in `src/main` → NO MATCHES. `ImeHeldDeliveryTest`'s brittler 3-Toast-Count (Reshow-Chain-Timing-Artefakt der alten Maschinerie, HEAD-probiert nichtmal deterministisch) wurde auf die Substanz reduziert (Clipboard + neuester Toast-Text).
+- **Owner-Check (offen):** Release `320694f` bei nächstem USB-Besuch installieren (kein Gerät war angeschlossen). Diktat in Markor → Feld bleibt LEER, nur die Leiste wächst; Send → sofort final im Feld; ⌫/Mistkübel löschen sofort.
+
 ## #230 (Welle 2a) — Send ist der einzige Commit: `ime_live_preview` Default OFF, Mitschrift am eigenen Gate (2026-11-29, `ca635d9` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
 
-- **Verhalten:** eine frische Installation schreibt NIE in das Zielfeld — die Composing-Region (#205) bleibt zu, Send commitet GENAU den polierten Text einmalig über den heutigen Fallback-Pfad (`before == null` → `commitWithSpacing` → `InsertionSpacingPolicy` → `commitText`). Die #229-Mitschrift wächst unverändert in der Leiste: der neue Controller-Flag `transcriptEnabled` (`!shared && imeTranscript`, einmal pro Session am `beginRecording`-Seam) trägt ihr Gate, entkoppelt von `livePreview.enabled`. Der Advanced-Checkbox-Eintrag für die Feld-Vorschau ist GELÖSCHT; der Pref-Key `ime_live_preview` bleibt inert (#175). Die #205-Clear-/Reconcile-Maschinerie bleibt im Code (inaktiv, Welle 3 löscht).
+- **Verhalten:** eine frische Installation schreibt NIE in das Zielfeld — die Composing-Region (#205) bleibt zu, Send commitet GENAU den polierten Text einmalig über den heutigen Fallback-Pfad (`before == null` → `commitWithSpacing` → `InsertionSpacingPolicy` → `commitText`). Die #229-Mitschrift wächst unverändert in der Leiste: der neue Controller-Flag `transcriptEnabled` (`!shared && imeTranscript`, einmal pro Session am `beginRecording`-Seam) trägt ihr Gate, entkoppelt von `livePreview.enabled`. Der Advanced-Checkbox-Eintrag für die Feld-Vorschau ist GELÖSCHT; der Pref-Key `ime_live_preview` bleibt inert (#175). Die #205-Clear-/Reconcile-Maschinerie blieb im Code (inaktiv) und wurde in Welle 3 (#231, `320694f`) gelöscht.
 - **Tests:** `SettingsStoreTest` (Default-OFF-Pin), `ImeTranscriptTest` +`the transcript survives the live-preview default off` (`composingWrites == 0`, Mitschrift sichtbar), `VoiceSessionControllerSecondaryTest` +`the IME's own session opens the transcript gate with the preview off`; die #205-Kill-Switch-Suite bleibt unverändert grün. Suite forced grün, `lintDebug` 0.
 - **Owner-Check (offen):** Diktat in Markor → Feld bleibt leer → Send → GENAU der polierte Text liegt einmalig im Feld.
-- **Follow-up:** der Transkript-Kill-Switch greift erst zur nächsten Session (Read-once); restored Takes zeigen keine Mitschrift (#229-Kopplung) — beides Welle-3-Themen.
+- **Follow-up:** der Transkript-Kill-Switch greift erst zur nächsten Session (Read-once); restored Takes zeigen keine Mitschrift (#229-Kopplung) — Welle 3 (#231) hat beide Verhalten unverändert gelassen (Read-once spiegelt das #205-D1-Muster; die restored-Take-Lücke ist dokumentiert).
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 

@@ -3,8 +3,8 @@ type: Conventions
 title: Conventions
 description: Coding patterns, naming rules, and file-layout rules for this project.
 tags: [knowledge, conventions]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
 status: stable
 ---
 
@@ -82,6 +82,12 @@ Follow these without question. Do not deviate unless explicitly told.
 - **IME bottom-row icons (since #95):** keep all five at the same intrinsic size (**24dp**) and the same stroke width (**1.6**) so they render equal at the row's `scaleX/Y=1.5`. The backspace inner cross is **two line strokes** (never a stroked closed polygon — that renders hollow/outlined) and the trash lid is a **single** stroke line (a 2-unit band's lower edge merges with the can top and reads too thick). `ic_close`/`ic_pause`/`ic_resume`/`ic_send`/`ic_backspace` are IME-only and safe to resize; `ic_delete_outline` is shared with the Settings language rows. **The bottom row stays at five icons** — since #155 the leftmost one is the keyboard switch (the X, `ime_switch_button`, icon `ic_close`); the top row has **no** keyboard-switch button any more (its old `ime_switch_keyboard_button`/`ic_keyboard` slot was removed and the freed 36 dp + 8 dp go to the language spinner), so do not reintroduce one there.
 - For custom filtering on `AutoCompleteTextView`, use `BaseAdapter` + `Filterable` with a directly owned `displayItems` list. Never extend `ArrayAdapter` with a custom `Filter` that calls `clear()`/`addAll()` — these modify the internal `mOriginalValues` (not `mObjects`), corrupting state and causing crashes on text input.
 - **Notification small icons (since #109):** are rendered by Android as a **monochrome (alpha) silhouette** — the drawable's colour is irrelevant (the system tints it), so supply a white-on-transparent glyph at 24dp with ~2dp padding. Use a project vector, not a platform bitmap (platform drawables like `android.R.drawable.ic_btn_speak_now` are bitmaps and read too narrow). `VectorDrawable` has **no `<ellipse>`/`<rect>`** — draw ellipses as `<path>` arcs. The ongoing voice-input notification uses `ic_notification_mic.xml` (variant B); bolder alternatives B/C/D live in `docs/design/notification-icon/`.
+
+## The field contract (epic #227, since #230/#231)
+
+- **The symmetry sentence (owner wording, keep verbatim in prose and code comments):** "Die Tastatur fasst das Feld nur auf ausdrücklichen Befehl an — Send fügt ein, ⌫ löscht — beides sofort, beides endgültig." The composing region is NEVER a transport for dictation (the #205 preview machinery is removed, `320694f`); the field's only writers are Send (`insertResultText` → `commitWithSpacing`), the delete-word/clear-field controls and the held-delivery path (#207 — an unreadable field HOLDS the result, never drops it).
+- **Sprachregel — Plattform-Mechanik spricht Englisch:** platform mechanics are named in English in code, logs and docs — *silenced, reaped, committed, composing, teardown, held delivery* — while owner/user-facing vocabulary stays German (Mitschrift, Take, Take-Ende). Never invent German synonyms for the platform terms and never write English prose for the owner surfaces.
+- The Mitschrift (the transcript in the keyboard bar) is the display surface for a take — it reflects, never delivers; its gate is the session-start flag `transcriptEnabled`, never a field state.
 
 ## Workbench (epic #166, #167–#172; entry model amended by #173; chrome and fields by #178)
 

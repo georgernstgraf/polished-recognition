@@ -1,5 +1,17 @@
 # Persistence Log
 
+## 2026-11-29 (#231 — Welle 3 des Epics #227: der kontrollierte Rückbau, `320694f`)
+
+* **Update**: [decisions/ime-field.md](decisions/ime-field.md) — neue Entscheidung 2026-11-29 (#231, Welle 3): die gelöschten Einheiten im Detail, der eine Lieferweg (lesbar ⇒ `insertResultText`, unlesbar ⇒ Held Delivery #207 — deckt jetzt jeden Send), die Zeitfenster-Begründung + AOSP-Belege (IME-seitiges `closeConnection()` ist ein No-Op; der Teardown-Commit läuft client-seitig über `finishComposingText`; kein Flag existiert — Plattform-Philosophie), der geschützte `EditorPort`-Seam.
+* **Deprecation**: zwei #205-Maschinerie-Pitfalls („Fensterprobe dimensionieren", „B um die Selektion kürzen") sind supersedet und nach [HISTORY.md](HISTORY.md) verlagert; ein Einzeiler-Pointer bleibt für die Fensterprobe in `pitfalls/ime-field.md`; der #230-Wortskaliert-Pitfall trägt den #231-Verweis (Maschinerie gelöscht).
+* **Update**: [pitfalls/ime-field.md](pitfalls/ime-field.md), [HISTORY.md](HISTORY.md) — wie oben (61 → 59 aktive Entries).
+* **Update**: [DOMAIN.md](DOMAIN.md) — neuer Vokabular-Block „The dictation display (IME side, epic #227)": Mitschrift / Take / Send / ⌫-trash / Journal-Workbench.
+* **Update**: [CONVENTIONS.md](CONVENTIONS.md) — neue Sektion „The field contract": der Send/⌫-Symmetrie-Satz (Owner-Wording, verbatim zu halten) + Sprachregel (Plattform-Mechanik spricht Englisch).
+* **Update**: [state/ime-field.md](state/ime-field.md) — neuer #231-Abschnitt (Löschliste, eine Lieferweg, Mitschrift-Überleben, Tests/Greps, Owner-Check); der #230-Abschnitts-Verweis „Welle 3 löscht" auf den Ist-Stand korrigiert; `sources` um #231 ergänzt.
+* **Update**: [DECISIONS.md](DECISIONS.md) (Router), [decisions/index.md](decisions/index.md), [pitfalls/index.md](pitfalls/index.md), [state/index.md](state/index.md), [index.md](index.md) — Router-Zeile + Counts (decisions 227 → 228, pitfalls 296 → 294, state 69 → 70).
+* **Update**: [HANDOFF.md](HANDOFF.md), [STATE.md](HANDOFF.md, STATE.md) — #231 als neuer Top-Eintrag (CLOSED, Geräte-Install + Owner-Check pending: kein Gerät an USB); Statuszeile: Epic #227 code-complete; #205/#207 als obsolet geschlossen vermerkt.
+* **Update (not knowledge)**: `docs/FEATURES.md` — ein Nutzersatz (#231: das Feld wird nur noch von Send/⌫ angetastet, die Vorschau-Maschinerie ist weg).
+
 ## 2026-11-29 (#230 — Welle 2 des Epics #227: Vertrag C Default OFF + stiller Park, `ca635d9`)
 
 * **Update**: [decisions/ime-field.md](decisions/ime-field.md) — neue Entscheidung 2026-11-29 (#230, Welle 2a): `ime_live_preview` Default OFF (Send ist der einzige Commit), Checkbox-Eintrag gelöscht (Pref-Key inert, #175), Mitschrift am eigenen `transcriptEnabled`-Gate (Read-once pro Session, entkoppelt von `livePreview.enabled`); AOSP-Wortskalierung als Begründung.

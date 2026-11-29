@@ -3,6 +3,10 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The field itself is only ever touched by your own commands now — Send inserts
+  (immediate and final), the delete controls erase — while the transcript lives
+  only in the keyboard bar; the old field-preview machinery is gone entirely.
+  (2026-11-29, #231)
 - While you dictate, the transcript grows in the keyboard bar itself — the text
   field stays untouched until you press Send. (2026-11-29, #229)
 - A fresh install never types into your text field while you dictate — only Send

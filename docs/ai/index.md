@@ -15,12 +15,12 @@ directories here — this bundle describes one project, not a fleet.
 * [DECISIONS.md](DECISIONS.md) - Router for the decisions bundle: routing table and the ten newest decisions
 * [ARCHITECTURE.md](ARCHITECTURE.md) - Living structural map of the app
 * [PITFALLS.md](PITFALLS.md) - Router for the pitfalls bundle: routing rule and the theme table
-* [DOMAIN.md](DOMAIN.md) - Canonical vocabulary (slice, search window, cut, fragment, seam …)
+* [DOMAIN.md](DOMAIN.md) - Canonical vocabulary (slice, search window, cut, fragment, seam, Mitschrift, Take, Send …)
 
 ## Theme Bundles
-* [decisions/](decisions/index.md) - What was decided and why, in eight theme concepts (227 entries)
-* [pitfalls/](pitfalls/index.md) - What does not work and why, in ten theme concepts (296 entries)
-* [state/](state/index.md) - Per-issue shipped work, in eight theme concepts (69 sections)
+* [decisions/](decisions/index.md) - What was decided and why, in eight theme concepts (228 entries)
+* [pitfalls/](pitfalls/index.md) - What does not work and why, in ten theme concepts (294 entries)
+* [state/](state/index.md) - Per-issue shipped work, in eight theme concepts (70 sections)
 
 The three bundles share their slugs, so one theme is one look: `foundations`,
 `build-release`, `ime-field`, `session-lifecycle`, `audio-pipeline`,

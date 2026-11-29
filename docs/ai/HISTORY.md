@@ -3,13 +3,25 @@ type: History Archive
 title: History
 description: Append-only archive of superseded decisions and pruned entries.
 tags: [knowledge, history, audit]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T09:55:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
 status: stable
 ---
 
 # History
 
 Chronological archive of superseded decisions and pruned entries.
+
+## 2026-11-29 (SUPERSEDED 2026-11-29, origin: pitfalls/ime-field.md, reason: #231 — die Composing-Preview-Maschinerie ist gelöscht): Die Fensterprobe muss so groß sein wie der Text, den sie verifiziert
+
+Der verbatim-Entry der gelöschten Maschinerie (bewahrt, weil der Regel-Satz verallgemeinerungsfähig ist):
+
+- **Die Fensterprobe muss so groß sein wie der Text, den sie verifiziert — ein konstantes Fenster friert die Live-Vorschau nach dem ersten Fragment ein (2026-11-25, #205, Gerätebefund OnePlus 7T).** Der Reconciliation-Probe las konstant 64 Zeichen vor dem Cursor. Echte Fragmente sind 500+ Zeichen: ab dem zweiten Fragment zeigt das Fenster nicht mehr `B + Anfang unseres Texts`, sondern nur das **Ende der Komposition** — beide exakten Vergleiche scheitern, `decide` bricht ab (`abort tick reason=window`), und das Display ist für den Rest der Session tot, bis Send den polierten Text liefert (`outcome=CLEARED`, die Composition wird vorher abgeräumt). Deterministisch in JEDER Session; der Verdacht „Satzzeichen/Leerzeichen am Fragmentende" war ein Fehlgriff (die Fragment-Texte sind stabil, `markers=0`). Regel: die Probe-Länge wird aus dem erwarteten Inhalt dimensioniert (`LivePreviewReconcile.windowLength` = B + K + sent; Bind/Terminal: B + P), und `decide`/`classify` lokalisieren die B-Grenze tolerant — Kontext **links** von B darf im Fenster stehen (ein längerer Request zieht nur Prä-Kontext hinein), **rechts** von B darf nur ein Präfix von P stehen. Diagnose-Ausbau: die Abort-Zeilen tragen `window=<len> tail=<24 Zeichen>`; genau dieser Befund war ohne die Signatur nicht aus den Logs zu lesen.
+
+## 2026-11-29 (SUPERSEDED 2026-11-29, origin: pitfalls/ime-field.md, reason: #231 — die Composing-Preview-Maschinerie ist gelöscht): B muss um die Selektion gekürzt werden, sonst passt der Selection-Restore nie
+
+Der verbatim-Entry der gelöschten Maschinerie:
+
+- **B muss um die Selektion gekürzt werden, sonst passt der Selection-Restore nie (2026-11-25, #205).** Der erste `setComposingText` ersetzt die markierte Auswahl. Wird B als reines `getTextBeforeCursor(64)` gemerkt, enthält es den markierten Text, der danach aus dem Feld verschwunden ist — der Guard `Fenster == B` kann nach dem Löschen der Composition nicht mehr wahr werden, und der Snapshot landet immer nur im Clipboard. Regel: B = Fenster minus `selection.text`, wenn das Fenster damit endet.
 Entries here are no longer active truth. Never delete from this file.
 
 ## 2026-11-20 (SUPERSEDED 2026-11-29, origin: decisions/stt-providers.md, reason: #224 — the wire copy of the fragment identity breaks schema-strict providers (Groq: HTTP 400 `unknown param`); the request↔fragment coupling stays local, decision entry "Die Request↔Fragment-Kopplung ist LOKAL"): #184 — Identität als EIN `@PartMap`, leerer Map = unverändertes Wire-Format

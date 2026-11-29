@@ -3,15 +3,23 @@ type: Decisions
 title: Decisions — IME and the Target Field
 description: The keyboard surface: its bar, icons and pulse, keyboard switching, the composing region, insertion, spacing and line wrap.
 tags: [knowledge, decisions, ime-field]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
-sources: ["#230", "#229", "#205"]
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
+sources: ["#231", "#230", "#229", "#205"]
 status: stable
 ---
 
 # Decisions — IME and the Target Field
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-11-29: #231 — Vertrag C, Welle 3: der kontrollierte Rückbau — die Composing-Maschinerie ist entfernt
+
+- **Choice**: der kontrollierte Rückbau der Composing-Maschinerie, gelöscht samt Tests (`320694f`): `service/LivePreview.kt` komplett (`LivePreview`, `LivePreviewReconcile`, `LivePreviewTerminal`, `StreamOutcome`), `reconcileLivePreviewAtBind` / `attemptRecomposeAtBind` / `abandonLivePreview` samt Selection-Restore-für-Preview (B/K-Fingerabdruck-Logik), der Display-Tick-Composing-Pfad (`handleDisplayChanged` schreibt nur mehr die #229-Mitschrift), die Terminal-Klassifikation samt `insertResultText`-Verzweigung (die `COMMITTED_BY_APP`/`SUFFIX_APPENDED`/`MISMATCH`-Toasts `ime_raw_kept`/`ime_polished_copied`/`ime_stream_incomplete` und die Strings sind weg), `logStreamAppend` (+ `InsertionReason.STREAM`), die `insertion.json`-Preview-Felder (`streamed`, `streamOutcome`, `streamAborted`, `reconciled`, `selectionUnreadable`) — `logInsertion` selbst und die übrigen Felder bleiben —, die `Event.Completed`-Felder `streamed`/`streamOutcome`, `VoiceSessionController.livePreview` (Feld + `begin`/`onFragments`/`end`), `selectionSnapshot`/`selectionCaptured`, den inert gewordenen `SettingsStore.imeLivePreview`-Wrapper samt Key-Konstante (kein Leser mehr; der gespeicherte Pref-Key bleibt inert — Präzedenz #175). Tests: `ImeLivePreviewTest`, `LivePreviewPolicyTest` gelöscht; die drei `handleCompletedSuccess`-Suiten (`ImeCompletedHandoverTest`, `ImePauseEntryTest`, `ImeNoTakeBarTest`) pinnen jetzt `fieldReadable() == true` (die lesbare Welt), `ImeHeldDeliveryTest` pinnt die unlesbare Welt — das Lesbarkeits-Gate ist jetzt der EINE Terminal-Pfad: **Send → Feld lesbar ⇒ `insertResultText` (`commitWithSpacing`), Feld unlesbar ⇒ Held Delivery (#207)** — der Held-Delivery-Schutz gilt jetzt für jeden Send, nicht nur für Preview-Sessions. `EditorPort`/`InputConnectionEditorPort` bleiben laut Bleiben-Liste unangetasst (Test-Seam; `ImeTranscriptTest` pinnt über den Port `composingWrites == 0` — `setComposingText` hat keinen Produktions-Aufrufer mehr). Die Mitschrift (#229) bleibt unangetastet: `Event.DisplayChanged` füttert die Leiste weiter über das eigenständige `transcriptEnabled`-Gate (#230).
+- **Reason**: der Endzustand des Epics #227. Die Zeitfenster-Begründung (#230) trägt den Rückbau: die Composing-Region ist **wortskaliert** (Lebensdauer des aktuell formulierten Worts), das #205-Fenster hielt sie 3–4 Größenordnungen länger offen als designt. Die AOSP-Belege machen den Rückbau endgültig: IME-seitiges `closeConnection()` ist ein **No-Op** — die IME kann die Composition am Feldende nicht verhindern; der Teardown-Commit läuft **client-seitig** über `finishComposingText` (AOSP-Default bei jedem `onFinishInput`); und **kein Flag existiert**, das dieses Verhalten abschalten könnte — Plattform-Philosophie, nicht Bug. Eine Maschinerie, die einen Sekunden-Kanal über Minuten offen hält und gegen einen nicht abschaltbaren Plattform-Commit verteidigen muss, ist strukturell falsch am Feld — die display-only-Fläche ist die #229-Mitschrift in der Leiste.
+- **Tradeoff**: der Lesbarkeits-Check deckt jetzt jeden Send (auch den alten `DISABLED`-Pfad ohne Feld-Prüfung) — ein unlesbares Feld hält das Ergebnis statt es still zu verwerfen, d. h. für die Tests musste die lesbare Welt explizit gepinnt werden (`fieldReadable() = true` in drei Suiten). Der inerte `ime_live_preview`-Pref alter Instanzen bleibt ohne Wirkung in den SharedPreferences liegen (#175-Präzedenz). Der brittle 3-Toast-Count in `ImeHeldDeliveryTest` (er codierte die Reshow-Chain-Timing-Artefakt der alten Maschinerie) wurde auf die Substanz reduziert: Clipboard + neuester Toast-Text — kein exakter Scheduler-Count mehr.
+- **Verification**: Suite forced grün (`:app:test :core:test --rerun-tasks`, 1160 Tests, 0 Failures), `lintDebug` grün; `grep -rn "livePreview" app/src/main core/src/main` → NO MATCHES; `grep -rn "setComposingText" app/src/main core/src/main` → genau 2 Treffer in `EditorPort.kt` (der geschützte Seam, kein Aufrufer); Release `320694f` gepusht, Geräte-Install pending (kein Gerät an USB).
+- **Owner-Check (offen)**: Diktat in Markor → das Feld bleibt LEER, nur die Mitschrift in der Leiste wächst; Send → der Text landet sofort final im Feld; ⌫/Mistkübel löschen sofort.
 
 ## 2026-11-29: #230 — Vertrag C, Welle 2: Send ist der einzige Commit (`ime_live_preview` Default OFF), die Mitschrift kriegt ein eigenes Gate
 

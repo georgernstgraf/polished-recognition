@@ -3,8 +3,8 @@ type: Domain Notes
 title: Domain Knowledge
 description: Business rules and canonical vocabulary not obvious from code.
 tags: [knowledge, domain]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-22T19:00:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-20T11:14:58Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
 status: stable
 ---
 
@@ -60,6 +60,20 @@ model on both platforms.
 | **Polish** | The deliberate LLM pass over the visible Raw text with the Workbench's per-visit target language; overwrites the polished slot. Two buttons (`workbench_polish_a` above Raw, `workbench_polish_b` below Polished) share one language. Nothing polishes automatically since #176 — no setting, no field-leave trigger. | "re-polish" as a separate feature, "auto polish", "retry" |
 | **Promote / Clear** | Two in-place actions on the polished slot since #178: **promote** copies Polished into Raw (`replaceRawWithPolished`), **clear** empties Polished (`clearPolished`). Neither creates a new dictation. | "save", "apply as new" |
 | **MRU (last touched)** | The FIFO's only order since #173: a real Raw/Polished change moves a dictation to the top, browsing does not, and eviction deletes the least recently edited first. | "newest" (creation time no longer orders the FIFO) |
+
+### The dictation display (IME side, epic #227)
+
+The display layers of a take, and the ONE commit. Since #231 the composing
+region is never a transport: the field is only ever written by explicit user
+command.
+
+| Term | Definition | Do not say |
+|---|---|---|
+| **Mitschrift** | The fading display of the take INSIDE the IME window: the transcript text growing in the keyboard bar while the take records. It REFLECTS the take — it comes with the recording, goes with the keyboard, and never touches the target field. Feed: `Event.DisplayChanged`, gate: the session-start flag `transcriptEnabled`. | "live preview", "field preview", "streaming" (those name the removed #205 machinery) |
+| **Take** | One recording (a dictation session the controller owns): RECORDING → PAUSED → PROCESSING → IDLE. The Mitschrift belongs to the take, not to the field. | "session fragment", "stream" |
+| **Send** | The ONLY commit. Send inserts the finished (already polished) text into the field once — immediate and final. An unreadable field holds the result (held delivery, #207) instead of dropping it. | "insert step", "terminal classification" (the #205/#207 classification cascade is removed) |
+| **⌫ / trash** | The only erases. Both are explicit user commands and both are immediate and final — the same symmetry as Send. | "undo of the preview" |
+| **Journal / Workbench** | The permanent world: the fragment journal (`filesDir/journal/`) and the Workbench dictations (`filesDir/dictations/`) outlive the take; the Mitschrift does not. | "transcript storage" (the Mitschrift is display only) |
 
 ### Incomplete dictations and recovery (#185, vocabulary since #188)
 
