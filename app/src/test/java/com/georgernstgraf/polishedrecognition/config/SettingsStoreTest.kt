@@ -117,21 +117,6 @@ class SettingsStoreTest {
         assertThat(store.rawMode).isTrue()
     }
 
-    // ---- #205/#230: the live-preview kill switch -----------------------------
-
-    @Test
-    fun `imeLivePreview defaults to off - Send is the only commit`() {
-        clearPrefs()
-        assertThat(freshStore().imeLivePreview).isFalse()
-    }
-
-    @Test
-    fun `imeLivePreview saves and loads on`() {
-        store.imeLivePreview = true
-        assertThat(store.imeLivePreview).isTrue()
-        assertThat(settingsPrefs().getBoolean("ime_live_preview", false)).isTrue()
-    }
-
     // ---- #229: the dictation-transcript kill switch --------------------------
 
     @Test

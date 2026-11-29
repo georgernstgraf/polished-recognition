@@ -145,15 +145,7 @@
     <!-- #186: a raw-mode rescue is not a completion — say where the rest waits. -->
     <string name="ime_rescue_saved">The recording is saved in the Workbench — Retry STT there.</string>
     <string name="ime_mic_blocked">Microphone unavailable — tap the mic to start again</string>
-    <!-- #205: the live preview's terminal toasts. The first says the field
-         already holds the whole raw text; the second says the raw text was
-         completed and the polished version waits in the clipboard; the third
-         must NOT claim the raw text is complete (it is not). -->
-    <string name="ime_raw_kept">The raw text is already in the field — the polished version is in the clipboard</string>
-    <string name="ime_polished_copied">Dictation completed raw — the polished version is in the clipboard</string>
-    <string name="ime_stream_incomplete">The field could not be completed — the polished text is in the clipboard</string>
-    <string name="ime_selection_restore_failed">The text selection could not be restored — it is in the clipboard</string>
-    <!-- #207: an UNREADABLE send holds its result instead of dropping it. The
+    <!-- #207: an unreadable send holds its result instead of dropping it. The
          first toast says the text is waiting for a readable field; the second
          is the salvage fallback and names where the text is now. -->
     <string name="ime_delivery_pending">The field could not be read — the polished text will follow when a field is ready</string>

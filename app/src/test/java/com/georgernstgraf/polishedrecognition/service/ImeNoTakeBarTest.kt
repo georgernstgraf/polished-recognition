@@ -42,6 +42,10 @@ class ImeNoTakeBarTest {
     private class RecordingIme : PolishedVoiceInputIME() {
         var startCalls = 0
 
+        // The readable world: the held-delivery path is pinned by
+        // `ImeHeldDeliveryTest` (which starts unreadable).
+        override fun fieldReadable(): Boolean = true
+
         override fun startIfPermitted() {
             startCalls++
         }

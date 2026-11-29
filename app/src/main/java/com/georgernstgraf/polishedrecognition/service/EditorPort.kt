@@ -4,11 +4,11 @@ import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 
 /**
- * #205: the editor seam. The live preview needs `setComposingText`,
- * `finishComposingText`, `getTextBeforeCursor`, `commitText` and the selection
- * — operations that sat unreachable above the `insertResultText` override seam
- * (there is no fake `InputConnection` in the repo, and building one would
- * test the shadow, not the policy).
+ * #205: the editor seam — `getTextBeforeCursor`, `commitText`, the selection
+ * and the composing-region operations (#231: the live preview that used the
+ * composing writes is removed; the port stays as the tests' recording seam —
+ * `ImeTranscriptTest` pins through it that nothing writes the composing
+ * region any more).
  *
  * Every call is a REQUEST the client may honour differently (owner
  * vocabulary); the policy above this port is pure and unit-tested, the

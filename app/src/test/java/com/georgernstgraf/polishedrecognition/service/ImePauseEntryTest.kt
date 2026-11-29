@@ -70,6 +70,10 @@ class ImePauseEntryTest {
         /** #217: the released session ids the out-of-band kick received. */
         val kickedRecovery = mutableListOf<String>()
 
+        // The readable world: the held-delivery path is pinned by
+        // `ImeHeldDeliveryTest` (which starts unreadable).
+        override fun fieldReadable(): Boolean = true
+
         override fun insertResultText(text: String) {
             inserted += text
         }

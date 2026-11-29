@@ -119,21 +119,11 @@ open class PolishedVoiceInputIME : InputMethodService() {
      */
     private var editorPackage: String? = null
     /**
-     * #205 D6: the selection snapshot taken at session start (text + range).
-     * Written back on every non-delivering outcome — but only while the
-     * before-window still matches (an edited field never gets a blind
-     * restore). Connection-bound by design: the app-wide
-     * [VoiceSessionController.livePreview] carries the field fingerprint, this
-     * carries the selection of the instance that saw it.
-     */
-    private var selectionSnapshot: EditorPort.Selection? = null
-    private var selectionCaptured = false
-    /**
-     * #205: the field the last bind named. The terminal and the display ticks
-     * read [currentFieldId], which prefers `currentInputEditorInfo` but falls
-     * back here — a Robolectric service never goes through `doStartInput`, and
-     * on a real device the EditorInfo can be gone while the connection still
-     * points at the field.
+     * #118: the field the last bind named. [currentFieldId] prefers
+     * `currentInputEditorInfo` but falls back here — a Robolectric service
+     * never goes through `doStartInput`, and on a real device the EditorInfo
+     * can be gone while the connection still points at the field. Feeds the
+     * insertion breadcrumb and the held-delivery origin fallback (#207).
      */
     private var boundField: RotationGate.FieldId? = null
     /**
@@ -402,10 +392,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
             when (controller.state) {
                 VoiceSessionController.State.RECORDING,
                 VoiceSessionController.State.PAUSED -> {
-                    // #205 I1: Flush discards the audio, so its preview must
-                    // leave the field — clear the composition and restore the
-                    // selection snapshot before the controller forgets it.
-                    abandonLivePreview(restoreSelection = true)?.let { showToast(it) }
                     controller.flush()
                     // #228: a deliberate user action beats the #118 render
                     // throttle. flush() keeps the state (RECORDING keeps
@@ -601,20 +587,9 @@ open class PolishedVoiceInputIME : InputMethodService() {
         ImeLifecycleTrace.log(this, "onConfigurationChanged")
     }
 
-    /**
-     * #205 D3: the reconciliation anchor. `onStartInput` guarantees a valid
-     * connection (unlike `onFinishInput`, which is not called on a nav-bar
-     * close or `restartInput`), so it is where the field is probed after a
-     * rebind. The app-wide [VoiceSessionController.livePreview] state says what
-     * we last displayed; the probe says what the client really holds — and the
-     * platform has normally committed our composition by now (`onFinishInput`
-     * → `finishComposingText`), so re-sending it would be the forbidden
-     * duplicate.
-     */
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         attribute?.let { boundField = RotationGate.FieldId(it.packageName, it.fieldId) }
-        reconcileLivePreviewAtBind(attribute)
     }
 
     override fun onStartInputView(info: android.view.inputmethod.EditorInfo, restarting: Boolean) {
@@ -688,12 +663,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
             applyParkingEvent(PostSendParkingPolicy.Event.FIELD_CHANGED)
         }
         if (outcome == ImeStartDecision.Outcome.CANCEL) {
-            // #205 D3: a field change during RECORDING is a non-delivering
-            // terminal path. The connection already points at the NEW field,
-            // so the old composition is unreachable — a K left in the old
-            // field is the accepted COMMITTED_BY_APP family, and nothing may
-            // be written into the new one.
-            endLivePreviewWithoutWriting()
             controller.cancel()
         }
         refreshQuickSettings(info.packageName)
@@ -1099,8 +1068,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 "drawn=$windowDrawn"
         )
         if (!blocked) return
-        // #205 I1: the take is aborted — clear its preview before the cancel.
-        abandonLivePreview(restoreSelection = true)?.let { showToast(it) }
         controller.cancel()
         Toasts.show(this, getString(R.string.ime_mic_blocked))
     }
@@ -1124,15 +1091,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
                         // snapshot in pause(), the fragment journal and
                         // restore() are the whole contract now.
                         stopMicForeground()
-                    VoiceSessionController.State.IDLE -> {
-                        // #205 I1: every path that ends the take without a
-                        // delivery (a cancel, an external teardown) clears the
-                        // composition on the connection that streamed it. The
-                        // terminal step already ended the preview state, so a
-                        // delivered session is a no-op here.
-                        abandonLivePreview(restoreSelection = true)?.let { showToast(it) }
-                        stopMicForeground()
-                    }
+                    VoiceSessionController.State.IDLE -> stopMicForeground()
                 }
             }
             is VoiceSessionController.Event.DisplayChanged -> handleDisplayChanged(event)
@@ -1154,10 +1113,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 }
             }
             is VoiceSessionController.Event.CancelledWithTranscripts -> {
-                // #205 I1: the take is discarded — its preview must not stay in
-                // the field. Clear the composition and restore the selection
-                // snapshot (where one exists) BEFORE the salvage Toast.
-                abandonLivePreview(restoreSelection = true)?.let { showToast(it) }
                 // #113 salvage: the cancel destroyed a session whose fragments
                 // were already transcribed — copy the joined text to the
                 // clipboard so the dictation is recoverable. Never inject
@@ -1186,14 +1141,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 if (text != null) {
                     handleCompletedSuccess(text, event)
                 } else {
-                    // #205 I1: a failed/still-parked session inserts nothing,
-                    // so the provisional text must leave the field — clear the
-                    // composition and restore the selection snapshot first.
-                    // A failed restore is SAID in the same Toast as the failure.
-                    val warning = abandonLivePreview(restoreSelection = true)
-                    val message = listOfNotNull(failureText(result.exceptionOrNull()), warning)
-                        .joinToString("\n")
-                    showToast(message)
+                    showToast(failureText(result.exceptionOrNull()))
                 }
                 applyUiState()
             }
@@ -1234,74 +1182,38 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * any and always shows [rescueText], so an empty rescue can never look like
      * a silent success.
      *
-     * #207: a field holding our committed streamed text counts as
-     * already-delivered ONLY when the delivery is identical (raw mode). A
-     * differing polished Q gets the verified streamed span deleted
-     * ([LivePreviewTerminal] → [StreamOutcome.COMMITTED_STREAM_REPLACED]) and
-     * is then inserted here, so Send leaves exactly Q in the field.
+     * #231 (Vertrag C): ONE delivery path — Send inserts through
+     * [insertResultText] and nothing else ever writes the field. A field the
+     * binding cannot reach (#207) is not silently dropped: the result is HELD
+     * ([holdUnreadableDelivery]) and delivered or salvaged at the next
+     * readable moment. The composing preview's classification (#205/#207
+     * stream outcomes) is removed — this one commit is the field's whole
+     * contract with a take.
      */
     internal fun handleCompletedSuccess(
         text: String,
         event: VoiceSessionController.Event.Completed
     ) {
-        // #205 D4: classify the field (and abandon the composition) BEFORE
-        // anything reaches it. The outcome decides which today-path runs.
-        val outcome = finishLivePreview(text)
-        logInsertion(text, event, outcome)
+        logInsertion(text, event)
         val partial = event.partial
-        val messages = mutableListOf<String>()
-        when (outcome) {
-            StreamOutcome.DISABLED,
-            StreamOutcome.CLEARED,
-            StreamOutcome.COMMITTED_STREAM_REPLACED -> {
-                // Today's single terminal insertion — the field is either
-                // verifiably cleared (B only), was never written by us, or our
-                // verified streamed span was just deleted for exactly this
-                // delivery (#207).
-                if (partial == null || text.isNotBlank()) insertResultText(text)
-            }
-            StreamOutcome.UNREADABLE -> {
-                // #186: an empty rescue inserts (and holds) nothing — its
-                // Toast below explains where the audio waits.
-                val insertable = partial == null || text.isNotBlank()
-                if (insertable && !fieldReadable()) {
-                    // #207: no connection — `commitWithSpacing` would
-                    // silently no-op, exactly the device drop (two sends
-                    // parked `outcome=UNREADABLE` and the resume tap cleared
-                    // them with nothing delivered anywhere). HOLD the result
-                    // instead: delivered into the origin field at the next
-                    // readable moment, or salvaged to the clipboard. Never
-                    // silently discarded.
-                    holdUnreadableDelivery(text)
-                } else if (insertable) {
-                    insertResultText(text)
-                }
-            }
-            StreamOutcome.COMMITTED_BY_APP -> {
-                // The field already holds the whole provisional text; a blind
-                // insert would be the forbidden duplicate (I5).
-                copyToClipboard(text)
-                messages += getString(R.string.ime_raw_kept)
-            }
-            StreamOutcome.SUFFIX_APPENDED -> {
-                // The raw suffix was appended through the verified prefix case;
-                // the polished text can only go to the clipboard (never a
-                // guessed polished suffix — the LLM output is not aligned).
-                copyToClipboard(text)
-                messages += getString(R.string.ime_polished_copied)
-            }
-            StreamOutcome.MISMATCH -> {
-                // Never delete, never insert into a field we cannot classify.
-                // A dedicated wording: the field is INCOMPLETE, so
-                // `ime_raw_kept` would be a lie (owner's rule).
-                copyToClipboard(text)
-                messages += getString(R.string.ime_stream_incomplete)
-            }
+        // #186: an empty rescue inserts (and holds) nothing — its Toast below
+        // explains where the audio waits.
+        val insertable = partial == null || text.isNotBlank()
+        if (insertable && !fieldReadable()) {
+            // #207: no connection — `commitWithSpacing` would silently no-op,
+            // exactly the device drop (two sends parked `outcome=UNREADABLE`
+            // and the resume tap cleared them with nothing delivered anywhere).
+            // HOLD the result instead: delivered into the origin field at the
+            // next readable moment, or salvaged to the clipboard. Never
+            // silently discarded.
+            holdUnreadableDelivery(text)
+        } else if (insertable) {
+            insertResultText(text)
         }
+        val messages = mutableListOf<String>()
         // #186: a raw-mode rescue is not a clean success — a fragment is
         // missing. Insert what was recovered (an EMPTY rescue inserts nothing
-        // at all), always say why plus where the rest is. ONE Toast: the
-        // preview's message and the rescue's share it.
+        // at all), always say why plus where the rest is. ONE Toast.
         if (partial != null) messages += rescueText(partial)
         if (messages.isNotEmpty()) {
             Toasts.show(this, messages.joinToString("\n"))
@@ -1319,10 +1231,10 @@ open class PolishedVoiceInputIME : InputMethodService() {
     }
 
     /**
-     * #205: the editor seam. Every composing write, probe and the terminal
-     * suffix go through it; the `insertResultText` override seam above still
-     * serves the four existing Robolectric classes. Overridable so the preview
-     * tests can drive a recording port instead of an `InputConnection` shadow.
+     * #205/#231: the editor seam. Overridable so the tests can drive a
+     * recording port instead of an `InputConnection` shadow — the transcript
+     * tests pin through it that nothing writes the composing region any more
+     * (Send is the only commit).
      */
     internal open fun editorPort(): EditorPort? = EditorPort.of(currentInputConnection)
 
@@ -1402,273 +1314,17 @@ open class PolishedVoiceInputIME : InputMethodService() {
     }
 
     /**
-     * #205 D3: reconciliation after a rebind — the events give the timing, this
-     * probe gives the truth. Three window cases: `B` only ⇒ resend the whole
-     * provisional (nothing was committed), `B + K` ⇒ compose only the delta,
-     * anything else ⇒ the display is abandoned and the terminal classifies.
-     *
-     * Verified re-composition is allowed exactly here (owner, 2026-11-25);
-     * an unverified reconstruction stays forbidden (I4).
-     *
-     * #207 (workstream 3, owner decision "BOTH"): the whole-provisional-
-     * committed case — `B + P` after any unbind/rebind mid-take (gear detour,
-     * pause rebind, keyboard switch) — is the platform committing the
-     * composition (`onFinishInput` → `finishComposingText`, AOSP default;
-     * platform behaviour, NOT a preview bug). Before this workstream it
-     * re-composed nothing and the provisional rendered NOT underlined until
-     * the next fragment arrived — during a paused take, for the whole pause.
-     * That bind case now attempts the guarded underline restore in
-     * [attemptRecomposeAtBind]; every other case keeps the behaviour above.
-     */
-    private fun reconcileLivePreviewAtBind(attribute: EditorInfo?) {
-        val stream = controller.livePreview
-        if (!stream.active || !stream.enabled || stream.aborted || !stream.streamed) return
-        val info = attribute ?: return
-        val field = RotationGate.FieldId(info.packageName, info.fieldId)
-        val bound = stream.field
-        if (bound == null) {
-            stream.field = field
-        } else if (!RotationGate.isSameField(bound, field)) {
-            // Another field bound: the composition in the old field is
-            // unreachable and must not be touched (D3).
-            stream.aborted = true
-            ImeLifecycleTrace.log(
-                this, "livePreview",
-                "abort bind reason=field-changed state=${controller.state}"
-            )
-            return
-        }
-        val before = stream.before ?: return
-        val port = editorPort() ?: return
-        val probe = port.textBefore(
-            LivePreviewReconcile.windowLengthForBind(before, stream.provisional)
-        )
-        val decision = LivePreviewReconcile.decide(
-            window = probe,
-            before = before,
-            committedPrefix = stream.committedPrefix,
-            sent = stream.sent,
-            provisional = stream.provisional,
-            atBind = true
-        )
-        if (decision.action != LivePreviewReconcile.Action.COMPOSE) {
-            stream.aborted = true
-            ImeLifecycleTrace.log(
-                this, "livePreview",
-                "abort bind reason=window state=${controller.state} " +
-                    "before=${before.length} provisional=${stream.provisional.length} " +
-                    "window=${probe?.length} tail=${probe?.takeLast(24)}"
-            )
-            return
-        }
-        // #207 (workstream 3): the exact B + P case — the whole provisional
-        // sits as COMMITTED text behind B, the underline defect's signature
-        // (`reconciled committed=934 composed=0`). Everything the restore
-        // needs is already verified here: the stream is active and behind the
-        // `imeLivePreview` kill switch, the bound field IS the preview's own
-        // field (the field-changed guard above), and `decide` verified the
-        // field holds exactly B + P. The guarded delete → read-back → compose
-        // sequence runs in [attemptRecomposeAtBind].
-        if (decision.composing.isEmpty() && decision.committedPrefix == stream.provisional) {
-            attemptRecomposeAtBind(port, stream, before, info)
-            return
-        }
-        if (decision.composing.isNotEmpty() || stream.sent.isNotEmpty()) {
-            port.setComposing(decision.composing)
-        }
-        stream.committedPrefix = decision.committedPrefix
-        stream.sent = decision.composing
-        stream.reconciled = true
-        ImeLifecycleTrace.log(
-            this, "livePreview",
-            "reconciled committed=${decision.committedPrefix.length} " +
-                "composed=${decision.composing.length} field=${info.packageName}/${info.fieldId}"
-        )
-    }
-
-    /**
-     * #207 (workstream 3): the guarded underline restore after an unbind —
-     * the composing region is rebuilt over the platform-committed provisional
-     * so the text renders underlined again while the take is paused.
-     *
-     * The sequence is **read → delete → read-back → compose**, so a mismatch
-     * can never mangle the field:
-     *
-     * 1. **read** — done by the caller: `decide` verified the field holds
-     *    EXACTLY B + P, so the delete targets a span of OUR text and nothing
-     *    else.
-     * 2. **delete** — `deleteSurroundingText(P.length)` against that verified
-     *    span. A REQUEST the client may honour differently ([EditorPort]).
-     * 3. **read-back** — BEFORE any write, the same bind `decide` machinery
-     *    re-verifies the field over a fresh probe. Only a read-back that
-     *    shows B intact with NOTHING of ours behind the cursor may proceed;
-     *    a field still holding the whole P means the delete was refused
-     *    (today's behaviour — committed, no compose — is the fallback), and
-     *    any other mismatch (deleted less, deleted more, field unreadable)
-     *    aborts BEFORE the compose write and leaves the classification to
-     *    the terminal step.
-     * 4. **compose** — `setComposingText(P)` restores the underlined region.
-     *
-     * Guards, all upstream of the write: the kill switch and the own-field
-     * check gate the whole reconcile; the exact B + P match gates the call;
-     * the read-back gates the compose. Every abort logs its reason in the
-     * existing `livePreview ...` lifecycle line style.
-     */
-    private fun attemptRecomposeAtBind(
-        port: EditorPort,
-        stream: LivePreview,
-        before: String,
-        info: EditorInfo
-    ) {
-        val provisional = stream.provisional
-        val probeLength = LivePreviewReconcile.windowLengthForBind(before, provisional)
-        port.deleteBefore(provisional.length)
-        val readBack = port.textBefore(probeLength)
-        val decision = LivePreviewReconcile.decide(
-            window = readBack,
-            before = before,
-            committedPrefix = "",
-            sent = "",
-            provisional = provisional,
-            atBind = true
-        )
-        if (decision.action != LivePreviewReconcile.Action.COMPOSE ||
-            (decision.composing.isNotEmpty() && decision.composing != provisional)
-        ) {
-            // The client honoured the delete differently (less than the
-            // verified span, into B, or the field went unreadable): never
-            // write over a field we cannot verify — the terminal classifies
-            // whatever the client actually holds.
-            stream.aborted = true
-            ImeLifecycleTrace.log(
-                this, "livePreview",
-                "abort re-compose reason=window deleted=${provisional.length} " +
-                    "state=${controller.state} window=${readBack?.length} " +
-                    "tail=${readBack?.takeLast(24)}"
-            )
-            return
-        }
-        if (decision.composing.isEmpty()) {
-            // The delete was refused: the field still holds B + P committed,
-            // byte-identical to before the attempt. Today's behaviour
-            // (committed text, no compose) is the fallback — the terminal
-            // keeps classifying it as already-delivered. The empty compose
-            // today's path would send is skipped: it starts no region and
-            // writes nothing.
-            ImeLifecycleTrace.log(
-                this, "livePreview",
-                "abort re-compose reason=delete-refused requested=${provisional.length} " +
-                    "state=${controller.state}"
-            )
-        } else {
-            port.setComposing(decision.composing)
-        }
-        stream.committedPrefix = decision.committedPrefix
-        stream.sent = decision.composing
-        stream.reconciled = true
-        ImeLifecycleTrace.log(
-            this, "livePreview",
-            "reconciled committed=${decision.committedPrefix.length} " +
-                "composed=${decision.composing.length} field=${info.packageName}/${info.fieldId}" +
-                if (decision.composing.isNotEmpty()) " recomposed=true" else ""
-        )
-    }
-
-    /**
-     * #205 D2: one display tick per finished fragment — resend the whole
-     * provisional (minus a verified committed prefix) through the composing
-     * region. A failed probe stops only the DISPLAY; the terminal still
-     * classifies the field.
+     * #229/#231: one display tick per finished fragment — the Mitschrift's
+     * input. The tick only paints the bar; it never touches the field.
      */
     private fun handleDisplayChanged(event: VoiceSessionController.Event.DisplayChanged) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             recTickHandler.post { handleDisplayChanged(event) }
             return
         }
-        // #229: the transcript mirrors the take in the bar — display only,
-        // it never touches the field (no composing write on this path). The
-        // content write runs on EVERY tick, bypassing the #118 render throttle
-        // (like recTick); the <pending> markers stay visible.
+        // The content write runs on EVERY tick, bypassing the #118 render
+        // throttle (like recTick); the <pending> markers stay visible.
         updateTranscript(event.text)
-        val stream = controller.livePreview
-        if (!stream.active || !stream.enabled || stream.aborted) return
-        val field = currentFieldId()
-        if (field == null) {
-            stream.aborted = true
-            return
-        }
-        val bound = stream.field
-        if (bound == null) {
-            stream.field = field
-        } else if (!RotationGate.isSameField(bound, field)) {
-            stream.aborted = true
-            ImeLifecycleTrace.log(this, "livePreview", "abort tick reason=field-changed")
-            return
-        }
-        val port = editorPort() ?: run {
-            stream.aborted = true
-            return
-        }
-        if (stream.before == null) {
-            // I3: never write into a field we cannot read. The very first
-            // peek is the gate; a null answer ends the preview for good.
-            val peek = port.textBefore(LivePreviewReconcile.WINDOW) ?: run {
-                stream.aborted = true
-                ImeLifecycleTrace.log(this, "livePreview", "abort tick reason=unreadable")
-                return
-            }
-            // #205 D6: the selection snapshot and B are captured together —
-            // B is what sits LEFT OF THE COMPOSITION, i.e. without the
-            // selected text the first composing write is about to replace.
-            val window = peek.toString()
-            captureSelectionSnapshot(port)
-            val selected = selectionSnapshot?.text
-            stream.before =
-                if (selected != null && selected.isNotEmpty() && window.endsWith(selected.toString())) {
-                    window.dropLast(minOf(selected.length, window.length))
-                } else {
-                    window
-                }
-            // Nothing of ours is in the field yet — the first append needs no
-            // reconciliation (and the window still contains the selection the
-            // write is about to replace, so it could not be reconciled anyway).
-            port.setComposing(event.text)
-            stream.streamed = true
-            stream.sent = event.text
-            stream.committedPrefix = ""
-            logStreamAppend(event, sameField = true)
-            return
-        }
-        val probe = port.textBefore(
-            LivePreviewReconcile.windowLength(
-                stream.before!!, stream.committedPrefix, stream.sent
-            )
-        )
-        val decision = LivePreviewReconcile.decide(
-            window = probe,
-            before = stream.before!!,
-            committedPrefix = stream.committedPrefix,
-            sent = stream.sent,
-            provisional = event.text,
-            atBind = false
-        )
-        if (decision.action != LivePreviewReconcile.Action.COMPOSE) {
-            stream.aborted = true
-            ImeLifecycleTrace.log(
-                this, "livePreview",
-                "abort tick reason=window provisional=${event.text.length} " +
-                    "window=${probe?.length} tail=${probe?.takeLast(24)}"
-            )
-            return
-        }
-        val write = decision.composing.isNotEmpty() || stream.sent.isNotEmpty()
-        if (write) {
-            port.setComposing(decision.composing)
-            stream.streamed = true
-            logStreamAppend(event, sameField = true)
-        }
-        stream.committedPrefix = decision.committedPrefix
-        stream.sent = decision.composing
     }
 
     /**
@@ -1676,10 +1332,9 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * purpose (the user watches the text grow). Only a live take of THIS
      * keyboard fills it: no transcript outside RECORDING/PAUSED (a draining
      * PROCESSING tail must not repopulate the hidden view) and never for a
-     * shared session or when the kill switch was off at session start — both
-     * ride the session-start gate `transcriptEnabled` (#230: decoupled from
-     * `livePreview.enabled`, whose `imeLivePreview` default went OFF; the
-     * kill switch is read once per session, like the #205 D1 preview switch).
+     * shared session — both ride the session-start gate `transcriptEnabled`
+     * (#231: the standalone gate; the composing preview it once shared the
+     * session-start seam with is removed).
      */
     private fun updateTranscript(text: String) {
         val view = transcriptView ?: return
@@ -1689,169 +1344,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
         ) return
         if (!controller.transcriptEnabled) return
         view.text = text
-    }
-
-    /**
-     * #205 D6: the selection snapshot at session start. A field that exposes
-     * no selection is normal (a plain cursor) — the preview streams anyway,
-     * recorded as `selectionUnreadable`.
-     */
-    private fun captureSelectionSnapshot(port: EditorPort) {
-        if (selectionCaptured) return
-        selectionCaptured = true
-        selectionSnapshot = port.selection()
-        if (selectionSnapshot == null) controller.livePreview.selectionUnreadable = true
-    }
-
-    /**
-     * #205 D4: the terminal step — abandon the composition, classify the field
-     * (writing the one verified raw suffix the classification asks for, or
-     * deleting the verified streamed span a differing delivery replaces
-     * (#207)), end the streaming state, and return the outcome for the
-     * delivery branch.
-     */
-    private fun finishLivePreview(delivery: String): StreamOutcome {
-        val stream = controller.livePreview
-        if (!stream.active) return StreamOutcome.DISABLED
-        val outcome: StreamOutcome
-        if (!stream.enabled) {
-            outcome = StreamOutcome.DISABLED
-        } else if (!stream.streamed) {
-            // Enabled, but nothing ever reached the field (no fragment, or the
-            // first probe failed) — today's path applies unchanged.
-            outcome = StreamOutcome.UNREADABLE
-        } else {
-            outcome = terminalClassify(stream, delivery)
-        }
-        ImeLifecycleTrace.log(
-            this, "livePreview",
-            "terminal outcome=$outcome streamed=${stream.streamed} " +
-                "aborted=${stream.aborted} reconciled=${stream.reconciled} " +
-                "markers=${stream.pendingMarkers}"
-        )
-        stream.recordOutcome(outcome)
-        stream.end()
-        selectionSnapshot = null
-        selectionCaptured = false
-        return outcome
-    }
-
-    private fun terminalClassify(stream: LivePreview, delivery: String): StreamOutcome {
-        val field = currentFieldId()
-        val sameField = field != null && stream.field != null &&
-            RotationGate.isSameField(stream.field, field)
-        val port = if (sameField) editorPort() else null
-        if (port == null) {
-            // The field that streamed is gone (or unreadable). Never insert
-            // into a foreign field; the caller sends Q to the clipboard.
-            return StreamOutcome.MISMATCH
-        }
-        // Abandon the composition: it must never be committed as text.
-        port.setComposing("")
-        val probe = port.textBefore(
-            LivePreviewTerminal.windowLength(stream.before, stream.provisional)
-        )
-        val decision = LivePreviewTerminal.classify(
-            window = probe,
-            before = stream.before,
-            provisional = stream.provisional,
-            delivery = delivery
-        )
-        if (decision.outcome == StreamOutcome.SUFFIX_APPENDED) {
-            // Append-only (I2): the raw delta the client does not hold yet.
-            port.commit(decision.append)
-        } else if (decision.outcome == StreamOutcome.COMMITTED_STREAM_REPLACED) {
-            return replaceStreamedSpan(port, stream, delivery, decision.deleteBefore)
-        }
-        return decision.outcome
-    }
-
-    /**
-     * #207: the field holds OUR verified streamed text behind the cursor and
-     * the polished delivery Q differs — delete the span, so the caller inserts
-     * Q through today's path and the field ends with exactly Q (no duplicate,
-     * no leftover). The delete is a REQUEST the client may honour differently
-     * ([EditorPort]); writing Q over a surviving span would be the forbidden
-     * duplicate (I5), so the deletion is verified with the same before-window
-     * probe the classification used. A refused delete falls back to
-     * [StreamOutcome.MISMATCH]: Q to the clipboard, the field untouched.
-     */
-    private fun replaceStreamedSpan(
-        port: EditorPort,
-        stream: LivePreview,
-        delivery: String,
-        chars: Int
-    ): StreamOutcome {
-        port.deleteBefore(chars)
-        val verify = LivePreviewTerminal.classify(
-            window = port.textBefore(
-                LivePreviewTerminal.windowLength(stream.before, stream.provisional)
-            ),
-            before = stream.before,
-            provisional = stream.provisional,
-            delivery = delivery
-        )
-        if (verify.outcome != StreamOutcome.CLEARED) {
-            ImeLifecycleTrace.log(
-                this, "livePreview",
-                "replace failed deleted=$chars got=${verify.outcome}"
-            )
-            return StreamOutcome.MISMATCH
-        }
-        ImeLifecycleTrace.log(this, "livePreview", "replace deleted=$chars verified=cleared")
-        return StreamOutcome.COMMITTED_STREAM_REPLACED
-    }
-
-    /**
-     * #205 I1: a non-delivering outcome clears the composition on the
-     * connection that streamed it — and restores the selection snapshot where
-     * one exists (only while the before-window still matches; otherwise the
-     * snapshot goes to the clipboard and a Toast explains it).
-     */
-    private fun abandonLivePreview(restoreSelection: Boolean): String? {
-        val stream = controller.livePreview
-        if (!stream.active) return null
-        val streamed = stream.streamed
-        val before = stream.before
-        val field = currentFieldId()
-        val sameField = field != null && stream.field != null &&
-            RotationGate.isSameField(stream.field, field)
-        var warning: String? = null
-        if (streamed && sameField) {
-            val port = editorPort()
-            if (port != null) {
-                port.setComposing("")
-                if (restoreSelection) warning = restoreSelectionSnapshot(port, before)
-            }
-        }
-        stream.end()
-        selectionSnapshot = null
-        selectionCaptured = false
-        return warning
-    }
-
-    /** #205 D6: put the snapshot back text-and-range, or return the warning. */
-    private fun restoreSelectionSnapshot(port: EditorPort, before: String?): String? {
-        val snapshot = selectionSnapshot ?: return null
-        // The composition is already cleared. The conservative fingerprint
-        // check stays: a wider-than-B window fails more often and falls back
-        // to the clipboard — never restores into a field that changed.
-        val window = port.textBefore(LivePreviewReconcile.WINDOW)
-        if (before != null && window != null && window.toString() == before) {
-            port.setComposing(snapshot.text)
-            port.finishComposing()
-            port.setSelection(snapshot.start, snapshot.end)
-            return null
-        }
-        copyToClipboard(snapshot.text.toString())
-        return getString(R.string.ime_selection_restore_failed)
-    }
-
-    /** #205 D3: the field changed — forget the preview without writing into the new one. */
-    private fun endLivePreviewWithoutWriting() {
-        controller.livePreview.end()
-        selectionSnapshot = null
-        selectionCaptured = false
     }
 
     private fun copyToClipboard(text: String) {
@@ -1963,8 +1455,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
      */
     private fun logInsertion(
         text: String,
-        event: VoiceSessionController.Event.Completed,
-        outcome: StreamOutcome
+        event: VoiceSessionController.Event.Completed
     ) {
         try {
             val app = application as PolishedRecognitionApp
@@ -1974,7 +1465,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 redelivered = event.redelivered,
                 partial = event.partial != null
             ).name
-            val stream = controller.livePreview
             app.jsonLogger.log(
                 "insertion",
                 com.google.gson.Gson().toJson(
@@ -1991,42 +1481,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
                         "currentField" to current?.fieldId,
                         "sameField" to (origin != null && current != null &&
                             RotationGate.isSameField(origin, current)),
-                        "hasConnection" to (currentInputConnection != null),
-                        // #205: what the preview did with this field.
-                        "streamed" to event.streamed,
-                        "streamOutcome" to outcome.name,
-                        "streamAborted" to stream.aborted,
-                        "reconciled" to stream.reconciled,
-                        "selectionUnreadable" to stream.selectionUnreadable
-                    )
-                )
-            )
-        } catch (_: Throwable) {
-        }
-    }
-
-    /**
-     * #205: one `insertion.json` record per display APPEND — the composition
-     * grew in the field. `reason=STREAM` separates these from the terminal
-     * delivery record, so a device log proves the preview advanced and how
-     * many marker gaps the displayed text carries.
-     */
-    private fun logStreamAppend(event: VoiceSessionController.Event.DisplayChanged, sameField: Boolean) {
-        try {
-            val app = application as PolishedRecognitionApp
-            val current = currentFieldId()
-            app.jsonLogger.log(
-                "insertion",
-                com.google.gson.Gson().toJson(
-                    mapOf(
-                        "surface" to "ime",
-                        "reason" to InsertionReason.STREAM.name,
-                        "length" to event.text.length,
-                        "sameField" to sameField,
-                        "pendingMarkers" to event.pendingMarkers,
-                        "state" to controller.state.name,
-                        "currentPkg" to current?.packageName,
-                        "currentField" to current?.fieldId
+                        "hasConnection" to (currentInputConnection != null)
                     )
                 )
             )
@@ -2143,8 +1598,8 @@ open class PolishedVoiceInputIME : InputMethodService() {
         // #229: the transcript's VISIBILITY is bar state (a pure function of
         // the session state + the session gate, so the #118 signature scheme
         // covers it). Hidden also CLEARS the content, so a fresh take never
-        // shows the previous take's text. (#230: the gate is the standalone
-        // `transcriptEnabled`, not `livePreview.enabled`.)
+        // shows the previous take's text. (The gate is the session-start
+        // flag `transcriptEnabled`.)
         val transcriptVisible = (s == VoiceSessionController.State.RECORDING ||
             s == VoiceSessionController.State.PAUSED) &&
             controller.transcriptEnabled

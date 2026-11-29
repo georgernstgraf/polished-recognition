@@ -51,6 +51,10 @@ class ImeCompletedHandoverTest {
         var startCalls = 0
         val inserted = mutableListOf<String>()
 
+        // The readable world: the held-delivery path (unreadable sends) is
+        // pinned by `ImeHeldDeliveryTest`, which starts unreadable.
+        override fun fieldReadable(): Boolean = true
+
         override fun switchInputMethod(id: String?) {
             switchedTo += id
         }

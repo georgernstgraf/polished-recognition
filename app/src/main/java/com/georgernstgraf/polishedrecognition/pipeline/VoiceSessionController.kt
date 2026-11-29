@@ -189,21 +189,13 @@ class VoiceSessionController(
             val result: Result<String>,
             val redelivered: Boolean = false,
             val partial: PartialInfo? = null,
-            /**
-             * #205: the provisional text was displayed in the field — the IME's
-             * terminal step classified the field (`streamOutcome`) instead of
-             * blind-inserting.
-             */
-            val streamed: Boolean = false,
-            /** #205: the terminal classification (`CLEARED`, `COMMITTED_BY_APP`, …). */
-            val streamOutcome: String? = null,
         ) : Event()
 
         /**
-         * #205: a finished fragment advanced the preview. Display only — the
-         * DELIVERED text never contains a `<pending>` marker. Emitted on Main
-         * like [StageChanged]; not replayed, which is why the streaming state
-         * itself is app-wide ([livePreview]).
+         * #229: a finished fragment advanced the Mitschrift in the keyboard
+         * bar. Display only — the DELIVERED text never contains a `<pending>`
+         * marker. Emitted on Main like [StageChanged]; not replayed (the
+         * next tick repaints the transcript).
          */
         data class DisplayChanged(
             val text: String,
@@ -285,20 +277,11 @@ class VoiceSessionController(
         private set
 
     /**
-     * #205: the app-wide LIVE PREVIEW state (owner D3). It must survive the IME
-     * instance — after a rotation the new instance classifies the field from
-     * here instead of blind-inserting into text the client already committed.
-     * Read synchronously by the IME; reset by [begin] for every new session.
-     */
-    val livePreview = com.georgernstgraf.polishedrecognition.service.LivePreview()
-
-    /**
      * #230 (Vertrag C, Welle 2): the transcript gate — `!shared &&
-     * imeTranscript`, read ONCE per session at the same seam as
-     * [livePreview]. Deliberately its own flag: the composing preview's
-     * default went OFF in #230 (Send is the only commit), and the Mitschrift
-     * in the keyboard bar must survive that default change. A restored take
-     * never sets it (the pre-#229 behaviour for takes that outlive the
+     * imeTranscript`, read ONCE per session at session start. The composing
+     * preview it once shared a session-start seam with is REMOVED (#231) —
+     * the Mitschrift in the keyboard bar is the only display left. A restored
+     * take never sets it (the pre-#229 behaviour for takes that outlive the
      * process); a pause/resume within the session keeps it.
      */
     var transcriptEnabled: Boolean = false
@@ -391,15 +374,9 @@ class VoiceSessionController(
         // is resolved at stop time, when the field the user dictated into is
         // known for certain.
         sessionForcedRaw = false
-        // #205: the kill switch is read ONCE per session (owner D1); OFF keeps
-        // the whole path byte-identical to the world before this feature.
-        // #230: the default is OFF — Send is the only commit.
-        // #205: a keyboard-less caller (RecognitionService, #82) has no field
-        // of its own — only the IME's own session may display into the
-        // focused field, so a shared session never streams.
-        livePreview.begin(!shared && settings.imeLivePreview)
-        // #230: the transcript gate is separate from the composing preview —
-        // the Mitschrift (default ON) survives the live-preview default OFF.
+        // #231 (Vertrag C): a keyboard-less caller (RecognitionService, #82)
+        // has no field of its own — only the IME's own session may fill the
+        // Mitschrift in the keyboard bar.
         transcriptEnabled = !shared && settings.imeTranscript
         state = State.RECORDING
         // Fragment preparation starts BEFORE the capture so a recorder
@@ -491,11 +468,9 @@ class VoiceSessionController(
         // dir uses, so a post-mortem can correlate journal, cache and bundle.
         journal = journal,
         sessionId = sessionId,
-        // #205: one display tick per finished fragment. The state is updated
-        // BEFORE the event goes out, so a fresh IME instance can read it even
-        // if the event is dropped while nobody is bound.
+        // #229/#231: one display tick per finished fragment — the Mitschrift's
+        // input. Not replayed; the next tick repaints the transcript.
         onDisplayChanged = { text, markers ->
-            livePreview.onFragments(text, markers)
             emit(Event.DisplayChanged(text, markers))
         }
     )
@@ -1572,7 +1547,7 @@ class VoiceSessionController(
     private fun deliver(result: Result<String>) {
         // Consume-once: the rescue detail belongs to this delivery only.
         val partial = rescuePartial.also { rescuePartial = null }
-        val completed = Event.Completed(result, partial = partial, streamed = livePreview.streamed)
+        val completed = Event.Completed(result, partial = partial)
         if (callback != null || secondaryListeners.isNotEmpty()) {
             emit(completed)
         } else {

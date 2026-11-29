@@ -26,8 +26,8 @@ import java.io.File
  * while it is transcribed, and the target field stays untouched. The
  * transcript REFLECTS the take, it never delivers it: only Send commits.
  *
- * Pinned here: the display-tick routing into the view (with NO extra
- * composing write on that path), the visibility matrix
+ * Pinned here: the display-tick routing into the view (with NO composing
+ * write anywhere — Send is the only commit), the visibility matrix
  * (RECORDING/PAUSED/IDLE/PROCESSING), the kill switch, the shared-session
  * gate (a keyboard-less `startShared()` caller gets no transcript) and the
  * `<pending>` markers staying visible.
@@ -43,9 +43,10 @@ import java.io.File
 class ImeTranscriptTest {
 
     /**
-     * A minimal editable model (`ImeLivePreviewTest.FakeEditor` shape): a text
-     * buffer with one composing region — `setComposing` REPLACES it. Counts
-     * the composing writes so the transcript path can prove it adds none.
+     * A minimal editable model: a text buffer with one composing region —
+     * `setComposing` REPLACES it. Counts the composing writes so the tests
+     * can prove nothing writes the composing region any more (Send is the
+     * only commit, #231).
      */
     private class CountingEditor : EditorPort {
         val buffer = StringBuilder()
@@ -168,15 +169,13 @@ class ImeTranscriptTest {
     /**
      * A live take of THIS keyboard with the session gate open: the gate is the
      * session-start flag (#230: `transcriptEnabled`), the restored snapshot,
-     * then the resume tap (real RECORDING). The composing preview is left ON
-     * as well (`begin(true)`) so the tests below can prove the transcript tick
-     * adds no composing write of its own. Returns the transcript view (VISIBLE).
+     * then the resume tap (real RECORDING). Returns the transcript view
+     * (VISIBLE).
      */
     private fun liveTake(): TextView {
         val view = transcriptView()
         service.onStartInputView(field(), false)
         controller.transcriptEnabled = true
-        controller.livePreview.begin(true)
         pauseViaSnapshot()
         rootView.findViewById<ImageButton>(R.id.ime_pause_resume_button).performClick()
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
@@ -185,25 +184,24 @@ class ImeTranscriptTest {
     }
 
     private fun tick(view: TextView, text: String, markers: Int = 0) {
-        controller.livePreview.onFragments(text, markers)
         service.handleEvent(VoiceSessionController.Event.DisplayChanged(text, markers))
     }
 
     // ------------------------------------------------------------- routing
 
     @Test
-    fun `a display tick fills the transcript view without an extra composing write`() {
+    fun `a display tick fills the transcript view without a composing write`() {
         val view = liveTake()
 
         tick(view, "hallo")
         assertThat(view.text.toString()).isEqualTo("hallo")
-        // Exactly ONE composing write — the field preview's own (#205, since
-        // #230 only a stale pref can turn it on); the transcript path adds none.
-        assertThat(service.editor.composingWrites).isEqualTo(1)
+        // The composing region is NEVER written — the Mitschrift is display
+        // only, Send is the only commit (#231).
+        assertThat(service.editor.composingWrites).isEqualTo(0)
 
         tick(view, "hallo welt")
         assertThat(view.text.toString()).isEqualTo("hallo welt")
-        assertThat(service.editor.composingWrites).isEqualTo(2)
+        assertThat(service.editor.composingWrites).isEqualTo(0)
     }
 
     @Test
@@ -295,25 +293,21 @@ class ImeTranscriptTest {
     // ------------------------------------------------- #230: the default world
 
     /**
-     * #230 pin: `ime_live_preview` defaults OFF (Send is the only commit)
-     * while the Mitschrift (`ime_transcript`, default ON) still grows — the
-     * transcript gate is the standalone `transcriptEnabled`, decoupled from
-     * the composing preview. No composing write ever happens.
+     * #231 pin: the composing preview machinery is REMOVED (Send is the only
+     * commit) while the Mitschrift (`ime_transcript`, default ON) still grows
+     * — the transcript gate is the standalone `transcriptEnabled`. No
+     * composing write ever happens.
      */
     @Test
-    fun `the transcript survives the live-preview default off`() {
-        assertThat(app.settingsStore.imeLivePreview).isFalse()
+    fun `the transcript survives the removed field preview`() {
         assertThat(app.settingsStore.imeTranscript).isTrue()
         val view = transcriptView()
         service.onStartInputView(field(), false)
-        assertThat(controller.livePreview.enabled).isFalse()
-        // The session-start gate as beginRecording sets it now: preview OFF,
-        // transcript ON.
+        // The session-start gate as beginRecording sets it: transcript ON.
         controller.transcriptEnabled = true
         pauseViaSnapshot()
         rootView.findViewById<ImageButton>(R.id.ime_pause_resume_button).performClick()
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
-        assertThat(controller.livePreview.enabled).isFalse()
         assertThat(view.visibility).isEqualTo(View.VISIBLE)
 
         tick(view, "hallo")

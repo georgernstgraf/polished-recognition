@@ -158,29 +158,13 @@ class SettingsStore(
         set(value) = prefs.edit { putBoolean(COMPRESS_AUDIO_KEY, value) }
 
     /**
-     * #205 D1: the LIVE PREVIEW kill switch — the dictation grows in the target
-     * field through the composing region while it is transcribed. Read once at
-     * session start; OFF means zero composing writes and a terminal step that
-     * is byte-identical to the world before the feature.
-     *
-     * #230 (Vertrag C, Welle 2): the DEFAULT is OFF — Send is the only commit.
-     * The composing region is word-scaled (a seconds-long lifetime); the
-     * #205 window held it open over minutes, far beyond the design point. The
-     * Settings entry is GONE (replaced by the `ime_transcript` Mitschrift
-     * switch); this pref key stays inert (#175 precedent, no migration) and
-     * only an old install's stale value can still turn the preview on. Welle 3
-     * removes the machinery.
-     */
-    var imeLivePreview: Boolean
-        get() = prefs.getBoolean(IME_LIVE_PREVIEW_KEY, false)
-        set(value) = prefs.edit { putBoolean(IME_LIVE_PREVIEW_KEY, value) }
-
-    /**
      * #229: the dictation transcript in the keyboard bar — the take's text
      * grows in the bar while it is transcribed, and the target field is
-     * untouched until Send. OFF: the bar shows the timer only. Read on every
-     * display tick and repaint. No migration of the old `ime_live_preview`
-     * key — it stays inert (the #175 precedent).
+     * untouched until Send (#231: the composing preview machinery is removed,
+     * Send is the only commit). OFF: the bar shows the timer only. Read once
+     * per session at session start. No migration of the removed
+     * `ime_live_preview` key — it stays inert in existing installs (the #175
+     * precedent).
      */
     var imeTranscript: Boolean
         get() = prefs.getBoolean(IME_TRANSCRIPT_KEY, true)
@@ -881,7 +865,6 @@ class SettingsStore(
         private const val STT_MODEL_LISTS_KEY = "stt_model_lists"
         private const val LLM_MODEL_LISTS_KEY = "llm_model_lists"
         private const val RAW_MODE_KEY = "raw_mode"
-        private const val IME_LIVE_PREVIEW_KEY = "ime_live_preview"
         private const val IME_TRANSCRIPT_KEY = "ime_transcript"
         private const val CROSS_APP_KEEP_KEY = "cross_app_keep"
         private const val COMPRESS_AUDIO_KEY = "compress_audio"

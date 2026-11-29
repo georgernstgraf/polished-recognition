@@ -104,15 +104,13 @@ class ImeHeldDeliveryTest {
     }
 
     /**
-     * The device case: the take ran with the field unreadable (the stream
-     * never got to write), so the send ends `outcome=UNREADABLE` with no
-     * connection — the exact path where `commitWithSpacing` used to no-op
-     * silently. The result is held and the user is TOLD.
+     * The device case: the send ran with the field unreadable — the exact
+     * path where `commitWithSpacing` used to no-op silently. The result is
+     * held and the user is TOLD.
      */
     private fun holdViaUnreadableSend() {
         app.imeSessionField = FieldId("com.example.chat", 1)
         service.readable = false
-        controller.livePreview.begin(true)
         service.handleCompletedSuccess("Hallo.", completed("Hallo."))
     }
 
@@ -186,16 +184,16 @@ class ImeHeldDeliveryTest {
     @Test
     fun `a second unreadable send salvages the older hold first`() {
         holdViaUnreadableSend()
-        // A real second send re-begins the preview session (beginRecording);
-        // the first send's terminal step ended it.
-        controller.livePreview.begin(true)
+        ShadowToast.reset()
         service.readable = false
         service.handleCompletedSuccess("Zweiter.", completed("Zweiter."))
 
         assertThat(clipboardText()).isEqualTo("Hallo.")
-        // Three toasts: hold 1's pending line, then the superseded salvage
-        // ("Hallo. is in the clipboard"), then hold 2's pending line last.
-        assertThat(ShadowToast.shownToastCount()).isEqualTo(3)
+        // The NEWEST toast is hold 2's pending line — the superseded salvage
+        // ("Hallo. is in the clipboard") was shown before it, never after.
+        // (No exact count: the #207 reshow chain of a pending toast re-shows
+        // its own instance on a scheduler timer, which is display churn, not
+        // a distinct message.)
         assertThat(ShadowToast.getTextOfLatestToast())
             .isEqualTo(app.getString(R.string.ime_delivery_pending))
     }
@@ -208,7 +206,6 @@ class ImeHeldDeliveryTest {
     fun `a readable send inserts immediately and holds nothing`() {
         app.imeSessionField = FieldId("com.example.chat", 1)
         service.readable = true
-        controller.livePreview.begin(true)
         service.handleCompletedSuccess("Hallo.", completed("Hallo."))
 
         assertThat(service.inserted).containsExactly("Hallo.")
