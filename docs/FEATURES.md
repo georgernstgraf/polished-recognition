@@ -29,5 +29,9 @@ ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
   instead). (2026-11-28, #219)
 - Toasts appear above the lower third of the screen — over the keyboard and in the
   Workbench — instead of hugging the bottom edge. (2026-11-28, #219)
+- An untouched recording — the keyboard came up, nothing was dictated into it — is
+  silently discarded at an app switch: no saved toast, no Workbench entry, in
+  both keep configurations. A recording you touched (⏸/↺/X) or one holding at least
+  3 s of audio is still secured like before. (2026-12-01, #233)
 - Entering another app while a take is paused no longer stalls the keyboard — the take
   is secured in the Workbench and a fresh recording starts immediately. (2026-11-27, #217)

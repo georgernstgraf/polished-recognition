@@ -34,6 +34,7 @@ body.
 
 ## Newest decisions
 
+* 2026-12-01: #233 — der untouched Take wird NIE gesichert: `!touched && Dauer < 3 s` → stiller Kill (Button = Keep-Signal, Floor = Netz; der 2320-ms-A03-Zombie erzwang 3 s statt 2 s) → [session-lifecycle](decisions/session-lifecycle.md)
 * 2026-12-01: #232 — IME-Redesign: die Vorschau ganz oben (wachsen + scrollen), nur die Aktionsleiste blinkt, Farbverlauf statt Alpha → [ime-field](decisions/ime-field.md)
 * 2026-11-29: #231 — Vertrag C Welle 3: der kontrollierte Rückbau — die Composing-Maschinerie ist entfernt, Send/⌫ sind die einzigen Feld-Schreiber → [ime-field](decisions/ime-field.md)
 * 2026-11-29: #230 — Vertrag C Welle 2a: `ime_live_preview` Default OFF — Send ist der einzige Commit; die Mitschrift hängt am eigenen `transcriptEnabled`-Gate → [ime-field](decisions/ime-field.md)

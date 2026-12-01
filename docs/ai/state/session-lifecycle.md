@@ -3,13 +3,40 @@ type: State
 title: Project State — Session Lifecycle
 description: Pause/resume/cancel, auto-start, rotation resilience, the journal and recovery.
 tags: [knowledge, state, session-lifecycle]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
-sources: ["#230", "#226", "#225", "#219", "#217"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-01T10:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-01T10:00:00Z }
+sources: ["#233", "#230", "#226", "#225", "#219", "#217"]
 status: stable
 ---
 
 # Project State — Session Lifecycle
+
+## #233 — der untouched Zombie wird still gekillt (2026-12-01, `db2e420` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
+
+- **Der Befund:** nach jedem Send parkt die Leiste (#177), der Auto-Start-Bind (#192) startet
+  einen frischen Take, der SOFORT pausiert (`keyboard-switch`/`keyboard-dismissed` — 0–2,3 s
+  Raumschall, keine Fragmente); beim nächsten Fremd-App-Bind reichte `hasBufferedAudio` für
+  `RELEASE_TO_RECOVERY` → der Recovery transkribierte den Raumschall als „Thank you."-Entry,
+  der Ring füllte sich (Owner: Position 4/5).
+- **Die Regel (Owner-Entscheidung, Details in `decisions/session-lifecycle.md`):**
+  `!touched && Dauer < 3 s` → `ImeLeftoverPolicy.CANCEL_UNTOUCHED`, entschieden VOR dem #219-Keep-Short-Circuit
+  — still in BEIDEN Keep-Konfigurationen. `touched` (`VoiceSessionController`, false bei jedem frischen
+  Take, `markTouched()` von ⏸/↺/X VOR der Aktion, im `session.meta`-Snapshot, pre-#233-Feld → default `true`).
+- **`runAutoStart`:** `controller.cancel()` (das Journal stirbt mit), Trace
+  `cause=foreign-app cancelled-untouched pausedMs=… touched=false`, normal `startIfPermitted()` —
+  kein Toast, kein Journal-Write, kein Workbench-Append. Kein neuer String nötig.
+- **Tests:** `ImeLeftoverPolicyTest` +2 (Zombie still in beiden Keep-Stellungen, Floor-Grenze
+  2999/3000), `VoiceSessionControllerTest` +3 (Flag-Lebenszyklus, Snapshot-Roundtrip beide Wege,
+  pre-#233-Default), `ImePauseEntryTest` +4 (der gemessene 2320-ms-Zombie still mit Keep ON und
+  OFF, touched 1-s-Take weiterhin gesichert, untouched ≥ Floor-Take weiterhin Discard-Toast).
+  Suite forced grün (`test lintDebug --rerun-tasks`), lint 0, Release auf dem A03 installiert
+  (`R7SRB06XF5K`, „Installed on 1 device." — das Gerät des gemessenen Zombies); OnePlus + Pixel pending.
+- **Owner-Check (offen):** (a) Diktieren → Send → App-Wechsel → KEIN „Gesichert"-Toast, der Ring
+  wächst NICHT; (b) eine echte ≥ 3 s-Diktation per Geste verlassen → weiterhin gesichert; (c) „Ja."
+  per ⏸ geparkt → weiterhin gesichert; (d) `cross_app_keep` OFF → der Zombie tostet trotzdem nicht.
+- **Offener Nebenfaden (diagnostisch):** WARUM pausiert der frische Take nach Send sofort?
+  Verdacht: die Ziel-App (Telegram) schließt die Tastatur nach dem Senden. `ime-lifecycle.log`
+  vom OnePlus beim nächsten USB-Besuch ziehen — die Regel steht unabhängig davon.
 
 ## #230 (Welle 2b) — der stille Park: PAUSED hält kein FGS mehr (2026-11-29, `ca635d9` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
 

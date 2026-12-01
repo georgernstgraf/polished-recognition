@@ -5,13 +5,48 @@ description: Recording state: pause, resume, cancel, auto-start, rotation, the p
 tags: [knowledge, decisions, session-lifecycle]
 generated: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
-sources: ["#230", "#226", "#225", "#219"]
+sources: ["#233", "#230", "#226", "#225", "#219"]
 status: stable
 ---
 
 # Decisions — Session Lifecycle
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-01: #233 — der untouched Take wird NIE gesichert (Kombikriterium: Button ist das Keep-Signal, 3-s-Floor als Netz)
+
+Owner-Designentscheidung (2026-12-01, zweistufig): (a) **Grundsatz** — ein Take, in den quasi
+nichts diktiert wurde, ist per se NICHT securing-worthy: *„weil sie quasi untouched ist, kann
+man eigentlich schon entscheiden, dass diese nicht in die Workbench gerettet werden muss — auch
+nicht wenn das IME plötzlich in einer anderen App erscheint und auch nicht wenn dieser
+Kill-Switch abgedreht ist, also in Wahrheit nie."* (b) **Kriterium** — aus drei Kandidaten
+wählt der Owner das KOMBINIERTEN: `!touched && Dauer < Floor` → stiller Kill. Der Button (⏸/↺/X)
+ist das bewusste Keep-Signal; der Floor ist das Netz für alles nicht Button-getriebene.
+- **Floor = 3 s, NICHT die 2 s des Issues:** der gemessene A03-Zombie (2026-11-29) hatte
+  `pausedMs=2320` Raumschall — ein 2-s-Floor hätte GENAU diesen Zombie durchgelassen. 3 s fängt
+  beide beobachteten Zombies (OnePlus ~0 s, A03 2,32 s); Preis: eine echte < 3 s-Diktation OHNE
+  Button-Kontakt (per Geste verlassen) wird still verworfen — akzeptierter Loss (per ⏸ geparkt
+  bleibt sie gesichert, weil `touched=true`).
+- **Mechanik:** `VoiceSessionController.touched` (false bei jedem frischen Take — der Auto-Start-Bind
+  ist des Keyboards eigenes Tun, nicht des Users; `markTouched()` rufen die Bar-Buttons VOR der
+  Aktion, damit der Snapshot der `pause()` es trägt; Auto-Pfade `keyboard-dismissed`/`onDestroy`-Pause/
+  Auto-Start-Bind setzen es NICHT). Es reitet im `session.meta`-Snapshot; ein pre-#233-Snapshot
+  (Feld fehlt) defaultet auf `true` — alte geparkte Takes bleiben securing-worthy.
+- **`ImeLeftoverPolicy.CANCEL_UNTOUCHED` wird VOR dem #219-Keep-Short-Circuit entschieden** — der
+  Kill ist STILL in BEIDEN Keep-Konfigurationen: kein Toast (weder `ime_leftover_saved` noch
+  `ime_leftover_discarded`), kein Journal-Write, kein Workbench-Append, Trace
+  `cause=foreign-app cancelled-untouched pausedMs=… touched=false`. Der Rest der Matrix ist
+  byte-identisch: touched Takes umgehen den Floor komplett („Ja." per ⏸ → gesichert), ein
+  untouched Take ≥ 3 s sichert wie heute (das Netz für App-Gesten-Abandon).
+- **Residual Risk (dokumentiert, bewusst offen):** ein ≥ 3 s-Take aus purem Raumschall (Tastatur
+  offen liegen gelassen, Geste weg) wird weiterhin gesichert und kann weiterhin ein „Thank you."-
+  Entry erzeugen. Mitigation wäre ein Silence/Energy-Check am Tail — bewusst NICHT im Scope (#233).
+- **Kandidaten, verworfen:** Kandidat 1 (nur `touched`) ließe jeden normalen Diktier-Flow born-untouched —
+  eine per Geste verlassene echte Diktation ginge still verloren; Kandidat 2 (nur Floor) verwirft
+  eine bewusst per ⏸ geparkte Kurzdiktation. Das Kombinierte deckt die Lücken des jeweils anderen.
+- Tests: `ImeLeftoverPolicyTest` +2, `VoiceSessionControllerTest` +3, `ImePauseEntryTest` +4
+  (der gemessene 2320-ms-Zombie still mit Keep ON und OFF, der touched 1-s-Take weiterhin gesichert,
+  der untouched ≥ Floor-Take weiterhin mit Discard-Toast). Suite forced grün, lint 0.
 
 ## 2026-11-28: #219 — Cross-App-Leftovers werden automatisch zu Workbench-Diktaten (Keep-Checkbox)
 

@@ -1,5 +1,14 @@
 # Persistence Log
 
+## 2026-12-01 (#233 — der untouched Zombie wird nie gesichert: Kombikriterium + 3-s-Floor, `db2e420`)
+
+* **Update**: [decisions/session-lifecycle.md](decisions/session-lifecycle.md) — neue Entscheidung 2026-12-01 (#233): Owner-Grundsatz (untouched = nie securing-worthy, in BEIDEN Keep-Konfigurationen) + Owner-Kriteriumswahl (Kandidat 3: `!touched && Dauer < Floor`); der Floor 3 s statt der 2-s-Issue-Empfehlung (der gemessene A03-Zombie hatte 2320 ms); die Mechanik (`touched` im Snapshot, pre-#233 default `true`; `CANCEL_UNTOUCHED` VOR dem Keep-Short-Circuit); die verworfenen Kandidaten 1/2; der dokumentierte Residual Risk (≥ 3 s Raumschall-Take wird weiterhin gesichert — Silence-Check bewusst Out-of-Scope).
+* **Update**: [state/session-lifecycle.md](state/session-lifecycle.md) — neuer #233-Abschnitt (Befund, Regel, Tests, Release auf dem A03, Owner-Check, offener Diagnose-Nebenfaden: Sofort-Pause nach Send klären); `sources` um #233 ergänzt.
+* **Update**: [ARCHITECTURE.md](ARCHITECTURE.md) — `ImeLeftoverPolicy`-Zeile um `CANCEL_UNTOUCHED` + `touched`/`pausedDurationMs`/Floor ergänzt.
+* **Update**: [DECISIONS.md](DECISIONS.md) (Router-Zeile), [decisions/index.md](decisions/index.md) (30 → 31), [state/index.md](state/index.md) (12 → 13), [index.md](index.md) (decisions 229 → 230, state 71 → 72).
+* **Update**: [HANDOFF.md](HANDOFF.md), [STATE.md](STATE.md) — #233 als neuer Top-Eintrag (OPEN, `owner-verdict`, Release auf dem A03); Statuszeile + Device-Note (A03 trägt `db2e420` in place; das Zombie-Messgerät).
+* **Update (not knowledge)**: `docs/FEATURES.md` — ein Nutzersatz (#233: eine unbenutzte Aufnahme wird beim App-Wechsel lautlos verworfen und landet nie in der Workbench).
+
 ## 2026-12-01 (#232, Runde 3 — die Blink-Designentscheidung: ALPHA ausschließlich, kräftiges Rot bleibt, `8835a6f`)
 
 * **Update**: [CONVENTIONS.md](CONVENTIONS.md) — neue Sektion „The blink rule" (Owner-Designentscheidung): der Blink lebt AUSSCHLIESSLICH im Alpha (Farbe statisch, nur die Aktionsleiste pulsiert 0,3↔1,0); NIE eine Farbwelle als Ersatz; das Pulse-Rot bleibt kräftig (`#D50000`/`#FF1744`); Scope (nur Aktionsleiste blinkt, Mitschrift neutral, Mistkübel leert).
