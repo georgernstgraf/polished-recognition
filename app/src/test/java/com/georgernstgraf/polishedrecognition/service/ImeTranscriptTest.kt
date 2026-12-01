@@ -5,6 +5,7 @@ import android.app.Application
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.ImageButton
+import android.widget.ScrollView
 import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
@@ -185,6 +186,91 @@ class ImeTranscriptTest {
 
     private fun tick(view: TextView, text: String, markers: Int = 0) {
         service.handleEvent(VoiceSessionController.Event.DisplayChanged(text, markers))
+    }
+
+    // ------------------------------------------------- #232: top, cap, scroll
+
+    @Test
+    fun `the transcript sits at the top of the bar - above the config and action rows`() {
+        transcriptView()
+        val root = rootView as android.view.ViewGroup
+        val scroll = rootView.findViewById<ScrollView>(R.id.dictation_transcript_scroll)
+        val configRow = rootView.findViewById<View>(R.id.ime_row_top)
+        val actionRow = rootView.findViewById<View>(R.id.ime_row_buttons)
+
+        assertThat(root.indexOfChild(scroll))
+            .isLessThan(root.indexOfChild(configRow))
+        assertThat(root.indexOfChild(configRow))
+            .isLessThan(root.indexOfChild(actionRow))
+    }
+
+    @Test
+    fun `the transcript grows at most to half of the remaining screen space`() {
+        val scroll = liveTakeScroll()
+
+        // The cap measures the fixed rows on demand, so it is armed right at
+        // the visibility flip — no layout pass needed. (Robolectric's legacy
+        // text measuring returns a constant height for every text, so the
+        // SCROLLING clamp itself is pinned in MaxHeightScrollViewTest with a
+        // synthetic child; here the pin is the arithmetic.)
+        val configRow = rootView.findViewById<View>(R.id.ime_row_top)
+        val actionRow = rootView.findViewById<View>(R.id.ime_row_buttons)
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(
+            app.resources.displayMetrics.widthPixels -
+                rootView.paddingLeft - rootView.paddingRight,
+            View.MeasureSpec.EXACTLY
+        )
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        configRow.measure(widthSpec, heightSpec)
+        actionRow.measure(widthSpec, heightSpec)
+        val expectedCap = ImeTranscriptHeightPolicy.maxHeight(
+            app.resources.displayMetrics.heightPixels,
+            rootView.paddingTop + rootView.paddingBottom +
+                configRow.measuredHeight + actionRow.measuredHeight,
+        )
+        assertThat(scroll.maxHeightPx).isEqualTo(expectedCap)
+        assertThat(expectedCap).isGreaterThan(0)
+    }
+
+    @Test
+    fun `a growing take keeps the newest tail in view`() {
+        val scroll = liveTakeScroll()
+        val text = rootView.findViewById<TextView>(R.id.dictation_transcript)
+
+        // Lay the bar out once (short take), then grow it beyond the cap.
+        // The layout-change listener on the transcript fires during the
+        // layout pass of the growth and scrolls to the new end. (Robolectric's
+        // legacy text measuring cannot represent a tall text — every text
+        // measures the same — so the growth is driven through the
+        // TextView's own minHeight, which onMeasure honours.)
+        rootView.measure(
+            View.MeasureSpec.makeMeasureSpec(
+                app.resources.displayMetrics.widthPixels, View.MeasureSpec.EXACTLY
+            ),
+            View.MeasureSpec.makeMeasureSpec(
+                app.resources.displayMetrics.heightPixels, View.MeasureSpec.AT_MOST
+            ),
+        )
+        rootView.layout(0, 0, rootView.measuredWidth, rootView.measuredHeight)
+        assertThat(scroll.scrollY).isEqualTo(0)
+
+        text.setMinHeight(300)
+        rootView.measure(
+            View.MeasureSpec.makeMeasureSpec(
+                app.resources.displayMetrics.widthPixels, View.MeasureSpec.EXACTLY
+            ),
+            View.MeasureSpec.makeMeasureSpec(
+                app.resources.displayMetrics.heightPixels, View.MeasureSpec.AT_MOST
+            ),
+        )
+        rootView.layout(0, 0, rootView.measuredWidth, rootView.measuredHeight)
+
+        assertThat(scroll.scrollY).isGreaterThan(0)
+    }
+
+    private fun liveTakeScroll(): MaxHeightScrollView {
+        liveTake()
+        return rootView.findViewById(R.id.dictation_transcript_scroll)
     }
 
     // ------------------------------------------------------------- routing

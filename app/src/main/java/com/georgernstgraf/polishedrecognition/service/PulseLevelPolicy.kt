@@ -1,19 +1,17 @@
 package com.georgernstgraf.polishedrecognition.service
 
-import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import kotlin.math.sin
 
-object PulseAlphaPolicy {
+/**
+ * #232: the breath level of the action-row blink. The blink itself is a
+ * COLOUR wave now (two opaque reds mixed by [PulseColorPolicy.blink]) — the
+ * alpha stays at full everywhere, so a partial-alpha red can never composite
+ * into pink. This object only maps the animator's linear phase to the level
+ * the colour mixes with.
+ */
+object PulseLevelPolicy {
 
     const val FULL = 1f
-
-    fun target(
-        state: VoiceSessionController.State,
-        breathAlpha: Float
-    ): Float = when (state) {
-        VoiceSessionController.State.RECORDING -> breathAlpha
-        else -> FULL
-    }
 
     /**
      * Volume-independent sine blink (#87): maps a linear animator phase in

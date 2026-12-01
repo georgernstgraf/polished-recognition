@@ -10,6 +10,34 @@
     android:paddingTop="8dp"
     android:paddingBottom="8dp">
 
+    <!-- #232: the transcript moved to the TOP of the bar. It GROWS during a
+         take — up to half of the screen space that remains after the fixed
+         bar rows (the cap is set programmatically, see
+         ImeTranscriptHeightPolicy) — and then SCROLLS, with a permanent
+         scrollbar thumb. Display only: it reflects the take, never delivers
+         it (only Send commits), so it starts GONE and the bar collapses at
+         IDLE. The TextView itself carries no maxLines: the ScrollView owns
+         the height limit. -->
+    <com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView
+        android:id="@+id/dictation_transcript_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="vertical"
+        android:fadeScrollbars="false"
+        android:scrollbarThumbVertical="@drawable/ime_scrollbar_thumb"
+        android:layout_marginBottom="4dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/dictation_transcript"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textColor="@color/recording_text_primary"
+            android:textSize="13sp" />
+
+    </com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView>
+
     <LinearLayout
         android:id="@+id/ime_row_top"
         android:layout_width="match_parent"
@@ -81,21 +109,6 @@
             android:gravity="center_vertical" />
 
     </LinearLayout>
-
-    <!-- #229: the dictation transcript — the take's text grows here while it
-         is transcribed. Display only: it reflects the take, never delivers it
-         (only Send commits), so it starts GONE and the bar collapses at IDLE. -->
-    <TextView
-        android:id="@+id/dictation_transcript"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text=""
-        android:textColor="@color/recording_text_primary"
-        android:textSize="13sp"
-        android:maxLines="3"
-        android:ellipsize="start"
-        android:layout_marginBottom="4dp"
-        android:visibility="gone" />
 
     <LinearLayout
         android:id="@+id/ime_row_buttons"

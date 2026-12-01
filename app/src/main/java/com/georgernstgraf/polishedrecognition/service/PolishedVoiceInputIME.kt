@@ -31,6 +31,7 @@ import android.widget.ArrayAdapter
 import android.widget.CheckBox
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
@@ -85,13 +86,22 @@ open class PolishedVoiceInputIME : InputMethodService() {
     private var recTimer: TextView? = null
     private var stageText: TextView? = null
     /**
-     * #229: the dictation transcript — the take's text grows in the bar. The
-     * CONTENT is written straight from the display ticks (bypassing the #118
-     * render throttle, like [recTick]); only the GONE/VISIBLE visibility is
-     * bar state and belongs to [applyUiState].
+     * #229/#232: the dictation transcript — the take's text grows in the bar,
+     now at the TOP of the bar inside [transcriptScroll]. The CONTENT is
+     written straight from the display ticks (bypassing the #118 render
+     throttle, like [recTick]); only the GONE/VISIBLE visibility is bar state
+     and belongs to [applyUiState].
      */
     private var transcriptView: TextView? = null
-    private var breathAlpha = BREATH_CEIL
+
+    /**
+     * #232: the transcript's scroller — the preview grows to half the
+     * remaining screen space and then scrolls, auto-scrolled to the newest
+     * end on every tick.
+     */
+    private var transcriptScroll: MaxHeightScrollView? = null
+    /** Test seam (like [breathStarts]): the blink wave's colour-mix level. */
+    internal var breathLevel = BREATH_MIX_CEIL
     private var breathAnimator: ValueAnimator? = null
     private var silenceLangListener = false
     /**
@@ -306,6 +316,19 @@ open class PolishedVoiceInputIME : InputMethodService() {
         recTimer = view.findViewById(R.id.ime_rec_timer)
         stageText = view.findViewById(R.id.ime_stage_text)
         transcriptView = view.findViewById(R.id.dictation_transcript)
+        transcriptScroll = view.findViewById(R.id.dictation_transcript_scroll)
+        // #232: the newest tail stays in view. The layout-change listener is
+        // the deterministic hook — it fires AFTER the growth layout of a new
+        // tick (a plain `post` can read stale bounds before the traversal),
+        // and it also fires on the GONE→VISIBLE layout of a restored take,
+        // so both cases scroll to the newest end. `scrollTo` clamps, so a
+        // short take that never overflowed is a no-op; clearing the text
+        // scrolls back to the top.
+        transcriptView?.addOnLayoutChangeListener { _, _, _, _, newBottom, _, _, _, _ ->
+            transcriptScroll?.scrollTo(
+                0, newBottom - (transcriptScroll?.height ?: 0)
+            )
+        }
 
         sendButton?.setOnClickListener {
             when (controller.state) {
@@ -1346,6 +1369,36 @@ open class PolishedVoiceInputIME : InputMethodService() {
         view.text = text
     }
 
+    /**
+     * #232: the growth cap — the preview may take up to HALF of the screen
+     * space that remains after the fixed bar rows; beyond that it scrolls.
+     * The fixed rows are MEASURED on demand (their heights are intrinsic —
+     * the gear row and the 72dp action row), so the cap is correct on the
+     * very first visibility flip: no completed layout pass of the bar is
+     * needed (first show, restore and rotation all re-arm through
+     * [applyUiState]). A rotation recreates the input view, so the fresh
+     * scroller recomputes with its own display metrics.
+     */
+    private fun applyTranscriptMaxHeight() {
+        val scroll = transcriptScroll ?: return
+        val root = rootView ?: return
+        val top = rowTop ?: return
+        val buttons = rowButtons ?: return
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(
+            resources.displayMetrics.widthPixels -
+                root.paddingLeft - root.paddingRight,
+            View.MeasureSpec.EXACTLY
+        )
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        top.measure(widthSpec, heightSpec)
+        buttons.measure(widthSpec, heightSpec)
+        val fixedRowsPx = root.paddingTop + root.paddingBottom +
+            top.measuredHeight + buttons.measuredHeight
+        scroll.maxHeightPx = ImeTranscriptHeightPolicy.maxHeight(
+            resources.displayMetrics.heightPixels, fixedRowsPx
+        )
+    }
+
     private fun copyToClipboard(text: String) {
         if (text.isBlank()) return
         runCatching {
@@ -1604,8 +1657,14 @@ open class PolishedVoiceInputIME : InputMethodService() {
             s == VoiceSessionController.State.PAUSED) &&
             controller.transcriptEnabled
         if (!transcriptVisible) transcriptView?.text = ""
-        transcriptView?.visibility =
+        val transcriptViewVisibility =
             if (transcriptVisible) View.VISIBLE else View.GONE
+        // #232: the visibility is bar state for BOTH the scroller and its
+        // text child; becoming visible re-arms the growth cap and scrolls to
+        // the newest end (a restored paused take shows the freshest tail).
+        transcriptScroll?.visibility = transcriptViewVisibility
+        transcriptView?.visibility = transcriptViewVisibility
+        if (transcriptVisible) applyTranscriptMaxHeight()
         updateRecTimer(s)
         updateLanguageEnabled()
     }
@@ -1689,8 +1748,11 @@ open class PolishedVoiceInputIME : InputMethodService() {
         if (!RebindChurn.startBreath(flashing, active)) return
         flashing = active
         if (active) {
-            breathAlpha = BREATH_CEIL
+            breathLevel = BREATH_MIX_CEIL
             startBreathing()
+            // #232: paint the first frame immediately — the config row's
+            // static red must not wait for the animator's first update.
+            applyAlpha()
         } else {
             breathAnimator?.cancel()
             breathAnimator = null
@@ -1700,17 +1762,19 @@ open class PolishedVoiceInputIME : InputMethodService() {
 
     private fun startBreathing() {
         breathAnimator?.cancel()
-        // Volume-independent sine blink (#87): one full 0.3↔1.0 round trip
-        // per cycle. A linear phase animator driving sin() eases in/out at
-        // the extrema naturally — no keyframes, no dwell, no mic coupling.
+        // Volume-independent sine blink (#87): one full BREATH_MIX_FLOOR↔
+        // BREATH_MIX_CEIL round trip per cycle. A linear phase animator
+        // driving sin() eases in/out at the extrema naturally — no keyframes,
+        // no dwell, no mic coupling. #232: the level no longer drives an
+        // alpha — it is the colour-mix position of the blink wave.
         breathAnimator = ValueAnimator.ofFloat(0f, (2f * kotlin.math.PI).toFloat()).apply {
             duration = BREATH_CYCLE_MS
             repeatCount = ValueAnimator.INFINITE
             repeatMode = ValueAnimator.RESTART
             interpolator = LinearInterpolator()
             addUpdateListener {
-                breathAlpha = PulseAlphaPolicy.blinkAlpha(
-                    it.animatedValue as Float, BREATH_FLOOR, BREATH_CEIL
+                breathLevel = PulseLevelPolicy.blinkAlpha(
+                    it.animatedValue as Float, BREATH_MIX_FLOOR, BREATH_MIX_CEIL
                 )
                 applyAlpha()
             }
@@ -1719,34 +1783,46 @@ open class PolishedVoiceInputIME : InputMethodService() {
         breathStarts++
     }
 
-    private fun applyAlpha() {
-        // Pulse the foreground rows only — a dimmed root background over the dark IME window
-        // reads as a "pulsing background" in light mode but is invisible in dark mode (#59).
-        // Outside RECORDING the rows are pinned to full opacity so a pause during the dim
-        // phase cannot freeze the IME near-invisible (#77).
-        val a = PulseAlphaPolicy.target(controller.state, breathAlpha)
-        rowTop?.alpha = a
-        rowButtons?.alpha = a
-        // #213 correction: the red belongs to the FONT, never to the background —
-        // the background stays neutral in every state. The font is solidly red
-        // for the whole recording (only the alpha pulses) and pins back to the
-        // neutral base outside RECORDING; applyAlpha runs on every state change
-        // via setFlashing, so no pause can freeze the red.
+    /**
+     * #232: the pulse paint, rewritten. ONLY the action row blinks — as a
+     * colour wave between two opaque reds, so no alpha transparency can ever
+     * composite the red into pink (the owner's #213/#232 finding). The
+     * config row and the transcript stay CALM: full opacity, static red
+     * while RECORDING (the blink's peak colour), the neutral base in every
+     * other state — a pause in the trough leaves no red anywhere (#213).
+     */
+    internal fun applyAlpha() {
+        val state = controller.state
         val base = resources.getColor(R.color.recording_text_primary, theme)
-        val pulse = resources.getColor(R.color.recording_pulse_red, theme)
-        val color = PulseColorPolicy.target(controller.state, base, pulse)
-        val tint = android.content.res.ColorStateList.valueOf(color)
-        sendButton?.imageTintList = tint
-        pauseResumeButton?.imageTintList = tint
-        switchButton?.imageTintList = tint
-        deleteWordButton?.imageTintList = tint
-        flushButton?.imageTintList = tint
-        settingsGear?.imageTintList = tint
-        recTimer?.setTextColor(color)
-        stageText?.setTextColor(color)
-        transcriptView?.setTextColor(color)
-        llmCheckbox?.setTextColor(color)
-        llmCheckbox?.buttonTintList = tint
+        val bright = resources.getColor(R.color.recording_pulse_red_bright, theme)
+        val dark = resources.getColor(R.color.recording_pulse_red_dark, theme)
+        val calm = PulseColorPolicy.target(state, base, bright)
+        val calmTint = android.content.res.ColorStateList.valueOf(calm)
+        // The calm rows: config row (gear, timer, language, checkbox) and the
+        // transcript — full opacity, never blinking.
+        rowTop?.alpha = PulseLevelPolicy.FULL
+        settingsGear?.imageTintList = calmTint
+        recTimer?.setTextColor(calm)
+        stageText?.setTextColor(calm)
+        transcriptView?.setTextColor(calm)
+        llmCheckbox?.setTextColor(calm)
+        llmCheckbox?.buttonTintList = calmTint
+        // #232: the spinner's selected item is a plain TextView from the
+        // item layout — tint it along with the rest of the config row
+        // (best-effort: an adapter rebind loses the colour until the next
+        // breath frame re-applies it).
+        (languageSpinner?.selectedView as? TextView)?.setTextColor(calm)
+        // The blink row: the alpha NEVER leaves full — the wave lives in the
+        // colour (bright at the peak, dark at the trough), nothing goes
+        // transparent. Outside RECORDING the neutral base pins back.
+        rowButtons?.alpha = PulseLevelPolicy.FULL
+        val blink = PulseColorPolicy.blink(state, breathLevel, base, dark, bright)
+        val blinkTint = android.content.res.ColorStateList.valueOf(blink)
+        sendButton?.imageTintList = blinkTint
+        pauseResumeButton?.imageTintList = blinkTint
+        switchButton?.imageTintList = blinkTint
+        deleteWordButton?.imageTintList = blinkTint
+        flushButton?.imageTintList = blinkTint
     }
 
     private fun setQuickSettingsVisible(visible: Boolean) {
@@ -1954,8 +2030,8 @@ open class PolishedVoiceInputIME : InputMethodService() {
     companion object {
         private const val CHANNEL_ID = "voice_recognition_ime"
         private const val NOTIFICATION_ID = 1002
-        private const val BREATH_FLOOR = 0.3f
-        private const val BREATH_CEIL = 1f
+        private const val BREATH_MIX_FLOOR = 0.3f
+        private const val BREATH_MIX_CEIL = 1f
         private const val BREATH_CYCLE_MS = 1333L
         private const val REC_TICK_MS = 1000L
         /** Chars of pre-cursor text fetched for one delete-word tap (#90). */

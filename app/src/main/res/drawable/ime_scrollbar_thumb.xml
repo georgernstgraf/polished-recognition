@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #232: the transcript's scrollbar thumb — always visible (the ScrollView
+     is fadeScrollbars=false), so the owner sees there is more text above
+     while the newest tail stays in view. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/recording_divider" />
+    <corners android:radius="3dp" />
+    <size android:width="3dp" />
+</shape>

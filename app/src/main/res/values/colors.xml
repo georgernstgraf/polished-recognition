@@ -8,11 +8,14 @@
     <color name="recording_divider">#4D000000</color>
     <color name="recording_icon_tint">#000000</color>
 
-    <!-- #213 correction: the foreground pulse red — the font is solidly red
-         for the WHOLE recording (only the alpha pulses) and pins back to the
-         neutral base outside RECORDING. Tuned for red-on-neutral contrast:
-         dark red on the light bar, light red on the dark bar. -->
-    <color name="recording_pulse_red">#C62828</color>
+    <!-- #232: the blink is now a colour wave between two OPAQUE reds — the
+         alpha never leaves full, so the red can never composite into pink
+         (the owner's #213 finding: red at alpha 0.3 over the white bar read
+         as "grausliches Rosa"). Bright = the static red of the config row
+         and the blink's peak; dark = the blink's trough. #D50000 tuned for
+         red-on-neutral contrast on the light bar. -->
+    <color name="recording_pulse_red_bright">#D50000</color>
+    <color name="recording_pulse_red_dark">#7F0808</color>
 
     <!-- #212: the quiet control tint (colorControlNormal) — EditText/spinner
          underlines step back while the settings dividers lead (see themes.xml).
