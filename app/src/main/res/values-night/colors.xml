@@ -7,11 +7,12 @@
     <color name="recording_divider">#4DFFFFFF</color>
     <color name="recording_icon_tint">#FFFFFF</color>
 
-    <!-- #232: the blink pair, night twin — #FF1744 replaces the #FF8A80 the
-         owner read as "grausliches Rosa"; the trough is a deep red so the
-         wave stays inside the red family (never a transparency mix). -->
-    <color name="recording_pulse_red_bright">#FF1744</color>
-    <color name="recording_pulse_red_dark">#B71C1C</color>
+    <!-- #232, night twin — #FF1744 is the punchy replacement for the
+         #FF8A80 the owner read as "grausliches Rosa" (that colour WAS
+         pink). The blink itself is an ALPHA wave (owner design decision);
+         the colour stays static while the alpha pulses over the black bar —
+         a dim red at the trough, never a transparency mix toward white. -->
+    <color name="recording_pulse_red">#FF1744</color>
 
     <!-- #212: the quiet control tint (colorControlNormal) — night twin. -->
     <color name="control_quiet">#33FFFFFF</color>

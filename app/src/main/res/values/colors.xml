@@ -8,14 +8,14 @@
     <color name="recording_divider">#4D000000</color>
     <color name="recording_icon_tint">#000000</color>
 
-    <!-- #232: the blink is now a colour wave between two OPAQUE reds — the
-         alpha never leaves full, so the red can never composite into pink
-         (the owner's #213 finding: red at alpha 0.3 over the white bar read
-         as "grausliches Rosa"). Bright = the static red of the config row
-         and the blink's peak; dark = the blink's trough. #D50000 tuned for
-         red-on-neutral contrast on the light bar. -->
-    <color name="recording_pulse_red_bright">#D50000</color>
-    <color name="recording_pulse_red_dark">#7F0808</color>
+    <!-- #232, corrected by the owner's design decision (2026-12-01): the
+         blink is an ALPHA wave — this colour stays STATIC while the alpha
+         pulses (a colour wave between two reds was tried and rejected as
+         unreadable). #D50000 is the punchy media-player red the owner chose
+         (the old #C62828 read washed-out). The font is solidly red for the
+         whole recording (only the alpha pulses) and pins back to the
+         neutral base outside RECORDING. -->
+    <color name="recording_pulse_red">#D50000</color>
 
     <!-- #212: the quiet control tint (colorControlNormal) — EditText/spinner
          underlines step back while the settings dividers lead (see themes.xml).

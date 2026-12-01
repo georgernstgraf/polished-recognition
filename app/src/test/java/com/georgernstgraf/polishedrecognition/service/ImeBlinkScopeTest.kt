@@ -22,17 +22,18 @@ import org.robolectric.Shadows.shadowOf
 import java.io.File
 
 /**
- * #232: the blink scope. ONLY the action row blinks — and it blinks as a
- * colour wave between two OPAQUE reds (nothing ever goes transparent, so the
- * red cannot composite into pink). The config row (gear, timer, language,
- * checkbox) and the transcript stay CALM: full opacity, static red while
- * RECORDING, the neutral base in every other state — a pause in the trough
- * leaves no red anywhere (#213).
+ * #232: the blink scope. ONLY the action row blinks — and the blink is an
+ * ALPHA pulse (owner design decision, 2026-12-01: alpha changes ONLY, the
+ * colour stays static), so the row fades between the same static red at
+ * 30 % and 100 % opacity. The config row (gear, timer, language, checkbox)
+ * and the transcript stay CALM: full opacity, static red while RECORDING,
+ * the neutral base in every other state — a pause in the trough leaves no
+ * red anywhere (#213).
  *
  * The states are REAL controller states, exactly like [ImeTranscriptTest]
  * (the paused take through the process-death snapshot, the live take through
- * its resume tap); the breath level is driven through the test seam
- * ([PolishedVoiceInputIME.breathLevel]) and painted via `applyAlpha()`.
+ * its resume tap); the breath alpha is driven through the test seam
+ * ([PolishedVoiceInputIME.breathAlpha]) and painted via `applyAlpha()`.
  */
 @RunWith(RobolectricTestRunner::class)
 class ImeBlinkScopeTest {
@@ -115,54 +116,55 @@ class ImeBlinkScopeTest {
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
     }
 
-    private val bright: Int
-        get() = service.resources.getColor(R.color.recording_pulse_red_bright)
-
-    private val dark: Int
-        get() = service.resources.getColor(R.color.recording_pulse_red_dark)
+    private val pulse: Int
+        get() = service.resources.getColor(R.color.recording_pulse_red)
 
     private val base: Int
         get() = service.resources.getColor(R.color.recording_text_primary)
 
-    // ------------------------------------------------------------ blink wave
+    // ------------------------------------------------------------ blink row
 
     @Test
-    fun `the blink wave is a colour mix - nothing ever goes transparent`() {
+    fun `the blink is an alpha pulse - the colour stays static`() {
         liveRecording()
 
-        // Trough of the wave: the action row shows the DARK red, at FULL
-        // opacity — no alpha wash, no pink.
-        service.breathLevel = 0f
+        // OWNER DESIGN DECISION (#232, 2026-12-01): the blink is produced
+        // EXCLUSIVELY by alpha changes. Trough of the pulse: the action row
+        // is dimmed, wearing the SAME static red it wears at the peak.
+        service.breathAlpha = 0.3f
+        service.applyAlpha()
+        assertThat(
+            rootView.findViewById<View>(R.id.ime_row_buttons).alpha
+        ).isEqualTo(0.3f)
+        assertThat(
+            rootView.findViewById<ImageButton>(R.id.ime_send_button).imageTintList!!.defaultColor
+        ).isEqualTo(pulse)
+
+        // Peak of the pulse: full opacity, still the same red.
+        service.breathAlpha = 1f
         service.applyAlpha()
         assertThat(
             rootView.findViewById<View>(R.id.ime_row_buttons).alpha
         ).isEqualTo(1f)
         assertThat(
             rootView.findViewById<ImageButton>(R.id.ime_send_button).imageTintList!!.defaultColor
-        ).isEqualTo(dark)
-
-        // Peak of the wave: the BRIGHT red, still full opacity.
-        service.breathLevel = 1f
-        service.applyAlpha()
-        assertThat(
-            rootView.findViewById<ImageButton>(R.id.ime_send_button).imageTintList!!.defaultColor
-        ).isEqualTo(bright)
+        ).isEqualTo(pulse)
     }
 
     @Test
     fun `the config row and the transcript stay calm while the action row blinks`() {
         liveRecording()
 
-        // A trough breath frame paints the blink row dark...
-        service.breathLevel = 0f
+        // A trough breath frame dims the blink row...
+        service.breathAlpha = 0.3f
         service.applyAlpha()
         assertThat(rootView.findViewById<View>(R.id.ime_row_top).alpha).isEqualTo(1f)
         assertThat(
             rootView.findViewById<ImageButton>(R.id.ime_settings_button).imageTintList!!.defaultColor
-        ).isEqualTo(bright)
+        ).isEqualTo(pulse)
         assertThat(
             rootView.findViewById<TextView>(R.id.ime_rec_timer).currentTextColor
-        ).isEqualTo(bright)
+        ).isEqualTo(pulse)
         // #232 owner finding: the transcript is NEVER red — the calm
         // reading colour is the neutral base in every state.
         assertThat(
@@ -170,20 +172,24 @@ class ImeBlinkScopeTest {
         ).isEqualTo(base)
         assertThat(
             rootView.findViewById<ImageButton>(R.id.ime_send_button).imageTintList!!.defaultColor
-        ).isEqualTo(dark)
+        ).isEqualTo(pulse)
+        assertThat(
+            rootView.findViewById<View>(R.id.ime_row_buttons).alpha
+        ).isEqualTo(0.3f)
 
-        // ...and the calm rows never follow the wave.
-        service.breathLevel = 1f
+        // ...and the calm rows never follow the pulse.
+        service.breathAlpha = 1f
         service.applyAlpha()
         assertThat(
             rootView.findViewById<ImageButton>(R.id.ime_settings_button).imageTintList!!.defaultColor
-        ).isEqualTo(bright)
+        ).isEqualTo(pulse)
         assertThat(
             rootView.findViewById<TextView>(R.id.ime_rec_timer).currentTextColor
-        ).isEqualTo(bright)
+        ).isEqualTo(pulse)
         assertThat(
             rootView.findViewById<TextView>(R.id.dictation_transcript).currentTextColor
         ).isEqualTo(base)
+        assertThat(rootView.findViewById<View>(R.id.ime_row_top).alpha).isEqualTo(1f)
     }
 
     // -------------------------------------------------------- pause pins all
@@ -191,7 +197,7 @@ class ImeBlinkScopeTest {
     @Test
     fun `a pause pins the neutral base everywhere - no red can freeze`() {
         liveRecording()
-        service.breathLevel = 0f // parked mid-trough: the worst case
+        service.breathAlpha = 0.3f // parked mid-trough: the worst case
         controller.pause("com.example.chat")
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
 

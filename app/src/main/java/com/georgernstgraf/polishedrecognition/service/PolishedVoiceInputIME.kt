@@ -100,8 +100,12 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * end on every tick.
      */
     private var transcriptScroll: MaxHeightScrollView? = null
-    /** Test seam (like [breathStarts]): the blink wave's colour-mix level. */
-    internal var breathLevel = BREATH_MIX_CEIL
+    /**
+     * The blink's breath alpha — OWNER DESIGN DECISION (2026-12-01, #232):
+     * the blink is produced EXCLUSIVELY by alpha changes, the colour stays
+     * static (see [PulseAlphaPolicy]). Test seam (like [breathStarts]).
+     */
+    internal var breathAlpha = BREATH_CEIL
     private var breathAnimator: ValueAnimator? = null
     private var silenceLangListener = false
     /**
@@ -1754,7 +1758,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
         if (!RebindChurn.startBreath(flashing, active)) return
         flashing = active
         if (active) {
-            breathLevel = BREATH_MIX_CEIL
+            breathAlpha = BREATH_CEIL
             startBreathing()
             // #232: paint the first frame immediately — the config row's
             // static red must not wait for the animator's first update.
@@ -1768,19 +1772,20 @@ open class PolishedVoiceInputIME : InputMethodService() {
 
     private fun startBreathing() {
         breathAnimator?.cancel()
-        // Volume-independent sine blink (#87): one full BREATH_MIX_FLOOR↔
-        // BREATH_MIX_CEIL round trip per cycle. A linear phase animator
-        // driving sin() eases in/out at the extrema naturally — no keyframes,
-        // no dwell, no mic coupling. #232: the level no longer drives an
-        // alpha — it is the colour-mix position of the blink wave.
+        // Volume-independent sine blink (#87): one full BREATH_FLOOR↔
+        // BREATH_CEIL round trip per cycle. A linear phase animator driving
+        // sin() eases in/out at the extrema naturally — no keyframes, no
+        // dwell, no mic coupling. OWNER DESIGN DECISION (#232, 2026-12-01):
+        // the blink lives in the ALPHA ONLY — the colour stays static red
+        // while the row fades in and out.
         breathAnimator = ValueAnimator.ofFloat(0f, (2f * kotlin.math.PI).toFloat()).apply {
             duration = BREATH_CYCLE_MS
             repeatCount = ValueAnimator.INFINITE
             repeatMode = ValueAnimator.RESTART
             interpolator = LinearInterpolator()
             addUpdateListener {
-                breathLevel = PulseLevelPolicy.blinkAlpha(
-                    it.animatedValue as Float, BREATH_MIX_FLOOR, BREATH_MIX_CEIL
+                breathAlpha = PulseAlphaPolicy.blinkAlpha(
+                    it.animatedValue as Float, BREATH_FLOOR, BREATH_CEIL
                 )
                 applyAlpha()
             }
@@ -1797,41 +1802,47 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * while RECORDING (the blink's peak colour), the neutral base in every
      * other state — a pause in the trough leaves no red anywhere (#213).
      */
+    /**
+     * The pulse paint. OWNER DESIGN DECISION (2026-12-01, #232): the blink
+     * lives EXCLUSIVELY in the ALPHA — the colour is a static state switch
+     * (red while RECORDING, the neutral base otherwise) and only the
+     * action row's alpha pulses (0.3↔1.0, sine #87). The config row and
+     * the transcript stay CALM at full opacity; the transcript wears the
+     * NEUTRAL reading colour in every state (owner finding), the config
+     * row the static recording red. A pause mid-pulse pins everything back
+     * (#213/#77) — no red, no dim can freeze.
+     */
     internal fun applyAlpha() {
         val state = controller.state
         val base = resources.getColor(R.color.recording_text_primary, theme)
-        val bright = resources.getColor(R.color.recording_pulse_red_bright, theme)
-        val dark = resources.getColor(R.color.recording_pulse_red_dark, theme)
-        val calm = PulseColorPolicy.target(state, base, bright)
-        val calmTint = android.content.res.ColorStateList.valueOf(calm)
-        // The calm rows: config row (gear, timer, language, checkbox) and the
-        // transcript — full opacity, never blinking. #232 owner finding: the
-        // TRANSCRIPT stays in the NEUTRAL base colour in EVERY state (calm
-        // means the field-like reading colour, not a red one) — only the
-        // config row wears the static recording red.
-        rowTop?.alpha = PulseLevelPolicy.FULL
-        settingsGear?.imageTintList = calmTint
-        recTimer?.setTextColor(calm)
-        stageText?.setTextColor(calm)
+        val pulse = resources.getColor(R.color.recording_pulse_red, theme)
+        val color = PulseColorPolicy.target(state, base, pulse)
+        val tint = android.content.res.ColorStateList.valueOf(color)
+        // The calm rows: config row (gear, timer, language, checkbox) —
+        // full opacity, never blinking, static red while RECORDING.
+        rowTop?.alpha = PulseAlphaPolicy.FULL
+        settingsGear?.imageTintList = tint
+        recTimer?.setTextColor(color)
+        stageText?.setTextColor(color)
         transcriptView?.setTextColor(base)
-        llmCheckbox?.setTextColor(calm)
-        llmCheckbox?.buttonTintList = calmTint
+        llmCheckbox?.setTextColor(color)
+        llmCheckbox?.buttonTintList = tint
         // #232: the spinner's selected item is a plain TextView from the
         // item layout — tint it along with the rest of the config row
         // (best-effort: an adapter rebind loses the colour until the next
         // breath frame re-applies it).
-        (languageSpinner?.selectedView as? TextView)?.setTextColor(calm)
-        // The blink row: the alpha NEVER leaves full — the wave lives in the
-        // colour (bright at the peak, dark at the trough), nothing goes
-        // transparent. Outside RECORDING the neutral base pins back.
-        rowButtons?.alpha = PulseLevelPolicy.FULL
-        val blink = PulseColorPolicy.blink(state, breathLevel, base, dark, bright)
-        val blinkTint = android.content.res.ColorStateList.valueOf(blink)
-        sendButton?.imageTintList = blinkTint
-        pauseResumeButton?.imageTintList = blinkTint
-        switchButton?.imageTintList = blinkTint
-        deleteWordButton?.imageTintList = blinkTint
-        flushButton?.imageTintList = blinkTint
+        (languageSpinner?.selectedView as? TextView)?.setTextColor(color)
+        // The blink row: the ALPHA pulses (the owner's design decision —
+        // alpha changes ONLY, never a colour wave); the colour is the same
+        // static red the config row wears. Outside RECORDING the alpha pins
+        // to full so a pause in the dim phase cannot freeze the row (#77).
+        val a = PulseAlphaPolicy.target(state, breathAlpha)
+        rowButtons?.alpha = a
+        sendButton?.imageTintList = tint
+        pauseResumeButton?.imageTintList = tint
+        switchButton?.imageTintList = tint
+        deleteWordButton?.imageTintList = tint
+        flushButton?.imageTintList = tint
     }
 
     private fun setQuickSettingsVisible(visible: Boolean) {
@@ -2039,8 +2050,8 @@ open class PolishedVoiceInputIME : InputMethodService() {
     companion object {
         private const val CHANNEL_ID = "voice_recognition_ime"
         private const val NOTIFICATION_ID = 1002
-        private const val BREATH_MIX_FLOOR = 0.3f
-        private const val BREATH_MIX_CEIL = 1f
+        private const val BREATH_FLOOR = 0.3f
+        private const val BREATH_CEIL = 1f
         private const val BREATH_CYCLE_MS = 1333L
         private const val REC_TICK_MS = 1000L
         /** Chars of pre-cursor text fetched for one delete-word tap (#90). */

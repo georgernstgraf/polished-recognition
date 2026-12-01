@@ -1,0 +1,70 @@
+package com.georgernstgraf.polishedrecognition.service
+
+import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
+import com.google.common.truth.Truth.assertThat
+import org.junit.Test
+import kotlin.math.PI
+
+/**
+ * The blink is an OWNER DESIGN DECISION (2026-12-01, #232): alpha changes
+ * ONLY — the colour stays static while the alpha pulses. Pinned here: the
+ * alpha follows the breath only in RECORDING and pins to FULL everywhere
+ * else (a pause in the dim phase cannot freeze the IME near-invisible,
+ * #77), and the sine maps the animator phase into [floor, ceil].
+ */
+class PulseAlphaPolicyTest {
+
+    /** The blink trough keeps the row readable — never fully invisible. */
+    private val floor = 0.3f
+    private val ceil = 1f
+
+    @Test
+    fun `recording pulses with the breath alpha`() {
+        assertThat(
+            PulseAlphaPolicy.target(VoiceSessionController.State.RECORDING, 0.9f)
+        ).isEqualTo(0.9f)
+        assertThat(
+            PulseAlphaPolicy.target(VoiceSessionController.State.RECORDING, floor)
+        ).isEqualTo(floor)
+    }
+
+    @Test
+    fun `every other state pins full opacity - a pause cannot freeze the dim`() {
+        assertThat(
+            PulseAlphaPolicy.target(VoiceSessionController.State.PAUSED, floor)
+        ).isEqualTo(PulseAlphaPolicy.FULL)
+        assertThat(
+            PulseAlphaPolicy.target(VoiceSessionController.State.PAUSED, 0.42f)
+        ).isEqualTo(PulseAlphaPolicy.FULL)
+        assertThat(
+            PulseAlphaPolicy.target(VoiceSessionController.State.IDLE, floor)
+        ).isEqualTo(PulseAlphaPolicy.FULL)
+        assertThat(
+            PulseAlphaPolicy.target(VoiceSessionController.State.PROCESSING, floor)
+        ).isEqualTo(PulseAlphaPolicy.FULL)
+        assertThat(PulseAlphaPolicy.FULL).isEqualTo(1f)
+    }
+
+    @Test
+    fun `the sine maps the phase into the floor and ceiling bounds`() {
+        assertThat(PulseAlphaPolicy.blinkAlpha(0f, floor, ceil))
+            .isWithin(1e-6f).of(0.65f)
+        assertThat(PulseAlphaPolicy.blinkAlpha((PI / 2).toFloat(), floor, ceil))
+            .isEqualTo(ceil)
+        assertThat(PulseAlphaPolicy.blinkAlpha((3 * PI / 2).toFloat(), floor, ceil))
+            .isWithin(1e-6f).of(floor)
+    }
+
+    @Test
+    fun `the sine eases symmetrically through the mid phase`() {
+        val a = PulseAlphaPolicy.blinkAlpha(
+            (PI / 6).toFloat(), floor, ceil
+        )
+        val b = PulseAlphaPolicy.blinkAlpha(
+            (PI - PI / 6).toFloat(), floor, ceil
+        )
+        assertThat(a).isWithin(1e-6f).of(b)
+        assertThat(a).isGreaterThan(floor)
+        assertThat(a).isLessThan(ceil)
+    }
+}
