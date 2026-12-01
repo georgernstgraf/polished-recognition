@@ -353,6 +353,25 @@ class ImeTranscriptTest {
         assertThat(view.visibility).isEqualTo(View.GONE)
     }
 
+    // -------------------------------------------------------- flush (#232)
+
+    @Test
+    fun `the trash empties the transcript immediately - a fresh take starts blank`() {
+        val view = liveTake()
+        tick(view, "hallo welt")
+        assertThat(view.text.toString()).isEqualTo("hallo welt")
+
+        // Flush during the recording (#228 seam: the explicit repaint):
+        // the take restarts, so the discarded text must leave the screen
+        // IMMEDIATELY — a user action beats the render throttle. The take
+        // keeps RECORDING and the transcript stays VISIBLE, but blank; the
+        // next fresh-session tick refills it.
+        rootView.findViewById<ImageButton>(R.id.ime_flush_button).performClick()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+        assertThat(view.visibility).isEqualTo(View.VISIBLE)
+        assertThat(view.text.toString()).isEmpty()
+    }
+
     // ---------------------------------------------------------- kill switch
 
     @Test

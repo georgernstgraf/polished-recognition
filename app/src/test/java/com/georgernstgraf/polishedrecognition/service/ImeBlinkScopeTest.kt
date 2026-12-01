@@ -163,9 +163,11 @@ class ImeBlinkScopeTest {
         assertThat(
             rootView.findViewById<TextView>(R.id.ime_rec_timer).currentTextColor
         ).isEqualTo(bright)
+        // #232 owner finding: the transcript is NEVER red — the calm
+        // reading colour is the neutral base in every state.
         assertThat(
             rootView.findViewById<TextView>(R.id.dictation_transcript).currentTextColor
-        ).isEqualTo(bright)
+        ).isEqualTo(base)
         assertThat(
             rootView.findViewById<ImageButton>(R.id.ime_send_button).imageTintList!!.defaultColor
         ).isEqualTo(dark)
@@ -181,7 +183,7 @@ class ImeBlinkScopeTest {
         ).isEqualTo(bright)
         assertThat(
             rootView.findViewById<TextView>(R.id.dictation_transcript).currentTextColor
-        ).isEqualTo(bright)
+        ).isEqualTo(base)
     }
 
     // -------------------------------------------------------- pause pins all

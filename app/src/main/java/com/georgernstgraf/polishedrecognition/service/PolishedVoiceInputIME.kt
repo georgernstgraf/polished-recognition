@@ -426,6 +426,12 @@ open class PolishedVoiceInputIME : InputMethodService() {
                     // immediately. Flush starts nothing and changes nothing.
                     invalidateUiRender()
                     applyUiState()
+                    // #232 owner finding: the flush restarts the take — the
+                    // transcript must not keep the discarded text on screen.
+                    // (The next DisplayChanged tick of the FRESH session
+                    // refills it; a stale old-session tick cannot arrive —
+                    // the worker is stopped+joined inside flush().)
+                    transcriptView?.text = ""
                 }
                 else -> Unit
             }
@@ -1799,12 +1805,15 @@ open class PolishedVoiceInputIME : InputMethodService() {
         val calm = PulseColorPolicy.target(state, base, bright)
         val calmTint = android.content.res.ColorStateList.valueOf(calm)
         // The calm rows: config row (gear, timer, language, checkbox) and the
-        // transcript — full opacity, never blinking.
+        // transcript — full opacity, never blinking. #232 owner finding: the
+        // TRANSCRIPT stays in the NEUTRAL base colour in EVERY state (calm
+        // means the field-like reading colour, not a red one) — only the
+        // config row wears the static recording red.
         rowTop?.alpha = PulseLevelPolicy.FULL
         settingsGear?.imageTintList = calmTint
         recTimer?.setTextColor(calm)
         stageText?.setTextColor(calm)
-        transcriptView?.setTextColor(calm)
+        transcriptView?.setTextColor(base)
         llmCheckbox?.setTextColor(calm)
         llmCheckbox?.buttonTintList = calmTint
         // #232: the spinner's selected item is a plain TextView from the
