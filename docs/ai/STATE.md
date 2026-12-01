@@ -3,7 +3,7 @@ type: State
 title: Project State
 description: Current project status and pointers to the open threads.
 tags: [knowledge, state]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-01T07:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-01T08:00:00Z }
 status: stable
 ---
 
@@ -28,7 +28,7 @@ file listed above.
 
 ## Current Focus
 
-The active epic is **#227 (IME contract C — only Send commits) — code-complete**: Welle 1 (#229, the transcript in the bar), Welle 2 (#230: 2a Default OFF + 2b stiller Park) and Welle 3 (#231: the machinery removed, issue CLOSED) are implemented. On top of it, **#232 (`d9b10e7`) reshaped the bar** — the transcript at the top (grow to half the remaining space, then scroll), the config row calm, the colour-wave blink. The remaining surface is the owner-verdict queue: #232, #229, #228, #226, #225, #224, #223, #219, #222, #217, #214, #153, #210 wait for device checks — the weekly `issue-janitor` automation auto-closes them after 30 days of silence (see HANDOFF.md). The #232 release is installed on the A03 only (OnePlus + Pixel pending the next USB visit); the #231 release `320694f` sits on all three (2026-11-29 19:11). Owner-gated research: #129 (seam-parameter proposal) has no deadline; #156 (screenshot refresh) is unblocked.
+The active epic is **#227 (IME contract C — only Send commits) — code-complete**: Welle 1 (#229, the transcript in the bar), Welle 2 (#230: 2a Default OFF + 2b stiller Park) and Welle 3 (#231: the machinery removed, issue CLOSED) are implemented. On top of it, **#232 (`d9b10e7`) reshaped the bar** — the transcript at the top (grow to half the remaining space, then scroll), the config row calm, the colour-wave blink. The remaining surface is the owner-verdict queue: #232, #229, #228, #226, #225, #224, #223, #219, #222, #217, #214, #153, #210 wait for device checks — the weekly `issue-janitor` automation auto-closes them after 30 days of silence (see HANDOFF.md). The #232 release is installed on ALL THREE devices (2026-12-01: A03 + OnePlus + Pixel, in-place); the #231 release `320694f` sat on all three (2026-11-29 19:11). Owner-gated research: #129 (seam-parameter proposal) has no deadline; #156 (screenshot refresh) is unblocked.
 
 ## Pending
 
@@ -38,8 +38,8 @@ The active epic is **#227 (IME contract C — only Send commits) — code-comple
 - [ ] **#118 churn-line check (owner; issue closed, the check was never run)** — rotate while dictating and read ONE `churn=` line in `ime-lifecycle.log`; the repeated rebind cycle must read all zeros.
 
 ## Device Notes
-- `68251JEA307489` = **Pixel 10a — new lab member 2026-11-28**: GrapheneOS 2026111801, bootloader RE-LOCKED (verified boot active), VPN fleet member `pixel10a` @ 10.8.0.6. The release build with `b6f5872` (#223) installed via `installRelease`. Open question: app-level DNS behind the OpenVPN split tunnel (see `pitfalls/device-lab.md`); Play/BAWAG test pending.
-- `f6de166c` = OnePlus 7T — the owner's DAILY DRIVER. **The release build with `9bb3cb9` installed IN PLACE 2026-11-28** (`installRelease`, "Installed on 1 device."; config, permissions and `firstInstallTime` preserved) — carries #219 (all four waves + review fix), #222, #218, #217, #214, #153, #213.
+- `68251JEA307489` = **Pixel 10a — new lab member 2026-11-28**: GrapheneOS 2026111801, bootloader RE-LOCKED (verified boot active), VPN fleet member `pixel10a` @ 10.8.0.6. The release build with `b6f5872` (#223) installed via `installRelease`. **2026-12-01: the `d9b10e7` release (#232) installed IN PLACE** ("Installed on 1 device."). Open question: app-level DNS behind the OpenVPN split tunnel (see `pitfalls/device-lab.md`); Play/BAWAG test pending.
+- `f6de166c` = OnePlus 7T — the owner's DAILY DRIVER. **The release build with `9bb3cb9` installed IN PLACE 2026-11-28** (`installRelease`, "Installed on 1 device."; config, permissions and `firstInstallTime` preserved) — carries #219 (all four waves + review fix), #222, #218, #217, #214, #153, #213. **2026-12-01: the `d9b10e7` release (#232) installed IN PLACE** ("Installed on 1 device.").
 - `R7SRB06XF5K` = SM-A032F — **the same `9bb3cb9` release installed IN PLACE 2026-11-28** ("Installed on 1 device."); now also carries #223 (`b6f5872`, installed with the Pixel 2026-11-28) and **#232 (`d9b10e7`, installed IN PLACE 2026-12-01** — the transcript-top bar, the colour-wave blink). The full study corpus (38 WAVs) stays at `files/samples/`.
 - gregor up (2026-10-12): reachable via `htl.graf.priv.at` (nginx 80→443, OpenAI-compatible `/v1/`); the #129 research arms measured ~16–20 s per arm (probe 16 s end-to-end incl. join + shadow reference).
 - Research results LIVE IN THE REPO (git-ignored, /tmp is unreliable): `samples/results/` (per-arm dirs + `winners.txt`), corpus `samples/corpus/` (38 WAVs, sha256-verified), retained pulls `samples/retained/` (3 research-run sessions, md5-verified). Derived CSV: `tools/seam-study/quality_results.csv` (git-ignored, regenerated per arm).
