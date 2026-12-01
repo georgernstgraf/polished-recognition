@@ -34,6 +34,7 @@ body.
 
 ## Newest decisions
 
+* 2026-12-01: #232 — IME-Redesign: die Vorschau ganz oben (wachsen + scrollen), nur die Aktionsleiste blinkt, Farbverlauf statt Alpha → [ime-field](decisions/ime-field.md)
 * 2026-11-29: #231 — Vertrag C Welle 3: der kontrollierte Rückbau — die Composing-Maschinerie ist entfernt, Send/⌫ sind die einzigen Feld-Schreiber → [ime-field](decisions/ime-field.md)
 * 2026-11-29: #230 — Vertrag C Welle 2a: `ime_live_preview` Default OFF — Send ist der einzige Commit; die Mitschrift hängt am eigenen `transcriptEnabled`-Gate → [ime-field](decisions/ime-field.md)
 * 2026-11-29: #230 — Vertrag C Welle 2b: der stille Park — PAUSED hält KEIN FGS mehr (bewusste #83-Abweichung; Snapshot + Journal + `restore()` sind der Vertrag) → [session-lifecycle](decisions/session-lifecycle.md)

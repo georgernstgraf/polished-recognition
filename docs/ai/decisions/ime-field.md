@@ -3,15 +3,23 @@ type: Decisions
 title: Decisions — IME and the Target Field
 description: The keyboard surface: its bar, icons and pulse, keyboard switching, the composing region, insertion, spacing and line wrap.
 tags: [knowledge, decisions, ime-field]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
-sources: ["#231", "#230", "#229", "#205"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-01T07:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-01T07:00:00Z }
+sources: ["#232", "#231", "#230", "#229"]
 status: stable
 ---
 
 # Decisions — IME and the Target Field
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-01: #232 — IME-Redesign: die Vorschau ganz oben (wachsen + scrollen), nur die Aktionsleiste blinkt — und der Blink ist ein Farbverlauf, kein Alpha
+
+- **Choice**: (`d9b10e7`) drei Einheiten in einem Commit. **(a) Layout:** die Mitschrift (`dictation_transcript`) sitzt GANZ OBEN im Balken — über der Config-Leiste (`ime_row_top`), die über der Aktionsleiste bleibt; der Toast-Strip (#222) bleibt temporäres erstes Kind. **(b) Wachsen + scrollen:** der TextView verliert `maxLines`/`ellipsize` und liegt in der neuen `service/MaxHeightScrollView` (die Plattform-`ScrollView` hat KEIN `setMaxHeight` — das gehört `ProgressBar`); das Cap = **halb des restlich verfügbaren Bildschirmplatzes** (`ImeTranscriptHeightPolicy.maxHeight(displayHeight, fixedRows)`, rein), die fixen Zeilen werden **on demand gemessen** (intrinsische Höhen — kein Rennen mit dem ersten Layout-Pass bei First-Show/Restore/Rotation), `fadeScrollbars=false` + permanenter Daumen-Drawable (`ime_scrollbar_thumb`), Auto-Scroll zum neuesten Ende über einen **Layout-Change-Listener** am TextView (deterministisch nach dem Wachstums-Layout — ein `post` kann veraltete Höhen lesen; `scrollTo` clampt). **(c) Blink-Umfang + Farbe:** NUR die Aktionsleiste blinkt; Config-Leiste und Mitschrift sind im RECORDING statisch rot (der Blink-Scheitel als Farbe), volle Deckkraft; PAUSED pinnt ALLES neutral (#213-Fortschreibung, Owner-Entscheidung). Der Alpha-Blink ist GESUNDEN — der Blink ist ein **Farbverlauf zwischen zwei deckenden Rots** (`PulseColorPolicy.blink(state, level, base, dark, bright)`; `PulseAlphaPolicy` → `PulseLevelPolicy`, der Sinus-Level mischt jetzt Farbe statt Alpha). Palette: hell `#D50000` ↔ `#7F0808`, nachts `#FF1744` ↔ `#B71C1C`; das Nacht-„Rosa" `#FF8A80` ist GELÖSCHT.
+- **Reason**: Owner-Befunde nach der ersten Live-Erfahrung mit der #229-Mitschrift: (1) die Vorschau gehört nach oben und soll mitwachsen, mit Scrollbalken, wenn der Platz zu Ende ist; (2) die Config-Leiste soll ruhig bleiben wie die Vorschau — nur die Action-Buttons blinken; (3) das blinkende Rot stellte sich am Gerät als „grausliches Rosa" dar — zwei Quellen, beide tot: das Nacht-Puls-Rot WAR `#FF8A80`, und der Alpha-Blink mischte das Hell-Rot bei Alpha 0,3 über den weißen Balken zu Rosa. Deckende Farbverläufe machen Rosa strukturell unmöglich.
+- **Tradeoff**: die Trennstriche bleiben neutral (ein 30 %-Alpha-Rot über Weiß WÄRE die Rosa-Haarlinie, die der Owner hasst). Der Spinner-Text-Farb-Toggle ist best-effort (ein Adapter-Rebind verliert die Farbe bis zum nächsten Breath-Frame). Robolectric kann keine realen Texthöhen messen (siehe `pitfalls/testing.md`) — die Scroll-Clamp-Pins fahren synthetische Kinder mit fester `onMeasure`-Höhe, das Cap-Arithmetik-Pin liest `maxHeightPx` direkt.
+- **Verification**: Suite forced grün (`test lintDebug --rerun-tasks`, 0 Failures), Lint 0, Release-Compile warnungsfrei; Release auf dem A03 (`R7SRB06XF5K`) installiert („Installed on 1 device."). Neue Pins: `ImeBlinkScopeTest` (3: Farbwelle ohne Transparenz, Config-Leiste ruhig, Pause pinnt neutral), `MaxHeightScrollViewTest` (3: Clamp hält das Kind ungebunden), `ImeTranscriptHeightPolicyTest` (3), +3 `ImeTranscriptTest` (Reihenfolge oben, Cap-Arithmetik, Ende-Scroll), `PulseColorPolicyTest` +4 (Welle zwischen den Rots, nie ein Transparenz-Mix), `PulseLevelPolicyTest` (blinkAlpha geerbt).
+- **Owner-Check (offen, Liste im Issue)**: Reihenfolge oben; Wachstum bis ~halber freier Platz; dann Scrollen mit sichtbarem Balken und Ende-Auto-Scroll; Config-Leiste statisch rot, nur die 5 Buttons blinken; auch am Blink-Tiefpunkt sattes Rot (nachts wie tags); Pause → völlig rotfrei; Feld bleibt bis Send leer; Power-Taste während des Diktats → 30 s → Timer weitergelaufen, Zwischentexte da (der Mikrofon-FGS trägt das Diktat über Standby — bewusst KEIN Code).
 
 ## 2026-11-29: #231 — Vertrag C, Welle 3: der kontrollierte Rückbau — die Composing-Maschinerie ist entfernt
 

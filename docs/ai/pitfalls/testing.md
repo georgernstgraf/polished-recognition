@@ -3,14 +3,16 @@ type: Pitfalls
 title: Pitfalls — Testing and the Harness
 description: Robolectric, MockK, Truth, the Gradle test tasks, heap and flake behaviour — facts that only exist because of the harness.
 tags: [knowledge, pitfalls, testing]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-28T10:15:00Z }
-sources: ["#219"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-01T07:00:00Z }
+sources: ["#219", "#232"]
 status: stable
 ---
 
 # Pitfalls — Testing and the Harness
 
 Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this area are appended here.
+
+- **Robolectric (legacy graphics) misst JEDEN Text gleich hoch — Layout-Verhalten nicht über Textmetriken pinnen (2026-12-01, #232).** `TextView.measure` liefert unter dem Legacy-Graphics-Modus für `"hallo"` wie für 5000 Zeichen dieselbe Höhe (~41 px bei density 1.0); `ScrollView`-Cap- und Auto-Scroll-Pins über Textlänge sind daher nicht schreibbar. Stattdessen: die Kinderhöhe über `TextView.setMinHeight` (wird von `TextView.onMeasure` auch bei UNSPECIFIED-Specs honoriert) oder synthetische Test-Kinder mit fester `onMeasure`-Höhe treiben. Zweitbeobachtung am selben Tag: unter einem UNSPECIFIED-Eltern-Spec bekam ein Kind mit positiver `layoutParams.height` KEINEN `EXACTLY`-Spec mehr (beobachtet API 36/Robolectric) — sich nicht auf Kind-Params-Höhen unter UNSPECIFIED verlassen. Und: die Plattform-`ScrollView` hat **kein** `setMaxHeight`/`getMaxHeight` (das gehört `ProgressBar`) — ein Höhen-Cap braucht eine eigene Unterklasse, die das Kind UNGEBOUNDEN misst und SICH SELBST clampt (klammt man den Spec des Kindes, stirbt der Scroll-Range). Der `OnLayoutChangeListener`-Lambda hat 9 Parameter — Parameter 5 ist das NEUE Bottom, Parameter 9 ist `oldBottom`; der Auto-Scroll-Pin fing genau diesen Verwechsler (`scrollTo` mit oldBottom clampte auf 0).
 
 - **Ein Flake, der isoliert 3/3 rot ist, ist KEIN Flake (2026-11-28, #219).**
   `VoiceSessionControllerTest > a released paused take hands its audio to the journal`

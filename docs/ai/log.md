@@ -1,5 +1,14 @@
 # Persistence Log
 
+## 2026-12-01 (#232 — IME-Redesign: Vorschau oben, Farwellen-Blink, `d9b10e7`)
+
+* **Update**: [decisions/ime-field.md](decisions/ime-field.md) — neue Entscheidung 2026-12-01 (#232): Layout-Neuordnung (Vorschau ganz oben), Wachsen-und-Scrollen (MaxHeightScrollView, on-demand-Zeilenmessung, Layout-Change-Listener als deterministischer Auto-Scroll-Haken), Blink-Umfang (nur die Aktionsleiste; Config-Leiste + Mitschrift statisch rot; PAUSED neutral) und der Farbverlauf zwischen deckenden Rots (`#D50000`/`#7F0808` hell, `#FF1744`/`#B71C1C` nacht, `#FF8A80` gelöscht); Neutral-Trennstriche (Rosa-Haarlinie vermieden) + best-effort-Spinf-Farbe als Tradeoffs.
+* **Update**: [state/ime-field.md](state/ime-field.md) — neuer #232-Abschnitt (Tests, Release auf dem A03, Owner-Check-Verweis); der #213-Abschnitt trägt den Superseded-Verweis auf den Farbverlauf; `sources` um #232/#213 ergänzt.
+* **Update**: [pitfalls/testing.md](pitfalls/testing.md) — neuer Pitfall: Robolectric (Legacy-Graphics) misst JEDEN Text gleich hoch — Layout-Pins über `setMinHeight`/synthetische Kinder treiben, nicht über Textlänge; kein `setMaxHeight` auf der Plattform-`ScrollView` (Kind ungebindet messen, sich selbst clampen); `OnLayoutChangeListener`-Parameter 5 = NEUES Bottom.
+* **Update**: [DECISIONS.md](DECISIONS.md) (Router-Zeile), [decisions/index.md](decisions/index.md) (46 → 47), [pitfalls/index.md](pitfalls/index.md) (testing 31 → 32), [state/index.md](state/index.md) (ime-field 15 → 16).
+* **Update**: [HANDOFF.md](HANDOFF.md), [STATE.md](STATE.md) — #232 als neuer Top-Eintrag (OPEN, `owner-verdict`, Release auf dem A03); Statuszeile + Focus + Device-Notes (A03 trägt `d9b10e7` in place).
+* **Update (not knowledge)**: `docs/FEATURES.md` — ein Nutzersatz (#232: die Vorschau wächst oben bis zur halben freien Höhe und scrollt dann; nur die Buttons unten blinken rot).
+
 ## 2026-11-29 (#231 — Welle 3 des Epics #227: der kontrollierte Rückbau, `320694f`)
 
 * **Update**: [decisions/ime-field.md](decisions/ime-field.md) — neue Entscheidung 2026-11-29 (#231, Welle 3): die gelöschten Einheiten im Detail, der eine Lieferweg (lesbar ⇒ `insertResultText`, unlesbar ⇒ Held Delivery #207 — deckt jetzt jeden Send), die Zeitfenster-Begründung + AOSP-Belege (IME-seitiges `closeConnection()` ist ein No-Op; der Teardown-Commit läuft client-seitig über `finishComposingText`; kein Flag existiert — Plattform-Philosophie), der geschützte `EditorPort`-Seam.

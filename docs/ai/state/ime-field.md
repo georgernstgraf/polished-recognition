@@ -3,13 +3,20 @@ type: State
 title: Project State — IME and the Target Field
 description: The keyboard surface, its output control, the palette and the dictation transcript.
 tags: [knowledge, state, ime-field]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
-sources: ["#231", "#229", "#219", "#222", "#228"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-01T07:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-01T07:00:00Z }
+sources: ["#232", "#231", "#229", "#222", "#213"]
 status: stable
 ---
 
 # Project State — IME and the Target Field
+
+## #232 — IME-Redesign: die Vorschau ganz oben (wachsen + scrollen), nur die Aktionsleiste blinkt, Farbverlauf statt Alpha (2026-12-01, `d9b10e7` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
+
+- **Was:** drei Einheiten in einem Commit. **(a) Layout:** die Mitschrift sitzt GANZ OBEN (über `ime_row_top`, die über `ime_row_buttons` bleibt; Toast-Strip #222 bleibt temporäres erstes Kind). **(b) Wachsen + scrollen:** der TextView (keine `maxLines` mehr) liegt in `service/MaxHeightScrollView` — die Plattform-`ScrollView` hat kein `setMaxHeight` (das gehört `ProgressBar`); Cap = halb des restlichen Platzes (`ImeTranscriptHeightPolicy`, rein; fixe Zeilen on demand gemessen — kein Layout-Rennen bei First-Show/Restore/Rotation); `fadeScrollbars=false` + permanenter Daumen (`ime_scrollbar_thumb`); Auto-Scroll zum neuesten Ende über einen Layout-Change-Listener (Parameter 5 = das NEUE Bottom — ein `post` liest veraltete Höhen, `scrollTo` clampt). **(c) Blink:** nur die Aktionsleiste blinkt — als **Farbverlauf zwischen zwei deckenden Rots** (`PulseColorPolicy.blink`; `PulseAlphaPolicy` → `PulseLevelPolicy`); Config-Leiste + Mitschrift statisch rot im RECORDING, PAUSED pinnt alles neutral; Palette hell `#D50000` ↔ `#7F0808`, nachts `#FF1744` ↔ `#B71C1C`; `#FF8A80` (das Nacht-„Rosa") gelöscht. Der Alpha-Blink ist weg — nichts ist je transparent, Rosa ist strukturell unmöglich (Owner-Befund: Alpha 0,3 über Weiß = Rosa; das Nacht-Puls-Rot WAR `#FF8A80`).
+- **Tests:** Suite forced grün (`test lintDebug --rerun-tasks`), Lint 0, Release-Compile warnungsfrei. Neu: `ImeBlinkScopeTest` (3), `MaxHeightScrollViewTest` (3, synthetische Kinder — Robolectric misst JEDEN Text gleich hoch, siehe `pitfalls/testing.md`), `ImeTranscriptHeightPolicyTest` (3), +3 `ImeTranscriptTest` (Reihenfolge, Cap-Arithmetik via `maxHeightPx`, Ende-Scroll via `setMinHeight`), `PulseColorPolicyTest` +4, `PulseLevelPolicyTest` (umbenannt aus `PulseAlphaPolicyTest`, blinkAlpha unverändert).
+- **Owner-Check (offen, Checkliste im Issue #232):** Reihenfolge; Wachstum bis ~halber Platz; dann Scrollen; Config-Leiste statisch rot, nur die 5 Buttons blinken; am Blink-Tiefpunkt sattes Rot; Pause → völlig rotfrei; Feld bis Send leer; Power-Taste im Diktat → 30 s → Timer weitergelaufen (Mikrofon-FGS trägt das Diktat über Standby — kein Code, bewusst).
+- **Release:** auf dem A03 (`R7SRB06XF5K`) installiert („Installed on 1 device."); OnePlus + Pixel pending nächster USB-Besuch.
 
 ## #231 (Welle 3) — der kontrollierte Rückbau: die Composing-Maschinerie ist entfernt (2026-11-29, `320694f` — CLOSED, Owner-Gerätecheck pending)
 
@@ -136,7 +143,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   Rand; ohne sichtbare Tastatur (z. B. Toast nach dem Feldwechsel) kommt der
   Plattform-Toast am gewohnten Ort.
 
-## #213 — Recording-Rot KORRIGIERT: rote SCHRIFT nur im Diktat, Hintergrund nie (2026-11-26, `63e2a52` — offen bis Owner-Gerätecheck)
+## #213 — Recording-Rot KORRIGIERT: rote SCHRIFT nur im Diktat, Hintergrund nie (2026-11-26, `63e2a52` — offen bis Owner-Gerätecheck; **der Alpha-Puls der Farbe ist seit #232 ein Farbverlauf zwischen deckenden Rots — die Palette oben ist ersetzt**)
 
 - **Owner-Befund zur ersten Welle:** der statisch rote `recording_overlay`
   auf dem Layout-Root blieb in JEDDEM Zustand an — auch pausiert („sehr

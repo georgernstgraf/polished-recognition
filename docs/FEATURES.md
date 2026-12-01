@@ -3,6 +3,12 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The dictation preview now sits at the very top of the keyboard: it grows while
+  you dictate, stops at half the free screen space and then scrolls (with a
+  visible scrollbar, always showing the newest text) — only the five buttons at
+  the bottom blink red, the rest of the bar stays a calm, solid red, and the
+  blink itself is a proper recording red instead of a washed-out pink.
+  (2026-12-01, #232)
 - The field itself is only ever touched by your own commands now — Send inserts
   (immediate and final), the delete controls erase — while the transcript lives
   only in the keyboard bar; the old field-preview machinery is gone entirely.
