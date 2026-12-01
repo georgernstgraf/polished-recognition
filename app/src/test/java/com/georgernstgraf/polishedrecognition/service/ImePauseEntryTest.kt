@@ -139,12 +139,18 @@ class ImePauseEntryTest {
      * hand-crafted process-death snapshot restored through the production path
      * (the same one a killed IME uses on the device).
      */
-    private fun pauseViaSnapshot(pkg: String?, durationMs: Long = 4200) {
+    private fun pauseViaSnapshot(
+        pkg: String?,
+        durationMs: Long = 4200,
+        /** #233: `null` writes NO touched field (the pre-#233 shape, default `true` on restore). */
+        touched: Boolean? = null
+    ) {
         sessionFile("session.pcm").writeBytes(ByteArray(320))
         sessionFile("session.meta").writeText(
             buildString {
                 append("{\"durationMs\":$durationMs,\"sessionId\":\"s1\"")
                 pkg?.let { append(",\"pausePackage\":\"$it\"") }
+                touched?.let { append(",\"touched\":$it") }
                 append("}")
             }
         )
@@ -304,6 +310,125 @@ class ImePauseEntryTest {
             assertThat(service.toastStripText().toString()).contains("was discarded")
             assertThat(service.toastStripText().toString())
                 .contains("Keep dictations discarded by an app switch")
+        } finally {
+            app.settingsStore.crossAppKeep = true
+        }
+    }
+
+    /**
+     * #233 (owner ruling): the post-send zombie — a fresh auto-start take
+     * that pauses instantly through `keyboard-dismissed` (0–2.3 s of room
+     * noise, no fragments, no transcripts) — is NOT rescued at the
+     * foreign-app bind. The cancel is SILENT in BOTH keep configurations: no
+     * leftover toast, no journal write, no recovery kick, no Workbench
+     * entry; the fresh recording starts like in every other branch. The
+     * measured A03 zombie held 2320 ms, so this pins the 3 s floor BELOW the
+     * observed value's opposite: at 2 s floor this take would have gone to
+     * the recovery again.
+     */
+    @Test
+    fun `the untouched room-noise zombie is cancelled silently at the foreign-app bind`() {
+        traceFile().delete()
+        service.onCreateInputView()
+        service.onStartInputView(field(), false)
+        // The measured A03 zombie: pausedMs=2320, untouched, audio only.
+        pauseViaSnapshot("com.example.chat", durationMs = 2320, touched = false)
+
+        service.onStartInputView(field(pkg = "com.example.mail"), false)
+        assertThat(service.lastEntryAction).isEqualTo(EntryAction.FRESH_START)
+        service.onInputViewDrawn()
+
+        // The take is over — silently — and the fresh recording started.
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
+        assertThat(service.startCalls).isEqualTo(1)
+        assertThat(service.kickedRecovery).isEmpty()
+
+        // SILENT: no leftover-saved toast, and (keep is ON here) no discard
+        // toast either. Nothing fired at all.
+        assertThat(service.toastStripText()?.toString() ?: "").isEmpty()
+
+        // No journal write for the zombie, and the snapshot died with it.
+        assertThat(sessionFile("session.meta").exists()).isFalse()
+        assertThat(sessionFile("session.pcm").exists()).isFalse()
+
+        // The trace names the reason (the device log must stay diagnosable).
+        assertThat(traceFile().readLines().filter { it.contains("cancelled-untouched") })
+            .hasSize(1)
+    }
+
+    /**
+     * #233: silent in the keep-OFF configuration too — the untouched cancel
+     * runs BEFORE the #219 short-circuit, so the discard toast (which quotes
+     * the checkbox) must not fire for the zombie either.
+     */
+    @Test
+    fun `the untouched zombie stays silent with the keep off`() {
+        app.settingsStore.crossAppKeep = false
+        try {
+            service.onCreateInputView()
+            service.onStartInputView(field(), false)
+            pauseViaSnapshot("com.example.chat", durationMs = 2320, touched = false)
+
+            service.onStartInputView(field(pkg = "com.example.mail"), false)
+            service.onInputViewDrawn()
+
+            assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
+            assertThat(service.startCalls).isEqualTo(1)
+            assertThat(service.kickedRecovery).isEmpty()
+            assertThat(service.toastStripText()?.toString() ?: "").isEmpty()
+        } finally {
+            app.settingsStore.crossAppKeep = true
+        }
+    }
+
+    /**
+     * #233: the button is the deliberate keep-will — a touched take bypasses
+     * the floor entirely. A real "Ja." (1 s) parked via ⏸ (touched in the
+     * snapshot the pause() writes) is still RELEASED to the recovery at the
+     * foreign-app bind, byte-identical to the #217 contract.
+     */
+    @Test
+    fun `a touched sub-floor take is still secured at the foreign-app bind`() {
+        traceFile().delete()
+        service.onCreateInputView()
+        service.onStartInputView(field(), false)
+        pauseViaSnapshot("com.example.chat", durationMs = 1000, touched = true)
+
+        service.onStartInputView(field(pkg = "com.example.mail"), false)
+        service.onInputViewDrawn()
+
+        // The #217 contract, unchanged: release + kick + fresh take + toast.
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
+        assertThat(service.startCalls).isEqualTo(1)
+        val sid = service.kickedRecovery.single()
+        assertThat(service.toastStripText().toString()).contains("com.example.chat")
+        assertThat(traceFile().readLines().filter { it.contains("released-to-recovery") })
+            .hasSize(1)
+
+        app.fragmentJournal.sessionDir(sid).deleteRecursively()
+    }
+
+    /**
+     * #233: the untouched-cancel must not swallow the #219 keep-OFF discard
+     * for REAL untouched takes — an untouched take at or beyond the floor
+     * (an app-gesture abandonment of a real dictation) still follows the old
+     * matrix, discard toast included.
+     */
+    @Test
+    fun `an untouched take at the floor is still discarded with its toast when the keep is off`() {
+        app.settingsStore.crossAppKeep = false
+        try {
+            service.onCreateInputView()
+            service.onStartInputView(field(), false)
+            pauseViaSnapshot("com.example.chat", durationMs = 4200, touched = false)
+
+            service.onStartInputView(field(pkg = "com.example.mail"), false)
+            service.onInputViewDrawn()
+
+            assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
+            assertThat(service.startCalls).isEqualTo(1)
+            assertThat(service.kickedRecovery).isEmpty()
+            assertThat(service.toastStripText().toString()).contains("was discarded")
         } finally {
             app.settingsStore.crossAppKeep = true
         }

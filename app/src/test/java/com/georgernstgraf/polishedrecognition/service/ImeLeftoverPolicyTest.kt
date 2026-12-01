@@ -75,4 +75,87 @@ class ImeLeftoverPolicyTest {
             ).isEqualTo(ImeLeftoverPolicy.Action.CANCEL_ONLY)
         }
     }
+
+    /**
+     * #233 (owner ruling): an untouched sub-floor take is per se not worth
+     * securing — the zombie (auto-start bind → instant keyboard-switch pause
+     * → room noise) was rescued as a "Thank you." entry at every foreign-app
+     * bind. The cancel is SILENT in BOTH keep configurations — the #219
+     * discard toast must not fire for it either.
+     */
+    @Test
+    fun `an untouched sub-floor take is cancelled silently in both keep configurations`() {
+        // The measured A03 zombie: 2320 ms of room noise, buffered audio only.
+        assertThat(
+            ImeLeftoverPolicy.decide(
+                hasTranscripts = false,
+                untranscribedAudio = true,
+                hasBufferedAudio = true,
+                keepInWorkbench = true,
+                touched = false,
+                pausedDurationMs = 2320L
+            )
+        ).isEqualTo(ImeLeftoverPolicy.Action.CANCEL_UNTOUCHED)
+
+        // keep OFF: STILL silent — the #219 discard toast must not fire.
+        assertThat(
+            ImeLeftoverPolicy.decide(
+                hasTranscripts = false,
+                untranscribedAudio = true,
+                hasBufferedAudio = true,
+                keepInWorkbench = false,
+                touched = false,
+                pausedDurationMs = 2320L
+            )
+        ).isEqualTo(ImeLeftoverPolicy.Action.CANCEL_UNTOUCHED)
+
+        // ~0 s (the OnePlus zombie), transcripts or not: silent.
+        assertThat(
+            ImeLeftoverPolicy.decide(
+                hasTranscripts = true, untranscribedAudio = false, hasBufferedAudio = false,
+                keepInWorkbench = true, touched = false, pausedDurationMs = 0L
+            )
+        ).isEqualTo(ImeLeftoverPolicy.Action.CANCEL_UNTOUCHED)
+    }
+
+    /**
+     * #233: the floor is the safety net for everything not button-driven —
+     * a real take abandoned by an app gesture at ≥ 3 s is still secured like
+     * before, and a touched take bypasses the floor entirely (the button is
+     * the deliberate keep-will).
+     */
+    @Test
+    fun `touched takes and gesture-abandoned takes at or beyond the floor keep the old matrix`() {
+        // untouched but ≥ floor (3000 ms): old matrix applies.
+        assertThat(
+            ImeLeftoverPolicy.decide(
+                hasTranscripts = false, untranscribedAudio = true, hasBufferedAudio = true,
+                keepInWorkbench = true, touched = false, pausedDurationMs = 3000L
+            )
+        ).isEqualTo(ImeLeftoverPolicy.Action.RELEASE_TO_RECOVERY)
+
+        // touched sub-floor take (a real "Ja." parked via ⏸): secured.
+        assertThat(
+            ImeLeftoverPolicy.decide(
+                hasTranscripts = false, untranscribedAudio = true, hasBufferedAudio = true,
+                keepInWorkbench = true, touched = true, pausedDurationMs = 1000L
+            )
+        ).isEqualTo(ImeLeftoverPolicy.Action.RELEASE_TO_RECOVERY)
+
+        // touched, keep OFF: the #219 short-circuit still applies.
+        assertThat(
+            ImeLeftoverPolicy.decide(
+                hasTranscripts = false, untranscribedAudio = true, hasBufferedAudio = true,
+                keepInWorkbench = false, touched = true, pausedDurationMs = 1000L
+            )
+        ).isEqualTo(ImeLeftoverPolicy.Action.CANCEL_ONLY)
+
+        // 1 ms below the floor is still cancelled (boundary pinned).
+        assertThat(
+            ImeLeftoverPolicy.decide(
+                hasTranscripts = false, untranscribedAudio = true, hasBufferedAudio = true,
+                keepInWorkbench = true, touched = false, pausedDurationMs = 2999L
+            )
+        ).isEqualTo(ImeLeftoverPolicy.Action.CANCEL_UNTOUCHED)
+    }
 }

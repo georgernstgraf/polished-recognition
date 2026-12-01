@@ -360,8 +360,16 @@ open class PolishedVoiceInputIME : InputMethodService() {
             when (controller.state) {
                 // #192: the owner's own pause — the take continues on a
                 // return into this app, however long ago (↺ appends).
-                VoiceSessionController.State.RECORDING -> pauseTake("pause-button")
-                VoiceSessionController.State.PAUSED -> controller.resume()
+                // #233: the button is the deliberate keep-signal — set BEFORE
+                // the pause so the snapshot carries it.
+                VoiceSessionController.State.RECORDING -> {
+                    controller.markTouched()
+                    pauseTake("pause-button")
+                }
+                VoiceSessionController.State.PAUSED -> {
+                    controller.markTouched()
+                    controller.resume()
+                }
                 // #177/#192: ↺ on the no-take bar starts a fresh take —
                 // nothing is buffered, so there is nothing to resume. The
                 // park flag only changes the stage line, but it is cleared
@@ -391,6 +399,9 @@ open class PolishedVoiceInputIME : InputMethodService() {
         // app continues (no time limit), another app salvages and starts fresh.
         switchButton?.setOnClickListener {
             if (controller.state == VoiceSessionController.State.RECORDING) {
+                // #233: the switch button is a deliberate bar contact — the
+                // take it pauses is securing-worthy regardless of duration.
+                controller.markTouched()
                 pauseTake("keyboard-switch")
             }
             val selfId = currentDefaultImeId() ?: return@setOnClickListener
@@ -832,9 +843,26 @@ open class PolishedVoiceInputIME : InputMethodService() {
                             hasTranscripts = controller.salvageableText() != null,
                             untranscribedAudio = controller.untranscribedAudioPending(),
                             hasBufferedAudio = pausedMs > 0L,
-                            keepInWorkbench = keepInWorkbench
+                            keepInWorkbench = keepInWorkbench,
+                            touched = controller.touched,
+                            pausedDurationMs = pausedMs
                         )
                     ) {
+                        // #233: the untouched sub-floor take (the post-send
+                        // zombie) dies SILENTLY — no toast, no journal write,
+                        // no Workbench append, in BOTH keep configurations.
+                        // cancel() deletes the journal with the take; the
+                        // fresh recording starts like in every other branch.
+                        ImeLeftoverPolicy.Action.CANCEL_UNTOUCHED -> {
+                            controller.cancel()
+                            ImeLifecycleTrace.log(
+                                this, "pause",
+                                "cause=foreign-app cancelled-untouched " +
+                                    "pausedMs=$pausedMs touched=false"
+                            )
+                            startIfPermitted()
+                            return
+                        }
                         ImeLeftoverPolicy.Action.SAVE_TEXT_AND_CANCEL -> {
                             // The raw text is the only value: into the Workbench
                             // it goes, then the #113 cancel (clipboard + toast

@@ -307,6 +307,21 @@ class VoiceSessionController(
      * app, however long ago it was (owner: "always continue, no exceptions").
      */
     private var pausePackage: String? = null
+
+    /**
+     * #233: the take saw a deliberate bar button (⏸/↺/X). `false` at every
+     * fresh take — an auto-start bind is the keyboard's own doing, not the
+     * user's — and set by the IME's button handlers BEFORE the action, so a
+     * pause button press is inside the snapshot the pause() writes. A
+     * touched take is securing-worthy at a cross-app bind REGARDLESS of its
+     * duration; an untouched one is only worth securing once it holds
+     * enough audio (the floor lives in [ImeLeftoverPolicy]). Persists in the
+     * process-death snapshot; a pre-#233 snapshot (field absent) defaults
+     * to `true` — old parked takes keep their pre-existing securing.
+     */
+    @Volatile var touched: Boolean = false
+        private set
+
     private var transcribeJob: Job? = null
     /**
      * #118 Phase A: the raw-mode rescue detail for the run currently
@@ -374,6 +389,9 @@ class VoiceSessionController(
         // is resolved at stop time, when the field the user dictated into is
         // known for certain.
         sessionForcedRaw = false
+        // #233: a fresh take is born untouched — the auto-start bind is the
+        // keyboard's own doing. Only the bar buttons mark it.
+        touched = false
         // #231 (Vertrag C): a keyboard-less caller (RecognitionService, #82)
         // has no field of its own — only the IME's own session may fill the
         // Mitschrift in the keyboard bar.
@@ -658,6 +676,16 @@ class VoiceSessionController(
      * `null`, which the entry decision reads as "not this app".
      */
     fun pausedPackage(): String? = pausePackage
+
+    /**
+     * #233: a deliberate bar button (⏸/↺/X) saw the take — it becomes
+     * securing-worthy regardless of duration. Called by the IME's button
+     * handlers BEFORE the pause/resume, so a pause button press rides in the
+     * snapshot the pause() writes.
+     */
+    fun markTouched() {
+        touched = true
+    }
 
     fun resume() {
         if (state != State.PAUSED) return
@@ -1064,7 +1092,8 @@ class VoiceSessionController(
                     SessionMeta(
                         durationMs = total,
                         sessionId = sessionId,
-                        pausePackage = pausePackage
+                        pausePackage = pausePackage,
+                        touched = touched
                     )
                 )
             )
@@ -1092,7 +1121,9 @@ class VoiceSessionController(
     private data class SessionMeta(
         val durationMs: Long,
         val sessionId: String?,
-        val pausePackage: String? = null
+        val pausePackage: String? = null,
+        /** #233: a bar button saw the take; absent in a pre-#233 snapshot → parsed as `true`. */
+        val touched: Boolean? = null
     )
 
     private fun parseSnapshotMeta(raw: String): SessionMeta? {
@@ -1105,7 +1136,10 @@ class VoiceSessionController(
                 SessionMeta(
                     durationMs = (map["durationMs"] as Double).toLong(),
                     sessionId = map["sessionId"] as String?,
-                    pausePackage = map["pausePackage"] as String?
+                    pausePackage = map["pausePackage"] as String?,
+                    // #233: a pre-#233 snapshot has no touched field — the
+                    // take predates the criterion, so it stays securing-worthy.
+                    touched = map["touched"] as? Boolean ?: true
                 )
             } else {
                 // legacy format: bare duration
@@ -1142,6 +1176,9 @@ class VoiceSessionController(
             // process still continues in its own app (absent in a pre-#192
             // snapshot: the entry decision then falls back to the last field).
             pausePackage = parsed.pausePackage
+            // #233: the touched flag rides along (absent in a pre-#233
+            // snapshot → `true`, the take predates the criterion).
+            touched = parsed.touched ?: true
             // #142: the restored session gets its manifest — the original
             // bundle died with the process; `startedAt` becomes the restore
             // moment (the original Wall-Clock start is unrecoverable).

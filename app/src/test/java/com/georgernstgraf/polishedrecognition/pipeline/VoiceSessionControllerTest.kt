@@ -879,6 +879,100 @@ class VoiceSessionControllerTest {
     }
 
     /**
+     * #233: a fresh take is born untouched — the auto-start bind is the
+     * keyboard's own doing, not the user's. Only [markTouched] sets it; a
+     * new session (beginRecording) resets it.
+     */
+    @Test
+    fun `a fresh take is born untouched and the button marks it`() {
+        clearSessionFiles()
+        settings.compressAudio = false
+        val controller = newController()
+        try {
+            controller.start { }
+        } catch (_: Throwable) {
+        }
+        assertThat(controller.touched).isFalse()
+
+        controller.markTouched()
+        assertThat(controller.touched).isTrue()
+
+        // The next fresh take resets the flag (#233: born untouched).
+        controller.cancel()
+        clearSessionFiles()
+        try {
+            controller.start { }
+        } catch (_: Throwable) {
+        }
+        assertThat(controller.touched).isFalse()
+        controller.cancel()
+        clearSessionFiles()
+    }
+
+    /**
+     * #233: the touched flag rides in the process-death snapshot — the
+     * #192 pattern. A pause WITHOUT a button contact writes `touched:false`
+     * (an auto-paused take stays untouched through process death); a
+     * markTouched() BEFORE the pause lands in the snapshot the pause() writes.
+     */
+    @Test
+    fun `the touched flag survives process death both ways`() {
+        clearSessionFiles()
+        val controller = newController()
+        recording(controller)
+        controller.pause("com.example.chat")
+        val meta = File(RuntimeEnvironment.getApplication().cacheDir, "session.meta").readText()
+        assertThat(meta).contains("\"touched\":false")
+        controller.cancel() // stop the shadow recorder before a second instance
+
+        // Touched BEFORE the pause → the snapshot carries it.
+        val touchedController = newController()
+        recording(touchedController)
+        touchedController.markTouched()
+        touchedController.pause("com.example.chat")
+        val touchedMeta =
+            File(RuntimeEnvironment.getApplication().cacheDir, "session.meta").readText()
+        assertThat(touchedMeta).contains("\"touched\":true")
+        touchedController.cancel()
+
+        // Re-craft: cancel() deleted the files both times.
+        val cacheDir = RuntimeEnvironment.getApplication().cacheDir
+        File(cacheDir, "session.pcm").writeBytes(ByteArray(320))
+        File(cacheDir, "session.meta").writeText(meta)
+        val reborn = newController()
+        assertThat(reborn.restore()).isTrue()
+        assertThat(reborn.touched).isFalse()
+        reborn.cancel()
+
+        File(cacheDir, "session.pcm").writeBytes(ByteArray(320))
+        File(cacheDir, "session.meta").writeText(touchedMeta)
+        val rebornTouched = newController()
+        assertThat(rebornTouched.restore()).isTrue()
+        assertThat(rebornTouched.touched).isTrue()
+        rebornTouched.cancel()
+        clearSessionFiles()
+    }
+
+    /**
+     * A pre-#233 snapshot (JSON without the touched field) defaults the flag
+     * to `true` — the take predates the criterion and keeps its pre-existing
+     * securing (#233 issue table: "pre-field snapshots default true").
+     */
+    @Test
+    fun `a restored pre-233 snapshot defaults to touched`() {
+        clearSessionFiles()
+        val cacheDir = RuntimeEnvironment.getApplication().cacheDir
+        File(cacheDir, "session.pcm").writeBytes(ByteArray(320))
+        File(cacheDir, "session.meta").writeText("""{"durationMs":1234,"sessionId":null}""")
+
+        val reborn = newController()
+        assertThat(reborn.restore()).isTrue()
+        assertThat(reborn.touched).isTrue()
+        reborn.cancel()
+        clearSessionFiles()
+    }
+
+    /**
      * Rotation during PROCESSING (#83): the UI detaches mid-transcription,
      * the result is stashed and delivered to the next attach() instead of
      * being dropped in emit().
