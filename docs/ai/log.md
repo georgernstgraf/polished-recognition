@@ -1,5 +1,12 @@
 # Persistence Log
 
+## 2026-12-01 (#232, Runde 3 — die Blink-Designentscheidung: ALPHA ausschließlich, kräftiges Rot bleibt, `8835a6f`)
+
+* **Update**: [CONVENTIONS.md](CONVENTIONS.md) — neue Sektion „The blink rule" (Owner-Designentscheidung): der Blink lebt AUSSCHLIESSLICH im Alpha (Farbe statisch, nur die Aktionsleiste pulsiert 0,3↔1,0); NIE eine Farbwelle als Ersatz; das Pulse-Rot bleibt kräftig (`#D50000`/`#FF1744`); Scope (nur Aktionsleiste blinkt, Mitschrift neutral, Mistkübel leert).
+* **Update**: [decisions/ime-field.md](decisions/ime-field.md) — neue Entscheidung 2026-12-01 (Runde 3): der Farbwellen-Exkurs revoked, `PulseAlphaPolicy` 1:1 zurück (gescoped auf die Aktionsleiste), `PulseColorPolicy` wieder die reine Schaltentscheidung, Wellen-Farben gelöscht; zwei getrennte Owner-Entscheidungen dokumentiert (Mechanik = Alpha, Farbe = kräftiges Rot); Hell-Tiefpunkt-Mischung als Tradeoff (Stellhebel `BREATH_FLOOR`).
+* **Update**: [state/ime-field.md](state/ime-field.md), [HANDOFF.md](HANDOFF.md) — die #232-Einträge auf den Alpha-Ist-Stand korrigiert (Farbwellen-Formulierungen ersetzt, Tests/Release aktualisiert).
+* **Update**: [PulseColorPolicyTest/ImeBlinkScopeTest] Pins auf Alpha-Semantik gedreht (Code, nicht Knowledge — im `8835a6f`-Commit).
+
 ## 2026-12-01 (#232 — IME-Redesign: Vorschau oben, Farwellen-Blink, `d9b10e7`)
 
 * **Update**: [decisions/ime-field.md](decisions/ime-field.md) — neue Entscheidung 2026-12-01 (#232): Layout-Neuordnung (Vorschau ganz oben), Wachsen-und-Scrollen (MaxHeightScrollView, on-demand-Zeilenmessung, Layout-Change-Listener als deterministischer Auto-Scroll-Haken), Blink-Umfang (nur die Aktionsleiste; Config-Leiste + Mitschrift statisch rot; PAUSED neutral) und der Farbverlauf zwischen deckenden Rots (`#D50000`/`#7F0808` hell, `#FF1744`/`#B71C1C` nacht, `#FF8A80` gelöscht); Neutral-Trennstriche (Rosa-Haarlinie vermieden) + best-effort-Spinf-Farbe als Tradeoffs.

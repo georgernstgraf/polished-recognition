@@ -89,6 +89,12 @@ Follow these without question. Do not deviate unless explicitly told.
 - **Sprachregel — Plattform-Mechanik spricht Englisch:** platform mechanics are named in English in code, logs and docs — *silenced, reaped, committed, composing, teardown, held delivery* — while owner/user-facing vocabulary stays German (Mitschrift, Take, Take-Ende). Never invent German synonyms for the platform terms and never write English prose for the owner surfaces.
 - The Mitschrift (the transcript in the keyboard bar) is the display surface for a take — it reflects, never delivers; its gate is the session-start flag `transcriptEnabled`, never a field state.
 
+## The blink rule (owner design decision, #232, 2026-12-01)
+
+- **The blink lives EXCLUSIVELY in the alpha.** The colour is a static state switch (`recording_pulse_red` while RECORDING, the neutral base in every other state) and only the ACTION row's alpha pulses (0.3↔1.0, sine #87). NEVER replace the alpha pulse with a colour wave between two colours — tried in #232 and rejected by the owner on the device ("nicht einmal die unterste Leiste blinkt"). `PulseAlphaPolicy` is the mechanism, `PulseColorPolicy.target` the only colour decision.
+- **The pulse red stays punchy**: light `#D50000`, night `#FF1744` — the night `#FF8A80` WAS the "grausliches Rosa" the owner rejected. Any future colour change must stay in the punchy red family (owner, 2026-12-01: "Solange das kräftige Rot bleibt, bin ich glücklich").
+- **The scope (also #232, owner):** only the action row blinks. The config row is calm (full opacity, static red while RECORDING), the transcript wears the NEUTRAL reading colour in every state (never red), and the trash (flush) empties the transcript immediately.
+
 ## Workbench (epic #166, #167–#172; entry model amended by #173; chrome and fields by #178)
 
 - **The Workbench is the only launcher entry.** `WorkbenchActivity` carries `MAIN`/`LAUNCHER`; `SettingsActivity` is `exported="false"` and reached from the Workbench header and the IME gear. `LauncherEntryTest` fails on a second `MAIN` or a missing one — never add a launcher filter anywhere else.
