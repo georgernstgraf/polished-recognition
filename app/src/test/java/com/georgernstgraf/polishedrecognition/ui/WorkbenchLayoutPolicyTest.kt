@@ -18,6 +18,11 @@ import javax.xml.parsers.SAXParserFactory
  * the very defect this decision removed (a long transcript scrolling inside a
  * 140-dp box instead of scrolling the screen).
  *
+ * #239/#240 amend the rule for the Raw area: it is a capped inner scroller
+ * (the #232 `MaxHeightScrollView` pattern) that takes the growth, and the
+ * page root is a `StableScrollView` that never scrolls itself — only the
+ * user does.
+ *
  * #178 replaces the accordion rule: the actions live in **three zones** (A
  * above Raw, B below Raw, C below Polished), Polished is a **read-only
  * TextView**, and every icon button carries a content description and no
@@ -149,15 +154,34 @@ class WorkbenchLayoutPolicyTest {
     }
 
     @Test
-    fun `no view in the workbench layout scrolls on its own`() {
-        val offenders = parse(layout)
+    fun `no view in the workbench layout scrolls on its own except the raw area`() {
+        // #239 inverts the #173 rule for exactly ONE view: the Raw area is a
+        // capped inner scroller (MaxHeightScrollView) that takes the growth.
+        // Everything else stays still — the page itself scrolls for the user
+        // only (#240, the StableScrollView root never auto-scrolls).
+        val innerScrollers = parse(layout)
             .filter { it.attributes.containsKey("android:scrollbars") }
-            .map { "line ${it.line} <${it.name}>" }
+            .map { it.attributes["android:id"]?.removePrefix("@+id/") ?: "<${it.name}>" }
 
         assertWithMessage(
-            "only the outer ScrollView scrolls (#173 decision 8); inner scrollers:\n" +
-                offenders.joinToString("\n")
-        ).that(offenders).isEmpty()
+            "only the raw area scrolls inside the page (#239); unexpected inner scrollers:\n" +
+                innerScrollers.joinToString("\n")
+        ).that(innerScrollers).containsExactly("workbench_raw_scroll")
+
+        val rawScroll = elementById("workbench_raw_scroll")
+        assertWithMessage("line ${rawScroll.line} workbench_raw_scroll: the raw area " +
+            "must be the #232 MaxHeightScrollView pattern")
+            .that(rawScroll.name)
+            .isEqualTo("com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView")
+        assertWithMessage("line ${rawScroll.line} workbench_raw_scroll: the thumb must " +
+            "stay visible while the collapsed area is read by scrolling")
+            .that(rawScroll.attributes["android:fadeScrollbars"]).isEqualTo("false")
+
+        val root = parse(layout).first()
+        assertWithMessage("the workbench root must be the #240 StableScrollView that " +
+            "refuses auto-scroll (was ${root.name})")
+            .that(root.name)
+            .isEqualTo("com.georgernstgraf.polishedrecognition.ui.StableScrollView")
     }
 
     /**
@@ -349,19 +373,18 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #189: both sections are `<summary>`-style accordions again — the #173
-     * shape #178 had dropped. The label row is the toggle, the chevron states
-     * which way a tap goes, and a collapsed section keeps a one-line,
-     * ellipsised preview between the row and its field. Only the old single
-     * Polish row and its language field stay gone.
+     * #189 with the #239 amendment: Polished stays a `<summary>`-style
+     * accordion (one-line ellipsised preview while collapsed), while Raw's
+     * collapsed stand-in is the capped inner scroller itself — about five
+     * scrollable, read-only rows, no preview line any more.
      */
     @Test
-    fun `both sections are summary-style accordions above their fields`() {
+    fun `the polished section is a summary accordion and raw stands in via the capped scroller`() {
         val order = orderOf(
             "workbench_raw_toggle",
             "workbench_raw_chevron",
             "workbench_copy_raw",
-            "workbench_raw_preview",
+            "workbench_raw_scroll",
             "workbench_raw",
             "workbench_polished_toggle",
             "workbench_polished_chevron",
@@ -372,81 +395,104 @@ class WorkbenchLayoutPolicyTest {
         fun at(id: String) = order.getValue(id)
 
         val violations = mutableListOf<String>()
-        val sections = mapOf(
-            "raw" to "workbench_raw",
-            "polished" to "workbench_polished",
+
+        // Raw (#239): toggle → chevron → copy → the capped scroller wraps the
+        // field; the one-line preview id is gone for good.
+        if (listOf(
+                at("workbench_raw_toggle"),
+                at("workbench_raw_chevron"),
+                at("workbench_copy_raw"),
+                at("workbench_raw_scroll"),
+            ) != listOf(
+                at("workbench_raw_toggle"),
+                at("workbench_raw_chevron"),
+                at("workbench_copy_raw"),
+                at("workbench_raw_scroll"),
+            ).sorted()
+        ) {
+            violations += "raw: the row must read toggle → chevron → copy → scroller"
+        }
+        if (at("workbench_raw_scroll") > at("workbench_raw")) {
+            violations += "raw: the scroller must wrap the field"
+        }
+        val rawChildren = childrenOf("workbench_raw_scroll")
+        if (rawChildren != listOf("workbench_raw")) {
+            violations += "raw: the scroller must carry exactly the raw field, was $rawChildren"
+        }
+        if (elementById("workbench_raw").attributes["android:layout_width"] != "match_parent") {
+            violations += "raw: the field must span the page"
+        }
+        if (elementById("workbench_raw").attributes.containsKey("android:scrollbars")) {
+            violations += "raw: the field must not scroll itself — the capped scroller does"
+        }
+
+        // Polished (#189, unchanged).
+        val polishedWalk = listOf(
+            "workbench_polished_toggle",
+            "workbench_polished_chevron",
+            "workbench_copy_polished",
+            "workbench_polished_preview",
         )
-        for ((section, field) in sections) {
-            val walk = listOf(
-                "workbench_${section}_toggle",
-                "workbench_${section}_chevron",
-                "workbench_copy_$section",
-                "workbench_${section}_preview",
-            )
-            if (walk.map { at(it) } != walk.map { at(it) }.sorted()) {
-                violations += "$section: the row must read toggle → chevron → copy → preview"
-            }
-            if (at("workbench_${section}_preview") > at(field)) {
-                violations += "$section: preview must precede its field"
-            }
+        if (polishedWalk.map { at(it) } != polishedWalk.map { at(it) }.sorted()) {
+            violations += "polished: the row must read toggle → chevron → copy → preview"
         }
-
-        for ((section, field) in sections) {
-            val toggle = elementById("workbench_${section}_toggle")
-            if (toggle.attributes["android:clickable"] != "true") {
-                violations += "line ${toggle.line} ${section}: the label row must be clickable"
-            }
-            if (toggle.attributes["android:focusable"] != "true") {
-                violations += "line ${toggle.line} ${section}: the label row must be focusable (TalkBack)"
-            }
-            if (toggle.attributes["android:contentDescription"].isNullOrBlank()) {
-                violations += "line ${toggle.line} ${section}: the toggle needs a content description"
-            }
-            val chevron = elementById("workbench_${section}_chevron")
-            if (chevron.attributes["android:importantForAccessibility"] != "no") {
-                violations += "line ${chevron.line} ${section}: the chevron must not be announced"
-            }
-            // #209 follow-up: the glyph was still read as too small, so the
-            // chevron is a real drawable now — 32dp after the owner asked for
-            // one step larger than the first 24dp cut. Pin the ImageView shape.
-            if (chevron.name != "ImageView") {
-                violations += "line ${chevron.line} $section: the chevron must be a 32dp " +
-                    "ic_chevron_down ImageView, not a text glyph (was ${chevron.name}) — #209"
-            } else {
-                val chevronWidth = chevron.attributes["android:layout_width"]
-                    ?.removeSuffix("dp")?.toIntOrNull() ?: 0
-                val chevronHeight = chevron.attributes["android:layout_height"]
-                    ?.removeSuffix("dp")?.toIntOrNull() ?: 0
-                if (chevron.attributes["android:src"] != "@drawable/ic_chevron_down" ||
-                    chevronWidth < 32 ||
-                    chevronHeight < 32
-                ) {
-                    violations += "line ${chevron.line} $section: the chevron must stay a >= 32dp " +
-                        "ic_chevron_down ImageView (was ${chevronWidth}x$chevronHeight) — #209"
-                }
-            }
-            val preview = elementById("workbench_${section}_preview")
-            if (preview.attributes["android:maxLines"] != "1" ||
-                preview.attributes["android:ellipsize"] != "end"
+        if (at("workbench_polished_preview") > at("workbench_polished")) {
+            violations += "polished: preview must precede its field"
+        }
+        val toggle = elementById("workbench_polished_toggle")
+        if (toggle.attributes["android:clickable"] != "true") {
+            violations += "line ${toggle.line} polished: the label row must be clickable"
+        }
+        if (toggle.attributes["android:focusable"] != "true") {
+            violations += "line ${toggle.line} polished: the label row must be focusable (TalkBack)"
+        }
+        if (toggle.attributes["android:contentDescription"].isNullOrBlank()) {
+            violations += "line ${toggle.line} polished: the toggle needs a content description"
+        }
+        val chevron = elementById("workbench_polished_chevron")
+        if (chevron.attributes["android:importantForAccessibility"] != "no") {
+            violations += "line ${chevron.line} polished: the chevron must not be announced"
+        }
+        // #209 follow-up: the glyph was still read as too small, so the
+        // chevron is a real drawable now — 32dp after the owner asked for
+        // one step larger than the first 24dp cut. Pin the ImageView shape.
+        if (chevron.name != "ImageView") {
+            violations += "line ${chevron.line} polished: the chevron must be a 32dp " +
+                "ic_chevron_down ImageView, not a text glyph (was ${chevron.name}) — #209"
+        } else {
+            val chevronWidth = chevron.attributes["android:layout_width"]
+                ?.removeSuffix("dp")?.toIntOrNull() ?: 0
+            val chevronHeight = chevron.attributes["android:layout_height"]
+                ?.removeSuffix("dp")?.toIntOrNull() ?: 0
+            if (chevron.attributes["android:src"] != "@drawable/ic_chevron_down" ||
+                chevronWidth < 32 ||
+                chevronHeight < 32
             ) {
-                violations += "line ${preview.line} ${section}: the collapsed preview must stay one " +
-                    "ellipsised line"
-            }
-            if (preview.attributes["android:visibility"] != "gone") {
-                violations += "line ${preview.line} ${section}: the preview only exists while collapsed"
-            }
-            if (elementById(field).attributes["android:layout_width"] != "match_parent") {
-                violations += "$section: the field must span the page"
+                violations += "line ${chevron.line} polished: the chevron must stay a >= 32dp " +
+                    "ic_chevron_down ImageView (was ${chevronWidth}x$chevronHeight) — #209"
             }
         }
+        val preview = elementById("workbench_polished_preview")
+        if (preview.attributes["android:maxLines"] != "1" ||
+            preview.attributes["android:ellipsize"] != "end"
+        ) {
+            violations += "line ${preview.line} polished: the collapsed preview must stay one " +
+                "ellipsised line"
+        }
+        if (preview.attributes["android:visibility"] != "gone") {
+            violations += "line ${preview.line} polished: the preview only exists while collapsed"
+        }
+        if (elementById("workbench_polished").attributes["android:layout_width"] != "match_parent") {
+            violations += "polished: the field must span the page"
+        }
 
-        assertWithMessage("the #189 accordions are not a summary/details pair:\n" +
+        assertWithMessage("the #189/#239 sections are not a summary/details pair:\n" +
             violations.joinToString("\n")).that(violations).isEmpty()
 
         val declared = parse(layout).mapNotNull { it.attributes["android:id"] }.toSet()
-        val removed = listOf("workbench_repolish", "workbench_language")
+        val removed = listOf("workbench_repolish", "workbench_language", "workbench_raw_preview")
         val stillThere = removed.filter { "@+id/$it" in declared }
-        assertWithMessage("the single #171 polish row must stay gone:\n" +
+        assertWithMessage("the #239 preview id must stay gone (and the #171 polish row):\n" +
             stillThere.joinToString("\n")).that(stillThere).isEmpty()
 
         assertWithMessage("the Workbench title must not be a header text any more (#178)")

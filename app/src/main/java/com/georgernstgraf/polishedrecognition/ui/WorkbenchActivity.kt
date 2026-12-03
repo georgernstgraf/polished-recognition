@@ -37,6 +37,8 @@ import com.georgernstgraf.polishedrecognition.recovery.RecoveryCoordinator
 import com.georgernstgraf.polishedrecognition.recovery.RecoveryReason
 import com.georgernstgraf.polishedrecognition.recovery.RecoveryRestore
 import com.georgernstgraf.polishedrecognition.recovery.RecoveryShare
+import com.georgernstgraf.polishedrecognition.service.ImeTranscriptHeightPolicy
+import com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,6 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import kotlin.math.ceil
 
 /**
  * #169 (epic #166): the Workbench — the app's own window. A FIFO of
@@ -100,6 +103,14 @@ import java.util.Locale
  * the state lives for one visit, and a take always opens Raw (a collapsed
  * field has no input connection). The two action rows below are identical —
  * promote + empty Polished at both Polish sites, with promote as an up arrow.
+ *
+ * #239/#240 give the Raw section its own contract: the collapsed state is no
+ * longer a preview line but the capped field itself (about five scrollable,
+ * read-only rows), the expanded state is editable inside a height cap (half
+ * of the remaining screen space — the #232 pattern), so the action zones
+ * stay on the page, and the page never scrolls itself (a bring-into-view
+ * request is refused by [StableScrollView]; growth is handled inside the Raw
+ * area with the layout-change caret hook). Polished keeps the #189 shape.
  */
 class WorkbenchActivity : Activity() {
 
@@ -162,7 +173,21 @@ class WorkbenchActivity : Activity() {
      */
     private lateinit var rawToggle: LinearLayout
     private lateinit var rawChevron: ImageView
-    private lateinit var rawPreview: TextView
+
+    /**
+     * #239: the capped inner scroller around Raw. Collapsed it keeps about
+     * five text rows visible (scrollable, NOT editable); expanded it caps
+     * the editable field at half of the remaining screen space — growth is
+     * handled here, never by the page (#240).
+     */
+    private lateinit var rawScroll: MaxHeightScrollView
+
+    /**
+     * #239: the Raw section's open/closed state — one state per visit, never
+     * persisted (#189). Unlike Polished, the collapsed state is not a
+     * preview line but the capped field itself ([applyRawSection]).
+     */
+    private var rawExpanded = true
     private lateinit var polishedToggle: LinearLayout
     private lateinit var polishedChevron: ImageView
     private lateinit var polishedPreview: TextView
@@ -314,7 +339,7 @@ class WorkbenchActivity : Activity() {
         polishB = findViewById(R.id.workbench_polish_b)
         rawToggle = findViewById(R.id.workbench_raw_toggle)
         rawChevron = findViewById(R.id.workbench_raw_chevron)
-        rawPreview = findViewById(R.id.workbench_raw_preview)
+        rawScroll = findViewById(R.id.workbench_raw_scroll)
         polishedToggle = findViewById(R.id.workbench_polished_toggle)
         polishedChevron = findViewById(R.id.workbench_polished_chevron)
         polishedPreview = findViewById(R.id.workbench_polished_preview)
@@ -676,6 +701,13 @@ class WorkbenchActivity : Activity() {
         rawField.setOnFocusChangeListener { _, hasFocus ->
             if (!hasFocus) onRawFieldLeft()
         }
+        // #239/#240: growth is handled INSIDE the raw area — the
+        // layout-change listener is the deterministic hook (it fires AFTER
+        // the growth layout of a new tick, see [scrollRawToCaret]); the page
+        // itself never moves (the #240 StableScrollView contract).
+        rawField.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            scrollRawToCaret()
+        }
         // The enable policy follows the text while it is typed — copy/polish
         // light up on the first character instead of on the next focus change.
         rawField.addTextChangedListener(object : TextWatcher {
@@ -714,28 +746,123 @@ class WorkbenchActivity : Activity() {
 
     /** #189: one tap on the label row flips its section. */
     private fun toggleSection(isRaw: Boolean) {
-        val field = if (isRaw) rawField else polishedField
-        setSectionExpanded(isRaw, expanded = !field.isVisible)
+        if (isRaw) {
+            setSectionExpanded(isRaw = true, expanded = !rawExpanded)
+            return
+        }
+        setSectionExpanded(isRaw = false, expanded = !polishedField.isVisible)
     }
 
     /**
      * #189: one open/closed state per section, never persisted (it lives for
      * one visit — [setSectionExpanded] is only ever *changed* by a tap).
      *
-     * While collapsed the section keeps a one-line, ellipsised **preview**, so
-     * the row still says what is hidden; an empty section shows no preview line
-     * at all (no dead row on the page).
+     * Polished keeps the #189 shape: while collapsed the section keeps a
+     * one-line, ellipsised **preview**, so the row still says what is hidden;
+     * an empty section shows no preview line at all (no dead row on the page).
+     *
+     * #239 gives Raw its own contract — the collapsed state is no longer a
+     * preview LINE but the field itself, capped to about five scrollable,
+     * read-only rows ([WorkbenchRawHeights]); the field only becomes
+     * editable when it is expanded, so Fokus and IME can never land on a
+     * collapsed Raw (the IME-Deliver-Pfad contract stays intact: a leftover
+     * page is read-only EITHER way, see [applyRawSection]).
      */
     private fun setSectionExpanded(isRaw: Boolean, expanded: Boolean) {
-        val field = if (isRaw) rawField else polishedField
-        val chevron = if (isRaw) rawChevron else polishedChevron
-        val preview = if (isRaw) rawPreview else polishedPreview
-        field.visibility = if (expanded) View.VISIBLE else View.GONE
+        if (isRaw) {
+            rawExpanded = expanded
+            applyRawSection()
+            return
+        }
+        val chevron = polishedChevron
+        val preview = polishedPreview
+        polishedField.visibility = if (expanded) View.VISIBLE else View.GONE
         // #209 follow-up: a real 24dp drawable now — the glyph was still too
         // small at 22sp. The drawable points DOWN; collapsed rotates it toward
         // the leading edge (right), expanded keeps it as-is.
         chevron.rotation = if (expanded) 0f else -90f
-        bindPreview(preview, if (expanded) "" else field.text.toString())
+        bindPreview(preview, if (expanded) "" else polishedField.text.toString())
+    }
+
+    /**
+     * #239: the Raw section's state — editability, visibility, scroll, cap.
+     *
+     * Collapsed, the capped area stands in for the field: scrollable, but
+     * `setRawEditable(false)` keeps it non-editable AND non-focusable, so
+     * focus and the IME can never reach it; an empty section shows nothing
+     * at all (#189: no dead row on the page). Collapsed scrolling shows the
+     * FIRST rows, so a collapse rewinds the internal scroll.
+     */
+    private fun applyRawSection() {
+        val leftover = pages.getOrNull(index) is WorkbenchPage.Leftover
+        setRawEditable(!leftover && rawExpanded)
+        rawScroll.isVisible = rawExpanded || rawField.text.isNotEmpty()
+        // Same chevron language as Polished: down while open, toward the
+        // leading edge while closed (#209).
+        rawChevron.rotation = if (rawExpanded) 0f else -90f
+        if (!rawExpanded) rawScroll.scrollTo(0, 0)
+        applyRawHeights()
+    }
+
+    /**
+     * #239: the Raw area's growth cap, measured on demand (the #232 pattern —
+     * no completed layout pass needed, no layout race). Expanded it takes
+     * HALF of the screen space that remains after the page's fixed rows
+     * ([WorkbenchRawHeights.fixedRowsPx] feeding the reused
+     * [ImeTranscriptHeightPolicy.maxHeight]); beyond that it scrolls instead
+     * of growing, which keeps the action zones on the page and the page
+     * height stable while a dictation grows (#240). Collapsed it keeps about
+     * five rows visible ([WorkbenchRawHeights.collapsedCapPx]).
+     */
+    private fun applyRawHeights() {
+        val content = rawScroll.parent as? LinearLayout ?: return
+        val widthPx = content.takeIf { it.width > 0 }
+            ?.let { it.width - it.paddingLeft - it.paddingRight }
+            ?: (resources.displayMetrics.widthPixels - root.paddingLeft - root.paddingRight)
+        if (widthPx <= 0) return
+        rawScroll.maxHeightPx = if (rawExpanded) {
+            // The Raw scroller itself AND the Polished field are content, not
+            // fixed rows — a huge polished text must never uncap the Raw area.
+            ImeTranscriptHeightPolicy.maxHeight(
+                resources.displayMetrics.heightPixels,
+                WorkbenchRawHeights.fixedRowsPx(
+                    content,
+                    widthPx,
+                    exclude = listOf(rawScroll, polishedField)
+                )
+            )
+        } else {
+            WorkbenchRawHeights.collapsedCapPx(
+                ceil(rawField.paint.fontSpacing.toDouble()).toInt(),
+                rawField.paddingTop + rawField.paddingBottom
+            )
+        }
+    }
+
+    /**
+     * #239/#240: the growth is handled INSIDE the raw area. The
+     * layout-change listener (wired in [wireActions]) is the deterministic
+     * hook — it fires AFTER the growth layout of a new tick (a plain `post`
+     * reads stale bounds before the traversal) — and keeps the CARET's line
+     * in view: during a dictation that is the newest end (the #232
+     * pattern), in a manual edit it is wherever the user is typing.
+     * `scrollTo` clamps, so a field that never overflowed is a no-op.
+     */
+    private fun scrollRawToCaret() {
+        if (!rawExpanded) return
+        val layout = rawField.layout ?: return
+        val text = rawField.text
+        if (text.isEmpty()) return
+        val line = layout.getLineForOffset(rawField.selectionEnd.coerceIn(0, text.length))
+        val top = layout.getLineTop(line) + rawField.paddingTop
+        val bottom = layout.getLineBottom(line) + rawField.paddingTop
+        val scrollY = rawScroll.scrollY
+        val height = rawScroll.height
+        if (height == 0) return
+        when {
+            top < scrollY -> rawScroll.scrollTo(0, top)
+            bottom > scrollY + height -> rawScroll.scrollTo(0, bottom - height)
+        }
     }
 
     private fun bindPreview(preview: TextView, text: String) {
@@ -869,7 +996,10 @@ class WorkbenchActivity : Activity() {
         currentSession = (page as? WorkbenchPage.Leftover)?.summary?.sessionId
 
         rendering = true
-        setRawEditable(!leftover)
+        // #239: editability follows the page (a leftover is read-only) AND
+        // the Raw section state (collapsed is read-only too); applyRawSection
+        // in updateChrome re-asserts it after the chrome.
+        setRawEditable(!leftover && rawExpanded)
         if (rewriteFields) {
             val raw = when (page) {
                 is WorkbenchPage.Stored -> page.dictation.raw
@@ -1017,10 +1147,12 @@ class WorkbenchActivity : Activity() {
         val polishAlpha = if (polishing) POLISHING_ALPHA else 1f
         polishA.alpha = polishAlpha
         polishB.alpha = polishAlpha
-        // #189: chevron and collapsed preview follow the CONTENT, never the
-        // open/closed state — a polish result or a freshly loaded page shows up
-        // in the preview line while the user keeps the section collapsed.
-        setSectionExpanded(isRaw = true, expanded = rawField.isVisible)
+        // #189/#239: chevron, collapsed visibility and cap follow the
+        // CONTENT, never the open/closed state — a polish result or a freshly
+        // loaded page shows up while the user keeps the section collapsed.
+        // Raw applies its own section contract (#239); Polished keeps the
+        // one-line preview rebind of #189.
+        applyRawSection()
         setSectionExpanded(isRaw = false, expanded = polishedField.isVisible)
         bindLeftoverActions(leftover)
     }

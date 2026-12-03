@@ -16,6 +16,16 @@
   #178 dropped): the label row toggles its field and a one-line ellipsised
   preview stands in for the text while it is collapsed.
 
+  #239/#240: the page never scrolls itself any more — the root is a
+  StableScrollView that refuses bring-into-view requests, so growth never
+  pushes the page into a "komische Scrollposition"; only the user scrolls
+  it. Raw is a capped inner scroller instead (the #232 MaxHeightScrollView
+  pattern): collapsed it keeps about five text rows visible — scrollable,
+  NOT editable —, expanded it is editable inside a height cap (half of the
+  remaining screen space), so the action zones stay on the page while
+  editing. The raw one-line preview is gone: the capped field itself is the
+  collapsed stand-in. Polished keeps the #189 shape unchanged.
+
   #213 restructures the polished zone — ONE row less:
     A — above Raw:        target language + Polish
     B — below Raw:        target language + Polish, then the Polished summary
@@ -40,7 +50,8 @@
   children with equal space around each one (owner: "space-around" — weight
   slots, the position label still centred in its slot).
 -->
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<com.georgernstgraf.polishedrecognition.ui.StableScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/workbench_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -223,10 +234,11 @@
         </LinearLayout>
 
         <!--
-          Raw: the summary row (chevron · label · copy) then the editable field.
-          #189: a tap on the row collapses or expands the field — the whole row
-          is the tap target, the chevron says which state it is in, and a
-          one-line ellipsised preview stands in for the text while collapsed.
+          Raw: the summary row (chevron · label · copy) then the field.
+          #189: a tap on the row collapses or expands the section.
+          #239: the collapsed state is no longer a preview line but the
+          capped inner scroller below — about five scrollable, read-only
+          rows; expanded the field is editable inside the height cap.
         -->
         <LinearLayout
             android:id="@+id/workbench_raw_toggle"
@@ -268,26 +280,32 @@
                 android:tint="?android:attr/textColorSecondary" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/workbench_raw_preview"
+        <!--
+          #239: the capped inner scroller around Raw (the #232 pattern — the
+          platform ScrollView has no maxHeight, the cap is set from
+          WorkbenchRawHeights). Collapsed it holds about five rows and never
+          takes focus; expanded it caps the editable field at half of the
+          remaining screen space, so the action zones above and below stay on
+          the page and the growth is handled HERE, never by the page (#240).
+        -->
+        <com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView
+            android:id="@+id/workbench_raw_scroll"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="?android:attr/textColorSecondary"
-            android:textSize="14sp"
-            android:visibility="gone" />
+            android:fadeScrollbars="false"
+            android:scrollbars="vertical">
 
-        <EditText
-            android:id="@+id/workbench_raw"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="top|start"
-            android:hint="@string/workbench_raw"
-            android:importantForAutofill="no"
-            android:inputType="textMultiLine|textCapSentences"
-            android:minLines="2"
-            android:padding="8dp" />
+            <EditText
+                android:id="@+id/workbench_raw"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="top|start"
+                android:hint="@string/workbench_raw"
+                android:importantForAutofill="no"
+                android:inputType="textMultiLine|textCapSentences"
+                android:minLines="2"
+                android:padding="8dp" />
+        </com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView>
 
         <!-- Zone B: the same Polish site below Raw. The Polished actions moved
              into the summary row directly below (#213). -->
@@ -444,4 +462,4 @@
                 android:tint="?android:attr/textColorSecondary" />
         </LinearLayout>
     </LinearLayout>
-</ScrollView>
+</com.georgernstgraf.polishedrecognition.ui.StableScrollView>

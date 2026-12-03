@@ -466,24 +466,29 @@ class WorkbenchActivityTest {
     }
 
     @Test
-    fun `the raw section collapses to a one-line preview and expands again`() {
+    fun `the raw section collapses to a read-only capped area and expands again`() {
         seed("filler", "raw text")
         val activity = launch()
         activity.showNewest()
-        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+        assertThat(activity.raw().isEnabled).isTrue()
 
         activity.click(R.id.workbench_raw_toggle)
 
-        assertThat(activity.visible(R.id.workbench_raw)).isFalse()
-        assertThat(activity.visible(R.id.workbench_raw_preview)).isTrue()
-        assertThat(activity.previewText(R.id.workbench_raw_preview)).isEqualTo("raw text")
+        // #239: the collapsed state is the capped area itself — visible,
+        // scrollable, but NOT editable and out of reach for focus/IME.
+        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
+        assertThat(activity.raw().isEnabled).isFalse()
+        assertThat(activity.raw().isFocusable).isFalse()
         // Collapsing is a reading state, never a data change.
         assertThat(activity.raw().text()).isEqualTo("raw text")
 
         activity.click(R.id.workbench_raw_toggle)
 
-        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
-        assertThat(activity.visible(R.id.workbench_raw_preview)).isFalse()
+        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+        assertThat(activity.raw().isEnabled).isTrue()
+        assertThat(activity.raw().isFocusable).isTrue()
     }
 
     @Test
@@ -511,8 +516,13 @@ class WorkbenchActivityTest {
     fun `a collapsed empty section shows no preview line`() {
         seed("filler", "raw only")
         val activity = launch()
-        activity.showNewest()
 
+        // On the compose slot Raw is empty: collapsed, it shows nothing at
+        // all — no dead row on the page (#239 carries the #189 rule over).
+        activity.click(R.id.workbench_raw_toggle)
+        assertThat(activity.visible(R.id.workbench_raw_scroll)).isFalse()
+
+        activity.showNewest()
         activity.click(R.id.workbench_polished_toggle)
 
         assertThat(activity.visible(R.id.workbench_polished)).isFalse()
@@ -525,12 +535,15 @@ class WorkbenchActivityTest {
         val activity = launch()
         activity.showNewest()
         activity.click(R.id.workbench_raw_toggle)
-        assertThat(activity.visible(R.id.workbench_raw)).isFalse()
+        assertThat(activity.raw().isEnabled).isFalse()
 
         activity.onRecordingStarted()
 
-        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
-        assertThat(activity.visible(R.id.workbench_raw_preview)).isFalse()
+        // #239/#189: a take always opens the field it is going to type into —
+        // expanded, so the field is editable again and can hold the caret.
+        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+        assertThat(activity.raw().isEnabled).isTrue()
+        assertThat(activity.raw().isFocusable).isTrue()
     }
 
     @Test
