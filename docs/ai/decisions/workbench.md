@@ -3,13 +3,59 @@ type: Decisions
 title: Decisions — Workbench
 description: The Workbench pages, the entry model, the polish sites, the unfinished-dictation ring and its actions.
 tags: [knowledge, decisions, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
 status: stable
 ---
 
 # Decisions — Workbench
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-03: #235 — Das Design-Verfahren, die Wahl „warm", der RAW-Feld-Vertrag (#239/#240) und die Polier-Zeile (#242)
+
+Owner-Session 2026-12-03 (diktiert beim Wäscheaufhängen): Die Workbench-Optik ist
+unbefriedigend — „es schaut einfach nicht gut aus und ich kann es nicht benennen,
+warum". Geschmacks-Verfahren des Owners: er erkennt Schönheit beim SEHEN, nicht
+bei Beschreibungen — also müssen Vorschläge sichtbar sein.
+
+- **Das Verfahren (#235, mit Sub-Issues #236/#237/#238):** (1) echte
+  Screenshots vom A03 ins Repo (`docs/img/baseline/`, 7 Aufnahmen, `535b6ef`);
+  (2) identischer Input (Screenshots + App-Beschreibung + Owner-Kritik) an
+  mehrere nicht-amerikanische Bildgeneratoren — Seedream 5.0 Flash (ByteDance,
+  3 Prompt-Richtungen), Qwen-Image (Alibaba), Flux 3 (BFL Stuttgart), alle 0 €
+  über die OpenRouter-Subscription; (3) GLM-5.3-Flash liest die Ergebnisse und
+  schreibt das Vergleichs-Dossier; (4) der Owner wählt. Die Mockups sind als
+  Recherche-Artefakte committet (`docs/img/design-proposals/`, `e15e1ba`).
+- **Die Wahl: „warm" (#237 → #238 frei).** Das Seedream-warm-Mockup
+  (`01-seedream-warm.jpg`) ist der einzige echte Neuentwurf: Karten-Abschnitte
+  auf warmem Papier-Ton, klare Hierarchie, die rote Sprachleiste als
+  Akzentpille. Das kräftige Rot bleibt Signatur (die Blink-Regel/#232-Regel
+  gilt unverändert). Mini-Forschungsergebnis: Seedream rendert deutschen Text
+  perfekt (rekonstruierte sogar Umlaute aus ASCII-Referenztext), Qwen verliert
+  Elemente, Flux verhaspelt sich mid-sentence — die Ästhetik-Richtung kommt aus
+  dem Prompt, nicht aus der Modell-Herkunft.
+- **Der RAW-Feld-Vertrag (#239) — amendiert die #189-Zuklapp-Klausel:**
+  zugeklappt zeigt Raw künftig **~5 Zeilen** (scrollbar, NICHT editierbar)
+  statt der einzeiligen ellipsierten Vorschau; ausgeklappt ist es editierbar
+  in einem **höhengedeckelten Gebiet** (nicht Fullscreen), Aktionszonen und
+  die Leiste über Polished bleiben sichtbar; gescrollt wird nur innerhalb des
+  Raw-Gebiets. Muster-Wiederverwendung: `MaxHeightScrollView` +
+  `ImeTranscriptHeightPolicy` (#232, Cap = halber restlicher Platz).
+  **#240:** beim Diktieren in die Workbench darf die SEITE nicht mehr
+  verrutschen — das Wachsen wird intern bewältigt.
+- **Die Polier-Zeile (#242):** mittig zwischen Sprachauswahl und KI-Icon ein
+  button-artiger Spinner **80 / 120 / 200 / „ohne Zeilenumbruch"**,
+  bidirektional gekoppelt mit der Settings-Einstellung „Zeilenumbruch in der
+  Workbench" (Output Control) — EIN Wahrheitsort, zwei Bedienstellen. Das
+  ✦-Polier-Icon wird **90° im Uhrzeigersinn** gedreht (Asset bleibt
+  byte-identisch, reine Anzeige-Drehung): großes Sternchen links + kleine
+  Funken rechts lesen sich dann als **aufsteigendes Raumschiff** —
+  Owner-Entscheidung nach eigener Sichtung („lustiger"; die zuerst delegierte
+  nach-rechts-Variante ist damit verworfen — rechts hätte das Schiff nach
+  vorne, aber der Owner wollte den Aufstieg).
+- **Wellen-Koordination:** #239/#240 (C-Welle) und #238/#242 fassen
+  `WorkbenchActivity.kt` + `activity_workbench.xml` an — **sequenziell, nie
+  parallel** (C-Welle zuerst, dann warme Palette, dann Spinner/Icon).
 
 ## 2026-11-25: #208 — Promote ist ein Zug, kein Kopieren; der MRU-Ring bleibt; nur ＋ erzeugt ein Diktat
 

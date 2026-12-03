@@ -3,7 +3,7 @@ type: Decisions
 title: Decisions
 description: Index of the architectural and technical decisions still in force, grouped into theme concepts.
 tags: [knowledge, decisions]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
 status: stable
 ---
 
@@ -34,6 +34,9 @@ body.
 
 ## Newest decisions
 
+* 2026-12-03: #235/#237 — Owner wählt „warm": Design-Verfahren (A03-Screenshots → Seedream/Qwen/Flux-Matrix → Flash-Dossier → Wahl), rote Signatur bleibt → [workbench](decisions/workbench.md)
+* 2026-12-03: #239/#240 — der RAW-Feld-Vertrag (zugeklappt ~5 Zeilen scrollbar/nicht editierbar, ausgeklappt gedeckelt mit sichtbaren Leisten; die Seite verrutscht beim Diktieren nie) amendet #189 → [workbench](decisions/workbench.md)
+* 2026-12-03: #242 — Wrap-Spinner (80/120/200/ohne) in der Polier-Zeile, bidirektional an die Settings-Einstellung gekoppelt; ✦ rotiert 90° im Uhrzeigersinn = aufsteigendes Raumschiff → [workbench](decisions/workbench.md)
 * 2026-12-01: #233 — der untouched Take wird NIE gesichert: `!touched && Dauer < 3 s` → stiller Kill (Button = Keep-Signal, Floor = Netz; der 2320-ms-A03-Zombie erzwang 3 s statt 2 s) → [session-lifecycle](decisions/session-lifecycle.md)
 * 2026-12-01: #232 — IME-Redesign: die Vorschau ganz oben (wachsen + scrollen), nur die Aktionsleiste blinkt, Farbverlauf statt Alpha → [ime-field](decisions/ime-field.md)
 * 2026-11-29: #231 — Vertrag C Welle 3: der kontrollierte Rückbau — die Composing-Maschinerie ist entfernt, Send/⌫ sind die einzigen Feld-Schreiber → [ime-field](decisions/ime-field.md)

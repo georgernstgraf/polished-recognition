@@ -3,13 +3,15 @@ type: Pitfalls
 title: Pitfalls — Devices and the Lab
 description: Oplus/OnePlus and Samsung behaviour, adb and shell tricks, emulators and the on-device capture pipeline.
 tags: [knowledge, pitfalls, device-lab]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-28T21:55:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
 status: stable
 ---
 
 # Pitfalls — Devices and the Lab
 
 Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this area are appended here.
+
+- **`adb shell input text` auf dem A03 (Android 15) hat zwei Türhüter (2026-12-03, #236-Screenshot-Session).** (a) Nicht-ASCII-Zeichen (Umlaute) crashen mit `NullPointerException at InputShellCommand.sendText` — ASCII-only senden. (b) `%s` wird NICHT als Leerzeichen dekodiert — die Literale landen im Feld; auch ungeschützte Leerzeichen fallen weg, weil das geräteseitige `sh` die Argumente splittet (nur `argv[1]` wird gesendet). Robuster Pfad: pro Wort `input text "<wort>"` + `input keyevent 62` (SPACE); Feld leeren per `keyevent 67`-Schleife (DEL). Dazu: der Bildschirm-Wachdienst ist `input keyevent KEYCODE_WAKEUP` + `keyevent 82` (ohne PIN-Sperre ausreichend, `mDreamingLockscreen=false` checken), und die Launcher-Activity heißt `com.georgernstgraf.polishedrecognition/.ui.WorkbenchActivity` (Paket `ui`!).
 
 - **GrapheneOS blocks USB data while the screen is locked — adb "disappears" after every reboot (2026-11-28).** The Pixel 10a (`68251JEA307489`) runs GrapheneOS with its default USB-C-port policy „Charging-only when locked": after a reboot adb cannot connect until the owner unlocks the screen once (`lsusb` shows no Google device at all). Unlock once, adb returns. Dev-friendly exception: Settings → Security → Exploit protection → USB-C port.
 - **GrapheneOS app-level DNS dies behind the OpenVPN split tunnel with no pushed DNS (2026-11-28, UNRESOLVED diagnosis).** The phone's VPN profile (`pixel10a-inline`, fleet-only `10.8.0.0/24`, the server pushes NO DNS) resolves fine from the adb shell but apps failed with `UnknownHostException: No address associated with hostname` (GrapheneOS App Store, Termux apt). Working hypotheses (not yet proven): OpenVPN-for-Android's **„Block connections without VPN"** makes the DNS-less VPN network the only one apps may use, or the empty DNS list of the VPN network starves app-level resolution while the shell bypasses it. Owner's stance: trust the DHCP/WiFi resolver — murl-side unbound-on-10.8.0.1 was tried and REVERTED the same evening (server stays DNS-free). Do not re-add `dhcp-option DNS` to murl's `openvpn.conf` without an explicit owner decision.

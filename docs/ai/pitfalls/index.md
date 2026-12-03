@@ -16,4 +16,4 @@ router; entries live here.
 * [workbench.md](workbench.md) - Pitfalls — Workbench: The Workbench store and its pages: instances, focus rules, and the dictation ring. (3 entries)
 * [recognition-service.md](recognition-service.md) - Pitfalls — RecognitionService: The bound Android speech service and its caller-facing contract. (9 entries)
 * [testing.md](testing.md) - Pitfalls — Testing and the Harness: Robolectric, MockK, Truth, the Gradle test tasks, heap and flake behaviour — facts that only exist because of the harness. (32 entries)
-* [device-lab.md](device-lab.md) - Pitfalls — Devices and the Lab: Oplus/OnePlus, Samsung and Pixel/GrapheneOS behaviour, adb and shell tricks, emulators and the on-device capture pipeline. (24 entries)
+* [device-lab.md](device-lab.md) - Pitfalls — Devices and the Lab: Oplus/OnePlus, Samsung and Pixel/GrapheneOS behaviour, adb and shell tricks, emulators and the on-device capture pipeline. (25 entries)

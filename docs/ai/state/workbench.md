@@ -3,15 +3,37 @@ type: State
 title: Project State — Workbench
 description: The Workbench pages, the entry model, the polish sites and the recovery surface.
 tags: [knowledge, state, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-29T12:40:00Z }
-sources: ["#226", "#219"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
+sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #235 — Das Design-Verfahren läuft: „warm" gewählt, C-Welle in Arbeit (2026-12-03)
+
+- **Issues:** Epic #235 mit Sub-Issues #236 (CLOSED — 7 Baseline-Screenshots
+  vom A03, `535b6ef`), #237 (CLOSED — Matrix + Dossier + Owner-Wahl „warm"),
+  #238 (OFFEN — Palette-Schicht + warme Karten-Optik, wartet auf die
+  C-Welle), #242 (OFFEN — Wrap-Spinner + Raumschiff-Icon, danach). Dazu
+  eigenständig: #239/#240 (OFFEN — RAW-Feld-Vertrag + Scroll-Sprung,
+  Implementierungs-Subagent lief bei Persistierung) und #241 (CLOSED —
+  `docs/IDEAS.md`, `d43e49d`, 15 kuratierte Vorschläge zum Abhaken).
+- **Wichtig für Nachfolge-Sessionen:** die Wellen auf
+  `WorkbenchActivity.kt`/`activity_workbench.xml` sind SEQUENZIELL —
+  C-Welle (#239/#240) zuerst, dann warm (#238), dann #242. Die C-Spec:
+  `/tmp/opencode/specs/239-240-workbench-raw.md` (flüchtig — die
+  Vertragspunkte stehen vollständig in #239/#240 und in
+  decisions/workbench.md). Die #238-Spec-Leitlinien:
+  `/tmp/opencode/specs/238-warm-palette.md` (Karten = Drawables, keine
+  Material-Bibliothek; Blink-Regel unangetastet; Nacht-Variante über
+  ThemeColors/values-night).
+- **A03-Hygiene nach der Capture-Session:** der Test-Eintrag 5/5 wurde
+  geleert (prunt sich als Zombie beim nächsten Workbench-Start, #219-Regel);
+  der Simple-Text-Editor-Draft des Owners wurde NICHT angerührt.
 
 ## #226 — Der Banner ist gelöscht; Leftovers verkünden sich nie (2026-11-29, implemented `bd63136` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
 

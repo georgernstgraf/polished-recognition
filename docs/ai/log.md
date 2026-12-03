@@ -1,5 +1,15 @@
 # Persistence Log
 
+## 2026-12-03 (#235 — Design-Verfahren: „warm" gewählt; C-Welle in Arbeit; IDEAS-Dokument)
+
+* **Update**: [decisions/workbench.md](decisions/workbench.md) — neue Entscheidung 2026-12-03 (#235): das Design-Verfahren (Screenshots → Seedream/Qwen/Flux-Matrix → Flash-Dossier → Owner-Wahl „warm"), der RAW-Feld-Vertrag #239/#240 (amendiert #189s Zuklapp-Vorschau: ~5 Zeilen, scrollbar, nicht editierbar), die Polier-Zeile #242 (Wrap-Spinner an die Settings gekoppelt + ✦ 90° CW = aufsteigendes Raumschiff) und die Sequenz-Regel für Wellen auf denselben Dateien.
+* **Update**: [CONVENTIONS.md](CONVENTIONS.md) — neue Sektion „Agent Tooling & Modell-Regel": keine US-Modelle für Agent-Arbeit in diesem Repo, Flash für mechanische Subagenten, Bildgenerierung über die OpenRouter-Subscription (Seedream/Qwen/Flux).
+* **Update**: [pitfalls/device-lab.md](pitfalls/device-lab.md) — neuer Fallstrick: `adb shell input text` auf dem A03 (NPE bei Nicht-ASCII; `%s` wird nicht dekodiert; robust: Wort-für-Wort + KEYCODE_SPACE; DEL-Schleife; WAKEUP+82; Activity-Pfad `.ui.WorkbenchActivity`).
+* **Update**: [state/workbench.md](state/workbench.md) — neuer #235-Abschnitt (Issue-Stand: #236/#237/#241 CLOSED, #238/#239/#240/#242 OFFEN; Wellen-Sequenz; A03-Hygiene); `sources` erweitert.
+* **Update**: [HANDOFF.md](HANDOFF.md), [STATE.md](STATE.md) — #235-Verfahren als Top-Eintrag + Current Focus auf die Redesign-Wellen umgestellt („warm" gewählt, Reihenfolge C → warm → Spinner/Icon); Pending um die drei offenen Wellen ergänzt.
+* **Update**: [DECISIONS.md](DECISIONS.md) (3 Router-Zeilen), [decisions/index.md](decisions/index.md) (11 → 12), [pitfalls/index.md](pitfalls/index.md) (24 → 25), [state/index.md](state/index.md) (11 → 12 sections), [index.md](index.md) (decisions 231 → 232, pitfalls 296 → 297, state 73 → 74).
+* **Kontext**: Commits dieser Session: `535b6ef` (Baseline-Screenshots, #236), `d43e49d` (docs/IDEAS.md, #241), `e15e1ba` (Design-Mockups als Recherche, #237). Issues geschlossen: #236, #237, #241.
+
 ## 2026-12-03 (#234 — Release v1.6.0: Play Alpha + F-Droid; OldTargetApi-Drift; Release-Entscheidungen)
 
 * **Update**: [state/build-release.md](state/build-release.md) — neuer Abschnitt „v1.6.0 release — what shipped": Bump `361778a`/`ccde5f3`, Tag auf dem Bump-Commit, Scope vs v1.5.1 (211 Commits), CI-Runs mit verifiziertem Play-Upload, alle drei Geräte in-place, ~80 Ship Notices, F-Droid-Pickup-Watch.

@@ -3,11 +3,16 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-03T09:30:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
 status: stable
 ---
 
 # Hand Off
+
+**#235-Verfahren (2026-12-03, RUNNING): UI-Redesign in sequenziellen Wellen — „warm" ist gewählt.**
+Baseline: `docs/img/baseline/` (7 A03-Aufnahmen, `535b6ef`), Matrix + Dossier: `docs/img/design-proposals/` + #237-Kommentare (`e15e1ba`). Owner-Wahl: **„warm"** (01-seedream-warm.jpg) → #238 frei. Reihenfolge auf `WorkbenchActivity.kt`/`activity_workbench.xml` — NICHT parallel: (1) **#239/#240 C-Welle** — RAW-Feld-Vertrag + Scroll-Sprung; der Implementierungs-Subagent (GLM-Flash, Spec war `/tmp/opencode/specs/239-240-workbench-raw.md`) lief bei Persistierung — Report reviewen, Suite erzwungen grün, lintDebug 0, committen/pushen, Release aufs A03. (2) **#238** warme Palette-Schicht (Karten via Drawables, Blink-Regel unangetastet, Nacht via ThemeColors). (3) **#242** Wrap-Spinner (80/120/200/„ohne", bidirektional an die Settings-Einstellung „Zeilenumbruch in der Workbench" gekoppelt) + ✦ 90° im Uhrzeigersinn (aufsteigendes Raumschiff — Owner-Entscheidung 2026-12-03, die nach-rechts-Variante ist verworfen). A03-Hinweis: der Capture-Test-Eintrag wurde geleert und prünt sich beim nächsten Workbench-Start selbst weg (#219-Regel).
+
+**#241 (2026-12-03, CLOSED): `docs/IDEAS.md` — 15 kuratierte Vorschläge** (Qualität/Features/UX-Politur, `d43e49d`) zum Owner-Durchblättern; die Ausgewählten werden eigene Issues.
 
 **#234 (2026-12-03, IMPLEMENTED — issue CLOSED): Release v1.6.0 (10600) shipped — Play Alpha (upload verified: `Successfully committed 11702116317461787749`), GitHub release AAB+APK, F-Droid pickup expected ~2026-12-06.**
 Bump `361778a` (tag `v1.6.0` on it) + `ccde5f3` (static GIT_HASH pin) + `54aaf65` (OldTargetApi lint ignore — CI-only environmental notice, build.yml was red since 2026-12-01 unnoticed; see `pitfalls/build-release.md`). ALL THREE devices on 1.6.0/10600 in-place. Ship notices posted on ~80 issues per the #137 rule. Owner decisions: the 13 `owner-verdict` issues verify against the ALPHA build (no pre-release harvest, they stay open below); #215/#216 shipped as known issues (1.6.x candidates); #156 deferred until the UI redesign stabilizes; the redesign ships in 1.6.x PATCH versions. **Watch: F-Droid pickup ~2026-12-06** (verify the suggested version flips to 10600).

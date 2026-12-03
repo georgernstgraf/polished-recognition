@@ -3,7 +3,7 @@ type: Conventions
 title: Conventions
 description: Coding patterns, naming rules, and file-layout rules for this project.
 tags: [knowledge, conventions]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
 status: stable
 ---
@@ -254,6 +254,21 @@ The transcription pipeline resolves the following template variables at runtime.
   `prepared/<hash>/manifest.json` is the reference implementation.
 - **App-op queries use `AppOpsManager.checkOpNoThrow`** (public since API 29,
   `minSdk` 30); `unsafeCheckOpNoThrow` is deprecated — no `@Suppress`.
+
+## Agent Tooling & Modell-Regel (owner, 2026-12-03)
+
+- **Keine Modelle amerikanischer Firmen** für JEDE Agent-Arbeit in diesem Repo
+  (Subagenten, Recherche, Bildgenerierung): kein OpenAI, Google, Anthropic,
+  xAI, Microsoft. Verfügbar und bevorzugt: GLM (Zhipu) via `opencode-go`/Cortecs,
+  Seedream (ByteDance), Qwen-Image (Alibaba), Flux (Black Forest Labs, Stuttgart).
+- **Flash für dumme Arbeit:** Subagenten, deren Aufgabe wohl-spezifiziert und
+  mechanisch ist (Recherche-Sammlung, Bild-Lesen, Implementierungs-Wellen nach
+  Spec), laufen auf `glm-5.3-flash` — Owner-Entscheidung aus Token-Sparsamkeit;
+  das Hauptmodell orchestriert und reviewt.
+- **Bildgenerierung läuft über die OpenRouter-Subscription des Owners**
+  (Seedream/Qwen/Flux zeigen dort Kosten 0); generierte Mockups sind
+  Wegwerf-Entwürfe und landen nur auf ausdrücklichen Wunsch im Repo
+  (Recherche-Artefakte: `docs/img/design-proposals/`).
 
 ## GitHub CLI
 - **Always use `gh issue view <N> --json ...`** (never plain `gh issue view`) — the plain form fails with a GraphQL `Projects (classic) is being deprecated` error on this repo (since 2026-09-01).
