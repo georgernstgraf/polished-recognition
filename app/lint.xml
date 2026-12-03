@@ -46,6 +46,18 @@
     <issue id="AndroidGradlePluginVersion" severity="ignore" />
 
     <!--
+      #234 (2026-12-03) — `OldTargetApi` joins the update-notice class above: it
+      fires only because upstream published an Android version NEWER than this
+      app's targetSdk (the CI SDK knows an API level beyond 36; a host SDK at 36
+      does not), so the finding is environmental drift, not a defect of this app —
+      the same `lintDebug` is silent locally and fatal in CI, which is how
+      build.yml went red on 2026-12-01 unnoticed (found during the v1.6.0
+      release verification). A targetSdk bump is a deliberate, manual owner
+      decision (it changes platform behaviour gates); ignore the notice here.
+    -->
+    <issue id="OldTargetApi" severity="ignore" />
+
+    <!--
       #196 — deliberate exceptions, documented instead of "fixed". Do not baseline
       these and do not remove the reasons: both are design decisions, not defects.
 
