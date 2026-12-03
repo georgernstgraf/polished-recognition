@@ -1,2 +1,4 @@
-• Settings now tell you when a save is blocked: instead of closing silently, "Save and Back" names the field that needs fixing — previously an invalid value further down the screen (e.g. per-app line wrapping) looked like the screen did nothing.
-• Diagnostics: retained sessions record the request start and response time of every transcription, so slow providers become visible in the session manifest.
+• Dictations now transcribe live in the keyboard bar — the target field stays untouched until you press Send.
+• Never lose a take: dictations interrupted by app switches are rescued to the Workbench and recover on their own.
+• Settings gain config import/export, remembered API tokens per provider, and a reasoning-effort setting for capable models.
+• Fixes: Groq uploads rejected with HTTP 400; paused takes no longer keep a notification; discarding resets the timer to 0:00.
