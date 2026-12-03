@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-03, Abend (#239/#240/#238 — C-Welle + warme Palette ausgeliefert; Bildlese-Transparenz)
+
+* **Update**: [state/workbench.md](state/workbench.md) — #235-Abschnitt auf den ausgelieferten Stand: #239/#240 (`2632ccc`, `owner-verdict`), #238 (`a57a8cd`, `owner-verdict` — Palette-Rollen, Karten-Pieces, rote Pillen, Nacht-#D32F2F-Entscheidung mit Gate-Begründung), #242 als nächster Schritt; Bildlese-Regel festgehalten.
+* **Update**: [HANDOFF.md](HANDOFF.md), [STATE.md](STATE.md) — Current Focus: beide Wellen SHIPPED und auf dem A03, Owner-Verdikti offen, #242 next; Pending entsprechend umgestellt (inkl. Palette-Ausbreitung als eigener Punkt).
+* **Kontext**: Commits: `2632ccc` (RAW-Vertrag + CONVENTIONS-Geometrie-Fix, #239/#240), `a57a8cd` (warme Palette, #238). Die #237-Transparenz-Korrektur (GLM-Flash ohne Bild-Input; Dossier war Kontext-Rekonstruktion; die Owner-Wahl trägt, weil er selbst sah) steht als Issue-Kommentar. Issues jetzt `owner-verdict`: #238, #239, #240.
+
 ## 2026-12-03 (#235 — Design-Verfahren: „warm" gewählt; C-Welle in Arbeit; IDEAS-Dokument)
 
 * **Update**: [decisions/workbench.md](decisions/workbench.md) — neue Entscheidung 2026-12-03 (#235): das Design-Verfahren (Screenshots → Seedream/Qwen/Flux-Matrix → Flash-Dossier → Owner-Wahl „warm"), der RAW-Feld-Vertrag #239/#240 (amendiert #189s Zuklapp-Vorschau: ~5 Zeilen, scrollbar, nicht editierbar), die Polier-Zeile #242 (Wrap-Spinner an die Settings gekoppelt + ✦ 90° CW = aufsteigendes Raumschiff) und die Sequenz-Regel für Wellen auf denselben Dateien.

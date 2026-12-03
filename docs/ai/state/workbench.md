@@ -13,27 +13,34 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
-## #235 — Das Design-Verfahren läuft: „warm" gewählt, C-Welle in Arbeit (2026-12-03)
+## #235 — Design-Verfahren: „warm" gewählt, C-Welle UND warme Welle ausgeliefert (2026-12-03)
 
 - **Issues:** Epic #235 mit Sub-Issues #236 (CLOSED — 7 Baseline-Screenshots
-  vom A03, `535b6ef`), #237 (CLOSED — Matrix + Dossier + Owner-Wahl „warm"),
-  #238 (OFFEN — Palette-Schicht + warme Karten-Optik, wartet auf die
-  C-Welle), #242 (OFFEN — Wrap-Spinner + Raumschiff-Icon, danach). Dazu
-  eigenständig: #239/#240 (OFFEN — RAW-Feld-Vertrag + Scroll-Sprung,
-  Implementierungs-Subagent lief bei Persistierung) und #241 (CLOSED —
-  `docs/IDEAS.md`, `d43e49d`, 15 kuratierte Vorschläge zum Abhaken).
-- **Wichtig für Nachfolge-Sessionen:** die Wellen auf
-  `WorkbenchActivity.kt`/`activity_workbench.xml` sind SEQUENZIELL —
-  C-Welle (#239/#240) zuerst, dann warm (#238), dann #242. Die C-Spec:
-  `/tmp/opencode/specs/239-240-workbench-raw.md` (flüchtig — die
-  Vertragspunkte stehen vollständig in #239/#240 und in
-  decisions/workbench.md). Die #238-Spec-Leitlinien:
-  `/tmp/opencode/specs/238-warm-palette.md` (Karten = Drawables, keine
-  Material-Bibliothek; Blink-Regel unangetastet; Nacht-Variante über
-  ThemeColors/values-night).
-- **A03-Hygiene nach der Capture-Session:** der Test-Eintrag 5/5 wurde
-  geleert (prunt sich als Zombie beim nächsten Workbench-Start, #219-Regel);
-  der Simple-Text-Editor-Draft des Owners wurde NICHT angerührt.
+  vom A03, `535b6ef`), #237 (CLOSED — Matrix + Dossier + Owner-Wahl „warm";
+  mit Transparenz-Korrektur: das Dossier stammte von einem Modell OHNE
+  Bild-Input — die Wahl trägt, weil der Owner selbst sah), #238 (IMPLEMENTIERT
+  `a57a8cd`, `owner-verdict` — zentrale Palette-Rollen
+  `surface`/`surface_card`/`card_outline`/`accent_red`/`accent_on_red`,
+  Workbench-Karten als gestapelte ShapeDrawables ohne Wrapper-ViewGroup (die
+  #239-Höhenarithmetik bleibt intakt), rote Sprach-Pillen, Nacht-Zwilling mit
+  #D32F2F statt Pulse-Rot #FF1744 — Weiß-auf-#FF1744 = 3.85:1 < 4.5-Gate;
+  Contrast-Audit worst 4.92/4.98, `SurfacePaletteContrastTest` pinnt),
+  #242 (OFFEN — als nächstes: Wrap-Spinner + ✦-Raumschiff 90° CW). Dazu:
+  #239/#240 (IMPLEMENTIERT `2632ccc`, `owner-verdict`): zugeklappt ~5
+  scrollbare, nicht editierbare Zeilen (`WorkbenchRawHeights.collapsedCapPx`,
+  einzeilige Preview GELÖSCHT), ausgeklappt #232-Cap über
+  `fixedRowsPx` (schließt Raw-Scroller UND Polished aus — ein langer
+  Polished-Text entkappelt Raw nie), Root = `StableScrollView`
+  (`requestChildRectangleOnScreen` → false, die Seite scrollt nur noch per
+  Nutzer-Touch; Caret-Follow innen via #232-Layout-Change-Hook);
+  `WorkbenchRawContractTest` pinnt den Vertrag). #241 (CLOSED —
+  `docs/IDEAS.md`, `d43e49d`).
+- **Beide Builds sind in-place auf dem A03** (2632ccc 22:04, a57a8cd vom
+  Subagenten; Tastatur-Default + uimode zurückgesetzt). Die Owner-Checks
+  (4 Punkte je Issue) stehen in den Issue-Kommentaren von #238/#239/#240.
+- **Bildlese-Regel (aus der #237-Korrektur):** GLM-Flash-Instanzen haben
+  KEINEN Bild-Input — Bildinhalte nie als beobachtet behaupten; visuelle
+  Verifikation = Script-Messung (Contrast-Audit) oder Owner-Blick.
 
 ## #226 — Der Banner ist gelöscht; Leftovers verkünden sich nie (2026-11-29, implemented `bd63136` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
 
