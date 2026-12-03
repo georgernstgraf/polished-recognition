@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  #238: the section card, BOTTOM piece — the field end of a Workbench
+  section (the Raw scroller, the Polished action row). See
+  card_section_top.xml for why the card is pieces, not a wrapper.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/surface_card" />
+    <stroke
+        android:width="1dp"
+        android:color="@color/card_outline" />
+    <corners
+        android:bottomLeftRadius="12dp"
+        android:bottomRightRadius="12dp" />
+</shape>

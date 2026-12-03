@@ -1,0 +1,150 @@
+package com.georgernstgraf.polishedrecognition.ui.contrast
+
+import android.app.Application
+import com.georgernstgraf.polishedrecognition.R
+import com.google.common.truth.Truth.assertWithMessage
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.io.File
+
+/**
+ * #238: the WARM palette's surface pairs, checked against the colours it is painted on.
+ *
+ * [TextPaletteContrastTest] pins the #161 text palette against the app THEME background —
+ * the window every screen floats on. The warm design adds two more grounds the same text
+ * must survive on, plus one accent pair of its own:
+ *
+ *  - `surface` — the Workbench page ground (warm paper / warm charcoal);
+ *  - `surface_card` — the section cards raised on it;
+ *  - `accent_on_red` on `accent_red` — the language pill's text and hint. The pill is a
+ *    RED SURFACE, so the platform's disabled dimming (#808080 / #8A8A8A on red ≈ 1.4:1 /
+ *    1.5:1) can never be allowed near it — the layout pins the same explicit colour for
+ *    both states, and the floor here is the NORMAL-text 4.5:1 (the dropdown is 16sp).
+ *
+ * Ratios are documented in `values/colors.xml` / `values-night/colors.xml`; this test
+ * pins the floors, never a threshold-lowering "fix".
+ */
+@RunWith(RobolectricTestRunner::class)
+class SurfacePaletteContrastTest {
+
+    /** One text-role row: the colour name and the floor its worst state must clear. */
+    private data class Entry(val name: String, val threshold: Double)
+
+    private val textPalette = listOf(
+        Entry("text_primary_enabled", 4.5),
+        Entry("text_secondary_enabled", 4.5),
+        Entry("text_tertiary_enabled", 4.5),
+        Entry("text_disabled", 3.0),
+    )
+
+    @Test
+    @Config(qualifiers = "notnight")
+    fun `warm light palette clears WCAG on surface, card and accent red`() {
+        assertPalette()
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    fun `warm night palette clears WCAG on surface, card and accent red`() {
+        assertPalette()
+    }
+
+    private fun assertPalette() {
+        val context: Application = RuntimeEnvironment.getApplication()
+        val surface = colour(context, R.color.surface)
+        val card = colour(context, R.color.surface_card)
+        val accent = colour(context, R.color.accent_red)
+        val onAccent = colour(context, R.color.accent_on_red)
+        val outline = colour(context, R.color.card_outline)
+
+        listOf("surface" to surface, "surface_card" to card).forEach { (name, ground) ->
+            assertWithMessage("$name must be opaque — a translucent ground breaks every ratio on it")
+                .that(Contrast.alpha(ground)).isEqualTo(0xFF)
+            textPalette.forEach { entry ->
+                val text = colourByName(context, entry.name)
+                val ratio = Contrast.contrastRatio(text, ground)
+                val message = "${entry.name} ${Contrast.hex(text)} on $name " +
+                    "${Contrast.hex(ground)} = ${Contrast.formatRatio(ratio)}:1"
+                assertWithMessage("$message — below the ${entry.threshold}:1 floor")
+                    .that(ratio).isAtLeast(entry.threshold)
+            }
+        }
+
+        assertWithMessage("accent_red must be opaque — the pill is a surface, not a tint")
+            .that(Contrast.alpha(accent)).isEqualTo(0xFF)
+        assertWithMessage("accent_on_red must be opaque — translucency would fade into the red")
+            .that(Contrast.alpha(onAccent)).isEqualTo(0xFF)
+        val accentRatio = Contrast.contrastRatio(onAccent, accent)
+        assertWithMessage(
+            "accent_on_red ${Contrast.hex(onAccent)} on accent_red ${Contrast.hex(accent)} = " +
+                "${Contrast.formatRatio(accentRatio)}:1 — below the 4.5:1 floor for the " +
+                "language pill's normal-size text and hint (both states wear this colour)"
+        ).that(accentRatio).isAtLeast(4.5)
+
+        assertWithMessage("card_outline must be opaque — the hairline is the card's edge")
+            .that(Contrast.alpha(outline)).isEqualTo(0xFF)
+    }
+
+    /**
+     * The palette is only real where it is WIRED: the Workbench must wear the roles, not
+     * literals (XmlColorPolicyTest rule 1) and not theme defaults. Read as text, like
+     * [XmlColorPolicyTest] does — this pins the #238 wiring itself.
+     */
+    @Test
+    fun `the workbench wears the palette roles`() {
+        val res = moduleResDir()
+        val layout = File(res, "layout/activity_workbench.xml")
+        assertWithMessage("${layout.path} is missing — the wiring pin lost its file")
+            .that(layout.isFile).isTrue()
+        val text = layout.readText()
+
+        listOf(
+            "@color/surface" to "the page ground",
+            "@drawable/card_section_top" to "the section cards",
+            "@drawable/card_section_bottom" to "the section cards",
+            "@drawable/accent_pill" to "the signature red language pill",
+        ).forEach { (reference, role) ->
+            assertWithMessage("activity_workbench.xml no longer wires $role ($reference)")
+                .that(text).contains(reference)
+        }
+
+        // The pill fill lives in the drawable, the on-red pair on the row's views.
+        val pill = File(res, "drawable/accent_pill.xml")
+        assertWithMessage("${pill.path} is missing — the wiring pin lost its file")
+            .that(pill.isFile).isTrue()
+        assertWithMessage("accent_pill.xml no longer fills with the palette's accent_red")
+            .that(pill.readText()).contains("@color/accent_red")
+
+        // The pill's text must be the explicit pair — a themed selector would dim the
+        // disabled dropdown into unreadable grey on the red (≈1.4:1).
+        assertWithMessage(
+            "the language dropdown must pin textColor AND textColorHint to accent_on_red"
+        ).that(Regex("android:textColorHint=\"@color/accent_on_red\"").findAll(text).count())
+            .isAtLeast(2)
+    }
+
+    /** The `app` module's `src/main/res` — unit tests run with the module as cwd (#163). */
+    private fun moduleResDir(): File {
+        var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        while (dir != null) {
+            val res = File(dir, "src/main/res/layout")
+            if (res.isDirectory) return File(dir, "src/main/res")
+            dir = dir.parentFile
+        }
+        throw AssertionError(
+            "cannot locate src/main/res from " +
+                File(System.getProperty("user.dir") ?: ".").absolutePath
+        )
+    }
+
+    private fun colour(context: Application, id: Int): Int = context.getColor(id)
+
+    private fun colourByName(context: Application, name: String): Int {
+        val id = context.resources.getIdentifier(name, "color", context.packageName)
+        assertWithMessage("colour resource $name is missing").that(id).isNotEqualTo(0)
+        return context.getColor(id)
+    }
+}

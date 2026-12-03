@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  #238: the signature language pill — the red accent surface of the
+  Workbench's language rows (the mockup's "rote Sprachleiste als
+  Akzentpille"). It is a SURFACE, not a font: the IME's #232 blink rule
+  (alpha pulse on a static red FONT) lives in its own colours and is
+  untouched by this palette. 24dp radius reads as a pill at the row's
+  height; GradientDrawable clamps radii to half the smaller side, so a
+  shorter row simply rounds fully.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/accent_red" />
+    <corners android:radius="24dp" />
+</shape>

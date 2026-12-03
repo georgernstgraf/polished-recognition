@@ -30,4 +30,23 @@
          (XmlColorPolicyTest); the values match values/. -->
     <color name="toast_strip_background">#E6212121</color>
     <color name="toast_strip_text">#F0F0F3</color>
+
+    <!-- #238: the WARM palette, night twin — "kohlefarben statt papierwarm,
+         rote Signatur bleibt" (the owner's night brief). Same roles, same
+         structure: a warm charcoal ground, cards one step lighter, the
+         signature red as the language pill's accent surface.
+
+         Measured (WCAG 2.1): text_primary #FFFFFF = 15.80:1 on surface,
+         14.05:1 on card; secondary #C0C0C0 = 8.69:1 / 7.72:1; tertiary
+         #A0A0A0 = 6.04:1 / 5.37:1; disabled #8A8A8A = 4.58:1 / 4.07:1; the
+         composited hint (#B3FFFFFF) = 7.67:1 on card; accent_on_red #FFFFFF on
+         accent_red #D32F2F = 4.98:1 — the night pill CANNOT wear the IME's
+         pulse red #FF1744 (white on it is 3.85:1, under the 4.5 floor), so
+         the accent surface takes the closest red that carries white text.
+         SurfacePaletteContrastTest pins the pairs. -->
+    <color name="surface">#26221D</color>
+    <color name="surface_card">#2F2B26</color>
+    <color name="card_outline">#4E463C</color>
+    <color name="accent_red">#D32F2F</color>
+    <color name="accent_on_red">#FFFFFF</color>
 </resources>

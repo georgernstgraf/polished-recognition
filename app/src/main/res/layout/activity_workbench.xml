@@ -49,12 +49,26 @@
   text; the tooltip never triggers the action). The header spreads its five
   children with equal space around each one (owner: "space-around" — weight
   slots, the position label still centred in its slot).
+
+  #238 (epic #235): the WARM palette, the owner's choice from the #237
+  design matrix — warm paper ground, the sections as cards, the language
+  rows as the signature red pill. All colours are the palette roles from
+  values/colors.xml + values-night/colors.xml (surface, surface_card,
+  card_outline, accent_red, accent_on_red) — no literals, no OEM skin
+  decides. The cards are STACKED PIECES (card_section_top/middle/bottom)
+  on the existing views, never wrapper ViewGroups: WorkbenchRawHeights
+  measures the content LinearLayout's DIRECT children (#239), and a
+  wrapper would hand it an unbounded card instead of the fixed rows.
+  The red is a SURFACE here — the IME's #232 blink (an ALPHA wave on a
+  static red font) is untouched, as is every behaviour: this wave is
+  optics only.
 -->
 <com.georgernstgraf.polishedrecognition.ui.StableScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/workbench_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/surface"
     android:fillViewport="true">
 
     <LinearLayout
@@ -200,13 +214,20 @@
             android:textColor="?android:attr/textColorTertiary"
             android:textSize="12sp" />
 
-        <!-- Zone A: target language + Polish, above Raw. -->
+        <!-- Zone A: target language + Polish, above Raw. #238: the language
+             row is the signature RED PILL (the mockup's accent bar) — the
+             dropdown and the polish icon wear accent_on_red, the one pair
+             that stays WCAG-clear on the red in BOTH states (a themed
+             selector would dim disabled text to #808080 on red = 1.4:1). -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:background="@drawable/accent_pill"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="4dp">
 
             <AutoCompleteTextView
                 android:id="@+id/workbench_language_a"
@@ -218,7 +239,9 @@
                 android:cursorVisible="false"
                 android:focusable="false"
                 android:hint="@string/workbench_language"
-                android:inputType="text" />
+                android:inputType="text"
+                android:textColor="@color/accent_on_red"
+                android:textColorHint="@color/accent_on_red" />
 
             <!-- #213 icon wave: Polish is an icon-only button — text and the
                  AppButton border are gone, the sparkle icon carries it, and
@@ -230,7 +253,7 @@
                 android:contentDescription="@string/workbench_polish"
                 android:src="@drawable/ic_polish"
                 android:tooltipText="@string/workbench_polish"
-                android:tint="?android:attr/textColorPrimary" />
+                android:tint="@color/accent_on_red" />
         </LinearLayout>
 
         <!--
@@ -245,11 +268,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:background="@drawable/card_section_top"
             android:clickable="true"
             android:contentDescription="@string/workbench_raw_toggle_desc"
             android:focusable="true"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
 
             <ImageView
                 android:id="@+id/workbench_raw_chevron"
@@ -292,6 +318,7 @@
             android:id="@+id/workbench_raw_scroll"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/card_section_bottom"
             android:fadeScrollbars="false"
             android:scrollbars="vertical">
 
@@ -307,14 +334,19 @@
                 android:padding="8dp" />
         </com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView>
 
-        <!-- Zone B: the same Polish site below Raw. The Polished actions moved
-             into the summary row directly below (#213). -->
+        <!-- Zone B: the same Polish site below Raw — #238 makes it the
+             second red pill, so the signature frames the Raw card. The
+             Polished actions moved into the summary row directly below
+             (#213). -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/accent_pill"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="4dp">
 
             <AutoCompleteTextView
                 android:id="@+id/workbench_language_b"
@@ -326,7 +358,9 @@
                 android:cursorVisible="false"
                 android:focusable="false"
                 android:hint="@string/workbench_language"
-                android:inputType="text" />
+                android:inputType="text"
+                android:textColor="@color/accent_on_red"
+                android:textColorHint="@color/accent_on_red" />
 
             <ImageButton
                 android:id="@+id/workbench_polish_b"
@@ -335,7 +369,7 @@
                 android:contentDescription="@string/workbench_polish"
                 android:src="@drawable/ic_polish"
                 android:tooltipText="@string/workbench_polish"
-                android:tint="?android:attr/textColorPrimary" />
+                android:tint="@color/accent_on_red" />
         </LinearLayout>
 
         <!--
@@ -349,11 +383,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:background="@drawable/card_section_top"
             android:clickable="true"
             android:contentDescription="@string/workbench_polished_toggle_desc"
             android:focusable="true"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
 
             <ImageView
                 android:id="@+id/workbench_polished_chevron"
@@ -407,8 +444,11 @@
             android:id="@+id/workbench_polished_preview"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/card_section_middle"
             android:ellipsize="end"
             android:maxLines="1"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
             android:textColor="?android:attr/textColorSecondary"
             android:textSize="14sp"
             android:visibility="gone" />
@@ -417,6 +457,7 @@
             android:id="@+id/workbench_polished"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/card_section_middle"
             android:focusable="false"
             android:longClickable="false"
             android:minLines="2"
@@ -434,8 +475,11 @@
             android:id="@+id/workbench_actions_c"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="@drawable/card_section_bottom"
             android:gravity="center_vertical|end"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
 
             <ImageButton
                 android:id="@+id/workbench_clear_polished_c"

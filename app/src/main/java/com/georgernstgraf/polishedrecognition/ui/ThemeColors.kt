@@ -28,3 +28,32 @@ internal fun Context.themeColorStateList(attr: Int): ColorStateList {
         attrs.recycle()
     }
 }
+
+/*
+ * #238: the app's colour PALETTE LAYER — the Kotlin-side map of a system that lives in
+ * the resources, not in code.
+ *
+ * **Where the values are.** Every colour the UI paints is a named role in
+ * `res/values/colors.xml` (light) and `res/values-night/colors.xml` (night
+ * twin — parity is ENFORCED by `XmlColorPolicyTest`, PITFALLS #59). Kotlin never
+ * hard-codes a colour; screens and drawables reference the roles:
+ *
+ *  - `surface` / `surface_card` / `card_outline` — the #238 warm ground, the section
+ *    cards raised on it, and the hairline that keeps the card edges clear;
+ *  - `accent_red` / `accent_on_red` — the signature red as an accent SURFACE (the
+ *    Workbench's language pill) plus the one text colour that stays WCAG-clear on it;
+ *  - `text_primary_enabled` / `text_secondary_enabled` / `text_tertiary_enabled` /
+ *    `text_disabled` — the #161 text palette, wired through the `res/color/text_*`
+ *    selectors by the theme;
+ *  - `recording_*` / `toast_strip_*` — the IME overlay, the #232 blink red and the
+ *    owned toast strip, all deliberately theme-independent (the IME context carries no
+ *    theme guarantee — see PITFALLS: never theme-derived colours in the IME).
+ *
+ * **Why resources and not constants here.** The app is resource-first by design
+ * (#163's colour policy): a layout must not be able to name a colour the night palette
+ * does not declare, and a palette swap must be a value change in two files, not a
+ * hunt through Kotlin. This comment is the layer's map; the pairing gates live in
+ * `ui/contrast/` — `TextPaletteContrastTest` (text on the app background),
+ * `SurfacePaletteContrastTest` (#238: text on surface/card and on the accent red),
+ * and the `ThemeContrastAudit*` walk of the real screens.
+ */

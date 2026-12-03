@@ -82,5 +82,14 @@
     </issue>
     <issue id="Overdraw">
         <ignore path="src/main/res/layout/ime_voice_input.xml" />
+        <!-- #238: the Workbench root paints the palette's `@color/surface`
+             (warm paper / warm charcoal) while the theme keeps its neutral
+             windowBackground for every other activity — the same reasoning
+             as the IME entry above: nulling the THEME background would
+             change three activities that share it, and giving the Workbench
+             its own theme is a visual decision, not a lint tidy. One
+             full-screen overdraw layer is the price of a per-screen palette
+             ground; the owner's design choice wins. -->
+        <ignore path="src/main/res/layout/activity_workbench.xml" />
     </issue>
 </lint>
