@@ -1,5 +1,14 @@
 # Persistence Log
 
+## 2026-12-03 (#234 — Release v1.6.0: Play Alpha + F-Droid; OldTargetApi-Drift; Release-Entscheidungen)
+
+* **Update**: [state/build-release.md](state/build-release.md) — neuer Abschnitt „v1.6.0 release — what shipped": Bump `361778a`/`ccde5f3`, Tag auf dem Bump-Commit, Scope vs v1.5.1 (211 Commits), CI-Runs mit verifiziertem Play-Upload, alle drei Geräte in-place, ~80 Ship Notices, F-Droid-Pickup-Watch.
+* **Update**: [decisions/build-release.md](decisions/build-release.md) — neue Entscheidung 2026-12-03 (#234): Release trotz 13 offener Verdikte (Alpha = Verifikationsvehikel), #215/#216 mitshipped (1.6.x-Kandidaten), UI-Redesign in PATCH-Versionen + #156 defer, `OldTargetApi` → `severity="ignore"` (targetSdk-Bump bleibt manuell).
+* **Update**: [pitfalls/build-release.md](pitfalls/build-release.md) — neuer Fallstrick: `OldTargetApi` schlägt NUR in CI zu (CI-SDK kennt API > 36, Host endet bei android-36) — build.yml rot seit 2026-12-01 unbemerkt; Regel: rote CI + grüne lokale Suite → Umgebungs-Notices suchen; Release-Checklisten sollen build.yml aktiv prüfen.
+* **Update**: [HANDOFF.md](HANDOFF.md), [STATE.md](STATE.md) — #234 als neuer Top-Eintrag (CLOSED, Watch: F-Droid ~2026-12-06); Statuszeile auf v1.6.0 umgestellt; Current Focus: Verdikt-Queue verifiziert gegen die Alpha, Redesign → 1.6.x; Device Notes: alle drei Geräte auf 1.6.0/10600.
+* **Update**: [decisions/index.md](decisions/index.md) (56 → 57), [pitfalls/index.md](pitfalls/index.md) (72 → 73), [state/index.md](state/index.md) (7 → 8 sections), [index.md](index.md) (decisions 230 → 231, pitfalls 295 → 296, state 72 → 73).
+* **Update (not knowledge)**: `docs/FEATURES.md` — ein Nutzersatz (#234: v1.6.0 auf Play Alpha + F-Droid).
+
 ## 2026-12-01 (#233 — der untouched Zombie wird nie gesichert: Kombikriterium + 3-s-Floor, `db2e420`)
 
 * **Update**: [decisions/session-lifecycle.md](decisions/session-lifecycle.md) — neue Entscheidung 2026-12-01 (#233): Owner-Grundsatz (untouched = nie securing-worthy, in BEIDEN Keep-Konfigurationen) + Owner-Kriteriumswahl (Kandidat 3: `!touched && Dauer < Floor`); der Floor 3 s statt der 2-s-Issue-Empfehlung (der gemessene A03-Zombie hatte 2320 ms); die Mechanik (`touched` im Snapshot, pre-#233 default `true`; `CANCEL_UNTOUCHED` VOR dem Keep-Short-Circuit); die verworfenen Kandidaten 1/2; der dokumentierte Residual Risk (≥ 3 s Raumschall-Take wird weiterhin gesichert — Silence-Check bewusst Out-of-Scope).

@@ -3,13 +3,15 @@ type: Pitfalls
 title: Pitfalls — Build, Release and Tooling
 description: Gradle and the toolchain, R8 and lint, CI workflows, signing, F-Droid and Play publishing, versioning and the release process.
 tags: [knowledge, pitfalls, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-25T12:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-03T09:30:00Z }
 status: stable
 ---
 
 # Pitfalls — Build, Release and Tooling
 
 Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this area are appended here.
+
+- **`OldTargetApi` bricht nur in CI — derselbe `lintDebug`, zwei Urteile (2026-12-03, #234).** build.yml war seit 2026-12-01 bei JEDEM main-Push rot (`> Task :app:lintDebug FAILED`, „Not targeting the latest versions of Android" auf `targetSdk = 36`), während der lokale pre-push-Hook dieselbe Suite + denselben `lintDebug` grün laufen ließ: Das CI-SDK kennt ein neueres API-Level als 36, der Host endet bei `android-36` — lint vergleicht targetSdk gegen das jeweils neueste BEKANNTE Level. Regel: rote CI bei grüner lokaler Suite → zuerst nach Lint-IDs suchen, deren Meldung Umgebungszustand einbettet (Update-Notices), nicht nach Code-Fehlern. Fix: `severity="ignore"` in `app/lint.xml` nach dem #187-Muster (`54aaf65`); ein targetSdk-Bump bleibt eine manuelle Owner-Entscheidung. Zweite Lehre: die rote CI stand **zwei Tage unbemerkt** — build.yml hat keine Benachrichtigung, und erst die Release-Verifikation von #234 sah hinein. Bei Release-Checklisten den build.yml-Status aktiv prüfen, nicht nur release.yml/fdroid-apk.yml.
 
 - **Ein vergifteter Build-Cache-Eintrag meldet „resource mipmap/ic_launcher not found", obwohl die Datei da ist (2026-11-25, Build).** `installRelease` brach in `:app:processReleaseResources` mit `AAPT: error: resource mipmap/ic_launcher … not found` ab, `app/src/main/res/mipmap-anydpi/ic_launcher.xml` lag aber unverändert und getrackt im Baum. Die Ursache war **nicht** das Manifest und **nicht** die Quelldatei: `:app:mergeReleaseResources` kam `FROM-CACHE` und restaurierte ein merged-res-Verzeichnis **ohne** die mipmap-`*.flat`-Dateien (der lokale Eintrag in `~/.gradle/caches/build-cache-1` war inkonsistent). Diagnose in zwei Schritten: (a) `rm -rf app/build/intermediates/merged_res/release && ./gradlew :app:mergeReleaseResources --no-build-cache` — erscheint die mipmap dann im Output, ist der Cache schuld; (b) `./gradlew --stop && rm -rf ~/.gradle/caches/build-cache-1` und neu bauen. Merke: „resource not found" bei einer nachweislich vorhandenen Ressource heißt erst Cache/Merge-Output prüfen, nicht Manifest oder Datei „reparieren" — und `mipmap-anydpi` (ohne `-v26`) ist für das adaptive Icon in Ordnung, solange `minSdk >= 26` ist.
 

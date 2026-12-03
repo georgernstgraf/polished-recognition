@@ -3,6 +3,9 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- Version 1.6.0 is on Google Play (alpha track) and F-Droid — the release that
+  carries the keyboard-bar transcript, the send-only-commits IME contract and
+  the never-lose-a-dictation Workbench rescue to every user. (2026-12-03, #234)
 - The dictation preview now sits at the very top of the keyboard: it grows while
   you dictate, stops at half the free screen space and then scrolls (with a
   visible scrollbar, always showing the newest text) — only the five buttons at

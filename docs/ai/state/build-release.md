@@ -3,13 +3,23 @@ type: State
 title: Project State — Build, Release and Distribution
 description: Gradle, CI, lint gates, releases and what shipped in them.
 tags: [knowledge, state, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-25T12:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-03T09:30:00Z }
 status: stable
 ---
 
 # Project State — Build, Release and Distribution
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## v1.6.0 release — what shipped (2026-12-03, #234)
+
+- **Bump:** `versionCode 10600` / `versionName 1.6.0`, bump commit `361778a` (version + whatsnew) + `ccde5f3` (static GIT_HASH pinned to the bump commit — same pattern as `a9fc136`, which was introduced post-hoc in `b1a30e5`), tag `v1.6.0` on the bump commit. Whatsnew 486 chars (Play limit 500).
+- **Scope vs v1.5.1:** 211 commits — IME-Vertrag C (epic #227: Mitschrift #229, Default OFF + stiller Park #230, composing-Rückbau #231, Redesign #232, flush-Fix #228, Zombie-Silent-Cancel #233), Leftover-Recovery (#217/#219/#222/#225/#226), Workbench-Redesign (#166/#188–#192), Providers (#153 Reasoning-Effort, #214 Token-Vault, #223 Import/Export), Fixes (#224 Groq, #210 Rotation, #205/#207 Send-Vertrag).
+- **Known issues shipped (owner decision):** #215 (OpenRouter-STT-Auswahl), #216 (S23-Nav-Leiste) — beide 1.6.x-Kandidaten. #156 (Screenshots) deferred bis zum stabilisierten UI-Redesign; das Redesign selbst kommt in PATCH-Versionen (1.6.x).
+- **CI:** release.yml `47047338041` green, Play Alpha upload verified IN THE LOG: `Successfully committed 11702116317461787749`; fdroid-apk.yml `47047338088` green, GitHub release `v1.6.0` assets AAB 2,040,208 B + APK 2,684,482 B; build.yml `47053299713` green only after the OldTargetApi fix `54aaf65` (drift: CI red on every main push since 2026-12-01, silent locally — see the pitfalls entry).
+- **Devices:** ALL THREE on 1.6.0/10600, in-place, config + `firstInstallTime` preserved — OnePlus `f6de166c`, Pixel `68251JEA307489`, A03 `R7SRB06XF5K`.
+- **Ship notices:** ~80 comments per the #137 rule — 62 closed issues (shipped window), 15 open implemented (ride the Alpha, stay open for the owner verdict), #215/#216 (known issues), #156 (deferred).
+- **Watch:** F-Droid pickup of 1.6.0 expected ~3–5 days after the 2026-12-03 tag (~2026-12-06). The 13 `owner-verdict` issues now verify against the Alpha/1.6.0 build on all three devices.
 
 ## #187 — the release-build output is warning-free (2026-11-20, extended 2026-11-22)
 

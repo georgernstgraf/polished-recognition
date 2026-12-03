@@ -3,13 +3,22 @@ type: Decisions
 title: Decisions — Build, Release and Distribution
 description: Gradle and toolchain, signing, CI, lint gates, versioning, the Play and F-Droid channels, listing assets and the repo docs.
 tags: [knowledge, decisions, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-25T18:20:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-03T09:30:00Z }
 status: stable
 ---
 
 # Decisions — Build, Release and Distribution
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-03: #234 — v1.6.0 trotz 13 offenen Verdikten; Known Issues mitshipped; UI-Redesign in PATCH-Versionen; OldTargetApi ignoriert
+
+Vier Owner-Entscheidungen beim 1.6.0-Release:
+
+- **Release trotz offener Verdikte:** die 13 `owner-verdict`-Issues (#233, #232, #230, #229, #228, #226, #225, #224, #223, #222, #219, #217, #214, #210, #205, #153) haben kein verlässliches Geräte-Urteil — der **Alpha-Kanal ist das Verifikationsvehikel**: die Installationsbasis ist klein, die Verbesserung seit 1.5.1 ist spürbar groß, das Release ist gerechtfertigt. Kein Verdikt-Harvest vor dem Release; die Issues bleiben offen (der `issue-janitor` schließt nach 30 Tagen Ruhe, reopenbar).
+- **#215/#216 mitshipped** (OpenRouter-STT-Auswahl; S23-Nav-Leisten-Overlap) — Known Issues, ausdrücklich nicht release-blockierend; beide sind Kandidaten für 1.6.x-Patches.
+- **Das anstehende gründliche UI-Redesign kommt in PATCH-Versionen (1.6.x)** — Owner-Entscheidung, obwohl Nutzer „Patch" üblicherweise als reine Bugfixes lesen. #156 (Screenshots) ist deshalb auf nach dem stabilisierten Redesign verschoben: jetzt fotografieren hieße doppelt stale.
+- **`OldTargetApi` → `severity="ignore"` in `app/lint.xml`** (`54aaf65`): der Fund schlägt nur in CI zu (CI-SDK kennt ein API-Level über 36), lokal nie — Umgebungs-Notice, kein App-Defekt. Ein targetSdk-Bump ist eine bewusste, manuelle Owner-Entscheidung (Verhaltens-Gates), genauso wie Dependency-Upgrades (#187-Regel).
 
 ## 2026-11-25: #205 — GIT_HASH/VERSION_DISPLAY statisch, CI übergibt die echten Werte
 
