@@ -1158,7 +1158,10 @@ class WorkbenchActivity : Activity() {
         }
         val fixedRows = WorkbenchRawHeights.fixedRowsPx(content, widthPx, exclude)
         if (rawExpanded) {
-            rawScroll.maxHeightPx = ImeTranscriptHeightPolicy.maxHeight(visibleHeight, fixedRows)
+            // #244 (owner decision): the expanded cap carries the keyboard-open
+            // FLOOR — a large system keyboard must never squeeze the field into
+            // an unusable sliver; see WorkbenchRawHeights.expandedCapPx.
+            rawScroll.maxHeightPx = WorkbenchRawHeights.expandedCapPx(visibleHeight, fixedRows)
         } else {
             rawPreviewScroll.maxHeightPx = WorkbenchRawHeights.previewCapPx(
                 visibleHeight,

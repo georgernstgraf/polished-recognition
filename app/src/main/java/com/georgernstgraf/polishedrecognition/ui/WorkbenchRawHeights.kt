@@ -3,6 +3,7 @@ package com.georgernstgraf.polishedrecognition.ui
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isGone
+import com.georgernstgraf.polishedrecognition.service.ImeTranscriptHeightPolicy
 
 /**
  * #239/#244: the Raw area's height caps, pure and measured on demand.
@@ -14,7 +15,10 @@ import androidx.core.view.isGone
  *   `collapsedCapPx` is gone with the contract it served.
  * - **Expanded** reuses the #232 cap ([com.georgernstgraf.polishedrecognition
  *   .service.ImeTranscriptHeightPolicy.maxHeight]): half of the space that
- *   remains after the page's fixed rows. The conservative half keeps the
+ *   remains after the page's fixed rows — floored by the owner decision at
+ *   [minExpandedCapFraction] of the visible window ([expandedCapPx]), so a
+ *   large system keyboard can never squeeze the field into an unusable
+ *   sliver. The conservative half keeps the
  *   action bars above and below the field on the page while it is being
  *   edited — no fullscreen editor, no scrolling the action rows out of
  *   reach.
@@ -46,6 +50,47 @@ object WorkbenchRawHeights {
         } else {
             contentHeightPx - fixedRowsPx
         }.coerceAtLeast(0)
+
+    /**
+     * #244 (the keyboard-open floor, owner decision): the expanded field's
+     * cap never falls below this fraction of the VISIBLE window height — the
+     * same basis [expandedCapPx] plans against, so the floor scales with the
+     * window and carries no hardcoded pixel value.
+     */
+    const val minExpandedCapFraction = 0.3
+
+    /**
+     * #244: the floor itself — [minExpandedCapFraction] of the visible
+     * window height. Never negative.
+     */
+    fun expandedCapFloorPx(visibleHeightPx: Int): Int =
+        (visibleHeightPx * minExpandedCapFraction).toInt().coerceAtLeast(0)
+
+    /**
+     * #244 (owner decision, the FLOOR variant): the expanded field's cap —
+     * the #232 "half of the remaining space" whenever that stays above the
+     * floor, the floor otherwise. ONE blanket rule, no keyboard-regime
+     * branching.
+     *
+     * Why the floor exists: the computed cap collapses when a large SYSTEM
+     * keyboard shares the window. Measured on the OnePlus (2400 px, font
+     * 1.15) during the #244 device gate: the system keyboard's ime inset
+     * (~1100 px with the nav bar) plus the sticky bar and ~1074 px of fixed
+     * chrome left a computed cap of ~22 px — an unusable sliver the owner
+     * escalated. With the voice bar (the owner's primary flow) the computed
+     * cap (~450-500 px) stays above the floor (~330 px at 30% of the ~1124 px
+     * keyboard-open window), so nothing changes there; with a large system
+     * keyboard the sliver rises to the floor. The field keeps its internal
+     * scrolling ([com.georgernstgraf.polishedrecognition.service
+     * .MaxHeightScrollView] measures the child unbounded and scrolls), so a
+     * floored cap never hides content — it only guarantees a usable reading
+     * and editing area.
+     */
+    fun expandedCapPx(visibleHeightPx: Int, fixedRowsPx: Int): Int =
+        maxOf(
+            ImeTranscriptHeightPolicy.maxHeight(visibleHeightPx, fixedRowsPx),
+            expandedCapFloorPx(visibleHeightPx),
+        )
 
     /**
      * The page's fixed rows: every visible child of [content] except the

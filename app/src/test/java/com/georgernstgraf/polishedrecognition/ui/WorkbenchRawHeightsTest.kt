@@ -62,4 +62,44 @@ class WorkbenchRawHeightsTest {
             )
         ).isEqualTo(0)
     }
+
+    // --------------------- #244 (owner decision): the expanded-cap floor
+
+    /**
+     * (1) The keyboard-open regime: the computed cap collapses (a large IME
+     * inset plus the fixed chrome eat the window) — the FLOOR wins, the cap
+     * is never a sliver.
+     */
+    @Test
+    fun `a collapsed computed cap rises to the floor`() {
+        // 1000 px visible, 900 px fixed: the computed half = 50, the floor =
+        // 300. The sliver becomes the floor.
+        assertThat(
+            WorkbenchRawHeights.expandedCapPx(visibleHeightPx = 1000, fixedRowsPx = 900)
+        ).isEqualTo(300)
+    }
+
+    /**
+     * (2) The voice-bar regime (the owner's primary flow): the computed cap
+     * stays above the floor — the floor does not bite, nothing changes there.
+     */
+    @Test
+    fun `a healthy computed cap is untouched by the floor`() {
+        // 1000 px visible, 200 px fixed: the computed half = 400, the floor =
+        // 300. The #232 rule keeps the cap.
+        assertThat(
+            WorkbenchRawHeights.expandedCapPx(visibleHeightPx = 1000, fixedRowsPx = 200)
+        ).isEqualTo(400)
+    }
+
+    /**
+     * (3) The floor scales with the visible window — no hardcoded pixel
+     * value: doubling the window doubles the floor.
+     */
+    @Test
+    fun `the floor scales with the visible window`() {
+        assertThat(WorkbenchRawHeights.expandedCapFloorPx(1000)).isEqualTo(300)
+        assertThat(WorkbenchRawHeights.expandedCapFloorPx(2000)).isEqualTo(600)
+        assertThat(WorkbenchRawHeights.expandedCapFloorPx(0)).isEqualTo(0)
+    }
 }

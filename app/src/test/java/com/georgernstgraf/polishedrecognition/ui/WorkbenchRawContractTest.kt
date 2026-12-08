@@ -203,7 +203,8 @@ class WorkbenchRawContractTest {
         // Polished is EMPTY here — its two bounded lines belong to the fixed
         // rows now (#244); only a huge polished text is excluded from the
         // arithmetic so it can never uncap the Raw area. Independent
-        // arithmetic (review N1).
+        // arithmetic (review N1), WITH the owner-decided keyboard-open floor
+        // (the max of both branches, computed in the test).
         val fixedRows = independentFixedRows(
             content,
             widthPx,
@@ -211,7 +212,12 @@ class WorkbenchRawContractTest {
         )
         val sticky = activity.findViewById<View>(R.id.workbench_actions_polished_bottom).height
         val visibleHeight = activity.resources.displayMetrics.heightPixels - sticky
-        assertThat(scroll.maxHeightPx).isEqualTo((visibleHeight - fixedRows) / 2)
+        val computedCap = (visibleHeight - fixedRows) / 2
+        val floor = (visibleHeight * WorkbenchRawHeights.minExpandedCapFraction).toInt()
+        assertThat(scroll.maxHeightPx).isEqualTo(maxOf(computedCap, floor))
+        // In THIS fixture the floor is what wins (the fixed rows exceed 40 %
+        // of the window) — pin that fact, it is the live-screen shape.
+        assertThat(scroll.maxHeightPx).isEqualTo(floor)
         // The long field fits into the cap and scrolls internally instead.
         assertThat(scroll.measuredHeight).isAtMost(scroll.maxHeightPx)
         assertThat(scroll.measuredHeight).isLessThan(raw.measuredHeight)
@@ -261,10 +267,24 @@ class WorkbenchRawContractTest {
         (scroll.parent as LinearLayout).addView(probe, 1)
         activity.applyRawHeightsForTest()
 
-        assertThat(scroll.maxHeightPx).isEqualTo(before - PROBE_ROW_PX / 2)
+        // #244 (the floor): in THIS fixture the expanded cap is the FLOOR
+        // (the fixed rows exceed 40 % of the window), so the probe must NOT
+        // move it — the floor's precedence over the computed branch is the
+        // pin. The fixed-rows counting itself is verified by the floor-free
+        // PREVIEW cap test below.
+        assertThat(scroll.maxHeightPx).isEqualTo(before)
+        val content = scroll.parent as LinearLayout
+        val widthPx = content.width - content.paddingLeft - content.paddingRight
+        val fixedRows = independentFixedRows(
+            content, widthPx, excludes = setOf(scroll, activity.rawPreviewScroll()),
+        )
+        val visible = activity.resources.displayMetrics.heightPixels -
+            activity.findViewById<View>(R.id.workbench_actions_polished_bottom).height
+        assertThat(scroll.maxHeightPx)
+            .isEqualTo(maxOf((visible - fixedRows) / 2, (visible * 3) / 10))
 
-        // The FULL branch (collapsed preview with no polished text) moves by
-        // the row's FULL height — bracketed by REMOVING the probe again.
+        // The FULL branch (collapsed preview, no floor) DOES respond to the
+        // synthetic row — bracketed by REMOVING it again.
         activity.click(R.id.workbench_raw_toggle)
         val previewScroll = activity.rawPreviewScroll()
         val withProbe = previewScroll.maxHeightPx
@@ -300,10 +320,14 @@ class WorkbenchRawContractTest {
             content, widthPx, excludes = setOf(scroll, activity.rawPreviewScroll()),
         )
         val displayHeight = activity.resources.displayMetrics.heightPixels
-        // Never negative: a keyboard taller than the remaining space
-        // collapses the cap to uncapped (the documented #232 edge).
-        assertThat(scroll.maxHeightPx)
-            .isEqualTo(maxOf(0, (displayHeight - IME_PX - sticky - fixedRows) / 2))
+        val visible = displayHeight - IME_PX - sticky
+        val computedCap = maxOf(0, (visible - fixedRows) / 2)
+        // (1) THE FLOOR PIN (owner decision): the keyboard-open regime may
+        // collapse the computed cap — the cap must never be a sliver, it
+        // rises to the floor (30 % of the SAME visible window, computed
+        // independently here).
+        val floor = (visible * WorkbenchRawHeights.minExpandedCapFraction).toInt()
+        assertThat(scroll.maxHeightPx).isEqualTo(maxOf(computedCap, floor))
     }
 
     /**
