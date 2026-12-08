@@ -3,7 +3,7 @@ type: Decisions
 title: Decisions — Workbench
 description: The Workbench pages, the entry model, the polish sites, the unfinished-dictation ring and its actions.
 tags: [knowledge, decisions, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-08T19:21:47Z }
 status: stable
 ---
 
@@ -51,6 +51,20 @@ Neugestaltung der Workbench sind Fehler passiert." Drei Wellen, alle verbindlich
   die SICHTBARE Fensterhöhe (`WorkbenchInsets.contentBottomPx` →
   `WorkbenchRawHeights.visibleHeightPx`), nicht gegen `displayMetrics.heightPixels` — mit
   offener Tastatur drückt der Expanded-Cap die Aktionszonen nicht mehr unter den Rand.
+- **Der Floor (Code-Review-Blocker, Owner-Entscheidung 2026-12-08):** die Cap-Formel allein
+  kollabierte das ausgeklappte Raw bei offener Systemtastatur auf ein 22-px-Schrumpffi
+  (Tastatur-Inset ~1096 px + Sticky-Bar + ~1074 px font-skalierte Chrome gegen ~1124 px
+  sichtbares Fenster). Der Owner wählte die Floor-Variante: `expandedCapPx =
+  max(computedCap, 30 % der sichtbaren Fensterhöhe)` — eine blanket rule OHNE
+  Tastatur-Regime-Verzweigung; im Voice-Bar-Regime (~450–500 px, der Owner-Hauptfluss)
+  greift der Floor nie. Internes Scrolling des Feldes macht den gefloorten Cap nie
+  inhaltsverlierend.
+- **GitHub ist ein Share-EMPFÄNGER, kein Feature (Owner-Klärung):** das Diktat-„GitHub-Issue
+  aus einem Text" war ein Missverständnis — GitHub (die App) erscheint wie WhatsApp/Telegram
+  im ACTION_SEND-Chooser; es gibt KEINEN GitHub-Button, kein PAT, kein API-Client. Der
+  Share-Button selbst zeigt das Icon der ZULETZT geteilten App (`EXTRA_CHOSEN_COMPONENT`/
+  `ChooserResult` → `lastShareTarget` → `PackageManager.getApplicationIcon`, Tint-Regel:
+  fremdes Icon ohne Vektor-Tint, Fallback `ic_share` mit Tint).
   Der leere, ausgeklappte Polished-TextView zählt in die fixen Zeilen (gebunden), nur ein
   GROSSER Polished-Text bleibt ausgeschlossen (#239-Begründung bleibt).
 - **Share (Welle 3):** `ACTION_SEND` text/plain über den Drei-Argument-

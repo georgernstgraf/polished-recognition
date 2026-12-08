@@ -3,13 +3,16 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-08T19:21:47Z }
 status: stable
 ---
 
 # Hand Off
 
-**#235-Verfahren (2026-12-03, RUNNING): UI-Redesign — „warm" gewählt; C-Welle UND warme Welle ausgeliefert, warten auf Owner-Verdikti; #242 ist als nächstes dran.**
+**#244 (2026-12-08, IMPLEMENTIERT — OPEN, `owner-verdict` zu setzen): Workbench-Korrekturen — 10 Commits `9888fc9`→`b993aee` auf main, Suite erzwungen grün, Lint 0.**
+Drei Wellen (Bugfix: erreichbarer Expanded-Text + lebender Sprach-Spinner mit rotationsfestem Seed-Guard; Layout: Sticky-Bar, Ein-Leisten-Regel, echte Raw-Vorschau, verbindliche „None Yet"-Platzhalter, Collapse-Preview; Share: ACTION_SEND-Chooser mit ChooserResult/Legacy-Dual-Callback, Last-App-Icon) + Script-Welle (Pixel-Gates `--expect-node`/`--expect-visible`/`--expect-gone`, Exit 2) + Review-Welle (Cold-Start-Icon, Live-Merge der Sticky-Bar-Höhe, unabhängige Cap-Arithmetik) + Floor (Owner-Entscheidung: Expanded-Cap ≥ 30 % des sichtbaren Fensters — der 22-px-Tastatur-Schrumpffi ist tot). Plan + 8-Punkte-Owner-Checkliste: Issue-Kommentar 7522264764. **Geräte:** Pixel hat den Floor-Build; A03 + OnePlus PENDING (bei jedem Install-Fenster war ein Take in Flight — Install erst ohne laufenden Take; ein In-place-Install killt den Prozess und zerstört den pausierten Snapshot). **Restpunkt (non-blocking):** Share-Fallback-Tests pinnen nur den Tint, nicht die `ic_share`-Glyphe selbst (`ShadowDrawable.createdFromResId`). Details: `state/workbench.md` + `decisions/workbench.md` + `pitfalls/device-lab.md`.
+
+**#235-Verfahren (2026-12-03, RUNNING): UI-Redesign — „warm" gewählt; C-Welle UND warme Welle ausgeliefert, warten auf Owner-Verdikti; die Korrektur-Welle #244 ist ausgeliefert (siehe oben); #242 ist als nächstes dran.**
 Baseline: `docs/img/baseline/` (`535b6ef`), Matrix: `docs/img/design-proposals/` + #237 (mit Transparenz-Korrektur: GLM-Flash hat KEINEN Bild-Input — visuelle Verifikation = Script-Messung oder Owner-Blick). Geliefert: **#239/#240** (`2632ccc`, auf dem A03, `owner-verdict` — Checklist im Issue) und **#238 warm** (`a57a8cd`, auf dem A03, `owner-verdict` — Palette-Rollen, Karten, rote Pillen, Nacht-Zwilling; Contrast-Audit worst 4.92/4.98, 0 Verletzungen). **#242 (OFFEN, als nächstes):** Wrap-Spinner 80/120/200/„ohne Zeilenumbruch" in der Polier-Zeile, bidirektional an die Settings-Einstellung „Zeilenumbruch in der Workbench" (Output Control) gekoppelt — EIN Wahrheitsort; ✦-Polier-Icon 90° im Uhrzeigersinn gedreht (Asset byte-identisch, reine Anzeige-Rotation) = aufsteigendes Raumschiff (Owner-Entscheidung 2026-12-03). Settings & Co. tragen noch den neutralen Grund — nächste Palette-Welle nach #242.
 
 **#241 (2026-12-03, CLOSED): `docs/IDEAS.md` — 15 kuratierte Vorschläge** (Qualität/Features/UX-Politur, `d43e49d`) zum Owner-Durchblättern; die Ausgewählten werden eigene Issues.

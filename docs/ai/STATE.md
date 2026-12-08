@@ -3,15 +3,15 @@ type: State
 title: Project State
 description: Current project status and pointers to the open threads.
 tags: [knowledge, state]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-08T19:21:47Z }
 status: stable
 ---
 
 # Project State
 
-Current status as of 2026-12-03 (evening): **v1.6.0 (10600) released and on all three devices; the UI redesign procedure (#235) is RUNNING.** Owner picked **„warm"** (Seedream-5.0-Flash mockup, `docs/img/design-proposals/01-seedream-warm.jpg`) as the design direction for the palette wave #238 — warm card sections, the red voice bar stays the signature, platform-views only. The redesign backlog: #239/#240 (RAW-Feld-Vertrag + Scroll-Sprung, implementation subagent in flight at persistence time), #238 (Palette-Schicht + warm), #242 (Wrap-Spinner 80/120/200/ohne + ✦→Raumschiff, 90° CW aufsteigend). Closed today: #236 (baseline screenshots `535b6ef`), #237 (design matrix + dossier + choice), #241 (`docs/IDEAS.md`, 15 curated proposals, `d43e49d`). New agent rule (CONVENTIONS): **no US models** for any agent work; Flash for mechanical subagents; image generation via the owner's OpenRouter subscription (Seedream/Qwen/Flux).
+Current status as of 2026-12-08: **the Workbench correction wave #244 is IMPLEMENTED (10 commits on main, suite forced green, lint 0) and waits for the owner device check; the UI redesign procedure (#235) stays RUNNING with #242 next.** #244 shipped: the reachable expanded text, the working language spinner (rotation-safe seed guard), the sticky bar + one-bar rule + real raw preview + mandatory „None Yet" placeholders, share via the app chooser with the last-shared app's icon and the dual ChooserResult/legacy callback, the pixel-gate tooling, and the owner-decided keyboard-open floor (expanded cap ≥ 30 % of the visible window). Pixel carries the floor build; A03 + OnePlus pending an install window without a take in flight.
 
-Open verdict queue (all `owner-verdict`, to verify against the 1.6.0 Alpha build): #233, #232, #230, #229, #228, #226, #225, #224, #223, #222, #219/#217, #214, #153, #210 — the detailed owner checks live in [HANDOFF.md](HANDOFF.md), the per-issue implementation detail in the `state/` theme files. (#205 and #207 were closed as obsolete by #231 — their content is contract C, which is shipped.)
+Open verdict queue (all `owner-verdict`, to verify against the installed builds): **#244** (8-point checklist in the issue), #238, #239/#240, #233, #232, #230, #229, #228, #226, #225, #224, #223, #222, #219/#217, #214, #153, #210 — the detailed owner checks live in [HANDOFF.md](HANDOFF.md), the per-issue implementation detail in the `state/` theme files. (#205 and #207 were closed as obsolete by #231 — their content is contract C, which is shipped.)
 
 ## Shipped work by area
 
@@ -30,12 +30,13 @@ file listed above.
 
 ## Current Focus
 
-**The UI redesign procedure (#235): C-Welle and warm wave are SHIPPED — owner verdicts pending on the A03, #242 is next.** `2632ccc` (#239/#240): collapsed raw = ~5 scrollable non-editable rows, expanded = #232-capped editable area, the page never scrolls itself (`StableScrollView`). `a57a8cd` (#238): central color-role palette (first palette), warm workbench cards via stacked ShapeDrawables, red language pills, night twin — contrast audit worst 4.92/4.98, 0 violations; the blink rule untouched. Both builds installed in-place on the A03. Next: #242 (wrap spinner coupled to the Settings wrap + ✦ rotated 90° CW), then palette rollout to Settings & Co. `docs/IDEAS.md` (#241) holds 15 curated proposals for the owner. Image-read rule (from the #237 correction): GLM-Flash has NO image input — visual claims only from script measurements or the owner's eyes.
+**#244 (Workbench-Korrekturen) IMPLEMENTIERT — Owner-Verdikti offen; danach #242.** `9888fc9`+`fcc8f3d`+`956d194` (Wellen 1–3) + `3c390d8`/`1c0b177`/`e4347aa`/`4ea102a` (Code-Review) + `21f8781`/`b993aee` (Floor + Guard-Fix). Die unabhängige Cap-Arithmetik deckte en Route einen echten Produktionsbug (Sticky-Bar-Höhe floss nie in den Cap — `contentBottomPx` cachte zur falschen Zeit). Owner-Entscheidungen: Floor 30 %, GitHub nur Share-Empfänger (kein PAT/API-Client), Ein-Leisten-Regel für zugeklappte Felder, einheitliche 4×2-Matrix mit verbindlichem „None Yet". Nächster Schritt nach dem Verdikti: #242 (Wrap-Spinner gekoppelt an Settings, ✦→Raumschiff).
 
 ## Pending
 
-- [ ] **#242 (OPEN, als nächstes)**: Wrap-Spinner 80/120/200/„ohne Zeilenumbruch" in der Polier-Zeile, bidirektional an die Settings-Einstellung gekoppelt; ✦ 90° im Uhrzeigersinn (aufsteigendes Raumschiff, Owner-Entscheidung).
-- [ ] **Owner-Verdikti offen (beide Builds auf dem A03)**: #238 (warme Palette, 4 Checkpunkte im Issue-Kommentar), #239/#240 (RAW-Vertrag, 4 Checkpunkte) — der Owner prüft optisch und auf Verhalten.
+- [ ] **#244 Owner-Verdikti (Floor-Build auf dem Pixel; A03 + OnePlus pending Install ohne Take in Flight)** — 8-Punkte-Checkliste im Issue-Kommentar; Restpunkt: Share-Fallback-Tests pinnen nur den Tint (non-blocking).
+- [ ] **#242 (OPEN, als nächstes nach #244-Verdikti)**: Wrap-Spinner 80/120/200/„ohne Zeilenumbruch" in der Polier-Zeile, bidirektional an die Settings-Einstellung gekoppelt; ✦ 90° im Uhrzeigersinn (aufsteigendes Raumschiff, Owner-Entscheidung).
+- [ ] **Owner-Verdikti offen**: #238 (warme Palette, 4 Checkpunkte im Issue-Kommentar), #239/#240 (RAW-Vertrag, 4 Checkpunkte) — der Owner prüft optisch und auf Verhalten.
 - [ ] **Palette-Ausbreitung (nach #242)**: Settings/Providers/Prompts/Output/Advanced tragen noch den neutralen Grund.
 - [ ] **F-Droid pickup watch (issue #234 closed, watch rides here)** — v1.6.0 expected on f-droid.org ~2026-12-06 (tag 2026-12-03 + 3–5 days); verify the suggested version flips to 10600.
 - [ ] **#129 FINAL (gated on owner dictations; issue OPEN)**: bist-class dictations on either device → bundles land in `files/audio/` → analysis via the analyzer path (`analyzer pull` → `scan` Q-scan → offline Gegenprobe, loop-masked) → parameter proposal (adopt `axisK=0.75`; the REAL `qualityMin` from sick-seam data) → close-out.

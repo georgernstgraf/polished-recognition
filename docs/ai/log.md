@@ -1,5 +1,13 @@
 # Persistence Log
 
+## 2026-12-08 (#244 — Workbench-Korrekturen ausgeliefert: drei Wellen + Code-Review + Floor)
+
+* **Update**: [state/workbench.md](state/workbench.md) — #244-Abschnitt erweitert: Review-Welle (Cold-Start-Share-Icon + `appIconLoader`-Seam, der echte Sticky-Bar-Cap-Bug aus der unabhängigen Arithmetik, getrennte Share-Flags, Gatter-Läufe Exit 0 beide Modi auf dem OnePlus), Floor (`21f8781`, Owner-Entscheidung 30 %), Guard-Parsing-Fix (`b993aee`), Install-Stand (Pixel Floor-Build; A03 + OnePlus pending ohne Take in Flight).
+* **Update**: [decisions/workbench.md](decisions/workbench.md) — #244-Entscheid +3: der Floor als blanket rule (22-px-Tastatur-Schrumpffi → 30 % Floor, Voice-Bar-Regime unverändert), GitHub nur Share-Empfänger (Owner-Klärung — kein PAT/API-Client, Last-App-Icon-Regel).
+* **Update**: [pitfalls/device-lab.md](pitfalls/device-lab.md) — ESC schließt Gboard auf dem OnePlus-ROM nicht (`input keyevent 4` nach dem ESC; A03 genügt ESC).
+* **Update**: [HANDOFF.md](HANDOFF.md), [STATE.md](STATE.md) — #244-Block oben (implementiert, `owner-verdict` zu setzen, Install-Stand, non-blocking Restpunkt Share-Glyphe-Pin); Current Focus/Pending umgestellt.
+* **Kontext**: Pipeline-Run (issue-pipeline): Plan-Review 7 Runden (Owner autorisierte die Erweiterung), Code-Review 2 Runden — beide `approved`; 10 Commits `9888fc9`→`b993aee`, alle issue-verknüpft und gepusht; erzwungene Gesamtsuite durch den Orchestrator nach dem Review. Owner-Entscheidungen unterwegs: A03 = Dev-Phone, Workbench-Ring fleet-weite wertlos (Audits dürfen den FIFO verdrängen), 5 Runden pro Loop in der Pipeline (opencode-helpers#148).
+
 ## 2026-12-03, Abend (#239/#240/#238 — C-Welle + warme Palette ausgeliefert; Bildlese-Transparenz)
 
 * **Update**: [state/workbench.md](state/workbench.md) — #235-Abschnitt auf den ausgelieferten Stand: #239/#240 (`2632ccc`, `owner-verdict`), #238 (`a57a8cd`, `owner-verdict` — Palette-Rollen, Karten-Pieces, rote Pillen, Nacht-#D32F2F-Entscheidung mit Gate-Begründung), #242 als nächster Schritt; Bildlese-Regel festgehalten.

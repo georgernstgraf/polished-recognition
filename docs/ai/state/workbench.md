@@ -3,7 +3,7 @@ type: State
 title: Project State — Workbench
 description: The Workbench pages, the entry model, the polish sites and the recovery surface.
 tags: [knowledge, state, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-08T19:21:47Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
 sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242"]
 status: stable
@@ -51,9 +51,32 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   `--expect-node`/`--expect-visible`/`--expect-gone` (Exit 2, nie Pass); `contrast_audit.py`
   trägt `resourceId` in Zeilen + JSON + skipped-Elemente und evaluiert die Gates (offline am
   Synthetik-Dump verifiziert).
+- **Review-Welle (Code-Review R1+R2, `3c390d8` + `1c0b177` + `e4347aa` + `4ea102a`):**
+  `renderShareIcon()` läuft auch im `onCreate` (nach der Tint-Erfassung) — das persistierte
+  Last-Share-Icon überlebt Cold Start/Recreation; dahinter der `appIconLoader`-Seam
+  (Robolectric löst KEIN Application-Icon — null fällt auf die Glyphe zurück, Tint
+  restauriert); die unabhängige Cap-Arithmetik (N1) deckte den echten Bug:
+  `contentBottomPx` cachte den Inset-Dispatch, während die Sticky-Bar noch 0 px maß — der
+  Cap subtracte die Bar nie; Fix: nur die System-Insets cachen, die Bar-Höhe live im
+  `WorkbenchInsets.contentBottomPx` zusammenführen; `shareRaw`/`sharePolished` getrennt aus
+  `hasRaw`/`hasPolished`; Asymmetrie-Tests (raw-only/polished-only/beide leer);
+  `WorkbenchRawContractTest` rechnet Caps unabhängig (eigene Child-Summe, synthetisches
+  Kind mit fester `onMeasure`-Höhe, IME-Wechsel). Gatter-Läufe: Exit 0 in beiden Modi
+  (Zustand 1–3, auf dem OnePlus — die A03 hielt eine Aufnahme des Owners).
+- **Floor (Owner-Entscheidung, `21f8781`):** mit offener Systemtastatur kollabierte der
+  Expanded-Cap auf ~22 px (IME-Inset ~1096 px + Sticky-Bar + ~1074 px Chrome gegen ~1124 px
+  sichtbares Fenster); `WorkbenchRawHeights.expandedCapPx = max(computedCap, 30 % der
+  sichtbaren Fensterhöhe)` (`minExpandedCapFraction = 0.3`) — eine blanket rule ohne
+  Regime-Verzweigung; im Voice-Bar-Regime (~450–500 px) greift der Floor nie; drei Spec-Pins
+  (Tastatur-Regime steigt auf den Floor, gesunder Cap unberührt, Floor skaliert mit dem
+  Fenster). `b993aee`: der Quiet-Foreground-Guard parst jetzt auch slash-lose
+  Fenster-Namen (`NotificationShade`).
 - **Offen für den Owner-Check:** die 8-Punkte-Checkliste steht im Plan; obere-vs.-untere
   Raw-Leisten-Variante und die Platzhalter-Optik sind Owner-Blickpunkte. Kein
-  Versions-Bump.
+  Versions-Bump. **Install-Stand:** Pixel auf dem Floor-Build; A03 + OnePlus PENDING —
+  bei jedem Install-Fenster war ein Take in Flight (ein In-place-Install killt den
+  Prozess und zerstört den In-Memory-Snapshot eines pausierten Takes); Install beim
+  nächsten USB-Besuch ohne laufenden Take.
 
 ## #235 — Design-Verfahren: „warm" gewählt, C-Welle UND warme Welle ausgeliefert (2026-12-03)
 
