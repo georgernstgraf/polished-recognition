@@ -560,7 +560,7 @@ class WorkbenchActivityTest {
         activity.click(R.id.workbench_raw_toggle)
         assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isTrue()
         assertThat(activity.visible(R.id.workbench_raw_preview)).isFalse()
-        assertThat(activity.previewText(R.id.workbench_none_raw)).isEqualTo("None Yet")
+        assertThat(activity.previewText(R.id.workbench_none_yet_raw)).isEqualTo("None Yet")
         assertThat(activity.visible(R.id.workbench_raw_scroll)).isFalse()
 
         activity.showNewest()
@@ -568,7 +568,7 @@ class WorkbenchActivityTest {
 
         assertThat(activity.visible(R.id.workbench_polished)).isFalse()
         assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
-        assertThat(activity.previewText(R.id.workbench_none_polished)).isEqualTo("None Yet")
+        assertThat(activity.previewText(R.id.workbench_none_yet_polished)).isEqualTo("None Yet")
     }
 
     @Test
@@ -1529,17 +1529,17 @@ class WorkbenchActivityTest {
         // Raw collapsed with text: the raw PREVIEW, no raw placeholder.
         activity.click(R.id.workbench_raw_toggle)
         assertThat(activity.visible(R.id.workbench_raw_preview)).isTrue()
-        assertThat(activity.visible(R.id.workbench_none_raw)).isFalse()
+        assertThat(activity.visible(R.id.workbench_none_yet_raw)).isFalse()
 
         // Polished collapsed and empty: its placeholder appears beside the
         // raw preview.
         activity.click(R.id.workbench_polished_toggle)
-        assertThat(activity.visible(R.id.workbench_none_polished)).isTrue()
+        assertThat(activity.visible(R.id.workbench_none_yet_polished)).isTrue()
         assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
 
         // Expand Polished again: the placeholder leaves with it.
         activity.click(R.id.workbench_polished_toggle)
-        assertThat(activity.visible(R.id.workbench_none_polished)).isFalse()
+        assertThat(activity.visible(R.id.workbench_none_yet_polished)).isFalse()
     }
 
     /** #244: the compose slot is a NORMAL page — both placeholders there. */
@@ -1550,10 +1550,10 @@ class WorkbenchActivityTest {
         activity.click(R.id.workbench_raw_toggle)
         activity.click(R.id.workbench_polished_toggle)
 
-        assertThat(activity.previewText(R.id.workbench_none_raw)).isEqualTo("None Yet")
-        assertThat(activity.previewText(R.id.workbench_none_polished)).isEqualTo("None Yet")
-        assertThat(activity.visible(R.id.workbench_none_raw)).isTrue()
-        assertThat(activity.visible(R.id.workbench_none_polished)).isTrue()
+        assertThat(activity.previewText(R.id.workbench_none_yet_raw)).isEqualTo("None Yet")
+        assertThat(activity.previewText(R.id.workbench_none_yet_polished)).isEqualTo("None Yet")
+        assertThat(activity.visible(R.id.workbench_none_yet_raw)).isTrue()
+        assertThat(activity.visible(R.id.workbench_none_yet_polished)).isTrue()
     }
 
     /**
@@ -1569,8 +1569,8 @@ class WorkbenchActivityTest {
         activity.click(R.id.workbench_raw_toggle)
         activity.click(R.id.workbench_polished_toggle)
 
-        assertThat(activity.visible(R.id.workbench_none_raw)).isFalse()
-        assertThat(activity.visible(R.id.workbench_none_polished)).isFalse()
+        assertThat(activity.visible(R.id.workbench_none_yet_raw)).isFalse()
+        assertThat(activity.visible(R.id.workbench_none_yet_polished)).isFalse()
         assertThat(activity.findViewById<TextView>(R.id.workbench_empty_hint).text.toString())
             .isEqualTo("Not transcribed yet — Retry STT or start a new dictation")
     }
@@ -1597,7 +1597,7 @@ class WorkbenchActivityTest {
         // placeholder shows, only the row remains.
         assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isFalse()
         assertThat(activity.visible(R.id.workbench_raw_preview)).isFalse()
-        assertThat(activity.visible(R.id.workbench_none_raw)).isFalse()
+        assertThat(activity.visible(R.id.workbench_none_yet_raw)).isFalse()
         assertThat(activity.visible(R.id.workbench_raw_scroll)).isFalse()
         assertThat(activity.findViewById<Button>(R.id.workbench_collapse_preview).text.toString())
             .isEqualTo("Show Preview")

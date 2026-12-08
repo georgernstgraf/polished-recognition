@@ -33,7 +33,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   Vorschau als eigene TextView im eigenen gedeckelten Scroller
   (`workbench_raw_preview_scroll`, Cap `WorkbenchRawHeights.previewCapPx`: ½ Resthöhe bei
   Polished-Text, volle Resthöhe ohne); „None Yet"-Platzhalter
-  (`workbench_none_raw`/`workbench_none_polished`, textColorTertiary, verbindlich,
+  (`workbench_none_yet_raw`/`workbench_none_yet_polished`, textColorTertiary, verbindlich,
   Leftover-Ausnahme); der Collapse-Preview-Button in der Raw-Zeile
   (`workbench_collapse_preview`, zweiseitig „Show Preview"); der Collapse-Pfad läuft durch
   `onRawFieldLeft` VOR dem Disablen (Commit + D11b-Lieferung erhalten);

@@ -32,7 +32,7 @@ Neugestaltung der Workbench sind Fehler passiert." Drei Wellen, alle verbindlich
   haben identische Kinder und identische Enabled-Zustände (gebunden in updateChrome).
 - **„None Yet" ist verbindlich (R3/B9):** auf normalen Seiten (Compose-Slot, gespeicherte
   Diktate) zeigt jedes ZUgeklappte, LEERE Feld den Platzhalter in `textColorTertiary` — für
-  Raw wie Polished, eigene Resource-IDs (`workbench_none_raw`/`workbench_none_polished`,
+  Raw wie Polished, eigene Resource-IDs (`workbench_none_yet_raw`/`workbench_none_yet_polished`,
   Pixel-Gate-Anker). **Die Leftover-Seite ist die einzige Ausnahme** — ihr reason-aware
   `emptyHint` bleibt die einzige Leer-Aussage (`pitfalls/workbench.md`).
 - **Der Spinner-Fix (Welle 1):** die zwei Ursachen-Klassen — der plain ArrayAdapter FILTERTE

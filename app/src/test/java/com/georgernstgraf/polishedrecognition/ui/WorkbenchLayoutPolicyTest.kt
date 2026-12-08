@@ -188,7 +188,7 @@ class WorkbenchLayoutPolicyTest {
             "workbench_actions_polished_top",
             "workbench_polished_toggle",
             "workbench_polished_preview",
-            "workbench_none_polished",
+            "workbench_none_yet_polished",
             "workbench_polished",
         )
         fun at(id: String) = order.getValue(id)
@@ -222,7 +222,7 @@ class WorkbenchLayoutPolicyTest {
         for (id in listOf(
             "workbench_polished_toggle",
             "workbench_polished_preview",
-            "workbench_none_polished",
+            "workbench_none_yet_polished",
             "workbench_polished",
         )) {
             if (at(id) < at("workbench_actions_polished_top")) {
@@ -335,7 +335,7 @@ class WorkbenchLayoutPolicyTest {
             "the preview host carries the preview and the placeholder in that order:\n$hostChildren"
         ).that(hostChildren).containsExactly(
             "workbench_raw_preview",
-            "workbench_none_raw",
+            "workbench_none_yet_raw",
         ).inOrder()
 
         val preview = elementById("workbench_raw_preview")
@@ -350,7 +350,7 @@ class WorkbenchLayoutPolicyTest {
         assertWithMessage("line ${preview.line}: the preview starts collapsed")
             .that(preview.attributes["android:visibility"]).isEqualTo("gone")
 
-        val placeholder = elementById("workbench_none_raw")
+        val placeholder = elementById("workbench_none_yet_raw")
         assertWithMessage("the placeholder carries the None Yet string")
             .that(placeholder.attributes["android:text"]).isEqualTo("@string/workbench_none_yet")
         assertWithMessage("the placeholder reads in the tertiary tone (#244, verbindlich)")
@@ -359,7 +359,7 @@ class WorkbenchLayoutPolicyTest {
         assertWithMessage("line ${placeholder.line}: the placeholder starts collapsed")
             .that(placeholder.attributes["android:visibility"]).isEqualTo("gone")
 
-        val polishedPlaceholder = elementById("workbench_none_polished")
+        val polishedPlaceholder = elementById("workbench_none_yet_polished")
         assertWithMessage("the Polished placeholder carries the None Yet string")
             .that(polishedPlaceholder.attributes["android:text"]).isEqualTo("@string/workbench_none_yet")
         assertWithMessage("the Polished placeholder reads in the tertiary tone")

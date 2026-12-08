@@ -359,7 +359,7 @@
                         android:visibility="gone" />
 
                     <TextView
-                        android:id="@+id/workbench_none_raw"
+                        android:id="@+id/workbench_none_yet_raw"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:focusable="false"
@@ -591,7 +591,7 @@
                  dictations). A Leftover page never shows it — its reason-
                  aware hint above is the only empty statement there. -->
             <TextView
-                android:id="@+id/workbench_none_polished"
+                android:id="@+id/workbench_none_yet_polished"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/card_section_middle"
