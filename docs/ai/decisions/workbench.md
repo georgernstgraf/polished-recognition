@@ -11,6 +11,65 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-08: #244 — der #239-Vertrag ist AMENDIERT: die Vorschau ist zurück, die Leisten-Regeln, „None Yet" verbindlich, der Spinner repariert, Share über den Chooser
+
+Owner-Diktat zur soeben ausgelieferten Workbench-Neugestaltung (#239/#240 + #238): „Bei der
+Neugestaltung der Workbench sind Fehler passiert." Drei Wellen, alle verbindlich:
+
+- **Die Vorschau ist zurück (der #239-Amend):** zugeklappt zeigt Raw künftig eine echte,
+  gegraute LESE-Fläche (`workbench_raw_preview`, eine TextView — NIE das EditText, nie
+  fokussierbar), gedeckelt auf **½ der sichtbaren Fensterhöhe**, solange Polished Text trägt,
+  und auf die **volle Resthöhe**, wenn nicht („die Vorschau darf bis nach unten laufen"). Die
+  #239-Fünf-Zeilen-Regel (`collapsedCapPx`) ist damit tot — die Funktion wurde mit ihrem
+  Vertrag entfernt. Zweite Stufe: **„Collapse Preview"** sitzt in der Feld-Zeile des
+  zugeklappten Raw und klappt DIESEN Vorschaubereich ganz ein; ein erneuter Tap (oder der
+  Chevron) holt sie zurück. Beide Zustände sind reine Lesepositionen, nie persistiert.
+- **Die Leisten-Regel:** ein AUfgeklapptes Feld trägt seine Aktionsleiste ZWEIMAL (über und
+  unter dem Feld — „vollkommen dupliziert", beide Felder aufgeklappt = vier Leisten); ein
+  ZUgeklapptes Feld trägt GENAU EINE. Raw behält seine obere Kopie (auch zugeklappt), Polished
+  nur die **Sticky-Bar** — die Polished-Kopie 2, ein GESCHWISTER unterhalb des
+  StableScrollView (nie dessen Kind), in JEDERM Zustand sichtbar. Beide Kopien einer Leiste
+  haben identische Kinder und identische Enabled-Zustände (gebunden in updateChrome).
+- **„None Yet" ist verbindlich (R3/B9):** auf normalen Seiten (Compose-Slot, gespeicherte
+  Diktate) zeigt jedes ZUgeklappte, LEERE Feld den Platzhalter in `textColorTertiary` — für
+  Raw wie Polished, eigene Resource-IDs (`workbench_none_raw`/`workbench_none_polished`,
+  Pixel-Gate-Anker). **Die Leftover-Seite ist die einzige Ausnahme** — ihr reason-aware
+  `emptyHint` bleibt die einzige Leer-Aussage (`pitfalls/workbench.md`).
+- **Der Spinner-Fix (Welle 1):** die zwei Ursachen-Klassen — der plain ArrayAdapter FILTERTE
+  auf den Feldtext (mit Seed-Text zeigte das Popup nur den gewählten Eintrag) und die
+  Enabled-Kopplung an `actions.polish` (auf dem Entry-Slot schluckte der Spinner Taps). Fix:
+  der geteilte `LanguageDropdownAdapter` (BaseAdapter + Filterable, `performFiltering`
+  liefert die VOLLSTÄNDIGE Liste bei leerem Constraint ODER exakt getroffenem Eintrag —
+  `pitfalls/ime-field.md:45`), die Auswahl über den Zeilen-Label-Click (Oplus-Falle), und
+  das neue `language`-Flag in `WorkbenchActions` (enabled, wo die Seite Text tragen KANN;
+  disabled NUR auf Leftover-Seiten). Der Polish-BUTTON bleibt an `hasRaw` gekoppelt.
+- **Der Seed-Guard (R1/B3):** `seedLanguageSpinner()` seedy nur noch bei `languageChosen ==
+  false`; `onSaveInstanceState` speichert `languageChosen` + `polishLanguage` (null NUR mit
+  chosen=true — die bewusste „LLM, keep language"-Wahl überlebt die Rotation genauso).
+- **Die Cap-Fixes (Welle 1):** der Caret-Snap feuert nur noch bei REALER Text-/Caret-Änderung
+  (ein fremdes Re-Layout — Tastatur, Cap-Wechsel — yankt nicht mehr); der Cap rechnet gegen
+  die SICHTBARE Fensterhöhe (`WorkbenchInsets.contentBottomPx` →
+  `WorkbenchRawHeights.visibleHeightPx`), nicht gegen `displayMetrics.heightPixels` — mit
+  offener Tastatur drückt der Expanded-Cap die Aktionszonen nicht mehr unter den Rand.
+  Der leere, ausgeklappte Polished-TextView zählt in die fixen Zeilen (gebunden), nur ein
+  GROSSER Polished-Text bleibt ausgeschlossen (#239-Begründung bleibt).
+- **Share (Welle 3):** `ACTION_SEND` text/plain über den Drei-Argument-
+  `Intent.createChooser(target, title, sender)` (ein Aufruf über den ganzen minSdk-Bereich);
+  der Callback-Receiver ist NOT_EXPORTED, registriert in onCreate, abgemeldet in onDestroy;
+  das PendingIntent ist MUTABLE + UPDATE_CURRENT und das Broadcast trägt setPackage. Der
+  Receiver liest BEIDE Payload-Formen mit API-35-Guard (ChooserResult nur bei SDK ≥ 35,
+  legacy ComponentName als Fallback — der Change-Id ist @Overridable). Das gewählte Paket
+  persistiert in `SettingsStore.lastShareTarget`; die Share-Buttons zeigen sein Icon MIT
+  `imageTintList = null` (Originalfarben — R2/N2), der Fallback auf `ic_share` stellt den
+  Layout-Tint wieder her. GitHub ist nur ein Chooser-Empfänger — kein PAT, kein
+  Settings-Feld, kein API-Client (Owner-Klärung: das „GitHub-Issue-Feature" existierte nie).
+- **Tests:** die Pins der drei Klassen invertiert/erweitert (#189-Muster);
+  `WorkbenchShareTest` (Legacy, Suite-Default SDK 34) + `WorkbenchShareModernPathTest`
+  (`@Config(sdk = [35])` — Robolectric 4.14.1 trägt die SDK-35-Schatten; SDK 36 bräuchte
+  ≥ 4.16, das es noch nicht gibt). Suite + Lint + assembleRelease grün pro Welle.
+- **NO version bump (owner policy).**
+
+
 ## 2026-12-03: #235 — Das Design-Verfahren, die Wahl „warm", der RAW-Feld-Vertrag (#239/#240) und die Polier-Zeile (#242)
 
 Owner-Session 2026-12-03 (diktiert beim Wäscheaufhängen): Die Workbench-Optik ist

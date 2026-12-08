@@ -13,6 +13,48 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
+## #244 — die Workbench-Korrekturen: drei Wellen (2026-12-08, implementiert `9888fc9` + `fcc8f3d` + `956d194`)
+
+- **Welle 1 (Bugfixes, `9888fc9`):** der Caret-Snap folgt nur realem Text-/Caret-Change
+  (`caretFollowLength`/`caretFollowEnd` im `scrollRawToCaret`-Guard; Regression-Test pinnt
+  „fremdes Re-Layout yankt nicht"); der Cap rechnet gegen die sichtbare Fensterhöhe
+  (`WorkbenchInsets.contentBottomPx` + `WorkbenchRawHeights.visibleHeightPx`); der Spinner
+  hängt am neuen geteilten `ui/LanguageDropdownAdapter` (VollListe-Filterregel, Label-Click,
+  Trash focusable=false in Code gesetzt — Robolectric droppt das XML-Attribut); das neue
+  `language`-Flag (disabled nur auf Leftover); der Seed-Guard `languageChosen` +
+  `onSaveInstanceState` (`STATE_LANGUAGE_CHOSEN`/`STATE_POLISH_LANGUAGE`); Settings nutzt den
+  geteilten Adapter mit eigenen Callbacks (write-through unverändert). Tests:
+  `LanguageDropdownAdapterTest` (8), `WorkbenchActionsTest` +language/+Share-Flags,
+  `WorkbenchActivityTest` +6, `WorkbenchRawHeightsTest` +`WorkbenchInsetsTest`.
+- **Welle 2 (Layout, `fcc8f3d`):** neuer Baum — Root-LinearLayout, `workbench_scroll`
+  (StableScrollView, weight 1), die Sticky-Bar `workbench_actions_polished_bottom` als
+  GESCHWISTER darunter; duplizierte Feld-Leisten (`workbench_actions_raw_top`/`_bottom`,
+  `workbench_actions_polished_top` + die Sticky-Bar; „beide Kopien identisch"); die Raw-
+  Vorschau als eigene TextView im eigenen gedeckelten Scroller
+  (`workbench_raw_preview_scroll`, Cap `WorkbenchRawHeights.previewCapPx`: ½ Resthöhe bei
+  Polished-Text, volle Resthöhe ohne); „None Yet"-Platzhalter
+  (`workbench_none_raw`/`workbench_none_polished`, textColorTertiary, verbindlich,
+  Leftover-Ausnahme); der Collapse-Preview-Button in der Raw-Zeile
+  (`workbench_collapse_preview`, zweiseitig „Show Preview"); der Collapse-Pfad läuft durch
+  `onRawFieldLeft` VOR dem Disablen (Commit + D11b-Lieferung erhalten);
+  `WorkbenchLayoutPolicyTest` neu geschrieben, `WorkbenchRawContractTest` invertiert
+  (Preview statt Fünf-Zeilen), `ContrastMatrix` +2 Workbench-Zustände.
+- **Welle 3 (Share, `956d194`):** `SettingsStore.lastShareTarget` (Paketname); die Share-
+  Buttons auf allen vier Leisten, `ic_share` neu; `shareVisibleText` über den
+  Drei-Argument-`createChooser` mit PendingIntent-Sender (MUTABLE + UPDATE_CURRENT,
+  setPackage); der `lastShareReceiver` (NOT_EXPORTED, onCreate/onDestroy symmetrisch) liest
+  beide Payload-Formen mit API-35-Guard; `renderShareIcon` mit Tint-Regel (App-Icon ⇒ tint
+  null, Fallback ⇒ Layout-Tint restauriert); `WorkbenchShareTest` (Legacy SDK 34) +
+  `WorkbenchShareModernPathTest` (`@Config(sdk = [35])`).
+- **Script-Welle:** `scripts/contrast-audit.sh` — `--activity` (Clear-Task-Frischstart),
+  wiederholbare `--pre`-Treiber (nach JEDEM Moduswechsel), die drei Gates
+  `--expect-node`/`--expect-visible`/`--expect-gone` (Exit 2, nie Pass); `contrast_audit.py`
+  trägt `resourceId` in Zeilen + JSON + skipped-Elemente und evaluiert die Gates (offline am
+  Synthetik-Dump verifiziert).
+- **Offen für den Owner-Check:** die 8-Punkte-Checkliste steht im Plan; obere-vs.-untere
+  Raw-Leisten-Variante und die Platzhalter-Optik sind Owner-Blickpunkte. Kein
+  Versions-Bump.
+
 ## #235 — Design-Verfahren: „warm" gewählt, C-Welle UND warme Welle ausgeliefert (2026-12-03)
 
 - **Issues:** Epic #235 mit Sub-Issues #236 (CLOSED — 7 Baseline-Screenshots

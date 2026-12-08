@@ -17,13 +17,16 @@
 set -euo pipefail
 
 PACKAGE="com.georgernstgraf.polishedrecognition"
-ACTIVITY="$PACKAGE/.ui.SettingsActivity"
+DEFAULT_ACTIVITY="$PACKAGE/.ui.SettingsActivity"
+ACTIVITY=""
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AUDIT="$HERE/contrast_audit.py"
 
 MODE="both"
 OUT=""
 SERIAL_ARG="${ANDROID_SERIAL:-}"
+PRE=()
+GATE_ARGS=()
 
 usage() {
     cat <<'EOF'
@@ -35,8 +38,30 @@ attached device, measured from real pixels (uiautomator dump + screencap).
   --out DIR                       artifact dir (default: a fresh mktemp dir)
   --serial SERIAL                 adb serial (default: ANDROID_SERIAL or the
                                    single attached device)
-  -h, --help                      this text
+  --activity COMPONENT            the activity to open instead of Settings
+                                   (e.g. $PACKAGE/.ui.WorkbenchActivity). An
+                                   EXPLICIT activity starts FRESH on every
+                                   measurement (--activity-new-task
+                                   --activity-clear-task — a guaranteed new
+                                   instance, never the resume of an old page);
+                                   the default keeps the plain am start.
+  --pre CMD                       a device command to run AFTER the app is
+                                   open and BEFORE the dump (repeatable). It
+                                   runs again after EVERY mode switch — the
+                                   uimode change recreates the activity and
+                                   its state dies, so the driver must
+                                   re-establish it.
+  --expect-node ID                the id must be visible in the dump, carry
+                                   dump text (own text OR hint) and be among
+                                   the MEASURED elements (repeatable)
+  --expect-visible ID             the id must be visible in the dump, with NO
+                                   measured requirement — for fields that
+                                   carry neither text nor hint (repeatable)
+  --expect-gone ID                the id must NOT appear in the dump
+                                   (repeatable)
 
+Gate violations abort the run with exit 2 — they are environment problems,
+never a pass.
 Exit codes: 0 all modes pass, 1 element(s) below threshold, 2 environment.
 Nothing is written into the repository.
 EOF
@@ -56,6 +81,16 @@ while [ $# -gt 0 ]; do
         --out=*) OUT="${1#*=}"; shift ;;
         --serial) SERIAL_ARG="${2:?--serial needs a value}"; shift 2 ;;
         --serial=*) SERIAL_ARG="${1#*=}"; shift ;;
+        --activity) ACTIVITY="${2:?--activity needs a component}"; shift 2 ;;
+        --activity=*) ACTIVITY="${1#*=}"; shift ;;
+        --pre) PRE+=("${2:?--pre needs a command}"); shift 2 ;;
+        --pre=*) PRE+=("${1#*=}"); shift ;;
+        --expect-node) GATE_ARGS+=(--expect-node "${2:?--expect-node needs an id}"); shift 2 ;;
+        --expect-node=*) GATE_ARGS+=(--expect-node "${1#*=}"); shift ;;
+        --expect-visible) GATE_ARGS+=(--expect-visible "${2:?--expect-visible needs an id}"); shift 2 ;;
+        --expect-visible=*) GATE_ARGS+=(--expect-visible "${1#*=}"); shift ;;
+        --expect-gone) GATE_ARGS+=(--expect-gone "${2:?--expect-gone needs an id}"); shift 2 ;;
+        --expect-gone=*) GATE_ARGS+=(--expect-gone "${1#*=}"); shift ;;
         -h|--help) usage ;;
         *) die "unknown argument: $1 (try --help)" ;;
     esac
@@ -129,8 +164,15 @@ foreground_is_ours() {
     "${ADB[@]}" shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus=.*$PACKAGE"
 }
 
-open_settings() {
-    "${ADB[@]}" shell am start -W -n "$ACTIVITY" >/dev/null 2>&1 || true
+# #244: an EXPLICIT --activity starts the app FRESH on every measurement —
+# a new task + clear task guarantees a new instance (the Workbench's compose
+# slot is created on every onCreate), never the resume of an old page.
+open_target() {
+    local flags=""
+    if [ -n "$ACTIVITY" ]; then
+        flags="--activity-new-task --activity-clear-task"
+    fi
+    "${ADB[@]}" shell am start -W -n "$TARGET" $flags >/dev/null 2>&1 || true
     for _ in $(seq 1 30); do
         if foreground_is_ours; then
             return 0
@@ -138,6 +180,18 @@ open_settings() {
         sleep 0.5
     done
     return 1
+}
+
+# #244: the state drivers run after EVERY app start — the uimode switch
+# recreates the activity and its state dies, so the drivers re-establish the
+# state before each dump.
+run_drivers() {
+    for cmd in "${PRE[@]}"; do
+        if ! "${ADB[@]}" shell "$cmd" >/dev/null 2>&1; then
+            echo "contrast-audit: warning: driver failed: $cmd" >&2
+        fi
+        sleep 0.5
+    done
 }
 
 # --- screen metrics --------------------------------------------------------
@@ -225,6 +279,8 @@ capture() {
     fi
 }
 
+GATE_EXITED="0"
+
 audit() {
     local label="$1" rc=0
     capture "$label"
@@ -234,7 +290,12 @@ audit() {
         --mode "$label" \
         --density-dpi "$DENSITY" \
         --font-scale "$FONT_SCALE" \
-        --json "$OUT/$label.json" || rc=$?
+        --json "$OUT/$label.json" ${GATE_ARGS[@]+"${GATE_ARGS[@]}"} || rc=$?
+    if [ "$rc" = "2" ]; then
+        # Exit 2 = environment problem or gate violation: abort the whole
+        # run, never degrade it to a failed mode.
+        die "the measurer reported an environment problem or a gate violation (mode $label)"
+    fi
     echo
     return "$rc"
 }
@@ -255,9 +316,14 @@ DENSITY="$(effective_density)"
 FONT_SCALE="$(font_scale)"
 [ -n "$DENSITY" ] || die "could not read the screen density (wm density)"
 
+TARGET="${ACTIVITY:-$DEFAULT_ACTIVITY}"
 START_NIGHT="$(night_state)"
 START_MODE="$(current_mode_label)"
 echo "artifacts: $OUT  (density ${DENSITY} dpi, font_scale ${FONT_SCALE}, started in ${START_MODE})"
+if [ -n "$ACTIVITY" ]; then
+    echo "target: $TARGET (fresh start on every measurement)"
+    [ "${#PRE[@]}" -gt 0 ] && echo "drivers: ${PRE[*]}"
+fi
 CHANGED=0
 restore_mode() {
     if [ "$CHANGED" -eq 1 ] && [ -n "$START_NIGHT" ]; then
@@ -267,7 +333,11 @@ restore_mode() {
 }
 trap restore_mode EXIT
 
-open_settings || die "could not bring $ACTIVITY to the foreground — is the app installed and the screen unlocked?"
+open_target || die "could not bring $TARGET to the foreground — is the app installed and the screen unlocked?"
+
+# #244: the drivers run after the FIRST open too (a light-only run may have
+# skipped the per-mode loop below).
+run_drivers
 
 FAILED_MODES=""
 case "$MODE" in
@@ -283,7 +353,8 @@ case "$MODE" in
                     MODE="$actual"
                 fi
             fi
-            open_settings || die "Settings disappeared after the mode switch"
+            open_target || die "the app disappeared after the mode switch"
+            run_drivers
         fi
         audit "$MODE" || FAILED_MODES="$MODE"
         ;;
@@ -295,7 +366,10 @@ case "$MODE" in
             if ! switch_night "$want"; then
                 manual_prompt "$label"
             fi
-            open_settings || die "Settings disappeared after the mode switch"
+            open_target || die "the app disappeared after the mode switch"
+            # The uimode change recreated the activity — the drivers rebuild
+            # the measured state before EVERY dump.
+            run_drivers
             if [ "$(night_state)" != "$want" ]; then
                 actual="$(current_mode_label)"
                 echo "contrast-audit: warning: device is in '$actual', not '$label'" >&2

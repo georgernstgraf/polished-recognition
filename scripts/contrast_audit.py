@@ -152,6 +152,37 @@ def _own_texts(node: ET.Element) -> set[str]:
     }
 
 
+def find_nodes_by_resource_id(
+    root: ET.Element, package: str, resource_id: str
+) -> list[ET.Element]:
+    """Every app node carrying `resource-id`, visible or not.
+
+    #244: the dump is the gate's source of truth. A GONE view does not appear
+    in a `uiautomator` dump at all; a visible-but-empty view appears with
+    empty `text` and real `bounds`. The Accessibility chain applies here too:
+    the dump's `text` attribute carries a field's HINT when its text is empty
+    (`TextView.getTextForAccessibility`), so "text-bearing" for the gate means
+    the serialized attribute, own text or hint alike.
+    """
+    return [
+        node
+        for node in root.iter("node")
+        if (node.get("resource-id") or "") == resource_id
+        and (node.get("package") or "") == package
+    ]
+
+
+def _node_visible(node: ET.Element) -> bool:
+    """A node is visible when its bounds are non-degenerate (a GONE view is
+    absent from the dump; a clipped one keeps whatever bounds the framework
+    reports)."""
+    bounds = _parse_bounds(node.get("bounds") or "")
+    if bounds is None:
+        return False
+    left, top, right, bottom = bounds
+    return right > left and bottom > top
+
+
 def collect_nodes(root: ET.Element, package: str):
     """Text-bearing app nodes, without wrapper duplicates.
 
@@ -179,6 +210,9 @@ def collect_nodes(root: ET.Element, package: str):
                 "class": (node.get("class") or "").rsplit(".", 1)[-1],
                 "bounds": bounds,
                 "enabled": (node.get("enabled") or "true") == "true",
+                # #244: the resource-id rides with every row so the audit
+                # script can pin EXPECTATIONS by id, not by text.
+                "resourceId": (node.get("resource-id") or ""),
             }
         )
     return nodes
@@ -315,21 +349,23 @@ def render_table(mode: str, rows: list[dict], skipped: list[dict]) -> str:
     lines = []
     head = (
         f"{'RATIO':>7}  {'THR':>3}  {'STATE':<8}  {'H':>3} {'IH':>3}  "
-        f"{'BG':<8} {'INK':<8}  TEXT"
+        f"{'BG':<8} {'INK':<8}  {'RES-ID':<24}  TEXT"
     )
     lines.append(f"mode={mode}")
     lines.append(head)
-    lines.append("-" * 102)
+    lines.append("-" * 128)
     for row in rows:
         flag = "" if row["pass"] else "  <-- FAIL"
+        res_id = row.get("resourceId", "") or ""
+        res_id = res_id.split("/")[-1] if "/" in res_id else res_id
         lines.append(
             f"{row['ratio']:>6.2f}:1  {row['threshold']:>3.1f}  "
             f"{row['kind']:<8}  {row['height']:>3} {row['inkHeight']:>3}  "
-            f"{row['bg']:<8} {row['ink']:<8}  {_clip(row['text'])}{flag}"
+            f"{row['bg']:<8} {row['ink']:<8}  {res_id:<24}  {_clip(row['text'])}{flag}"
         )
     failed = [row for row in rows if not row["pass"]]
     worst = rows[0] if rows else None
-    lines.append("-" * 102)
+    lines.append("-" * 128)
     summary = (
         f"elements={len(rows)}  fail={len(failed)}  "
         f"skipped={len(skipped)}"
@@ -354,6 +390,57 @@ def render_table(mode: str, rows: list[dict], skipped: list[dict]) -> str:
             + ", ".join(f"{row['ratio']:.2f}<{row['threshold']:.1f}" for row in failed)
         )
     return "\n".join(lines)
+
+
+def evaluate_gates(
+    root: ET.Element, package: str, args, rows: list[dict]
+) -> list[str]:
+    """The #244 pixel gates, over the dump and the measured rows.
+
+    - `--expect-gone`: the id must not appear in the dump at all.
+    - `--expect-visible`: the id must exist in the dump with real bounds —
+      no measured requirement (the honest check for a field that is neither
+      text-bearing nor hint-bearing).
+    - `--expect-node`: the id must be visible AND carry dump text (own text
+      or hint — the Accessibility chain) AND be among the MEASURED elements;
+      measured-but-unmeasurable is a violation, not a pass.
+    """
+    violations: list[str] = []
+    for res_id in args.expect_gone:
+        if find_nodes_by_resource_id(root, package, res_id):
+            violations.append(
+                f"expected GONE, but {res_id} appears in the dump"
+            )
+    for res_id in args.expect_visible:
+        nodes = [
+            node for node in find_nodes_by_resource_id(root, package, res_id)
+            if _node_visible(node)
+        ]
+        if not nodes:
+            violations.append(
+                f"expected VISIBLE, but {res_id} is absent or zero-sized in the dump"
+            )
+    for res_id in args.expect_node:
+        nodes = [
+            node for node in find_nodes_by_resource_id(root, package, res_id)
+            if _node_visible(node)
+        ]
+        if not nodes:
+            violations.append(
+                f"expected visible with text, but {res_id} is absent or "
+                "zero-sized in the dump"
+            )
+            continue
+        if not any((node.get("text") or "").strip() for node in nodes):
+            violations.append(
+                f"expected dump text (own text or hint) on {res_id}, found none"
+            )
+            continue
+        if not any(row.get("resourceId") == res_id for row in rows):
+            violations.append(
+                f"expected MEASURED, but {res_id} was skipped as unmeasurable"
+            )
+    return violations
 
 
 def main(argv: list[str]) -> int:
@@ -390,6 +477,29 @@ def main(argv: list[str]) -> int:
         help="minimum share of the crop the ink cluster must hold (default 0.005)",
     )
     parser.add_argument("--json", type=Path, default=None, help="write the data as JSON")
+    # #244: the audit script's pixel gates. A violation is an ENVIRONMENT
+    # problem (exit 2), never a pass.
+    parser.add_argument(
+        "--expect-node",
+        action="append",
+        default=[],
+        help="resource-id that must be visible, carry dump text and be among "
+             "the MEASURED elements (repeatable)",
+    )
+    parser.add_argument(
+        "--expect-visible",
+        action="append",
+        default=[],
+        help="resource-id that must be visible in the dump, with NO measured "
+             "requirement — for fields without text AND without hint "
+             "(repeatable)",
+    )
+    parser.add_argument(
+        "--expect-gone",
+        action="append",
+        default=[],
+        help="resource-id that must NOT appear in the dump (repeatable)",
+    )
     args = parser.parse_args(argv)
 
     if not args.shot.is_file():
@@ -416,7 +526,11 @@ def main(argv: list[str]) -> int:
         left, top, right, bottom = node["bounds"]
         measured, reason = measure(img, node["bounds"], args.min_ink_share)
         if measured is None:
-            skipped.append({"text": node["text"], "reason": reason})
+            skipped.append({
+                "text": node["text"],
+                "reason": reason,
+                "resourceId": node.get("resourceId", ""),
+            })
             continue
         height = bottom - top
         threshold, kind = threshold_for(
@@ -430,6 +544,9 @@ def main(argv: list[str]) -> int:
                 "bounds": list(node["bounds"]),
                 "height": height,
                 "enabled": node["enabled"],
+                # #244: the resource-id rides with every row so the audit
+                # script can pin EXPECTATIONS by id, not by text.
+                "resourceId": node.get("resourceId", ""),
                 "kind": kind,
                 "threshold": threshold,
                 "ratio": ratio,
@@ -445,6 +562,14 @@ def main(argv: list[str]) -> int:
 
     rows.sort(key=lambda row: (row["ratio"], row["text"]))
     print(render_table(args.mode, rows, skipped))
+
+    # #244: the pixel gates — evaluated AFTER the measurement, over the same
+    # dump. Any violation is an environment problem: exit 2, never a pass.
+    gate_violations = evaluate_gates(root, args.package, args, rows)
+    if gate_violations:
+        for violation in gate_violations:
+            print(f"contrast_audit: GATE VIOLATION: {violation}", file=sys.stderr)
+        return 2
 
     if args.json is not None:
         payload = {
