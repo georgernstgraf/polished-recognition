@@ -16,7 +16,7 @@ Open verdict queue (all `owner-verdict`, to verify against the installed builds)
 ## Shipped work by area
 
 * [Foundations](state/foundations.md) — 1 section, newest first
-* [Build, Release and Distribution](state/build-release.md) — 8 sections
+* [Build, Release and Distribution](state/build-release.md) — 9 sections
 * [IME and the Target Field](state/ime-field.md) — 12 sections
 * [Session Lifecycle](state/session-lifecycle.md) — 11 sections
 * [Audio Pipeline](state/audio-pipeline.md) — 14 sections
