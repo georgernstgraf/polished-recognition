@@ -152,6 +152,17 @@ def _own_texts(node: ET.Element) -> set[str]:
     }
 
 
+def matches_resource_id(node: ET.Element, resource_id: str) -> bool:
+    """#244: a node matches its id by FULL resource-id or by the SHORT form —
+    the gate drivers speak `workbench_raw`, the dump serializes
+    `com.georgernstgraf.polishedrecognition:id/workbench_raw`. A short form
+    that is ambiguous in an app's own namespace would be a caller error; the
+    app's ids are unique.
+    """
+    own = node.get("resource-id") or ""
+    return own == resource_id or own.endswith(":" + resource_id) or own.endswith("/" + resource_id)
+
+
 def find_nodes_by_resource_id(
     root: ET.Element, package: str, resource_id: str
 ) -> list[ET.Element]:
@@ -167,7 +178,7 @@ def find_nodes_by_resource_id(
     return [
         node
         for node in root.iter("node")
-        if (node.get("resource-id") or "") == resource_id
+        if matches_resource_id(node, resource_id)
         and (node.get("package") or "") == package
     ]
 
@@ -436,11 +447,16 @@ def evaluate_gates(
                 f"expected dump text (own text or hint) on {res_id}, found none"
             )
             continue
-        if not any(row.get("resourceId") == res_id for row in rows):
+        if not any(matches_resource_id_row(row.get("resourceId", ""), res_id) for row in rows):
             violations.append(
                 f"expected MEASURED, but {res_id} was skipped as unmeasurable"
             )
     return violations
+
+
+def matches_resource_id_row(row_id: str, resource_id: str) -> bool:
+    """Same matching rule as the dump nodes, for the measured rows."""
+    return row_id == resource_id or row_id.endswith(":" + resource_id) or row_id.endswith("/" + resource_id)
 
 
 def main(argv: list[str]) -> int:

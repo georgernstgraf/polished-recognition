@@ -41,9 +41,9 @@ attached device, measured from real pixels (uiautomator dump + screencap).
   --activity COMPONENT            the activity to open instead of Settings
                                    (e.g. $PACKAGE/.ui.WorkbenchActivity). An
                                    EXPLICIT activity starts FRESH on every
-                                   measurement (--activity-new-task
-                                   --activity-clear-task — a guaranteed new
-                                   instance, never the resume of an old page);
+                                   measurement (NEW_TASK|CLEAR_TASK via -f —
+                                   a guaranteed new instance, never the resume
+                                   of an old page);
                                    the default keeps the plain am start.
   --pre CMD                       a device command to run AFTER the app is
                                    open and BEFORE the dump (repeatable). It
@@ -168,11 +168,14 @@ foreground_is_ours() {
 # a new task + clear task guarantees a new instance (the Workbench's compose
 # slot is created on every onCreate), never the resume of an old page.
 open_target() {
-    local flags=""
+    # The NUMERIC flags (-f 0x10008000 = NEW_TASK|CLEAR_TASK) instead of the
+    # --activity-* options: some platform versions (measured Android 13)
+    # reject the named options outright.
+    local flags=()
     if [ -n "$ACTIVITY" ]; then
-        flags="--activity-new-task --activity-clear-task"
+        flags=(-f 0x10008000)
     fi
-    "${ADB[@]}" shell am start -W -n "$TARGET" $flags >/dev/null 2>&1 || true
+    "${ADB[@]}" shell am start -W -n "$TARGET" "${flags[@]}" >/dev/null 2>&1 || true
     for _ in $(seq 1 30); do
         if foreground_is_ours; then
             return 0
