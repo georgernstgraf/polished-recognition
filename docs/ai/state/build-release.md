@@ -3,13 +3,21 @@ type: State
 title: Project State — Build, Release and Distribution
 description: Gradle, CI, lint gates, releases and what shipped in them.
 tags: [knowledge, state, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-03T09:30:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-08T22:35:00Z }
 status: stable
 ---
 
 # Project State — Build, Release and Distribution
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #243 — SDK-Evaluation abgeschlossen; Wellen #245/#246/#247 ausgerufen (2026-12-08)
+
+- **Evaluation-only-Ticket** — kein Code, Repo unverändert auf `d295ba1` (erzwungene Gesamtsuite `test lintDebug --rerun-tasks` grün, 49/49 Tasks beim Close). Deliverable = Evaluationsbericht (Issue-Kommentar 7531993674), Plan-Kommentar 7530707901 ist der kanonische Plan (Revision 4, bytegleich zur Arbeitskopie).
+- **Korrigierte Prämissen der Planung (Review-gehärtet über 6 Runden):** `MUXER_OUTPUT_OGG` seit **API 29** (nicht 30, api-versions android-29:24886), Opus-Encoder ebenfalls seit 29; `java.lang.String.isBlank()` seit **33** (Kotlin `CharSequence.isBlank()` = Stdlib-Extension, keine Java-Member-Bindung, keine Crash-Welle). compress_audio funktioniert auf Android 10 unverändert — kein Verbernen, kein Gate (Owner-Entscheidung supersedet, `decisions/build-release.md` 2026-12-08).
+- **Welle B-Kernposten:** `ACCESS_LOCAL_NETWORK` wird bei Targeting 37 verbindlich — die selbst gehosteten LAN-STT/LLM-Endpunkte brechen ohne Permission-Konzept (Manifest+Runtime, Trampoline-Anfragepfad, Denial-Handling). CT-Default-ON trifft nur öffentlich vertraute Zertifikate ohne ausreichende SCTs; Custom-Trust-Anchor-Verbindungen sind ausgenommen (die App hat keine, `network_security_config.xml:2–4`). Play-Deklaration wirksam ab 25.08.2027.
+- **Die vier falschen „API 30"-Stellen bleiben bis #245 stehen** (bewusst als Welle-A-Deliverable, das Ticket ist evaluation-only): `ARCHITECTURE.md:80`, `pitfalls/audio-pipeline.md:38`, `decisions/audio-pipeline.md:222`, `OpusOggTranscoder.kt`-KDoc:13 — bis dahin gilt „seit API 29".
+- **Wellen:** #245 (minSdk 29-Patch), #246 (targetSdk 37-Patch inkl. OldTargetApi-Einlösung), #247 (Aufräumen); Watch #248 (Play Large-Screen Stufe 3 ab April 2027, Pressebericht — zu verifizieren). Scheduling: nach dem #242-Release-Fenster (Risiko: nicht ins UI-Redesign-Zwischenbuild mischen).
 
 ## v1.6.0 release — what shipped (2026-12-03, #234)
 

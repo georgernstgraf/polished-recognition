@@ -3,20 +3,20 @@ type: State
 title: Project State
 description: Current project status and pointers to the open threads.
 tags: [knowledge, state]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-08T20:13:35Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-08T22:35:00Z }
 status: stable
 ---
 
 # Project State
 
-Current status as of 2026-12-08 (evening): **#244 (Workbench-Korrekturen) CLOSED — the owner verdict "it is done" came with the floor build installed on ALL THREE devices (`installRelease`, „Installed on 3 devices"); the UI redesign procedure (#235) stays RUNNING with #242 next.** #244 shipped: the reachable expanded text, the working language spinner (rotation-safe seed guard), the sticky bar + one-bar rule + real raw preview + mandatory „None Yet" placeholders, share via the app chooser with the last-shared app's icon and the dual ChooserResult/legacy callback, the pixel-gate tooling, and the owner-decided keyboard-open floor (expanded cap ≥ 30 % of the visible window). A non-blocking rest point (pin the `ic_share` glyph in the fallback tests) is noted for a follow-up wave.
+Current status as of 2026-12-08 (late evening): **#243 (SDK-Evaluation minSdk 29 / targetSdk 37) CLOSED — evaluation-only, kein Code, Repo auf `d295ba1`; die Umsetzung läuft als Wellen #245 (minSdk-Patch), #246 (targetSdk-Patch), #247 (Aufräumen), Watch #248 (Play Large-Screen verifizieren); Wellen-Start NACH dem #242-Release-Fenster.** Das UI-Redesign-Verfahren (#235) bleibt RUNNING mit #242 als nächstem Schritt.
 
 Open verdict queue (all `owner-verdict`, to verify against the installed builds): #238, #239/#240, #233, #232, #230, #229, #228, #226, #225, #224, #223, #222, #219/#217, #214, #153, #210 — the detailed owner checks live in [HANDOFF.md](HANDOFF.md), the per-issue implementation detail in the `state/` theme files. (#205 and #207 were closed as obsolete by #231 — their content is contract C, which is shipped.)
 
 ## Shipped work by area
 
 * [Foundations](state/foundations.md) — 1 section, newest first
-* [Build, Release and Distribution](state/build-release.md) — 7 sections
+* [Build, Release and Distribution](state/build-release.md) — 8 sections
 * [IME and the Target Field](state/ime-field.md) — 12 sections
 * [Session Lifecycle](state/session-lifecycle.md) — 11 sections
 * [Audio Pipeline](state/audio-pipeline.md) — 14 sections
@@ -30,10 +30,12 @@ file listed above.
 
 ## Current Focus
 
-**#244 CLOSED (Owner-Verdikti 2026-12-08, „it is done", Floor-Build auf allen drei Geräten); #242 ist der nächste Schritt.** `9888fc9`+`fcc8f3d`+`956d194` (Wellen 1–3) + `3c390d8`/`1c0b177`/`e4347aa`/`4ea102a` (Code-Review) + `21f8781`/`b993aee` (Floor + Guard-Fix). Die unabhängige Cap-Arithmetik deckte en Route einen echten Produktionsbug (Sticky-Bar-Höhe floss nie in den Cap — `contentBottomPx` cachte zur falschen Zeit). Owner-Entscheidungen: Floor 30 %, GitHub nur Share-Empfänger (kein PAT/API-Client), Ein-Leisten-Regel für zugeklappte Felder, einheitliche 4×2-Matrix mit verbindlichem „None Yet". Nächster Schritt: #242 (Wrap-Spinner gekoppelt an Settings, ✦→Raumschiff).
+**#243 CLOSED (2026-12-08, Evaluation-only — die SDK-Wellen sind ausgerufen); #242 bleibt der nächste Schritt.** Evaluationstick: kein Code, Repo unverändert (`d295ba1`); Bericht = Issue-Kommentar, Plan-Kommentar 7530707901 = kanonischer Plan (Revision 4). Zentrale Korrekturen der Issue-Analyse: OGG-Muxer + Opus-Encoder seit API 29 (nicht 30), `String.isBlank()` seit 33 (Extension-Bindung, keine Rewrite-Welle), `ACCESS_LOCAL_NETWORK` als Welle-B-Kernposten, Play-Deklaration 25.08.2027. Owner-Entscheidungen + Wellenaufteilung: `decisions/build-release.md` (2026-12-08-Eintrag), Umsetzungsdetail: [state/build-release.md](state/build-release.md) (Abschnitt „#243"). Nächster Schritt bleibt #242; die Wellen starten danach.
 
 ## Pending
 
+- [ ] **#245/#246/#247 (SDK-Wellen aus #243, starten NACH #242)**: minSdk 29-Patch (#245: Lint-Inventar per NewApi-Lauf, API-29-Emulator-Matrix mit VIER Vorbedingungen, die vier „API 30"-Wissenskorrekturen, README.md:164 amending), targetSdk 37-Patch (#246: `ACCESS_LOCAL_NETWORK`-Konzept, CT-Verifikation, OldTargetApi-Einlösung, Update-Notices im selben Zug, Play-Deklaration 25.08.2027), Aufräumen (#247). Plan = Issue-Kommentar 7530707901 auf #243; Bericht = 7531993674.
+- [ ] **#248 (Watch)**: Play Large-Screen-Quality Stufe 3 ab April 2027 (Pressebericht, unverifiziert) — gegen die offizielle Quelle verifizieren und mit dem 2027er Release-Timing (#246) zusammenbringen.
 - [ ] **#242 (OPEN, als nächstes)**: Wrap-Spinner 80/120/200/„ohne Zeilenumbruch" in der Polier-Zeile, bidirektional an die Settings-Einstellung gekoppelt; ✦ 90° im Uhrzeigersinn (aufsteigendes Raumschiff, Owner-Entscheidung).
 - [ ] **Owner-Verdikti offen**: #238 (warme Palette, 4 Checkpunkte im Issue-Kommentar), #239/#240 (RAW-Vertrag, 4 Checkpunkte) — der Owner prüft optisch und auf Verhalten.
 - [ ] **Palette-Ausbreitung (nach #242)**: Settings/Providers/Prompts/Output/Advanced tragen noch den neutralen Grund.
@@ -44,7 +46,7 @@ file listed above.
 - [ ] **UI redesign rides the #235 epic now** (was "owner-planned, not yet an issue") — waves #239/#240 → #238 → #242, then 1.6.x patch releases; #215/#216 fix candidates ride the same patches; #156 waits for the stabilized redesign.
 
 ## Device Notes
-- `68251JEA307489` = **Pixel 10a — new lab member 2026-11-28**: GrapheneOS 2026111801, bootloader RE-LOCKED (verified boot active), VPN fleet member `pixel10a` @ 10.8.0.6. **2026-12-03: v1.6.0/10600 installed IN PLACE** (`installRelease`, "Installed on 1 device."; config preserved). Open question: app-level DNS behind the OpenVPN split tunnel (see `pitfalls/device-lab.md`); Play/BAWAG test pending.
+- `68251JEA307489` = **Pixel 10a — new lab member 2026-11-28**: GrapheneOS 2026111801, bootloader RE-LOCKED (verified boot active), VPN fleet member `pixel10a` @ 10.8.0.6. **2026-12-03: v1.6.0/10600 installed IN PLACE** (`installRelease`, "Installed on 1 device."; config preserved). **2026-12-08: per USB attached während #243** — Android 16 macht das Gerät zum Regression-Fahrzeug für die SDK-Wellen #245/#246 (kein Install im Evaluationstick — evaluation-only); kein Android 17 in der Flotte. Open question: app-level DNS behind the OpenVPN split tunnel (see `pitfalls/device-lab.md`); Play/BAWAG test pending.
 - `f6de166c` = OnePlus 7T — the owner's DAILY DRIVER. **2026-12-03: v1.6.0/10600 installed IN PLACE** (`installRelease`, "Installed on 1 device."; config, permissions and `firstInstallTime` preserved — 2026-08-22/2026-10-03 era preserved across all in-place updates).
 - `R7SRB06XF5K` = SM-A032F — **2026-12-03: v1.6.0/10600 installed IN PLACE** (`installRelease`, "Installed on 1 device."; `firstInstallTime=2026-10-03` verified). This is the device whose log measured the 2320 ms room-noise zombie (#233). The full study corpus (38 WAVs) stays at `files/samples/`.
 - gregor up (2026-10-12): reachable via `htl.graf.priv.at` (nginx 80→443, OpenAI-compatible `/v1/`); the #129 research arms measured ~16–20 s per arm (probe 16 s end-to-end incl. join + shadow reference).

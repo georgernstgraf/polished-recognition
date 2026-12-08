@@ -3,13 +3,23 @@ type: Decisions
 title: Decisions — Build, Release and Distribution
 description: Gradle and toolchain, signing, CI, lint gates, versioning, the Play and F-Droid channels, listing assets and the repo docs.
 tags: [knowledge, decisions, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-03T09:30:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-08T22:35:00Z }
 status: stable
 ---
 
 # Decisions — Build, Release and Distribution
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-08: #243 — SDK-Bumps getrennt ausliefern; Emulator als Verifikationsfahrzeug; compress_audio bleibt auf Android 10 unverändert
+
+Die Owner-Entscheidungen des Evaluationsticks #243 (Bericht = Issue-Kommentar 7531993674; die Umsetzung läuft als Wellen #245/#246/#247):
+
+- **Getrennte Patches:** minSdk 29 zuerst als eigener 1.6.x-Patch (#245), targetSdk 37 danach als separater Patch (#246) — nie in einem Release mischen; Ursachen bleiben bei Regression eindeutig zuordenbar. Play-Termindruck besteht nicht (Deklarations-/Targeting-Deadline 2027).
+- **Emulator als Verifikationsfahrzeug für beide Bumps:** kein Android-10-Gerät im Labor (OnePlus läuft OxygenOS 12), Android 17 läuft nirgends in der Flotte (Emulator-Top: API 36.1-Image; Geräte: Android 12/13/16). Der Agent installiert fehlende Images/AVDs selbst (android-37 fehlt; android-29 ist komplett vorhanden inkl. `Medium_Phone_API_29`); die drei Owner-Geräte verifizieren nur Regression.
+- **compress_audio bleibt auf Android 10 unverändert** — kein Verbernen des Settings-Schalters, kein SDK-Gate im Getter: die Issue-Prämisse „OGG erst ab API 30" war falsch (MUXER_OUTPUT_OGG und der Opus-Encoder sind seit API 29 verfügbar; `String.isBlank()` seit 33 mit Extension-Bindung, keine Crash-Welle). Die Hide-the-Button-Entscheidung vom 2026-12-08 beruhte auf der falschen Prämisse und ist supersedet. Kontingenz: schlägt der Emulator-Lauf trotz der vier Vorbedingungen (Schalter ON, Test-Provider, Evidence-Retention > 0, Mikrofon-Grant/PCM-Ausbeute) fehl, kehrt die Frage mit Belegen an den Owner zurück.
+- **`OldTargetApi`-Einlösung gekoppelt an #246:** der Ignore (mit Ablaufdatum, #234) wird entfernt, sobald compileSdk/targetSdk 37 steht; lint muss dann lokal UND in CI grün sein. Play-Console-Deklaration für `ACCESS_LOCAL_NETWORK` ist wirksam ab **25.08.2027** (der 27.01.2027 betrifft nur Location/Contacts — häufige Verwechslung, Quelle: Play-Policy answer/16909972).
+- **Watch:** #248 — Play Large-Screen-Quality Stufe 3 ab April 2027 (Pressebericht, unverifiziert) kann das Release-Timing 2027 beeinflussen.
 
 ## 2026-12-03: #234 — v1.6.0 trotz 13 offenen Verdikten; Known Issues mitshipped; UI-Redesign in PATCH-Versionen; OldTargetApi ignoriert
 

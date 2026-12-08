@@ -1,5 +1,13 @@
 # Persistence Log
 
+## 2026-12-08, spät (#243 GESCHLOSSEN — SDK-Evaluation, Wellen #245/#246/#247 + #248 ausgerufen)
+
+* **Update**: [decisions/build-release.md](decisions/build-release.md) — Entscheid 2026-12-08: Bumps getrennt (minSdk-Patch zuerst), Emulator als Verifikationsfahrzeug (Agent installiert Images/AVDs), compress_audio unverändert auf Android 10 (Hide/Gate supersedet), OldTargetApi-Einlösung in #246, Play-Deklaration 25.08.2027.
+* **Update**: [state/build-release.md](state/build-release.md) — neuer Abschnitt „#243": korrigierte Prämissen (OGG/Encoder seit 29, isBlank seit 33), Welle-B-Kernposten ACCESS_LOCAL_NETWORK, die vier bis #245 falschen „API 30"-Stellen, Wellenüberblick.
+* **Update**: [STATE.md](STATE.md) — Statuszeile (#243 CLOSED, Wellen ausgerufen, Start nach #242), Current Focus, Pending (+Wellen, +#248-Watch), Device Notes (Pixel 10a 2026-12-08 per USB, Android 16 = Regression-Fahrzeug).
+* **Update**: [HANDOFF.md](HANDOFF.md) — #243-Block mit Wellen-Verweisen und der „API 30"-Lesefalle vorne.
+* **Kontext**: Pipeline-Run (issue-pipeline): Plan-Review 3 Runden, Code-Review 3 Runden — beide `approved`; 6 Blocking-Items insgesamt (die letzten zwei trafen den Orchestrator selbst: doppelposteter Plan-Kommentar + stale kanonischer Plan). Deliverable = Evaluationsbericht (Issue-Kommentar 7531993674); kein Code, Repo unverändert `d295ba1`; erzwungene Gesamtsuite grün (49/49) beim Close. #243 autonom geschlossen (Sub-Issue-Check: 0 zum Close-Zeitpunkt); danach #245/#246/#247 als Sub-Issues formal verlinkt + #248 (N14b-Seitenfund: Play Large-Screen Stufe 3) angelegt. En-route-Fix in opencode-helpers (716713f, #149): opencode v2.4.6 skippt Agent-Dateien mit doppelten YAML-Schlüsseln im Frontmatter — Agent-Dateien werden nicht gewatcht, erst ein Service-Restart lädt sie neu.
+
 ## 2026-12-08, Abend (#244 GESCHLOSSEN — Owner-Verdikti „it is done", Build auf allen drei Geräten)
 
 * **Update**: [state/workbench.md](state/workbench.md) — #244-Install-Stand finalisiert (alle drei Geräte, Verdikti empfangen, Restpunkt notiert).
