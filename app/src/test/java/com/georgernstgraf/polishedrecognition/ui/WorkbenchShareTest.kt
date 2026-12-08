@@ -92,6 +92,16 @@ class WorkbenchShareTest {
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
         assertThat(chooser.action).isEqualTo(Intent.ACTION_CHOOSER)
+        // #244 (review B4): the SENDER pin on the LEGACY runtime — the
+        // SDK-34 framework writes the IntentSender under the LEGACY extra;
+        // the modern extra must be absent here (the split at API 35).
+        assertThat(chooser.getParcelableExtra<android.content.IntentSender>(
+            Intent.EXTRA_CHOSEN_COMPONENT_INTENT_SENDER
+        )).isNotNull()
+        @Suppress("DEPRECATION")
+        assertThat(chooser.getParcelableExtra<android.content.IntentSender>(
+            Intent.EXTRA_CHOOSER_RESULT_INTENT_SENDER
+        )).isNull()
         // The share intent is NESTED under EXTRA_INTENT (the createChooser
         // contract on EVERY API).
         val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
@@ -164,7 +174,13 @@ class WorkbenchShareTest {
 
     @Test
     fun `a legacy callback persists the chosen app package`() {
+        val icon = android.graphics.drawable.ColorDrawable(0xFF00CC00.toInt())
         val activity = launch()
+        // The icon path is deterministic through the loader seam (the
+        // platform getApplicationIcon is not resolvable under Robolectric).
+        activity.appIconLoader = { pkg ->
+            if (pkg == "com.example.share") icon else null
+        }
 
         val broadcast = Intent(WorkbenchActivity.ACTION_SHARE_TARGET_PICKED)
             .setPackage(activity.packageName)
@@ -178,6 +194,64 @@ class WorkbenchShareTest {
             .isEqualTo("com.example.share")
         // The icon followed: the tint is gone (R2/N2 — the logo's own colours).
         assertThat(activity.button(R.id.workbench_share_raw_top).imageTintList).isNull()
+        assertThat(activity.button(R.id.workbench_share_raw_top).drawable)
+            .isSameInstanceAs(icon)
+    }
+
+    /**
+     * #244 (review B1): a COLD START with a pre-filled lastShareTarget shows
+     * the last app's icon AND the dropped tint — WITHOUT any call to
+     * renderShareIcon() from the test. The lifecycle call (onCreate, after
+     * the tint capture) is the thing under test here; the old test hid this
+     * exact gap by calling the render method itself.
+     */
+    @Test
+    fun `a cold start renders the persisted last-share icon without a callback`() {
+        SettingsStore(context).lastShareTarget = "com.example.coldstart"
+        val icon = android.graphics.drawable.ColorDrawable(0xFF00CC00.toInt())
+        val controller = Robolectric.buildActivity(WorkbenchActivity::class.java)
+        // The seam must be in place BEFORE onCreate — the lifecycle call is
+        // the subject, so the icon has to come from the injected loader.
+        controller.get().appIconLoader = { pkg ->
+            if (pkg == "com.example.coldstart") icon else null
+        }
+        controller.get().ioDispatcher = Dispatchers.Unconfined
+        val activity = controller.setup().get()
+
+        val rawTop = activity.button(R.id.workbench_share_raw_top)
+        assertThat(rawTop.drawable).isSameInstanceAs(icon)
+        assertThat(rawTop.imageTintList).isNull()
+        // All four buttons render the same icon.
+        assertThat(activity.button(R.id.workbench_share_polished_bottom).drawable)
+            .isSameInstanceAs(icon)
+    }
+
+    /**
+     * #244 (review B1): the recreation path too — a saved-instance recreate
+     * with a pre-filled target must render the icon from the lifecycle.
+     */
+    @Test
+    fun `a recreated screen renders the persisted last-share icon`() {
+        SettingsStore(context).lastShareTarget = "com.example.recreate"
+        val icon = android.graphics.drawable.ColorDrawable(0xFF00CC00.toInt())
+        val controller = Robolectric.buildActivity(WorkbenchActivity::class.java)
+        controller.get().appIconLoader = { pkg ->
+            if (pkg == "com.example.recreate") icon else null
+        }
+        controller.get().ioDispatcher = Dispatchers.Unconfined
+        controller.setup()
+        val saved = Bundle()
+        controller.pause().stop()
+        controller.saveInstanceState(saved)
+        controller.destroy()
+        val reborn = Robolectric.buildActivity(WorkbenchActivity::class.java)
+        reborn.get().appIconLoader = controller.get().appIconLoader
+        reborn.get().ioDispatcher = Dispatchers.Unconfined
+        val recreated = reborn.create(saved).start().resume().visible().get()
+
+        val rawTop = recreated.findViewById<ImageButton>(R.id.workbench_share_raw_top)
+        assertThat(rawTop.drawable).isSameInstanceAs(icon)
+        assertThat(rawTop.imageTintList).isNull()
     }
 
     // -------------------------------------------------------- the icon rules
@@ -193,15 +267,23 @@ class WorkbenchShareTest {
         assertThat(before).isNotNull()
 
         // The last app's icon takes over — the tint is DROPPED so the logo
-        // keeps its own colours (never a one-colour silhouette).
-        SettingsStore(context).lastShareTarget = "android"
+        // keeps its own colours (never a one-colour silhouette). The loader
+        // is injected: the platform getApplicationIcon is not resolvable
+        // under Robolectric, and the seam makes the ICON path deterministic.
+        val icon = android.graphics.drawable.ColorDrawable(0xFF00CC00.toInt())
+        activity.appIconLoader = { pkg ->
+            if (pkg == "com.example.app") icon else null
+        }
+        SettingsStore(context).lastShareTarget = "com.example.app"
         activity.renderShareIcon()
 
         assertThat(activity.button(R.id.workbench_share_raw_top).imageTintList).isNull()
+        assertThat(activity.button(R.id.workbench_share_raw_top).drawable).isSameInstanceAs(icon)
         assertThat(activity.button(R.id.workbench_share_polished_bottom).imageTintList).isNull()
 
         // The app disappears (or nothing was shared): the glyph comes back
-        // and the layout tint is restored.
+        // and the layout tint is restored. The loader returning null for the
+        // unknown package exercises the same fallback path.
         SettingsStore(context).lastShareTarget = null
         activity.renderShareIcon()
         assertThat(activity.button(R.id.workbench_share_raw_top).imageTintList)
@@ -210,12 +292,12 @@ class WorkbenchShareTest {
             .isEqualTo(activity.button(R.id.workbench_share_polished_bottom)
                 .let { activity.shareTintForTest(it.id) })
 
-        // A deinstalled app never crashes the render — the loader failure is
-        // caught (the call completing IS the assertion; whether this sandbox
-        // resolves a stub icon or throws is a Robolectric detail, the device
-        // check verifies the real fallback and the original-colour logo).
+        // A deinstalled app falls back deterministically through the seam:
+        // the loader returns null, the glyph and the layout tint return.
         SettingsStore(context).lastShareTarget = "com.example.uninstalled"
         activity.renderShareIcon()
+        assertThat(activity.button(R.id.workbench_share_raw_top).imageTintList)
+            .isEqualTo(before)
     }
 
     /**
@@ -274,13 +356,14 @@ class WorkbenchShareModernPathTest {
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
         assertThat(chooser.action).isEqualTo(Intent.ACTION_CHOOSER)
         // The SDK-35 framework writes the sender under the MODERN extra
-        // (Flags.enableChooserResult is on there) — the legacy extra must be
-        // EMPTY on this runtime (never both).
-        assertThat(chooser.getParcelableExtra<PendingIntent>(
+        // (Flags.enableChooserResult is on there) — read with the CORRECT
+        // type (createChooser stores the IntentSender itself); the legacy
+        // extra must be EMPTY on this runtime (never both).
+        assertThat(chooser.getParcelableExtra<android.content.IntentSender>(
             Intent.EXTRA_CHOOSER_RESULT_INTENT_SENDER
         )).isNotNull()
         @Suppress("DEPRECATION")
-        assertThat(chooser.getParcelableExtra<PendingIntent>(
+        assertThat(chooser.getParcelableExtra<android.content.IntentSender>(
             Intent.EXTRA_CHOSEN_COMPONENT_INTENT_SENDER
         )).isNull()
         // The share intent stays NESTED under EXTRA_INTENT on every API.
@@ -291,9 +374,14 @@ class WorkbenchShareModernPathTest {
 
     @Test
     fun `a ChooserResult callback persists the chosen app package`() {
+        val icon = android.graphics.drawable.ColorDrawable(0xFF00CC00.toInt())
         val controller = Robolectric.buildActivity(WorkbenchActivity::class.java)
         controller.get().ioDispatcher = Dispatchers.Unconfined
         val activity = controller.setup().get()
+        // The icon path is deterministic through the loader seam.
+        activity.appIconLoader = { pkg ->
+            if (pkg == "com.example.modern") icon else null
+        }
 
         // The ChooserResult constructor is @TestApi — build it through its
         // Parcelable shape instead.
@@ -317,6 +405,8 @@ class WorkbenchShareModernPathTest {
         assertThat(SettingsStore(context).lastShareTarget).isEqualTo("com.example.modern")
         assertThat(activity.findViewById<ImageButton>(R.id.workbench_share_raw_top).imageTintList)
             .isNull()
+        assertThat(activity.findViewById<ImageButton>(R.id.workbench_share_raw_top).drawable)
+            .isSameInstanceAs(icon)
     }
 
     /**

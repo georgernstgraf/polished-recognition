@@ -114,13 +114,19 @@ import kotlin.math.ceil
  * field has no input connection). The two action rows below are identical —
  * promote + empty Polished at both Polish sites, with promote as an up arrow.
  *
- * #239/#240 give the Raw section its own contract: the collapsed state is no
- * longer a preview line but the capped field itself (about five scrollable,
- * read-only rows), the expanded state is editable inside a height cap (half
- * of the remaining screen space — the #232 pattern), so the action zones
- * stay on the page, and the page never scrolls itself (a bring-into-view
- * request is refused by [StableScrollView]; growth is handled inside the Raw
- * area with the layout-change caret hook). Polished keeps the #189 shape.
+ * #239/#240 give the Raw section its own contract, AMENDED by #244: the
+ * collapsed state is a real greyed PREVIEW area again ([rawPreview] inside
+ * its own capped scroller — never the editable field), capped at half of the
+ * VISIBLE window's remaining space while Polished carries text and at the
+ * full remaining height when it does not; the expanded state is editable
+ * inside a height cap (half of the visible window's remaining space — the
+ * #232 pattern), so the action bars above and below stay on the page, and
+ * the page never scrolls itself (a bring-into-view request is refused by
+ * [StableScrollView]; growth is handled inside the Raw area with the
+ * layout-change caret hook, which fires only on real text/caret changes).
+ * Polished keeps the #189 shape. Each expanded field carries its action bar
+ * TWICE, a collapsed one exactly once; the Polished bar's bottom copy is the
+ * sticky bar below the scroll view.
  */
 class WorkbenchActivity : Activity() {
 
@@ -261,10 +267,11 @@ class WorkbenchActivity : Activity() {
     private lateinit var rawChevron: ImageView
 
     /**
-     * #239: the capped inner scroller around Raw. Collapsed it keeps about
-     * five text rows visible (scrollable, NOT editable); expanded it caps
-     * the editable field at half of the remaining screen space — growth is
-     * handled here, never by the page (#240).
+     * #239: the capped inner scroller around the EDITABLE Raw field
+     * (#244 amended the collapsed stand-in: that is now the greyed preview
+     * area [rawPreviewScroll], never this scroller). Expanded it caps the
+     * editable field at half of the VISIBLE window's remaining space —
+     * growth is handled here, never by the page (#240).
      */
     private lateinit var rawScroll: MaxHeightScrollView
 
@@ -538,6 +545,11 @@ class WorkbenchActivity : Activity() {
             IntentFilter(ACTION_SHARE_TARGET_PICKED),
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        // #244 (review B1): a cold start or recreation must show the LAST
+        // shared app's icon immediately — the receiver only paints on the
+        // NEXT chooser callback. The tints are captured above, so the render
+        // sees the layout tints on the fallback path.
+        renderShareIcon()
         // #222: the owned toast strip — an overlay on the activity's content
         // root, anchored by ToastStripPolicy at ~60 % of the usable height.
         // Attached here (the overlay must exist before any recovery toast),
@@ -1752,26 +1764,37 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
+     * #244 (share wave): the app-icon loader behind the share buttons —
+     * `null` (a deinstalled app, a failing loader, an icon-less package) or
+     * a thrown error falls back to the generic glyph. `internal` so the
+     * tests can inject an icon and exercise the REAL render path — the
+     * platform `getApplicationIcon` is not resolvable under Robolectric.
+     */
+    internal var appIconLoader: (String) -> android.graphics.drawable.Drawable? = { pkg ->
+        try {
+            packageManager.getApplicationIcon(pkg)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
      * #244 (share wave): renders the share buttons' icon — the LAST shared
      * app's icon in its own colours (imageTintList = null), the generic
-     * share glyph with the restored layout tint otherwise. Covered by the
-     * try: a deinstalled app or a failing loader falls back to the glyph.
+     * share glyph with the restored layout tint otherwise.
      */
     internal fun renderShareIcon() {
         val target = settings.lastShareTarget
         for (button in shareButtons) {
-            if (target == null) {
+            val icon = if (target == null) null else appIconLoader(target)
+            if (icon == null) {
                 restoreShareFallback(button)
                 continue
             }
-            try {
-                button.setImageDrawable(packageManager.getApplicationIcon(target))
-                // R2/N2: the logo keeps its own colours — the one-colour
-                // silhouette of a tinted foreign icon is never acceptable.
-                button.imageTintList = null
-            } catch (_: Exception) {
-                restoreShareFallback(button)
-            }
+            button.setImageDrawable(icon)
+            // R2/N2: the logo keeps its own colours — the one-colour
+            // silhouette of a tinted foreign icon is never acceptable.
+            button.imageTintList = null
         }
     }
 
