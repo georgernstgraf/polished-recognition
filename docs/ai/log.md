@@ -1,5 +1,14 @@
 # Persistence Log
 
+## 2026-12-08, Abend (#244 GESCHLOSSEN — Owner-Verdikti „it is done", Build auf allen drei Geräten)
+
+* **Update**: [state/workbench.md](state/workbench.md) — #244-Install-Stand finalisiert (alle drei Geräte, Verdikti empfangen, Restpunkt notiert).
+* **Update**: [HANDOFF.md](HANDOFF.md) — der #244-Block ist erledigt und wanderte nach HISTORY.md; #235-Headline auf den geschlossenen Stand.
+* **Update**: [STATE.md](STATE.md) — Statuszeile, Verdikti-Queue (ohne #244), Current Focus, Pending auf den geschlossenen Stand; #242 ist der nächste Schritt.
+* **Update**: [HISTORY.md](HISTORY.md) — der abgeschlossene #244-HANDOFF-Eintrag (append-only).
+* **Update**: [FEATURES.md](../FEATURES.md) — ein nutzersichtbarer Satz zu #244 (Fixes, Preview/None Yet, Share mit Last-App-Icon, Tastatur-Floor).
+* **Kontext**: Issue #244 mit Owner-Verdikti geschlossen (Sub-Issue-Check: 0 offen); der Owner installierte das Build selbst auf alle drei Geräte.
+
 ## 2026-12-08 (#244 — Workbench-Korrekturen ausgeliefert: drei Wellen + Code-Review + Floor)
 
 * **Update**: [state/workbench.md](state/workbench.md) — #244-Abschnitt erweitert: Review-Welle (Cold-Start-Share-Icon + `appIconLoader`-Seam, der echte Sticky-Bar-Cap-Bug aus der unabhängigen Arithmetik, getrennte Share-Flags, Gatter-Läufe Exit 0 beide Modi auf dem OnePlus), Floor (`21f8781`, Owner-Entscheidung 30 %), Guard-Parsing-Fix (`b993aee`), Install-Stand (Pixel Floor-Build; A03 + OnePlus pending ohne Take in Flight).

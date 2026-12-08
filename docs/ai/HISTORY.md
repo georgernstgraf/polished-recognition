@@ -3,7 +3,7 @@ type: History Archive
 title: History
 description: Append-only archive of superseded decisions and pruned entries.
 tags: [knowledge, history, audit]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-08T20:13:35Z }
 status: stable
 ---
 
@@ -331,3 +331,8 @@ echter Textwechsel, also ein ehrlicher #118-Churn-Zeitstempel — der
 „2m"-Quirk im Pausefall ist mitgelöst.
 
 (Superseding entry: `docs/ai/decisions/session-lifecycle.md` — „2026-11-29: #230 — Vertrag C, Welle 2b: der stille Park".)
+
+## 2026-12-08 (COMPLETED 2026-12-08, origin: HANDOFF.md, reason: #244 closed — Owner verdict "it is done", build on all three devices): #244 Workbench-Korrekturen
+
+Aus HANDOFF.md entfernt (erledigt; die Fachdetails leben in state/workbench.md + decisions/workbench.md):
+**#244 (2026-12-08, IMPLEMENTIERT — OPEN, `owner-verdict` zu setzen): Workbench-Korrekturen — 10 Commits `9888fc9`→`b993aee` auf main, Suite erzwungen grün, Lint 0.** Drei Wellen (Bugfix: erreichbarer Expanded-Text + lebender Sprach-Spinner mit rotationsfestem Seed-Guard; Layout: Sticky-Bar, Ein-Leisten-Regel, echte Raw-Vorschau, verbindliche „None Yet"-Platzhalter, Collapse-Preview; Share: ACTION_SEND-Chooser mit ChooserResult/Legacy-Dual-Callback, Last-App-Icon) + Script-Welle (Pixel-Gates `--expect-node`/`--expect-visible`/`--expect-gone`, Exit 2) + Review-Welle (Cold-Start-Icon, Live-Merge der Sticky-Bar-Höhe, unabhängige Cap-Arithmetik) + Floor (Owner-Entscheidung: Expanded-Cap ≥ 30 % des sichtbaren Fensters). Non-blocking Restpunkt: Share-Fallback-Tests pinnen nur den Tint, nicht die `ic_share`-Glyphe selbst.

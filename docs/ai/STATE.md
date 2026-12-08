@@ -3,15 +3,15 @@ type: State
 title: Project State
 description: Current project status and pointers to the open threads.
 tags: [knowledge, state]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-08T19:21:47Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-08T20:13:35Z }
 status: stable
 ---
 
 # Project State
 
-Current status as of 2026-12-08: **the Workbench correction wave #244 is IMPLEMENTED (10 commits on main, suite forced green, lint 0) and waits for the owner device check; the UI redesign procedure (#235) stays RUNNING with #242 next.** #244 shipped: the reachable expanded text, the working language spinner (rotation-safe seed guard), the sticky bar + one-bar rule + real raw preview + mandatory „None Yet" placeholders, share via the app chooser with the last-shared app's icon and the dual ChooserResult/legacy callback, the pixel-gate tooling, and the owner-decided keyboard-open floor (expanded cap ≥ 30 % of the visible window). Pixel carries the floor build; A03 + OnePlus pending an install window without a take in flight.
+Current status as of 2026-12-08 (evening): **#244 (Workbench-Korrekturen) CLOSED — the owner verdict "it is done" came with the floor build installed on ALL THREE devices (`installRelease`, „Installed on 3 devices"); the UI redesign procedure (#235) stays RUNNING with #242 next.** #244 shipped: the reachable expanded text, the working language spinner (rotation-safe seed guard), the sticky bar + one-bar rule + real raw preview + mandatory „None Yet" placeholders, share via the app chooser with the last-shared app's icon and the dual ChooserResult/legacy callback, the pixel-gate tooling, and the owner-decided keyboard-open floor (expanded cap ≥ 30 % of the visible window). A non-blocking rest point (pin the `ic_share` glyph in the fallback tests) is noted for a follow-up wave.
 
-Open verdict queue (all `owner-verdict`, to verify against the installed builds): **#244** (8-point checklist in the issue), #238, #239/#240, #233, #232, #230, #229, #228, #226, #225, #224, #223, #222, #219/#217, #214, #153, #210 — the detailed owner checks live in [HANDOFF.md](HANDOFF.md), the per-issue implementation detail in the `state/` theme files. (#205 and #207 were closed as obsolete by #231 — their content is contract C, which is shipped.)
+Open verdict queue (all `owner-verdict`, to verify against the installed builds): #238, #239/#240, #233, #232, #230, #229, #228, #226, #225, #224, #223, #222, #219/#217, #214, #153, #210 — the detailed owner checks live in [HANDOFF.md](HANDOFF.md), the per-issue implementation detail in the `state/` theme files. (#205 and #207 were closed as obsolete by #231 — their content is contract C, which is shipped.)
 
 ## Shipped work by area
 
@@ -30,12 +30,11 @@ file listed above.
 
 ## Current Focus
 
-**#244 (Workbench-Korrekturen) IMPLEMENTIERT — Owner-Verdikti offen; danach #242.** `9888fc9`+`fcc8f3d`+`956d194` (Wellen 1–3) + `3c390d8`/`1c0b177`/`e4347aa`/`4ea102a` (Code-Review) + `21f8781`/`b993aee` (Floor + Guard-Fix). Die unabhängige Cap-Arithmetik deckte en Route einen echten Produktionsbug (Sticky-Bar-Höhe floss nie in den Cap — `contentBottomPx` cachte zur falschen Zeit). Owner-Entscheidungen: Floor 30 %, GitHub nur Share-Empfänger (kein PAT/API-Client), Ein-Leisten-Regel für zugeklappte Felder, einheitliche 4×2-Matrix mit verbindlichem „None Yet". Nächster Schritt nach dem Verdikti: #242 (Wrap-Spinner gekoppelt an Settings, ✦→Raumschiff).
+**#244 CLOSED (Owner-Verdikti 2026-12-08, „it is done", Floor-Build auf allen drei Geräten); #242 ist der nächste Schritt.** `9888fc9`+`fcc8f3d`+`956d194` (Wellen 1–3) + `3c390d8`/`1c0b177`/`e4347aa`/`4ea102a` (Code-Review) + `21f8781`/`b993aee` (Floor + Guard-Fix). Die unabhängige Cap-Arithmetik deckte en Route einen echten Produktionsbug (Sticky-Bar-Höhe floss nie in den Cap — `contentBottomPx` cachte zur falschen Zeit). Owner-Entscheidungen: Floor 30 %, GitHub nur Share-Empfänger (kein PAT/API-Client), Ein-Leisten-Regel für zugeklappte Felder, einheitliche 4×2-Matrix mit verbindlichem „None Yet". Nächster Schritt: #242 (Wrap-Spinner gekoppelt an Settings, ✦→Raumschiff).
 
 ## Pending
 
-- [ ] **#244 Owner-Verdikti (Floor-Build auf dem Pixel; A03 + OnePlus pending Install ohne Take in Flight)** — 8-Punkte-Checkliste im Issue-Kommentar; Restpunkt: Share-Fallback-Tests pinnen nur den Tint (non-blocking).
-- [ ] **#242 (OPEN, als nächstes nach #244-Verdikti)**: Wrap-Spinner 80/120/200/„ohne Zeilenumbruch" in der Polier-Zeile, bidirektional an die Settings-Einstellung gekoppelt; ✦ 90° im Uhrzeigersinn (aufsteigendes Raumschiff, Owner-Entscheidung).
+- [ ] **#242 (OPEN, als nächstes)**: Wrap-Spinner 80/120/200/„ohne Zeilenumbruch" in der Polier-Zeile, bidirektional an die Settings-Einstellung gekoppelt; ✦ 90° im Uhrzeigersinn (aufsteigendes Raumschiff, Owner-Entscheidung).
 - [ ] **Owner-Verdikti offen**: #238 (warme Palette, 4 Checkpunkte im Issue-Kommentar), #239/#240 (RAW-Vertrag, 4 Checkpunkte) — der Owner prüft optisch und auf Verhalten.
 - [ ] **Palette-Ausbreitung (nach #242)**: Settings/Providers/Prompts/Output/Advanced tragen noch den neutralen Grund.
 - [ ] **F-Droid pickup watch (issue #234 closed, watch rides here)** — v1.6.0 expected on f-droid.org ~2026-12-06 (tag 2026-12-03 + 3–5 days); verify the suggested version flips to 10600.

@@ -6,6 +6,13 @@ ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 - Version 1.6.0 is on Google Play (alpha track) and F-Droid — the release that
   carries the keyboard-bar transcript, the send-only-commits IME contract and
   the never-lose-a-dictation Workbench rescue to every user. (2026-12-03, #234)
+- The Workbench texts are fixed and shareable: the expanded text is reachable
+  again, the language picker works (and survives rotation), collapsed fields
+  show one tidy bar with a greyed preview or an honest "None Yet" instead of
+  dead space, the action bar sticks to the bottom, and Share hands the text to
+  any app — WhatsApp, Telegram, GitHub — with the last-used app's icon on the
+  button; even with the system keyboard open the editing field keeps a usable
+  third of the screen. (2026-12-08, #244)
 - The dictation preview now sits at the very top of the keyboard: it grows while
   you dictate, stops at half the free screen space and then scrolls (with a
   visible scrollbar, always showing the newest text) — only the five buttons at

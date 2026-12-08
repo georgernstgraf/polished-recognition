@@ -3,7 +3,7 @@ type: State
 title: Project State — Workbench
 description: The Workbench pages, the entry model, the polish sites and the recovery surface.
 tags: [knowledge, state, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-08T19:21:47Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-08T20:13:35Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
 sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242"]
 status: stable
@@ -73,10 +73,11 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   Fenster-Namen (`NotificationShade`).
 - **Offen für den Owner-Check:** die 8-Punkte-Checkliste steht im Plan; obere-vs.-untere
   Raw-Leisten-Variante und die Platzhalter-Optik sind Owner-Blickpunkte. Kein
-  Versions-Bump. **Install-Stand:** Pixel auf dem Floor-Build; A03 + OnePlus PENDING —
-  bei jedem Install-Fenster war ein Take in Flight (ein In-place-Install killt den
-  Prozess und zerstört den In-Memory-Snapshot eines pausierten Takes); Install beim
-  nächsten USB-Besuch ohne laufenden Take.
+  Versions-Bump. **Install-Stand (final, 2026-12-08):** das Floor-Build lief via
+  `installRelease` auf ALLE DREI Geräte (SM-A032F, Pixel 10a, HD1903 — „Installed on
+  3 devices"); der Owner-Check ist erledigt (Verdikti „it is done"), #244 GESCHLOSSEN.
+  Non-blocking Restpunkt für eine Nachfolge-Welle: die Share-Fallback-Tests pinnen
+  nur den Tint, nicht die `ic_share`-Glyphe selbst.
 
 ## #235 — Design-Verfahren: „warm" gewählt, C-Welle UND warme Welle ausgeliefert (2026-12-03)
 
