@@ -148,21 +148,41 @@ class WorkbenchActivity : Activity() {
     private lateinit var nextButton: ImageButton
     private lateinit var newButton: ImageButton
     private lateinit var settingsButton: ImageButton
+
+    /**
+     * #244: the field bars. Every EXPANDED field carries its bar TWICE
+     * (above and below the field — "vollkommen dupliziert"); every COLLAPSED
+     * field carries exactly ONE: Raw keeps its top copy (the row's
+     * Collapse-Preview control lives there), Polished keeps only the sticky
+     * bar — its bottom copy, a SIBLING below the scroll view, visible in
+     * every state. Both copies of a bar have identical children and are
+     * bound together in [updateChrome].
+     */
+    private lateinit var actionsRawTop: LinearLayout
+    private lateinit var actionsRawBottom: LinearLayout
+    private lateinit var actionsPolishedTop: LinearLayout
+    private lateinit var actionsPolishedBottom: LinearLayout
+
     private lateinit var copyRawButton: ImageButton
+    private lateinit var copyRawTopButton: ImageButton
+    private lateinit var copyRawBottomButton: ImageButton
     private lateinit var copyPolishedButton: ImageButton
+    private lateinit var copyPolishedTopButton: ImageButton
     private lateinit var copyPolishedBottomButton: ImageButton
     private lateinit var promoteBButton: ImageButton
     private lateinit var clearPolishedBButton: ImageButton
-    // #213 (revised): the bottom row under the Polished field mirrors the
-    // summary row's trash and promote — same handlers, same enable states.
-    private lateinit var promoteCButton: ImageButton
-    private lateinit var clearPolishedCButton: ImageButton
-    private lateinit var languageA: AutoCompleteTextView
-    private lateinit var languageB: AutoCompleteTextView
+    private lateinit var promoteTopButton: ImageButton
+    private lateinit var clearPolishedTopButton: ImageButton
+    private lateinit var promoteBottomButton: ImageButton
+    private lateinit var clearPolishedBottomButton: ImageButton
     // #213 icon wave: Polish is an icon-only ImageButton now — the in-flight
     // state reads from the icon's alpha (see the bind), not from a text swap.
     private lateinit var polishA: ImageButton
     private lateinit var polishB: ImageButton
+    private lateinit var repolishTopButton: ImageButton
+    private lateinit var repolishBottomButton: ImageButton
+    private lateinit var languageA: AutoCompleteTextView
+    private lateinit var languageB: AutoCompleteTextView
 
     /**
      * #189: the two summary rows — a tap collapses or expands the section
@@ -183,11 +203,55 @@ class WorkbenchActivity : Activity() {
     private lateinit var rawScroll: MaxHeightScrollView
 
     /**
-     * #239: the Raw section's open/closed state — one state per visit, never
-     * persisted (#189). Unlike Polished, the collapsed state is not a
-     * preview line but the capped field itself ([applyRawSection]).
+     * #244 (layout wave): the Raw section's open/closed state — one state per
+     * visit, never persisted (#189). AMENDED against #239: the collapsed
+     * state is no longer the capped field itself but a real PREVIEW area
+     * ([rawPreview] inside [rawPreviewScroll]) — the owner wanted a reading
+     * surface, not the editable field as a stand-in.
      */
     private var rawExpanded = true
+
+    /**
+     * #244: the second stage of the collapsed Raw state — the preview area is
+     * folded away entirely (only the field row remains) and the other field
+     * gets the freed space. A pure reading position: never persisted, never
+     * restored; expanded Raw resets it, so a fresh collapse shows the preview
+     * first.
+     */
+    private var rawPreviewCollapsed = false
+
+    /**
+     * #244: the raw PREVIEW (a TextView, never the EditText) and the
+     * mandatory "None Yet" placeholders of the collapsed, empty state —
+     * shown on every normal page (compose slot, stored dictations) for BOTH
+     * fields; a leftover page shows neither (its reason-aware hint is the
+     * only empty statement, `pitfalls/workbench.md`).
+     */
+    private lateinit var rawPreviewScroll: MaxHeightScrollView
+    private lateinit var rawPreview: TextView
+    private lateinit var noneYetRaw: TextView
+    private lateinit var noneYetPolished: TextView
+
+    /**
+     * #244: the Collapse-Preview control of the collapsed Raw field row —
+     * folds the preview away / brings it back (a toggle).
+     */
+    private lateinit var collapsePreviewButton: Button
+
+    /**
+     * #244: the Polished section's open/closed state, stored explicitly now —
+     * the visibility matrix (placeholders, one-line preview, the bars) reads
+     * the state, not the field's visibility.
+     */
+    private var polishedExpanded = true
+
+    /**
+     * #189: the two summary rows — a tap collapses or expands the section
+     * underneath, the chevron says which state it is in, and the preview line
+     * stands in for the text while the field is collapsed. The state lives for
+     * ONE visit (never persisted, never restored), exactly like #173's
+     * accordion before #178 dropped it.
+     */
     private lateinit var polishedToggle: LinearLayout
     private lateinit var polishedChevron: ImageView
     private lateinit var polishedPreview: TextView
@@ -354,20 +418,36 @@ class WorkbenchActivity : Activity() {
         nextButton = findViewById(R.id.workbench_next)
         newButton = findViewById(R.id.workbench_new)
         settingsButton = findViewById(R.id.workbench_settings)
+        actionsRawTop = findViewById(R.id.workbench_actions_raw_top)
+        actionsRawBottom = findViewById(R.id.workbench_actions_raw_bottom)
+        actionsPolishedTop = findViewById(R.id.workbench_actions_polished_top)
+        actionsPolishedBottom = findViewById(R.id.workbench_actions_polished_bottom)
         copyRawButton = findViewById(R.id.workbench_copy_raw)
+        copyRawTopButton = findViewById(R.id.workbench_copy_raw_top)
+        copyRawBottomButton = findViewById(R.id.workbench_copy_raw_bottom)
         copyPolishedButton = findViewById(R.id.workbench_copy_polished)
+        copyPolishedTopButton = findViewById(R.id.workbench_copy_polished_top)
         copyPolishedBottomButton = findViewById(R.id.workbench_copy_polished_bottom)
         promoteBButton = findViewById(R.id.workbench_promote_b)
         clearPolishedBButton = findViewById(R.id.workbench_clear_polished_b)
-        promoteCButton = findViewById(R.id.workbench_promote_c)
-        clearPolishedCButton = findViewById(R.id.workbench_clear_polished_c)
+        promoteTopButton = findViewById(R.id.workbench_promote_top)
+        clearPolishedTopButton = findViewById(R.id.workbench_clear_polished_top)
+        promoteBottomButton = findViewById(R.id.workbench_promote_bottom)
+        clearPolishedBottomButton = findViewById(R.id.workbench_clear_polished_bottom)
         languageA = findViewById(R.id.workbench_language_a)
         languageB = findViewById(R.id.workbench_language_b)
         polishA = findViewById(R.id.workbench_polish_a)
         polishB = findViewById(R.id.workbench_polish_b)
+        repolishTopButton = findViewById(R.id.workbench_repolish_top)
+        repolishBottomButton = findViewById(R.id.workbench_repolish_bottom)
         rawToggle = findViewById(R.id.workbench_raw_toggle)
         rawChevron = findViewById(R.id.workbench_raw_chevron)
         rawScroll = findViewById(R.id.workbench_raw_scroll)
+        rawPreviewScroll = findViewById(R.id.workbench_raw_preview_scroll)
+        rawPreview = findViewById(R.id.workbench_raw_preview)
+        noneYetRaw = findViewById(R.id.workbench_none_raw)
+        noneYetPolished = findViewById(R.id.workbench_none_polished)
+        collapsePreviewButton = findViewById(R.id.workbench_collapse_preview)
         polishedToggle = findViewById(R.id.workbench_polished_toggle)
         polishedChevron = findViewById(R.id.workbench_polished_chevron)
         polishedPreview = findViewById(R.id.workbench_polished_preview)
@@ -702,11 +782,22 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #244: the sticky action bar's height in pixels — 0 until wave 2 places
-     * the bar as the scroll view's sibling (the cap arithmetic already
-     * accounts for it, so the wave-2 change is data, not arithmetic).
+     * #244: the sticky action bar's height in pixels — the scroll view's
+     * sibling below it (never its child), so the content caps must plan
+     * around it.
      */
-    internal fun stickyBarPx(): Int = 0
+    internal fun stickyBarPx(): Int = maxOf(actionsPolishedBottom.height, 0)
+
+    /**
+     * #244: the test window into the cap basis — the VISIBLE window height
+     * the Raw caps plan against (the display minus the content's bottom
+     * clearance).
+     */
+    internal fun visibleContentHeightPx(): Int =
+        WorkbenchRawHeights.visibleHeightPx(
+            resources.displayMetrics.heightPixels,
+            contentBottomPx,
+        )
 
     /** #173 decision 4: entering the Workbench must show the soft keyboard. */
     private fun revealSoftKeyboard() {
@@ -730,29 +821,50 @@ class WorkbenchActivity : Activity() {
         dismissButton.setOnClickListener { confirmDismissLeftover() }
         prevButton.setOnClickListener { navigate(older = true) }
         nextButton.setOnClickListener { navigate(older = false) }
+        // #244: every bar exists twice when its field is expanded — both
+        // copies run the same handler and read the same enable state (bound
+        // together in updateChrome). The field row's copy affordances stay.
         copyRawButton.setOnClickListener { deliver(rawField.text.toString(), notify = true) }
+        copyRawTopButton.setOnClickListener { deliver(rawField.text.toString(), notify = true) }
+        copyRawBottomButton.setOnClickListener { deliver(rawField.text.toString(), notify = true) }
         copyPolishedButton.setOnClickListener {
             deliver(polishedField.text.toString(), notify = true)
         }
-        // #213: the copy affordance exists twice by design — in the summary row
-        // and under the field ("ganz unten ... nur der Copy-to-Clipboard-Icon");
-        // both deliver the same text.
+        copyPolishedTopButton.setOnClickListener {
+            deliver(polishedField.text.toString(), notify = true)
+        }
         copyPolishedBottomButton.setOnClickListener {
             deliver(polishedField.text.toString(), notify = true)
         }
-        // #178: two Polish sites, one language and one pipeline.
+        // #178/#244: the Polish sites share one language and one pipeline —
+        // the Raw bars carry the sites, the Polished bars carry the
+        // "ask again" controls; all of them run the same polishCurrent().
         polishA.setOnClickListener { polishCurrent() }
         polishB.setOnClickListener { polishCurrent() }
+        repolishTopButton.setOnClickListener { polishCurrent() }
+        repolishBottomButton.setOnClickListener { polishCurrent() }
         promoteBButton.setOnClickListener { promotePolished() }
         clearPolishedBButton.setOnClickListener { emptyPolished() }
-        promoteCButton.setOnClickListener { promotePolished() }
-        clearPolishedCButton.setOnClickListener { emptyPolished() }
+        promoteTopButton.setOnClickListener { promotePolished() }
+        clearPolishedTopButton.setOnClickListener { emptyPolished() }
+        promoteBottomButton.setOnClickListener { promotePolished() }
+        clearPolishedBottomButton.setOnClickListener { emptyPolished() }
         // #189: the label row is a summary — a tap collapses or expands its
         // field; both sections start open on every visit.
         rawToggle.setOnClickListener { toggleSection(isRaw = true) }
         polishedToggle.setOnClickListener { toggleSection(isRaw = false) }
+        // #244: the second stage of the collapsed Raw state — the preview
+        // area folds away entirely and comes back on the next tap.
+        collapsePreviewButton.setOnClickListener { toggleRawPreview() }
         setSectionExpanded(isRaw = true, expanded = true)
         setSectionExpanded(isRaw = false, expanded = true)
+        // #244: the sticky bar's height is only known after the first layout
+        // — re-apply the caps when it appears (the first applyRawHeights ran
+        // against a 0-height bar). No loop: the bar's own height does not
+        // depend on the Raw cap.
+        actionsPolishedBottom.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            applyRawHeights()
+        }
         // D11b: a CHANGED raw field losing focus delivers itself; an unchanged
         // field left delivers nothing (the content is already the visible
         // dictation, not news for the clipboard).
@@ -801,75 +913,131 @@ class WorkbenchActivity : Activity() {
 
     // ------------------------------------------------------------- accordion
 
-    /** #189: one tap on the label row flips its section. */
+    /**
+     * #189: one tap on the label row flips its section. #244 (layout wave):
+     * the Raw collapse path runs [commitEdits] FIRST — the collapse disables
+     * and unfocuses the field, and that focus loss must carry the existing
+     * D11b delivery with the store already matching the screen (the
+     * #202/#203 reader rule).
+     */
     private fun toggleSection(isRaw: Boolean) {
         if (isRaw) {
-            setSectionExpanded(isRaw = true, expanded = !rawExpanded)
-            return
+            val expanded = !rawExpanded
+            if (!expanded) {
+                // #244: the collapse runs the reader rule BEFORE the field is
+                // disabled — [onRawFieldLeft] is the existing D11b seam (it
+                // commits the store and delivers a CHANGED raw text), so the
+                // focus loss the disable causes cannot double-deliver and the
+                // store matches the screen either way.
+                onRawFieldLeft()
+            }
+            setSectionExpanded(isRaw = true, expanded = expanded)
+        } else {
+            setSectionExpanded(isRaw = false, expanded = !polishedExpanded)
         }
-        setSectionExpanded(isRaw = false, expanded = !polishedField.isVisible)
+        // #244: the bar visibility IS part of the state matrix — updateChrome
+        // is the one bind point, the toggles re-run it.
+        updateChrome()
+    }
+
+    /**
+     * #244: the second stage of the collapsed Raw state — the preview area
+     * folds away entirely (only the field row remains) and the other field
+     * gets the freed space; a further tap brings the preview back. A pure
+     * reading position, never persisted (#189).
+     */
+    private fun toggleRawPreview() {
+        rawPreviewCollapsed = !rawPreviewCollapsed
+        // #244: the preview stage is pure reading state — the section's own
+        // apply is enough, the bars do not move with it.
+        applyRawSection()
     }
 
     /**
      * #189: one open/closed state per section, never persisted (it lives for
      * one visit — [setSectionExpanded] is only ever *changed* by a tap).
      *
-     * Polished keeps the #189 shape: while collapsed the section keeps a
-     * one-line, ellipsised **preview**, so the row still says what is hidden;
-     * an empty section shows no preview line at all (no dead row on the page).
-     *
-     * #239 gives Raw its own contract — the collapsed state is no longer a
-     * preview LINE but the field itself, capped to about five scrollable,
-     * read-only rows ([WorkbenchRawHeights]); the field only becomes
-     * editable when it is expanded, so Fokus and IME can never land on a
-     * collapsed Raw (the IME-Deliver-Pfad contract stays intact: a leftover
-     * page is read-only EITHER way, see [applyRawSection]).
+     * #244 AMENDS the #239 raw contract: the collapsed state is a real
+     * preview area again — the greyed, read-only [rawPreview] (never the
+     * EditText, never focused), capped at half of the visible window while
+     * Polished carries text and at the full remaining height when it does
+     * not. The second stage ([rawPreviewCollapsed]) folds the preview away
+     * entirely. Polished keeps the #189 shape: one-line, ellipsised preview
+     * while collapsed and filled; the mandatory "None Yet" placeholder while
+     * collapsed and empty (a leftover page shows neither — its reason-aware
+     * hint is the only empty statement there).
      */
     private fun setSectionExpanded(isRaw: Boolean, expanded: Boolean) {
         if (isRaw) {
             rawExpanded = expanded
+            if (expanded) rawPreviewCollapsed = false
             applyRawSection()
             return
         }
-        val chevron = polishedChevron
-        val preview = polishedPreview
-        polishedField.visibility = if (expanded) View.VISIBLE else View.GONE
-        // #209 follow-up: a real 24dp drawable now — the glyph was still too
-        // small at 22sp. The drawable points DOWN; collapsed rotates it toward
-        // the leading edge (right), expanded keeps it as-is.
-        chevron.rotation = if (expanded) 0f else -90f
-        bindPreview(preview, if (expanded) "" else polishedField.text.toString())
+        polishedExpanded = expanded
+        applyPolishedSection()
     }
 
     /**
-     * #239: the Raw section's state — editability, visibility, scroll, cap.
-     *
-     * Collapsed, the capped area stands in for the field: scrollable, but
-     * `setRawEditable(false)` keeps it non-editable AND non-focusable, so
-     * focus and the IME can never reach it; an empty section shows nothing
-     * at all (#189: no dead row on the page). Collapsed scrolling shows the
-     * FIRST rows, so a collapse rewinds the internal scroll.
+     * #244: the Raw section's state — editability, visibility, preview,
+     * scroll, cap. The field is editable only expanded and only on a page
+     * that can carry text (`pitfalls/workbench.md`: a leftover page has no
+     * text and never takes focus); the preview area shows the greyed text,
+     * the "None Yet" placeholder, or nothing (fully collapsed), and its
+     * scrolling starts at the FIRST rows.
      */
     private fun applyRawSection() {
         val leftover = pages.getOrNull(index) is WorkbenchPage.Leftover
         setRawEditable(!leftover && rawExpanded)
-        rawScroll.isVisible = rawExpanded || rawField.text.isNotEmpty()
         // Same chevron language as Polished: down while open, toward the
         // leading edge while closed (#209).
         rawChevron.rotation = if (rawExpanded) 0f else -90f
-        if (!rawExpanded) rawScroll.scrollTo(0, 0)
+        collapsePreviewButton.isVisible = !rawExpanded && !leftover
+        collapsePreviewButton.text = getString(
+            if (rawPreviewCollapsed) {
+                R.string.workbench_show_preview
+            } else {
+                R.string.workbench_collapse_preview
+            }
+        )
+        val rawText = rawField.text.toString()
+        val showPreview = !rawExpanded && !rawPreviewCollapsed
+        rawPreview.text = rawText
+        rawPreview.isVisible = showPreview && rawText.isNotBlank()
+        noneYetRaw.isVisible = showPreview && rawText.isBlank() && !leftover
+        rawPreviewScroll.isVisible = rawPreview.isVisible || noneYetRaw.isVisible
+        rawScroll.isVisible = rawExpanded
+        if (!rawExpanded) rawPreviewScroll.scrollTo(0, 0)
         applyRawHeights()
     }
 
     /**
-     * #239: the Raw area's growth cap, measured on demand (the #232 pattern —
-     * no completed layout pass needed, no layout race). Expanded it takes
-     * HALF of the screen space that remains after the page's fixed rows
-     * ([WorkbenchRawHeights.fixedRowsPx] feeding the reused
-     * [ImeTranscriptHeightPolicy.maxHeight]); beyond that it scrolls instead
-     * of growing, which keeps the action zones on the page and the page
-     * height stable while a dictation grows (#240). Collapsed it keeps about
-     * five rows visible ([WorkbenchRawHeights.collapsedCapPx]).
+     * #244: the Polished section's state — read-only in ALL four states; the
+     * collapsed state shows the one-line preview when filled, the mandatory
+     * "None Yet" placeholder when empty (never on a leftover page).
+     */
+    private fun applyPolishedSection() {
+        val leftover = pages.getOrNull(index) is WorkbenchPage.Leftover
+        val text = polishedField.text.toString()
+        polishedField.isVisible = polishedExpanded
+        // #209 follow-up: a real 24dp drawable now — the glyph was still too
+        // small at 22sp. The drawable points DOWN; collapsed rotates it toward
+        // the leading edge (right), expanded keeps it as-is.
+        polishedChevron.rotation = if (polishedExpanded) 0f else -90f
+        polishedPreview.text = text
+        polishedPreview.isVisible = !polishedExpanded && text.isNotBlank()
+        noneYetPolished.isVisible = !polishedExpanded && text.isBlank() && !leftover
+    }
+
+    /**
+     * #239/#244: the Raw area's growth caps, measured on demand (the #232
+     * pattern — no completed layout pass needed, no layout race). Expanded,
+     * the editable field takes HALF of the visible window's remaining space;
+     * collapsed, the PREVIEW takes half of it while Polished carries text
+     * and the full remaining height when it does not (the preview may run
+     * down to the sticky bar). Beyond the cap the area scrolls instead of
+     * growing, which keeps the action bars on the page and the page height
+     * stable while a dictation grows (#240).
      */
     private fun applyRawHeights() {
         val content = rawScroll.parent as? LinearLayout ?: return
@@ -886,21 +1054,24 @@ class WorkbenchActivity : Activity() {
             resources.displayMetrics.heightPixels,
             contentBottomPx,
         )
-        // The Raw scroller itself AND the Polished field are content, not
-        // fixed rows — a huge polished text must never uncap the Raw area.
-        rawScroll.maxHeightPx = if (rawExpanded) {
-            ImeTranscriptHeightPolicy.maxHeight(
-                visibleHeight,
-                WorkbenchRawHeights.fixedRowsPx(
-                    content,
-                    widthPx,
-                    exclude = listOf(rawScroll, polishedField)
-                )
-            )
+        // The raw scrollers are content, and the Polished field is content
+        // only while it carries text — a huge polished text must never uncap
+        // the Raw area, while the empty field's two lines are bounded and
+        // belong to the fixed rows.
+        val polishedPresent = polishedField.text.isNotBlank()
+        val exclude = buildList {
+            add(rawScroll)
+            add(rawPreviewScroll)
+            if (polishedPresent) add(polishedField)
+        }
+        val fixedRows = WorkbenchRawHeights.fixedRowsPx(content, widthPx, exclude)
+        if (rawExpanded) {
+            rawScroll.maxHeightPx = ImeTranscriptHeightPolicy.maxHeight(visibleHeight, fixedRows)
         } else {
-            WorkbenchRawHeights.collapsedCapPx(
-                ceil(rawField.paint.fontSpacing.toDouble()).toInt(),
-                rawField.paddingTop + rawField.paddingBottom
+            rawPreviewScroll.maxHeightPx = WorkbenchRawHeights.previewCapPx(
+                visibleHeight,
+                fixedRows,
+                polishedPresent
             )
         }
     }
@@ -951,11 +1122,6 @@ class WorkbenchActivity : Activity() {
 
     /** #244: the selection end the last caret snap followed. */
     private var caretFollowEnd = -1
-
-    private fun bindPreview(preview: TextView, text: String) {
-        preview.text = text
-        preview.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
-    }
 
     // ------------------------------------------------------------------ state
 
@@ -1217,15 +1383,24 @@ class WorkbenchActivity : Activity() {
         prevButton.isEnabled = actions.prev
         nextButton.isEnabled = actions.next
         newButton.isEnabled = actions.new
+        // #244: the field bars exist TWICE when their field is expanded —
+        // both copies bind together, identical handlers, identical states.
         copyRawButton.isEnabled = actions.copyRaw
+        copyRawTopButton.isEnabled = actions.copyRaw
+        copyRawBottomButton.isEnabled = actions.copyRaw
         copyPolishedButton.isEnabled = actions.copyPolished
+        copyPolishedTopButton.isEnabled = actions.copyPolished
         copyPolishedBottomButton.isEnabled = actions.copyPolished
         promoteBButton.isEnabled = actions.promote
         clearPolishedBButton.isEnabled = actions.clearPolished
-        promoteCButton.isEnabled = actions.promote
-        clearPolishedCButton.isEnabled = actions.clearPolished
+        promoteTopButton.isEnabled = actions.promote
+        clearPolishedTopButton.isEnabled = actions.clearPolished
+        promoteBottomButton.isEnabled = actions.promote
+        clearPolishedBottomButton.isEnabled = actions.clearPolished
         polishA.isEnabled = actions.polish
         polishB.isEnabled = actions.polish
+        repolishTopButton.isEnabled = actions.polish
+        repolishBottomButton.isEnabled = actions.polish
         // #244 (bugfix 1b): the language spinner follows its OWN flag —
         // enabled whenever the page can carry text (disabled only on a
         // leftover page), never coupled to raw text again. "Choose the
@@ -1241,13 +1416,20 @@ class WorkbenchActivity : Activity() {
         val polishAlpha = if (polishing) POLISHING_ALPHA else 1f
         polishA.alpha = polishAlpha
         polishB.alpha = polishAlpha
-        // #189/#239: chevron, collapsed visibility and cap follow the
+        repolishTopButton.alpha = polishAlpha
+        repolishBottomButton.alpha = polishAlpha
+        // #244: the bar visibility IS the one-bar rule — an EXPANDED field
+        // carries its bar twice (above and below), a COLLAPSED field exactly
+        // once. Raw keeps its top copy (collapsed too, it hosts the
+        // Collapse-Preview row); Polished's collapsed bar is the sticky one.
+        actionsRawBottom.isVisible = rawExpanded
+        actionsPolishedTop.isVisible = polishedExpanded
+        // actionsPolishedBottom — the sticky bar — is visible in EVERY state.
+        // #189/#239/#244: chevron, preview, placeholders and cap follow the
         // CONTENT, never the open/closed state — a polish result or a freshly
         // loaded page shows up while the user keeps the section collapsed.
-        // Raw applies its own section contract (#239); Polished keeps the
-        // one-line preview rebind of #189.
         applyRawSection()
-        setSectionExpanded(isRaw = false, expanded = polishedField.isVisible)
+        applyPolishedSection()
         bindLeftoverActions(leftover)
     }
 

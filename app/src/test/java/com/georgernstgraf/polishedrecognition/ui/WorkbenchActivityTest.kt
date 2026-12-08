@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AutoCompleteTextView
+import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.TextView
@@ -504,10 +505,16 @@ class WorkbenchActivityTest {
 
         activity.click(R.id.workbench_raw_toggle)
 
-        // #239: the collapsed state is the capped area itself — visible,
-        // scrollable, but NOT editable and out of reach for focus/IME.
-        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
-        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
+        // #244 amends #239: the collapsed state is a real greyed PREVIEW —
+        // visible, scrollable, NOT editable and out of reach for focus/IME.
+        // The EditText itself is GONE.
+        assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw_preview)).isTrue()
+        assertThat(activity.previewText(R.id.workbench_raw_preview)).isEqualTo("raw text")
+        assertThat(activity.visible(R.id.workbench_raw_scroll)).isFalse()
+        // The EditText's own flag stays VISIBLE inside the GONE scroller —
+        // the honest check is isShown (the whole chain visible).
+        assertThat(activity.raw().isShown).isFalse()
         assertThat(activity.raw().isEnabled).isFalse()
         assertThat(activity.raw().isFocusable).isFalse()
         // Collapsing is a reading state, never a data change.
@@ -516,6 +523,7 @@ class WorkbenchActivityTest {
         activity.click(R.id.workbench_raw_toggle)
 
         assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isFalse()
         assertThat(activity.raw().isEnabled).isTrue()
         assertThat(activity.raw().isFocusable).isTrue()
     }
@@ -542,13 +550,17 @@ class WorkbenchActivityTest {
     }
 
     @Test
-    fun `a collapsed empty section shows no preview line`() {
+    fun `a collapsed empty section shows the mandatory None-Yet placeholder`() {
         seed("filler", "raw only")
         val activity = launch()
 
-        // On the compose slot Raw is empty: collapsed, it shows nothing at
-        // all — no dead row on the page (#239 carries the #189 rule over).
+        // #244 (R3/B9): on normal pages the collapsed, EMPTY field shows the
+        // "None Yet" placeholder — for BOTH fields, the #189 "no dead row"
+        // rule is amended. The compose slot is a normal page.
         activity.click(R.id.workbench_raw_toggle)
+        assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw_preview)).isFalse()
+        assertThat(activity.previewText(R.id.workbench_none_raw)).isEqualTo("None Yet")
         assertThat(activity.visible(R.id.workbench_raw_scroll)).isFalse()
 
         activity.showNewest()
@@ -556,6 +568,7 @@ class WorkbenchActivityTest {
 
         assertThat(activity.visible(R.id.workbench_polished)).isFalse()
         assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
+        assertThat(activity.previewText(R.id.workbench_none_polished)).isEqualTo("None Yet")
     }
 
     @Test
@@ -586,12 +599,12 @@ class WorkbenchActivityTest {
         activity.showNewest()
 
         assertThat(activity.enabled(R.id.workbench_copy_polished_bottom)).isTrue()
-        assertThat(activity.enabled(R.id.workbench_promote_c)).isTrue()
-        assertThat(activity.enabled(R.id.workbench_clear_polished_c)).isTrue()
+        assertThat(activity.enabled(R.id.workbench_promote_bottom)).isTrue()
+        assertThat(activity.enabled(R.id.workbench_clear_polished_bottom)).isTrue()
 
         // The bottom promote does exactly what the summary row's does: the
         // polished text becomes the new raw, the polished slot is cleared.
-        activity.click(R.id.workbench_promote_c)
+        activity.click(R.id.workbench_promote_bottom)
 
         val saved = DictationStore(context).loadAll().last()
         assertThat(saved.id).isEqualTo(id)
@@ -600,8 +613,8 @@ class WorkbenchActivityTest {
         assertThat(activity.raw().text()).isEqualTo("polished text")
         assertThat(activity.polished().text.toString()).isEmpty()
         // A promoted page has nothing left to promote, clear or copy.
-        assertThat(activity.enabled(R.id.workbench_promote_c)).isFalse()
-        assertThat(activity.enabled(R.id.workbench_clear_polished_c)).isFalse()
+        assertThat(activity.enabled(R.id.workbench_promote_bottom)).isFalse()
+        assertThat(activity.enabled(R.id.workbench_clear_polished_bottom)).isFalse()
         assertThat(activity.enabled(R.id.workbench_copy_polished_bottom)).isFalse()
     }
 
@@ -909,6 +922,7 @@ class WorkbenchActivityTest {
      * weg").
      */
     @Test
+    @org.robolectric.annotation.Config(qualifiers = "w412dp-h892dp")
     fun `the caret snap ignores a foreign re-layout and follows only real changes`() {
         seed("filler", longText(40))
         val activity = launch()
@@ -1414,6 +1428,206 @@ class WorkbenchActivityTest {
         assertThat(activity.stamp())
             .contains("recovery failed: fragment 0: journal audio is missing")
         assertThat(activity.stamp()).doesNotContain("STT token rejected")
+    }
+
+    // ---------------------------------------- #244: the bar rules and matrix
+
+    /**
+     * #244: THE one-bar rule, dynamic. An EXPANDED field carries its bar
+     * TWICE (above and below — "vollkommen dupliziert"); a COLLAPSED field
+     * carries exactly ONE. The sticky bar is always visible.
+     */
+    @Test
+    fun `an expanded field carries its bar twice and a collapsed one exactly once`() {
+        seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+
+        // Both expanded: both Raw copies + both Polished copies (four bars).
+        assertThat(activity.visible(R.id.workbench_actions_raw_top)).isTrue()
+        assertThat(activity.visible(R.id.workbench_actions_raw_bottom)).isTrue()
+        assertThat(activity.visible(R.id.workbench_actions_polished_top)).isTrue()
+        assertThat(activity.visible(R.id.workbench_actions_polished_bottom)).isTrue()
+
+        // Raw collapsed: the top copy stays (the EONE Raw bar), the bottom
+        // copy is gone; the Polished bars are untouched.
+        activity.click(R.id.workbench_raw_toggle)
+        assertThat(activity.visible(R.id.workbench_actions_raw_top)).isTrue()
+        assertThat(activity.visible(R.id.workbench_actions_raw_bottom)).isFalse()
+        assertThat(activity.visible(R.id.workbench_actions_polished_top)).isTrue()
+        assertThat(activity.visible(R.id.workbench_actions_polished_bottom)).isTrue()
+
+        // Polished collapsed: the top copy is gone, the STICKY bar stays as
+        // the one Polished bar; the Raw bars are untouched.
+        activity.click(R.id.workbench_polished_toggle)
+        assertThat(activity.visible(R.id.workbench_actions_raw_top)).isTrue()
+        assertThat(activity.visible(R.id.workbench_actions_raw_bottom)).isFalse()
+        assertThat(activity.visible(R.id.workbench_actions_polished_top)).isFalse()
+        assertThat(activity.visible(R.id.workbench_actions_polished_bottom)).isTrue()
+
+        // Re-expanding brings the copies back.
+        activity.click(R.id.workbench_raw_toggle)
+        activity.click(R.id.workbench_polished_toggle)
+        assertThat(activity.visible(R.id.workbench_actions_raw_bottom)).isTrue()
+        assertThat(activity.visible(R.id.workbench_actions_polished_top)).isTrue()
+    }
+
+    /**
+     * #244: the sticky bar is NOT a child of the scroll — a sibling below it,
+     * so the page can scroll under it and it never leaves the screen.
+     */
+    @Test
+    fun `the sticky bar is a sibling of the scroll view`() {
+        val activity = launch()
+
+        val sticky = activity.findViewById<View>(R.id.workbench_actions_polished_bottom)
+        val scroll = activity.findViewById<View>(R.id.workbench_scroll)
+        assertThat(sticky.parent).isNotEqualTo(scroll)
+        assertThat(sticky.parent).isEqualTo(scroll.parent)
+        // The bar sits below the scroll in the document order of the parent.
+        val parent = sticky.parent as android.view.ViewGroup
+        assertThat(parent.indexOfChild(sticky)).isGreaterThan(parent.indexOfChild(scroll))
+        assertThat(activity.visible(R.id.workbench_actions_polished_bottom)).isTrue()
+    }
+
+    /**
+     * #244: both copies of a bar bind IDENTICAL enable states.
+     */
+    @Test
+    fun `the bar copies share their enable states`() {
+        val store = seed("filler", "raw text")
+        val id = store.loadAll().last().id
+        store.updatePolished(id, "polished text")
+        val activity = launch()
+        activity.showNewest()
+
+        for (pair in listOf(
+            R.id.workbench_copy_raw_top to R.id.workbench_copy_raw_bottom,
+            R.id.workbench_polish_a to R.id.workbench_polish_b,
+            R.id.workbench_repolish_top to R.id.workbench_repolish_bottom,
+            R.id.workbench_promote_top to R.id.workbench_promote_bottom,
+            R.id.workbench_clear_polished_top to R.id.workbench_clear_polished_bottom,
+            R.id.workbench_copy_polished_top to R.id.workbench_copy_polished_bottom,
+            R.id.workbench_language_a to R.id.workbench_language_b,
+        )) {
+            val (top, bottom) = pair
+            assertThat(activity.enabled(top)).isEqualTo(activity.enabled(bottom))
+        }
+    }
+
+    /**
+     * #244 (R3/B9): the placeholder matrix, dynamic TOGETHER — both fields
+     * collapsed and empty show BOTH placeholders; a filled Raw shows the
+     * raw preview instead of its placeholder while Polished keeps its own.
+     */
+    @Test
+    fun `the None-Yet placeholders follow the state matrix`() {
+        seed("filler", "raw only")
+        val activity = launch()
+        activity.showNewest()
+
+        // Raw collapsed with text: the raw PREVIEW, no raw placeholder.
+        activity.click(R.id.workbench_raw_toggle)
+        assertThat(activity.visible(R.id.workbench_raw_preview)).isTrue()
+        assertThat(activity.visible(R.id.workbench_none_raw)).isFalse()
+
+        // Polished collapsed and empty: its placeholder appears beside the
+        // raw preview.
+        activity.click(R.id.workbench_polished_toggle)
+        assertThat(activity.visible(R.id.workbench_none_polished)).isTrue()
+        assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
+
+        // Expand Polished again: the placeholder leaves with it.
+        activity.click(R.id.workbench_polished_toggle)
+        assertThat(activity.visible(R.id.workbench_none_polished)).isFalse()
+    }
+
+    /** #244: the compose slot is a NORMAL page — both placeholders there. */
+    @Test
+    fun `the compose slot shows both placeholders when both fields collapse`() {
+        val activity = launch()
+
+        activity.click(R.id.workbench_raw_toggle)
+        activity.click(R.id.workbench_polished_toggle)
+
+        assertThat(activity.previewText(R.id.workbench_none_raw)).isEqualTo("None Yet")
+        assertThat(activity.previewText(R.id.workbench_none_polished)).isEqualTo("None Yet")
+        assertThat(activity.visible(R.id.workbench_none_raw)).isTrue()
+        assertThat(activity.visible(R.id.workbench_none_polished)).isTrue()
+    }
+
+    /**
+     * #244 (R3/B9): a leftover page is the ONE exception without a
+     * placeholder — the reason-aware hint stays the only empty statement
+     * (`pitfalls/workbench.md`).
+     */
+    @Test
+    fun `a leftover page shows no placeholder`() {
+        seedLeftover()
+        val activity = launch()
+        activity.showNewest()
+        activity.click(R.id.workbench_raw_toggle)
+        activity.click(R.id.workbench_polished_toggle)
+
+        assertThat(activity.visible(R.id.workbench_none_raw)).isFalse()
+        assertThat(activity.visible(R.id.workbench_none_polished)).isFalse()
+        assertThat(activity.findViewById<TextView>(R.id.workbench_empty_hint).text.toString())
+            .isEqualTo("Not transcribed yet — Retry STT or start a new dictation")
+    }
+
+    /**
+     * #244: the Collapse-Preview control folds the collapsed Raw preview away
+     * entirely and brings it back — the second stage of the collapsed state.
+     */
+    @Test
+    fun `the collapse preview control folds the preview away and back`() {
+        seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+        activity.click(R.id.workbench_raw_toggle)
+
+        // Collapsed with text: the preview is up, the control says collapse.
+        assertThat(activity.visible(R.id.workbench_raw_preview)).isTrue()
+        assertThat(activity.findViewById<Button>(R.id.workbench_collapse_preview).text.toString())
+            .isEqualTo("Collapse Preview")
+
+        activity.click(R.id.workbench_collapse_preview)
+
+        // The preview folded away entirely: neither the preview nor the
+        // placeholder shows, only the row remains.
+        assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isFalse()
+        assertThat(activity.visible(R.id.workbench_raw_preview)).isFalse()
+        assertThat(activity.visible(R.id.workbench_none_raw)).isFalse()
+        assertThat(activity.visible(R.id.workbench_raw_scroll)).isFalse()
+        assertThat(activity.findViewById<Button>(R.id.workbench_collapse_preview).text.toString())
+            .isEqualTo("Show Preview")
+
+        // The chevron (the row tap) still re-expands the FIELD, and a fresh
+        // collapse shows the preview first.
+        activity.click(R.id.workbench_raw_toggle)
+        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+
+        activity.click(R.id.workbench_raw_toggle)
+        assertThat(activity.visible(R.id.workbench_raw_preview)).isTrue()
+    }
+
+    /**
+     * #244: the collapse commits the edit BEFORE the field is disabled — and
+     * the D11b delivery still happens (the plan: a changed raw text IS
+     * delivered by the focus loss the collapse causes).
+     */
+    @Test
+    fun `a collapse delivers a changed raw text to the clipboard`() {
+        val store = seed("filler", "original")
+        val activity = launch()
+        activity.showNewest()
+        activity.raw().setText("edited text")
+
+        activity.click(R.id.workbench_raw_toggle)
+        idle()
+
+        assertThat(store.loadAll().first { it.raw == "edited text" }).isNotNull()
+        assertThat(clipboardText()).isEqualTo("edited text")
     }
 
     // ------------------------------------------- #186: offline dictations

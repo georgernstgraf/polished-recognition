@@ -43,6 +43,8 @@ object ContrastMatrix {
     const val SCREEN_OUTPUT = "OutputControlActivity"
     const val SCREEN_ADVANCED = "AdvancedActivity"
     const val SCREEN_WORKBENCH = "WorkbenchActivity"
+    const val SCREEN_WORKBENCH_COLLAPSED_EMPTY = "WorkbenchActivity collapsed empty"
+    const val SCREEN_WORKBENCH_PREVIEW = "WorkbenchActivity raw preview"
     const val SCREEN_CRASH = "CrashDialogActivity"
     const val SCREEN_HINT = "SettingsHintActivity"
     const val SCREEN_IME = "ImeVoiceInput"
@@ -108,6 +110,8 @@ object ContrastMatrix {
             SCREEN_OUTPUT to { outputControl(themeRes) },
             SCREEN_ADVANCED to { advanced(themeRes) },
             SCREEN_WORKBENCH to { workbench(themeRes) },
+            SCREEN_WORKBENCH_COLLAPSED_EMPTY to { workbenchCollapsedEmpty(themeRes) },
+            SCREEN_WORKBENCH_PREVIEW to { workbenchPreview(themeRes) },
             SCREEN_CRASH to { crashDialog(themeRes) },
             SCREEN_HINT to { settingsHint(themeRes) },
             SCREEN_IME to { ime(themeRes) },
@@ -148,6 +152,34 @@ object ContrastMatrix {
     private fun workbench(themeRes: Int): Screen {
         val activity = launch(WorkbenchActivity::class.java, themeRes)
         return Screen(SCREEN_WORKBENCH, activity.findViewById(android.R.id.content))
+    }
+
+    /**
+     * #244: the collapsed-EMPTY state — both fields collapsed on the empty
+     * compose slot, so BOTH "None Yet" placeholders (tertiary tone) are on
+     * the page and get measured; the sticky bar is visible too.
+     */
+    private fun workbenchCollapsedEmpty(themeRes: Int): Screen {
+        val activity = launch(WorkbenchActivity::class.java, themeRes)
+        activity.findViewById<View>(R.id.workbench_raw_toggle).performClick()
+        activity.findViewById<View>(R.id.workbench_polished_toggle).performClick()
+        return Screen(SCREEN_WORKBENCH_COLLAPSED_EMPTY, activity.findViewById(android.R.id.content))
+    }
+
+    /**
+     * #244: the collapsed-PREVIEW state — a stored dictation carries raw
+     * text; Raw collapsed shows the greyed preview area (secondary tone),
+     * Polished stays expanded.
+     */
+    private fun workbenchPreview(themeRes: Int): Screen {
+        val store = com.georgernstgraf.polishedrecognition.dictation.DictationStore(
+            RuntimeEnvironment.getApplication()
+        )
+        store.append("Vorschautext des diktierten Rohstands")
+        val activity = launch(WorkbenchActivity::class.java, themeRes)
+        activity.findViewById<View>(R.id.workbench_next).performClick()
+        activity.findViewById<View>(R.id.workbench_raw_toggle).performClick()
+        return Screen(SCREEN_WORKBENCH_PREVIEW, activity.findViewById(android.R.id.content))
     }
 
     /** The crash text lives in the AlertDialog's window, not in the activity's content view. */

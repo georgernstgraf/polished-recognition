@@ -5,33 +5,21 @@ import android.view.ViewGroup
 import androidx.core.view.isGone
 
 /**
- * #239: the Raw area's height caps, pure and measured on demand.
+ * #239/#244: the Raw area's height caps, pure and measured on demand.
  *
- * - **Collapsed** stands in for the #189 one-line preview: about
- *   [COLLAPSED_LINES] text rows of the field stay visible, scrollable but
- *   not editable. The row height is measured from the field's paint — no
- *   completed layout pass needed, the #232 pattern measures fixed rows on
- *   demand — and the field's own vertical padding rides on top, because the
- *   cap clamps the scroll container and the container has no padding of its
- *   own.
+ * - **Collapsed** (#244, amending #239) shows the greyed PREVIEW area —
+ *   capped at [previewCapPx], not at a fixed row count any more: the owner
+ *   wanted a real reading surface ("maximal den halben Bildschirm"), and the
+ *   #239 five-row stand-in made that impossible. The superseded
+ *   `collapsedCapPx` is gone with the contract it served.
  * - **Expanded** reuses the #232 cap ([com.georgernstgraf.polishedrecognition
- *   .service.ImeTranscriptHeightPolicy.maxHeight]): half of the screen space
- *   that remains after the page's fixed rows. The conservative half keeps
- *   the action zones (A above Raw, the bar above Polished) on the page while
- *   the field is being edited — no fullscreen editor, no scrolling the
- *   action rows out of reach.
+ *   .service.ImeTranscriptHeightPolicy.maxHeight]): half of the space that
+ *   remains after the page's fixed rows. The conservative half keeps the
+ *   action bars above and below the field on the page while it is being
+ *   edited — no fullscreen editor, no scrolling the action rows out of
+ *   reach.
  */
 object WorkbenchRawHeights {
-
-    /** #239.1: the collapsed area keeps about this many text rows visible. */
-    const val COLLAPSED_LINES = 5
-
-    /**
-     * The collapsed cap: [COLLAPSED_LINES] rows of [rowHeightPx] plus the
-     * field's vertical padding. Never negative.
-     */
-    fun collapsedCapPx(rowHeightPx: Int, fieldVerticalPaddingPx: Int): Int =
-        (rowHeightPx * COLLAPSED_LINES + fieldVerticalPaddingPx).coerceAtLeast(0)
 
     /**
      * #244: the height basis the page's cap arithmetic plans against — the
@@ -45,6 +33,19 @@ object WorkbenchRawHeights {
      */
     fun visibleHeightPx(displayHeightPx: Int, contentBottomPx: Int): Int =
         (displayHeightPx - contentBottomPx).coerceAtLeast(0)
+
+    /**
+     * #244: the collapsed preview's cap — HALF of the height remaining after
+     * the page's fixed rows while the Polished field carries text, the FULL
+     * remaining height when it does not (the preview may run down to the
+     * sticky bar, the owner's dictation). Never negative.
+     */
+    fun previewCapPx(contentHeightPx: Int, fixedRowsPx: Int, polishedPresent: Boolean): Int =
+        if (polishedPresent) {
+            (contentHeightPx - fixedRowsPx) / 2
+        } else {
+            contentHeightPx - fixedRowsPx
+        }.coerceAtLeast(0)
 
     /**
      * The page's fixed rows: every visible child of [content] except the

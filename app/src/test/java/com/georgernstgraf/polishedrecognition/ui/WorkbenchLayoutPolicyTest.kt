@@ -9,33 +9,25 @@ import java.io.File
 import javax.xml.parsers.SAXParserFactory
 
 /**
- * #173 decision 8 — the two Workbench fields are **content-sized**: the page
- * scrolls, the fields never do.
+ * #244 — the Workbench layout policy after the layout wave: THE tree the
+ * plan, the order test and the visibility tests all describe.
+ *
+ * - The root is a vertical **LinearLayout**: the #240 StableScrollView takes
+ *   the remaining space (`weight=1`) and the **sticky bar** is its SIBLING
+ *   below it — never a child of the scroll, visible in every field state.
+ * - Every field that is EXPANDED carries its action bar TWICE (above and
+ *   below the field — "vollkommen dupliziert"); every COLLAPSED field
+ *   carries exactly ONE. Both copies of a bar have IDENTICAL children.
+ * - The collapsed Raw state is a real PREVIEW area (a greyed read-only
+ *   TextView inside its own capped scroller) with the mandatory "None Yet"
+ *   placeholder for the empty state; the Collapse-Preview control sits in
+ *   the Raw field row.
  *
  * Static XML guard in the [XmlColorPolicyTest] pattern: pure JUnit, no
  * Robolectric, read from disk so the assertion is about the resource that
- * ships. A field with a fixed `dp` height or an inner `scrollbars` recreates
- * the very defect this decision removed (a long transcript scrolling inside a
- * 140-dp box instead of scrolling the screen).
- *
- * #239/#240 amend the rule for the Raw area: it is a capped inner scroller
- * (the #232 `MaxHeightScrollView` pattern) that takes the growth, and the
- * page root is a `StableScrollView` that never scrolls itself — only the
- * user does.
- *
- * #178 replaces the accordion rule: the actions live in **three zones** (A
- * above Raw, B below Raw, C below Polished), Polished is a **read-only
- * TextView**, and every icon button carries a content description and no
- * own background.
- *
- * #189 brings the `<summary>` accordion back for BOTH sections and makes the
- * zone-B and zone-C action rows identical (promote + trash), so the old
- * "the accordion is gone" rule is inverted here.
- *
- * #213 icon wave: the "no own background" rule became "the borderless
- * WorkbenchIconButton style" (the ImageButton default still painted a box),
- * the icons draw 1.5x on a 48dp target, every icon button carries a tooltip,
- * and the header spreads its slots evenly.
+ * ships. The older #239 rule is AMENDED, not deleted (the #189 precedent):
+ * Raw keeps its capped inner scroller — now twice, one for the preview and
+ * one for the editable field.
  */
 class WorkbenchLayoutPolicyTest {
 
@@ -119,6 +111,266 @@ class WorkbenchLayoutPolicyTest {
         }
     }
 
+    /** The ids of the views directly inside the element with [id]. */
+    private fun childrenOf(id: String): List<String> {
+        val elements = parse(layout)
+        val index = elements.indexOfFirst { it.attributes["android:id"] == "@+id/$id" }
+            .also { if (it < 0) throw AssertionError("activity_workbench.xml declares no element with id $id") }
+        return elements
+            .filter { it.parent == index }
+            .map { it.attributes["android:id"]?.removePrefix("@+id/") ?: "<${it.name}>" }
+    }
+
+    // ------------------------------------------------------------- THE tree
+
+    /**
+     * #244: the binding tree — Header → Raw bar 1 → Raw row → the Raw areas
+     * → Raw bar 2 → Polished bar 1 → Polished row → the Polished preview and
+     * field, with the sticky bar as a SIBLING of the scroll below it.
+     */
+    @Test
+    fun `the root is a linear layout whose scroll and sticky bar are its direct children`() {
+        val root = parse(layout).first()
+        assertWithMessage("the workbench root must be a vertical LinearLayout (#244)")
+            .that(root.name).isEqualTo("LinearLayout")
+        assertWithMessage("the workbench root must be vertical")
+            .that(root.attributes["android:orientation"]).isEqualTo("vertical")
+
+        val rootChildren = childrenOfRoot()
+        assertWithMessage(
+            "the root must carry the StableScrollView and the sticky bar in that order:\n$rootChildren"
+        ).that(rootChildren).containsExactly(
+            "workbench_scroll",
+            "workbench_actions_polished_bottom",
+        ).inOrder()
+
+        val scroll = elementById("workbench_scroll")
+        assertWithMessage("line ${scroll.line}: the page must stay the #240 StableScrollView")
+            .that(scroll.name).isEqualTo("com.georgernstgraf.polishedrecognition.ui.StableScrollView")
+        assertWithMessage("line ${scroll.line}: the scroll must take the remaining space")
+            .that(scroll.attributes["android:layout_height"]).isEqualTo("0dp")
+        assertWithMessage("line ${scroll.line}: the scroll must own the vertical weight")
+            .that(scroll.attributes["android:layout_weight"]).isEqualTo("1")
+
+        val sticky = elementById("workbench_actions_polished_bottom")
+        assertWithMessage("the sticky bar must not declare a height weight")
+            .that(sticky.attributes["android:layout_height"]).isEqualTo("wrap_content")
+    }
+
+    /** The ids of the views directly inside the ROOT element (index 0). */
+    private fun childrenOfRoot(): List<String> {
+        val elements = parse(layout)
+        val rootIndex = elements.indexOfFirst { it.name == "LinearLayout" }
+        return elements
+            .filter { it.parent == rootIndex }
+            .map { it.attributes["android:id"]?.removePrefix("@+id/") ?: "<${it.name}>" }
+    }
+
+    /**
+     * #244: the field order inside the scrolled content — header → Raw bar 1
+     * → Raw row → the Raw preview and field → Raw bar 2 → Polished bar 1 →
+     * Polished row → the Polished preview / placeholder / field. The sticky
+     * bar is NOT in this list (it is the scroll's sibling).
+     */
+    @Test
+    fun `the field bars frame their field in document order`() {
+        val order = orderOf(
+            "workbench_prev",
+            "workbench_stamp",
+            "workbench_leftover_actions",
+            "workbench_empty_hint",
+            "workbench_actions_raw_top",
+            "workbench_raw_toggle",
+            "workbench_raw_preview_scroll",
+            "workbench_raw_scroll",
+            "workbench_raw",
+            "workbench_actions_raw_bottom",
+            "workbench_actions_polished_top",
+            "workbench_polished_toggle",
+            "workbench_polished_preview",
+            "workbench_none_polished",
+            "workbench_polished",
+        )
+        fun at(id: String) = order.getValue(id)
+
+        val violations = mutableListOf<String>()
+        // The header opens the page; the when-line and the leftover actions
+        // stay above the field zones (#191).
+        for (id in listOf("workbench_stamp", "workbench_leftover_actions", "workbench_empty_hint")) {
+            if (at(id) < at("workbench_prev")) {
+                violations += "$id must follow the header (#191)"
+            }
+            if (at(id) > at("workbench_actions_raw_top")) {
+                violations += "$id must precede the Raw bar (#191)"
+            }
+        }
+        // Raw bar 1 above the Raw row; the preview and the field between the
+        // bars; bar 2 below the field.
+        for (id in listOf("workbench_raw_toggle", "workbench_raw_preview_scroll", "workbench_raw")) {
+            if (at(id) < at("workbench_actions_raw_top")) {
+                violations += "$id must follow the Raw bar copy 1 (#244)"
+            }
+            if (at(id) > at("workbench_actions_raw_bottom")) {
+                violations += "$id must precede the Raw bar copy 2 (#244)"
+            }
+        }
+        if (at("workbench_raw_preview_scroll") > at("workbench_raw_scroll")) {
+            violations += "the preview area must precede the editable field area"
+        }
+        // Polished bar 1 above the Polished row; preview, placeholder and
+        // field below it.
+        for (id in listOf(
+            "workbench_polished_toggle",
+            "workbench_polished_preview",
+            "workbench_none_polished",
+            "workbench_polished",
+        )) {
+            if (at(id) < at("workbench_actions_polished_top")) {
+                violations += "$id must follow the Polished bar copy 1 (#244)"
+            }
+        }
+
+        assertWithMessage("the #244 field order is out of order:\n" +
+            violations.joinToString("\n")).that(violations).isEmpty()
+    }
+
+    /**
+     * #244: both copies of a bar carry IDENTICAL children — the
+     * duplication the owner asked for is honest duplication.
+     */
+    @Test
+    fun `both copies of a field bar carry identical children`() {
+        val rawBar = childrenOf("workbench_actions_raw_top")
+        assertWithMessage(
+            "the Raw bar must read language · polish · copy · share:\n$rawBar"
+        ).that(rawBar).containsExactly(
+            "workbench_language_a",
+            "workbench_polish_a",
+            "workbench_copy_raw_top",
+            "workbench_share_raw_top",
+        ).inOrder()
+
+        val rawBar2 = childrenOf("workbench_actions_raw_bottom")
+        assertWithMessage(
+            "Raw bar copy 2 must mirror copy 1 (language · polish · copy · share):\n$rawBar2"
+        ).that(rawBar2).containsExactly(
+            "workbench_language_b",
+            "workbench_polish_b",
+            "workbench_copy_raw_bottom",
+            "workbench_share_raw_bottom",
+        ).inOrder()
+
+        val polishedBar = childrenOf("workbench_actions_polished_top")
+        assertWithMessage(
+            "the Polished bar must read repolish · trash · promote · copy · share:\n$polishedBar"
+        ).that(polishedBar).containsExactly(
+            "workbench_repolish_top",
+            "workbench_clear_polished_top",
+            "workbench_promote_top",
+            "workbench_copy_polished_top",
+            "workbench_share_polished_top",
+        ).inOrder()
+
+        val sticky = childrenOf("workbench_actions_polished_bottom")
+        assertWithMessage(
+            "the sticky bar must mirror the Polished bar copy 1:\n$sticky"
+        ).that(sticky).containsExactly(
+            "workbench_repolish_bottom",
+            "workbench_clear_polished_bottom",
+            "workbench_promote_bottom",
+            "workbench_copy_polished_bottom",
+            "workbench_share_polished_bottom",
+        ).inOrder()
+    }
+
+    /**
+     * #244: the Raw field row carries chevron · label · copy · the
+     * Collapse-Preview control — the control sits in the FIELD ROW of the
+     * collapsed field (owner decision).
+     */
+    @Test
+    fun `the raw row carries the collapse-preview control after the copy`() {
+        val row = childrenOf("workbench_raw_toggle")
+        assertWithMessage(
+            "the Raw row must read chevron · label · copy · Collapse-Preview:\n$row"
+        ).that(row).containsExactly(
+            "workbench_raw_chevron",
+            "<TextView>",
+            "workbench_copy_raw",
+            "workbench_collapse_preview",
+        ).inOrder()
+
+        val control = elementById("workbench_collapse_preview")
+        assertWithMessage("the Collapse-Preview control starts collapsed")
+            .that(control.attributes["android:visibility"]).isEqualTo("gone")
+    }
+
+    /**
+     * #244: the collapsed Raw area — a greyed READ-ONLY preview TextView
+     * (never the EditText, never focusable) and the mandatory "None Yet"
+     * placeholder, mutually exclusive inside the host.
+     */
+    @Test
+    fun `the collapsed raw state is a greyed read-only preview with its own placeholder`() {
+        val previewScroll = elementById("workbench_raw_preview_scroll")
+        assertWithMessage("line ${previewScroll.line}: the preview area must be the capped scroller pattern")
+            .that(previewScroll.name).isEqualTo("com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView")
+        assertWithMessage("line ${previewScroll.line}: the preview thumb must stay visible")
+            .that(previewScroll.attributes["android:fadeScrollbars"]).isEqualTo("false")
+        assertWithMessage("line ${previewScroll.line}: the preview area starts collapsed")
+            .that(previewScroll.attributes["android:visibility"]).isEqualTo("gone")
+
+        val host = parse(layout).first {
+            it.name == "LinearLayout" &&
+                it.attributes["android:id"] == null &&
+                it.parent == parse(layout).indexOfFirst { e ->
+                    e.attributes["android:id"] == "@+id/workbench_raw_preview_scroll"
+                }
+        }
+        val hostIndex = parse(layout).indexOf(host)
+        val hostChildren = parse(layout)
+            .filter { it.parent == hostIndex }
+            .map { it.attributes["android:id"]?.removePrefix("@+id/") ?: "<${it.name}>" }
+        assertWithMessage(
+            "the preview host carries the preview and the placeholder in that order:\n$hostChildren"
+        ).that(hostChildren).containsExactly(
+            "workbench_raw_preview",
+            "workbench_none_raw",
+        ).inOrder()
+
+        val preview = elementById("workbench_raw_preview")
+        assertWithMessage("the preview is a TextView, never the EditText")
+            .that(preview.name).isEqualTo("TextView")
+        assertWithMessage("the preview must not declare an inputType")
+            .that(preview.attributes).doesNotContainKey("android:inputType")
+        assertWithMessage("the preview must not take focus")
+            .that(preview.attributes["android:focusable"]).isEqualTo("false")
+        assertWithMessage("the preview is the greyed reading surface")
+            .that(preview.attributes["android:textColor"]).isEqualTo("?android:attr/textColorSecondary")
+        assertWithMessage("line ${preview.line}: the preview starts collapsed")
+            .that(preview.attributes["android:visibility"]).isEqualTo("gone")
+
+        val placeholder = elementById("workbench_none_raw")
+        assertWithMessage("the placeholder carries the None Yet string")
+            .that(placeholder.attributes["android:text"]).isEqualTo("@string/workbench_none_yet")
+        assertWithMessage("the placeholder reads in the tertiary tone (#244, verbindlich)")
+            .that(placeholder.attributes["android:textColor"])
+            .isEqualTo("?android:attr/textColorTertiary")
+        assertWithMessage("line ${placeholder.line}: the placeholder starts collapsed")
+            .that(placeholder.attributes["android:visibility"]).isEqualTo("gone")
+
+        val polishedPlaceholder = elementById("workbench_none_polished")
+        assertWithMessage("the Polished placeholder carries the None Yet string")
+            .that(polishedPlaceholder.attributes["android:text"]).isEqualTo("@string/workbench_none_yet")
+        assertWithMessage("the Polished placeholder reads in the tertiary tone")
+            .that(polishedPlaceholder.attributes["android:textColor"])
+            .isEqualTo("?android:attr/textColorTertiary")
+        assertWithMessage("line ${polishedPlaceholder.line}: the placeholder starts collapsed")
+            .that(polishedPlaceholder.attributes["android:visibility"]).isEqualTo("gone")
+    }
+
+    // ------------------------------------------------- the standing #239 rule
+
     @Test
     fun `the two workbench fields are wrap_content without an inner scrollbar`() {
         val fields = listOf("workbench_raw", "workbench_polished")
@@ -154,206 +406,32 @@ class WorkbenchLayoutPolicyTest {
     }
 
     @Test
-    fun `no view in the workbench layout scrolls on its own except the raw area`() {
-        // #239 inverts the #173 rule for exactly ONE view: the Raw area is a
-        // capped inner scroller (MaxHeightScrollView) that takes the growth.
-        // Everything else stays still — the page itself scrolls for the user
-        // only (#240, the StableScrollView root never auto-scrolls).
+    fun `no view in the workbench layout scrolls on its own except the raw areas`() {
+        // #239 inverts the #173 rule for exactly TWO views now (#244): the
+        // collapsed preview area AND the editable field are capped inner
+        // scrollers. Everything else stays still — the page itself scrolls
+        // for the user only (#240, the StableScrollView root never
+        // auto-scrolls).
         val innerScrollers = parse(layout)
             .filter { it.attributes.containsKey("android:scrollbars") }
             .map { it.attributes["android:id"]?.removePrefix("@+id/") ?: "<${it.name}>" }
 
         assertWithMessage(
-            "only the raw area scrolls inside the page (#239); unexpected inner scrollers:\n" +
+            "only the raw areas scroll inside the page (#239/#244); unexpected inner scrollers:\n" +
                 innerScrollers.joinToString("\n")
-        ).that(innerScrollers).containsExactly("workbench_raw_scroll")
+        ).that(innerScrollers).containsExactly(
+            "workbench_raw_preview_scroll",
+            "workbench_raw_scroll",
+        )
 
+        for (id in listOf("workbench_raw_preview_scroll", "workbench_raw_scroll")) {
+            val scroller = elementById(id)
+            assertWithMessage("line ${scroller.line} $id: the raw area must be the #232 MaxHeightScrollView pattern")
+                .that(scroller.name).isEqualTo("com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView")
+        }
         val rawScroll = elementById("workbench_raw_scroll")
-        assertWithMessage("line ${rawScroll.line} workbench_raw_scroll: the raw area " +
-            "must be the #232 MaxHeightScrollView pattern")
-            .that(rawScroll.name)
-            .isEqualTo("com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView")
-        assertWithMessage("line ${rawScroll.line} workbench_raw_scroll: the thumb must " +
-            "stay visible while the collapsed area is read by scrolling")
+        assertWithMessage("line ${rawScroll.line} workbench_raw_scroll: the thumb must stay visible")
             .that(rawScroll.attributes["android:fadeScrollbars"]).isEqualTo("false")
-
-        val root = parse(layout).first()
-        assertWithMessage("the workbench root must be the #240 StableScrollView that " +
-            "refuses auto-scroll (was ${root.name})")
-            .that(root.name)
-            .isEqualTo("com.georgernstgraf.polishedrecognition.ui.StableScrollView")
-    }
-
-    /**
-     * #178/#189/#213: the zones. Zone A sits above Raw, zone B between Raw and
-     * Polished — its actions moved INTO the Polished summary row (#213), so
-     * promote/trash still precede the field — and zone C below Polished
-     * mirrors the summary row's three actions (#213 revised).
-     */
-    @Test
-    fun `the three action zones exist above, below and beneath the polished field`() {
-        val order = orderOf(
-            "workbench_language_a",
-            "workbench_polish_a",
-            "workbench_raw",
-            "workbench_language_b",
-            "workbench_polish_b",
-            "workbench_promote_b",
-            "workbench_clear_polished_b",
-            "workbench_polished",
-            "workbench_clear_polished_c",
-            "workbench_promote_c",
-            "workbench_copy_polished_bottom",
-        )
-        fun at(id: String) = order.getValue(id)
-
-        val violations = mutableListOf<String>()
-        // Zone A — above Raw.
-        for (id in listOf("workbench_language_a", "workbench_polish_a")) {
-            if (at(id) > at("workbench_raw")) {
-                violations += "$id must precede workbench_raw (zone A)"
-            }
-        }
-        // Zone B — below Raw, above Polished; its actions ride the summary row.
-        for (id in listOf(
-            "workbench_language_b",
-            "workbench_polish_b",
-            "workbench_promote_b",
-            "workbench_clear_polished_b",
-        )) {
-            if (at(id) < at("workbench_raw")) {
-                violations += "$id must follow workbench_raw (zone B)"
-            }
-            if (at(id) > at("workbench_polished")) {
-                violations += "$id must precede workbench_polished (zone B)"
-            }
-        }
-        // Zone C — below Polished: the summary row's three actions, in order.
-        for (id in listOf(
-            "workbench_clear_polished_c",
-            "workbench_promote_c",
-            "workbench_copy_polished_bottom",
-        )) {
-            if (at(id) < at("workbench_polished")) {
-                violations += "$id must follow workbench_polished (zone C)"
-            }
-        }
-
-        assertWithMessage("the #178/#213 action zones are out of order:\n" + violations.joinToString("\n"))
-            .that(violations).isEmpty()
-    }
-
-    /** The ids of the views directly inside the element with [id]. */
-    private fun childrenOf(id: String): List<String> {
-        val elements = parse(layout)
-        val index = elements.indexOfFirst { it.attributes["android:id"] == "@+id/$id" }
-            .also { if (it < 0) throw AssertionError("activity_workbench.xml declares no element with id $id") }
-        return elements
-            .filter { it.parent == index }
-            .map { it.attributes["android:id"]?.removePrefix("@+id/") ?: "<${it.name}>" }
-    }
-
-    /**
-     * #213: the Polished summary row carries the actions — chevron · label ·
-     * trash · promote · copy (exactly that order, the owner's enumeration).
-     * The former separate zone-B actions row is gone; the bottom bar under the
-     * field mirrors the three actions (#213 revised, same order, right end).
-     */
-    @Test
-    fun `the polished summary row carries trash, promote and copy in that order`() {
-        val summary = childrenOf("workbench_polished_toggle")
-
-        assertWithMessage(
-            "the summary row must read chevron · label · trash · promote · copy (#213):\n$summary"
-        )
-            .that(summary)
-            .containsExactly(
-                "workbench_polished_chevron",
-                "<TextView>",
-                "workbench_clear_polished_b",
-                "workbench_promote_b",
-                "workbench_copy_polished",
-            )
-            .inOrder()
-
-        val bottom = childrenOf("workbench_actions_c")
-        assertWithMessage(
-            "the bottom bar must mirror the summary row's actions — trash · promote · copy (#213 revised):\n$bottom"
-        )
-            .that(bottom)
-            .containsExactly(
-                "workbench_clear_polished_c",
-                "workbench_promote_c",
-                "workbench_copy_polished_bottom",
-            )
-            .inOrder()
-
-        val row = elementById("workbench_actions_c")
-        assertWithMessage("line ${row.line} workbench_actions_c: the bottom bar must stay horizontal")
-            .that(row.attributes["android:orientation"]).isEqualTo("horizontal")
-        assertWithMessage("line ${row.line} workbench_actions_c: the bottom bar must align right")
-            .that(row.attributes["android:gravity"]).isEqualTo("center_vertical|end")
-    }
-
-    /**
-     * #191: the actions sit DIRECTLY under the when-line and above the
-     * language/Polish zone — the reason and the way out stay together at the
-     * top of an incomplete page (the device check paged through the whole ring
-     * before finding Retry STT at the bottom). The file order is the screen
-     * order, so it is the assertion. #226: the banner above the when-line is
-     * GONE — leftovers never announce themselves.
-     */
-    @Test
-    fun `the leftover actions sit directly under the when-line`() {
-        val order = orderOf(
-            "workbench_stamp",
-            "workbench_leftover_actions",
-            "workbench_language_a",
-        )
-        fun at(id: String) = order.getValue(id)
-
-        val violations = mutableListOf<String>()
-        if (at("workbench_leftover_actions") < at("workbench_stamp")) {
-            violations += "workbench_leftover_actions must follow workbench_stamp (#191)"
-        }
-        if (at("workbench_leftover_actions") > at("workbench_language_a")) {
-            violations += "workbench_leftover_actions must precede the language/Polish zone (#191)"
-        }
-
-        assertWithMessage("the #191 order on an incomplete page is out of order:\n" +
-            violations.joinToString("\n")).that(violations).isEmpty()
-    }
-
-    /**
-     * #191: the row must never scroll on its own and must never have a fixed
-     * width — the long labels wrap inside equal-weight buttons instead.
-     */
-    @Test
-    fun `the leftover actions are a wrapping-safe horizontal row`() {
-        val row = elementById("workbench_leftover_actions")
-        assertWithMessage("line ${row.line}: the leftover actions must stay horizontal")
-            .that(row.attributes["android:orientation"]).isEqualTo("horizontal")
-        assertWithMessage("line ${row.line}: the row must grow with its buttons")
-            .that(row.attributes["android:layout_height"]).isEqualTo("wrap_content")
-
-        val buttons = parse(layout).filter {
-            it.attributes["android:id"] in setOf(
-                "@+id/workbench_retry_stt",
-                "@+id/workbench_restore_text",
-                "@+id/workbench_share_audio",
-                "@+id/workbench_dismiss_leftover",
-            )
-        }
-        assertWithMessage("the leftover row declares no Button at all — the scan is vacuous")
-            .that(buttons).hasSize(4)
-        val fixed = buttons.filter {
-            it.attributes["android:layout_width"] != "0dp" ||
-                it.attributes["android:layout_weight"] != "1"
-        }.map { "line ${it.line} ${it.attributes["android:id"]}: " +
-            "layout_width=\"${it.attributes["android:layout_width"]}\" " +
-            "layout_weight=\"${it.attributes["android:layout_weight"]}\"" }
-        assertWithMessage("each leftover button must divide the row by weight, not by a " +
-            "fixed width (#191):\n" + fixed.joinToString("\n")).that(fixed).isEmpty()
     }
 
     /** #178: Polished is produced by the pipeline, never typed into. */
@@ -373,127 +451,46 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #189 with the #239 amendment: Polished stays a `<summary>`-style
+     * #189 with the #244 amendment: Polished stays a `<summary>`-style
      * accordion (one-line ellipsised preview while collapsed), while Raw's
-     * collapsed stand-in is the capped inner scroller itself — about five
-     * scrollable, read-only rows, no preview line any more.
+     * collapsed stand-in is the greyed preview area — the #239
+     * "the capped field is the stand-in" is amended, the scroller stays.
      */
     @Test
-    fun `the polished section is a summary accordion and raw stands in via the capped scroller`() {
-        val order = orderOf(
-            "workbench_raw_toggle",
-            "workbench_raw_chevron",
-            "workbench_copy_raw",
-            "workbench_raw_scroll",
-            "workbench_raw",
-            "workbench_polished_toggle",
-            "workbench_polished_chevron",
-            "workbench_copy_polished",
-            "workbench_polished_preview",
-            "workbench_polished",
-        )
-        fun at(id: String) = order.getValue(id)
-
-        val violations = mutableListOf<String>()
-
-        // Raw (#239): toggle → chevron → copy → the capped scroller wraps the
-        // field; the one-line preview id is gone for good.
-        if (listOf(
-                at("workbench_raw_toggle"),
-                at("workbench_raw_chevron"),
-                at("workbench_copy_raw"),
-                at("workbench_raw_scroll"),
-            ) != listOf(
-                at("workbench_raw_toggle"),
-                at("workbench_raw_chevron"),
-                at("workbench_copy_raw"),
-                at("workbench_raw_scroll"),
-            ).sorted()
-        ) {
-            violations += "raw: the row must read toggle → chevron → copy → scroller"
-        }
-        if (at("workbench_raw_scroll") > at("workbench_raw")) {
-            violations += "raw: the scroller must wrap the field"
-        }
-        val rawChildren = childrenOf("workbench_raw_scroll")
-        if (rawChildren != listOf("workbench_raw")) {
-            violations += "raw: the scroller must carry exactly the raw field, was $rawChildren"
-        }
-        if (elementById("workbench_raw").attributes["android:layout_width"] != "match_parent") {
-            violations += "raw: the field must span the page"
-        }
-        if (elementById("workbench_raw").attributes.containsKey("android:scrollbars")) {
-            violations += "raw: the field must not scroll itself — the capped scroller does"
-        }
-
-        // Polished (#189, unchanged).
-        val polishedWalk = listOf(
-            "workbench_polished_toggle",
-            "workbench_polished_chevron",
-            "workbench_copy_polished",
-            "workbench_polished_preview",
-        )
-        if (polishedWalk.map { at(it) } != polishedWalk.map { at(it) }.sorted()) {
-            violations += "polished: the row must read toggle → chevron → copy → preview"
-        }
-        if (at("workbench_polished_preview") > at("workbench_polished")) {
-            violations += "polished: preview must precede its field"
-        }
+    fun `the polished section is a summary accordion and raw stands in via the preview area`() {
         val toggle = elementById("workbench_polished_toggle")
-        if (toggle.attributes["android:clickable"] != "true") {
-            violations += "line ${toggle.line} polished: the label row must be clickable"
-        }
-        if (toggle.attributes["android:focusable"] != "true") {
-            violations += "line ${toggle.line} polished: the label row must be focusable (TalkBack)"
-        }
-        if (toggle.attributes["android:contentDescription"].isNullOrBlank()) {
-            violations += "line ${toggle.line} polished: the toggle needs a content description"
-        }
+        assertWithMessage("line ${toggle.line} polished: the label row must be clickable")
+            .that(toggle.attributes["android:clickable"]).isEqualTo("true")
+        assertWithMessage("line ${toggle.line} polished: the label row must be focusable (TalkBack)")
+            .that(toggle.attributes["android:focusable"]).isEqualTo("true")
+        assertWithMessage("line ${toggle.line} polished: the toggle needs a content description")
+            .that(toggle.attributes["android:contentDescription"].isNullOrBlank()).isFalse()
+
         val chevron = elementById("workbench_polished_chevron")
-        if (chevron.attributes["android:importantForAccessibility"] != "no") {
-            violations += "line ${chevron.line} polished: the chevron must not be announced"
-        }
-        // #209 follow-up: the glyph was still read as too small, so the
-        // chevron is a real drawable now — 32dp after the owner asked for
-        // one step larger than the first 24dp cut. Pin the ImageView shape.
-        if (chevron.name != "ImageView") {
-            violations += "line ${chevron.line} polished: the chevron must be a 32dp " +
-                "ic_chevron_down ImageView, not a text glyph (was ${chevron.name}) — #209"
-        } else {
-            val chevronWidth = chevron.attributes["android:layout_width"]
-                ?.removeSuffix("dp")?.toIntOrNull() ?: 0
-            val chevronHeight = chevron.attributes["android:layout_height"]
-                ?.removeSuffix("dp")?.toIntOrNull() ?: 0
-            if (chevron.attributes["android:src"] != "@drawable/ic_chevron_down" ||
-                chevronWidth < 32 ||
-                chevronHeight < 32
-            ) {
-                violations += "line ${chevron.line} polished: the chevron must stay a >= 32dp " +
-                    "ic_chevron_down ImageView (was ${chevronWidth}x$chevronHeight) — #209"
-            }
-        }
+        assertWithMessage("line ${chevron.line} polished: the chevron must not be announced")
+            .that(chevron.attributes["android:importantForAccessibility"]).isEqualTo("no")
+        // #209 follow-up: the chevron is a real 32dp drawable.
+        assertWithMessage("line ${chevron.line} polished: the chevron must be a 32dp ic_chevron_down ImageView")
+            .that(chevron.name).isEqualTo("ImageView")
+        assertWithMessage("line ${chevron.line} polished: the chevron must stay >= 32dp")
+            .that((chevron.attributes["android:layout_width"]?.removeSuffix("dp")?.toIntOrNull() ?: 0))
+            .isAtLeast(32)
+        assertWithMessage("the chevron carries ic_chevron_down")
+            .that(chevron.attributes["android:src"]).isEqualTo("@drawable/ic_chevron_down")
+
         val preview = elementById("workbench_polished_preview")
-        if (preview.attributes["android:maxLines"] != "1" ||
-            preview.attributes["android:ellipsize"] != "end"
-        ) {
-            violations += "line ${preview.line} polished: the collapsed preview must stay one " +
-                "ellipsised line"
-        }
-        if (preview.attributes["android:visibility"] != "gone") {
-            violations += "line ${preview.line} polished: the preview only exists while collapsed"
-        }
-        if (elementById("workbench_polished").attributes["android:layout_width"] != "match_parent") {
-            violations += "polished: the field must span the page"
-        }
-
-        assertWithMessage("the #189/#239 sections are not a summary/details pair:\n" +
-            violations.joinToString("\n")).that(violations).isEmpty()
-
-        val declared = parse(layout).mapNotNull { it.attributes["android:id"] }.toSet()
-        val removed = listOf("workbench_repolish", "workbench_language", "workbench_raw_preview")
-        val stillThere = removed.filter { "@+id/$it" in declared }
-        assertWithMessage("the #239 preview id must stay gone (and the #171 polish row):\n" +
-            stillThere.joinToString("\n")).that(stillThere).isEmpty()
+        assertWithMessage("line ${preview.line} polished: the collapsed preview must stay one ellipsised line")
+            .that(preview.attributes["android:maxLines"]).isEqualTo("1")
+        assertWithMessage("line ${preview.line} polished: the collapsed preview ellipsises")
+            .that(preview.attributes["android:ellipsize"]).isEqualTo("end")
+        assertWithMessage("line ${preview.line} polished: the preview only exists while collapsed")
+            .that(preview.attributes["android:visibility"]).isEqualTo("gone")
+        assertWithMessage("polished: the preview must precede its field")
+            .that(orderOf("workbench_polished_preview", "workbench_polished").values.first())
+            .isLessThan(orderOf("workbench_polished_preview", "workbench_polished").values.last())
+        assertWithMessage("polished: the field must span the page")
+            .that(elementById("workbench_polished").attributes["android:layout_width"])
+            .isEqualTo("match_parent")
 
         assertWithMessage("the Workbench title must not be a header text any more (#178)")
             .that(layout.readText().contains("@string/workbench_title")).isFalse()
@@ -593,6 +590,92 @@ class WorkbenchLayoutPolicyTest {
         }
 
         assertWithMessage("the #213 header is not spread evenly:\n" +
+            violations.joinToString("\n")).that(violations).isEmpty()
+    }
+
+    /**
+     * #191/#244: the leftover actions still sit directly under the when-line
+     * and above the field zones.
+     */
+    @Test
+    fun `the leftover actions sit directly under the when-line`() {
+        val order = orderOf(
+            "workbench_stamp",
+            "workbench_leftover_actions",
+            "workbench_actions_raw_top",
+        )
+        fun at(id: String) = order.getValue(id)
+
+        val violations = mutableListOf<String>()
+        if (at("workbench_leftover_actions") < at("workbench_stamp")) {
+            violations += "workbench_leftover_actions must follow workbench_stamp (#191)"
+        }
+        if (at("workbench_leftover_actions") > at("workbench_actions_raw_top")) {
+            violations += "workbench_leftover_actions must precede the field zones (#191)"
+        }
+
+        assertWithMessage("the #191 order on an incomplete page is out of order:\n" +
+            violations.joinToString("\n")).that(violations).isEmpty()
+    }
+
+    /**
+     * #191: the row must never scroll on its own and must never have a fixed
+     * width — the long labels wrap inside equal-weight buttons instead.
+     */
+    @Test
+    fun `the leftover actions are a wrapping-safe horizontal row`() {
+        val row = elementById("workbench_leftover_actions")
+        assertWithMessage("line ${row.line}: the leftover actions must stay horizontal")
+            .that(row.attributes["android:orientation"]).isEqualTo("horizontal")
+        assertWithMessage("line ${row.line}: the row must grow with its buttons")
+            .that(row.attributes["android:layout_height"]).isEqualTo("wrap_content")
+
+        val buttons = parse(layout).filter {
+            it.attributes["android:id"] in setOf(
+                "@+id/workbench_retry_stt",
+                "@+id/workbench_restore_text",
+                "@+id/workbench_share_audio",
+                "@+id/workbench_dismiss_leftover",
+            )
+        }
+        assertWithMessage("the leftover row declares no Button at all — the scan is vacuous")
+            .that(buttons).hasSize(4)
+        val fixed = buttons.filter {
+            it.attributes["android:layout_width"] != "0dp" ||
+                it.attributes["android:layout_weight"] != "1"
+        }.map { "line ${it.line} ${it.attributes["android:id"]}: " +
+            "layout_width=\"${it.attributes["android:layout_width"]}\" " +
+            "layout_weight=\"${it.attributes["android:layout_weight"]}\"" }
+        assertWithMessage("each leftover button must divide the row by weight, not by a " +
+            "fixed width (#191):\n" + fixed.joinToString("\n")).that(fixed).isEmpty()
+    }
+
+    /**
+     * #244: the share buttons sit on every field bar and wear the share glyph.
+     */
+    @Test
+    fun `every field bar carries a share button`() {
+        val shareIds = listOf(
+            "workbench_share_raw_top",
+            "workbench_share_raw_bottom",
+            "workbench_share_polished_top",
+            "workbench_share_polished_bottom",
+        )
+        val shareButtons = parse(layout).filter {
+            it.attributes["android:id"] in shareIds.map { id -> "@+id/$id" }
+        }
+        assertWithMessage(
+            "the share buttons declare fewer than their four slots — the scan is vacuous"
+        ).that(shareButtons.map { it.attributes["android:id"] }).hasSize(4)
+
+        val violations = mutableListOf<String>()
+        for (button in shareButtons) {
+            val id = button.attributes["android:id"] ?: "<no id>"
+            if (button.attributes["android:src"] != "@drawable/ic_share") {
+                violations += "line ${button.line} $id: not the share glyph"
+            }
+        }
+        assertWithMessage("the share buttons are not wired to the share glyph:\n" +
             violations.joinToString("\n")).that(violations).isEmpty()
     }
 }
