@@ -213,7 +213,7 @@ open_target() {
 require_quiet_foreground() {
     local current
     current="$("${ADB[@]}" shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus |
-        sed -n 's/.*u0 \([^/ ]*\).*/\1/p' | tr -d '\r')"
+        sed -n 's/.*u0 \([^/} ]*\).*/\1/p' | tr -d '\r')"
     case "$current" in
         ""|com.georgernstgraf.polishedrecognition) return 0 ;;
         *launcher*|*Launcher*) return 0 ;;
