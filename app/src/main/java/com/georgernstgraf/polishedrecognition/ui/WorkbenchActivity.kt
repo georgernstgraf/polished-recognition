@@ -2,8 +2,16 @@ package com.georgernstgraf.polishedrecognition.ui
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.ColorStateList
+import android.os.Build
 import android.os.Bundle
+import android.os.Parcelable
 import android.os.Handler
 import android.os.Looper
 import android.text.Editable
@@ -37,6 +45,8 @@ import com.georgernstgraf.polishedrecognition.recovery.RecoveryCoordinator
 import com.georgernstgraf.polishedrecognition.recovery.RecoveryReason
 import com.georgernstgraf.polishedrecognition.recovery.RecoveryRestore
 import com.georgernstgraf.polishedrecognition.recovery.RecoveryShare
+import android.service.chooser.ChooserResult
+import androidx.core.content.ContextCompat
 import com.georgernstgraf.polishedrecognition.service.ImeTranscriptHeightPolicy
 import com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView
 import kotlinx.coroutines.CoroutineScope
@@ -183,6 +193,62 @@ class WorkbenchActivity : Activity() {
     private lateinit var repolishBottomButton: ImageButton
     private lateinit var languageA: AutoCompleteTextView
     private lateinit var languageB: AutoCompleteTextView
+    private lateinit var shareRawTopButton: ImageButton
+    private lateinit var shareRawBottomButton: ImageButton
+    private lateinit var sharePolishedTopButton: ImageButton
+    private lateinit var sharePolishedBottomButton: ImageButton
+
+    /**
+     * #244 (share wave): the four share buttons carry the LAST shared app's
+     * icon; the tint is captured per button at inflation (the layout tint:
+     * accent_on_red on the red pill, textColorSecondary on the neutral bars)
+     * and restored when the generic glyph comes back — a foreign logo must
+     * never appear as a one-colour silhouette (R2/N2).
+     */
+    private val shareTints = mutableMapOf<Int, ColorStateList?>()
+    private val shareButtons: List<ImageButton>
+        get() = listOf(
+            shareRawTopButton,
+            shareRawBottomButton,
+            sharePolishedTopButton,
+            sharePolishedBottomButton,
+        )
+
+    /**
+     * #244 (share wave): the chooser's callback receiver — a PRIVATE,
+     * NOT_EXPORTED broadcast receiver registered once in onCreate and
+     * unregistered once in onDestroy (the field-grown pattern of
+     * [toastStripHost]). It reads BOTH callback payload forms with the
+     * API-35 guard (see [readChosenComponent]) and persists the chosen
+     * app's package name.
+     */
+    internal val lastShareReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent == null) return
+            val component = readChosenComponent(intent) ?: return
+            settings.lastShareTarget = component.packageName
+            renderShareIcon()
+        }
+    }
+
+    /**
+     * #244 (share wave): the chooser's sender — ONE PendingIntent for all
+     * four share buttons; MUTABLE is mandatory (the system writes the
+     * callback payload INTO the intent; an immutable PendingIntent lets the
+     * callback silently disappear), and under targetSdk 36 an explicit flag
+     * is required anyway. The broadcast intent carries setPackage — the
+     * implicit-delivery guard that keeps the NOT_EXPORTED registration
+     * compatible.
+     */
+    /** `internal` for the tests: the PendingIntent's flags under test. */
+    internal val shareSender: PendingIntent by lazy {
+        PendingIntent.getBroadcast(
+            this,
+            0,
+            Intent(ACTION_SHARE_TARGET_PICKED).setPackage(packageName),
+            pendingIntentFlags(),
+        )
+    }
 
     /**
      * #189: the two summary rows — a tap collapses or expands the section
@@ -440,6 +506,10 @@ class WorkbenchActivity : Activity() {
         polishB = findViewById(R.id.workbench_polish_b)
         repolishTopButton = findViewById(R.id.workbench_repolish_top)
         repolishBottomButton = findViewById(R.id.workbench_repolish_bottom)
+        shareRawTopButton = findViewById(R.id.workbench_share_raw_top)
+        shareRawBottomButton = findViewById(R.id.workbench_share_raw_bottom)
+        sharePolishedTopButton = findViewById(R.id.workbench_share_polished_top)
+        sharePolishedBottomButton = findViewById(R.id.workbench_share_polished_bottom)
         rawToggle = findViewById(R.id.workbench_raw_toggle)
         rawChevron = findViewById(R.id.workbench_raw_chevron)
         rawScroll = findViewById(R.id.workbench_raw_scroll)
@@ -453,6 +523,21 @@ class WorkbenchActivity : Activity() {
         polishedPreview = findViewById(R.id.workbench_polished_preview)
 
         applyEdgeToEdgeInsets()
+        // #244 (share wave): capture every share button's LAYOUT tint before
+        // the first icon swap — renderShareIcon restores it on the fallback.
+        for (button in shareButtons) {
+            shareTints[button.id] = button.imageTintList
+        }
+        shareRawTopButton.setOnClickListener { shareRaw() }
+        shareRawBottomButton.setOnClickListener { shareRaw() }
+        sharePolishedTopButton.setOnClickListener { sharePolished() }
+        sharePolishedBottomButton.setOnClickListener { sharePolished() }
+        ContextCompat.registerReceiver(
+            this,
+            lastShareReceiver,
+            IntentFilter(ACTION_SHARE_TARGET_PICKED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         // #222: the owned toast strip — an overlay on the activity's content
         // root, anchored by ToastStripPolicy at ~60 % of the usable height.
         // Attached here (the overlay must exist before any recovery toast),
@@ -578,6 +663,9 @@ class WorkbenchActivity : Activity() {
     }
 
     override fun onDestroy() {
+        // #244 (share wave): the callback receiver dies with the window —
+        // exactly once, symmetric to the onCreate registration.
+        runCatching { unregisterReceiver(lastShareReceiver) }
         // #222: the strip overlay dies with the window (detach hides a
         // visible strip immediately and unregisters the host).
         toastStripHost?.detach()
@@ -1409,6 +1497,12 @@ class WorkbenchActivity : Activity() {
         // swallowed taps silently.
         languageA.isEnabled = actions.language
         languageB.isEnabled = actions.language
+        // #244 (share wave): the share flags are SEPARATE (R2/B7) — a page
+        // shares from exactly the field that carries text.
+        shareRawTopButton.isEnabled = actions.shareRaw
+        shareRawBottomButton.isEnabled = actions.shareRaw
+        sharePolishedTopButton.isEnabled = actions.sharePolished
+        sharePolishedBottomButton.isEnabled = actions.sharePolished
         // #213 icon wave: the polish button lost its text with its border, so
         // the in-flight state shows on the icon — dimmed while a polish is
         // running, full alpha once it settles. The enabled/disabled pair
@@ -1582,6 +1676,120 @@ class WorkbenchActivity : Activity() {
             app.fragmentJournal.deleteSession(sessionId)
         }
     }
+
+    // ------------------------------------------------------------------ share
+
+    /**
+     * #244 (share wave): share the VISIBLE RAW text through the Android app
+     * chooser — WhatsApp, Telegram, the GitHub app, Outlook are receivers
+     * like any other app. Every reader commits first (#202/#203), so the
+     * store matches the screen before the text leaves it.
+     */
+    private fun shareRaw() {
+        commitEdits()
+        shareVisibleText(rawField.text.toString())
+    }
+
+    /**
+     * #244 (share wave): share the POLISHED text. Polished is read-only —
+     * nothing to commit; the visible text is the truth.
+     */
+    private fun sharePolished() {
+        shareVisibleText(polishedField.text.toString())
+    }
+
+    /**
+     * The ACTION_SEND chooser for [text]: the three-argument createChooser
+     * overload covers the WHOLE minSdk range (API 22+), and it puts the
+     * share intent under [Intent.EXTRA_INTENT] on EVERY API. WHERE the
+     * sender extra lands depends on the FRAMEWORK stand (R3/B6 + R4/B6,
+     * evidenced): on API <= 34 the sender sits under the legacy
+     * [Intent.EXTRA_CHOSEN_COMPONENT_INTENT_SENDER], on API >= 35 under
+     * [Intent.EXTRA_CHOOSER_RESULT_INTENT_SENDER] — one call, no extra
+     * fiddling in the code; the tests pin the extras per runtime.
+     */
+    private fun shareVisibleText(text: String) {
+        if (text.isBlank()) return
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(
+            Intent.createChooser(
+                send,
+                getString(R.string.workbench_share_title),
+                shareSender.intentSender,
+            )
+        )
+    }
+
+    /**
+     * The chosen component from the chooser's callback payload — BOTH forms,
+     * with the API-35 guard:
+     *  1. API >= 35 ONLY: [Intent.EXTRA_CHOOSER_RESULT] as a [ChooserResult]
+     *     — when its type is [ChooserResult.CHOOSER_RESULT_SELECTED_COMPONENT],
+     *     its selectedComponent decides. The guard keeps the ChooserResult
+     *     class reference away from runtimes below API 35, where the class
+     *     does not exist (lint/NewApi-clean).
+     *  2. The fallback (API 30-34 AND every modern run whose ChooserResult
+     *     payload is missing — the SEND_CHOOSER_RESULT change id is
+     *     @Overridable, an OEM may switch it off): [Intent.EXTRA_CHOSEN_COMPONENT]
+     *     as a plain [ComponentName].
+     */
+    internal fun readChosenComponent(intent: Intent): ComponentName? {
+        if (Build.VERSION.SDK_INT >= 35) {
+            val result = @Suppress("DEPRECATION") intent.getParcelableExtra<ChooserResult>(
+                Intent.EXTRA_CHOOSER_RESULT
+            )
+            if (result != null &&
+                result.type == ChooserResult.CHOOSER_RESULT_SELECTED_COMPONENT
+            ) {
+                result.selectedComponent?.let { return it }
+            }
+        }
+        @Suppress("DEPRECATION")
+        return intent.getParcelableExtra<Parcelable>(Intent.EXTRA_CHOSEN_COMPONENT) as? ComponentName
+    }
+
+    /**
+     * #244 (share wave): renders the share buttons' icon — the LAST shared
+     * app's icon in its own colours (imageTintList = null), the generic
+     * share glyph with the restored layout tint otherwise. Covered by the
+     * try: a deinstalled app or a failing loader falls back to the glyph.
+     */
+    internal fun renderShareIcon() {
+        val target = settings.lastShareTarget
+        for (button in shareButtons) {
+            if (target == null) {
+                restoreShareFallback(button)
+                continue
+            }
+            try {
+                button.setImageDrawable(packageManager.getApplicationIcon(target))
+                // R2/N2: the logo keeps its own colours — the one-colour
+                // silhouette of a tinted foreign icon is never acceptable.
+                button.imageTintList = null
+            } catch (_: Exception) {
+                restoreShareFallback(button)
+            }
+        }
+    }
+
+    /** The test window into the captured layout tints (the R2/N2 rule). */
+    internal fun shareTintForTest(id: Int): ColorStateList? = shareTints[id]
+
+    private fun restoreShareFallback(button: ImageButton) {
+        button.setImageResource(R.drawable.ic_share)
+        button.imageTintList = shareTints[button.id]
+    }
+
+    /** FLAG_MUTABLE exists from API 31; below it a PendingIntent is mutable anyway. */
+    private fun pendingIntentFlags(): Int =
+        if (Build.VERSION.SDK_INT >= 31) {
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        } else {
+            PendingIntent.FLAG_UPDATE_CURRENT
+        }
 
     /** Share audio: the reconstructed WAV (or the OGG pieces) through a chooser. */
     private fun shareLeftover() {
@@ -1943,7 +2151,7 @@ class WorkbenchActivity : Activity() {
         deliver(text, notify = false)
     }
 
-    private companion object {
+    internal companion object {
         /** #219: the activity's log tag — its own lines, not the journal's. */
         private const val TAG = "WorkbenchActivity"
 
@@ -1979,5 +2187,15 @@ class WorkbenchActivity : Activity() {
          */
         const val STATE_LANGUAGE_CHOSEN = "workbench.languageChosen"
         const val STATE_POLISH_LANGUAGE = "workbench.polishLanguage"
+
+        /**
+         * #244 (share wave): the app-private action of the chooser's
+         * callback broadcast — the PendingIntent receiver's filter action.
+         * Explicitly app-unique (an implicit broadcast would reach foreign
+         * receivers) and paired with setPackage(packageName) + the
+         * NOT_EXPORTED registration.
+         */
+        const val ACTION_SHARE_TARGET_PICKED =
+            "com.georgernstgraf.polishedrecognition.action.SHARE_TARGET_PICKED"
     }
 }

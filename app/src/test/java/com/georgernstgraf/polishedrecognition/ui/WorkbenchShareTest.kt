@@ -1,0 +1,367 @@
+package com.georgernstgraf.polishedrecognition.ui
+
+import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Intent
+import android.os.Bundle
+import android.os.Parcel
+import android.service.chooser.ChooserResult
+import android.view.View
+import android.widget.ImageButton
+import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
+import com.georgernstgraf.polishedrecognition.R
+import com.georgernstgraf.polishedrecognition.config.SettingsStore
+import com.georgernstgraf.polishedrecognition.dictation.DictationStore
+import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.Dispatchers
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDrawable
+import java.io.File
+
+/**
+ * #244 (share wave): the ACTION_SEND text share over the field bars.
+ *
+ * The tests are SPLIT BY RUNTIME (R4/B6) — the sender extra's NAME and the
+ * callback payload both change at API 35:
+ *
+ * - **Legacy (this file's default, the suite's `robolectric.properties` sdk=34
+ *   pin):** `createChooser(target, title, sender)` puts the sender under
+ *   [Intent.EXTRA_CHOSEN_COMPONENT_INTENT_SENDER]; the receiver's fallback
+ *   reads [Intent.EXTRA_CHOSEN_COMPONENT] as a ComponentName.
+ * - **Modern ([modern] class, `@Config(sdk = [35])` — Robolectric 4.14.1
+ *   carries the SDK-35 shadows; SDK 36 needs >= 4.16, which does not exist
+ *   yet):** the sender sits under [Intent.EXTRA_CHOOSER_RESULT_INTENT_SENDER]
+ *   (the SDK-35 `Flags.enableChooserResult` is on), and the callback payload
+ *   is a [ChooserResult] under [Intent.EXTRA_CHOOSER_RESULT] — the guarded
+ *   production path (SDK_INT >= 35).
+ */
+@RunWith(RobolectricTestRunner::class)
+class WorkbenchShareTest {
+
+    private val context get() = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
+
+    @Before
+    fun setUp() {
+        context.getSharedPreferences("polished_recognition_settings", 0).edit().clear().commit()
+        File(context.filesDir, DictationStore.DIR_NAME).deleteRecursively()
+        File(context.filesDir, FragmentJournal.DIR_NAME).deleteRecursively()
+        context.recoveryCoordinator.recordReplayFailures = false
+        context.backgroundRecoveryStarted = true
+    }
+
+    private fun seed(vararg texts: String): DictationStore {
+        val store = DictationStore(context, fifoSize = { 10 })
+        texts.forEach { store.append(it) }
+        return store
+    }
+
+    private fun launch(): WorkbenchActivity {
+        val controller = Robolectric.buildActivity(WorkbenchActivity::class.java)
+        controller.get().ioDispatcher = Dispatchers.Unconfined
+        return controller.setup().get()
+    }
+
+    private fun WorkbenchActivity.click(id: Int) = findViewById<View>(id).performClick()
+
+    private fun WorkbenchActivity.enabled(id: Int) = findViewById<View>(id).isEnabled
+
+    private fun WorkbenchActivity.button(id: Int): ImageButton = findViewById(id)
+
+    /** ◀/▶ enter the ring at the newest dictation (one stored entry is enough). */
+    private fun WorkbenchActivity.showNewest() {
+        click(R.id.workbench_next)
+    }
+
+    // ------------------------------------------------------- the chooser
+
+    @Test
+    fun `the raw share opens the text chooser with the visible raw text`() {
+        seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+
+        activity.click(R.id.workbench_share_raw_top)
+
+        val chooser = Shadows.shadowOf(activity).nextStartedActivity
+        assertThat(chooser.action).isEqualTo(Intent.ACTION_CHOOSER)
+        // The share intent is NESTED under EXTRA_INTENT (the createChooser
+        // contract on EVERY API).
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertThat(send?.action).isEqualTo(Intent.ACTION_SEND)
+        assertThat(send?.type).isEqualTo("text/plain")
+        assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text")
+    }
+
+    @Test
+    fun `the polished share sends the polished text`() {
+        val store = seed("filler", "raw text")
+        store.updatePolished(store.loadAll().last().id, "polished text")
+        val activity = launch()
+        activity.showNewest()
+
+        activity.click(R.id.workbench_share_polished_top)
+
+        val chooser = Shadows.shadowOf(activity).nextStartedActivity
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("polished text")
+    }
+
+    /**
+     * #202/#203: every reader commits first — the raw share must reach the
+     * store with the edit, not with the last persisted draft.
+     */
+    @Test
+    fun `the raw share commits the draft before it shares`() {
+        val store = seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+        activity.findViewById<android.widget.EditText>(R.id.workbench_raw)
+            .setText("raw text, edited")
+
+        activity.click(R.id.workbench_share_raw_top)
+
+        assertThat(store.loadAll().last().raw).isEqualTo("raw text, edited")
+        val chooser = Shadows.shadowOf(activity).nextStartedActivity
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text, edited")
+    }
+
+    /** An empty field is a disabled button — never an empty share. */
+    @Test
+    fun `an empty field has no share and nothing starts`() {
+        val activity = launch()
+
+        assertThat(activity.enabled(R.id.workbench_share_raw_top)).isFalse()
+        assertThat(activity.enabled(R.id.workbench_share_polished_top)).isFalse()
+        activity.click(R.id.workbench_share_raw_top)
+        assertThat(Shadows.shadowOf(activity).nextStartedActivity).isNull()
+    }
+
+    /**
+     * #244 (R2/B7): the share flags follow their OWN field — a raw-only page
+     * shares raw, a polished-only page shares polished, never both.
+     */
+    @Test
+    fun `the share buttons follow their own field`() {
+        seed("raw only")
+        val activity = launch()
+        activity.showNewest()
+
+        assertThat(activity.enabled(R.id.workbench_share_raw_top)).isTrue()
+        assertThat(activity.enabled(R.id.workbench_share_polished_top)).isFalse()
+        assertThat(activity.enabled(R.id.workbench_share_polished_bottom)).isFalse()
+    }
+
+    // ------------------------------------------- the legacy callback payload
+
+    @Test
+    fun `a legacy callback persists the chosen app package`() {
+        val activity = launch()
+
+        val broadcast = Intent(WorkbenchActivity.ACTION_SHARE_TARGET_PICKED)
+            .setPackage(activity.packageName)
+            .putExtra(
+                Intent.EXTRA_CHOSEN_COMPONENT,
+                ComponentName("com.example.share", "com.example.share.MainActivity"),
+            )
+        activity.lastShareReceiver.onReceive(activity, broadcast)
+
+        assertThat(SettingsStore(context).lastShareTarget)
+            .isEqualTo("com.example.share")
+        // The icon followed: the tint is gone (R2/N2 — the logo's own colours).
+        assertThat(activity.button(R.id.workbench_share_raw_top).imageTintList).isNull()
+    }
+
+    // -------------------------------------------------------- the icon rules
+
+    @Test
+    fun `a known last target renders its icon and a fallback restores the tint`() {
+        seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+
+        // No target yet: the generic glyph with the layout tint (R2/N2).
+        val before = activity.button(R.id.workbench_share_raw_top).imageTintList
+        assertThat(before).isNotNull()
+
+        // The last app's icon takes over — the tint is DROPPED so the logo
+        // keeps its own colours (never a one-colour silhouette).
+        SettingsStore(context).lastShareTarget = "android"
+        activity.renderShareIcon()
+
+        assertThat(activity.button(R.id.workbench_share_raw_top).imageTintList).isNull()
+        assertThat(activity.button(R.id.workbench_share_polished_bottom).imageTintList).isNull()
+
+        // The app disappears (or nothing was shared): the glyph comes back
+        // and the layout tint is restored.
+        SettingsStore(context).lastShareTarget = null
+        activity.renderShareIcon()
+        assertThat(activity.button(R.id.workbench_share_raw_top).imageTintList)
+            .isEqualTo(before)
+        assertThat(activity.button(R.id.workbench_share_polished_bottom).imageTintList)
+            .isEqualTo(activity.button(R.id.workbench_share_polished_bottom)
+                .let { activity.shareTintForTest(it.id) })
+
+        // A deinstalled app never crashes the render — the loader failure is
+        // caught (the call completing IS the assertion; whether this sandbox
+        // resolves a stub icon or throws is a Robolectric detail, the device
+        // check verifies the real fallback and the original-colour logo).
+        SettingsStore(context).lastShareTarget = "com.example.uninstalled"
+        activity.renderShareIcon()
+    }
+
+    /**
+     * The PendingIntent carries the MUTABLE flag the callback needs (API 31+)
+     * and is package-scoped (the NOT_EXPORTED pairing).
+     */
+    @Test
+    fun `the share sender pending intent is mutable and package-scoped`() {
+        val activity = launch()
+
+        val sender = activity.shareSender
+        val flags = Shadows.shadowOf(sender).getFlags()
+        assertThat(flags and PendingIntent.FLAG_MUTABLE).isEqualTo(PendingIntent.FLAG_MUTABLE)
+        assertThat(flags and PendingIntent.FLAG_UPDATE_CURRENT)
+            .isEqualTo(PendingIntent.FLAG_UPDATE_CURRENT)
+        assertThat(Shadows.shadowOf(sender).getSavedIntent().`package`)
+            .isEqualTo(activity.packageName)
+    }
+}
+
+/**
+ * #244 (R4/B6): the MODERN callback path — the same chain on a runtime with
+ * the API-35 behaviour. Robolectric 4.14.1 (the suite pin) ships the SDK-35
+ * shadows (`android-all 15-robolectric-12650502`), and the SDK-35
+ * `Flags.enableChooserResult` is on, so `createChooser(…, sender)` writes
+ * [Intent.EXTRA_CHOOSER_RESULT_INTENT_SENDER] and the guarded receiver reads
+ * a [ChooserResult]. The production runtime (API 35+) behaves the same way.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class WorkbenchShareModernPathTest {
+
+    private val context get() = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
+
+    @Before
+    fun setUp() {
+        context.getSharedPreferences("polished_recognition_settings", 0).edit().clear().commit()
+        File(context.filesDir, DictationStore.DIR_NAME).deleteRecursively()
+        File(context.filesDir, FragmentJournal.DIR_NAME).deleteRecursively()
+        context.recoveryCoordinator.recordReplayFailures = false
+        context.backgroundRecoveryStarted = true
+    }
+
+    @Test
+    fun `the modern chooser carries the sender under the API-35 extra`() {
+        val controller = Robolectric.buildActivity(WorkbenchActivity::class.java)
+        controller.get().ioDispatcher = Dispatchers.Unconfined
+        val activity = controller.setup().get()
+
+        val store = DictationStore(context, fifoSize = { 10 })
+        store.append("raw text")
+        activity.findViewById<View>(R.id.workbench_next).performClick()
+
+        activity.findViewById<View>(R.id.workbench_share_raw_top).performClick()
+
+        val chooser = Shadows.shadowOf(activity).nextStartedActivity
+        assertThat(chooser.action).isEqualTo(Intent.ACTION_CHOOSER)
+        // The SDK-35 framework writes the sender under the MODERN extra
+        // (Flags.enableChooserResult is on there) — the legacy extra must be
+        // EMPTY on this runtime (never both).
+        assertThat(chooser.getParcelableExtra<PendingIntent>(
+            Intent.EXTRA_CHOOSER_RESULT_INTENT_SENDER
+        )).isNotNull()
+        @Suppress("DEPRECATION")
+        assertThat(chooser.getParcelableExtra<PendingIntent>(
+            Intent.EXTRA_CHOSEN_COMPONENT_INTENT_SENDER
+        )).isNull()
+        // The share intent stays NESTED under EXTRA_INTENT on every API.
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertThat(send?.type).isEqualTo("text/plain")
+        assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text")
+    }
+
+    @Test
+    fun `a ChooserResult callback persists the chosen app package`() {
+        val controller = Robolectric.buildActivity(WorkbenchActivity::class.java)
+        controller.get().ioDispatcher = Dispatchers.Unconfined
+        val activity = controller.setup().get()
+
+        // The ChooserResult constructor is @TestApi — build it through its
+        // Parcelable shape instead.
+        val parcel = Parcel.obtain()
+        parcel.writeInt(ChooserResult.CHOOSER_RESULT_SELECTED_COMPONENT)
+        ComponentName("com.example.modern", "com.example.modern.MainActivity")
+            .writeToParcel(parcel, 0)
+        parcel.writeBoolean(false)
+        parcel.setDataPosition(0)
+        val result = ChooserResult.CREATOR.createFromParcel(parcel)
+        parcel.recycle()
+
+        assertThat(result.type).isEqualTo(ChooserResult.CHOOSER_RESULT_SELECTED_COMPONENT)
+        assertThat(result.selectedComponent?.packageName).isEqualTo("com.example.modern")
+
+        val broadcast = Intent(WorkbenchActivity.ACTION_SHARE_TARGET_PICKED)
+            .setPackage(activity.packageName)
+            .putExtra(Intent.EXTRA_CHOOSER_RESULT, result)
+        activity.lastShareReceiver.onReceive(activity, broadcast)
+
+        assertThat(SettingsStore(context).lastShareTarget).isEqualTo("com.example.modern")
+        assertThat(activity.findViewById<ImageButton>(R.id.workbench_share_raw_top).imageTintList)
+            .isNull()
+    }
+
+    /**
+     * The fallback ladder: a modern runtime WITHOUT a ChooserResult payload
+     * (the change id is @Overridable — an OEM may switch it off) still
+     * honours the legacy ComponentName.
+     */
+    @Test
+    fun `a modern runtime without a chooser payload falls back to the legacy form`() {
+        val controller = Robolectric.buildActivity(WorkbenchActivity::class.java)
+        controller.get().ioDispatcher = Dispatchers.Unconfined
+        val activity = controller.setup().get()
+
+        val broadcast = Intent(WorkbenchActivity.ACTION_SHARE_TARGET_PICKED)
+            .setPackage(activity.packageName)
+            .putExtra(
+                Intent.EXTRA_CHOSEN_COMPONENT,
+                ComponentName("com.example.legacy", "com.example.legacy.MainActivity"),
+            )
+        activity.lastShareReceiver.onReceive(activity, broadcast)
+
+        assertThat(SettingsStore(context).lastShareTarget).isEqualTo("com.example.legacy")
+    }
+
+    /** A ChooserResult of a non-selection type (copy/edit) changes nothing. */
+    @Test
+    fun `a non-selection chooser result is ignored`() {
+        val controller = Robolectric.buildActivity(WorkbenchActivity::class.java)
+        controller.get().ioDispatcher = Dispatchers.Unconfined
+        val activity = controller.setup().get()
+
+        val parcel = Parcel.obtain()
+        parcel.writeInt(ChooserResult.CHOOSER_RESULT_COPY)
+        ComponentName("com.example.copy", "com.example.copy.MainActivity")
+            .writeToParcel(parcel, 0)
+        parcel.writeBoolean(false)
+        parcel.setDataPosition(0)
+        val result = ChooserResult.CREATOR.createFromParcel(parcel)
+        parcel.recycle()
+
+        val broadcast = Intent(WorkbenchActivity.ACTION_SHARE_TARGET_PICKED)
+            .setPackage(activity.packageName)
+            .putExtra(Intent.EXTRA_CHOOSER_RESULT, result)
+        activity.lastShareReceiver.onReceive(activity, broadcast)
+
+        assertThat(SettingsStore(context).lastShareTarget).isNull()
+    }
+}

@@ -254,6 +254,16 @@ class SettingsStore(
         set(value) = prefs.edit { putString(TARGET_LANGUAGE_KEY, value) }
 
     /**
+     * #244 (share wave): the package name of the app the user last shared a
+     * Workbench text with — the Share buttons render its icon (the generic
+     * share glyph before the first share or when the app is gone). A plain
+     * package name in the app's own prefs; no secret, no account data.
+     */
+    var lastShareTarget: String?
+        get() = prefs.getString(LAST_SHARE_TARGET_KEY, null)
+        set(value) = prefs.edit { putString(LAST_SHARE_TARGET_KEY, value) }
+
+    /**
      * Output line-wrap width in characters (#81). 0 (or negative) disables
      * wrapping entirely; otherwise the final transcription text is word-wrapped
      * to this width. Default 80.
@@ -864,6 +874,7 @@ class SettingsStore(
         private const val LLM_MODEL_LIST_KEY = "llm_model_list"
         private const val STT_MODEL_LISTS_KEY = "stt_model_lists"
         private const val LLM_MODEL_LISTS_KEY = "llm_model_lists"
+        private const val LAST_SHARE_TARGET_KEY = "last_share_target"
         private const val RAW_MODE_KEY = "raw_mode"
         private const val IME_TRANSCRIPT_KEY = "ime_transcript"
         private const val CROSS_APP_KEEP_KEY = "cross_app_keep"
