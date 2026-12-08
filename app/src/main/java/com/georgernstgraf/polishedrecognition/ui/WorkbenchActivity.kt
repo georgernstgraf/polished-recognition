@@ -230,6 +230,17 @@ class WorkbenchActivity : Activity() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    /**
+     * #244 (bugfix wave): the bottom clearance the content may claim —
+     * system bars/cutout/IME plus the sticky action bar ([WorkbenchInsets
+     * .contentBottomPx]), updated by the insets listener. The Raw cap plans
+     * against [WorkbenchRawHeights.visibleHeightPx] of this, never against
+     * the raw display height: with the keyboard open the expanded cap used
+     * to exceed the visible window and push the action zones under the
+     * keyboard — the owner could not reach the expanded text.
+     */
+    private var contentBottomPx = 0
+
     /** Seam for the Robolectric tests; production scans the journal off-main. */
     internal var ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO
 
@@ -266,8 +277,25 @@ class WorkbenchActivity : Activity() {
     internal var recoverRequests = 0
         private set
 
-    /** The per-dictation target language: seeded from settings, never written back. */
-    private var polishLanguage: String? = null
+    /**
+     * The per-dictation target language: seeded from settings, never written
+     * back. #244 (bugfix wave): `internal` so the tests can read the restored
+     * per-visit choice after a rotation — the spinner seam itself is the REAL
+     * row click (`pitfalls/ime-field.md`: the AutoCompleteTextView is not an
+     * AdapterView, tests click the row label).
+     */
+    internal var polishLanguage: String? = null
+
+    /**
+     * #244 (bugfix wave): whether THIS visit already chose a language —
+     * a picked row (`chooseLanguage`) and the restored instance state set it,
+     * the seed only runs while it is false. Without the guard a
+     * `settings.targetLanguage` seed overwrote the choice on every
+     * `onResume` (a Settings detour lost the pick), and the deliberate
+     * "LLM, keep language" pick (null) was indistinguishable from "no choice
+     * yet".
+     */
+    internal var languageChosen = false
     private var polishing = false
     private var polishJob: Job? = null
 
@@ -369,6 +397,14 @@ class WorkbenchActivity : Activity() {
         outState.putString(STATE_CURRENT_SESSION, currentSession)
         outState.putString(STATE_COMPOSE_RAW, composeRaw)
         outState.putString(STATE_COMPOSE_POLISHED, composePolished)
+        // #244 (bugfix wave): the per-visit language survives a rotation. The
+        // null polishLanguage is only meaningful WITH chosen = true — an
+        // unseeded "no choice yet" must never read as the deliberate
+        // keep-language pick.
+        outState.putBoolean(STATE_LANGUAGE_CHOSEN, languageChosen)
+        if (languageChosen) {
+            outState.putString(STATE_POLISH_LANGUAGE, polishLanguage)
+        }
     }
 
     private fun restore(state: Bundle) {
@@ -377,6 +413,14 @@ class WorkbenchActivity : Activity() {
         currentSession = state.getString(STATE_CURRENT_SESSION)
         composeRaw = state.getString(STATE_COMPOSE_RAW).orEmpty()
         composePolished = state.getString(STATE_COMPOSE_POLISHED).orEmpty()
+        // #244 (bugfix wave): the language choice restores BEFORE the first
+        // onResume seed — the seed then sees chosen = true and holds the pick.
+        if (state.containsKey(STATE_LANGUAGE_CHOSEN)) {
+            languageChosen = state.getBoolean(STATE_LANGUAGE_CHOSEN)
+            if (languageChosen) {
+                polishLanguage = state.getString(STATE_POLISH_LANGUAGE)
+            }
+        }
         // The identity decides, not the old position: the ring is re-merged on
         // the first reload, so the selection follows the id (the same rule
         // applyPages already applies). Consumed by the first reload in
@@ -639,16 +683,30 @@ class WorkbenchActivity : Activity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val base = WorkbenchInsets.baseOf(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val target = WorkbenchInsets.paddings(
-                base = base,
-                systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars()),
-                displayCutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout()),
-                ime = insets.getInsets(WindowInsetsCompat.Type.ime()),
-            )
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val displayCutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val target = WorkbenchInsets.paddings(base, systemBars, displayCutout, ime)
             view.setPadding(target.left, target.top, target.right, target.bottom)
+            // #244 (bugfix wave): the cap arithmetic plans against the VISIBLE
+            // window — the content's bottom clearance (bars/cutout/IME, plus
+            // the sticky action bar once wave 2 places it) instead of the raw
+            // display height. A keyboard opening changes the clearance, so the
+            // Raw cap follows it here.
+            contentBottomPx = WorkbenchInsets.contentBottomPx(
+                systemBars, displayCutout, ime, stickyBarPx()
+            )
+            applyRawHeights()
             insets
         }
     }
+
+    /**
+     * #244: the sticky action bar's height in pixels — 0 until wave 2 places
+     * the bar as the scroll view's sibling (the cap arithmetic already
+     * accounts for it, so the wave-2 change is data, not arithmetic).
+     */
+    internal fun stickyBarPx(): Int = 0
 
     /** #173 decision 4: entering the Workbench must show the soft keyboard. */
     private fun revealSoftKeyboard() {
@@ -707,8 +765,7 @@ class WorkbenchActivity : Activity() {
         // itself never moves (the #240 StableScrollView contract).
         rawField.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             scrollRawToCaret()
-        }
-        // The enable policy follows the text while it is typed — copy/polish
+        }        // The enable policy follows the text while it is typed — copy/polish
         // light up on the first character instead of on the next focus change.
         rawField.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) =
@@ -820,11 +877,20 @@ class WorkbenchActivity : Activity() {
             ?.let { it.width - it.paddingLeft - it.paddingRight }
             ?: (resources.displayMetrics.widthPixels - root.paddingLeft - root.paddingRight)
         if (widthPx <= 0) return
+        // #244 (bugfix 1a): the cap plans against the VISIBLE window height
+        // (the display minus the content's bottom clearance — system bars,
+        // cutout, IME, the sticky bar) instead of the full
+        // displayMetrics.heightPixels; with the keyboard open the old cap
+        // exceeded the window and pushed the action zones below the fold.
+        val visibleHeight = WorkbenchRawHeights.visibleHeightPx(
+            resources.displayMetrics.heightPixels,
+            contentBottomPx,
+        )
+        // The Raw scroller itself AND the Polished field are content, not
+        // fixed rows — a huge polished text must never uncap the Raw area.
         rawScroll.maxHeightPx = if (rawExpanded) {
-            // The Raw scroller itself AND the Polished field are content, not
-            // fixed rows — a huge polished text must never uncap the Raw area.
             ImeTranscriptHeightPolicy.maxHeight(
-                resources.displayMetrics.heightPixels,
+                visibleHeight,
                 WorkbenchRawHeights.fixedRowsPx(
                     content,
                     widthPx,
@@ -847,13 +913,25 @@ class WorkbenchActivity : Activity() {
      * in view: during a dictation that is the newest end (the #232
      * pattern), in a manual edit it is wherever the user is typing.
      * `scrollTo` clamps, so a field that never overflowed is a no-op.
+     *
+     * #244 (bugfix 1a): the hook fired on EVERY re-layout of the field —
+     * a keyboard toggle, a cap change, any window resize — and each one
+     * yanked the scroller back to the caret line (= the text end). The owner
+     * scrolled up to read and the place "ran away". So the snap now fires
+     * only when the text length or the selection ACTUALLY changed since the
+     * last snap ([caretFollowLength]/[caretFollowEnd]); a foreign re-layout
+     * with the same text and caret is a no-op.
      */
     private fun scrollRawToCaret() {
         if (!rawExpanded) return
         val layout = rawField.layout ?: return
         val text = rawField.text
         if (text.isEmpty()) return
-        val line = layout.getLineForOffset(rawField.selectionEnd.coerceIn(0, text.length))
+        val end = rawField.selectionEnd.coerceIn(0, text.length)
+        if (text.length == caretFollowLength && end == caretFollowEnd) return
+        caretFollowLength = text.length
+        caretFollowEnd = end
+        val line = layout.getLineForOffset(end)
         val top = layout.getLineTop(line) + rawField.paddingTop
         val bottom = layout.getLineBottom(line) + rawField.paddingTop
         val scrollY = rawScroll.scrollY
@@ -864,6 +942,15 @@ class WorkbenchActivity : Activity() {
             bottom > scrollY + height -> rawScroll.scrollTo(0, bottom - height)
         }
     }
+
+    /** The test window into the caret-follow seam (the guard under test). */
+    internal fun scrollRawToCaretForTest() = scrollRawToCaret()
+
+    /** #244: the raw text length the last caret snap followed. */
+    private var caretFollowLength = -1
+
+    /** #244: the selection end the last caret snap followed. */
+    private var caretFollowEnd = -1
 
     private fun bindPreview(preview: TextView, text: String) {
         preview.text = text
@@ -1101,7 +1188,8 @@ class WorkbenchActivity : Activity() {
             hasPolished = polishedField.text.toString().isNotBlank(),
             polishing = polishing,
             ringSize = pages.size,
-            onCompose = index == FifoNavigation.COMPOSE_INDEX
+            onCompose = index == FifoNavigation.COMPOSE_INDEX,
+            onLeftover = leftover != null
         )
         // The hint speaks for the page: a leftover explains why it is empty and
         // what to do; the compose slot only explains the very first dictation.
@@ -1138,8 +1226,14 @@ class WorkbenchActivity : Activity() {
         clearPolishedCButton.isEnabled = actions.clearPolished
         polishA.isEnabled = actions.polish
         polishB.isEnabled = actions.polish
-        languageA.isEnabled = actions.polish
-        languageB.isEnabled = actions.polish
+        // #244 (bugfix 1b): the language spinner follows its OWN flag —
+        // enabled whenever the page can carry text (disabled only on a
+        // leftover page), never coupled to raw text again. "Choose the
+        // language first, then dictate" works on the empty compose slot; the
+        // old actions.polish coupling disabled the spinner there and
+        // swallowed taps silently.
+        languageA.isEnabled = actions.language
+        languageB.isEnabled = actions.language
         // #213 icon wave: the polish button lost its text with its border, so
         // the in-flight state shows on the icon — dimmed while a polish is
         // running, full alpha once it settles. The enabled/disabled pair
@@ -1362,39 +1456,63 @@ class WorkbenchActivity : Activity() {
 
     /** D9: seed from the global setting; the selection is per-visit only. */
     private fun seedLanguageSpinner() {
-        val languages = LanguageOptions.buildLanguageList(settings.customLanguages)
+        for (dropdown in listOf(languageA, languageB)) {
+            if (dropdown.adapter == null) {
+                // #244 (bugfix 1b): the shared LanguageDropdownAdapter (BaseAdapter
+                // + Filterable with the full-list-on-exact-match filter) replaces
+                // the plain ArrayAdapter — which FILTERED on the field's own text,
+                // so with the seed text set the popup only ever showed the already
+                // chosen entry ("the spinner does not work at all", owner).
+                dropdown.setAdapter(
+                    LanguageDropdownAdapter(
+                        listSupplier = {
+                            LanguageOptions.buildLanguageList(settings.customLanguages)
+                        },
+                        onSelect = { item ->
+                            chooseLanguage(item)
+                            dropdown.dismissDropDown()
+                        },
+                        onDelete = null,
+                    )
+                )
+                dropdown.threshold = Int.MAX_VALUE
+                dropdown.setOnClickListener { dropdown.showDropDown() }
+            } else {
+                // A Settings detour may have added custom languages — the
+                // displayed list is re-read from the supplier (#37).
+                (dropdown.adapter as? LanguageDropdownAdapter)?.rebuild()
+            }
+        }
+        if (languageChosen) {
+            // #244: the picked language (or the deliberately picked
+            // keep-language entry) survives the visit — the seed holds.
+            val shown = polishLanguage ?: LanguageOptions.NONE_TARGET_LANGUAGE
+            languageA.setText(shown, false)
+            languageB.setText(shown, false)
+            return
+        }
         val current = settings.targetLanguage ?: LanguageOptions.NONE_TARGET_LANGUAGE
         polishLanguage = if (current == LanguageOptions.NONE_TARGET_LANGUAGE) null else current
-        for (dropdown in listOf(languageA, languageB)) {
-            dropdown.setAdapter(
-                android.widget.ArrayAdapter(
-                    this,
-                    android.R.layout.simple_dropdown_item_1line,
-                    languages
-                )
-            )
-            // `filter = false`: seeding must not open the dropdown or filter it.
-            dropdown.setText(current, false)
-            dropdown.threshold = Int.MAX_VALUE
-            dropdown.setOnClickListener { dropdown.showDropDown() }
-            dropdown.setOnItemClickListener { _, _, position, _ -> onLanguageSelected(position) }
-        }
+        // `filter = false`: seeding must not open the dropdown or filter it.
+        languageA.setText(current, false)
+        languageB.setText(current, false)
     }
 
     /**
-     * D9: the per-dictation language, never written back to the settings.
-     * #178: both Polish sites share it — the pick is mirrored into the other
-     * dropdown with `setText(.., filter = false)`, which does not fire an item
-     * click, so the two sites cannot recurse into each other.
+     * D9: the per-dictation language, never written back to the settings —
+     * the callback of the shared adapter's row-label click (the robust
+     * selection path, `pitfalls/ime-field.md:78`; the internal ListView
+     * item-click machinery is unreliable on Oplus and not testable, so the
+     * former `onLanguageSelected(position)` seam is gone). #178: both Polish
+     * sites share it — the pick is mirrored into the other dropdown with
+     * `setText(.., filter = false)`, which does not fire an item click, so
+     * the two sites cannot recurse into each other.
      */
-    internal fun onLanguageSelected(position: Int) {
-        val selected = LanguageOptions
-            .buildLanguageList(settings.customLanguages)
-            .getOrNull(position) ?: return
-        polishLanguage =
-            if (selected == LanguageOptions.NONE_TARGET_LANGUAGE) null else selected
-        languageA.setText(selected, false)
-        languageB.setText(selected, false)
+    private fun chooseLanguage(item: String) {
+        languageChosen = true
+        polishLanguage = if (item == LanguageOptions.NONE_TARGET_LANGUAGE) null else item
+        languageA.setText(item, false)
+        languageB.setText(item, false)
     }
 
     /** D9: the visible raw text through the LLM with the chosen language. */
@@ -1671,5 +1789,13 @@ class WorkbenchActivity : Activity() {
         const val STATE_CURRENT_SESSION = "workbench.currentSession"
         const val STATE_COMPOSE_RAW = "workbench.composeRaw"
         const val STATE_COMPOSE_POLISHED = "workbench.composePolished"
+
+        /**
+         * #244: the per-visit language choice that survives a rotation —
+         * chosen (Boolean) + the choice (String?, null = the deliberate
+         * keep-language pick, only valid while chosen = true).
+         */
+        const val STATE_LANGUAGE_CHOSEN = "workbench.languageChosen"
+        const val STATE_POLISH_LANGUAGE = "workbench.polishLanguage"
     }
 }

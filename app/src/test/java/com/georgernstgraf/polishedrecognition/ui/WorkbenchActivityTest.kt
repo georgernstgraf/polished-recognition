@@ -2,6 +2,7 @@ package com.georgernstgraf.polishedrecognition.ui
 
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.widget.AutoCompleteTextView
 import android.widget.EditText
 import android.widget.ImageButton
@@ -130,6 +131,13 @@ class WorkbenchActivityTest {
     private fun idle() = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
 
     private fun WorkbenchActivity.raw() = findViewById<EditText>(R.id.workbench_raw)
+    private fun WorkbenchActivity.rawScroll() =
+        findViewById<com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView>(
+            R.id.workbench_raw_scroll
+        )
+
+    private fun longText(lines: Int): String =
+        List(lines) { "Zeile $it des diktierten Textes" }.joinToString("\n")
     private fun WorkbenchActivity.polished() = findViewById<TextView>(R.id.workbench_polished)
     private fun WorkbenchActivity.position() =
         findViewById<TextView>(R.id.workbench_position).text.toString()
@@ -143,6 +151,27 @@ class WorkbenchActivityTest {
 
     private fun WorkbenchActivity.visible(id: Int) =
         findViewById<View>(id).visibility == View.VISIBLE
+
+    /**
+     * #244 (bugfix 1b): the language is picked by clicking the ROW LABEL for
+     * real (`adapter.getView(position, null, parent)` → label
+     * `performClick()`) — the old `onLanguageSelected(position)` seam is gone
+     * (`pitfalls/ime-field.md`: the AutoCompleteTextView is not an
+     * AdapterView, its item-click listener is not testable).
+     */
+    private fun WorkbenchActivity.clickLanguageRow(dropdownId: Int, position: Int) {
+        val dropdown = findViewById<AutoCompleteTextView>(dropdownId)
+        val adapter = dropdown.adapter as LanguageDropdownAdapter
+        val row = adapter.getView(position, null, dropdown.parent as ViewGroup)
+        row.findViewById<TextView>(R.id.language_name).performClick()
+        idle()
+    }
+
+    /** The position of [language] in the Workbench's language list. */
+    private fun languagePosition(language: String): Int =
+        com.georgernstgraf.polishedrecognition.config.LanguageOptions
+            .buildLanguageList(SettingsStore(context).customLanguages)
+            .indexOf(language)
 
     private fun WorkbenchActivity.previewText(id: Int) =
         findViewById<TextView>(id).text.toString()
@@ -642,8 +671,9 @@ class WorkbenchActivityTest {
             seenLanguage = language
             Result.success("polished text")
         }
-        // index 1 is "English" in LanguageOptions.buildLanguageList
-        activity.onLanguageSelected(1)
+        // The language row is picked for real (the shared adapter's label
+        // click); index 1 is "English" in LanguageOptions.buildLanguageList.
+        activity.clickLanguageRow(R.id.workbench_language_a, languagePosition("English"))
 
         activity.click(R.id.workbench_polish_a)
         idle()
@@ -740,21 +770,166 @@ class WorkbenchActivityTest {
             seenLanguage = language
             Result.success("polished")
         }
-        val siteA = activity.findViewById<AutoCompleteTextView>(R.id.workbench_language_a)
-        val siteB = activity.findViewById<AutoCompleteTextView>(R.id.workbench_language_b)
 
-        // The item listener both sites share is the picker; a pick in site B
-        // must land in site A as well (and vice versa). Any AdapterView stands
-        // in for the dropdown's list — the listener only reads its position.
-        siteB.onItemClickListener!!.onItemClick(android.widget.ListView(activity), null, 1, 1L)
+        // The row-label click of the shared adapter is the picker: a pick in
+        // site B must land in site A as well (and vice versa).
+        activity.clickLanguageRow(R.id.workbench_language_b, languagePosition("English"))
 
-        assertThat(siteA.text.toString()).isEqualTo("English")
-        assertThat(siteB.text.toString()).isEqualTo("English")
+        assertThat(
+            activity.findViewById<AutoCompleteTextView>(R.id.workbench_language_a).text.toString()
+        ).isEqualTo("English")
+        assertThat(
+            activity.findViewById<AutoCompleteTextView>(R.id.workbench_language_b).text.toString()
+        ).isEqualTo("English")
 
         activity.click(R.id.workbench_polish_b)
         idle()
 
         assertThat(seenLanguage).isEqualTo("English")
+    }
+
+    /**
+     * #244 (bugfix 1b): the pick is PER-VISIT — `settings.targetLanguage`
+     * must stay untouched, and the pick lands on both spinners.
+     */
+    @Test
+    fun `a language pick never writes back to the global setting`() {
+        seed("filler", "raw text")
+        SettingsStore(context).customLanguages = listOf("German")
+        val activity = launch()
+        activity.showNewest()
+
+        activity.clickLanguageRow(R.id.workbench_language_a, languagePosition("German"))
+
+        assertThat(SettingsStore(context).targetLanguage).isNull()
+        assertThat(activity.polishLanguage).isEqualTo("German")
+        assertThat(activity.findViewById<AutoCompleteTextView>(R.id.workbench_language_a).text.toString())
+            .isEqualTo("German")
+        assertThat(activity.findViewById<AutoCompleteTextView>(R.id.workbench_language_b).text.toString())
+            .isEqualTo("German")
+    }
+
+    /**
+     * #244 (bugfix 1b): the spinner is enabled BEFORE any text exists —
+     * "choose the language first, then dictate" works on the empty compose
+     * slot. The old rule coupled the spinner to the raw text and swallowed
+     * the taps silently.
+     */
+    @Test
+    fun `the language spinner is enabled on the empty compose slot`() {
+        val activity = launch()
+
+        assertThat(activity.enabled(R.id.workbench_language_a)).isTrue()
+        assertThat(activity.enabled(R.id.workbench_language_b)).isTrue()
+        // ...while the polish button stays coupled to the raw text.
+        assertThat(activity.enabled(R.id.workbench_polish_a)).isFalse()
+    }
+
+    /** #244 (bugfix 1b): a leftover page cannot carry text — no language choice. */
+    @Test
+    fun `the language spinner is disabled on a leftover page`() {
+        seedLeftover()
+        val activity = launch()
+        activity.showNewest()
+
+        assertThat(activity.enabled(R.id.workbench_language_a)).isFalse()
+        assertThat(activity.enabled(R.id.workbench_language_b)).isFalse()
+    }
+
+    /**
+     * #244 (bugfix 1b, R1/B3): a picked language survives a rotation — the
+     * seed (which would write the global setting back) must never run on the
+     * recreated instance.
+     */
+    @Test
+    fun `a picked language survives a rotation`() {
+        SettingsStore(context).customLanguages = listOf("German")
+        SettingsStore(context).targetLanguage = "English"
+        val controller = Robolectric.buildActivity(WorkbenchActivity::class.java)
+        controller.get().ioDispatcher = Dispatchers.Unconfined
+        val activity = controller.setup().get().also { idle() }
+
+        activity.clickLanguageRow(R.id.workbench_language_a, languagePosition("German"))
+        assertThat(activity.polishLanguage).isEqualTo("German")
+
+        val saved = Bundle()
+        controller.pause().stop()
+        controller.saveInstanceState(saved)
+        controller.destroy()
+        val reborn = Robolectric.buildActivity(WorkbenchActivity::class.java)
+        reborn.get().ioDispatcher = Dispatchers.Unconfined
+        val recreated = reborn.create(saved).start().resume().visible().get().also { idle() }
+
+        assertThat(recreated.findViewById<AutoCompleteTextView>(R.id.workbench_language_a).text.toString())
+            .isEqualTo("German")
+        assertThat(recreated.findViewById<AutoCompleteTextView>(R.id.workbench_language_b).text.toString())
+            .isEqualTo("German")
+        assertThat(recreated.polishLanguage).isEqualTo("German")
+        // The pick is per-visit — the global setting was never written.
+        assertThat(SettingsStore(context).targetLanguage).isEqualTo("English")
+    }
+
+    /**
+     * #244 (bugfix 1b, R1/B3): the DELIBERATE keep-language pick (null)
+     * survives a rotation too — a fresh seed from `settings.targetLanguage`
+     * would silently replace it.
+     */
+    @Test
+    fun `the deliberately picked keep-language entry survives a rotation`() {
+        SettingsStore(context).targetLanguage = "English"
+        val controller = Robolectric.buildActivity(WorkbenchActivity::class.java)
+        controller.get().ioDispatcher = Dispatchers.Unconfined
+        val activity = controller.setup().get().also { idle() }
+
+        // row 0 is the "LLM, keep language" entry — languageChosen = true,
+        // polishLanguage = null.
+        activity.clickLanguageRow(R.id.workbench_language_a, 0)
+        assertThat(activity.polishLanguage).isNull()
+
+        val saved = Bundle()
+        controller.pause().stop()
+        controller.saveInstanceState(saved)
+        controller.destroy()
+        val reborn = Robolectric.buildActivity(WorkbenchActivity::class.java)
+        reborn.get().ioDispatcher = Dispatchers.Unconfined
+        val recreated = reborn.create(saved).start().resume().visible().get().also { idle() }
+
+        assertThat(recreated.findViewById<AutoCompleteTextView>(R.id.workbench_language_a).text.toString())
+            .isEqualTo("LLM, keep language")
+        assertThat(recreated.polishLanguage).isNull()
+        // The global setting was NOT re-seeded onto the spinners.
+        assertThat(recreated.languageChosen).isTrue()
+    }
+
+    /**
+     * #244 (bugfix 1a): the caret snap fires only on REAL text/caret changes
+     * — a foreign re-layout (keyboard toggle, cap change) must never yank the
+     * scrolled position back to the caret line, the defect that made the
+     * expanded text unreachable ("ich scrolle hoch und die Stelle läuft mir
+     * weg").
+     */
+    @Test
+    fun `the caret snap ignores a foreign re-layout and follows only real changes`() {
+        seed("filler", longText(40))
+        val activity = launch()
+        activity.showNewest()
+        val raw = activity.raw()
+        val scroll = activity.rawScroll()
+        idle() // the initial layout pass — the first snap followed the caret
+        assertThat(scroll.maxHeightPx).isGreaterThan(0)
+
+        // The user scrolls up to read: the caret-follow state is unchanged.
+        scroll.scrollTo(0, 0)
+        activity.scrollRawToCaretForTest() // a foreign re-layout fires the hook
+        assertThat(scroll.scrollY).isEqualTo(0)
+
+        // A REAL caret change snaps again (the caret jumps to the end, the
+        // newest line — during a dictation that is the wanted behaviour).
+        raw.setSelection(0)
+        activity.scrollRawToCaretForTest() // the caret change is followed
+        raw.setSelection(raw.text().length)
+        activity.scrollRawToCaretForTest()
+        assertThat(scroll.scrollY).isGreaterThan(0)
     }
 
     @Test

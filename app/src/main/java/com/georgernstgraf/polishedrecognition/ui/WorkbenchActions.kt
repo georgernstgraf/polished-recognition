@@ -4,8 +4,8 @@ package com.georgernstgraf.polishedrecognition.ui
  * #178 (Workbench operation buttons) — **which** controls are usable on the
  * shown page, decided in one pure place (`FifoNavigation`'s sibling, #173).
  *
- * The activity only reads the flags; it never re-derives an enable rule of its
- * own, so a button can never contradict the data it acts on:
+ * The activity only reads the flags; it never re-derives an enable rule of
+ * its own, so a button can never contradict the data it acts on:
  *
  * - **polish** needs raw text and a free pipeline — a running polish is not
  *   started twice, and an empty page has nothing to send.
@@ -18,6 +18,18 @@ package com.georgernstgraf.polishedrecognition.ui
  *   with one entry both arrows would just swap it for itself.
  * - **new** is always available — the compose slot is reachable from every
  *   page, including an empty ring.
+ * - **language** (#244 bugfix): the language spinner is enabled whenever the
+ *   page CAN carry text — "choose the language first, then dictate" must
+ *   work on the empty compose slot too. It is disabled only on a leftover
+ *   page (`onLeftover`: that page has no text and may never take focus,
+ *   `pitfalls/workbench.md`). It is deliberately NOT coupled to `polish`
+ *   (raw text) any more — the coupling disabled the spinner on the entry
+ *   slot and swallowed taps silently.
+ * - **shareRaw/sharePolished** (#244, separate by design): a text share of
+ *   the visible field text. Derived exactly like the copy flags —
+ *   `shareRaw = copyRaw = hasRaw`, `sharePolished = copyPolished = hasPolished`
+ *   — so Raw-only and Polished-only pages share from exactly the field that
+ *   carries text. No joint share flag: `hasRaw`/`hasPolished` diverge.
  */
 object WorkbenchActions {
 
@@ -30,7 +42,10 @@ object WorkbenchActions {
         val copyPolished: Boolean,
         val prev: Boolean,
         val next: Boolean,
-        val new: Boolean
+        val new: Boolean,
+        val language: Boolean = true,
+        val shareRaw: Boolean = false,
+        val sharePolished: Boolean = false,
     )
 
     /**
@@ -42,6 +57,8 @@ object WorkbenchActions {
      * @param onCompose the shown page is the compose slot
      *   ([com.georgernstgraf.polishedrecognition.ui.FifoNavigation.COMPOSE_INDEX]),
      *   not a stored card
+     * @param onLeftover the shown page is a leftover (#188): no text, no
+     *   focus, so no language choice either (#244)
      *
      * **The arrows are asymmetric on purpose** (#173 decision 7, #178): the
      * compose slot sits *outside* the ring, so leaving it is a real move — one
@@ -57,7 +74,8 @@ object WorkbenchActions {
         hasPolished: Boolean,
         polishing: Boolean,
         ringSize: Int,
-        onCompose: Boolean
+        onCompose: Boolean,
+        onLeftover: Boolean = false
     ): Actions {
         // From the compose slot one stored card is reachable; inside the ring
         // one card is only a self-loop.
@@ -70,7 +88,10 @@ object WorkbenchActions {
             copyPolished = hasPolished,
             prev = canNavigate,
             next = canNavigate,
-            new = true
+            new = true,
+            language = !onLeftover,
+            shareRaw = hasRaw,
+            sharePolished = hasPolished,
         )
     }
 }

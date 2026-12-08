@@ -34,6 +34,19 @@ object WorkbenchRawHeights {
         (rowHeightPx * COLLAPSED_LINES + fieldVerticalPaddingPx).coerceAtLeast(0)
 
     /**
+     * #244: the height basis the page's cap arithmetic plans against — the
+     * display height minus the CONTENT's bottom clearance (the system inset
+     * at the bottom plus the sticky action bar, [WorkbenchInsets
+     * .contentBottomPx]). The old arithmetic planned against the FULL
+     * `displayMetrics.heightPixels`: with the keyboard open the expanded cap
+     * could exceed the visible window and push the action zones under the
+     * keyboard — the owner could not reach the expanded text (#244 bugfix
+     * 1a). Never negative.
+     */
+    fun visibleHeightPx(displayHeightPx: Int, contentBottomPx: Int): Int =
+        (displayHeightPx - contentBottomPx).coerceAtLeast(0)
+
+    /**
      * The page's fixed rows: every visible child of [content] except the
      * views in [exclude], measured with [widthPx] and summed with their
      * margins plus the content's own vertical padding. GONE children are

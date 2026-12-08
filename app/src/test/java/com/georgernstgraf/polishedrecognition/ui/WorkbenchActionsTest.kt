@@ -16,8 +16,9 @@ class WorkbenchActionsTest {
         hasPolished: Boolean = false,
         polishing: Boolean = false,
         ringSize: Int = 0,
-        onCompose: Boolean = false
-    ) = WorkbenchActions.enabled(hasRaw, hasPolished, polishing, ringSize, onCompose)
+        onCompose: Boolean = false,
+        onLeftover: Boolean = false
+    ) = WorkbenchActions.enabled(hasRaw, hasPolished, polishing, ringSize, onCompose, onLeftover)
 
     @Test
     fun `the empty compose slot offers only new`() {
@@ -30,7 +31,12 @@ class WorkbenchActionsTest {
                 copyPolished = false,
                 prev = false,
                 next = false,
-                new = true
+                new = true,
+                // #244: the spinner is enabled whenever the page CAN carry
+                // text — "choose the language first, then dictate".
+                language = true,
+                shareRaw = false,
+                sharePolished = false,
             )
         )
     }
@@ -108,6 +114,59 @@ class WorkbenchActionsTest {
     }
 
     /**
+     * #244 (bugfix 1b): the language spinner is enabled whenever the page can
+     * carry text — disabled ONLY on a leftover page (no text, no focus). Not
+     * coupled to raw text: the empty compose slot and an empty stored-field
+     * state both allow choosing the language BEFORE dictating.
+     */
+    @Test
+    fun `the language spinner is enabled wherever the page can carry text`() {
+        // the empty compose slot — the pick-before-dictate case the old
+        // actions.polish coupling swallowed
+        assertThat(enabled(onCompose = true).language).isTrue()
+        // raw text, polished text, a running polish — never the spinner's
+        // business
+        assertThat(enabled(hasRaw = true, ringSize = 2).language).isTrue()
+        assertThat(enabled(hasPolished = true, ringSize = 2).language).isTrue()
+        assertThat(enabled(hasRaw = true, polishing = true, ringSize = 2).language).isTrue()
+        // the leftover page — no text, no focus, no language choice
+        assertThat(enabled(onLeftover = true).language).isFalse()
+        assertThat(enabled(onLeftover = true, hasPolished = true).language).isFalse()
+    }
+
+    /**
+     * #244 (share wave, R2/B7): the share flags are SEPARATE and derived
+     * exactly like the copy flags — a page shares from exactly the field
+     * that carries text, and two empty fields share nothing.
+     */
+    @Test
+    fun `the share flags follow their own field`() {
+        // Raw-only: share raw works, polished has nothing to share.
+        val rawOnly = enabled(hasRaw = true, ringSize = 2)
+        assertThat(rawOnly.shareRaw).isTrue()
+        assertThat(rawOnly.sharePolished).isFalse()
+        assertThat(rawOnly.copyRaw).isTrue()
+        assertThat(rawOnly.copyPolished).isFalse()
+
+        // Polished-only: the inverse.
+        val polishedOnly = enabled(hasPolished = true, ringSize = 2)
+        assertThat(polishedOnly.shareRaw).isFalse()
+        assertThat(polishedOnly.sharePolished).isTrue()
+        assertThat(polishedOnly.copyRaw).isFalse()
+        assertThat(polishedOnly.copyPolished).isTrue()
+
+        // Both empty: NEVER an empty share.
+        val none = enabled()
+        assertThat(none.shareRaw).isFalse()
+        assertThat(none.sharePolished).isFalse()
+
+        // Both filled: both enabled.
+        val both = enabled(hasRaw = true, hasPolished = true, ringSize = 2)
+        assertThat(both.shareRaw).isTrue()
+        assertThat(both.sharePolished).isTrue()
+    }
+
+    /**
      * The whole truth table (2 × 2 × 2 × 3 × 2 = 48 rows): every combination
      * of raw text, polished text, running polish, ring size and page.
      */
@@ -139,6 +198,13 @@ class WorkbenchActionsTest {
                             assertWithMessage("next, $where").that(actions.next)
                                 .isEqualTo(canNavigate)
                             assertWithMessage("new, $where").that(actions.new).isTrue()
+                            // #244: enabled everywhere, disabled on a leftover page only.
+                            assertWithMessage("language, $where").that(actions.language).isTrue()
+                            // #244: the share flags are the copy flags' twins.
+                            assertWithMessage("shareRaw, $where").that(actions.shareRaw)
+                                .isEqualTo(hasRaw)
+                            assertWithMessage("sharePolished, $where").that(actions.sharePolished)
+                                .isEqualTo(hasPolished)
                         }
                     }
                 }

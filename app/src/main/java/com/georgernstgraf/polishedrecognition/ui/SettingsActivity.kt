@@ -15,13 +15,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.window.OnBackInvokedDispatcher
-import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.EditText
-import android.widget.Filter
-import android.widget.Filterable
 import android.widget.ImageButton
 import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.BuildConfig
@@ -159,8 +156,26 @@ class SettingsActivity : Activity() {
     // ---------------------------------------------------------------- target language
 
     private fun setupLanguageSection() {
-        val langAdapter = LanguageDropdownAdapter()
-        targetLanguageDropdown.setAdapter(langAdapter)
+        // #244: the SHARED LanguageDropdownAdapter now feeds this dropdown too
+        // — same row layout, same label-click selection, same trash; the
+        // callbacks carry exactly the Settings behaviour this screen always
+        // had (write-through target language, delete + dismiss). The filter
+        // gains the full-list-on-exact-match rule (pitfalls/ime-field.md:45),
+        // so a set field text no longer shrinks the popup to one entry.
+        targetLanguageDropdown.setAdapter(
+            LanguageDropdownAdapter(
+                listSupplier = { CustomLanguages.displayList(settings.customLanguages) },
+                onSelect = { item ->
+                    settings.targetLanguage = if (item == CustomLanguages.NONE_TARGET_LANGUAGE) null else item
+                    targetLanguageDropdown.setText(item, false)
+                    targetLanguageDropdown.dismissDropDown()
+                },
+                onDelete = { item ->
+                    deleteCustomLanguage(item)
+                    targetLanguageDropdown.dismissDropDown()
+                },
+            )
+        )
 
         // Provider/target-language dropdowns use inputType=none; tap → showDropDown()
         // with threshold = Int.MAX_VALUE (PITFALLS #37 tap-to-open selector).
@@ -354,74 +369,6 @@ class SettingsActivity : Activity() {
             }
         }
         dialog.show()
-    }
-
-    private inner class LanguageDropdownAdapter : BaseAdapter(), Filterable {
-        private var displayItems: List<String> = CustomLanguages.displayList(settings.customLanguages)
-
-        fun rebuild() {
-            displayItems = CustomLanguages.displayList(settings.customLanguages)
-            notifyDataSetChanged()
-        }
-
-        override fun getCount(): Int = displayItems.size
-        override fun getItem(position: Int): Any = displayItems[position]
-        override fun getItemId(position: Int): Long = position.toLong()
-
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val item = displayItems[position]
-            val view = convertView as? ViewGroup ?: LayoutInflater.from(parent.context)
-                .inflate(R.layout.item_language_dropdown, parent, false) as ViewGroup
-            val label = view.findViewById<TextView>(R.id.language_name)
-            val delete = view.findViewById<ImageButton>(R.id.delete_button)
-            label.text = item
-            // Pitfall #36: rows must not contain focusable children (AbsListView skips onItemClick
-            // for rows whose hasFocusable() is true) — the trash ImageButton is clickable but
-            // focusable=false. On-device verification (#59) showed the popup ListView still
-            // swallows row-clicks for custom rows, so the label commits selection explicitly
-            // instead of relying on the internal onItemClick path.
-            label.setOnClickListener {
-                settings.targetLanguage = if (item == CustomLanguages.NONE_TARGET_LANGUAGE) null else item
-                targetLanguageDropdown.setText(item, false)
-                targetLanguageDropdown.dismissDropDown()
-            }
-            // Built-ins get no icon.
-            if (CustomLanguages.isBuiltIn(item)) {
-                delete.visibility = View.GONE
-            } else {
-                delete.visibility = View.VISIBLE
-                delete.imageTintList = label.textColors
-                delete.setOnClickListener {
-                    deleteCustomLanguage(item)
-                    targetLanguageDropdown.dismissDropDown()
-                }
-            }
-            return view
-        }
-
-        override fun getFilter(): Filter {
-            return object : Filter() {
-                override fun performFiltering(constraint: CharSequence?): FilterResults {
-                    val results = FilterResults()
-                    val all = CustomLanguages.displayList(settings.customLanguages)
-                    val filtered = if (constraint.isNullOrBlank()) {
-                        all
-                    } else {
-                        val query = constraint.toString().lowercase()
-                        listOf(CustomLanguages.NONE_TARGET_LANGUAGE) + all.drop(1).filter { it.lowercase().contains(query) }
-                    }
-                    results.values = ArrayList(filtered)
-                    results.count = filtered.size
-                    return results
-                }
-
-                @Suppress("UNCHECKED_CAST")
-                override fun publishResults(constraint: CharSequence?, results: FilterResults?) {
-                    displayItems = (results?.values as? List<*>)?.filterIsInstance<String>() ?: return
-                    notifyDataSetChanged()
-                }
-            }
-        }
     }
 
     private fun openVoiceKeyboardSettings() {
