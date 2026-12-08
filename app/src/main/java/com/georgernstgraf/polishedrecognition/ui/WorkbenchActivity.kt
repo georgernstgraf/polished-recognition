@@ -27,6 +27,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.FileProvider
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -368,15 +369,16 @@ class WorkbenchActivity : Activity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     /**
-     * #244 (bugfix wave): the bottom clearance the content may claim —
-     * system bars/cutout/IME plus the sticky action bar ([WorkbenchInsets
-     * .contentBottomPx]), updated by the insets listener. The Raw cap plans
-     * against [WorkbenchRawHeights.visibleHeightPx] of this, never against
-     * the raw display height: with the keyboard open the expanded cap used
-     * to exceed the visible window and push the action zones under the
-     * keyboard — the owner could not reach the expanded text.
+     * #244 (bugfix wave): the system insets as last dispatched, cached so the
+     * cap arithmetic can merge them with the STICKY BAR's CURRENT height at
+     * use time ([WorkbenchInsets.contentBottomPx]). Caching the merged value
+     * instead was a real defect the review-N1 refactor exposed: the inset
+     * dispatch ran while the bar still measured 0 px, so the cap never
+     * subtracted the bar at all.
      */
-    private var contentBottomPx = 0
+    private var lastSystemBars: Insets = Insets.NONE
+    private var lastCutout: Insets = Insets.NONE
+    private var lastIme: Insets = Insets.NONE
 
     /** Seam for the Robolectric tests; production scans the journal off-main. */
     internal var ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO
@@ -869,13 +871,12 @@ class WorkbenchActivity : Activity() {
             val target = WorkbenchInsets.paddings(base, systemBars, displayCutout, ime)
             view.setPadding(target.left, target.top, target.right, target.bottom)
             // #244 (bugfix wave): the cap arithmetic plans against the VISIBLE
-            // window — the content's bottom clearance (bars/cutout/IME, plus
-            // the sticky action bar once wave 2 places it) instead of the raw
-            // display height. A keyboard opening changes the clearance, so the
-            // Raw cap follows it here.
-            contentBottomPx = WorkbenchInsets.contentBottomPx(
-                systemBars, displayCutout, ime, stickyBarPx()
-            )
+            // window — the system inset at the bottom cached here, the sticky
+            // bar's height merged at USE time (the dispatch runs before the
+            // first layout, when the bar still measures 0 px).
+            lastSystemBars = systemBars
+            lastCutout = displayCutout
+            lastIme = ime
             applyRawHeights()
             insets
         }
@@ -887,17 +888,6 @@ class WorkbenchActivity : Activity() {
      * around it.
      */
     internal fun stickyBarPx(): Int = maxOf(actionsPolishedBottom.height, 0)
-
-    /**
-     * #244: the test window into the cap basis — the VISIBLE window height
-     * the Raw caps plan against (the display minus the content's bottom
-     * clearance).
-     */
-    internal fun visibleContentHeightPx(): Int =
-        WorkbenchRawHeights.visibleHeightPx(
-            resources.displayMetrics.heightPixels,
-            contentBottomPx,
-        )
 
     /** #173 decision 4: entering the Workbench must show the soft keyboard. */
     private fun revealSoftKeyboard() {
@@ -1150,9 +1140,11 @@ class WorkbenchActivity : Activity() {
         // cutout, IME, the sticky bar) instead of the full
         // displayMetrics.heightPixels; with the keyboard open the old cap
         // exceeded the window and pushed the action zones below the fold.
+        // The clearance is merged from the cached system insets and the
+        // bar's LIVE height (see the field docs on the cached-value defect).
         val visibleHeight = WorkbenchRawHeights.visibleHeightPx(
             resources.displayMetrics.heightPixels,
-            contentBottomPx,
+            WorkbenchInsets.contentBottomPx(lastSystemBars, lastCutout, lastIme, stickyBarPx()),
         )
         // The raw scrollers are content, and the Polished field is content
         // only while it carries text — a huge polished text must never uncap
@@ -1216,6 +1208,9 @@ class WorkbenchActivity : Activity() {
 
     /** The test window into the caret-follow seam (the guard under test). */
     internal fun scrollRawToCaretForTest() = scrollRawToCaret()
+
+    /** #244 (review N1): the test window into the on-demand cap re-apply. */
+    internal fun applyRawHeightsForTest() = applyRawHeights()
 
     /** #244: the raw text length the last caret snap followed. */
     private var caretFollowLength = -1

@@ -1,8 +1,11 @@
 package com.georgernstgraf.polishedrecognition.ui
 
 import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import androidx.core.graphics.Insets
 import androidx.core.view.isVisible
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
@@ -46,6 +49,12 @@ import java.io.File
 class WorkbenchRawContractTest {
 
     private val context get() = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
+
+    /** The synthetic probe row's height in px (review N1). */
+    private val PROBE_ROW_PX = 100
+
+    /** The synthetic keyboard inset for the IME-switch test (review N1). */
+    private val IME_PX = 200
 
     @Before
     fun setUp() {
@@ -122,19 +131,19 @@ class WorkbenchRawContractTest {
         assertThat(raw.isFocusableInTouchMode).isFalse()
         assertThat(raw.isCursorVisible).isFalse()
         // The cap is the HALF-remaining contract with Polished present,
-        // planned against the visible window height.
+        // planned against the visible window height — computed INDEPENDENTLY
+        // here (the test's own child sum and arithmetic, never the
+        // production helpers; review N1).
         val content = activity.rawPreviewScroll().parent as LinearLayout
         val widthPx = content.width - content.paddingLeft - content.paddingRight
-        val fixedRows = WorkbenchRawHeights.fixedRowsPx(
+        val fixedRows = independentFixedRows(
             content,
             widthPx,
-            exclude = listOf(activity.rawScroll(), previewScroll, activity.polished())
+            excludes = setOf(activity.rawScroll(), previewScroll, activity.polished()),
         )
-        val expectedCap = WorkbenchRawHeights.previewCapPx(
-            activity.visibleContentHeightPx(),
-            fixedRows,
-            polishedPresent = true
-        )
+        val sticky = activity.findViewById<View>(R.id.workbench_actions_polished_bottom).height
+        val visibleHeight = activity.resources.displayMetrics.heightPixels - sticky
+        val expectedCap = (visibleHeight - fixedRows) / 2
         assertThat(previewScroll.maxHeightPx).isEqualTo(expectedCap)
         assertThat(previewScroll.measuredHeight).isAtMost(expectedCap)
         // The first rows are shown, the rest is reached by scrolling inside.
@@ -154,19 +163,18 @@ class WorkbenchRawContractTest {
 
         // Polished is empty: the preview may use the FULL remaining height
         // (the owner: "die Vorschau darf bis nach unten laufen") — more than
-        // the half it gets while a polished text exists.
+        // the half it gets while a polished text exists. Independent
+        // arithmetic again (review N1).
         val content = previewScroll.parent as LinearLayout
         val widthPx = content.width - content.paddingLeft - content.paddingRight
-        val fixedRows = WorkbenchRawHeights.fixedRowsPx(
+        val fixedRows = independentFixedRows(
             content,
             widthPx,
-            exclude = listOf(activity.rawScroll(), previewScroll)
+            excludes = setOf(activity.rawScroll(), previewScroll),
         )
-        val expectedCap = WorkbenchRawHeights.previewCapPx(
-            activity.visibleContentHeightPx(),
-            fixedRows,
-            polishedPresent = false
-        )
+        val sticky = activity.findViewById<View>(R.id.workbench_actions_polished_bottom).height
+        val visibleHeight = activity.resources.displayMetrics.heightPixels - sticky
+        val expectedCap = visibleHeight - fixedRows
         assertThat(previewScroll.maxHeightPx).isEqualTo(expectedCap)
         assertThat(previewScroll.measuredHeight).isAtMost(expectedCap)
         val halfCap = expectedCap / 2
@@ -194,15 +202,16 @@ class WorkbenchRawContractTest {
         assertThat(widthPx).isGreaterThan(0)
         // Polished is EMPTY here — its two bounded lines belong to the fixed
         // rows now (#244); only a huge polished text is excluded from the
-        // arithmetic so it can never uncap the Raw area.
-        val fixedRows = WorkbenchRawHeights.fixedRowsPx(
+        // arithmetic so it can never uncap the Raw area. Independent
+        // arithmetic (review N1).
+        val fixedRows = independentFixedRows(
             content,
             widthPx,
-            exclude = listOf(scroll, activity.rawPreviewScroll())
+            excludes = setOf(scroll, activity.rawPreviewScroll()),
         )
-        assertThat(scroll.maxHeightPx).isEqualTo(
-            ImeTranscriptHeightPolicy.maxHeight(activity.visibleContentHeightPx(), fixedRows)
-        )
+        val sticky = activity.findViewById<View>(R.id.workbench_actions_polished_bottom).height
+        val visibleHeight = activity.resources.displayMetrics.heightPixels - sticky
+        assertThat(scroll.maxHeightPx).isEqualTo((visibleHeight - fixedRows) / 2)
         // The long field fits into the cap and scrolls internally instead.
         assertThat(scroll.measuredHeight).isAtMost(scroll.maxHeightPx)
         assertThat(scroll.measuredHeight).isLessThan(raw.measuredHeight)
@@ -215,6 +224,111 @@ class WorkbenchRawContractTest {
             .isTrue()
         assertThat(activity.findViewById<View>(R.id.workbench_actions_polished_top).bottom)
             .isAtMost(activity.findViewById<View>(R.id.workbench_root).height)
+    }
+
+    // ------------------------------- #244 (review N1): independent arithmetic
+
+    /**
+     * A SYNTHETIC fixed-height child (the #232 pattern, review N1): the cap
+     * must move by exactly half the row's height in the HALF branch — a pure
+     * before/after delta, no production helper involved, so a shared bug in
+     * the fixed-rows measurement cannot hide behind itself.
+     */
+    @Test
+    fun `a synthetic fixed-height row moves the half cap by exactly half its height`() {
+        seed("filler", longText(60))
+        val activity = launch()
+        activity.showNewest()
+        val scroll = activity.rawScroll()
+        idle()
+        val before = scroll.maxHeightPx
+        assertThat(before).isGreaterThan(0)
+
+        // A synthetic child with a FIXED onMeasure height (the #232 pattern):
+        // a plain View ignores its layoutParams.height under an UNSPECIFIED
+        // spec (pitfalls/testing.md), so the height is measured, not declared.
+        val probe = object : View(activity) {
+            override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+                setMeasuredDimension(
+                    getDefaultSize(getSuggestedMinimumWidth(), widthSpec),
+                    PROBE_ROW_PX,
+                )
+            }
+        }
+        probe.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, PROBE_ROW_PX
+        )
+        (scroll.parent as LinearLayout).addView(probe, 1)
+        activity.applyRawHeightsForTest()
+
+        assertThat(scroll.maxHeightPx).isEqualTo(before - PROBE_ROW_PX / 2)
+
+        // The FULL branch (collapsed preview with no polished text) moves by
+        // the row's FULL height — bracketed by REMOVING the probe again.
+        activity.click(R.id.workbench_raw_toggle)
+        val previewScroll = activity.rawPreviewScroll()
+        val withProbe = previewScroll.maxHeightPx
+        assertThat(withProbe).isGreaterThan(0)
+        (scroll.parent as LinearLayout).removeView(probe)
+        activity.applyRawHeightsForTest()
+        assertThat(previewScroll.maxHeightPx).isEqualTo(withProbe + PROBE_ROW_PX)
+    }
+
+    /**
+     * An IME switch (review N1): dispatching a 900-px keyboard inset
+     * re-plans the cap against the SHRUNK visible window — the expected cap
+     * is computed from the known inset and the sticky bar read directly.
+     */
+    @Test
+    fun `an ime switch re-plans the cap against the shrunk visible window`() {
+        seed("filler", longText(60))
+        val activity = launch()
+        activity.showNewest()
+        val scroll = activity.rawScroll()
+        idle()
+        val sticky = activity.findViewById<View>(R.id.workbench_actions_polished_bottom).height
+        assertThat(sticky).isGreaterThan(0)
+
+        val ime = WindowInsets.Builder()
+            .setInsets(WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, IME_PX))
+            .build()
+        activity.findViewById<View>(R.id.workbench_root).dispatchApplyWindowInsets(ime)
+
+        val content = scroll.parent as LinearLayout
+        val widthPx = content.width - content.paddingLeft - content.paddingRight
+        val fixedRows = independentFixedRows(
+            content, widthPx, excludes = setOf(scroll, activity.rawPreviewScroll()),
+        )
+        val displayHeight = activity.resources.displayMetrics.heightPixels
+        // Never negative: a keyboard taller than the remaining space
+        // collapses the cap to uncapped (the documented #232 edge).
+        assertThat(scroll.maxHeightPx)
+            .isEqualTo(maxOf(0, (displayHeight - IME_PX - sticky - fixedRows) / 2))
+    }
+
+    /**
+     * The test's OWN fixed-rows arithmetic — independent of
+     * [WorkbenchRawHeights.fixedRowsPx] (review N1): every VISIBLE child
+     * except [excludes], its measured height plus its margins, plus the
+     * content's vertical padding.
+     */
+    private fun independentFixedRows(
+        content: LinearLayout,
+        widthPx: Int,
+        excludes: Set<View>,
+    ): Int {
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY)
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        var total = content.paddingTop + content.paddingBottom
+        for (i in 0 until content.childCount) {
+            val child = content.getChildAt(i)
+            if (child in excludes || !child.isVisible) continue
+            child.measure(widthSpec, heightSpec)
+            val margins = child.layoutParams as? ViewGroup.MarginLayoutParams
+            total += child.measuredHeight +
+                (margins?.topMargin ?: 0) + (margins?.bottomMargin ?: 0)
+        }
+        return total
     }
 
     // ------------------------------------------------- #240: page stability

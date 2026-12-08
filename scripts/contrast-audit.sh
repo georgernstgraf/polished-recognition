@@ -50,7 +50,14 @@ attached device, measured from real pixels (uiautomator dump + screencap).
                                    runs again after EVERY mode switch — the
                                    uimode change recreates the activity and
                                    its state dies, so the driver must
-                                   re-establish it.
+                                   re-establish it. RING-WRITE WARNING: on
+                                   the Workbench these drivers type into the
+                                   real compose slot; when the app leaves the
+                                   foreground the draft becomes a REAL
+                                   dictation and the FIFO ring prunes —
+                                   pre-existing dictations are evicted and
+                                   unrecoverable. Owner-accepted dev risk
+                                   (2026-12-08); omit --pre to opt out.
   --expect-node ID                the id must be visible in the dump, carry
                                    dump text (own text OR hint) and be among
                                    the MEASURED elements (repeatable)
@@ -164,6 +171,19 @@ foreground_is_ours() {
     "${ADB[@]}" shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus=.*$PACKAGE"
 }
 
+# RING-WRITE WARNING (owner decision 2026-12-08): the Workbench audit drivers
+# type into the REAL compose slot. When the app leaves the foreground the
+# slot is materialised as a REAL dictation (onPause -> DictationStore.append),
+# and every append prunes the FIFO ring — pre-existing dictations are evicted
+# and are NOT recoverable (the store is deliberately excluded from cloud
+# backup). This is ACCEPTED owner risk on the dev phones; there is NO store
+# isolation, NO snapshot and NO restore for audit runs, and post-hoc marker
+# deletion would not bring evicted files back. The proportionate mitigations
+# implemented here are documentation and the quiet-foreground guard below:
+# it refuses to run while a foreign app holds the foreground, so a REAL
+# in-flight dictation is never swallowed by the audit. The natural opt-out
+# for the ring writes is to not pass --pre drivers at all.
+
 # #244: an EXPLICIT --activity starts the app FRESH on every measurement —
 # a new task + clear task guarantees a new instance (the Workbench's compose
 # slot is created on every onCreate), never the resume of an old page.
@@ -183,6 +203,27 @@ open_target() {
         sleep 0.5
     done
     return 1
+}
+
+# #244: the audit takes the FOREGROUND, and with it the IME's dictation
+# target — a foreign app that holds focus (especially one with an in-flight
+# real dictation) would have its input swallowed by the Workbench. Refuse
+# unless the launcher or our own app is in front; that is the near-free
+# safety measure the ring-write warning above refers to.
+require_quiet_foreground() {
+    local current
+    current="$("${ADB[@]}" shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus |
+        sed -n 's/.*u0 \([^/ ]*\).*/\1/p' | tr -d '\r')"
+    case "$current" in
+        ""|com.georgernstgraf.polishedrecognition) return 0 ;;
+        *launcher*|*Launcher*) return 0 ;;
+        *)
+            die "the foreground is '$current' — refusing to take it.
+  The Workbench audit types into the focused field; an app that holds focus
+  (especially one with an in-flight dictation) would lose its input.
+  Bring the launcher to the front (or close the app) and run again."
+            ;;
+    esac
 }
 
 # #244: the state drivers run after EVERY app start — the uimode switch
@@ -336,6 +377,7 @@ restore_mode() {
 }
 trap restore_mode EXIT
 
+require_quiet_foreground
 open_target || die "could not bring $TARGET to the foreground — is the app installed and the screen unlocked?"
 
 # #244: the drivers run after the FIRST open too (a light-only run may have
