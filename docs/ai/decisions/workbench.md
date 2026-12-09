@@ -11,6 +11,19 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-09: #250 — die Raw-Leiste ist ein Modul (`workbench_bar_raw.xml` + `ui/RawBar`), zweimal eingebunden; Kinder-IDs existieren doppelt
+
+Die rote Leiste (Sprachwahl · Polieren · Kopieren · Teilen) war zweimal von Hand kopiert, mit
+eigenen IDs je Kopie und doppelter Verdrahtung. Jetzt: EINE Definition
+(`layout/workbench_bar_raw.xml`), zweimal per `<include>` eingebunden (`raw_bar_top` immer
+sichtbar, `raw_bar_bottom` allein von `updateChrome()` geschaltet). Die kopien-spezifischen
+Attribute (id, 8-dp-Margin, Vor-Render-`gone`) sitzen an den Includes — `layout_*` auf einem
+`<include>` greift nur zusammen mit überschriebener Breite UND Höhe. Konsequenz, die jede
+Folgeänderung bindet: `raw_bar_language`/`raw_bar_polish`/`raw_bar_copy`/`raw_bar_share`
+existieren ZWEIMAL — ein Lookup vom Activity-Root trifft immer Kopie 1, also laufen alle
+Zugriffe über `ui/RawBar`; `shareTints` ist darum per View-Identität geschlüsselt. Verhalten
+und Aussehen unverändert.
+
 ## 2026-12-08: #244 — der #239-Vertrag ist AMENDIERT: die Vorschau ist zurück, die Leisten-Regeln, „None Yet" verbindlich, der Spinner repariert, Share über den Chooser
 
 Owner-Diktat zur soeben ausgelieferten Workbench-Neugestaltung (#239/#240 + #238): „Bei der

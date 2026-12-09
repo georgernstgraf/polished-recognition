@@ -3,15 +3,35 @@ type: State
 title: Project State — Workbench
 description: The Workbench pages, the entry model, the polish sites and the recovery surface.
 tags: [knowledge, state, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-08T20:13:35Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-09T00:00:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
-sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242"]
+sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #250 — die Raw-Leiste ist ein Modul: eine Definition, zwei Einbindungen (2026-12-09, implementiert; offen bis Owner-Gerätecheck, `owner-verdict`)
+
+- **Produktion:** `res/layout/workbench_bar_raw.xml` (Wurzel = die rote Pille ohne id/Margin/
+  visibility, Kinder `raw_bar_language` · `raw_bar_polish` · `raw_bar_copy` · `raw_bar_share`),
+  in `activity_workbench.xml` zweimal per `<include>` eingebunden (`raw_bar_top` immer sichtbar,
+  `raw_bar_bottom` mit `visibility="gone"` und allein von `updateChrome()` geschaltet); neuer
+  dünner View-Wrapper `ui/RawBar` löst alle Kinder aus seinem eigenen Root, bindet die drei
+  Aktionen (`bind`) und setzt Enablement + `#213`-Polier-Alpha (`apply`). `WorkbenchActivity`
+  hält nur noch `rawTop`/`rawBottom`, teilt sich `copyRaw()` und schlüsselt `shareTints` per
+  View-Identität (`IdentityHashMap`), weil `raw_bar_share` zweimal existiert.
+- **Test-Pins:** `WorkbenchLayoutPolicyTest` liest beide Layout-Dateien (Scroll-, Titel- und
+  Icon-Button-Regel decken die verschobenen Views wieder ab; die Kopien-Aussage prüft die
+  Includes plus `childrenOfRoot` der neuen Datei); `WorkbenchActivityTest` +2 („die zwei Kopien
+  sind distinkte Views und besitzen ihre Kinder", „beide Kopien kopieren den sichtbaren
+  Roh-Text"), `WorkbenchShareTest` +1 („die untere Kopie teilt wie die obere") und der
+  Fallback-Pin prüft jetzt auch für die untere Kopie Glyph + Tint; die Enable-Paare der Raw-Leiste
+  werden gescopet verglichen. `grep` auf die alten IDs ist leer.
+- **Install:** Release auf jedem angeschlossenen Gerät nach dem Push; Verifikation = Owner-Checkliste
+  im Abschlussbericht (Aussehen, alle vier Knöpfe in beiden Kopien, Sprach-Spiegelung, Zuklappen).
 
 ## #244 — die Workbench-Korrekturen: drei Wellen (2026-12-08, implementiert `9888fc9` + `fcc8f3d` + `956d194`)
 

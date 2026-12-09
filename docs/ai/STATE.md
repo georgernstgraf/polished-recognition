@@ -21,7 +21,7 @@ Open verdict queue (all `owner-verdict`, to verify against the installed builds)
 * [Session Lifecycle](state/session-lifecycle.md) — 11 sections
 * [Audio Pipeline](state/audio-pipeline.md) — 14 sections
 * [STT, LLM and Providers](state/stt-providers.md) — 4 sections
-* [Workbench](state/workbench.md) — 11 sections
+* [Workbench](state/workbench.md) — 15 sections
 * [Settings](state/settings.md) — 6 sections
 
 Per-issue detail lives in those files; only the status line, the focus, the pending
@@ -30,7 +30,7 @@ file listed above.
 
 ## Current Focus
 
-**#243 CLOSED (2026-12-08, Evaluation-only — die SDK-Wellen sind ausgerufen); #242 bleibt der nächste Schritt.** Evaluationstick: kein Code, Repo unverändert (`d295ba1`); Bericht = Issue-Kommentar, Plan-Kommentar 7530707901 = kanonischer Plan (Revision 4). Zentrale Korrekturen der Issue-Analyse: OGG-Muxer + Opus-Encoder seit API 29 (nicht 30), `String.isBlank()` seit 33 (Extension-Bindung, keine Rewrite-Welle), `ACCESS_LOCAL_NETWORK` als Welle-B-Kernposten, Play-Deklaration 25.08.2027. Owner-Entscheidungen + Wellenaufteilung: `decisions/build-release.md` (2026-12-08-Eintrag), Umsetzungsdetail: [state/build-release.md](state/build-release.md) (Abschnitt „#243"). Nächster Schritt bleibt #242; die Wellen starten danach.
+**#243 CLOSED (2026-12-08, Evaluation-only — die SDK-Wellen sind ausgerufen); #242 bleibt der nächste Schritt.** Evaluationstick: kein Code, Repo unverändert (`d295ba1`); Bericht = Issue-Kommentar, Plan-Kommentar 7530707901 = kanonischer Plan (Revision 4). Zentrale Korrekturen der Issue-Analyse: OGG-Muxer + Opus-Encoder seit API 29 (nicht 30), `String.isBlank()` seit 33 (Extension-Bindung, keine Rewrite-Welle), `ACCESS_LOCAL_NETWORK` als Welle-B-Kernposten, Play-Deklaration 25.08.2027. Owner-Entscheidungen + Wellenaufteilung: `decisions/build-release.md` (2026-12-08-Eintrag), Umsetzungsdetail: [state/build-release.md](state/build-release.md) (Abschnitt „#243"). Nächster Schritt bleibt #242; die Wellen starten danach. Nach Epic #249 ist #250 Ticket 1 (das Raw-Leisten-Modul, implementiert) und #242 Ticket 19.
 
 ## Pending
 
