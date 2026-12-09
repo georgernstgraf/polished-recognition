@@ -13,7 +13,7 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
-## #250 — die Raw-Leiste ist ein Modul: eine Definition, zwei Einbindungen (2026-12-09, implementiert; offen bis Owner-Gerätecheck, `owner-verdict`)
+## #250 — die Raw-Leiste ist ein Modul: eine Definition, zwei Einbindungen (2026-12-09, implementiert; Owner-Verdikt 2026-12-10 grün — CLOSED)
 
 - **Produktion:** `res/layout/workbench_bar_raw.xml` (Wurzel = die rote Pille ohne id/Margin/
   visibility, Kinder `raw_bar_language` · `raw_bar_polish` · `raw_bar_copy` · `raw_bar_share`),
@@ -30,8 +30,12 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   Roh-Text"), `WorkbenchShareTest` +1 („die untere Kopie teilt wie die obere") und der
   Fallback-Pin prüft jetzt auch für die untere Kopie Glyph + Tint; die Enable-Paare der Raw-Leiste
   werden gescopet verglichen. `grep` auf die alten IDs ist leer.
-- **Install:** Release auf jedem angeschlossenen Gerät nach dem Push; Verifikation = Owner-Checkliste
-  im Abschlussbericht (Aussehen, alle vier Knöpfe in beiden Kopien, Sprach-Spiegelung, Zuklappen).
+- **Install (2026-12-09, nach dem Push):** `installRelease` lief auf allen drei damals
+  angeschlossenen Serials — `f6de166c` (OnePlus), `R7SRB06XF5K` (A03), `68251JEA307489`
+  (Pixel) —, jedes mit `Installed on 1 device.`
+- **Owner-Verdikt (2026-12-10):** am OnePlus `f6de166c` geprüft, Owner-Verdikt grün
+  („es passt alles") — Issue geschlossen. Geprüft wurden die vier Checklistenpunkte aus dem
+  Abschlussbericht: Aussehen, alle vier Knöpfe in beiden Kopien, Sprach-Spiegelung, Zuklappen.
 
 ## #244 — die Workbench-Korrekturen: drei Wellen (2026-12-08, implementiert `9888fc9` + `fcc8f3d` + `956d194`)
 

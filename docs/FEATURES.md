@@ -6,6 +6,9 @@ ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 - Version 1.6.0 is on Google Play (alpha track) and F-Droid — the release that
   carries the keyboard-bar transcript, the send-only-commits IME contract and
   the never-lose-a-dictation Workbench rescue to every user. (2026-12-03, #234)
+- The red action bar above and below the Raw text works exactly as before —
+  language, polish, copy and share in both copies — now built from a single shared
+  module, so a future change to that bar lands in both places at once. (2026-12-10, #250)
 - The Workbench texts are fixed and shareable: the expanded text is reachable
   again, the language picker works (and survives rotation), collapsed fields
   show one tidy bar with a greyed preview or an honest "None Yet" instead of

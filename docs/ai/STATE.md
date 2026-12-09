@@ -9,7 +9,7 @@ status: stable
 
 # Project State
 
-Current status as of 2026-12-08 (late evening): **#243 (SDK-Evaluation minSdk 29 / targetSdk 37) CLOSED — evaluation-only, kein Code, Repo auf `d295ba1`; die Umsetzung läuft als Wellen #245 (minSdk-Patch), #246 (targetSdk-Patch), #247 (Aufräumen), Watch #248 (Play Large-Screen verifizieren); Wellen-Start NACH dem #242-Release-Fenster.** Das UI-Redesign-Verfahren (#235) bleibt RUNNING mit #242 als nächstem Schritt.
+Current status as of 2026-12-08 (late evening): **#243 (SDK-Evaluation minSdk 29 / targetSdk 37) CLOSED — evaluation-only, kein Code, Repo auf `d295ba1`; die Umsetzung läuft als Wellen #245 (minSdk-Patch), #246 (targetSdk-Patch), #247 (Aufräumen), Watch #248 (Play Large-Screen verifizieren); Wellen-Start NACH dem #242-Release-Fenster.** Das UI-Redesign-Verfahren (#235) bleibt RUNNING; die #249-Sandwich-Welle läuft, #242 folgt als Ticket 19.
 
 Open verdict queue (all `owner-verdict`, to verify against the installed builds): #238, #239/#240, #233, #232, #230, #229, #228, #226, #225, #224, #223, #222, #219/#217, #214, #153, #210 — the detailed owner checks live in [HANDOFF.md](HANDOFF.md), the per-issue implementation detail in the `state/` theme files. (#205 and #207 were closed as obsolete by #231 — their content is contract C, which is shipped.)
 
@@ -30,7 +30,7 @@ file listed above.
 
 ## Current Focus
 
-**#243 CLOSED (2026-12-08, Evaluation-only — die SDK-Wellen sind ausgerufen); #242 bleibt der nächste Schritt.** Evaluationstick: kein Code, Repo unverändert (`d295ba1`); Bericht = Issue-Kommentar, Plan-Kommentar 7530707901 = kanonischer Plan (Revision 4). Zentrale Korrekturen der Issue-Analyse: OGG-Muxer + Opus-Encoder seit API 29 (nicht 30), `String.isBlank()` seit 33 (Extension-Bindung, keine Rewrite-Welle), `ACCESS_LOCAL_NETWORK` als Welle-B-Kernposten, Play-Deklaration 25.08.2027. Owner-Entscheidungen + Wellenaufteilung: `decisions/build-release.md` (2026-12-08-Eintrag), Umsetzungsdetail: [state/build-release.md](state/build-release.md) (Abschnitt „#243"). Nächster Schritt bleibt #242; die Wellen starten danach. Nach Epic #249 ist #250 Ticket 1 (das Raw-Leisten-Modul, implementiert) und #242 Ticket 19.
+**#243 CLOSED (2026-12-08, Evaluation-only — die SDK-Wellen sind ausgerufen); als nächstes läuft die #249-Sandwich-Welle, #242 folgt als Ticket 19.** Evaluationstick: kein Code, Repo unverändert (`d295ba1`); Bericht = Issue-Kommentar, Plan-Kommentar 7530707901 = kanonischer Plan (Revision 4). Zentrale Korrekturen der Issue-Analyse: OGG-Muxer + Opus-Encoder seit API 29 (nicht 30), `String.isBlank()` seit 33 (Extension-Bindung, keine Rewrite-Welle), `ACCESS_LOCAL_NETWORK` als Welle-B-Kernposten, Play-Deklaration 25.08.2027. Owner-Entscheidungen + Wellenaufteilung: `decisions/build-release.md` (2026-12-08-Eintrag), Umsetzungsdetail: [state/build-release.md](state/build-release.md) (Abschnitt „#243"). Reihenfolge nach Epic #249: die Sandwich-Welle läuft, #242 folgt als Ticket 19 (Ticket 1 = das Raw-Leisten-Modul #250, ausgeliefert).
 
 ## Pending
 
