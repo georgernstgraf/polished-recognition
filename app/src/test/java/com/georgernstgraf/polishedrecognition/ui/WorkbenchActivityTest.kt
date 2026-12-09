@@ -7,6 +7,7 @@ import android.widget.AutoCompleteTextView
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
@@ -19,6 +20,7 @@ import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.georgernstgraf.polishedrecognition.recovery.RecoveryCoordinator
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import org.junit.Before
@@ -1699,6 +1701,216 @@ class WorkbenchActivityTest {
         assertThat(calls).containsExactly("raw text", "raw text")
         assertThat(store.loadAll().last().polished).isEqualTo("again")
     }
+
+    // ------------------------------------------- #253: the access button
+
+    /**
+     * #253: the four access buttons (`raw_bar_toggle` × 2, `polished_bar_toggle`
+     * × 2) are DISTINCT views, each owning its own chevron and icon — the
+     * #250/#251 pin, repeated for the toggle: an unscoped lookup from the
+     * activity root always returns copy 1, and every "all four" assertion
+     * below would then compare copy 1 with itself.
+     */
+    @Test
+    fun `the four access buttons are distinct views with their own chevron`() {
+        val activity = launch()
+        val buttons = ACCESS_BUTTONS.map { (barId, toggleId) ->
+            activity.inBar<View>(barId, toggleId)
+        }
+        for (i in buttons.indices) {
+            for (j in i + 1 until buttons.size) {
+                assertThat(buttons[i]).isNotSameInstanceAs(buttons[j])
+            }
+        }
+        val chevrons = ACCESS_BUTTONS.map { (barId, _) ->
+            activity.inBar<ImageView>(barId, R.id.field_toggle_chevron)
+        }
+        for (i in chevrons.indices) {
+            for (j in i + 1 until chevrons.size) {
+                assertThat(chevrons[i]).isNotSameInstanceAs(chevrons[j])
+            }
+        }
+    }
+
+    /**
+     * #253: a tap on the access button switches its OWN field — every one of
+     * the four copies, and without the keyboard: the collapse disables the
+     * Raw field, so nothing can take focus and raise the IME.
+     */
+    @Test
+    fun `each of the four access buttons toggles its own field`() {
+        // Both sections start EXPANDED (the activity's initial state), so
+        // every copy is in the state it is actually reachable in.
+        val cases = listOf(
+            Triple(R.id.raw_bar_top, R.id.raw_bar_toggle, R.id.raw_bar_bottom),
+            Triple(R.id.raw_bar_bottom, R.id.raw_bar_toggle, R.id.raw_bar_bottom),
+            Triple(R.id.polished_bar_top, R.id.polished_bar_toggle, R.id.polished_bar_top),
+            Triple(R.id.polished_bar_bottom, R.id.polished_bar_toggle, R.id.polished_bar_top),
+        )
+        for ((barId, toggleId, openMarker) in cases) {
+            val activity = launch()
+            assertThat(activity.visible(openMarker))
+                .isTrue() // the field is open before the tap
+
+            activity.clickInBar(barId, toggleId)
+            settle()
+
+            assertWithMessage("a tap on the access button in bar $barId must collapse its field")
+                .that(activity.visible(openMarker)).isFalse()
+        }
+    }
+
+    /** #253: the same button expands again — it is one toggle, not a closer. */
+    @Test
+    fun `the access button expands the field again`() {
+        val activity = launch()
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
+        settle()
+        assertThat(activity.visible(R.id.raw_bar_bottom)).isFalse()
+        assertThat(activity.raw().isEnabled).isFalse() // no focus, no keyboard
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
+        settle()
+        assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
+        assertThat(activity.raw().isEnabled).isTrue()
+    }
+
+    /**
+     * #253: the chevron rule in ALL four field states and on ALL four copies
+     * (the pure rule itself is pinned in `FieldToggleTest`): collapsed `>`
+     * everywhere, expanded `v` above the field and `^` below it.
+     */
+    @Test
+    fun `all four chevrons point at the content in every state`() {
+        val activity = launch()
+
+        assertAccessChevrons(activity, rawExpanded = true, polishedExpanded = true)
+
+        activity.click(R.id.workbench_raw_toggle)
+        settle()
+        assertAccessChevrons(activity, rawExpanded = false, polishedExpanded = true)
+
+        activity.click(R.id.workbench_polished_toggle)
+        settle()
+        assertAccessChevrons(activity, rawExpanded = false, polishedExpanded = false)
+
+        activity.click(R.id.workbench_raw_toggle)
+        settle()
+        assertAccessChevrons(activity, rawExpanded = true, polishedExpanded = false)
+    }
+
+    /**
+     * #253: the tint comes from the bar's LAYOUT, not from code — the access
+     * button wears exactly the ColorStateList of an action button of its own
+     * bar (`accent_on_red` on the red pill, `textColorSecondary` on the
+     * neutral one), on the chevron and on the field icon.
+     */
+    @Test
+    fun `the access buttons adopt the tint of their own bar`() {
+        val activity = launch()
+
+        for ((barId, toggleId, actionId) in listOf(
+            Triple(R.id.raw_bar_top, R.id.raw_bar_toggle, R.id.raw_bar_polish),
+            Triple(R.id.raw_bar_bottom, R.id.raw_bar_toggle, R.id.raw_bar_polish),
+            Triple(R.id.polished_bar_top, R.id.polished_bar_toggle, R.id.polished_bar_polish),
+            Triple(R.id.polished_bar_bottom, R.id.polished_bar_toggle, R.id.polished_bar_polish),
+        )) {
+            val expected = activity.inBar<ImageView>(barId, actionId).imageTintList
+            assertWithMessage("bar $barId: the action button carries no tint — the pin is vacuous")
+                .that(expected).isNotNull()
+            assertThat(activity.inBar<ImageView>(barId, R.id.field_toggle_icon).imageTintList)
+                .isSameInstanceAs(expected)
+            assertThat(activity.inBar<ImageView>(barId, R.id.field_toggle_chevron).imageTintList)
+                .isSameInstanceAs(expected)
+        }
+    }
+
+    /**
+     * #253: the two bar types carry their OWN field icon (#252) and their own
+     * accessible name; the four copies share the description of their field.
+     */
+    @Test
+    fun `the access buttons carry the field icon and name of their bar`() {
+        val activity = launch()
+
+        for ((barId, toggleId, iconId, description) in listOf(
+            AccessButton(
+                R.id.raw_bar_top, R.id.raw_bar_toggle, R.drawable.ic_field_raw, "Collapse or expand the raw text"
+            ),
+            AccessButton(
+                R.id.raw_bar_bottom, R.id.raw_bar_toggle, R.drawable.ic_field_raw, "Collapse or expand the raw text"
+            ),
+            AccessButton(
+                R.id.polished_bar_top, R.id.polished_bar_toggle, R.drawable.ic_field_polished,
+                "Collapse or expand the polished text"
+            ),
+            AccessButton(
+                R.id.polished_bar_bottom, R.id.polished_bar_toggle, R.drawable.ic_field_polished,
+                "Collapse or expand the polished text"
+            ),
+        )) {
+            val button = activity.inBar<View>(barId, toggleId)
+            assertWithMessage("bar $barId: the access button must be announced")
+                .that(button.contentDescription?.toString()).isEqualTo(description)
+            assertWithMessage("bar $barId: the field icon must be the bar's own (#252)")
+                .that(iconResOf(activity.inBar(barId, R.id.field_toggle_icon)))
+                .isEqualTo(iconId)
+        }
+    }
+
+    /** The resource a drawable was created from (Robolectric records it, #253). */
+    private fun iconResOf(icon: ImageView): Int =
+        org.robolectric.Shadows.shadowOf(icon.drawable).createdFromResId
+
+    /**
+     * #253: [accessChevron] expectations as the RULE states them, written out
+     * here so a silent change in `FieldToggle.rotation` cannot satisfy both
+     * sides (the pure rule is pinned in `FieldToggleTest`).
+     */
+    private fun assertAccessChevrons(
+        activity: WorkbenchActivity,
+        rawExpanded: Boolean,
+        polishedExpanded: Boolean,
+    ) {
+        for ((barId, belowField, expanded) in listOf(
+            Triple(R.id.raw_bar_top, false, rawExpanded),
+            Triple(R.id.raw_bar_bottom, true, rawExpanded),
+            Triple(R.id.polished_bar_top, false, polishedExpanded),
+            Triple(R.id.polished_bar_bottom, true, polishedExpanded),
+        )) {
+            val expected = when {
+                !expanded -> -90f
+                belowField -> 180f
+                else -> 0f
+            }
+            val chevron = activity.inBar<ImageView>(barId, R.id.field_toggle_chevron)
+            assertWithMessage(
+                "bar $barId: chevron rotation with rawExpanded=$rawExpanded " +
+                    "polishedExpanded=$polishedExpanded"
+            ).that(chevron.rotation).isEqualTo(expected)
+        }
+    }
+
+    /** #253: the four access buttons, as (bar root, toggle root) pairs. */
+    private val ACCESS_BUTTONS = listOf(
+        R.id.raw_bar_top to R.id.raw_bar_toggle,
+        R.id.raw_bar_bottom to R.id.raw_bar_toggle,
+        R.id.polished_bar_top to R.id.polished_bar_toggle,
+        R.id.polished_bar_bottom to R.id.polished_bar_toggle,
+    )
+
+    private data class AccessButton(
+        val barId: Int,
+        val toggleId: Int,
+        val iconId: Int,
+        val description: String,
+    )
+
+    /** #253: lets the 200-ms chevron turn finish before the rotation is read. */
+    private fun settle() =
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(FieldToggle.ROTATION_MS + 100))
 
     /**
      * #244 (R3/B9): the placeholder matrix, dynamic TOGETHER — both fields

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  #253 — THE access button of the sandwich: a chevron and the field icon in
+  ONE 48-dp target (epic #249, rule 5: "Chevron zuerst, dann Feld-Icon" — the
+  `[> SPR]`/`[> DIA]` legend of the owner's sketch).
+
+  Included as the FIRST child of both bar modules (workbench_bar_raw.xml /
+  workbench_bar_polished.xml), so the child ids exist TWICE per bar type —
+  resolve them via ui/FieldToggle, never from an activity root.
+
+  Nothing copy-specific lives here: the icon (`ic_field_raw`/`ic_field_polished`)
+  and the content description come from the bar class (ui/RawBar/ui/PolishedBar),
+  the chevron rotation from the ONE rule in FieldToggle.rotation(). The tint is
+  deliberately NOT declared here — the two bars tint differently (accent on the
+  red pill, textColorSecondary on the neutral one) and the colour must stay in
+  the layouts: FieldToggle adopts the imageTintList of an action button of its
+  own bar (#253, task 3).
+
+  `tools:ignore="Overdraw"` is a lint FALSE POSITIVE, suppressed HERE and not
+  in `app/lint.xml`: lint only GUESSES which activity a layout belongs to (its
+  own note says so) and reads the borderless ripple on this root as covering a
+  window background. This file is never an activity root — it is inflated INTO
+  a bar that sits on the pill, so no window background is painted under it.
+  `app/lint.xml` stays untouched on purpose: it carries DESIGN exceptions,
+  this is a detector artefact of an included layout.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="48dp"
+    android:layout_height="48dp"
+    android:background="?android:attr/selectableItemBackgroundBorderless"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center"
+    android:orientation="horizontal"
+    tools:ignore="Overdraw">
+
+    <ImageView
+        android:id="@+id/field_toggle_chevron"
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:importantForAccessibility="no"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_chevron_down" />
+
+    <ImageView
+        android:id="@+id/field_toggle_icon"
+        android:layout_width="26dp"
+        android:layout_height="26dp"
+        android:layout_marginStart="2dp"
+        android:importantForAccessibility="no"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_field_raw" />
+</LinearLayout>

@@ -18,6 +18,16 @@
     android:paddingStart="8dp"
     android:paddingEnd="4dp">
 
+    <!-- #253: the access button (chevron + field icon) heads the bar — one
+         48-dp target that expands or collapses the Raw field without the
+         keyboard. Shared shape in workbench_field_toggle.xml; the icon, the
+         description and the tint come from ui/RawBar. -->
+    <include
+        android:id="@+id/raw_bar_toggle"
+        layout="@layout/workbench_field_toggle"
+        android:layout_width="48dp"
+        android:layout_height="48dp" />
+
     <AutoCompleteTextView
         android:id="@+id/raw_bar_language"
         android:layout_width="0dp"

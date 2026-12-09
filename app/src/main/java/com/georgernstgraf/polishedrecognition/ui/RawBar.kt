@@ -38,6 +38,19 @@ internal class RawBar(private val root: View) {
     private val copy: ImageButton = root.findViewById(R.id.raw_bar_copy)
 
     /**
+     * #253: the access button that heads this copy — chevron + Raw field icon
+     * in ONE 48-dp target. It adopts its tint from [polish], so the colour
+     * stays where it is declared (the layout's `accent_on_red`).
+     */
+    private val toggle =
+        FieldToggle(root.findViewById(R.id.raw_bar_toggle), tintSource = polish)
+
+    init {
+        toggle.setIcon(R.drawable.ic_field_raw)
+        toggle.setContent(root.context.getString(R.string.workbench_raw_toggle_desc))
+    }
+
+    /**
      * #250: only the BOTTOM copy is ever switched — `updateChrome` sets it to
      * `rawExpanded`; the top copy is always visible (it is the ONE Raw bar
      * of the collapsed state).
@@ -48,11 +61,26 @@ internal class RawBar(private val root: View) {
             root.isVisible = value
         }
 
-    /** Binds the three actions of this copy (Polish, Copy raw, Share). */
-    fun bind(onPolish: () -> Unit, onCopy: () -> Unit, onShare: () -> Unit) {
+    /** Binds the access button and the three actions of this copy (Polish, Copy raw, Share). */
+    fun bind(
+        onToggle: () -> Unit,
+        onPolish: () -> Unit,
+        onCopy: () -> Unit,
+        onShare: () -> Unit,
+    ) {
+        toggle.setOnClickListener(onToggle)
         polish.setOnClickListener { onPolish() }
         copy.setOnClickListener { onCopy() }
         share.setOnClickListener { onShare() }
+    }
+
+    /**
+     * #253: points this copy's chevron at the Raw field — [belowField] is false
+     * for the top copy, true for the bottom one. Called from the section's
+     * apply, exactly where the caption row's chevron turns.
+     */
+    fun setExpanded(expanded: Boolean, belowField: Boolean) {
+        toggle.setExpanded(expanded, belowField)
     }
 
     /**

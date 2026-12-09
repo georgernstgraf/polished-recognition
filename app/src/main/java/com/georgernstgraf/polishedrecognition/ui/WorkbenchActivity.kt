@@ -511,12 +511,25 @@ class WorkbenchActivity : Activity() {
         for (button in shareButtons) {
             shareTints[button] = button.imageTintList
         }
-        rawTop.bind(::polishCurrent, ::copyRaw, ::shareRaw)
-        rawBottom.bind(::polishCurrent, ::copyRaw, ::shareRaw)
+        rawTop.bind(
+            onToggle = { toggleSection(isRaw = true) },
+            onPolish = ::polishCurrent,
+            onCopy = ::copyRaw,
+            onShare = ::shareRaw,
+        )
+        rawBottom.bind(
+            onToggle = { toggleSection(isRaw = true) },
+            onPolish = ::polishCurrent,
+            onCopy = ::copyRaw,
+            onShare = ::shareRaw,
+        )
         // #251: the Polished bar exists twice when Polished is expanded —
-        // both copies are bound together here, identical handlers.
+        // both copies are bound together here, identical handlers. #253: the
+        // access button of each copy toggles the Polished section, on either
+        // copy (no keyboard either way).
         for (bar in listOf(polishedTop, polishedBottom)) {
             bar.bind(
+                onToggle = { toggleSection(isRaw = false) },
                 onPolish = ::polishCurrent,
                 onTrash = ::emptyPolished,
                 onPromote = ::promotePolished,
@@ -1059,6 +1072,10 @@ class WorkbenchActivity : Activity() {
         // Same chevron language as Polished: down while open, toward the
         // leading edge while closed (#209).
         rawChevron.rotation = if (rawExpanded) 0f else -90f
+        // #253: the two access buttons of this field follow the same rule —
+        // the top copy sits above the field, the bottom one below it.
+        rawTop.setExpanded(rawExpanded, belowField = false)
+        rawBottom.setExpanded(rawExpanded, belowField = true)
         collapsePreviewButton.isVisible = !rawExpanded && !leftover
         collapsePreviewButton.text = getString(
             if (rawPreviewCollapsed) {
@@ -1091,6 +1108,9 @@ class WorkbenchActivity : Activity() {
         // small at 22sp. The drawable points DOWN; collapsed rotates it toward
         // the leading edge (right), expanded keeps it as-is.
         polishedChevron.rotation = if (polishedExpanded) 0f else -90f
+        // #253: the access buttons of the Polished field follow the same rule.
+        polishedTop.setExpanded(polishedExpanded, belowField = false)
+        polishedBottom.setExpanded(polishedExpanded, belowField = true)
         polishedPreview.text = text
         polishedPreview.isVisible = !polishedExpanded && text.isNotBlank()
         noneYetPolished.isVisible = !polishedExpanded && text.isBlank() && !leftover

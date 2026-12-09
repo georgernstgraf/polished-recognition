@@ -57,9 +57,17 @@ class WorkbenchLayoutPolicyTest {
     private val polishedBarLayout: File =
         File(moduleDir(), "src/main/res/layout/workbench_bar_polished.xml")
 
+    /**
+     * #253: the access button of every field bar is its own module too —
+     * a FOURTH file (the two bars include it), so the scans read it as well or
+     * the chevron and the field icon drop out of the global rules silently.
+     */
+    private val toggleLayout: File =
+        File(moduleDir(), "src/main/res/layout/workbench_field_toggle.xml")
+
     /** Every layout file of the Workbench screen (page + both bar modules). */
     private fun allWorkbenchLayouts(): List<Element> =
-        parse(layout) + parse(rawBarLayout) + parse(polishedBarLayout)
+        parse(layout) + parse(rawBarLayout) + parse(polishedBarLayout) + parse(toggleLayout)
 
     /** #213 icon wave: the WorkbenchIconButton style lives next to AppButton. */
     private val themes: File = File(moduleDir(), "src/main/res/values/themes.xml")
@@ -292,8 +300,9 @@ class WorkbenchLayoutPolicyTest {
         // copy-specific attributes live at the includes) — hence childrenOfRoot.
         val rawBar = childrenOfRoot(rawBarLayout)
         assertWithMessage(
-            "the Raw bar definition must read language · polish · copy · share:\n$rawBar"
+            "the Raw bar definition must read access button · language · polish · copy · share:\n$rawBar"
         ).that(rawBar).containsExactly(
+            "raw_bar_toggle",
             "raw_bar_language",
             "raw_bar_polish",
             "raw_bar_copy",
@@ -318,8 +327,9 @@ class WorkbenchLayoutPolicyTest {
         // copy-specific attributes live at the includes) — hence childrenOfRoot.
         val polishedBar = childrenOfRoot(polishedBarLayout)
         assertWithMessage(
-            "the Polished bar definition must read polish · trash · promote · copy · share:\n$polishedBar"
+            "the Polished bar definition must read access button · polish · trash · promote · copy · share:\n$polishedBar"
         ).that(polishedBar).containsExactly(
+            "polished_bar_toggle",
             "polished_bar_polish",
             "polished_bar_trash",
             "polished_bar_promote",
@@ -764,5 +774,83 @@ class WorkbenchLayoutPolicyTest {
             .that(pillText).contains("@color/card_outline")
         assertWithMessage("neutral_pill.xml must be the 24dp pill shape of accent_pill")
             .that(pillText).contains("android:radius=\"24dp\"")
+    }
+
+    /**
+     * #253: the access button is ONE module (`workbench_field_toggle.xml`),
+     * included as the FIRST child of both bar definitions — epic #249 rule 5,
+     * "Chevron zuerst, dann Feld-Icon" (the `[> SPR]` / `[> DIA]` legend of the
+     * owner's sketch): a 48-dp clickable target, the 16-dp chevron and the
+     * 26-dp field icon 2 dp apart, and NO colour of its own — the tint is
+     * adopted per bar in `ui/FieldToggle` (the red pill and the neutral pill
+     * legitimately differ).
+     */
+    @Test
+    fun `the access button heads both field bars as one 48dp target`() {
+        for ((barFile, toggleId) in listOf(
+            rawBarLayout to "raw_bar_toggle",
+            polishedBarLayout to "polished_bar_toggle",
+        )) {
+            val includes = parse(barFile).filter {
+                it.name == "include" &&
+                    it.attributes["layout"] == "@layout/workbench_field_toggle"
+            }
+            assertWithMessage("${barFile.name} must include the access button exactly once")
+                .that(includes.map { it.attributes["android:id"] })
+                .containsExactly("@+id/$toggleId")
+            assertWithMessage("${barFile.name}: the access button must HEAD the bar")
+                .that(childrenOfRoot(barFile).first()).isEqualTo(toggleId)
+        }
+
+        val elements = parse(toggleLayout)
+        val root = elements.first()
+        assertWithMessage("the access button must be a horizontal LinearLayout")
+            .that(root.name).isEqualTo("LinearLayout")
+        assertWithMessage("both copies are named at the includes")
+            .that(root.attributes).doesNotContainKey("android:id")
+        assertWithMessage("the access button is a 48dp square")
+            .that(root.attributes["android:layout_width"]).isEqualTo("48dp")
+        assertWithMessage("the access button is a 48dp square")
+            .that(root.attributes["android:layout_height"]).isEqualTo("48dp")
+        assertWithMessage("the tap target itself must be clickable (#253 task 1)")
+            .that(root.attributes["android:clickable"]).isEqualTo("true")
+        assertWithMessage("the tap target must be focusable (TalkBack)")
+            .that(root.attributes["android:focusable"]).isEqualTo("true")
+        assertWithMessage("its children are centred in the 48dp target")
+            .that(root.attributes["android:gravity"]).isEqualTo("center")
+        assertWithMessage("the ripple must stay borderless (#213, the #173 warning)")
+            .that(root.attributes["android:background"])
+            .isEqualTo("?android:attr/selectableItemBackgroundBorderless")
+
+        val children = elements.filter { it.parent == 0 }
+        assertWithMessage("chevron first, then the field icon (epic #249 rule 5)")
+            .that(children.map { it.attributes["android:id"] }).containsExactly(
+                "@+id/field_toggle_chevron",
+                "@+id/field_toggle_icon",
+            ).inOrder()
+
+        val chevron = elements.first { it.attributes["android:id"] == "@+id/field_toggle_chevron" }
+        assertWithMessage("the chevron keeps the 16dp of task 1")
+            .that(chevron.attributes["android:layout_width"]).isEqualTo("16dp")
+        assertWithMessage("the chevron starts as ic_chevron_down (points down, rotated by the rule)")
+            .that(chevron.attributes["android:src"]).isEqualTo("@drawable/ic_chevron_down")
+        assertWithMessage("the chevron must not be announced on its own")
+            .that(chevron.attributes["android:importantForAccessibility"]).isEqualTo("no")
+
+        val icon = elements.first { it.attributes["android:id"] == "@+id/field_toggle_icon" }
+        assertWithMessage("the field icon keeps the 26dp of task 1")
+            .that(icon.attributes["android:layout_width"]).isEqualTo("26dp")
+        assertWithMessage("the field icon must not be announced on its own")
+            .that(icon.attributes["android:importantForAccessibility"]).isEqualTo("no")
+        assertWithMessage("the icon scales into its box")
+            .that(icon.attributes["android:scaleType"]).isEqualTo("centerInside")
+        assertWithMessage("chevron and icon sit 2dp apart")
+            .that(icon.attributes["android:layout_marginStart"]).isEqualTo("2dp")
+
+        val tints = elements.filter { it.attributes.containsKey("android:tint") }
+        assertWithMessage(
+            "the toggle layout must declare no tint — the colour belongs to the bar " +
+                "(accent_on_red / textColorSecondary, adopted in FieldToggle):\n$tints"
+        ).that(tints).isEmpty()
     }
 }

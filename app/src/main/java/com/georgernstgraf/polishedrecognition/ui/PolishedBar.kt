@@ -34,6 +34,19 @@ internal class PolishedBar(private val root: View) {
     private val copy: ImageButton = root.findViewById(R.id.polished_bar_copy)
 
     /**
+     * #253: the access button that heads this copy — chevron + Polished field
+     * icon in ONE 48-dp target. It adopts its tint from [polish], so the colour
+     * stays where it is declared (the layout's `textColorSecondary`).
+     */
+    private val toggle =
+        FieldToggle(root.findViewById(R.id.polished_bar_toggle), tintSource = polish)
+
+    init {
+        toggle.setIcon(R.drawable.ic_field_polished)
+        toggle.setContent(root.context.getString(R.string.workbench_polished_toggle_desc))
+    }
+
+    /**
      * The bar itself. Public for the two structural uses the activity owns:
      * the sticky copy's height (`stickyBarPx`) and its layout-change hook
      * that re-plans the Raw caps when the bar first measures (#244).
@@ -51,19 +64,33 @@ internal class PolishedBar(private val root: View) {
             root.isVisible = value
         }
 
-    /** Binds the five actions of this copy (Polish, Trash, Promote, Copy, Share). */
+    /**
+     * Binds the access button and the five actions of this copy
+     * (Polish, Trash, Promote, Copy, Share).
+     */
     fun bind(
+        onToggle: () -> Unit,
         onPolish: () -> Unit,
         onTrash: () -> Unit,
         onPromote: () -> Unit,
         onCopy: () -> Unit,
         onShare: () -> Unit,
     ) {
+        toggle.setOnClickListener(onToggle)
         polish.setOnClickListener { onPolish() }
         trash.setOnClickListener { onTrash() }
         promote.setOnClickListener { onPromote() }
         copy.setOnClickListener { onCopy() }
         share.setOnClickListener { onShare() }
+    }
+
+    /**
+     * #253: points this copy's chevron at the Polished field — [belowField] is
+     * false for the top copy, true for the sticky bottom one. Called from the
+     * section's apply, exactly where the caption row's chevron turns.
+     */
+    fun setExpanded(expanded: Boolean, belowField: Boolean) {
+        toggle.setExpanded(expanded, belowField)
     }
 
     /**
