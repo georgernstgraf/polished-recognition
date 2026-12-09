@@ -3,13 +3,27 @@ type: Decisions
 title: Decisions — Workbench
 description: The Workbench pages, the entry model, the polish sites, the unfinished-dictation ring and its actions.
 tags: [knowledge, decisions, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-08T19:21:47Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T00:00:00Z }
 status: stable
 ---
 
 # Decisions — Workbench
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-10: #251 — die Polished-Leiste ist ein Modul (`workbench_bar_polished.xml` + `ui/PolishedBar`), zweimal eingebunden, beide Kopien tragen die neutrale Pille
+
+Die Polished-Leiste (Polieren · Mistkübel · Hochstufen · Kopieren · Teilen) war — wie zuvor die
+Raw-Leiste — zweimal von Hand kopiert, nur die untere Kopie hatte einen Hintergrund
+(`card_section_bottom`). Jetzt: EINE Definition (`layout/workbench_bar_polished.xml`), zweimal
+per `<include>` eingebunden (`polished_bar_top` beginnt `gone` und wird allein von
+`updateChrome()` auf `polishedExpanded` geschaltet; `polished_bar_bottom` ist die klebende
+Leiste, immer sichtbar, ihre 16-dp-Ränder stehen am Include-Tag). Konsequenz wie bei #250:
+`polished_bar_polish`/`_trash`/`_promote`/`_copy`/`_share` existieren ZWEIMAL — alle Zugriffe
+laufen über `ui/PolishedBar`, nie über das Activity-Root. Beide Kopien tragen
+`@drawable/neutral_pill` (Form der roten Sprachpille, Füllung `surface_card`, 1-dp-Rand
+`card_outline`): das ist die eine gewollte sichtbare Änderung. Verhalten, Sichtbarkeits- und
+Enable-Regeln unverändert.
 
 ## 2026-12-09: #250 — die Raw-Leiste ist ein Modul (`workbench_bar_raw.xml` + `ui/RawBar`), zweimal eingebunden; Kinder-IDs existieren doppelt
 

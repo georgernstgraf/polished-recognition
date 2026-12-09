@@ -3,15 +3,42 @@ type: State
 title: Project State — Workbench
 description: The Workbench pages, the entry model, the polish sites and the recovery surface.
 tags: [knowledge, state, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-09T00:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T00:00:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
-sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250"]
+sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #251 — die Polished-Leiste ist ein Modul: eine Definition, zwei Einbindungen, neutrale Pille (2026-12-10, implementiert)
+
+- **Produktion:** `res/layout/workbench_bar_polished.xml` (Wurzel = die neutrale Pille
+  `@drawable/neutral_pill` ohne id, Kinder `polished_bar_polish` · `polished_bar_trash` ·
+  `polished_bar_promote` · `polished_bar_copy` · `polished_bar_share`), in
+  `activity_workbench.xml` zweimal per `<include>` eingebunden (`polished_bar_top` mit
+  `visibility="gone"` und allein von `updateChrome()` geschaltet, `polished_bar_bottom` = die
+  klebende Leiste mit ihren 16-dp-Rändern am Include-Tag, immer sichtbar); neuer dünner
+  View-Wrapper `ui/PolishedBar` (Muster `ui/RawBar`) löst alle Kinder aus seinem eigenen Root,
+  bindet die fünf Aktionen (`bind`) und setzt Enablement + `#213`-Polier-Alpha (`apply`).
+- **Sichtbare Änderung (gewollt, die EINE dieses Tickets):** beide Kopien tragen die neutrale
+  Pille statt der Kartenkante der unteren Kopie; `@drawable/neutral_pill` hat die Form der roten
+  Sprachpille (24 dp Radius) mit `surface_card`-Füllung und 1-dp-`card_outline`-Rand. Alles
+  andere unverändert.
+- **Test-Pins:** `WorkbenchLayoutPolicyTest` liest jetzt DREI Layout-Dateien (Scan-Helfer
+  `allWorkbenchLayouts()`; Icon-Button-, Inner-Scroller- und Titel-Regel decken die fünf
+  verschobenen Knöpfe wieder ab; die Kopien-Aussage prüft die Includes plus
+  `childrenOfRoot(workbench_bar_polished.xml)`; neuer Pin „the polished bar is one neutral
+  pill in both copies"); `WorkbenchActivityTest` +5 (distinkte Views/Kinder, Kopieren in beiden
+  Kopien, Mistkübel in beiden, Hochstufen in beiden, „nochmal polieren" in beiden über den
+  `polishRunner`-Seam) und die Enable-Paare der Polished-Leiste werden gescopet verglichen
+  (`enabledInBar`); `WorkbenchShareTest` +1 („die untere Polished-Kopie teilt wie die obere")
+  und die Fallback-/Icon-Pins laufen über `buttonInBar`. `grep` auf die alten IDs ist leer.
+- **Verifikation:** `./gradlew test lintDebug --rerun-tasks` grün (app 932 Tests, core 316,
+  0 Failures; Lint „No issues found"), Kontrast-Audits unverändert bei null Verletzungen.
+- **Install:** nach dem Push auf jedem angeschlossenen Gerät (`installRelease`).
 
 ## #250 — die Raw-Leiste ist ein Modul: eine Definition, zwei Einbindungen (2026-12-09, implementiert; Owner-Verdikt 2026-12-10 grün — CLOSED)
 
