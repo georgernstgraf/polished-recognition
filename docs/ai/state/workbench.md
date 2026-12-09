@@ -3,15 +3,61 @@ type: State
 title: Project State — Workbench
 description: The Workbench pages, the entry model, the polish sites and the recovery surface.
 tags: [knowledge, state, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T00:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T01:00:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
-sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251"]
+sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251", "#253"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #253 — der Zugriffs-Knopf (Chevron + Feld-Icon) steht in allen vier Leisten (2026-12-10, implementiert)
+
+- **Produktion:** `res/layout/workbench_field_toggle.xml` — ein 48×48-dp-`LinearLayout`
+  (`clickable`/`focusable`, `?android:attr/selectableItemBackgroundBorderless`), Kinder
+  `field_toggle_chevron` (16 dp, `ic_chevron_down`) und `field_toggle_icon` (26 dp), 2 dp
+  auseinander. Es ist das ERSTE Kind von `workbench_bar_raw.xml` (`raw_bar_toggle`) und
+  `workbench_bar_polished.xml` (`polished_bar_toggle`); neuer Wrapper `ui/FieldToggle`
+  (`setIcon` → `ic_field_raw`/`ic_field_polished` aus #252, `setContent` → die vorhandenen
+  Toggle-Beschreibungen, `setOnClickListener`, `setExpanded`, reine
+  `companion fun rotation(expanded, belowField)`), besessen von `RawBar`/`PolishedBar`, die
+  `setExpanded(expanded, belowField)` nach außen geben; die Bars binden den Klick in `bind()`
+  (`onToggle`) auf `toggleSection()`. `WorkbenchActivity` ruft `setExpanded` genau dort, wo
+  heute die Zeilen-Chevrons drehen: oben `belowField=false`, unten `true`.
+- **Chevron-Regel (rein, unit-getestet):** zugeklappt `-90f` in BEIDEN Kopien, ausgeklappt
+  `0f` über dem Feld und `180f` unter ihm; der Wechsel läuft über `animate().rotation(…)` mit
+  200 ms, ein unveränderter Zustand startet die Drehung nicht erneut (`updateChrome` läuft bei
+  jedem Tastendruck).
+- **Tint aus dem Layout, nicht aus Code:** `FieldToggle` übernimmt die `imageTintList` eines
+  Aktionsknopfs der eigenen Leiste (`raw_bar_polish` → `accent_on_red`,
+  `polished_bar_polish` → `textColorSecondary`); das Toggle-Layout selbst deklariert KEINE
+  Farbe (per Layout-Pin festgehalten).
+- **Bewusste Abweichung von der Aufgabenliste:** der Chevron steht als ERSTES Kind (Owner-
+  Legende `[> SPR]`/`[> DIA]`, Epik-Regel 5 „Chevron zuerst, dann Feld-Icon"); die
+  Aufgabenliste nennt die beiden Kinder in der Reihenfolge icon → chevron.
+- **Gewollter Zwischenstand:** die Beschriftungszeilen bleiben (ihr Verschwinden ist #256) —
+  es gibt vorerst zwei Auf-/Zuklapp-Wege.
+- **Lint-Ausnahme:** `tools:ignore="Overdraw"` am Wurzelelement des neuen Layouts. Das ist
+  ein Fehlalarm des Detektors für ein INCLUDETES Layout (er errät das Activity-Theme, siehe
+  seine eigene Notiz); `app/lint.xml` bleibt unangetastet, weil es Design-Ausnahmen trägt.
+- **Test-Pins:** `FieldToggleTest` (die vier Fälle der reinen Regel); `WorkbenchActivityTest`
+  +5 (die vier Knöpfe sind distinkte Views mit eigenem Chevron; jeder Knopf klappt SEIN Feld
+  um; der Knopf klappt wieder auf und das Feld ist zugeklappt disabled — keine Tastatur; alle
+  vier Chevrons folgen der Regel in allen vier Feldzuständen; die Tint-Übernahme per
+  Identität; Feld-Icon + Content-Description je Leiste über
+  `Shadows.shadowOf(drawable).createdFromResId`); `WorkbenchLayoutPolicyTest` liest die
+  vierte Layout-Datei mit, beide Leisten-Kinderlisten beginnen jetzt mit dem Knopf, neuer Pin
+  „the access button heads both field bars as one 48dp target".
+- **Verifikation:** `./gradlew test lintDebug --rerun-tasks --no-build-cache` grün (app 945,
+  core 316, analyzer 55, 0 Failures; Lint „No issues found"), die drei Kontrast-Audits bei
+  null Verletzungen.
+- **Install (2026-12-10, nach dem Push):** `installRelease` lief auf allen drei
+  angeschlossenen Serials — `f6de166c` (OnePlus 7T), `R7SRB06XF5K` (A03),
+  `68251JEA307489` (Pixel 10a) —, jedes mit `Installed on 1 device.`
+- **Nicht am Gerät geprüft (bewusst):** die Lesbarkeit von Knopf + Chevron auf der roten und
+  der neutralen Pille — das ist der Owner-Punkt der Checkliste im Issue.
 
 ## #251 — die Polished-Leiste ist ein Modul: eine Definition, zwei Einbindungen, neutrale Pille (2026-12-10, implementiert)
 

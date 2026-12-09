@@ -3,7 +3,7 @@ type: State
 title: Project State
 description: Current project status and pointers to the open threads.
 tags: [knowledge, state]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-08T22:35:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T01:00:00Z }
 status: stable
 ---
 
@@ -21,7 +21,7 @@ Open verdict queue (all `owner-verdict`, to verify against the installed builds)
 * [Session Lifecycle](state/session-lifecycle.md) — 11 sections
 * [Audio Pipeline](state/audio-pipeline.md) — 14 sections
 * [STT, LLM and Providers](state/stt-providers.md) — 4 sections
-* [Workbench](state/workbench.md) — 15 sections
+* [Workbench](state/workbench.md) — 16 sections
 * [Settings](state/settings.md) — 6 sections
 
 Per-issue detail lives in those files; only the status line, the focus, the pending
@@ -30,7 +30,7 @@ file listed above.
 
 ## Current Focus
 
-**#243 CLOSED (2026-12-08, Evaluation-only — die SDK-Wellen sind ausgerufen); als nächstes läuft die #249-Sandwich-Welle, #242 folgt als Ticket 19.** Evaluationstick: kein Code, Repo unverändert (`d295ba1`); Bericht = Issue-Kommentar, Plan-Kommentar 7530707901 = kanonischer Plan (Revision 4). Zentrale Korrekturen der Issue-Analyse: OGG-Muxer + Opus-Encoder seit API 29 (nicht 30), `String.isBlank()` seit 33 (Extension-Bindung, keine Rewrite-Welle), `ACCESS_LOCAL_NETWORK` als Welle-B-Kernposten, Play-Deklaration 25.08.2027. Owner-Entscheidungen + Wellenaufteilung: `decisions/build-release.md` (2026-12-08-Eintrag), Umsetzungsdetail: [state/build-release.md](state/build-release.md) (Abschnitt „#243"). Reihenfolge nach Epic #249: die Sandwich-Welle läuft, #242 folgt als Ticket 19 (Tickets 1–2 = die Leisten-Module #250 + #251, ausgeliefert; nächstes Ticket: #252 Feld-Icons, dann #253).
+**#243 CLOSED (2026-12-08, Evaluation-only — die SDK-Wellen sind ausgerufen); als nächstes läuft die #249-Sandwich-Welle, #242 folgt als Ticket 19.** Evaluationstick: kein Code, Repo unverändert (`d295ba1`); Bericht = Issue-Kommentar, Plan-Kommentar 7530707901 = kanonischer Plan (Revision 4). Zentrale Korrekturen der Issue-Analyse: OGG-Muxer + Opus-Encoder seit API 29 (nicht 30), `String.isBlank()` seit 33 (Extension-Bindung, keine Rewrite-Welle), `ACCESS_LOCAL_NETWORK` als Welle-B-Kernposten, Play-Deklaration 25.08.2027. Owner-Entscheidungen + Wellenaufteilung: `decisions/build-release.md` (2026-12-08-Eintrag), Umsetzungsdetail: [state/build-release.md](state/build-release.md) (Abschnitt „#243"). Reihenfolge nach Epic #249: die Sandwich-Welle läuft, #242 folgt als Ticket 19 (Tickets 1–3 = die Leisten-Module #250 + #251 und die Feld-Icons #252, ausgeliefert; #253 (Zugriffs-Knopf) ist implementiert und wartet auf das Owner-Verdikt; als nächstes Ticket: #254).
 
 ## Pending
 

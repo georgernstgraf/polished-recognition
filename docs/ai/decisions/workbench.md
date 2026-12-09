@@ -11,6 +11,35 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-10: #253 — der Zugriffs-Knopf ist ein eigenes Modul (`workbench_field_toggle.xml` + `ui/FieldToggle`), Chevron zuerst, eine reine Dreh-Regel, Tint aus dem Layout
+
+Der Zugriff auf ein Feld (Owner-Skizze vom 2026-12-09, Kreise ①/②: „hier wünsche ich ein icon
+welches polished symbolisiert und das Feld auf und zuklappt") ist EIN 48-dp-Knopf aus Chevron
+und Feld-Icon, kein zweiter Knopf — das spart 48 dp Breite für den Sprachnamen. Er ist eine
+eigene Definition (`layout/workbench_field_toggle.xml`), die als ERSTES Kind in beiden
+Leisten-Modulen steckt; die IDs `raw_bar_toggle`/`polished_bar_toggle` sind je Leistentyp in
+beiden Kopien gleich, die Kopie unterscheidet `RawBar`/`PolishedBar` (das #250/#251-Muster).
+Vier Entscheidungen, die Folgeänderungen binden:
+
+- **Chevron zuerst, dann das Feld-Icon** (Epik-Regel 5, Legende `[> SPR]`/`[> DIA]`). Die
+  Aufgabenliste von #253 nennt die Kinder in der anderen Reihenfolge; die Owner-Legende ist
+  die bindende Quelle, die Umsetzung folgt ihr.
+- **Die Dreh-Regel ist rein und lebt an EINER Stelle** (`FieldToggle.rotation(expanded,
+  belowField)`): zugeklappt `-90f` in beiden Kopien, ausgeklappt `0f` über dem Feld und
+  `180f` unter ihm. Die Beschriftungszeilen drehen bis #256 weiterhin selbst — nach #256
+  bleibt diese Regel die einzige.
+- **Der Tint kommt aus dem Layout, nie aus Code und nie aus dem Toggle-Layout:**
+  `FieldToggle` übernimmt die `imageTintList` eines Aktionsknopfs der eigenen Leiste
+  (`accent_on_red` auf der roten Pille, `textColorSecondary` auf der neutralen). Eine
+  `android:tint`-Deklaration im geteilten Toggle-Layout wäre für beide Leisten falsch.
+- **`setExpanded` ist idempotent:** ein unveränderter Zustand startet die 200-ms-Drehung nicht
+  neu (`updateChrome()` läuft bei jedem Tastendruck); die Tests setzen den Zustand
+  deterministisch und idlen den Main-Looper (`idleFor(ROTATION_MS + 100)`).
+
+Gewollter Zwischenstand: solange die Beschriftungszeilen leben (#256), gibt es zwei Wege zum
+Auf-/Zuklappen. `tools:ignore="Overdraw"` am Layout-Wurzel ist ein dokumentierter
+Detektor-Fehlalarm für includete Layouts, keine Verschiebung von `app/lint.xml`.
+
 ## 2026-12-10: #251 — die Polished-Leiste ist ein Modul (`workbench_bar_polished.xml` + `ui/PolishedBar`), zweimal eingebunden, beide Kopien tragen die neutrale Pille
 
 Die Polished-Leiste (Polieren · Mistkübel · Hochstufen · Kopieren · Teilen) war — wie zuvor die
