@@ -155,10 +155,32 @@ class WorkbenchShareTest {
         val activity = launch()
         activity.showNewest()
 
-        activity.click(R.id.workbench_share_polished_top)
+        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_share)
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
         val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("polished text")
+    }
+
+    /**
+     * #251: the BOTTOM Polished copy (the sticky bar) shares exactly like the
+     * top one — the share button of the second include runs the same
+     * sharePolished() handler against the chooser + EXTRA_TEXT.
+     */
+    @Test
+    fun `the bottom polished bar shares like the top one`() {
+        val store = seed("filler", "raw text")
+        store.updatePolished(store.loadAll().last().id, "polished text")
+        val activity = launch()
+        activity.showNewest()
+
+        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_share)
+
+        val chooser = Shadows.shadowOf(activity).nextStartedActivity
+        assertThat(chooser.action).isEqualTo(Intent.ACTION_CHOOSER)
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertThat(send?.action).isEqualTo(Intent.ACTION_SEND)
+        assertThat(send?.type).isEqualTo("text/plain")
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("polished text")
     }
 
@@ -188,7 +210,7 @@ class WorkbenchShareTest {
         val activity = launch()
 
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_share)).isFalse()
-        assertThat(activity.enabled(R.id.workbench_share_polished_top)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.polished_bar_share)).isFalse()
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_share)
         assertThat(Shadows.shadowOf(activity).nextStartedActivity).isNull()
     }
@@ -204,8 +226,8 @@ class WorkbenchShareTest {
         activity.showNewest()
 
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_share)).isTrue()
-        assertThat(activity.enabled(R.id.workbench_share_polished_top)).isFalse()
-        assertThat(activity.enabled(R.id.workbench_share_polished_bottom)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.polished_bar_share)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_share)).isFalse()
     }
 
     // ------------------------------------------- the legacy callback payload
@@ -262,7 +284,7 @@ class WorkbenchShareTest {
         assertThat(rawTop.drawable).isSameInstanceAs(icon)
         assertThat(rawTop.imageTintList).isNull()
         // All four buttons render the same icon.
-        assertThat(activity.button(R.id.workbench_share_polished_bottom).drawable)
+        assertThat(activity.buttonInBar(R.id.polished_bar_bottom, R.id.polished_bar_share).drawable)
             .isSameInstanceAs(icon)
     }
 
@@ -323,7 +345,7 @@ class WorkbenchShareTest {
         ).isNull()
         assertThat(activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share).drawable)
             .isSameInstanceAs(icon)
-        assertThat(activity.button(R.id.workbench_share_polished_bottom).imageTintList).isNull()
+        assertThat(activity.buttonInBar(R.id.polished_bar_bottom, R.id.polished_bar_share).imageTintList).isNull()
         // #250: the BOTTOM Raw copy shows the same icon and drops its tint
         // too; the fallback below restores glyph and tint on that copy.
         val bottomShare = activity.buttonInBar(R.id.raw_bar_bottom, R.id.raw_bar_share)
@@ -337,8 +359,8 @@ class WorkbenchShareTest {
         activity.renderShareIcon()
         assertThat(activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share).imageTintList)
             .isEqualTo(before)
-        assertThat(activity.button(R.id.workbench_share_polished_bottom).imageTintList)
-            .isEqualTo(activity.button(R.id.workbench_share_polished_bottom)
+        assertThat(activity.buttonInBar(R.id.polished_bar_bottom, R.id.polished_bar_share).imageTintList)
+            .isEqualTo(activity.buttonInBar(R.id.polished_bar_bottom, R.id.polished_bar_share)
                 .let { activity.shareTintForTest(it) })
         // #250 (closes the open state/workbench.md point for the bottom copy):
         // the fallback restores the GLYPH too, not only the tint.

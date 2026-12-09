@@ -178,28 +178,20 @@ class WorkbenchActivity : Activity() {
      * twice — its child ids exist TWICE, so they are NEVER resolved from
      * this activity's root (that always hits copy 1); every access to a Raw
      * bar child goes through [rawTop]/[rawBottom] ([RawBar]).
+     *
+     * #251: the same for the Polished bar (`workbench_bar_polished.xml`) —
+     * every access to its children goes through [polishedTop]/[polishedBottom]
+     * ([PolishedBar]).
      */
     private lateinit var rawTop: RawBar
     private lateinit var rawBottom: RawBar
-    private lateinit var actionsPolishedTop: LinearLayout
-    private lateinit var actionsPolishedBottom: LinearLayout
+    private lateinit var polishedTop: PolishedBar
+    private lateinit var polishedBottom: PolishedBar
 
     private lateinit var copyRawButton: ImageButton
     private lateinit var copyPolishedButton: ImageButton
-    private lateinit var copyPolishedTopButton: ImageButton
-    private lateinit var copyPolishedBottomButton: ImageButton
     private lateinit var promoteBButton: ImageButton
     private lateinit var clearPolishedBButton: ImageButton
-    private lateinit var promoteTopButton: ImageButton
-    private lateinit var clearPolishedTopButton: ImageButton
-    private lateinit var promoteBottomButton: ImageButton
-    private lateinit var clearPolishedBottomButton: ImageButton
-    // #213 icon wave: Polish is an icon-only ImageButton now — the in-flight
-    // state reads from the icon's alpha (see the bind), not from a text swap.
-    private lateinit var repolishTopButton: ImageButton
-    private lateinit var repolishBottomButton: ImageButton
-    private lateinit var sharePolishedTopButton: ImageButton
-    private lateinit var sharePolishedBottomButton: ImageButton
 
     /**
      * #244 (share wave): the four share buttons carry the LAST shared app's
@@ -217,8 +209,8 @@ class WorkbenchActivity : Activity() {
         get() = listOf(
             rawTop.share,
             rawBottom.share,
-            sharePolishedTopButton,
-            sharePolishedBottomButton,
+            polishedTop.share,
+            polishedBottom.share,
         )
 
     /**
@@ -495,22 +487,12 @@ class WorkbenchActivity : Activity() {
         settingsButton = findViewById(R.id.workbench_settings)
         rawTop = RawBar(findViewById(R.id.raw_bar_top))
         rawBottom = RawBar(findViewById(R.id.raw_bar_bottom))
-        actionsPolishedTop = findViewById(R.id.workbench_actions_polished_top)
-        actionsPolishedBottom = findViewById(R.id.workbench_actions_polished_bottom)
+        polishedTop = PolishedBar(findViewById(R.id.polished_bar_top))
+        polishedBottom = PolishedBar(findViewById(R.id.polished_bar_bottom))
         copyRawButton = findViewById(R.id.workbench_copy_raw)
         copyPolishedButton = findViewById(R.id.workbench_copy_polished)
-        copyPolishedTopButton = findViewById(R.id.workbench_copy_polished_top)
-        copyPolishedBottomButton = findViewById(R.id.workbench_copy_polished_bottom)
         promoteBButton = findViewById(R.id.workbench_promote_b)
         clearPolishedBButton = findViewById(R.id.workbench_clear_polished_b)
-        promoteTopButton = findViewById(R.id.workbench_promote_top)
-        clearPolishedTopButton = findViewById(R.id.workbench_clear_polished_top)
-        promoteBottomButton = findViewById(R.id.workbench_promote_bottom)
-        clearPolishedBottomButton = findViewById(R.id.workbench_clear_polished_bottom)
-        repolishTopButton = findViewById(R.id.workbench_repolish_top)
-        repolishBottomButton = findViewById(R.id.workbench_repolish_bottom)
-        sharePolishedTopButton = findViewById(R.id.workbench_share_polished_top)
-        sharePolishedBottomButton = findViewById(R.id.workbench_share_polished_bottom)
         rawToggle = findViewById(R.id.workbench_raw_toggle)
         rawChevron = findViewById(R.id.workbench_raw_chevron)
         rawScroll = findViewById(R.id.workbench_raw_scroll)
@@ -531,8 +513,17 @@ class WorkbenchActivity : Activity() {
         }
         rawTop.bind(::polishCurrent, ::copyRaw, ::shareRaw)
         rawBottom.bind(::polishCurrent, ::copyRaw, ::shareRaw)
-        sharePolishedTopButton.setOnClickListener { sharePolished() }
-        sharePolishedBottomButton.setOnClickListener { sharePolished() }
+        // #251: the Polished bar exists twice when Polished is expanded —
+        // both copies are bound together here, identical handlers.
+        for (bar in listOf(polishedTop, polishedBottom)) {
+            bar.bind(
+                onPolish = ::polishCurrent,
+                onTrash = ::emptyPolished,
+                onPromote = ::promotePolished,
+                onCopy = { deliver(polishedField.text.toString(), notify = true) },
+                onShare = ::sharePolished,
+            )
+        }
         ContextCompat.registerReceiver(
             this,
             lastShareReceiver,
@@ -879,7 +870,7 @@ class WorkbenchActivity : Activity() {
      * sibling below it (never its child), so the content caps must plan
      * around it.
      */
-    internal fun stickyBarPx(): Int = maxOf(actionsPolishedBottom.height, 0)
+    internal fun stickyBarPx(): Int = maxOf(polishedBottom.view.height, 0)
 
     /** #173 decision 4: entering the Workbench must show the soft keyboard. */
     private fun revealSoftKeyboard() {
@@ -910,23 +901,13 @@ class WorkbenchActivity : Activity() {
         copyPolishedButton.setOnClickListener {
             deliver(polishedField.text.toString(), notify = true)
         }
-        copyPolishedTopButton.setOnClickListener {
-            deliver(polishedField.text.toString(), notify = true)
-        }
-        copyPolishedBottomButton.setOnClickListener {
-            deliver(polishedField.text.toString(), notify = true)
-        }
-        // #178/#244: the Polish sites share one language and one pipeline —
-        // the Raw bars carry the sites (bound in onCreate), the Polished bars
-        // carry the "ask again" controls; all of them run polishCurrent().
-        repolishTopButton.setOnClickListener { polishCurrent() }
-        repolishBottomButton.setOnClickListener { polishCurrent() }
+        // #178/#244/#251: the Polish sites share one language and one
+        // pipeline — the Raw bars carry the sites (bound in onCreate), the
+        // Polished bars carry the "ask again" controls and their four other
+        // actions (bound in onCreate through [PolishedBar.bind]); every
+        // polish site runs polishCurrent().
         promoteBButton.setOnClickListener { promotePolished() }
         clearPolishedBButton.setOnClickListener { emptyPolished() }
-        promoteTopButton.setOnClickListener { promotePolished() }
-        clearPolishedTopButton.setOnClickListener { emptyPolished() }
-        promoteBottomButton.setOnClickListener { promotePolished() }
-        clearPolishedBottomButton.setOnClickListener { emptyPolished() }
         // #189: the label row is a summary — a tap collapses or expands its
         // field; both sections start open on every visit.
         rawToggle.setOnClickListener { toggleSection(isRaw = true) }
@@ -940,7 +921,7 @@ class WorkbenchActivity : Activity() {
         // — re-apply the caps when it appears (the first applyRawHeights ran
         // against a 0-height bar). No loop: the bar's own height does not
         // depend on the Raw cap.
-        actionsPolishedBottom.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        polishedBottom.view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             applyRawHeights()
         }
         // D11b: a CHANGED raw field losing focus delivers itself; an unchanged
@@ -1477,41 +1458,34 @@ class WorkbenchActivity : Activity() {
         prevButton.isEnabled = actions.prev
         nextButton.isEnabled = actions.next
         newButton.isEnabled = actions.new
-        // #244: the field bars exist TWICE when their field is expanded —
-        // both copies bind together, identical handlers, identical states.
+        // #244/#251: the field bars exist TWICE when their field is expanded —
+        // both copies bind together (onCreate), identical handlers, identical
+        // states; the summary rows keep their own three affordances.
         copyRawButton.isEnabled = actions.copyRaw
         copyPolishedButton.isEnabled = actions.copyPolished
-        copyPolishedTopButton.isEnabled = actions.copyPolished
-        copyPolishedBottomButton.isEnabled = actions.copyPolished
         promoteBButton.isEnabled = actions.promote
         clearPolishedBButton.isEnabled = actions.clearPolished
-        promoteTopButton.isEnabled = actions.promote
-        clearPolishedTopButton.isEnabled = actions.clearPolished
-        promoteBottomButton.isEnabled = actions.promote
-        clearPolishedBottomButton.isEnabled = actions.clearPolished
-        repolishTopButton.isEnabled = actions.polish
-        repolishBottomButton.isEnabled = actions.polish
-        sharePolishedTopButton.isEnabled = actions.sharePolished
-        sharePolishedBottomButton.isEnabled = actions.sharePolished
         // #213 icon wave: the polish button lost its text with its border, so
         // the in-flight state shows on the icon — dimmed while a polish is
-        // running, full alpha once it settles. The enabled/disabled pair
-        // above is unchanged.
+        // running, full alpha once it settles. The enabled/disabled pair is
+        // unchanged.
         val polishAlpha = if (polishing) POLISHING_ALPHA else 1f
-        repolishTopButton.alpha = polishAlpha
-        repolishBottomButton.alpha = polishAlpha
         // #250: BOTH Raw copies receive the same enable state and the
         // in-flight polish alpha in one call — the per-control rules (the
         // language spinner's own flag, the separate share flags, the
         // #213 alpha) live in [RawBar.apply].
         for (bar in listOf(rawTop, rawBottom)) bar.apply(actions, polishAlpha)
+        // #251: the same one call for BOTH Polished copies — the per-control
+        // rules (polish, trash, promote, copy, the field's own share flag and
+        // the #213 alpha) live in [PolishedBar.apply].
+        for (bar in listOf(polishedTop, polishedBottom)) bar.apply(actions, polishAlpha)
         // #244: the bar visibility IS the one-bar rule — an EXPANDED field
         // carries its bar twice (above and below), a COLLAPSED field exactly
         // once. Raw keeps its top copy (collapsed too, it hosts the
         // Collapse-Preview row); Polished's collapsed bar is the sticky one.
         rawBottom.isVisible = rawExpanded
-        actionsPolishedTop.isVisible = polishedExpanded
-        // actionsPolishedBottom — the sticky bar — is visible in EVERY state.
+        polishedTop.isVisible = polishedExpanded
+        // polishedBottom — the sticky bar — is visible in EVERY state.
         // #189/#239/#244: chevron, preview, placeholders and cap follow the
         // CONTENT, never the open/closed state — a polish result or a freshly
         // loaded page shows up while the user keeps the section collapsed.

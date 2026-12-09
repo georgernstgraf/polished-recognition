@@ -463,7 +463,7 @@ class WorkbenchActivityTest {
         assertThat(activity.position()).isEqualTo("2 / 2")
         // A promoted page has nothing left to promote or copy.
         assertThat(activity.enabled(R.id.workbench_promote_b)).isFalse()
-        assertThat(activity.enabled(R.id.workbench_copy_polished_bottom)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)).isFalse()
     }
 
     @Test
@@ -474,7 +474,7 @@ class WorkbenchActivityTest {
         val activity = launch()
         activity.showNewest()
 
-        activity.click(R.id.workbench_copy_polished_bottom)
+        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)
 
         val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
         assertThat(clipboard.primaryClip?.getItemAt(0)?.text.toString()).isEqualTo("promoted")
@@ -617,13 +617,13 @@ class WorkbenchActivityTest {
         val activity = launch()
         activity.showNewest()
 
-        assertThat(activity.enabled(R.id.workbench_copy_polished_bottom)).isTrue()
-        assertThat(activity.enabled(R.id.workbench_promote_bottom)).isTrue()
-        assertThat(activity.enabled(R.id.workbench_clear_polished_bottom)).isTrue()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)).isTrue()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)).isTrue()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_trash)).isTrue()
 
         // The bottom promote does exactly what the summary row's does: the
         // polished text becomes the new raw, the polished slot is cleared.
-        activity.click(R.id.workbench_promote_bottom)
+        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)
 
         val saved = DictationStore(context).loadAll().last()
         assertThat(saved.id).isEqualTo(id)
@@ -632,9 +632,9 @@ class WorkbenchActivityTest {
         assertThat(activity.raw().text()).isEqualTo("polished text")
         assertThat(activity.polished().text.toString()).isEmpty()
         // A promoted page has nothing left to promote, clear or copy.
-        assertThat(activity.enabled(R.id.workbench_promote_bottom)).isFalse()
-        assertThat(activity.enabled(R.id.workbench_clear_polished_bottom)).isFalse()
-        assertThat(activity.enabled(R.id.workbench_copy_polished_bottom)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_trash)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)).isFalse()
     }
 
     @Test
@@ -1465,30 +1465,30 @@ class WorkbenchActivityTest {
         // Both expanded: both Raw copies + both Polished copies (four bars).
         assertThat(activity.visible(R.id.raw_bar_top)).isTrue()
         assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
-        assertThat(activity.visible(R.id.workbench_actions_polished_top)).isTrue()
-        assertThat(activity.visible(R.id.workbench_actions_polished_bottom)).isTrue()
+        assertThat(activity.visible(R.id.polished_bar_top)).isTrue()
+        assertThat(activity.visible(R.id.polished_bar_bottom)).isTrue()
 
         // Raw collapsed: the top copy stays (the EONE Raw bar), the bottom
         // copy is gone; the Polished bars are untouched.
         activity.click(R.id.workbench_raw_toggle)
         assertThat(activity.visible(R.id.raw_bar_top)).isTrue()
         assertThat(activity.visible(R.id.raw_bar_bottom)).isFalse()
-        assertThat(activity.visible(R.id.workbench_actions_polished_top)).isTrue()
-        assertThat(activity.visible(R.id.workbench_actions_polished_bottom)).isTrue()
+        assertThat(activity.visible(R.id.polished_bar_top)).isTrue()
+        assertThat(activity.visible(R.id.polished_bar_bottom)).isTrue()
 
         // Polished collapsed: the top copy is gone, the STICKY bar stays as
         // the one Polished bar; the Raw bars are untouched.
         activity.click(R.id.workbench_polished_toggle)
         assertThat(activity.visible(R.id.raw_bar_top)).isTrue()
         assertThat(activity.visible(R.id.raw_bar_bottom)).isFalse()
-        assertThat(activity.visible(R.id.workbench_actions_polished_top)).isFalse()
-        assertThat(activity.visible(R.id.workbench_actions_polished_bottom)).isTrue()
+        assertThat(activity.visible(R.id.polished_bar_top)).isFalse()
+        assertThat(activity.visible(R.id.polished_bar_bottom)).isTrue()
 
         // Re-expanding brings the copies back.
         activity.click(R.id.workbench_raw_toggle)
         activity.click(R.id.workbench_polished_toggle)
         assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
-        assertThat(activity.visible(R.id.workbench_actions_polished_top)).isTrue()
+        assertThat(activity.visible(R.id.polished_bar_top)).isTrue()
     }
 
     /**
@@ -1499,14 +1499,14 @@ class WorkbenchActivityTest {
     fun `the sticky bar is a sibling of the scroll view`() {
         val activity = launch()
 
-        val sticky = activity.findViewById<View>(R.id.workbench_actions_polished_bottom)
+        val sticky = activity.findViewById<View>(R.id.polished_bar_bottom)
         val scroll = activity.findViewById<View>(R.id.workbench_scroll)
         assertThat(sticky.parent).isNotEqualTo(scroll)
         assertThat(sticky.parent).isEqualTo(scroll.parent)
         // The bar sits below the scroll in the document order of the parent.
         val parent = sticky.parent as android.view.ViewGroup
         assertThat(parent.indexOfChild(sticky)).isGreaterThan(parent.indexOfChild(scroll))
-        assertThat(activity.visible(R.id.workbench_actions_polished_bottom)).isTrue()
+        assertThat(activity.visible(R.id.polished_bar_bottom)).isTrue()
     }
 
     /**
@@ -1531,14 +1531,17 @@ class WorkbenchActivityTest {
             assertThat(activity.enabledInBar(R.id.raw_bar_top, child))
                 .isEqualTo(activity.enabledInBar(R.id.raw_bar_bottom, child))
         }
-        for (pair in listOf(
-            R.id.workbench_repolish_top to R.id.workbench_repolish_bottom,
-            R.id.workbench_promote_top to R.id.workbench_promote_bottom,
-            R.id.workbench_clear_polished_top to R.id.workbench_clear_polished_bottom,
-            R.id.workbench_copy_polished_top to R.id.workbench_copy_polished_bottom,
+        // #251: the Polished bar is ONE layout included twice as well — the
+        // Polished pairs are compared SCOPED per copy for the same reason.
+        for (child in listOf(
+            R.id.polished_bar_polish,
+            R.id.polished_bar_trash,
+            R.id.polished_bar_promote,
+            R.id.polished_bar_copy,
+            R.id.polished_bar_share,
         )) {
-            val (top, bottom) = pair
-            assertThat(activity.enabled(top)).isEqualTo(activity.enabled(bottom))
+            assertThat(activity.enabledInBar(R.id.polished_bar_top, child))
+                .isEqualTo(activity.enabledInBar(R.id.polished_bar_bottom, child))
         }
     }
 
@@ -1583,6 +1586,118 @@ class WorkbenchActivityTest {
         clipboard.clearPrimaryClip()
         activity.clickInBar(R.id.raw_bar_bottom, R.id.raw_bar_copy)
         assertThat(clipboardText()).isEqualTo("copy me twice")
+    }
+
+    /**
+     * #251: the two Polished bars are DISTINCT view objects, each owning its
+     * own children — the same pin #250 needed for the Raw bar (an unscoped
+     * findViewById from the activity root always returns copy 1).
+     */
+    @Test
+    fun `the two polished bar copies are distinct views and own their children`() {
+        val activity = launch()
+
+        val top = activity.findViewById<View>(R.id.polished_bar_top)
+        val bottom = activity.findViewById<View>(R.id.polished_bar_bottom)
+        assertThat(top).isNotSameInstanceAs(bottom)
+        for (child in listOf(
+            R.id.polished_bar_polish,
+            R.id.polished_bar_trash,
+            R.id.polished_bar_promote,
+            R.id.polished_bar_copy,
+            R.id.polished_bar_share,
+        )) {
+            assertThat(top.findViewById<View>(child))
+                .isNotSameInstanceAs(bottom.findViewById<View>(child))
+        }
+    }
+
+    /**
+     * #251: BOTH Polished bar copies copy the polished text — the ONE
+     * deliver() path behind the two bindings, proven per copy (before this
+     * ticket no test clicked the top copy's copy button at all).
+     */
+    @Test
+    fun `both polished bar copies copy the polished text`() {
+        val store = seed("filler", "raw text")
+        store.updatePolished(store.loadAll().last().id, "copy me twice")
+        val activity = launch()
+        activity.showNewest()
+        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+
+        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_copy)
+        assertThat(clipboardText()).isEqualTo("copy me twice")
+
+        clipboard.clearPrimaryClip()
+        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)
+        assertThat(clipboardText()).isEqualTo("copy me twice")
+    }
+
+    /**
+     * #251: the trash acts in BOTH copies — each copy runs the one store
+     * operation (before this ticket no test clicked the top copy's trash).
+     */
+    @Test
+    fun `both polished bar copies empty the polished slot`() {
+        for (barId in listOf(R.id.polished_bar_top, R.id.polished_bar_bottom)) {
+            File(context.filesDir, DictationStore.DIR_NAME).deleteRecursively()
+            val store = seed("filler", "raw text")
+            store.updatePolished(store.loadAll().last().id, "polished text")
+            val activity = launch()
+            activity.showNewest()
+
+            activity.clickInBar(barId, R.id.polished_bar_trash)
+
+            assertThat(store.loadAll().last().polished).isNull()
+            assertThat(activity.polished().text.toString()).isEmpty()
+        }
+    }
+
+    /**
+     * #251: promote acts in BOTH copies — the polished text becomes the new
+     * raw and the slot clears, per copy.
+     */
+    @Test
+    fun `both polished bar copies promote the polished text`() {
+        for (barId in listOf(R.id.polished_bar_top, R.id.polished_bar_bottom)) {
+            File(context.filesDir, DictationStore.DIR_NAME).deleteRecursively()
+            val store = seed("filler", "raw text")
+            store.updatePolished(store.loadAll().last().id, "polished text")
+            val activity = launch()
+            activity.showNewest()
+
+            activity.clickInBar(barId, R.id.polished_bar_promote)
+
+            val saved = store.loadAll().last()
+            assertThat(saved.raw).isEqualTo("polished text")
+            assertThat(saved.polished).isNull()
+            assertThat(activity.raw().text()).isEqualTo("polished text")
+        }
+    }
+
+    /**
+     * #251: "ask again" exists in BOTH copies and runs the ONE polish
+     * pipeline (the same `polishCurrent()` the Raw bar's ✦ uses).
+     */
+    @Test
+    fun `both polished bar copies ask the pipeline for a new polish`() {
+        val store = seed("filler", "raw text")
+        store.updatePolished(store.loadAll().last().id, "polished text")
+        val activity = launch()
+        activity.showNewest()
+        val calls = mutableListOf<String>()
+        activity.polishRunner = { raw, _ ->
+            calls += raw
+            Result.success("again")
+        }
+
+        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_polish)
+        idle()
+        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_polish)
+        idle()
+
+        assertThat(calls).containsExactly("raw text", "raw text")
+        assertThat(store.loadAll().last().polished).isEqualTo("again")
     }
 
     /**

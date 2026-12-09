@@ -49,6 +49,18 @@ class WorkbenchLayoutPolicyTest {
      */
     private val rawBarLayout: File = File(moduleDir(), "src/main/res/layout/workbench_bar_raw.xml")
 
+    /**
+     * #251: the Polished bar is its own definition too — a THIRD file every
+     * whole-page scan must read, or the five Polished buttons drop out of the
+     * rules silently (the #250 round-1 blocker, repeated).
+     */
+    private val polishedBarLayout: File =
+        File(moduleDir(), "src/main/res/layout/workbench_bar_polished.xml")
+
+    /** Every layout file of the Workbench screen (page + both bar modules). */
+    private fun allWorkbenchLayouts(): List<Element> =
+        parse(layout) + parse(rawBarLayout) + parse(polishedBarLayout)
+
     /** #213 icon wave: the WorkbenchIconButton style lives next to AppButton. */
     private val themes: File = File(moduleDir(), "src/main/res/values/themes.xml")
 
@@ -148,7 +160,7 @@ class WorkbenchLayoutPolicyTest {
             "the root must carry the StableScrollView and the sticky bar in that order:\n$rootChildren"
         ).that(rootChildren).containsExactly(
             "workbench_scroll",
-            "workbench_actions_polished_bottom",
+            "polished_bar_bottom",
         ).inOrder()
 
         val scroll = elementById("workbench_scroll")
@@ -159,9 +171,24 @@ class WorkbenchLayoutPolicyTest {
         assertWithMessage("line ${scroll.line}: the scroll must own the vertical weight")
             .that(scroll.attributes["android:layout_weight"]).isEqualTo("1")
 
-        val sticky = elementById("workbench_actions_polished_bottom")
+        // #251: the sticky bar is an <include> of the ONE Polished-bar
+        // definition; its own margins must be restated there (layout_* on the
+        // include REPLACES the included root's params).
+        val sticky = elementById("polished_bar_bottom")
+        assertWithMessage("the sticky bar must be the shared Polished-bar definition")
+            .that(sticky.name).isEqualTo("include")
+        assertWithMessage("the sticky bar must include workbench_bar_polished.xml")
+            .that(sticky.attributes["layout"]).isEqualTo("@layout/workbench_bar_polished")
         assertWithMessage("the sticky bar must not declare a height weight")
             .that(sticky.attributes["android:layout_height"]).isEqualTo("wrap_content")
+        assertWithMessage("the sticky bar keeps its 16dp side and bottom margins on the include")
+            .that(
+                listOf(
+                    sticky.attributes["android:layout_marginStart"],
+                    sticky.attributes["android:layout_marginEnd"],
+                    sticky.attributes["android:layout_marginBottom"],
+                )
+            ).containsExactly("16dp", "16dp", "16dp")
     }
 
     /** The ids of the views directly inside the ROOT element (index 0). */
@@ -192,7 +219,7 @@ class WorkbenchLayoutPolicyTest {
             "workbench_raw_scroll",
             "workbench_raw",
             "raw_bar_bottom",
-            "workbench_actions_polished_top",
+            "polished_bar_top",
             "workbench_polished_toggle",
             "workbench_polished_preview",
             "workbench_none_yet_polished",
@@ -232,7 +259,7 @@ class WorkbenchLayoutPolicyTest {
             "workbench_none_yet_polished",
             "workbench_polished",
         )) {
-            if (at(id) < at("workbench_actions_polished_top")) {
+            if (at(id) < at("polished_bar_top")) {
                 violations += "$id must follow the Polished bar copy 1 (#244)"
             }
         }
@@ -273,26 +300,31 @@ class WorkbenchLayoutPolicyTest {
             "raw_bar_share",
         ).inOrder()
 
-        val polishedBar = childrenOf("workbench_actions_polished_top")
+        // #251: the Polished bar is ONE definition too — both copies include
+        // `workbench_bar_polished.xml`, so "identical children" is a property
+        // of the includes, not of two hand-copied blocks.
+        val polishedIncludes = parse(layout).filter {
+            it.name == "include" && it.attributes["layout"] == "@layout/workbench_bar_polished"
+        }
         assertWithMessage(
-            "the Polished bar must read repolish · trash · promote · copy · share:\n$polishedBar"
-        ).that(polishedBar).containsExactly(
-            "workbench_repolish_top",
-            "workbench_clear_polished_top",
-            "workbench_promote_top",
-            "workbench_copy_polished_top",
-            "workbench_share_polished_top",
+            "both Polished bars must include the same definition:\n" +
+                polishedIncludes.map { it.attributes["android:id"] }
+        ).that(polishedIncludes.map { it.attributes["android:id"] }).containsExactly(
+            "@+id/polished_bar_top",
+            "@+id/polished_bar_bottom",
         ).inOrder()
 
-        val sticky = childrenOf("workbench_actions_polished_bottom")
+        // The shared definition's root carries no id on purpose (the
+        // copy-specific attributes live at the includes) — hence childrenOfRoot.
+        val polishedBar = childrenOfRoot(polishedBarLayout)
         assertWithMessage(
-            "the sticky bar must mirror the Polished bar copy 1:\n$sticky"
-        ).that(sticky).containsExactly(
-            "workbench_repolish_bottom",
-            "workbench_clear_polished_bottom",
-            "workbench_promote_bottom",
-            "workbench_copy_polished_bottom",
-            "workbench_share_polished_bottom",
+            "the Polished bar definition must read polish · trash · promote · copy · share:\n$polishedBar"
+        ).that(polishedBar).containsExactly(
+            "polished_bar_polish",
+            "polished_bar_trash",
+            "polished_bar_promote",
+            "polished_bar_copy",
+            "polished_bar_share",
         ).inOrder()
     }
 
@@ -425,7 +457,7 @@ class WorkbenchLayoutPolicyTest {
         // scrollers. Everything else stays still — the page itself scrolls
         // for the user only (#240, the StableScrollView root never
         // auto-scrolls).
-        val innerScrollers = (parse(layout) + parse(rawBarLayout))
+        val innerScrollers = allWorkbenchLayouts()
             .filter { it.attributes.containsKey("android:scrollbars") }
             .map { it.attributes["android:id"]?.removePrefix("@+id/") ?: "<${it.name}>" }
 
@@ -505,8 +537,9 @@ class WorkbenchLayoutPolicyTest {
             .that(elementById("workbench_polished").attributes["android:layout_width"])
             .isEqualTo("match_parent")
 
-        // #250: both files — the page alone no longer covers the whole UI.
-        val text = layout.readText() + rawBarLayout.readText()
+        // #250/#251: all three files — the page alone no longer covers the
+        // whole UI.
+        val text = layout.readText() + rawBarLayout.readText() + polishedBarLayout.readText()
         assertWithMessage("the Workbench title must not be a header text any more (#178)")
             .that(text.contains("@string/workbench_title")).isFalse()
     }
@@ -521,9 +554,9 @@ class WorkbenchLayoutPolicyTest {
      */
     @Test
     fun `every icon button wears the borderless icon-button style with a tooltip`() {
-        // #250: the Raw bar's buttons live in its own file — scan BOTH, or the
-        // pill's three ImageButtons silently drop out of the rule.
-        val iconButtons = (parse(layout) + parse(rawBarLayout)).filter { it.name == "ImageButton" }
+        // #250/#251: the bar buttons live in their own files — scan ALL THREE,
+        // or the pills' eight ImageButtons silently drop out of the rule.
+        val iconButtons = allWorkbenchLayouts().filter { it.name == "ImageButton" }
         assertWithMessage("the layout declares no ImageButton at all — the scan is vacuous")
             .that(iconButtons).isNotEmpty()
 
@@ -668,25 +701,26 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #244: the share buttons sit on every field bar and wear the share glyph.
+     * #244/#250/#251: the share buttons sit on every field bar and wear the
+     * share glyph.
      */
     @Test
     fun `every field bar carries a share button`() {
-        // #250: the two Raw bars share ONE declaration (raw_bar_share in
-        // workbench_bar_raw.xml), so there are THREE declarations for four
+        // #250/#251: each bar's two copies share ONE declaration
+        // (raw_bar_share in workbench_bar_raw.xml, polished_bar_share in
+        // workbench_bar_polished.xml), so there are TWO declarations for four
         // slots — the assertion is "every bar carries the glyph", not a count
         // of four separate buttons.
         val shareIds = listOf(
             "@+id/raw_bar_share",
-            "@+id/workbench_share_polished_top",
-            "@+id/workbench_share_polished_bottom",
+            "@+id/polished_bar_share",
         )
-        val shareButtons = (parse(layout) + parse(rawBarLayout)).filter {
+        val shareButtons = (parse(rawBarLayout) + parse(polishedBarLayout)).filter {
             it.attributes["android:id"] in shareIds
         }
         assertWithMessage(
-            "the share buttons declare fewer than their three slots — the scan is vacuous"
-        ).that(shareButtons.map { it.attributes["android:id"] }).hasSize(3)
+            "the share buttons declare fewer than their two slots — the scan is vacuous"
+        ).that(shareButtons.map { it.attributes["android:id"] }).hasSize(2)
 
         val violations = mutableListOf<String>()
         for (button in shareButtons) {
@@ -697,5 +731,38 @@ class WorkbenchLayoutPolicyTest {
         }
         assertWithMessage("the share buttons are not wired to the share glyph:\n" +
             violations.joinToString("\n")).that(violations).isEmpty()
+    }
+
+    /**
+     * #251: both copies of the Polished bar wear the NEUTRAL pill — the one
+     * intended visible change of this ticket. The pill is the definition
+     * root's background, never overridden at an include (an `<include>` can
+     * only carry id and layout_*), and it is the same shape as the red
+     * language pill with the card roles instead of the accent.
+     */
+    @Test
+    fun `the polished bar is one neutral pill in both copies`() {
+        val root = parse(polishedBarLayout).first()
+        assertWithMessage("the Polished bar's root must be a horizontal LinearLayout")
+            .that(root.name).isEqualTo("LinearLayout")
+        assertWithMessage("the bar must grow with its row")
+            .that(root.attributes["android:layout_height"]).isEqualTo("wrap_content")
+        assertWithMessage("the bar must span the page")
+            .that(root.attributes["android:layout_width"]).isEqualTo("match_parent")
+        assertWithMessage("both copies wear the neutral pill (#251)")
+            .that(root.attributes["android:background"]).isEqualTo("@drawable/neutral_pill")
+        assertWithMessage("the definition's root carries no id — the copies are named at the includes")
+            .that(root.attributes).doesNotContainKey("android:id")
+
+        val pill = File(moduleDir(), "src/main/res/drawable/neutral_pill.xml")
+        assertWithMessage("${pill.path} is missing — the neutral pill lost its definition")
+            .that(pill.isFile).isTrue()
+        val pillText = pill.readText()
+        assertWithMessage("neutral_pill.xml must fill with the card surface")
+            .that(pillText).contains("@color/surface_card")
+        assertWithMessage("neutral_pill.xml must keep the card edge")
+            .that(pillText).contains("@color/card_outline")
+        assertWithMessage("neutral_pill.xml must be the 24dp pill shape of accent_pill")
+            .that(pillText).contains("android:radius=\"24dp\"")
     }
 }

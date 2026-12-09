@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  #251 — THE Polished bar: one definition, included twice (top + bottom);
+  the child ids are therefore duplicated, resolve them via ui/PolishedBar.
+
+  The copy-specific attributes live at the <include> sites in
+  activity_workbench.xml: the id (polished_bar_top/polished_bar_bottom),
+  the top copy's initial visibility and the sticky bottom copy's 16dp
+  margins. Everything here is shared: the neutral pill (#251) and its five
+  children — Polish (ask again) · Trash · Promote · Copy · Share
+  (#244/#213). "Ask again" runs the same pipeline as the Raw bar's ✦.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/neutral_pill"
+    android:gravity="center_vertical|end"
+    android:orientation="horizontal"
+    android:paddingStart="4dp"
+    android:paddingEnd="4dp">
+
+    <ImageButton
+        android:id="@+id/polished_bar_polish"
+        style="@style/WorkbenchIconButton"
+        android:contentDescription="@string/workbench_polish"
+        android:src="@drawable/ic_polish"
+        android:tooltipText="@string/workbench_polish"
+        android:tint="?android:attr/textColorSecondary" />
+
+    <ImageButton
+        android:id="@+id/polished_bar_trash"
+        style="@style/WorkbenchIconButton"
+        android:contentDescription="@string/workbench_clear_polished"
+        android:src="@drawable/ic_delete_outline"
+        android:tooltipText="@string/workbench_clear_polished"
+        android:tint="?android:attr/textColorSecondary" />
+
+    <ImageButton
+        android:id="@+id/polished_bar_promote"
+        style="@style/WorkbenchIconButton"
+        android:contentDescription="@string/workbench_promote"
+        android:src="@drawable/ic_promote"
+        android:tooltipText="@string/workbench_promote"
+        android:tint="?android:attr/textColorSecondary" />
+
+    <ImageButton
+        android:id="@+id/polished_bar_copy"
+        style="@style/WorkbenchIconButton"
+        android:contentDescription="@string/workbench_copy_polished_desc"
+        android:src="@drawable/ic_copy"
+        android:tooltipText="@string/workbench_copy_polished_desc"
+        android:tint="?android:attr/textColorSecondary" />
+
+    <ImageButton
+        android:id="@+id/polished_bar_share"
+        style="@style/WorkbenchIconButton"
+        android:contentDescription="@string/workbench_share_text"
+        android:src="@drawable/ic_share"
+        android:tooltipText="@string/workbench_share_text"
+        android:tint="?android:attr/textColorSecondary" />
+</LinearLayout>

@@ -141,7 +141,7 @@ class WorkbenchRawContractTest {
             widthPx,
             excludes = setOf(activity.rawScroll(), previewScroll, activity.polished()),
         )
-        val sticky = activity.findViewById<View>(R.id.workbench_actions_polished_bottom).height
+        val sticky = activity.findViewById<View>(R.id.polished_bar_bottom).height
         val visibleHeight = activity.resources.displayMetrics.heightPixels - sticky
         val expectedCap = (visibleHeight - fixedRows) / 2
         assertThat(previewScroll.maxHeightPx).isEqualTo(expectedCap)
@@ -172,7 +172,7 @@ class WorkbenchRawContractTest {
             widthPx,
             excludes = setOf(activity.rawScroll(), previewScroll),
         )
-        val sticky = activity.findViewById<View>(R.id.workbench_actions_polished_bottom).height
+        val sticky = activity.findViewById<View>(R.id.polished_bar_bottom).height
         val visibleHeight = activity.resources.displayMetrics.heightPixels - sticky
         val expectedCap = visibleHeight - fixedRows
         assertThat(previewScroll.maxHeightPx).isEqualTo(expectedCap)
@@ -210,7 +210,7 @@ class WorkbenchRawContractTest {
             widthPx,
             excludes = setOf(scroll, activity.rawPreviewScroll()),
         )
-        val sticky = activity.findViewById<View>(R.id.workbench_actions_polished_bottom).height
+        val sticky = activity.findViewById<View>(R.id.polished_bar_bottom).height
         val visibleHeight = activity.resources.displayMetrics.heightPixels - sticky
         val computedCap = (visibleHeight - fixedRows) / 2
         val floor = (visibleHeight * WorkbenchRawHeights.minExpandedCapFraction).toInt()
@@ -228,9 +228,9 @@ class WorkbenchRawContractTest {
                 .findViewById<View>(R.id.raw_bar_polish).isVisible
         ).isTrue()
         assertThat(activity.findViewById<View>(R.id.raw_bar_bottom).isVisible).isTrue()
-        assertThat(activity.findViewById<View>(R.id.workbench_actions_polished_top).isVisible)
+        assertThat(activity.findViewById<View>(R.id.polished_bar_top).isVisible)
             .isTrue()
-        assertThat(activity.findViewById<View>(R.id.workbench_actions_polished_top).bottom)
+        assertThat(activity.findViewById<View>(R.id.polished_bar_top).bottom)
             .isAtMost(activity.findViewById<View>(R.id.workbench_root).height)
     }
 
@@ -281,7 +281,7 @@ class WorkbenchRawContractTest {
             content, widthPx, excludes = setOf(scroll, activity.rawPreviewScroll()),
         )
         val visible = activity.resources.displayMetrics.heightPixels -
-            activity.findViewById<View>(R.id.workbench_actions_polished_bottom).height
+            activity.findViewById<View>(R.id.polished_bar_bottom).height
         assertThat(scroll.maxHeightPx)
             .isEqualTo(maxOf((visible - fixedRows) / 2, (visible * 3) / 10))
 
@@ -308,7 +308,7 @@ class WorkbenchRawContractTest {
         activity.showNewest()
         val scroll = activity.rawScroll()
         idle()
-        val sticky = activity.findViewById<View>(R.id.workbench_actions_polished_bottom).height
+        val sticky = activity.findViewById<View>(R.id.polished_bar_bottom).height
         assertThat(sticky).isGreaterThan(0)
 
         val ime = WindowInsets.Builder()

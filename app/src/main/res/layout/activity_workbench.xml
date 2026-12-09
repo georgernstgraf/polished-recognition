@@ -45,6 +45,12 @@
   twice (raw_bar_top/raw_bar_bottom); its child ids therefore exist TWICE —
   resolve them via ui/RawBar, never from this layout's root.
 
+  #251: the Polished bar is ONE layout too (layout/workbench_bar_polished.xml),
+  included twice (polished_bar_top/polished_bar_bottom, the latter the sticky
+  bar); its child ids (polished_bar_*) therefore exist TWICE — resolve them
+  via ui/PolishedBar. Both copies wear the neutral pill (@drawable/neutral_pill)
+  instead of the section card edge.
+
   #244 share: the Share button opens the Android app chooser (ACTION_SEND,
   text/plain) — WhatsApp, Telegram, the GitHub app, Outlook are receivers
   like any other app. The button shows the LAST shared app's icon.
@@ -374,59 +380,17 @@
                 android:visibility="gone" />
 
             <!-- ============================================================
-                 POLISHED FIELD BAR, COPY 1 (above the field). Visible
-                 exactly while Polished is EXPANDED (the duplicated bar).
+                 POLISHED FIELD BAR, COPY 1 (above the field). #251: ONE
+                 definition (workbench_bar_polished.xml), included here and
+                 below; this copy is visible exactly while Polished is
+                 EXPANDED — switched by updateChrome() alone.
                  ============================================================ -->
-            <LinearLayout
-                android:id="@+id/workbench_actions_polished_top"
+            <include
+                android:id="@+id/polished_bar_top"
+                layout="@layout/workbench_bar_polished"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical|end"
-                android:orientation="horizontal"
-                android:paddingStart="4dp"
-                android:paddingEnd="4dp"
-                android:visibility="gone">
-
-                <ImageButton
-                    android:id="@+id/workbench_repolish_top"
-                    style="@style/WorkbenchIconButton"
-                    android:contentDescription="@string/workbench_polish"
-                    android:src="@drawable/ic_polish"
-                    android:tooltipText="@string/workbench_polish"
-                    android:tint="?android:attr/textColorSecondary" />
-
-                <ImageButton
-                    android:id="@+id/workbench_clear_polished_top"
-                    style="@style/WorkbenchIconButton"
-                    android:contentDescription="@string/workbench_clear_polished"
-                    android:src="@drawable/ic_delete_outline"
-                    android:tooltipText="@string/workbench_clear_polished"
-                    android:tint="?android:attr/textColorSecondary" />
-
-                <ImageButton
-                    android:id="@+id/workbench_promote_top"
-                    style="@style/WorkbenchIconButton"
-                    android:contentDescription="@string/workbench_promote"
-                    android:src="@drawable/ic_promote"
-                    android:tooltipText="@string/workbench_promote"
-                    android:tint="?android:attr/textColorSecondary" />
-
-                <ImageButton
-                    android:id="@+id/workbench_copy_polished_top"
-                    style="@style/WorkbenchIconButton"
-                    android:contentDescription="@string/workbench_copy_polished_desc"
-                    android:src="@drawable/ic_copy"
-                    android:tooltipText="@string/workbench_copy_polished_desc"
-                    android:tint="?android:attr/textColorSecondary" />
-
-                <ImageButton
-                    android:id="@+id/workbench_share_polished_top"
-                    style="@style/WorkbenchIconButton"
-                    android:contentDescription="@string/workbench_share_text"
-                    android:src="@drawable/ic_share"
-                    android:tooltipText="@string/workbench_share_text"
-                    android:tint="?android:attr/textColorSecondary" />
-            </LinearLayout>
+                android:visibility="gone" />
 
             <!--
               #213: the Polished summary row carries the actions — chevron ·
@@ -542,60 +506,16 @@
     <!-- ================================================================
          POLISHED FIELD BAR, COPY 2 — THE STICKY BAR (#244). A SIBLING of
          the StableScrollView (never its child), visible in EVERY field
-         state: the bottom bar always stays on the page. Identical children
-         to the polished top bar.
+         state: the bottom bar always stays on the page. #251: the SAME
+         workbench_bar_polished.xml definition; the sticky copy's margins
+         sit here (layout_* on an <include> replaces the root's params).
          ================================================================ -->
-    <LinearLayout
-        android:id="@+id/workbench_actions_polished_bottom"
+    <include
+        android:id="@+id/polished_bar_bottom"
+        layout="@layout/workbench_bar_polished"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginStart="16dp"
         android:layout_marginEnd="16dp"
-        android:layout_marginBottom="16dp"
-        android:background="@drawable/card_section_bottom"
-        android:gravity="center_vertical|end"
-        android:orientation="horizontal"
-        android:paddingStart="4dp"
-        android:paddingEnd="4dp">
-
-        <ImageButton
-            android:id="@+id/workbench_repolish_bottom"
-            style="@style/WorkbenchIconButton"
-            android:contentDescription="@string/workbench_polish"
-            android:src="@drawable/ic_polish"
-            android:tooltipText="@string/workbench_polish"
-            android:tint="?android:attr/textColorSecondary" />
-
-        <ImageButton
-            android:id="@+id/workbench_clear_polished_bottom"
-            style="@style/WorkbenchIconButton"
-            android:contentDescription="@string/workbench_clear_polished"
-            android:src="@drawable/ic_delete_outline"
-            android:tooltipText="@string/workbench_clear_polished"
-            android:tint="?android:attr/textColorSecondary" />
-
-        <ImageButton
-            android:id="@+id/workbench_promote_bottom"
-            style="@style/WorkbenchIconButton"
-            android:contentDescription="@string/workbench_promote"
-            android:src="@drawable/ic_promote"
-            android:tooltipText="@string/workbench_promote"
-            android:tint="?android:attr/textColorSecondary" />
-
-        <ImageButton
-            android:id="@+id/workbench_copy_polished_bottom"
-            style="@style/WorkbenchIconButton"
-            android:contentDescription="@string/workbench_copy_polished_desc"
-            android:src="@drawable/ic_copy"
-            android:tooltipText="@string/workbench_copy_polished_desc"
-            android:tint="?android:attr/textColorSecondary" />
-
-        <ImageButton
-            android:id="@+id/workbench_share_polished_bottom"
-            style="@style/WorkbenchIconButton"
-            android:contentDescription="@string/workbench_share_text"
-            android:src="@drawable/ic_share"
-            android:tooltipText="@string/workbench_share_text"
-            android:tint="?android:attr/textColorSecondary" />
-    </LinearLayout>
+        android:layout_marginBottom="16dp" />
 </LinearLayout>
