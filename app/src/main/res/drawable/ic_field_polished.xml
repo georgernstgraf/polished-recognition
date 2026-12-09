@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Brillant: Silhouette mit Facetten als Aussparungen -->
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M6.8,2.6L17.2,2.6L22,9.2L12,21.6L2,9.2ZM3.3,9.75L3.3,8.65L20.7,8.65L20.7,9.75ZM6.5,3.24L7.44,2.9L9.67,9.03L8.73,9.37ZM16.56,2.9L17.5,3.24L15.27,9.37L14.33,9.03ZM8.71,9.31L9.69,9.09L12.16,20.03L11.18,20.25ZM14.31,9.09L15.29,9.31L12.82,20.25L11.84,20.03Z" />
+</vector>

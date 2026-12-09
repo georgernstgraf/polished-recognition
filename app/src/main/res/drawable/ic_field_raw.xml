@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Sprechblase: Ring mit losem Innenraum -->
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M6,2.8H18A3.4,3.4 0 0 1 21.4,6.2V13.4A3.4,3.4 0 0 1 18,16.8H6A3.4,3.4 0 0 1 2.6,13.4V6.2A3.4,3.4 0 0 1 6,2.8ZM6.5,4.6H17.5A2.1,2.1 0 0 1 19.6,6.7V12.9A2.1,2.1 0 0 1 17.5,15H6.5A2.1,2.1 0 0 1 4.4,12.9V6.7A2.1,2.1 0 0 1 6.5,4.6Z" />
+    <!-- Wellenform: fünf Balken -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M5.95,8.2L7.85,8.2L7.85,11.8L5.95,11.8ZM8.5,6.3L10.4,6.3L10.4,13.7L8.5,13.7ZM11.05,4.6L12.95,4.6L12.95,15.4L11.05,15.4ZM13.6,7.1L15.5,7.1L15.5,12.9L13.6,12.9ZM16.15,8.2L18.05,8.2L18.05,11.8L16.15,11.8Z" />
+    <!-- Schwanz der Blase -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M6.2,16.3L5.2,21.4L10.2,16.5Z" />
+</vector>
