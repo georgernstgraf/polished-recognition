@@ -154,21 +154,6 @@ class WorkbenchActivityTest {
         findViewById<View>(id).visibility == View.VISIBLE
 
     /**
-     * #244 (bugfix 1b): the language is picked by clicking the ROW LABEL for
-     * real (`adapter.getView(position, null, parent)` → label
-     * `performClick()`) — the old `onLanguageSelected(position)` seam is gone
-     * (`pitfalls/ime-field.md`: the AutoCompleteTextView is not an
-     * AdapterView, its item-click listener is not testable).
-     */
-    private fun WorkbenchActivity.clickLanguageRow(dropdownId: Int, position: Int) {
-        val dropdown = findViewById<AutoCompleteTextView>(dropdownId)
-        val adapter = dropdown.adapter as LanguageDropdownAdapter
-        val row = adapter.getView(position, null, dropdown.parent as ViewGroup)
-        row.findViewById<TextView>(R.id.language_name).performClick()
-        idle()
-    }
-
-    /**
      * #250: the Raw bar is ONE layout included twice — its child ids exist
      * TWICE, so every lookup is SCOPED to the copy under test. An unscoped
      * `findViewById(R.id.raw_bar_*)` from the activity would always return
@@ -186,6 +171,14 @@ class WorkbenchActivityTest {
     private fun WorkbenchActivity.languageInBar(barId: Int): AutoCompleteTextView =
         inBar(barId, R.id.raw_bar_language)
 
+    /**
+     * #244 (bugfix 1b): the language is picked by clicking the ROW LABEL for
+     * real (`adapter.getView(position, null, parent)` → label
+     * `performClick()`) — the old `onLanguageSelected(position)` seam is gone
+     * (`pitfalls/ime-field.md`: the AutoCompleteTextView is not an
+     * AdapterView, its item-click listener is not testable). #250: the
+     * dropdown is resolved through the Raw bar copy under test.
+     */
     private fun WorkbenchActivity.clickLanguageRowIn(barId: Int, position: Int) {
         val dropdown = languageInBar(barId)
         val adapter = dropdown.adapter as LanguageDropdownAdapter

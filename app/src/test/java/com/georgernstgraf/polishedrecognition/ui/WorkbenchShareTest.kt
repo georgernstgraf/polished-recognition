@@ -149,7 +149,8 @@ class WorkbenchShareTest {
     }
 
     @Test
-    fun `the polished share sends the polished text`() {        val store = seed("filler", "raw text")
+    fun `the polished share sends the polished text`() {
+        val store = seed("filler", "raw text")
         store.updatePolished(store.loadAll().last().id, "polished text")
         val activity = launch()
         activity.showNewest()
@@ -230,7 +231,9 @@ class WorkbenchShareTest {
         assertThat(SettingsStore(context).lastShareTarget)
             .isEqualTo("com.example.share")
         // The icon followed: the tint is gone (R2/N2 — the logo's own colours).
-        assertThat(activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share).imageTintList).isNull()
+        assertThat(
+            activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share).imageTintList
+        ).isNull()
         assertThat(activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share).drawable)
             .isSameInstanceAs(icon)
     }
@@ -286,7 +289,8 @@ class WorkbenchShareTest {
         reborn.get().ioDispatcher = Dispatchers.Unconfined
         val recreated = reborn.create(saved).start().resume().visible().get()
 
-        val rawTop = recreated.findViewById<View>(R.id.raw_bar_top).findViewById<ImageButton>(R.id.raw_bar_share)
+        val rawTop = recreated.findViewById<View>(R.id.raw_bar_top)
+            .findViewById<ImageButton>(R.id.raw_bar_share)
         assertThat(rawTop.drawable).isSameInstanceAs(icon)
         assertThat(rawTop.imageTintList).isNull()
     }
@@ -314,11 +318,14 @@ class WorkbenchShareTest {
         SettingsStore(context).lastShareTarget = "com.example.app"
         activity.renderShareIcon()
 
-        assertThat(activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share).imageTintList).isNull()
-        assertThat(activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share).drawable).isSameInstanceAs(icon)
+        assertThat(
+            activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share).imageTintList
+        ).isNull()
+        assertThat(activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share).drawable)
+            .isSameInstanceAs(icon)
         assertThat(activity.button(R.id.workbench_share_polished_bottom).imageTintList).isNull()
-        // #250: the BOTTOM Raw copy carries the same icon and drops its tint —
-        // an id-keyed tint map would have collapsed both copies onto one entry.
+        // #250: the BOTTOM Raw copy shows the same icon and drops its tint
+        // too; the fallback below restores glyph and tint on that copy.
         val bottomShare = activity.buttonInBar(R.id.raw_bar_bottom, R.id.raw_bar_share)
         assertThat(bottomShare.drawable).isSameInstanceAs(icon)
         assertThat(bottomShare.imageTintList).isNull()
@@ -399,7 +406,8 @@ class WorkbenchShareModernPathTest {
         store.append("raw text")
         activity.findViewById<View>(R.id.workbench_next).performClick()
 
-        activity.findViewById<View>(R.id.raw_bar_top).findViewById<View>(R.id.raw_bar_share).performClick()
+        activity.findViewById<View>(R.id.raw_bar_top)
+            .findViewById<View>(R.id.raw_bar_share).performClick()
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
         assertThat(chooser.action).isEqualTo(Intent.ACTION_CHOOSER)
@@ -451,8 +459,8 @@ class WorkbenchShareModernPathTest {
         activity.lastShareReceiver.onReceive(activity, broadcast)
 
         assertThat(SettingsStore(context).lastShareTarget).isEqualTo("com.example.modern")
-        val rawShare =
-            activity.findViewById<View>(R.id.raw_bar_top).findViewById<ImageButton>(R.id.raw_bar_share)
+        val rawShare = activity.findViewById<View>(R.id.raw_bar_top)
+            .findViewById<ImageButton>(R.id.raw_bar_share)
         assertThat(rawShare.imageTintList).isNull()
         assertThat(rawShare.drawable).isSameInstanceAs(icon)
     }
