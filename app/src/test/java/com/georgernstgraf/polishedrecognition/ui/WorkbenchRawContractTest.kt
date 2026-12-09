@@ -223,9 +223,11 @@ class WorkbenchRawContractTest {
         assertThat(scroll.measuredHeight).isLessThan(raw.measuredHeight)
         // The action bars (Raw copy 1 above, copy 2 below, Polished bar 1)
         // stay on the page — no fullscreen editor.
-        assertThat(activity.findViewById<View>(R.id.workbench_polish_a).isVisible).isTrue()
-        assertThat(activity.findViewById<View>(R.id.workbench_actions_raw_bottom).isVisible)
-            .isTrue()
+        assertThat(
+            activity.findViewById<View>(R.id.raw_bar_top)
+                .findViewById<View>(R.id.raw_bar_polish).isVisible
+        ).isTrue()
+        assertThat(activity.findViewById<View>(R.id.raw_bar_bottom).isVisible).isTrue()
         assertThat(activity.findViewById<View>(R.id.workbench_actions_polished_top).isVisible)
             .isTrue()
         assertThat(activity.findViewById<View>(R.id.workbench_actions_polished_top).bottom)

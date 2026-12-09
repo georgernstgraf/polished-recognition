@@ -19,7 +19,6 @@ import android.text.TextWatcher
 import android.util.Log
 import android.view.View
 import android.view.inputmethod.InputMethodManager
-import android.widget.AutoCompleteTextView
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
@@ -58,6 +57,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.IdentityHashMap
 import java.util.Locale
 import kotlin.math.ceil
 
@@ -167,22 +167,24 @@ class WorkbenchActivity : Activity() {
     private lateinit var settingsButton: ImageButton
 
     /**
-     * #244: the field bars. Every EXPANDED field carries its bar TWICE
+     * #244/#250: the field bars. Every EXPANDED field carries its bar TWICE
      * (above and below the field — "vollkommen dupliziert"); every COLLAPSED
      * field carries exactly ONE: Raw keeps its top copy (the row's
      * Collapse-Preview control lives there), Polished keeps only the sticky
      * bar — its bottom copy, a SIBLING below the scroll view, visible in
-     * every state. Both copies of a bar have identical children and are
-     * bound together in [updateChrome].
+     * every state.
+     *
+     * #250: the Raw bar is ONE layout (`workbench_bar_raw.xml`), included
+     * twice — its child ids exist TWICE, so they are NEVER resolved from
+     * this activity's root (that always hits copy 1); every access to a Raw
+     * bar child goes through [rawTop]/[rawBottom] ([RawBar]).
      */
-    private lateinit var actionsRawTop: LinearLayout
-    private lateinit var actionsRawBottom: LinearLayout
+    private lateinit var rawTop: RawBar
+    private lateinit var rawBottom: RawBar
     private lateinit var actionsPolishedTop: LinearLayout
     private lateinit var actionsPolishedBottom: LinearLayout
 
     private lateinit var copyRawButton: ImageButton
-    private lateinit var copyRawTopButton: ImageButton
-    private lateinit var copyRawBottomButton: ImageButton
     private lateinit var copyPolishedButton: ImageButton
     private lateinit var copyPolishedTopButton: ImageButton
     private lateinit var copyPolishedBottomButton: ImageButton
@@ -194,14 +196,8 @@ class WorkbenchActivity : Activity() {
     private lateinit var clearPolishedBottomButton: ImageButton
     // #213 icon wave: Polish is an icon-only ImageButton now — the in-flight
     // state reads from the icon's alpha (see the bind), not from a text swap.
-    private lateinit var polishA: ImageButton
-    private lateinit var polishB: ImageButton
     private lateinit var repolishTopButton: ImageButton
     private lateinit var repolishBottomButton: ImageButton
-    private lateinit var languageA: AutoCompleteTextView
-    private lateinit var languageB: AutoCompleteTextView
-    private lateinit var shareRawTopButton: ImageButton
-    private lateinit var shareRawBottomButton: ImageButton
     private lateinit var sharePolishedTopButton: ImageButton
     private lateinit var sharePolishedBottomButton: ImageButton
 
@@ -211,12 +207,16 @@ class WorkbenchActivity : Activity() {
      * accent_on_red on the red pill, textColorSecondary on the neutral bars)
      * and restored when the generic glyph comes back — a foreign logo must
      * never appear as a one-colour silhouette (R2/N2).
+     *
+     * #250: keyed by the VIEW INSTANCE, not by its id — `raw_bar_share`
+     * exists TWICE now, and an id-keyed map would collapse both Raw copies
+     * onto one entry.
      */
-    private val shareTints = mutableMapOf<Int, ColorStateList?>()
+    private val shareTints = IdentityHashMap<ImageButton, ColorStateList?>()
     private val shareButtons: List<ImageButton>
         get() = listOf(
-            shareRawTopButton,
-            shareRawBottomButton,
+            rawTop.share,
+            rawBottom.share,
             sharePolishedTopButton,
             sharePolishedBottomButton,
         )
@@ -493,13 +493,11 @@ class WorkbenchActivity : Activity() {
         nextButton = findViewById(R.id.workbench_next)
         newButton = findViewById(R.id.workbench_new)
         settingsButton = findViewById(R.id.workbench_settings)
-        actionsRawTop = findViewById(R.id.workbench_actions_raw_top)
-        actionsRawBottom = findViewById(R.id.workbench_actions_raw_bottom)
+        rawTop = RawBar(findViewById(R.id.raw_bar_top))
+        rawBottom = RawBar(findViewById(R.id.raw_bar_bottom))
         actionsPolishedTop = findViewById(R.id.workbench_actions_polished_top)
         actionsPolishedBottom = findViewById(R.id.workbench_actions_polished_bottom)
         copyRawButton = findViewById(R.id.workbench_copy_raw)
-        copyRawTopButton = findViewById(R.id.workbench_copy_raw_top)
-        copyRawBottomButton = findViewById(R.id.workbench_copy_raw_bottom)
         copyPolishedButton = findViewById(R.id.workbench_copy_polished)
         copyPolishedTopButton = findViewById(R.id.workbench_copy_polished_top)
         copyPolishedBottomButton = findViewById(R.id.workbench_copy_polished_bottom)
@@ -509,14 +507,8 @@ class WorkbenchActivity : Activity() {
         clearPolishedTopButton = findViewById(R.id.workbench_clear_polished_top)
         promoteBottomButton = findViewById(R.id.workbench_promote_bottom)
         clearPolishedBottomButton = findViewById(R.id.workbench_clear_polished_bottom)
-        languageA = findViewById(R.id.workbench_language_a)
-        languageB = findViewById(R.id.workbench_language_b)
-        polishA = findViewById(R.id.workbench_polish_a)
-        polishB = findViewById(R.id.workbench_polish_b)
         repolishTopButton = findViewById(R.id.workbench_repolish_top)
         repolishBottomButton = findViewById(R.id.workbench_repolish_bottom)
-        shareRawTopButton = findViewById(R.id.workbench_share_raw_top)
-        shareRawBottomButton = findViewById(R.id.workbench_share_raw_bottom)
         sharePolishedTopButton = findViewById(R.id.workbench_share_polished_top)
         sharePolishedBottomButton = findViewById(R.id.workbench_share_polished_bottom)
         rawToggle = findViewById(R.id.workbench_raw_toggle)
@@ -535,10 +527,10 @@ class WorkbenchActivity : Activity() {
         // #244 (share wave): capture every share button's LAYOUT tint before
         // the first icon swap — renderShareIcon restores it on the fallback.
         for (button in shareButtons) {
-            shareTints[button.id] = button.imageTintList
+            shareTints[button] = button.imageTintList
         }
-        shareRawTopButton.setOnClickListener { shareRaw() }
-        shareRawBottomButton.setOnClickListener { shareRaw() }
+        rawTop.bind(::polishCurrent, ::copyRaw, ::shareRaw)
+        rawBottom.bind(::polishCurrent, ::copyRaw, ::shareRaw)
         sharePolishedTopButton.setOnClickListener { sharePolished() }
         sharePolishedBottomButton.setOnClickListener { sharePolished() }
         ContextCompat.registerReceiver(
@@ -911,12 +903,10 @@ class WorkbenchActivity : Activity() {
         dismissButton.setOnClickListener { confirmDismissLeftover() }
         prevButton.setOnClickListener { navigate(older = true) }
         nextButton.setOnClickListener { navigate(older = false) }
-        // #244: every bar exists twice when its field is expanded — both
-        // copies run the same handler and read the same enable state (bound
-        // together in updateChrome). The field row's copy affordances stay.
-        copyRawButton.setOnClickListener { deliver(rawField.text.toString(), notify = true) }
-        copyRawTopButton.setOnClickListener { deliver(rawField.text.toString(), notify = true) }
-        copyRawBottomButton.setOnClickListener { deliver(rawField.text.toString(), notify = true) }
+        // #244/#250: the Raw bar exists twice when Raw is expanded — both
+        // copies are bound together in onCreate (bind → polishCurrent,
+        // copyRaw, shareRaw); the field row's copy affordance stays.
+        copyRawButton.setOnClickListener { copyRaw() }
         copyPolishedButton.setOnClickListener {
             deliver(polishedField.text.toString(), notify = true)
         }
@@ -927,10 +917,8 @@ class WorkbenchActivity : Activity() {
             deliver(polishedField.text.toString(), notify = true)
         }
         // #178/#244: the Polish sites share one language and one pipeline —
-        // the Raw bars carry the sites, the Polished bars carry the
-        // "ask again" controls; all of them run the same polishCurrent().
-        polishA.setOnClickListener { polishCurrent() }
-        polishB.setOnClickListener { polishCurrent() }
+        // the Raw bars carry the sites (bound in onCreate), the Polished bars
+        // carry the "ask again" controls; all of them run polishCurrent().
         repolishTopButton.setOnClickListener { polishCurrent() }
         repolishBottomButton.setOnClickListener { polishCurrent() }
         promoteBButton.setOnClickListener { promotePolished() }
@@ -989,6 +977,14 @@ class WorkbenchActivity : Activity() {
         if (notify) {
             Toasts.short(this, getString(R.string.workbench_delivered))
         }
+    }
+
+    /**
+     * #250: the ONE copy path of the Raw bar (both copies bind to it) and of
+     * the field row's copy button — the visible raw text onto the clipboard.
+     */
+    private fun copyRaw() {
+        deliver(rawField.text.toString(), notify = true)
     }
 
     /** D11b: commit first (so the store matches the screen), then deliver the edit. */
@@ -1484,8 +1480,6 @@ class WorkbenchActivity : Activity() {
         // #244: the field bars exist TWICE when their field is expanded —
         // both copies bind together, identical handlers, identical states.
         copyRawButton.isEnabled = actions.copyRaw
-        copyRawTopButton.isEnabled = actions.copyRaw
-        copyRawBottomButton.isEnabled = actions.copyRaw
         copyPolishedButton.isEnabled = actions.copyPolished
         copyPolishedTopButton.isEnabled = actions.copyPolished
         copyPolishedBottomButton.isEnabled = actions.copyPolished
@@ -1495,22 +1489,8 @@ class WorkbenchActivity : Activity() {
         clearPolishedTopButton.isEnabled = actions.clearPolished
         promoteBottomButton.isEnabled = actions.promote
         clearPolishedBottomButton.isEnabled = actions.clearPolished
-        polishA.isEnabled = actions.polish
-        polishB.isEnabled = actions.polish
         repolishTopButton.isEnabled = actions.polish
         repolishBottomButton.isEnabled = actions.polish
-        // #244 (bugfix 1b): the language spinner follows its OWN flag —
-        // enabled whenever the page can carry text (disabled only on a
-        // leftover page), never coupled to raw text again. "Choose the
-        // language first, then dictate" works on the empty compose slot; the
-        // old actions.polish coupling disabled the spinner there and
-        // swallowed taps silently.
-        languageA.isEnabled = actions.language
-        languageB.isEnabled = actions.language
-        // #244 (share wave): the share flags are SEPARATE (R2/B7) — a page
-        // shares from exactly the field that carries text.
-        shareRawTopButton.isEnabled = actions.shareRaw
-        shareRawBottomButton.isEnabled = actions.shareRaw
         sharePolishedTopButton.isEnabled = actions.sharePolished
         sharePolishedBottomButton.isEnabled = actions.sharePolished
         // #213 icon wave: the polish button lost its text with its border, so
@@ -1518,15 +1498,18 @@ class WorkbenchActivity : Activity() {
         // running, full alpha once it settles. The enabled/disabled pair
         // above is unchanged.
         val polishAlpha = if (polishing) POLISHING_ALPHA else 1f
-        polishA.alpha = polishAlpha
-        polishB.alpha = polishAlpha
         repolishTopButton.alpha = polishAlpha
         repolishBottomButton.alpha = polishAlpha
+        // #250: BOTH Raw copies receive the same enable state and the
+        // in-flight polish alpha in one call — the per-control rules (the
+        // language spinner's own flag, the separate share flags, the
+        // #213 alpha) live in [RawBar.apply].
+        for (bar in listOf(rawTop, rawBottom)) bar.apply(actions, polishAlpha)
         // #244: the bar visibility IS the one-bar rule — an EXPANDED field
         // carries its bar twice (above and below), a COLLAPSED field exactly
         // once. Raw keeps its top copy (collapsed too, it hosts the
         // Collapse-Preview row); Polished's collapsed bar is the sticky one.
-        actionsRawBottom.isVisible = rawExpanded
+        rawBottom.isVisible = rawExpanded
         actionsPolishedTop.isVisible = polishedExpanded
         // actionsPolishedBottom — the sticky bar — is visible in EVERY state.
         // #189/#239/#244: chevron, preview, placeholders and cap follow the
@@ -1797,11 +1780,11 @@ class WorkbenchActivity : Activity() {
     }
 
     /** The test window into the captured layout tints (the R2/N2 rule). */
-    internal fun shareTintForTest(id: Int): ColorStateList? = shareTints[id]
+    internal fun shareTintForTest(button: ImageButton): ColorStateList? = shareTints[button]
 
     private fun restoreShareFallback(button: ImageButton) {
         button.setImageResource(R.drawable.ic_share)
-        button.imageTintList = shareTints[button.id]
+        button.imageTintList = shareTints[button]
     }
 
     /** FLAG_MUTABLE exists from API 31; below it a PendingIntent is mutable anyway. */
@@ -1867,7 +1850,7 @@ class WorkbenchActivity : Activity() {
 
     /** D9: seed from the global setting; the selection is per-visit only. */
     private fun seedLanguageSpinner() {
-        for (dropdown in listOf(languageA, languageB)) {
+        for (dropdown in listOf(rawTop.language, rawBottom.language)) {
             if (dropdown.adapter == null) {
                 // #244 (bugfix 1b): the shared LanguageDropdownAdapter (BaseAdapter
                 // + Filterable with the full-list-on-exact-match filter) replaces
@@ -1898,15 +1881,15 @@ class WorkbenchActivity : Activity() {
             // #244: the picked language (or the deliberately picked
             // keep-language entry) survives the visit — the seed holds.
             val shown = polishLanguage ?: LanguageOptions.NONE_TARGET_LANGUAGE
-            languageA.setText(shown, false)
-            languageB.setText(shown, false)
+            rawTop.language.setText(shown, false)
+            rawBottom.language.setText(shown, false)
             return
         }
         val current = settings.targetLanguage ?: LanguageOptions.NONE_TARGET_LANGUAGE
         polishLanguage = if (current == LanguageOptions.NONE_TARGET_LANGUAGE) null else current
         // `filter = false`: seeding must not open the dropdown or filter it.
-        languageA.setText(current, false)
-        languageB.setText(current, false)
+        rawTop.language.setText(current, false)
+        rawBottom.language.setText(current, false)
     }
 
     /**
@@ -1922,8 +1905,8 @@ class WorkbenchActivity : Activity() {
     private fun chooseLanguage(item: String) {
         languageChosen = true
         polishLanguage = if (item == LanguageOptions.NONE_TARGET_LANGUAGE) null else item
-        languageA.setText(item, false)
-        languageB.setText(item, false)
+        rawTop.language.setText(item, false)
+        rawBottom.language.setText(item, false)
     }
 
     /** D9: the visible raw text through the LLM with the chosen language. */

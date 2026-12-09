@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  #250 — THE Raw bar: one definition, included twice (top + bottom); the
+  child ids are therefore duplicated, resolve them via ui/RawBar.
+
+  The three copy-specific attributes live at the <include> sites in
+  activity_workbench.xml: the id (raw_bar_top/raw_bar_bottom), the top
+  copy's 8dp margin and the bottom copy's initial visibility. Everything
+  here is shared: the red signature pill and its children
+  language · Polish · Copy raw · Share (#238/#244).
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/accent_pill"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="8dp"
+    android:paddingEnd="4dp">
+
+    <AutoCompleteTextView
+        android:id="@+id/raw_bar_language"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:clickable="true"
+        android:completionThreshold="1"
+        android:cursorVisible="false"
+        android:focusable="false"
+        android:hint="@string/workbench_language"
+        android:inputType="text"
+        android:textColor="@color/accent_on_red"
+        android:textColorHint="@color/accent_on_red" />
+
+    <ImageButton
+        android:id="@+id/raw_bar_polish"
+        style="@style/WorkbenchIconButton"
+        android:contentDescription="@string/workbench_polish"
+        android:src="@drawable/ic_polish"
+        android:tooltipText="@string/workbench_polish"
+        android:tint="@color/accent_on_red" />
+
+    <ImageButton
+        android:id="@+id/raw_bar_copy"
+        style="@style/WorkbenchIconButton"
+        android:contentDescription="@string/workbench_copy_raw_desc"
+        android:src="@drawable/ic_copy"
+        android:tooltipText="@string/workbench_copy_raw_desc"
+        android:tint="@color/accent_on_red" />
+
+    <ImageButton
+        android:id="@+id/raw_bar_share"
+        style="@style/WorkbenchIconButton"
+        android:contentDescription="@string/workbench_share_text"
+        android:src="@drawable/ic_share"
+        android:tooltipText="@string/workbench_share_text"
+        android:tint="@color/accent_on_red" />
+</LinearLayout>

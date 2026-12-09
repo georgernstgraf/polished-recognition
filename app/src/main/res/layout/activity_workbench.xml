@@ -41,6 +41,10 @@
     Raw bar:      target language · Polish · Copy raw · Share
     Polished bar: Polish (ask again) · Trash · Promote · Copy · Share
 
+  #250: the Raw bar is ONE layout (layout/workbench_bar_raw.xml), included
+  twice (raw_bar_top/raw_bar_bottom); its child ids therefore exist TWICE —
+  resolve them via ui/RawBar, never from this layout's root.
+
   #244 share: the Share button opens the Android app chooser (ACTION_SEND,
   text/plain) — WhatsApp, Telegram, the GitHub app, Outlook are receivers
   like any other app. The button shows the LAST shared app's icon.
@@ -208,61 +212,19 @@
                 android:textSize="12sp" />
 
             <!-- ============================================================
-                 RAW FIELD BAR, COPY 1 (above the field). ALWAYS visible —
-                 this is the ONE Raw bar of the collapsed state (the row
-                 below hosts the Collapse-Preview control). #238: the red
-                 signature pill; every icon wears accent_on_red (the one
-                 pair that stays WCAG-clear on the red in BOTH modes).
+                 RAW FIELD BAR, COPY 1 (above the field). #250: ONE definition
+                 (workbench_bar_raw.xml), included here and below; this copy
+                 is ALWAYS visible — it is the ONE Raw bar of the collapsed
+                 state (the row below hosts the Collapse-Preview control).
+                 The layout_ attributes on the <include> are applied only
+                 together with an explicit width AND height (Android docs).
                  ============================================================ -->
-            <LinearLayout
-                android:id="@+id/workbench_actions_raw_top"
+            <include
+                android:id="@+id/raw_bar_top"
+                layout="@layout/workbench_bar_raw"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/accent_pill"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="8dp"
-                android:paddingEnd="4dp">
-
-                <AutoCompleteTextView
-                    android:id="@+id/workbench_language_a"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:clickable="true"
-                    android:completionThreshold="1"
-                    android:cursorVisible="false"
-                    android:focusable="false"
-                    android:hint="@string/workbench_language"
-                    android:inputType="text"
-                    android:textColor="@color/accent_on_red"
-                    android:textColorHint="@color/accent_on_red" />
-
-                <ImageButton
-                    android:id="@+id/workbench_polish_a"
-                    style="@style/WorkbenchIconButton"
-                    android:contentDescription="@string/workbench_polish"
-                    android:src="@drawable/ic_polish"
-                    android:tooltipText="@string/workbench_polish"
-                    android:tint="@color/accent_on_red" />
-
-                <ImageButton
-                    android:id="@+id/workbench_copy_raw_top"
-                    style="@style/WorkbenchIconButton"
-                    android:contentDescription="@string/workbench_copy_raw_desc"
-                    android:src="@drawable/ic_copy"
-                    android:tooltipText="@string/workbench_copy_raw_desc"
-                    android:tint="@color/accent_on_red" />
-
-                <ImageButton
-                    android:id="@+id/workbench_share_raw_top"
-                    style="@style/WorkbenchIconButton"
-                    android:contentDescription="@string/workbench_share_text"
-                    android:src="@drawable/ic_share"
-                    android:tooltipText="@string/workbench_share_text"
-                    android:tint="@color/accent_on_red" />
-            </LinearLayout>
+                android:layout_marginTop="8dp" />
 
             <!--
               Raw: the summary row (chevron · label · copy · Collapse-Preview)
@@ -399,59 +361,17 @@
             </com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView>
 
             <!-- ============================================================
-                 RAW FIELD BAR, COPY 2 (below the field). Visible exactly
-                 while Raw is EXPANDED (the duplicated bar); identical
-                 children to copy 1.
+                 RAW FIELD BAR, COPY 2 (below the field). #250: the SAME
+                 workbench_bar_raw.xml definition, included a second time;
+                 this copy is visible exactly while Raw is EXPANDED — its
+                 visibility is switched by updateChrome() alone.
                  ============================================================ -->
-            <LinearLayout
-                android:id="@+id/workbench_actions_raw_bottom"
+            <include
+                android:id="@+id/raw_bar_bottom"
+                layout="@layout/workbench_bar_raw"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/accent_pill"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="8dp"
-                android:paddingEnd="4dp"
-                android:visibility="gone">
-
-                <AutoCompleteTextView
-                    android:id="@+id/workbench_language_b"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:clickable="true"
-                    android:completionThreshold="1"
-                    android:cursorVisible="false"
-                    android:focusable="false"
-                    android:hint="@string/workbench_language"
-                    android:inputType="text"
-                    android:textColor="@color/accent_on_red"
-                    android:textColorHint="@color/accent_on_red" />
-
-                <ImageButton
-                    android:id="@+id/workbench_polish_b"
-                    style="@style/WorkbenchIconButton"
-                    android:contentDescription="@string/workbench_polish"
-                    android:src="@drawable/ic_polish"
-                    android:tooltipText="@string/workbench_polish"
-                    android:tint="@color/accent_on_red" />
-
-                <ImageButton
-                    android:id="@+id/workbench_copy_raw_bottom"
-                    style="@style/WorkbenchIconButton"
-                    android:contentDescription="@string/workbench_copy_raw_desc"
-                    android:src="@drawable/ic_copy"
-                    android:tooltipText="@string/workbench_copy_raw_desc"
-                    android:tint="@color/accent_on_red" />
-
-                <ImageButton
-                    android:id="@+id/workbench_share_raw_bottom"
-                    style="@style/WorkbenchIconButton"
-                    android:contentDescription="@string/workbench_share_text"
-                    android:src="@drawable/ic_share"
-                    android:tooltipText="@string/workbench_share_text"
-                    android:tint="@color/accent_on_red" />
-            </LinearLayout>
+                android:visibility="gone" />
 
             <!-- ============================================================
                  POLISHED FIELD BAR, COPY 1 (above the field). Visible

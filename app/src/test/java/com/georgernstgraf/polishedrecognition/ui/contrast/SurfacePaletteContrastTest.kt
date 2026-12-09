@@ -99,7 +99,12 @@ class SurfacePaletteContrastTest {
         val layout = File(res, "layout/activity_workbench.xml")
         assertWithMessage("${layout.path} is missing — the wiring pin lost its file")
             .that(layout.isFile).isTrue()
-        val text = layout.readText()
+        // #250: the Raw bar's pill lives in its OWN layout file now — the
+        // page text alone no longer carries @drawable/accent_pill.
+        val rawBar = File(res, "layout/workbench_bar_raw.xml")
+        assertWithMessage("${rawBar.path} is missing — the wiring pin lost its file")
+            .that(rawBar.isFile).isTrue()
+        val text = layout.readText() + rawBar.readText()
 
         listOf(
             "@color/surface" to "the page ground",
@@ -120,9 +125,12 @@ class SurfacePaletteContrastTest {
 
         // The pill's text must be the explicit pair — a themed selector would dim the
         // disabled dropdown into unreadable grey on the red (≈1.4:1).
+        // #250: the two hand-copied pills became ONE definition, so the
+        // dropdown's pair is declared ONCE — the assertion is "the dropdown
+        // pins textColor AND textColorHint", not a raw occurrence count of 2.
         assertWithMessage(
             "the language dropdown must pin textColor AND textColorHint to accent_on_red"
-        ).that(Regex("android:textColorHint=\"@color/accent_on_red\"").findAll(text).count())
+        ).that(Regex("android:textColor(Hint)?=\"@color/accent_on_red\"").findAll(text).count())
             .isAtLeast(2)
     }
 

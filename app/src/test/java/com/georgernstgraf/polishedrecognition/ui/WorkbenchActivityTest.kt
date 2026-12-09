@@ -168,6 +168,32 @@ class WorkbenchActivityTest {
         idle()
     }
 
+    /**
+     * #250: the Raw bar is ONE layout included twice — its child ids exist
+     * TWICE, so every lookup is SCOPED to the copy under test. An unscoped
+     * `findViewById(R.id.raw_bar_*)` from the activity would always return
+     * copy 1 and the assertion would silently compare copy 1 with itself.
+     */
+    private fun <T : View> WorkbenchActivity.inBar(barId: Int, childId: Int): T =
+        findViewById<View>(barId).findViewById(childId)
+
+    private fun WorkbenchActivity.clickInBar(barId: Int, childId: Int) =
+        inBar<View>(barId, childId).performClick()
+
+    private fun WorkbenchActivity.enabledInBar(barId: Int, childId: Int) =
+        inBar<View>(barId, childId).isEnabled
+
+    private fun WorkbenchActivity.languageInBar(barId: Int): AutoCompleteTextView =
+        inBar(barId, R.id.raw_bar_language)
+
+    private fun WorkbenchActivity.clickLanguageRowIn(barId: Int, position: Int) {
+        val dropdown = languageInBar(barId)
+        val adapter = dropdown.adapter as LanguageDropdownAdapter
+        val row = adapter.getView(position, null, dropdown.parent as ViewGroup)
+        row.findViewById<TextView>(R.id.language_name).performClick()
+        idle()
+    }
+
     /** The position of [language] in the Workbench's language list. */
     private fun languagePosition(language: String): Int =
         com.georgernstgraf.polishedrecognition.config.LanguageOptions
@@ -199,8 +225,8 @@ class WorkbenchActivityTest {
         assertThat(activity.enabled(R.id.workbench_prev)).isFalse()
         assertThat(activity.enabled(R.id.workbench_next)).isFalse()
         assertThat(activity.enabled(R.id.workbench_new)).isTrue()
-        assertThat(activity.enabled(R.id.workbench_polish_a)).isFalse()
-        assertThat(activity.enabled(R.id.workbench_polish_b)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_bottom, R.id.raw_bar_polish)).isFalse()
         assertThat(activity.enabled(R.id.workbench_copy_raw)).isFalse()
         assertThat(activity.enabled(R.id.workbench_copy_polished)).isFalse()
         assertThat(activity.enabled(R.id.workbench_promote_b)).isFalse()
@@ -621,16 +647,16 @@ class WorkbenchActivityTest {
     @Test
     fun `the enable policy follows WorkbenchActions while raw is typed`() {
         val activity = launch()
-        assertThat(activity.enabled(R.id.workbench_polish_a)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isFalse()
 
         // The empty slot has nothing to send — the disabled button is a no-op.
-        activity.click(R.id.workbench_polish_a)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
         assertThat(DictationStore(context).loadAll()).isEmpty()
 
         activity.raw().setText("typing")
 
-        assertThat(activity.enabled(R.id.workbench_polish_a)).isTrue()
-        assertThat(activity.enabled(R.id.workbench_polish_b)).isTrue()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isTrue()
+        assertThat(activity.enabledInBar(R.id.raw_bar_bottom, R.id.raw_bar_polish)).isTrue()
         assertThat(activity.enabled(R.id.workbench_copy_raw)).isTrue()
         // Typed but not stored yet: nothing to promote or navigate.
         assertThat(activity.enabled(R.id.workbench_promote_b)).isFalse()
@@ -686,9 +712,9 @@ class WorkbenchActivityTest {
         }
         // The language row is picked for real (the shared adapter's label
         // click); index 1 is "English" in LanguageOptions.buildLanguageList.
-        activity.clickLanguageRow(R.id.workbench_language_a, languagePosition("English"))
+        activity.clickLanguageRowIn(R.id.raw_bar_top, languagePosition("English"))
 
-        activity.click(R.id.workbench_polish_a)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
         idle()
 
         assertThat(seenText).isEqualTo("raw text")
@@ -722,7 +748,7 @@ class WorkbenchActivityTest {
         }
 
         activity.raw().setText("raw text, edited")
-        activity.click(R.id.workbench_polish_a)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
         idle()
 
         assertThat(seenText).isEqualTo("raw text, edited")
@@ -767,8 +793,8 @@ class WorkbenchActivityTest {
         SettingsStore(context).targetLanguage = "English"
         val activity = launch()
 
-        for (id in listOf(R.id.workbench_language_a, R.id.workbench_language_b)) {
-            val dropdown = activity.findViewById<AutoCompleteTextView>(id)
+        for (barId in listOf(R.id.raw_bar_top, R.id.raw_bar_bottom)) {
+            val dropdown = activity.languageInBar(barId)
             assertThat(dropdown.text.toString()).isEqualTo("English")
         }
     }
@@ -786,16 +812,16 @@ class WorkbenchActivityTest {
 
         // The row-label click of the shared adapter is the picker: a pick in
         // site B must land in site A as well (and vice versa).
-        activity.clickLanguageRow(R.id.workbench_language_b, languagePosition("English"))
+        activity.clickLanguageRowIn(R.id.raw_bar_bottom, languagePosition("English"))
 
         assertThat(
-            activity.findViewById<AutoCompleteTextView>(R.id.workbench_language_a).text.toString()
+            activity.languageInBar(R.id.raw_bar_top).text.toString()
         ).isEqualTo("English")
         assertThat(
-            activity.findViewById<AutoCompleteTextView>(R.id.workbench_language_b).text.toString()
+            activity.languageInBar(R.id.raw_bar_bottom).text.toString()
         ).isEqualTo("English")
 
-        activity.click(R.id.workbench_polish_b)
+        activity.clickInBar(R.id.raw_bar_bottom, R.id.raw_bar_polish)
         idle()
 
         assertThat(seenLanguage).isEqualTo("English")
@@ -812,13 +838,13 @@ class WorkbenchActivityTest {
         val activity = launch()
         activity.showNewest()
 
-        activity.clickLanguageRow(R.id.workbench_language_a, languagePosition("German"))
+        activity.clickLanguageRowIn(R.id.raw_bar_top, languagePosition("German"))
 
         assertThat(SettingsStore(context).targetLanguage).isNull()
         assertThat(activity.polishLanguage).isEqualTo("German")
-        assertThat(activity.findViewById<AutoCompleteTextView>(R.id.workbench_language_a).text.toString())
+        assertThat(activity.languageInBar(R.id.raw_bar_top).text.toString())
             .isEqualTo("German")
-        assertThat(activity.findViewById<AutoCompleteTextView>(R.id.workbench_language_b).text.toString())
+        assertThat(activity.languageInBar(R.id.raw_bar_bottom).text.toString())
             .isEqualTo("German")
     }
 
@@ -832,10 +858,10 @@ class WorkbenchActivityTest {
     fun `the language spinner is enabled on the empty compose slot`() {
         val activity = launch()
 
-        assertThat(activity.enabled(R.id.workbench_language_a)).isTrue()
-        assertThat(activity.enabled(R.id.workbench_language_b)).isTrue()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_language)).isTrue()
+        assertThat(activity.enabledInBar(R.id.raw_bar_bottom, R.id.raw_bar_language)).isTrue()
         // ...while the polish button stays coupled to the raw text.
-        assertThat(activity.enabled(R.id.workbench_polish_a)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isFalse()
     }
 
     /** #244 (bugfix 1b): a leftover page cannot carry text — no language choice. */
@@ -845,8 +871,8 @@ class WorkbenchActivityTest {
         val activity = launch()
         activity.showNewest()
 
-        assertThat(activity.enabled(R.id.workbench_language_a)).isFalse()
-        assertThat(activity.enabled(R.id.workbench_language_b)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_language)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_bottom, R.id.raw_bar_language)).isFalse()
     }
 
     /**
@@ -862,7 +888,7 @@ class WorkbenchActivityTest {
         controller.get().ioDispatcher = Dispatchers.Unconfined
         val activity = controller.setup().get().also { idle() }
 
-        activity.clickLanguageRow(R.id.workbench_language_a, languagePosition("German"))
+        activity.clickLanguageRowIn(R.id.raw_bar_top, languagePosition("German"))
         assertThat(activity.polishLanguage).isEqualTo("German")
 
         val saved = Bundle()
@@ -873,9 +899,9 @@ class WorkbenchActivityTest {
         reborn.get().ioDispatcher = Dispatchers.Unconfined
         val recreated = reborn.create(saved).start().resume().visible().get().also { idle() }
 
-        assertThat(recreated.findViewById<AutoCompleteTextView>(R.id.workbench_language_a).text.toString())
+        assertThat(recreated.languageInBar(R.id.raw_bar_top).text.toString())
             .isEqualTo("German")
-        assertThat(recreated.findViewById<AutoCompleteTextView>(R.id.workbench_language_b).text.toString())
+        assertThat(recreated.languageInBar(R.id.raw_bar_bottom).text.toString())
             .isEqualTo("German")
         assertThat(recreated.polishLanguage).isEqualTo("German")
         // The pick is per-visit — the global setting was never written.
@@ -896,7 +922,7 @@ class WorkbenchActivityTest {
 
         // row 0 is the "LLM, keep language" entry — languageChosen = true,
         // polishLanguage = null.
-        activity.clickLanguageRow(R.id.workbench_language_a, 0)
+        activity.clickLanguageRowIn(R.id.raw_bar_top, 0)
         assertThat(activity.polishLanguage).isNull()
 
         val saved = Bundle()
@@ -907,7 +933,7 @@ class WorkbenchActivityTest {
         reborn.get().ioDispatcher = Dispatchers.Unconfined
         val recreated = reborn.create(saved).start().resume().visible().get().also { idle() }
 
-        assertThat(recreated.findViewById<AutoCompleteTextView>(R.id.workbench_language_a).text.toString())
+        assertThat(recreated.languageInBar(R.id.raw_bar_top).text.toString())
             .isEqualTo("LLM, keep language")
         assertThat(recreated.polishLanguage).isNull()
         // The global setting was NOT re-seeded onto the spinners.
@@ -954,11 +980,11 @@ class WorkbenchActivityTest {
         activity.showNewest()
         activity.polishRunner = { _, _ -> Result.failure(java.io.IOException("offline")) }
 
-        activity.click(R.id.workbench_polish_a)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
         idle()
 
         assertThat(store.loadAll().last().polished).isEqualTo("old polish")
-        assertThat(activity.enabled(R.id.workbench_polish_a)).isTrue()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isTrue()
     }
 
     @Test
@@ -969,22 +995,22 @@ class WorkbenchActivityTest {
         val gate = CompletableDeferred<Result<String>>()
         activity.polishRunner = { _, _ -> gate.await() }
 
-        activity.click(R.id.workbench_polish_a)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
         idle()
 
-        assertThat(activity.enabled(R.id.workbench_polish_a)).isFalse()
-        assertThat(activity.enabled(R.id.workbench_polish_b)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_bottom, R.id.raw_bar_polish)).isFalse()
         // #213 icon wave: the in-flight state reads on the icon — dimmed while
         // the polish runs, full alpha once it settles (the text swap is gone
         // with the button's text).
-        assertThat(activity.findViewById<ImageButton>(R.id.workbench_polish_b).alpha)
+        assertThat(activity.inBar<ImageButton>(R.id.raw_bar_bottom, R.id.raw_bar_polish).alpha)
             .isEqualTo(polishInFlightAlpha)
 
         gate.complete(Result.success("done"))
         idle()
 
-        assertThat(activity.enabled(R.id.workbench_polish_a)).isTrue()
-        assertThat(activity.findViewById<ImageButton>(R.id.workbench_polish_a).alpha)
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isTrue()
+        assertThat(activity.inBar<ImageButton>(R.id.raw_bar_top, R.id.raw_bar_polish).alpha)
             .isEqualTo(1f)
     }
 
@@ -1444,31 +1470,31 @@ class WorkbenchActivityTest {
         activity.showNewest()
 
         // Both expanded: both Raw copies + both Polished copies (four bars).
-        assertThat(activity.visible(R.id.workbench_actions_raw_top)).isTrue()
-        assertThat(activity.visible(R.id.workbench_actions_raw_bottom)).isTrue()
+        assertThat(activity.visible(R.id.raw_bar_top)).isTrue()
+        assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
         assertThat(activity.visible(R.id.workbench_actions_polished_top)).isTrue()
         assertThat(activity.visible(R.id.workbench_actions_polished_bottom)).isTrue()
 
         // Raw collapsed: the top copy stays (the EONE Raw bar), the bottom
         // copy is gone; the Polished bars are untouched.
         activity.click(R.id.workbench_raw_toggle)
-        assertThat(activity.visible(R.id.workbench_actions_raw_top)).isTrue()
-        assertThat(activity.visible(R.id.workbench_actions_raw_bottom)).isFalse()
+        assertThat(activity.visible(R.id.raw_bar_top)).isTrue()
+        assertThat(activity.visible(R.id.raw_bar_bottom)).isFalse()
         assertThat(activity.visible(R.id.workbench_actions_polished_top)).isTrue()
         assertThat(activity.visible(R.id.workbench_actions_polished_bottom)).isTrue()
 
         // Polished collapsed: the top copy is gone, the STICKY bar stays as
         // the one Polished bar; the Raw bars are untouched.
         activity.click(R.id.workbench_polished_toggle)
-        assertThat(activity.visible(R.id.workbench_actions_raw_top)).isTrue()
-        assertThat(activity.visible(R.id.workbench_actions_raw_bottom)).isFalse()
+        assertThat(activity.visible(R.id.raw_bar_top)).isTrue()
+        assertThat(activity.visible(R.id.raw_bar_bottom)).isFalse()
         assertThat(activity.visible(R.id.workbench_actions_polished_top)).isFalse()
         assertThat(activity.visible(R.id.workbench_actions_polished_bottom)).isTrue()
 
         // Re-expanding brings the copies back.
         activity.click(R.id.workbench_raw_toggle)
         activity.click(R.id.workbench_polished_toggle)
-        assertThat(activity.visible(R.id.workbench_actions_raw_bottom)).isTrue()
+        assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
         assertThat(activity.visible(R.id.workbench_actions_polished_top)).isTrue()
     }
 
@@ -1501,18 +1527,69 @@ class WorkbenchActivityTest {
         val activity = launch()
         activity.showNewest()
 
+        // #250: the Raw bar is ONE layout included twice — its child ids
+        // exist TWICE, so the Raw pairs are compared SCOPED per copy (an
+        // unscoped lookup would compare copy 1 with itself).
+        for (child in listOf(
+            R.id.raw_bar_copy,
+            R.id.raw_bar_polish,
+            R.id.raw_bar_language,
+        )) {
+            assertThat(activity.enabledInBar(R.id.raw_bar_top, child))
+                .isEqualTo(activity.enabledInBar(R.id.raw_bar_bottom, child))
+        }
         for (pair in listOf(
-            R.id.workbench_copy_raw_top to R.id.workbench_copy_raw_bottom,
-            R.id.workbench_polish_a to R.id.workbench_polish_b,
             R.id.workbench_repolish_top to R.id.workbench_repolish_bottom,
             R.id.workbench_promote_top to R.id.workbench_promote_bottom,
             R.id.workbench_clear_polished_top to R.id.workbench_clear_polished_bottom,
             R.id.workbench_copy_polished_top to R.id.workbench_copy_polished_bottom,
-            R.id.workbench_language_a to R.id.workbench_language_b,
         )) {
             val (top, bottom) = pair
             assertThat(activity.enabled(top)).isEqualTo(activity.enabled(bottom))
         }
+    }
+
+    /**
+     * #250: the two Raw bars are DISTINCT view objects, each owning its own
+     * children. Without this pin every "both copies" assertion above is mute:
+     * an unscoped findViewById from the activity root always returns copy 1.
+     */
+    @Test
+    fun `the two raw bar copies are distinct views and own their children`() {
+        val activity = launch()
+
+        val top = activity.findViewById<View>(R.id.raw_bar_top)
+        val bottom = activity.findViewById<View>(R.id.raw_bar_bottom)
+        assertThat(top).isNotSameInstanceAs(bottom)
+        for (child in listOf(
+            R.id.raw_bar_language,
+            R.id.raw_bar_polish,
+            R.id.raw_bar_copy,
+            R.id.raw_bar_share,
+        )) {
+            assertThat(top.findViewById<View>(child))
+                .isNotSameInstanceAs(bottom.findViewById<View>(child))
+        }
+    }
+
+    /**
+     * #250: BOTH Raw bar copies copy the visible raw text — the ONE copyRaw()
+     * path behind the two bindings, proven per copy (before this ticket no
+     * test touched the bottom copy's copy button at all).
+     */
+    @Test
+    fun `both raw bar copies copy the visible raw text`() {
+        seed("filler", "copy me twice")
+        val activity = launch()
+        activity.showNewest()
+        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_copy)
+        assertThat(clipboardText()).isEqualTo("copy me twice")
+
+        clipboard.clearPrimaryClip()
+        activity.clickInBar(R.id.raw_bar_bottom, R.id.raw_bar_copy)
+        assertThat(clipboardText()).isEqualTo("copy me twice")
     }
 
     /**

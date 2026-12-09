@@ -42,6 +42,13 @@ class WorkbenchLayoutPolicyTest {
 
     private val layout: File = File(moduleDir(), "src/main/res/layout/activity_workbench.xml")
 
+    /**
+     * #250: the Raw bar is ONE definition, included twice from [layout] — the
+     * assertions that used to scan the whole page must read BOTH files, or
+     * they silently lose exactly the views this ticket moved.
+     */
+    private val rawBarLayout: File = File(moduleDir(), "src/main/res/layout/workbench_bar_raw.xml")
+
     /** #213 icon wave: the WorkbenchIconButton style lives next to AppButton. */
     private val themes: File = File(moduleDir(), "src/main/res/values/themes.xml")
 
@@ -112,10 +119,10 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /** The ids of the views directly inside the element with [id]. */
-    private fun childrenOf(id: String): List<String> {
-        val elements = parse(layout)
+    private fun childrenOf(id: String, file: File = layout): List<String> {
+        val elements = parse(file)
         val index = elements.indexOfFirst { it.attributes["android:id"] == "@+id/$id" }
-            .also { if (it < 0) throw AssertionError("activity_workbench.xml declares no element with id $id") }
+            .also { if (it < 0) throw AssertionError("${file.name} declares no element with id $id") }
         return elements
             .filter { it.parent == index }
             .map { it.attributes["android:id"]?.removePrefix("@+id/") ?: "<${it.name}>" }
@@ -158,8 +165,8 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /** The ids of the views directly inside the ROOT element (index 0). */
-    private fun childrenOfRoot(): List<String> {
-        val elements = parse(layout)
+    private fun childrenOfRoot(file: File = layout): List<String> {
+        val elements = parse(file)
         val rootIndex = elements.indexOfFirst { it.name == "LinearLayout" }
         return elements
             .filter { it.parent == rootIndex }
@@ -179,12 +186,12 @@ class WorkbenchLayoutPolicyTest {
             "workbench_stamp",
             "workbench_leftover_actions",
             "workbench_empty_hint",
-            "workbench_actions_raw_top",
+            "raw_bar_top",
             "workbench_raw_toggle",
             "workbench_raw_preview_scroll",
             "workbench_raw_scroll",
             "workbench_raw",
-            "workbench_actions_raw_bottom",
+            "raw_bar_bottom",
             "workbench_actions_polished_top",
             "workbench_polished_toggle",
             "workbench_polished_preview",
@@ -200,17 +207,17 @@ class WorkbenchLayoutPolicyTest {
             if (at(id) < at("workbench_prev")) {
                 violations += "$id must follow the header (#191)"
             }
-            if (at(id) > at("workbench_actions_raw_top")) {
+            if (at(id) > at("raw_bar_top")) {
                 violations += "$id must precede the Raw bar (#191)"
             }
         }
         // Raw bar 1 above the Raw row; the preview and the field between the
         // bars; bar 2 below the field.
         for (id in listOf("workbench_raw_toggle", "workbench_raw_preview_scroll", "workbench_raw")) {
-            if (at(id) < at("workbench_actions_raw_top")) {
+            if (at(id) < at("raw_bar_top")) {
                 violations += "$id must follow the Raw bar copy 1 (#244)"
             }
-            if (at(id) > at("workbench_actions_raw_bottom")) {
+            if (at(id) > at("raw_bar_bottom")) {
                 violations += "$id must precede the Raw bar copy 2 (#244)"
             }
         }
@@ -240,24 +247,30 @@ class WorkbenchLayoutPolicyTest {
      */
     @Test
     fun `both copies of a field bar carry identical children`() {
-        val rawBar = childrenOf("workbench_actions_raw_top")
+        // #250: the Raw bar is ONE file (workbench_bar_raw.xml), included
+        // TWICE — the <include>s carry the layout reference and the ids, the
+        // file itself carries the children (the include has none).
+        val includes = parse(layout).filter {
+            it.name == "include" && it.attributes["layout"] == "@layout/workbench_bar_raw"
+        }
         assertWithMessage(
-            "the Raw bar must read language · polish · copy · share:\n$rawBar"
-        ).that(rawBar).containsExactly(
-            "workbench_language_a",
-            "workbench_polish_a",
-            "workbench_copy_raw_top",
-            "workbench_share_raw_top",
+            "both Raw bars must include the same definition:\n" +
+                includes.map { it.attributes["android:id"] }
+        ).that(includes.map { it.attributes["android:id"] }).containsExactly(
+            "@+id/raw_bar_top",
+            "@+id/raw_bar_bottom",
         ).inOrder()
 
-        val rawBar2 = childrenOf("workbench_actions_raw_bottom")
+        // The shared definition's root carries no id on purpose (the three
+        // copy-specific attributes live at the includes) — hence childrenOfRoot.
+        val rawBar = childrenOfRoot(rawBarLayout)
         assertWithMessage(
-            "Raw bar copy 2 must mirror copy 1 (language · polish · copy · share):\n$rawBar2"
-        ).that(rawBar2).containsExactly(
-            "workbench_language_b",
-            "workbench_polish_b",
-            "workbench_copy_raw_bottom",
-            "workbench_share_raw_bottom",
+            "the Raw bar definition must read language · polish · copy · share:\n$rawBar"
+        ).that(rawBar).containsExactly(
+            "raw_bar_language",
+            "raw_bar_polish",
+            "raw_bar_copy",
+            "raw_bar_share",
         ).inOrder()
 
         val polishedBar = childrenOf("workbench_actions_polished_top")
@@ -412,7 +425,7 @@ class WorkbenchLayoutPolicyTest {
         // scrollers. Everything else stays still — the page itself scrolls
         // for the user only (#240, the StableScrollView root never
         // auto-scrolls).
-        val innerScrollers = parse(layout)
+        val innerScrollers = (parse(layout) + parse(rawBarLayout))
             .filter { it.attributes.containsKey("android:scrollbars") }
             .map { it.attributes["android:id"]?.removePrefix("@+id/") ?: "<${it.name}>" }
 
@@ -492,8 +505,10 @@ class WorkbenchLayoutPolicyTest {
             .that(elementById("workbench_polished").attributes["android:layout_width"])
             .isEqualTo("match_parent")
 
+        // #250: both files — the page alone no longer covers the whole UI.
+        val text = layout.readText() + rawBarLayout.readText()
         assertWithMessage("the Workbench title must not be a header text any more (#178)")
-            .that(layout.readText().contains("@string/workbench_title")).isFalse()
+            .that(text.contains("@string/workbench_title")).isFalse()
     }
 
     /**
@@ -506,7 +521,9 @@ class WorkbenchLayoutPolicyTest {
      */
     @Test
     fun `every icon button wears the borderless icon-button style with a tooltip`() {
-        val iconButtons = parse(layout).filter { it.name == "ImageButton" }
+        // #250: the Raw bar's buttons live in its own file — scan BOTH, or the
+        // pill's three ImageButtons silently drop out of the rule.
+        val iconButtons = (parse(layout) + parse(rawBarLayout)).filter { it.name == "ImageButton" }
         assertWithMessage("the layout declares no ImageButton at all — the scan is vacuous")
             .that(iconButtons).isNotEmpty()
 
@@ -602,7 +619,7 @@ class WorkbenchLayoutPolicyTest {
         val order = orderOf(
             "workbench_stamp",
             "workbench_leftover_actions",
-            "workbench_actions_raw_top",
+            "raw_bar_top",
         )
         fun at(id: String) = order.getValue(id)
 
@@ -610,7 +627,7 @@ class WorkbenchLayoutPolicyTest {
         if (at("workbench_leftover_actions") < at("workbench_stamp")) {
             violations += "workbench_leftover_actions must follow workbench_stamp (#191)"
         }
-        if (at("workbench_leftover_actions") > at("workbench_actions_raw_top")) {
+        if (at("workbench_leftover_actions") > at("raw_bar_top")) {
             violations += "workbench_leftover_actions must precede the field zones (#191)"
         }
 
@@ -655,18 +672,21 @@ class WorkbenchLayoutPolicyTest {
      */
     @Test
     fun `every field bar carries a share button`() {
+        // #250: the two Raw bars share ONE declaration (raw_bar_share in
+        // workbench_bar_raw.xml), so there are THREE declarations for four
+        // slots — the assertion is "every bar carries the glyph", not a count
+        // of four separate buttons.
         val shareIds = listOf(
-            "workbench_share_raw_top",
-            "workbench_share_raw_bottom",
-            "workbench_share_polished_top",
-            "workbench_share_polished_bottom",
+            "@+id/raw_bar_share",
+            "@+id/workbench_share_polished_top",
+            "@+id/workbench_share_polished_bottom",
         )
-        val shareButtons = parse(layout).filter {
-            it.attributes["android:id"] in shareIds.map { id -> "@+id/$id" }
+        val shareButtons = (parse(layout) + parse(rawBarLayout)).filter {
+            it.attributes["android:id"] in shareIds
         }
         assertWithMessage(
-            "the share buttons declare fewer than their four slots — the scan is vacuous"
-        ).that(shareButtons.map { it.attributes["android:id"] }).hasSize(4)
+            "the share buttons declare fewer than their three slots — the scan is vacuous"
+        ).that(shareButtons.map { it.attributes["android:id"] }).hasSize(3)
 
         val violations = mutableListOf<String>()
         for (button in shareButtons) {
