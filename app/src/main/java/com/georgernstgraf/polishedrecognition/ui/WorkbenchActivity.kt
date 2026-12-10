@@ -836,13 +836,20 @@ class WorkbenchActivity : Activity() {
     internal fun stickyBarPx(): Int = maxOf(polishedBottom.view.height, 0)
 
     /** #173 decision 4: entering the Workbench must show the soft keyboard. */
-    private fun revealSoftKeyboard() {
-        rawField.post {
+    private fun revealSoftKeyboard() = requestKeyboard(rawField)
+
+    /**
+     * #258: the one keyboard request — a seam so the Robolectric tests can
+     * OBSERVE the request (the shadow IME reports nothing). Production shows
+     * the system IME for the given field.
+     */
+    internal var requestKeyboard: (View) -> Unit = { view ->
+        view.post {
             val imm = getSystemService(InputMethodManager::class.java)
-            imm?.showSoftInput(rawField, InputMethodManager.SHOW_IMPLICIT)
+            imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
             // The compat path is the one OxygenOS listens to once the window
             // is focused; both are idempotent while the IME is already up.
-            WindowCompat.getInsetsController(window, rawField)?.show(WindowInsetsCompat.Type.ime())
+            WindowCompat.getInsetsController(window, view)?.show(WindowInsetsCompat.Type.ime())
         }
     }
 
@@ -878,6 +885,15 @@ class WorkbenchActivity : Activity() {
         // depend on the Raw cap.
         polishedBottom.view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             applyRawHeights()
+        }
+        // #258: the collapsed preview (its scroll surface, its greyed text
+        // and its "None Yet") is a door into the field it stands for — the
+        // text itself is not clickable, so the surface carries the tap.
+        for (view in listOf(rawPreviewScroll, rawPreview, noneYetRaw)) {
+            view.setOnClickListener { openFromPreview(isRaw = true) }
+        }
+        for (view in listOf(polishedPreview, noneYetPolished)) {
+            view.setOnClickListener { openFromPreview(isRaw = false) }
         }
         // D11b: a CHANGED raw field losing focus delivers itself; an unchanged
         // field left delivers nothing (the content is already the visible
@@ -961,6 +977,26 @@ class WorkbenchActivity : Activity() {
         // #244: the bar visibility IS part of the state matrix — updateChrome
         // is the one bind point, the toggles re-run it.
         updateChrome()
+    }
+
+    /**
+     * #258: a tap on the COLLAPSED preview is a door into the field it stands
+     * for (the preview area, the Raw preview, or either "None Yet"
+     * placeholder). Raw opens in EDIT mode — focused, keyboard requested;
+     * Polished is a `TextView` and takes no focus. A leftover page carries no
+     * text: its section opens, but never focus and never a keyboard
+     * (`pitfalls/workbench.md`). An already open section changes nothing.
+     */
+    private fun openFromPreview(isRaw: Boolean) {
+        val alreadyOpen = if (isRaw) rawExpanded else polishedExpanded
+        if (alreadyOpen) return
+        setSectionExpanded(isRaw = isRaw, expanded = true)
+        // #244: the bars/placeholders follow the state — one bind point.
+        updateChrome()
+        if (!isRaw) return
+        if (pages.getOrNull(index) is WorkbenchPage.Leftover) return
+        rawField.requestFocus()
+        requestKeyboard(rawField)
     }
 
     /**

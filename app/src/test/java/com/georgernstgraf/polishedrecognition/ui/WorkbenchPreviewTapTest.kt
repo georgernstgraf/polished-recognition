@@ -1,0 +1,196 @@
+package com.georgernstgraf.polishedrecognition.ui
+
+import android.view.View
+import android.widget.EditText
+import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
+import com.georgernstgraf.polishedrecognition.R
+import com.georgernstgraf.polishedrecognition.dictation.DictationStore
+import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
+import com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.Dispatchers
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.io.File
+
+/**
+ * #258: tapping a COLLAPSED preview opens the field it stands for.
+ *
+ * - Raw opens in edit mode: focused, keyboard requested. The request is
+ *   observed through the `requestKeyboard` seam — the shadow IME reports
+ *   nothing, and an assertion on the real `InputMethodManager` would pin the
+ *   shadow's behaviour instead of ours.
+ * - Polished is a `TextView`: opened read-only, no focus, no keyboard.
+ * - "None Yet" reacts like the preview it replaces.
+ * - A leftover page has no text and never takes focus
+ *   (`pitfalls/workbench.md`) — its section opens, nothing else.
+ *
+ * No assertion touches heights or text metrics: under Robolectric's legacy
+ * graphics every text measures the same (`pitfalls/testing.md`).
+ */
+@RunWith(RobolectricTestRunner::class)
+class WorkbenchPreviewTapTest {
+
+    private val context get() = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
+
+    private val leftoverSession = "20260101-1200-bbbbbbbb"
+
+    @Before
+    fun setUp() {
+        context.getSharedPreferences("polished_recognition_settings", 0).edit().clear().commit()
+        File(context.filesDir, DictationStore.DIR_NAME).deleteRecursively()
+        File(context.filesDir, FragmentJournal.DIR_NAME).deleteRecursively()
+        context.recoveryCoordinator.recordReplayFailures = false
+        context.backgroundRecoveryStarted = true
+    }
+
+    private fun seed(vararg texts: String): DictationStore {
+        val store = DictationStore(context, fifoSize = { 10 })
+        texts.forEach { store.append(it) }
+        return store
+    }
+
+    /** #188: a dead token (AUTH) keeps the auto path off the network. */
+    private fun seedLeftover(sessionId: String = leftoverSession) {
+        val audio = File(context.cacheDir, "seed-$sessionId.wav")
+            .apply { writeBytes(ByteArray(64)) }
+        context.fragmentJournal.writePending(
+            sessionId,
+            FragmentJournal.FragmentRecord(index = 0, durationMs = 7_000L, preRollMs = 1_000L),
+            audio
+        )
+        context.fragmentJournal.markFailed(sessionId, 0, "HTTP 401", failureClass = "AUTH", httpCode = 401)
+    }
+
+    private fun launch(): WorkbenchActivity {
+        val controller = Robolectric.buildActivity(WorkbenchActivity::class.java)
+        controller.get().ioDispatcher = Dispatchers.Unconfined
+        return controller.setup().get().also { idle() }
+    }
+
+    private fun idle() =
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+
+    private fun WorkbenchActivity.raw() = findViewById<EditText>(R.id.workbench_raw)
+
+    private fun WorkbenchActivity.toggleRaw() =
+        findViewById<View>(R.id.raw_bar_top).findViewById<View>(R.id.raw_bar_toggle).performClick()
+
+    private fun WorkbenchActivity.togglePolished() =
+        findViewById<View>(R.id.polished_bar_top).findViewById<View>(R.id.polished_bar_toggle)
+            .performClick()
+
+    private fun WorkbenchActivity.rawPreviewScroll() =
+        findViewById<MaxHeightScrollView>(R.id.workbench_raw_preview_scroll)
+
+    private fun WorkbenchActivity.visible(id: Int) =
+        findViewById<View>(id).visibility == View.VISIBLE
+
+    /** ◀/▶ enter the ring at the newest page (one stored entry is enough). */
+    private fun WorkbenchActivity.showNewest() = findViewById<View>(R.id.workbench_next).performClick()
+
+    @Test
+    fun `a tap on the collapsed raw preview opens the field with focus and the keyboard`() {
+        seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+        val requests = mutableListOf<View>()
+        activity.requestKeyboard = { requests += it }
+        activity.toggleRaw()
+        assertThat(activity.raw().isEnabled).isFalse()
+
+        activity.rawPreviewScroll().performClick()
+
+        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isFalse()
+        assertThat(activity.raw().isEnabled).isTrue()
+        assertThat(activity.raw().hasFocus()).isTrue()
+        assertThat(requests).containsExactly(activity.raw())
+        // Collapsing is not an edit: the text is untouched.
+        assertThat(activity.raw().text.toString()).isEqualTo("raw text")
+
+        // Raw is already open — a second tap changes nothing (and asks no
+        // second time for the keyboard).
+        activity.rawPreviewScroll().performClick()
+        assertThat(requests).containsExactly(activity.raw())
+    }
+
+    @Test
+    fun `a tap on the raw None-Yet placeholder opens the field too`() {
+        val activity = launch()
+        val requests = mutableListOf<View>()
+        activity.requestKeyboard = { requests += it }
+        activity.toggleRaw()
+        assertThat(activity.visible(R.id.workbench_none_yet_raw)).isTrue()
+
+        activity.findViewById<View>(R.id.workbench_none_yet_raw).performClick()
+
+        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isFalse()
+        assertThat(activity.raw().hasFocus()).isTrue()
+        assertThat(requests).containsExactly(activity.raw())
+    }
+
+    @Test
+    fun `a tap on the collapsed polished preview opens polished only - no focus, no keyboard`() {
+        val store = seed("filler", "raw text")
+        store.updatePolished(store.loadAll().last().id, "polished text")
+        val activity = launch()
+        activity.showNewest()
+        val requests = mutableListOf<View>()
+        activity.requestKeyboard = { requests += it }
+        activity.togglePolished()
+        assertThat(activity.visible(R.id.workbench_polished)).isFalse()
+
+        activity.findViewById<View>(R.id.workbench_polished_preview).performClick()
+
+        assertThat(activity.visible(R.id.workbench_polished)).isTrue()
+        assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
+        // Polished is a TextView: no keyboard, and Raw is left exactly as it was.
+        assertThat(requests).isEmpty()
+        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+        assertThat(activity.raw().hasFocus()).isTrue()
+    }
+
+    @Test
+    fun `a tap on the polished None-Yet placeholder opens polished only`() {
+        seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+        val requests = mutableListOf<View>()
+        activity.requestKeyboard = { requests += it }
+        activity.togglePolished()
+        assertThat(activity.visible(R.id.workbench_none_yet_polished)).isTrue()
+
+        activity.findViewById<View>(R.id.workbench_none_yet_polished).performClick()
+
+        assertThat(activity.visible(R.id.workbench_polished)).isTrue()
+        assertThat(activity.visible(R.id.workbench_none_yet_polished)).isFalse()
+        assertThat(requests).isEmpty()
+        assertThat(activity.raw().hasFocus()).isTrue()
+    }
+
+    @Test
+    fun `a tap on the raw preview of a leftover page opens no focus and no keyboard`() {
+        seedLeftover()
+        val activity = launch()
+        activity.showNewest()
+        val requests = mutableListOf<View>()
+        activity.requestKeyboard = { requests += it }
+        activity.toggleRaw()
+        assertThat(activity.raw().isEnabled).isFalse()
+
+        activity.rawPreviewScroll().performClick()
+
+        // The page carries no text: the section may open, the field stays
+        // read-only and never takes focus or a keyboard (pitfalls/workbench.md).
+        assertThat(activity.raw().isEnabled).isFalse()
+        assertThat(activity.raw().isFocusable).isFalse()
+        assertThat(activity.raw().hasFocus()).isFalse()
+        assertThat(requests).isEmpty()
+    }
+}
