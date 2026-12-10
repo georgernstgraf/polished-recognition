@@ -3,6 +3,9 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The open Raw field is as tall as its text — no cap and no inner scrollbar:
+  the page scrolls, the bars stay pinned and the caret stays in view while you
+  dictate. (2026-12-10, #267)
 - The Workbench bars spread their buttons evenly over the full width and separate
   them with a fine hairline like the keyboard bar's. On a narrow phone the red
   bar breaks after the language choice instead of squeezing it: the access
@@ -34,9 +37,9 @@ ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
   show one tidy bar with a greyed preview or an honest "None Yet" instead of
   dead space, the action bar sticks to the bottom, and Share hands the text to
   any app — WhatsApp, Telegram, GitHub — through the chooser (since #264 with
-  the remembered app's logo as a second, direct button beside the glyph); even
-  with the system keyboard open the editing field keeps a usable
-  third of the screen. (2026-12-08, #244)
+  the remembered app's logo as a second, direct button beside the glyph); the
+  open Raw field is as tall as its text, the page scrolls, the bars stay pinned
+  and the caret stays in view. (2026-12-08, #244)
 - The dictation preview now sits at the very top of the keyboard: it grows while
   you dictate, stops at half the free screen space and then scrolls (with a
   visible scrollbar, always showing the newest text) — only the five buttons at

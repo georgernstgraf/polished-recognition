@@ -5,13 +5,48 @@ description: The Workbench pages, the entry model, the polish sites and the reco
 tags: [knowledge, state, workbench]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-10T12:00:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
-sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251", "#253", "#254", "#255", "#256", "#257", "#263", "#264", "#265", "#266"]
+sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251", "#253", "#254", "#255", "#256", "#257", "#263", "#264", "#265", "#266", "#267"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #267 — das offene Raw-Feld ist ungedeckelt; die Seite scrollt und hält den Cursor zwischen den Leisten (2026-12-10, implementiert)
+
+- **Produktion:** `activity_workbench.xml` — `workbench_raw_scroll` gelöscht, `workbench_raw`
+  liegt direkt in `workbench_raw_section` (`wrap_content`, `minLines=2`, kein
+  `android:scrollbars`, `paddingStart/End` 8 dp am Feld selbst). `ui/WorkbenchRawHeights.kt` —
+  `expandedCapPx`/`expandedCapFloorPx`/`minExpandedCapFraction` und der
+  `ImeTranscriptHeightPolicy`-Import weg; das Objekt trägt nur noch den Vorschau-Deckel und
+  schließt in `fixedRowsPx` das offene Feld aus. Neu `ui/WorkbenchCaretPolicy.kt` (rein):
+  `targetScrollY(caretTop, caretBottom, scrollY, windowHeight, topOccupied, bottomOccupied)`
+  (null im freien Band, sonst nächste Position, nie negativ), `topEdgeOccupiedPx`,
+  `bottomEdgeOccupiedPx`. `WorkbenchActivity`: `scrollRawToCaret` rechnet die Cursor-Zeile über
+  `pageTopOf` in Seiten-Koordinaten und macht EIN `scrollRoot.scrollTo`; die Belegung kommt aus
+  `translationY` der gerade klebenden Raw-Leisten; das #244-Gate
+  (`caretFollowLength`/`caretFollowEnd`) bleibt; `applyRawSection` schaltet jetzt
+  `rawField.isVisible` statt des Scrollers.
+- **Tests:** `WorkbenchCaretPolicyTest` neu (13: Band-Innen/Außen/Kante, mitwanderndes Band,
+  leere Leisten, nie negativ, zu hohe Zeile, kein Fenster, Rand-Belegung). `WorkbenchRawHeightsTest`
+  5 → 2 (nur Vorschau-Deckel + sichtbare Höhe). `WorkbenchRawContractTest` umgeschrieben:
+  „an expanded raw area is uncapped — it is as tall as its text" (Eltern = Abschnitt, Höhe =
+  Textblock + Paddings, Seite länger als das Fenster), der Synthetik-Zeilen-Test pinnt jetzt den
+  VOLLEN Vorschau-Deckel (before − 100 px, unabhängige Arithmetik, +100 px zurück), der
+  IME-Test den Vorschau-Deckel am geschrumpften Fenster, neu „during a dictation the page keeps
+  the caret between the bars" + „a caret that already lies between the bars leaves the page
+  still"; der Request-Test heißt „only the caret policy scrolls it" und misst, dass der Request
+  die Position NICHT bewegt. `WorkbenchActivityTest`-Caret-Test auf die Seite portiert,
+  `visible(workbench_raw_scroll)` → `visible(workbench_raw)`. `WorkbenchLayoutPolicyTest`:
+  Abschnitts-Kinder, Reihenfolge, Inhaltsflächen (#257: das Feld IST jetzt Fläche), genau EIN
+  innerer Scroller (Vorschau). `WorkbenchStickyBarsTest`: kurzer Raw-Text, damit der
+  Abschnitt wie zuvor im Fenster endet.
+- **Gerät:** Installation auf den angeschlossenen Geräten, Owner-Check auf OnePlus und A03
+  (30 Zeilen diktieren → Cursor über der unteren Pille, Seite scrollt mit, Pillen stehen).
+- **Doku:** `docs/help.html` + `docs/FEATURES.md` (#244-Satz ersetzt), `docs/ai/CONVENTIONS.md`
+  (Feld-Bullet neu), `docs/ai/decisions/workbench.md` (neuer Eintrag; #239/#240 und #244 als
+  abgelöst markiert), `docs/ai/ARCHITECTURE.md` (Raw-Zeile).
 
 ## #266 — die Leisten kleben im eigenen Feld; die untere Polished-Leiste lebt im Abschnitt (2026-12-10, implementiert)
 

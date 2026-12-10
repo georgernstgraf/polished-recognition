@@ -11,6 +11,43 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-10: #267 — das offene Raw-Feld hat keinen Deckel mehr: es ist so hoch wie sein Text, die SEITE scrollt, der Cursor bleibt zwischen den Leisten
+
+Owner (Epik #249, Regeln 8-9): „die deckelung des editierbaren raums fällt weg" und im
+Wireframe-B „dem text soviel platz machen, wie er braucht, und scrollen. ein fach gutes UI
+bitte!" Damit ist der Vertrag „ausgeklappt editierbar in begrenztem Gebiet" (#239), das „die
+Seite bewegt sich beim Diktieren nicht" (#240) und die Deckel-Formel mit 30-%-Mindesthöhe
+(#244) abgelöst. Vier Entscheidungen tragen das:
+
+- **Das Feld liegt DIREKT im Abschnitt.** `workbench_raw_scroll` ist weg; `workbench_raw` ist
+  ein `wrap_content`-EditText zwischen den beiden Raw-Leisten, mit `minLines=2` und OHNE
+  `android:scrollbars`. Der 8-dp-Rand links/rechts ist seit #267 das Feld SELBST (es ist eine
+  Inhaltsfläche im Sinne von #257, der Scroller, der ihn trug, ist gelöscht).
+  `expandedCapPx`, `expandedCapFloorPx`, `minExpandedCapFraction` und der Ausklapp-Zweig in
+  `applyRawHeights()` sind mit ihrem Vertrag entfernt; `WorkbenchRawHeights` trägt nur noch
+  den VORSCHAU-Deckel (`previewCapPx`, `visibleHeightPx`, `fixedRowsPx`, `marginsPx`), und
+  `fixedRowsPx` schließt seit #267 das offene Raw-Feld selbst aus (unbeschränkte Höhe).
+- **Die Cursor-Regel ist reine Arithmetik** (`ui/WorkbenchCaretPolicy`, tabellarisch getestet):
+  `targetScrollY(caretTop, caretBottom, scrollY, fensterHöhe, obenBelegt, untenBelegt)` gibt
+  `null` zurück, solange die Cursor-ZEILE im freien Band `[scrollY + obenBelegt,
+  scrollY + fensterHöhe − untenBelegt]` liegt, sonst das NÄCHSTE `scrollY`, das sie hineinbringt
+  (nie negativ). `obenBelegt`/`untenBelegt` sind die Höhen der GERADE KLEBENDEN Leisten:
+  `topEdgeOccupiedPx`/`bottomEdgeOccupiedPx` schneiden das Viewport-Rechteck der Leiste
+  (Abschnitt-Top − scrollY + `translationY`) gegen die Fensterkante. Ein Abschnitt, der nicht
+  höher ist als seine Leisten, meldet 0 — dann ist das ganze Fenster frei.
+- **Das #244-Gate des Caret-Snaps bleibt.** `scrollRawToCaret` feuert weiter nur bei ECHTER
+  Text- oder Cursor-Änderung (`caretFollowLength`/`caretFollowEnd`); ein fremdes Re-Layout
+  (Tastatur, Drehung, Resize) scrollt nicht. Neu ist nur das Ziel: die Cursor-Zeile in
+  SEITEN-Koordinaten (`pageTopOf`, die Summe der `top`s bis zum ScrollView) und EIN
+  `scrollRoot.scrollTo(0, ziel)`. Der Scroll-Listener pinnt die Leisten dabei sofort neu.
+- **Die Seite weigert sich weiter — sie wird nur BEWUSST bewegt.** `requestChildRectangleOnScreen`
+  bleibt `false` (#240): kein Bring-into-view-Wunsch (IME, Feld) verschiebt die Seite. Der
+  Caret-Policy-Aufruf ist der EINZIGE gewollte Scroller, kein Request. Konsequenz, die der
+  Owner am Gerät beurteilt: beim Öffnen eines langen Diktats positioniert sich die Seite am
+  Cursor (= Textende) — genau die Stelle, die vorher der innere Scroller zeigte.
+- **Unberührt:** der Vorschau-Deckel samt eigenem Scroller, `requestChildRectangleOnScreen` =
+  `false`, das IME, die Auslieferungswege, `app/lint.xml`, `docs/FEATURES.md`-Historie.
+
 ## 2026-12-10: #266 — die Leisten KLEBEN: oben und unten am Fensterrand, solange man im eigenen Feld ist; die Leisten-Regel von #244 ist damit abgelöst
 
 Der Owner (Epik #249, Regel 9): „die begrenzenden action-leisten bleiben sticky am oberen bzw.
@@ -252,6 +289,12 @@ und Aussehen unverändert.
 
 ## 2026-12-08: #244 — der #239-Vertrag ist AMENDIERT: die Vorschau ist zurück, die Leisten-Regeln, „None Yet" verbindlich, der Spinner repariert, Share über den Chooser
 
+> **ABGELÖST (#267, 2026-12-10): der DECKEL des offenen Raw.** „ausgeklappt editierbar in
+> einem höhengedeckelten Gebiet", `expandedCapPx`, `expandedCapFloorPx` und die
+> 30-%-Mindesthöhe sind mit `workbench_raw_scroll` gelöscht (siehe Eintrag oben). Weiter
+> gelten: der Vorschau-Deckel, das #244-Gate des Caret-Snaps (nur echte Text-/Cursor-Änderung),
+> „None Yet", der Spinner-Fix, der Seed-Guard und der Share-Weg.
+
 Owner-Diktat zur soeben ausgelieferten Workbench-Neugestaltung (#239/#240 + #238): „Bei der
 Neugestaltung der Workbench sind Fehler passiert." Drei Wellen, alle verbindlich:
 
@@ -357,6 +400,12 @@ bei Beschreibungen — also müssen Vorschläge sichtbar sein.
   `ImeTranscriptHeightPolicy` (#232, Cap = halber restlicher Platz).
   **#240:** beim Diktieren in die Workbench darf die SEITE nicht mehr
   verrutschen — das Wachsen wird intern bewältigt.
+  **ABGELÖST (#267, 2026-12-10):** beide Klauseln — das höhengedeckelte
+  Editiergebiet (#239) und „die Seite bewegt sich nicht" (#240) — sind
+  gelöst. Das offene Feld ist so hoch wie sein Text, die SEITE scrollt und
+  `ui/WorkbenchCaretPolicy` hält die Cursor-Zeile zwischen den Leisten; die
+  Seite weigert sich weiter gegen Bring-into-view-Wünsche
+  (`requestChildRectangleOnScreen` bleibt `false`). Siehe Eintrag oben.
 - **Die Polier-Zeile (#242):** mittig zwischen Sprachauswahl und KI-Icon ein
   button-artiger Spinner **80 / 120 / 200 / „ohne Zeilenumbruch"**,
   bidirektional gekoppelt mit der Settings-Einstellung „Zeilenumbruch in der
