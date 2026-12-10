@@ -59,13 +59,14 @@ installiert (Owner lief selbst `installrelease`). Danach kamen vier weitere Befu
    help.html (nennt den Disc nie — nichts zu ändern), decisions/workbench.md (#264-Nachtrag),
    pitfalls/workbench.md (Spaltenbreiten-Oval-Fallstrick).
 
-**Repo-State:** die Befund-7/8-Umsetzung ist committed (`ee88b4d`, gepusht). Befund 10 liegt
-als ZWEITER Commit vor dem nächsten Push bereit (Suite grün, Lint-Anteil im Testlauf).
+**Repo-State:** die Befund-7/8-Umsetzung ist committed (`ee88b4d`), Befund 10 ist committed
+und GEPUSHT (`290a9b9`, Hook-Suite grün) und auf allen drei Geräten installiert (in-place
+10:49). Die temporären Diagnose-Logs (`WorkbenchBand`) leben noch im Code — Befund 9.
 
 **Nächste Session:** (1) Befund 9 debuggen (Schritte oben), (2) Diagnose-Logs entscheiden,
-(3) Commit für Befund 10 pushen + installRelease auf die angeschlossenen Geräte, (4) Suite
-grün halten, (5) Persistenz-Pass fertigstellen (HISTORY/STATE-Abschluss, okf-check), (6)
-Issue-Kommentar mit Befunden 7–10 + Owner-Checkliste, `owner-verdict`-Label bleibt.
+(3) Suite grün → Commit mit #270 → Push (pre-push-Hook läuft), (4) Persistenz-Pass
+fertigstellen (HISTORY/STATE-Abschluss, okf-check), (5) Issue-Kommentar mit Befunden 7–10 +
+Owner-Checkliste, `owner-verdict`-Label bleibt.
 
 **Aus der Wellen-Abnahme noch offen (unverändert):** das Pixel startet die App nicht (`Error
 type 3`, GrapheneOS-USB-Sperre — Neustart/Entsperren löst es mutmaßlich); auf dem A03 rutschte
