@@ -3,6 +3,11 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The Workbench bars spread their buttons evenly over the full width and separate
+  them with a fine hairline like the keyboard bar's. On a narrow phone the red
+  bar breaks after the language choice instead of squeezing it: the access
+  button and the language keep the first line, the actions share the second as
+  equal columns. (2026-12-10, #265)
 - Every field bar now ends in a share PAIR: the share glyph opens the app
   chooser, and the logo of the app you picked last appears beside it on a small
   circle — one tap on the logo sends the same text straight there, without the

@@ -10,12 +10,20 @@
   (#244/#213). #259: this bar carries no polish button; polishing again runs
   from the Raw bar's ✦ (the one pipeline). Both copies are visible in every
   field state (#255).
+
+  #265 (epic #249, rule 10) — EVENLY DISTRIBUTED: the bar never wraps, it
+  spreads its buttons over the full width as equal columns (`0dp` + weight;
+  the access button is the first column). The share include carries the weight
+  of its VISIBLE buttons — one glyph, or glyph + logo — so after the first
+  share six equal columns share the row (wireframe C), and five while there is
+  no remembered app (wireframe E). The root is a `ui/DividedRow` and draws its
+  own strokes between visible neighbours (1 dp, `@color/recording_divider`).
 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.georgernstgraf.polishedrecognition.ui.DividedRow xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/neutral_pill"
-    android:gravity="center_vertical|end"
+    android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="4dp"
     android:paddingEnd="4dp">
@@ -23,16 +31,21 @@
     <!-- #253: the access button (chevron + field icon) heads the bar — one
          48-dp target that expands or collapses the Polished field without the
          keyboard. Shared shape in workbench_field_toggle.xml; the icon, the
-         description and the tint come from ui/PolishedBar. -->
+         description and the tint come from ui/PolishedBar. #265: at its
+         include it becomes the FIRST COLUMN (0dp + weight), its chevron and
+         icon stay centred in it. -->
     <include
         android:id="@+id/polished_bar_toggle"
         layout="@layout/workbench_field_toggle"
-        android:layout_width="48dp"
-        android:layout_height="48dp" />
+        android:layout_width="0dp"
+        android:layout_height="48dp"
+        android:layout_weight="1" />
 
     <ImageButton
         android:id="@+id/polished_bar_trash"
         style="@style/WorkbenchIconButton"
+        android:layout_width="0dp"
+        android:layout_weight="1"
         android:contentDescription="@string/workbench_clear_polished"
         android:src="@drawable/ic_delete_outline"
         android:tooltipText="@string/workbench_clear_polished"
@@ -41,6 +54,8 @@
     <ImageButton
         android:id="@+id/polished_bar_promote"
         style="@style/WorkbenchIconButton"
+        android:layout_width="0dp"
+        android:layout_weight="1"
         android:contentDescription="@string/workbench_promote"
         android:src="@drawable/ic_promote"
         android:tooltipText="@string/workbench_promote"
@@ -49,6 +64,8 @@
     <ImageButton
         android:id="@+id/polished_bar_copy"
         style="@style/WorkbenchIconButton"
+        android:layout_width="0dp"
+        android:layout_weight="1"
         android:contentDescription="@string/workbench_copy_polished_desc"
         android:src="@drawable/ic_copy"
         android:tooltipText="@string/workbench_copy_polished_desc"
@@ -57,8 +74,13 @@
     <!-- #264 (epic #249, rule 12): the share PAIR — the glyph opens the app
          chooser, the app logo beside it sends straight to the last used app.
          ONE module for both bars; the tint is adopted from the bin by
-         ui/SharePair, so no colour is declared on the included buttons. -->
+         ui/SharePair, so no colour is declared on the included buttons.
+         #265: the pair is a column of its own per VISIBLE button (weight 2
+         with a remembered app, 1 without) — ui/SharePair owns that weight. -->
     <include
         android:id="@+id/polished_bar_share"
-        layout="@layout/workbench_bar_share" />
-</LinearLayout>
+        layout="@layout/workbench_bar_share"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="2" />
+</com.georgernstgraf.polishedrecognition.ui.DividedRow>

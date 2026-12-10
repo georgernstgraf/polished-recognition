@@ -2,9 +2,13 @@ package com.georgernstgraf.polishedrecognition.ui
 
 import android.graphics.drawable.Drawable
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.LinearLayout
+import androidx.core.view.isVisible
 import com.georgernstgraf.polishedrecognition.R
+import kotlin.math.roundToInt
 
 /**
  * #264: the share PAIR of a field bar — `layout/workbench_bar_share.xml`,
@@ -27,8 +31,16 @@ import com.georgernstgraf.polishedrecognition.R
  * `imageTintList` of an action button of the bar that owns this copy (the
  * [FieldToggle] rule of #253). Only the glyph is ever tinted: a foreign app's
  * logo keeps its own colours on the chip (rule R2/N2).
+ *
+ * #265: the pair is also one COLUMN of its bar. Which width that column has
+ * depends on the bar's arrangement (the Raw pill's wrap, the Polished bar's
+ * even distribution), so both bar classes ask [distributeAsColumns] for it:
+ * as columns, the pair spans one column per VISIBLE button — glyph alone while
+ * nothing is remembered, glyph + logo afterwards (epic #249, wireframes D/E).
+ * A pair that spans two columns and holds one button would leave the glyph
+ * floating in half a column.
  */
-internal class SharePair(root: View, tintSource: ImageView) {
+internal class SharePair(private val root: View, tintSource: ImageView) {
 
     /** The one always-present button: the share glyph in the bar's tint. */
     private val pick: ImageButton = root.findViewById(R.id.bar_share_pick)
@@ -36,8 +48,46 @@ internal class SharePair(root: View, tintSource: ImageView) {
     /** The remembered-app button: starts GONE, gets the logo and the chip. */
     private val direct: ImageButton = root.findViewById(R.id.bar_share_direct)
 
+    /** The arrangement last asked for — re-applied when a button appears (#265). */
+    private var columns = false
+
+    /**
+     * #265: called after a button appeared or disappeared, so the OWNING bar can
+     * re-decide its arrangement — a remembered logo adds a 48-dp column to the
+     * fixed width the wrap rule plans with.
+     */
+    var onButtonsChanged: (() -> Unit)? = null
+
     init {
         pick.imageTintList = tintSource.imageTintList
+    }
+
+    /** How many buttons this pair currently shows — 1 (glyph) or 2 (glyph + logo). */
+    fun visibleButtonCount(): Int = if (direct.isVisible) 2 else 1
+
+    /**
+     * #265: the pair as equal columns ([on]) or as natural 48-dp squares
+     * (off — the one-row Raw pill). In column mode the pair spans one column
+     * per visible button and each button fills one column; the bar classes
+     * call this on every arrangement change, [showTarget] whenever a logo
+     * appears or goes.
+     */
+    fun distributeAsColumns(on: Boolean) {
+        columns = on
+        setColumn(pick, on)
+        setColumn(direct, on)
+        val params = root.layoutParams as LinearLayout.LayoutParams
+        params.width = if (on) 0 else ViewGroup.LayoutParams.WRAP_CONTENT
+        params.weight = if (on) visibleButtonCount().toFloat() else 0f
+        root.layoutParams = params
+    }
+
+    private fun setColumn(button: View, column: Boolean) {
+        val params = button.layoutParams as LinearLayout.LayoutParams
+        params.width =
+            if (column) 0 else (BUTTON_DP * button.resources.displayMetrics.density).roundToInt()
+        params.weight = if (column) 1f else 0f
+        button.layoutParams = params
     }
 
     /**
@@ -66,13 +116,22 @@ internal class SharePair(root: View, tintSource: ImageView) {
     fun showTarget(icon: Drawable?) {
         if (icon == null) {
             direct.setImageDrawable(null)
-            direct.visibility = View.GONE
-            return
+            direct.isVisible = false
+        } else {
+            direct.setImageDrawable(icon)
+            // R2/N2: the logo keeps its own colours — the one-colour silhouette
+            // of a tinted foreign icon is never acceptable.
+            direct.imageTintList = null
+            direct.isVisible = true
         }
-        direct.setImageDrawable(icon)
-        // R2/N2: the logo keeps its own colours — the one-colour silhouette
-        // of a tinted foreign icon is never acceptable.
-        direct.imageTintList = null
-        direct.visibility = View.VISIBLE
+        // #265: the column weight follows the VISIBLE buttons — and the bar may
+        // have to wrap differently now (one 48-dp column more or less).
+        distributeAsColumns(columns)
+        onButtonsChanged?.invoke()
+    }
+
+    companion object {
+        /** The 48-dp square every bar button gets from `@style/WorkbenchIconButton` (#213). */
+        private const val BUTTON_DP = 48
     }
 }

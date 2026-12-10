@@ -23,8 +23,14 @@
   48dp bar, so this one draws at its own box size and the logo sits INSIDE the
   disc instead of on top of it. Its ripple comes from `android:foreground`,
   because the background is the chip itself.
+
+  #265: the pair is a row of the bar like any other, so it is a `ui/DividedRow`
+  too — the stroke between glyph and logo (epic #249, wireframe A: `[Sh] | [Tm]`)
+  comes from it, and disappears with the logo when there is none. Its two
+  buttons are natural 48-dp squares here; `ui/SharePair.distributeAsColumns`
+  gives them (and this row's weight) the equal-column shape of #265.
 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.georgernstgraf.polishedrecognition.ui.DividedRow xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
@@ -48,4 +54,4 @@
         android:scaleY="1"
         android:tooltipText="@string/workbench_share_direct"
         android:visibility="gone" />
-</LinearLayout>
+</com.georgernstgraf.polishedrecognition.ui.DividedRow>

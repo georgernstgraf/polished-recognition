@@ -21,7 +21,9 @@ import com.georgernstgraf.polishedrecognition.R
  * It stays a thin view wrapper (no rules of its own): which controls are
  * enabled comes from [WorkbenchActions.enabled], the share ICON rule lives in
  * [SharePair] (#264: the glyph opens the picker, the remembered app's logo
- * beside it sends directly).
+ * beside it sends directly). #265 adds exactly one structural fact: the bar's
+ * buttons are equal columns over the full width (epic #249, rule 10), which
+ * lives in the layout plus the pair's dynamic column weight.
  */
 internal class PolishedBar(private val root: View) {
 
@@ -48,6 +50,13 @@ internal class PolishedBar(private val root: View) {
     init {
         toggle.setIcon(R.drawable.ic_field_polished)
         toggle.setContent(root.context.getString(R.string.workbench_polished_toggle_desc))
+        // #265 (epic #249, rule 10): this bar never wraps — its buttons are
+        // equal columns over the full width (declared as `0dp` + weight in the
+        // layout, the access button as the first column). Only the share pair's
+        // column weight is dynamic: one column per VISIBLE button (glyph, or
+        // glyph + remembered logo), so the six slots of wireframe C stay equal
+        // and the five of wireframe E stay equal too.
+        share.distributeAsColumns(true)
     }
 
     /**
