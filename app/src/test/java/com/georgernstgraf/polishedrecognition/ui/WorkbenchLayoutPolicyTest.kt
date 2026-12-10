@@ -557,19 +557,22 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #189 with the #244 amendment and the #256 deletion: Polished keeps its
-     * one-line ellipsised preview while collapsed, and Raw's collapsed
-     * stand-in is the greyed preview area — but there is NO caption row above
-     * either field any more: the access button of the bars (#253) is the one
-     * switch, and the "Polished"/"Raw" labels are gone with the rows.
+     * #189 with the #244 amendment, the #256 deletion and the #260 line count:
+     * Polished keeps its ellipsised preview (three lines since #260) while
+     * collapsed, and Raw's collapsed stand-in is the greyed preview area — but
+     * there is NO caption row above either field any more: the access button of
+     * the bars (#253) is the one switch, and the "Polished"/"Raw" labels are
+     * gone with the rows.
      */
     @Test
-    fun `polished keeps its one-line preview while raw stands in via the preview area`() {
+    fun `polished keeps its three-line preview while raw stands in via the preview area`() {
         val preview = elementById("workbench_polished_preview")
-        assertWithMessage("line ${preview.line} polished: the collapsed preview must stay one ellipsised line")
-            .that(preview.attributes["android:maxLines"]).isEqualTo("1")
+        assertWithMessage("line ${preview.line} polished: the collapsed preview must stay three ellipsised lines (#260)")
+            .that(preview.attributes["android:maxLines"]).isEqualTo("3")
         assertWithMessage("line ${preview.line} polished: the collapsed preview ellipsises")
             .that(preview.attributes["android:ellipsize"]).isEqualTo("end")
+        assertWithMessage("line ${preview.line} polished: the preview is the greyed reading surface")
+            .that(preview.attributes["android:textColor"]).isEqualTo("?android:attr/textColorSecondary")
         assertWithMessage("line ${preview.line} polished: the preview only exists while collapsed")
             .that(preview.attributes["android:visibility"]).isEqualTo("gone")
         assertWithMessage("polished: the preview must precede its field")

@@ -560,6 +560,28 @@ class WorkbenchActivityTest {
         assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
     }
 
+    /**
+     * #260 (epic #249): a collapsed Polished shows up to THREE lines of its
+     * text, grey and ellipsised at the end. Robolectric measures every text the
+     * same height, so the line COUNT is asserted on the attribute (never on the
+     * measured height); the content is asserted on the text itself.
+     */
+    @Test
+    fun `a long polished text shows three preview lines while collapsed`() {
+        val store = seed("filler", "raw text")
+        val longPolished = longText(12)
+        store.updatePolished(store.loadAll().last().id, longPolished)
+        val activity = launch()
+        activity.showNewest()
+
+        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
+
+        val preview = activity.findViewById<TextView>(R.id.workbench_polished_preview)
+        assertThat(activity.visible(R.id.workbench_polished_preview)).isTrue()
+        assertThat(activity.previewText(R.id.workbench_polished_preview)).isEqualTo(longPolished)
+        assertThat(preview.maxLines).isEqualTo(3)
+    }
+
     @Test
     fun `a collapsed empty section shows the mandatory None-Yet placeholder`() {
         seed("filler", "raw only")

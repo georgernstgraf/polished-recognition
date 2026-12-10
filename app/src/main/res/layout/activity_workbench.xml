@@ -23,9 +23,9 @@
                mandatory "None Yet" placeholder (a Leftover page is the ONE
                exception — it keeps its reason-aware hint).
                expanded: the editable EditText inside the #232 height cap.
-    Polished   collapsed: the #189 one-line ellipsised preview when filled,
-               the "None Yet" placeholder when empty; expanded: the read-only
-               field with the full text.
+    Polished   collapsed: the #189/#260 ellipsised preview of up to THREE
+               lines when filled, the "None Yet" placeholder when empty;
+               expanded: the read-only field with the full text.
 
   THE BAR RULES (#255, replaces the #244 one-bar rule):
     - EVERY field carries its action bar TWICE — above and below the field,
@@ -357,14 +357,17 @@
               trash · promote · copy) is deleted — the access button in the
               bar above and the three actions of that bar carry it now.
             -->
-            <!-- #189: the one-line ellipsised preview of the collapsed
-                 Polished section (filled only). -->
+            <!-- #189/#260: the ellipsised preview of the collapsed Polished
+                 section (filled only) — up to THREE lines since #260, the
+                 ellipsis sits at the end of the third. It stays a bounded
+                 fixed row in the Raw preview cap arithmetic
+                 (WorkbenchRawHeights.fixedRowsPx), which measures it. -->
             <TextView
                 android:id="@+id/workbench_polished_preview"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:maxLines="1"
+                android:maxLines="3"
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp"
                 android:textColor="?android:attr/textColorSecondary"
