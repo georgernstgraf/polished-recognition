@@ -3,8 +3,8 @@ type: State
 title: Project State — Workbench
 description: The Workbench pages, the entry model, the polish sites and the recovery surface.
 tags: [knowledge, state, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:05:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-10T21:05:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:52Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:56Z }
 sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270"]
 status: stable
 ---
@@ -63,6 +63,28 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   weg), ThemeColors-KDoc, ARCHITECTURE, CONVENTIONS (Chip-Ausnahme zurückgenommen), help.html
   (nennt den Disc nie — nichts zu ändern), decisions/workbench.md (#264-Nachtrag). Dummy UND
   echtes Logo sitzen direkt auf dem Pillen-Grün.
+- **Nachtrag — Befund 9 (Black Screen auf ◀, gleicher Tag, live mit dem Owner am opo
+  diagnostiziert):** der Band-Clip wurde im FALSCHEN Koordinatenraum gezeichnet — der Canvas,
+  den `StableScrollView.draw()` empfängt, ist vom Elternteil bereits um −scrollY verschoben
+  (CONTENT-Koordinaten); der Clip in diesem View-Space funktionierte nur bei scrollY = 0 und
+  clippte bei tiefem Scroll den GESAMTEN Viewport weg (Owner-Screenshot + `WorkbenchBand`-Log:
+  scrollY 5891, Band 270..1146 sauber — die Überlappung Viewport∩Clip im falschen Space: 0,
+  schwarz inklusive der gepinnten Leisten; die transiente Erholung beim Hochscrollen war der
+  Hinweis). Fix: `canvas.withClip(0, bandTop + scrollY, …, bandBottom + scrollY)`, die
+  temporären `WorkbenchBand`-Logs gestrichen, neuer Pin „the band clip is drawn in content
+  coordinates - the scroll shifts it" (Recording-Canvas-Subklasse). Commit `854ac0e`.
+- **Nachtrag — Befund 11 (Vorschau-Vertrag, gleicher Tag):** der Owner-Vertrag: BEIDE
+  zugeklappten Vorschauen EINE Regel — 7 umbrochene Layout-Zeilen (`WorkbenchPreviewPolicy.PREVIEW_MAX_LINES`,
+  `capPx` = 7 × Zeilenhöhe + vertikales Padding), innen scrollbar, der bleibende Daumen
+  (`fadeScrollbars="false"`) als Aufforderung, die Scroll-Position lebt EINEN Seitenbesuch
+  (Seitenwechsel via `render()`-Besuchs-Schlüssel vergisst, Churn/Zuklappen hält). Polished
+  bekommt seinen eigenen Scroller (`workbench_polished_preview_scroll`, das #232-Muster),
+  `maxLines/ellipsize` gelöscht; `WorkbenchRawHeights` (½/Fenster-Arithmetik) und
+  `WorkbenchRawHeightsTest` GELÖSCHT, `WorkbenchPreviewPolicyTest` + Pins in
+  `WorkbenchRawContractTest` (Cap-Formel, Ein-Regel-gegen-anderes-Feld, IME-Unempfindlichkeit,
+  Position halten/vergessen). Der #260-Drei-Zeilen-Entscheid ist begraben (decisions inline
+  Regel 7 + HISTORY), help.html-Satz, CONVENTIONS, ARCHITECTURE nachgezogen. Offen: Owner-Verdikt
+  am Gerät (◀-Landung, 7-Zeilen-Vorschau, Daumen, Position).
 
 ## #268 — der Abschluss: Doku, Wissens-Check und Gesamtprüfung; die Sandwich-Welle ist fertig (2026-12-10, implementiert)
 

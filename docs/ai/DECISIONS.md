@@ -3,7 +3,7 @@ type: Decisions
 title: Decisions
 description: Index of the architectural and technical decisions still in force, grouped into theme concepts.
 tags: [knowledge, decisions]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T19:30:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:52Z }
 status: stable
 ---
 
@@ -34,6 +34,7 @@ body.
 
 ## Newest decisions
 
+* 2026-12-10: #270 Befunde 9+11 — der Vorschau-Vertrag: BEIDE Felder EINE Regel (7 umbrochene Zeilen, innen scrollbar, bleibender Daumen, Position einen Seitenbesuch); Befund 9 = der Band-Clip stand im falschen Koordinatenraum → [workbench](decisions/workbench.md)
 * 2026-12-10: #242 — der Wrap-Spinner (80/120/200/ohne) sitzt in Zeile 1 der roten Pille und schreibt DENSELBEN `SettingsStore.wrapWidth` wie die Settings-Seite → [workbench](decisions/workbench.md)
 * 2026-12-10: #267 — das offene Raw-Feld hat keinen Deckel mehr: so hoch wie sein Text, die SEITE scrollt, die Cursor-Regel hält die Zeile zwischen den Leisten → [workbench](decisions/workbench.md)
 * 2026-12-10: #266 — die Leisten KLEBEN im eigenen Feld (oben und unten am Fensterrand), die untere Polished-Leiste lebt im Abschnitt → [workbench](decisions/workbench.md)

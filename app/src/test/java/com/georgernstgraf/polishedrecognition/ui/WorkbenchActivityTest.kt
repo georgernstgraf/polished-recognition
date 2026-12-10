@@ -561,13 +561,14 @@ class WorkbenchActivityTest {
     }
 
     /**
-     * #260 (epic #249): a collapsed Polished shows up to THREE lines of its
-     * text, grey and ellipsised at the end. Robolectric measures every text the
-     * same height, so the line COUNT is asserted on the attribute (never on the
-     * measured height); the content is asserted on the text itself.
+     * #270 (finding 11): a collapsed Polished shows its text on the SAME
+     * capped reading surface as Raw — the preview TextView inside its own
+     * scroller, NO per-view line cap (the cap is
+     * `WorkbenchPreviewPolicy.PREVIEW_MAX_LINES`, pinned by formula there),
+     * no ellipsis any more. The content is asserted on the text itself.
      */
     @Test
-    fun `a long polished text shows three preview lines while collapsed`() {
+    fun `a long polished text shows the shared preview surface while collapsed`() {
         val store = seed("filler", "raw text")
         val longPolished = longText(12)
         store.updatePolished(store.loadAll().last().id, longPolished)
@@ -579,7 +580,9 @@ class WorkbenchActivityTest {
         val preview = activity.findViewById<TextView>(R.id.workbench_polished_preview)
         assertThat(activity.visible(R.id.workbench_polished_preview)).isTrue()
         assertThat(activity.previewText(R.id.workbench_polished_preview)).isEqualTo(longPolished)
-        assertThat(preview.maxLines).isEqualTo(3)
+        assertThat(activity.visible(R.id.workbench_polished_preview_scroll)).isTrue()
+        // No per-view line cap: the text scrolls inside instead of ellipsising.
+        assertThat(preview.maxLines).isEqualTo(Integer.MAX_VALUE)
     }
 
     @Test

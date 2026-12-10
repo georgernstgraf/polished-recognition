@@ -3,13 +3,52 @@ type: Decisions
 title: Decisions — Workbench
 description: The Workbench pages, the entry model, the polish sites, the unfinished-dictation ring and its actions.
 tags: [knowledge, decisions, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:05:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:52Z }
 status: stable
 ---
 
 # Decisions — Workbench
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-10: Feedback-Runde #270, Befunde 9+11 — der Vorschau-Vertrag: BEIDE Felder EINE Regel, sieben Zeilen, der Daumen ist die Aufforderung, die Position lebt EINEN Seitenbesuch
+
+Die zweite Befunde-Runde am selben Abnahmetag. Befund 9 (Black Screen auf ◀) war ein BUG,
+keine Entscheidung: der Band-Clip wurde im FALSCHEN Koordinatenraum gezeichnet (lokaler
+Space statt Content-Space — der Canvas eines Kindes ist vom Elternteil schon um −scrollY
+verschoben, `StableScrollView.draw` fängt ihn also in CONTENT-Koordinaten; der Clip
+`band + scrollY` ist der Vertrag, live am opo bestätigt: scrollY 5891, Band 270..1146,
+Überlappung mit dem Viewport im falschen Space: keine — alles schwarz, die gepinnten
+Leisten eingeschlossen). Befund 11 ist der Owner-Vertrag (Grilling 2026-12-10, FINAL) und
+revidiert Sandwich-Regel 7 (dort inline markiert):
+
+- **Eine Regel für beide Felder (Owner: „beide gleich — eine Regel").** Zugeklappt zeigt
+  jedes Feld seine graue Vorschau, gedeckelt auf **7 umbrochene Layout-Zeilen** (Wrap-Zeilen,
+  keine harten Newlines), kürzerer Text natürliche Höhe, leer „None Yet". EIN Konstanten-Ort
+  (`WorkbenchPreviewPolicy.PREVIEW_MAX_LINES`, die Arithmetik `capPx`), EIN Test-Pin
+  (`WorkbenchPreviewPolicyTest`, rein arithmetisch — `pitfalls/testing.md` verbietet die
+  Textmessung) — KEIN zweiter Knopf pro Feld.
+- **Innen scrollbar.** Der Raw-Vorschau-Mechanismus (#232 `MaxHeightScrollView`) ist jetzt
+  der für BEIDE: `workbench_polished_preview_scroll` hostet die Polished-Vorschau und ihren
+  Platzhalter (ein ScrollView trägt genau ein Kind), die Cap-Zuweisung läuft über die EINE
+  Funktion `WorkbenchActivity.applyPreviewHeights` (7 × Zeilenhöhe + das vertikale Padding
+  der Vorschau).
+- **Der Daumen ist die Aufforderung.** `scrollbarFadingEnabled=false` (XML
+  `fadeScrollbars="false"`) an beiden Scrollern: solange gescrollt werden kann, bleibt der
+  Platform-Daumen sichtbar — seine Existenz sagt „da ist mehr". Kurzer Text hat keine
+  Scroll-Range, der Daumen zeichnet sich nie (kein Ausblend-Logik nötig).
+- **Die Scroll-Position lebt EINEN Seitenbesuch.** Layout-Churn, Tastatur auf/zu, Zu- und
+  Aufklappen desselben Feldes halten sie (der #244-`scrollTo(0,0)`-Beim-Zuklappen ist
+  gestorben); vergessen wird sie NUR beim Seitenwechsel (◀/▶/＋/neue Seite). Die Regel sitzt
+  in `render()` am Besuchs-Schlüssel (`currentId ?: currentSession ?: compose`) — ein
+  Re-Render derselben Seite (Polier-Ergebnis, Positions-Sync, Recovery-Rescan) hält die
+  Position, ein echter Seitenwechsel setzt beide Vorschauen auf den Kopf. Keine Persistenz
+  über Besuche.
+- **Die halbe/Fenster-Geometrie von #244 ist begraben** (`WorkbenchRawHeights` mit
+  `previewCapPx`/`fixedRowsPx` gelöscht): der Cap kennt kein Fenster, keine Tastatur, kein
+  anderes Feld — ein IME-Wechsel verschiebt ihn nicht (getestet). Die offenen Felder bleiben
+  unangetastet (#267: so hoch wie ihr Text, die Seite scrollt — der #257-Inset sitzt seit
+  #270 auf dem Polished-Scroller, wie immer schon auf dem Raw-Scroller).
 
 ## 2026-12-10: Feedback-Runde #270 — EINE blassgrüne Pille für alle vier Leisten, der Teilen-Dummy, ✦ auf 180°, dezente Glyphen
 
@@ -87,9 +126,13 @@ Die 14 Regeln (Owner-Entscheidungen, Epik #249):
    Brillant.
 6. **Chevron:** zugeklappt `>` in beiden Kopien. Ausgeklappt zeigen beide zum Inhalt: obere
    Leiste `v`, untere Leiste `^`.
-7. **Inhalt zugeklappt:** Raw zeigt die graue, nur lesbare Vorschau, gedeckelt auf halben
-   bzw. ganzen Rest, innen scrollbar. Polished zeigt eine graue Vorschau von höchstens drei
-   Zeilen mit Auslassung; leer zeigt „None Yet". Tippen auf die Vorschau oder den Platzhalter
+7. **Inhalt zugeklappt** (revidiert 2026-12-10, #270 Befund 11 — der Vorschau-Vertrag:
+   BEIDE Felder EINE Regel, gedeckelt auf **7 umbrochene Zeilen**, innen scrollbar, der
+   bleibende Daumen als Aufforderung, die Position lebt einen Seitenbesuch; die halbe/
+   ganze-Rest-Geometrie und die drei Auslassungszeilen sind begraben — der verbatim-Text
+   in `HISTORY.md`): Raw zeigt die graue, nur lesbare Vorschau, gedeckelt auf sieben
+   umbrochene Zeilen, innen scrollbar. Polished zeigt dieselbe Vorschau mit derselben
+   Regel. leer zeigt „None Yet". Tippen auf die Vorschau oder den Platzhalter
    öffnet das Feld, bei Raw zusätzlich im Editiermodus mit Tastatur. Die Stufe „Collapse
    Preview" entfällt.
 8. **Inhalt ausgeklappt:** Raw ist editierbar, ohne Deckel und ohne eigenen Rahmen, so hoch

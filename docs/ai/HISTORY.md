@@ -3,13 +3,31 @@ type: History Archive
 title: History
 description: Append-only archive of superseded decisions and pruned entries.
 tags: [knowledge, history, audit]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-08T20:13:35Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:52Z }
 status: stable
 ---
 
 # History
 
 Chronological archive of superseded decisions and pruned entries.
+
+## 2026-12-10 (SUPERSEDED 2026-12-10, origin: decisions/workbench.md, reason: #270 Befund 11 — der Owner-Vorschau-Vertrag begräbt die halbe/Fenster-Geometrie von #244 und die drei Auslassungszeilen von #260: BEIDE Felder EINE Regel, 7 umbrochene Zeilen, innen scrollbar, bleibender Daumen, Position einen Seitenbesuch lang; der Ersatz steht im decisions-Eintrag „Befunde 9+11" und inline in Sandwich-Regel 7): Die Vorschau-Caps von #244/#260 — Raw halbe/gesamte Resthöhe, Polished drei Auslassungszeilen
+
+Der verbatim-Text der begraben Regeln:
+
+- **Raw (Sandwich-Regel 7 bis zum 2026-12-10):** „Raw zeigt die graue, nur lesbare Vorschau,
+  gedeckelt auf halben bzw. ganzen Rest, innen scrollbar." Gedeckelt auf HALB der Resthöhe
+  nach den fixen Zeilen, solange Polished Text trägt, auf den GANZEN Rest, wenn nicht
+  (`WorkbenchRawHeights.previewCapPx` — der Owner: „maximal den halben Bildschirm" bzw.
+  „die Vorschau darf bis nach unten laufen"; die Basis war seit #266 die gemessene
+  ScrollView-Höhe, `fixedRowsPx` maß die fixen Zeilen über die Sektions-Verschachtelung).
+- **Polished (#189/#260, bis zum 2026-12-10):** „Polished zeigt eine graue Vorschau von
+  höchstens drei Zeilen mit Auslassung" — `maxLines="3"`, `ellipsize="end"`, der Auslassungs-
+  punkt am Ende der dritten Zeile, ohne eigenen Scroller (die Vorschau war eine fixe Zeile
+  in der Raw-Cap-Arithmetik).
+- **Beide sind Geschichte:** die eine gemeinsame Regel kennt weder Fenster noch Tastatur
+  noch das andere Feld, lässt statt Auslassung im Inneren scrollen (bleibender Daumen als
+  Aufforderung) und vergisst die Scroll-Position nur beim Seitenwechsel.
 
 ## 2026-11-29 (SUPERSEDED 2026-11-29, origin: pitfalls/ime-field.md, reason: #231 — die Composing-Preview-Maschinerie ist gelöscht): Die Fensterprobe muss so groß sein wie der Text, den sie verifiziert
 

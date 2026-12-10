@@ -114,8 +114,10 @@ import kotlin.math.ceil
  * #239/#240 give the Raw section its own contract, AMENDED by #244 and
  * uncapped by #267: the collapsed state is a real greyed PREVIEW area
  * ([rawPreview] inside its own capped scroller — never the editable field),
- * capped at half of the VISIBLE window's remaining space while Polished
- * carries text and at the full remaining height when it does not; the
+ * and since #270 BOTH fields' collapsed previews share ONE rule
+ * ([WorkbenchPreviewPolicy]): capped at seven wrapped layout lines, scrollable
+ * inside, the persistent thumb as the "there is more" affordance, the scroll
+ * position held for the page visit and forgotten on a page change. The
  * EXPANDED state is the editable field DIRECTLY in the section, as tall as
  * its text (#267, epic #249 rule 8). The PAGE scrolls there, and the caret
  * hook — which still fires only on real text/caret changes — moves it through
@@ -144,10 +146,10 @@ class WorkbenchActivity : Activity() {
      * #266: the page's scroll and the scrolled content. The scroll is the
      * root's ONLY child (the bottom bar moved into its section), and its
      * MEASURED height — never a display-metrics estimate — is the window the
-     * sticky arithmetic and the Raw caps plan against.
+     * sticky arithmetic plans against. (The preview caps stopped planning
+     * against the window with #270's shared seven-line rule.)
      */
     private lateinit var scrollRoot: StableScrollView
-    private lateinit var contentRoot: LinearLayout
 
     /**
      * #266: the two field sections — one container per field, holding that
@@ -268,6 +270,13 @@ class WorkbenchActivity : Activity() {
      * with its text and the PAGE scrolls, keeping the caret between the bars.
      */
     private lateinit var rawPreviewScroll: MaxHeightScrollView
+
+    /**
+     * #270 (finding 11): the Polished collapsed preview carries the SAME
+     * capped scroller as Raw — one mechanism, one rule
+     * ([WorkbenchPreviewPolicy]).
+     */
+    private lateinit var polishedPreviewScroll: MaxHeightScrollView
 
     /**
      * #244 (layout wave): the Raw section's open/closed state — one state per
@@ -437,7 +446,6 @@ class WorkbenchActivity : Activity() {
         setContentView(R.layout.activity_workbench)
         root = findViewById(R.id.workbench_root)
         scrollRoot = findViewById(R.id.workbench_scroll)
-        contentRoot = findViewById(R.id.workbench_content)
         rawSection = findViewById(R.id.workbench_raw_section)
         polishedSection = findViewById(R.id.workbench_polished_section)
         rawField = findViewById(R.id.workbench_raw)
@@ -459,6 +467,7 @@ class WorkbenchActivity : Activity() {
         polishedTop = PolishedBar(findViewById(R.id.polished_bar_top))
         polishedBottom = PolishedBar(findViewById(R.id.polished_bar_bottom))
         rawPreviewScroll = findViewById(R.id.workbench_raw_preview_scroll)
+        polishedPreviewScroll = findViewById(R.id.workbench_polished_preview_scroll)
         rawPreview = findViewById(R.id.workbench_raw_preview)
         noneYetRaw = findViewById(R.id.workbench_none_yet_raw)
         noneYetPolished = findViewById(R.id.workbench_none_yet_polished)
@@ -828,12 +837,13 @@ class WorkbenchActivity : Activity() {
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             val target = WorkbenchInsets.paddings(base, systemBars, displayCutout, ime)
             view.setPadding(target.left, target.top, target.right, target.bottom)
-            // #266: the cap and the sticky translations follow the MEASURED
-            // window, so the re-plan that matters runs from the layout hooks
-            // below (the padding change has not been laid out yet here). These
-            // calls are the immediate answer for a dispatch that does not
-            // resize anything (a navigation-bar change without a layout pass).
-            applyRawHeights()
+            // #266: the sticky translations follow the MEASURED window, so the
+            // re-plan that matters runs from the layout hooks below (the
+            // padding change has not been laid out yet here). The preview caps
+            // are window-independent since #270 (seven layout lines), so only
+            // the bars re-plan here — the immediate answer for a dispatch that
+            // does not resize anything (a navigation-bar change without a
+            // layout pass).
             applyStickyBars()
             insets
         }
@@ -890,7 +900,7 @@ class WorkbenchActivity : Activity() {
         // drawing property, it never asks for a new layout.
         scrollRoot.setOnScrollChangeListener { _, _, _, _, _ -> applyStickyBars() }
         scrollRoot.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            applyRawHeights()
+            applyPreviewHeights()
             applyStickyBars()
         }
         for (section in listOf(rawSection, polishedSection)) {
@@ -905,7 +915,7 @@ class WorkbenchActivity : Activity() {
         for (view in listOf(rawPreviewScroll, rawPreview, noneYetRaw)) {
             view.setOnClickListener { openFromPreview(isRaw = true) }
         }
-        for (view in listOf(polishedPreview, noneYetPolished)) {
+        for (view in listOf(polishedPreviewScroll, polishedPreview, noneYetPolished)) {
             view.setOnClickListener { openFromPreview(isRaw = false) }
         }
         // D11b: a CHANGED raw field losing focus delivers itself; an unchanged
@@ -1020,12 +1030,13 @@ class WorkbenchActivity : Activity() {
      *
      * #244 AMENDS the #239 raw contract: the collapsed state is a real
      * preview area again — the greyed, read-only [rawPreview] (never the
-     * EditText, never focused), capped at half of the visible window while
-     * Polished carries text and at the full remaining height when it does
-     * not. Polished keeps the #189 shape: one-line, ellipsised preview
-     * while collapsed and filled; the mandatory "None Yet" placeholder while
-     * collapsed and empty (a leftover page shows neither — its reason-aware
-     * hint is the only empty statement there).
+     * EditText, never focused), capped at seven wrapped layout lines and
+     * scrollable inside since #270 ([WorkbenchPreviewPolicy]) while Polished
+     * carries the same rule. Polished keeps the #189 shape: a greyed
+     * collapsed preview when filled (its own capped scroller since #270) and
+     * the mandatory "None Yet" placeholder while collapsed and empty (a
+     * leftover page shows neither — its reason-aware hint is the only empty
+     * statement there).
      */
     private fun setSectionExpanded(isRaw: Boolean, expanded: Boolean) {
         if (isRaw) {
@@ -1039,11 +1050,12 @@ class WorkbenchActivity : Activity() {
 
     /**
      * #244: the Raw section's state — editability, visibility, preview,
-     * scroll, cap. The field is editable only expanded and only on a page
+     * cap. The field is editable only expanded and only on a page
      * that can carry text (`pitfalls/workbench.md`: a leftover page has no
      * text and never takes focus); the preview area shows the greyed text
-     * or the "None Yet" placeholder while collapsed, and its scrolling
-     * starts at the FIRST rows.
+     * or the "None Yet" placeholder while collapsed. The collapsed preview
+     * starts at the FIRST rows on a fresh page visit (#270) and keeps its
+     * scroll position across every collapse/expand of the same visit.
      */
     private fun applyRawSection() {
         val leftover = pages.getOrNull(index) is WorkbenchPage.Leftover
@@ -1062,14 +1074,18 @@ class WorkbenchActivity : Activity() {
         // #267: the open field itself is the visible half of the pair — the
         // collapsed state hides it behind the preview (its scroller is gone).
         rawField.isVisible = rawExpanded
-        if (!rawExpanded) rawPreviewScroll.scrollTo(0, 0)
-        applyRawHeights()
+        // #270 (finding 11): collapsing and reopening the field keeps the
+        // preview's scroll position — it is forgotten only on a page change
+        // ([render]'s page-visit key). The old scrollTo(0, 0) here made every
+        // collapse jump the reader back to the head.
+        applyPreviewHeights()
     }
 
     /**
      * #244: the Polished section's state — read-only in ALL four states; the
-     * collapsed state shows the one-line preview when filled, the mandatory
-     * "None Yet" placeholder when empty (never on a leftover page).
+     * collapsed state shows the greyed preview reading surface when filled
+     * (capped and scrollable inside since #270) and the mandatory "None Yet"
+     * placeholder when empty (never on a leftover page).
      */
     private fun applyPolishedSection() {
         val leftover = pages.getOrNull(index) is WorkbenchPage.Leftover
@@ -1082,61 +1098,37 @@ class WorkbenchActivity : Activity() {
         polishedPreview.text = text
         polishedPreview.isVisible = !polishedExpanded && text.isNotBlank()
         noneYetPolished.isVisible = !polishedExpanded && text.isBlank() && !leftover
+        // #270 (finding 11): the collapsed preview sits in its own capped
+        // scroller now — the same surface Raw shows (the host of the two
+        // mutually exclusive TextViews).
+        polishedPreviewScroll.isVisible = polishedPreview.isVisible || noneYetPolished.isVisible
+        applyPreviewHeights()
     }
 
     /**
-     * #244/#267: the COLLAPSED preview's cap, measured on demand (the #232
-     * pattern — no completed layout pass needed, no layout race). The preview
-     * takes half of the visible window's remaining space while Polished
-     * carries text and the full remaining height when it does not (the
-     * preview may run down to the bottom of the window).
+     * #270 (owner's preview contract, finding 11, 2026-12-10): the collapsed
+     * previews of BOTH fields get ONE cap —
+     * [WorkbenchPreviewPolicy.PREVIEW_MAX_LINES] wrapped layout lines of each
+     * preview TextView, applied to its own capped scroller
+     * (`MaxHeightScrollView`, the #232 pattern). A text within the cap takes
+     * its natural height; beyond it the preview scrolls INSIDE, and the
+     * persistent scrollbar thumb is the "there is more" affordance (a shorter
+     * text has no scroll range, so no thumb draws).
      *
-     * #267: the OPEN field has no cap at all — it is as tall as its text and
-     * the page scrolls ([WorkbenchCaretPolicy]). The #232/#239/#244 expanded
-     * cap and its 30 % floor are gone with that contract, and so is the
-     * `expandedCapPx`/`rawScroll.maxHeightPx` branch.
-     *
-     * #266: the visible height is the ScrollView's MEASURED height — the
-     * window the scrolled content really owns (the Activity pads itself, so
-     * keyboard and system bars are already gone from it). The #244 arithmetic
-     * (display pixels minus a hand-merged inset sum minus the sticky bar's
-     * height) is retired with the bar's move into the page.
+     * The #244 half/full-remaining window arithmetic is buried with the
+     * contract (`WorkbenchRawHeights` deleted): the cap no longer plans
+     * against the window, a keyboard, or the other field — layout churn moves
+     * nothing. The OPEN fields stay uncapped as of #267: they are as tall as
+     * their text and the page scrolls.
      */
-    private fun applyRawHeights() {
-        val visibleHeight = WorkbenchRawHeights.visibleHeightPx(scrollRoot.height)
-        if (visibleHeight <= 0) return
-        val widthPx = contentRoot.takeIf { it.width > 0 }
-            ?.let { it.width - it.paddingLeft - it.paddingRight }
-            ?: (resources.displayMetrics.widthPixels - root.paddingLeft - root.paddingRight)
-        if (widthPx <= 0) return
-        // The open Raw field is CONTENT of unbounded height since #267, and
-        // the preview scroller is the surface the cap measures FOR — the
-        // polished field is content only while it carries text. Everything
-        // else is a fixed row.
-        val polishedPresent = polishedField.text.isNotBlank()
-        // #266: the fixed rows span the section nesting — the content's own
-        // children (the two sections are skipped WHOLE: measuring a section
-        // would measure its capped preview), plus each section's fixed
-        // children (the bars, the collapsed previews), plus the margins the
-        // excluded sections still occupy.
-        val polishedExclude = if (polishedPresent) listOf(polishedField) else emptyList()
-        val fixedRows = WorkbenchRawHeights.fixedRowsPx(
-            contentRoot,
-            widthPx,
-            exclude = listOf(rawSection, polishedSection),
-        ) +
-            WorkbenchRawHeights.fixedRowsPx(
-                rawSection,
-                widthPx,
-                exclude = listOf(rawField, rawPreviewScroll),
-            ) +
-            WorkbenchRawHeights.fixedRowsPx(polishedSection, widthPx, exclude = polishedExclude) +
-            WorkbenchRawHeights.marginsPx(rawSection) +
-            WorkbenchRawHeights.marginsPx(polishedSection)
-        rawPreviewScroll.maxHeightPx = WorkbenchRawHeights.previewCapPx(
-            visibleHeight,
-            fixedRows,
-            polishedPresent
+    private fun applyPreviewHeights() {
+        rawPreviewScroll.maxHeightPx = WorkbenchPreviewPolicy.capPx(
+            rawPreview.lineHeight,
+            rawPreview.paddingTop + rawPreview.paddingBottom,
+        )
+        polishedPreviewScroll.maxHeightPx = WorkbenchPreviewPolicy.capPx(
+            polishedPreview.lineHeight,
+            polishedPreview.paddingTop + polishedPreview.paddingBottom,
         )
     }
 
@@ -1146,9 +1138,10 @@ class WorkbenchActivity : Activity() {
      * laid-out top and height, each bar's laid-out height. Never estimated,
      * never measured here: the numbers come from the last layout pass.
      *
-     * The sections are direct children of [contentRoot], which is the
-     * ScrollView's only child at y = 0 — so a section's `top` is exactly its
-     * scroll position in the ScrollView's coordinate space.
+     * The sections are direct children of the scrolled content
+     * (`workbench_content`), which is the ScrollView's only child at y = 0 —
+     * so a section's `top` is exactly its scroll position in the ScrollView's
+     * coordinate space.
      */
     private fun applyStickyBars() {
         val windowHeight = scrollRoot.height
@@ -1297,9 +1290,10 @@ class WorkbenchActivity : Activity() {
 
     /**
      * #267: the y of [view] in PAGE coordinates — the space `scrollTo` moves.
-     * The sections are direct children of [contentRoot], which is the
-     * ScrollView's only child at y = 0, so the sum of the `top`s up to (and
-     * excluding) the ScrollView is that coordinate.
+     * The sections are direct children of the scrolled content
+     * (`workbench_content`), which is the ScrollView's only child at y = 0,
+     * so the sum of the `top`s up to (and excluding) the ScrollView is that
+     * coordinate.
      */
     private fun pageTopOf(view: View): Int {
         var top = 0
@@ -1314,8 +1308,8 @@ class WorkbenchActivity : Activity() {
     /** The test window into the caret-follow seam (the guard under test). */
     internal fun scrollRawToCaretForTest() = scrollRawToCaret()
 
-    /** #244 (review N1): the test window into the on-demand cap re-apply. */
-    internal fun applyRawHeightsForTest() = applyRawHeights()
+    /** The test window into the same-page position sync (the #270 visit key). */
+    internal fun syncPositionsForTest() = syncPositions()
 
     /** #244: the raw text length the last caret snap followed. */
     private var caretFollowLength = -1
@@ -1443,6 +1437,9 @@ class WorkbenchActivity : Activity() {
      * the property [DictationTarget.NEW] relies on.
      */
     private fun render(rewriteFields: Boolean = true) {
+        // #270 (finding 11): the visit this render belongs to, read BEFORE the
+        // page identity is re-bound below.
+        val previousVisit = pageVisitKey()
         val page = pages.getOrNull(index)
         val leftover = page is WorkbenchPage.Leftover
         currentId = (page as? WorkbenchPage.Stored)?.dictation?.id
@@ -1479,6 +1476,29 @@ class WorkbenchActivity : Activity() {
         // #262: the stamp binds in updateChrome — the same bind point the
         // Raw field's text watcher runs, so the word count follows typing.
         updateChrome()
+        // #270 (finding 11): a page CHANGE forgets both previews' scroll
+        // positions — the reader starts at the head of a page they have never
+        // seen. A re-render of the SAME page (a polish result, a position
+        // sync, a recovery rescan) keeps them; so does every collapse/expand
+        // and keyboard churn (applyRawSection no longer resets, #244's
+        // scrollTo is retired).
+        if (pageVisitKey() != previousVisit) resetPreviewScroll()
+    }
+
+    /**
+     * #270 (finding 11): the identity of the page visit — the stored
+     * dictation's id, else the leftover session's, else the compose slot.
+     * Two renders with the same key are the SAME visit (the scroll positions
+     * of the collapsed previews survive); a different key is a page change
+     * and the one moment the positions are forgotten.
+     */
+    private fun pageVisitKey(): Any =
+        currentId ?: currentSession ?: FifoNavigation.COMPOSE_INDEX
+
+    /** #270 (finding 11): both previews start a new page visit at the head. */
+    private fun resetPreviewScroll() {
+        rawPreviewScroll.scrollTo(0, 0)
+        polishedPreviewScroll.scrollTo(0, 0)
     }
 
     /** A disabled EditText can neither take focus nor receive a commit. */

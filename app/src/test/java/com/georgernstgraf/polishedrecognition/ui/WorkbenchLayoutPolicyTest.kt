@@ -207,8 +207,7 @@ class WorkbenchLayoutPolicyTest {
             "the Polished section must end with the bottom bar (#266):\n$polishedChildren"
         ).that(polishedChildren).containsExactly(
             "polished_bar_top",
-            "workbench_polished_preview",
-            "workbench_none_yet_polished",
+            "workbench_polished_preview_scroll",
             "workbench_polished",
             "workbench_polished_spacer",
             "polished_bar_bottom",
@@ -300,8 +299,7 @@ class WorkbenchLayoutPolicyTest {
             "workbench_raw",
             "raw_bar_bottom",
             "polished_bar_top",
-            "workbench_polished_preview",
-            "workbench_none_yet_polished",
+            "workbench_polished_preview_scroll",
             "workbench_polished",
         )
         fun at(id: String) = order.getValue(id)
@@ -331,11 +329,11 @@ class WorkbenchLayoutPolicyTest {
         if (at("workbench_raw_preview_scroll") > at("workbench_raw")) {
             violations += "the preview area must precede the editable field (#267)"
         }
-        // #256: Polished bar 1 above the Polished content; preview,
-        // placeholder and field below it and above the sticky bar.
+        // #256: Polished bar 1 above the Polished content; the preview
+        // scroller (its two TextViews inside) and the field below it and
+        // above the sticky bar.
         for (id in listOf(
-            "workbench_polished_preview",
-            "workbench_none_yet_polished",
+            "workbench_polished_preview_scroll",
             "workbench_polished",
         )) {
             if (at(id) < at("polished_bar_top")) {
@@ -523,18 +521,19 @@ class WorkbenchLayoutPolicyTest {
 
     /**
      * #257 (epic #249, wireframe B — "nicht noch ein extra Rahmen, hier einfach
-     * editierbar sein"): the content lies directly on the page. NONE of the five
-     * content surfaces carries a background any more, and all five carry the
+     * editierbar sein"): the content lies directly on the page. NONE of the
+     * content surfaces carries a background any more, and they all carry the
      * SAME 8dp start/end inset — so the text edge sits 8dp inside the bar edge
-     * in every state, collapsed or expanded.
+     * in every state, collapsed or expanded. #270: the collapsed Polished
+     * preview sits in its own scroller now — the inset carrier is the SCROLLER
+     * (the same shape the Raw preview has had since #232).
      */
     @Test
     fun `the content surfaces carry no card background and one 8dp inset`() {
         val surfaces = listOf(
             "workbench_raw_preview_scroll",
             "workbench_raw",
-            "workbench_polished_preview",
-            "workbench_none_yet_polished",
+            "workbench_polished_preview_scroll",
             "workbench_polished",
         )
         val violations = mutableListOf<String>()
@@ -570,8 +569,14 @@ class WorkbenchLayoutPolicyTest {
         // The inset belongs to the surface: an inner horizontal padding would
         // silently double it (16dp instead of 8dp inside the bar edge). #267:
         // the open Raw field IS its own surface now (the #239 scroller that
-        // used to carry the inset is gone), so it is no longer "inner".
-        for (id in listOf("workbench_raw_preview", "workbench_none_yet_raw")) {
+        // used to carry the inset is gone), so it is no longer "inner". #270:
+        // the collapsed Polished preview lives inside its scroller like Raw's.
+        for (id in listOf(
+            "workbench_raw_preview",
+            "workbench_none_yet_raw",
+            "workbench_polished_preview",
+            "workbench_none_yet_polished",
+        )) {
             val inner = elementById(id)
             for (side in listOf("android:padding", "android:paddingStart", "android:paddingEnd")) {
                 inner.attributes[side]?.let {
@@ -623,29 +628,22 @@ class WorkbenchLayoutPolicyTest {
     }
 
     @Test
-    fun `no view in the workbench layout scrolls on its own except the collapsed preview`() {
+    fun `no view in the workbench layout scrolls on its own except the collapsed previews`() {
         // #267: the OPEN Raw field has no scroller of its own any more — the
-        // page scrolls for it (caret policy). Exactly ONE inner scroller is
-        // left: the collapsed PREVIEW, a reading surface (#244). The page
+        // page scrolls for it (caret policy). Exactly TWO inner scrollers are
+        // left: the collapsed PREVIEWS of both fields, reading surfaces
+        // (#244; the Polished one since #270's shared contract). The page
         // itself refuses every bring-into-view request (#240).
         val innerScrollers = allWorkbenchLayouts()
             .filter { it.attributes.containsKey("android:scrollbars") }
             .map { it.attributes["android:id"]?.removePrefix("@+id/") ?: "<${it.name}>" }
 
         assertWithMessage(
-            "only the collapsed preview scrolls inside the page (#244/#267); " +
+            "only the two collapsed previews scroll inside the page (#244/#267/#270); " +
                 "unexpected inner scrollers:\n" + innerScrollers.joinToString("\n")
-        ).that(innerScrollers).containsExactly("workbench_raw_preview_scroll")
+        ).that(innerScrollers)
+            .containsExactly("workbench_raw_preview_scroll", "workbench_polished_preview_scroll")
 
-        val scroller = elementById("workbench_raw_preview_scroll")
-        assertWithMessage(
-            "line ${scroller.line} workbench_raw_preview_scroll: the preview must be the " +
-                "#232 MaxHeightScrollView pattern"
-        ).that(scroller.name)
-            .isEqualTo("com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView")
-        assertWithMessage(
-            "line ${scroller.line} workbench_raw_preview_scroll: the thumb must stay visible"
-        ).that(scroller.attributes["android:fadeScrollbars"]).isEqualTo("false")
         // The editable field itself declares NO scrollbars (#267): it grows.
         assertWithMessage("the open Raw field must not declare android:scrollbars (#267)")
             .that(elementById("workbench_raw").attributes).doesNotContainKey("android:scrollbars")
@@ -668,24 +666,45 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #189 with the #244 amendment, the #256 deletion and the #260 line count:
-     * Polished keeps its ellipsised preview (three lines since #260) while
-     * collapsed, and Raw's collapsed stand-in is the greyed preview area — but
-     * there is NO caption row above either field any more: the access button of
-     * the bars (#253) is the one switch, and the "Polished"/"Raw" labels are
-     * gone with the rows.
+     * #189 with the #244 amendment, the #256 deletion — and #270's shared
+     * preview contract (buried: the #260 three-line ellipsis). BOTH collapsed
+     * previews are the SAME surface: a greyed TextView inside its own capped
+     * `MaxHeightScrollView` (`fadeScrollbars=false` — the persistent thumb is
+     * the "there is more" affordance), and NEITHER TextView declares a line
+     * cap: the cap lives in `WorkbenchPreviewPolicy` (one constant, one test
+     * pin), a per-view `maxLines` would be a second knob.
      */
     @Test
-    fun `polished keeps its three-line preview while raw stands in via the preview area`() {
-        val preview = elementById("workbench_polished_preview")
-        assertWithMessage("line ${preview.line} polished: the collapsed preview must stay three ellipsised lines (#260)")
-            .that(preview.attributes["android:maxLines"]).isEqualTo("3")
-        assertWithMessage("line ${preview.line} polished: the collapsed preview ellipsises")
-            .that(preview.attributes["android:ellipsize"]).isEqualTo("end")
-        assertWithMessage("line ${preview.line} polished: the preview is the greyed reading surface")
-            .that(preview.attributes["android:textColor"]).isEqualTo("?android:attr/textColorSecondary")
-        assertWithMessage("line ${preview.line} polished: the preview only exists while collapsed")
-            .that(preview.attributes["android:visibility"]).isEqualTo("gone")
+    fun `both collapsed previews are the same capped reading surface`() {
+        for (id in listOf("workbench_raw_preview", "workbench_polished_preview")) {
+            val preview = elementById(id)
+            assertWithMessage("line ${preview.line} $id: the collapsed preview is a TextView")
+                .that(preview.name).isEqualTo("TextView")
+            assertWithMessage("line ${preview.line} $id: no per-view line cap — the ONE cap " +
+                "is WorkbenchPreviewPolicy.PREVIEW_MAX_LINES (#270)")
+                .that(preview.attributes.containsKey("android:maxLines")).isFalse()
+            assertWithMessage("line ${preview.line} $id: no ellipsis — the text scrolls instead (#270)")
+                .that(preview.attributes.containsKey("android:ellipsize")).isFalse()
+            assertWithMessage("line ${preview.line} $id: the preview is the greyed reading surface")
+                .that(preview.attributes["android:textColor"]).isEqualTo("?android:attr/textColorSecondary")
+            assertWithMessage("line ${preview.line} $id: the preview only exists while collapsed")
+                .that(preview.attributes["android:visibility"]).isEqualTo("gone")
+        }
+        // The scroller is the SAME mechanism for both fields — the #232
+        // MaxHeightScrollView pattern with the persistent thumb.
+        for (id in listOf("workbench_raw_preview_scroll", "workbench_polished_preview_scroll")) {
+            val scroller = elementById(id)
+            assertWithMessage("line ${scroller.line} $id: the preview must be the #232 " +
+                "MaxHeightScrollView pattern")
+                .that(scroller.name)
+                .isEqualTo("com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView")
+            assertWithMessage("line ${scroller.line} $id: the thumb must stay visible")
+                .that(scroller.attributes["android:fadeScrollbars"]).isEqualTo("false")
+            assertWithMessage("line ${scroller.line} $id: the preview scrolls vertically inside")
+                .that(scroller.attributes["android:scrollbars"]).isEqualTo("vertical")
+            assertWithMessage("line ${scroller.line} $id: the scroller starts collapsed")
+                .that(scroller.attributes["android:visibility"]).isEqualTo("gone")
+        }
         assertWithMessage("polished: the preview must precede its field")
             .that(orderOf("workbench_polished_preview", "workbench_polished").values.first())
             .isLessThan(orderOf("workbench_polished_preview", "workbench_polished").values.last())

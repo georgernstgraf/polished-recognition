@@ -145,6 +145,7 @@ class WorkbenchPreviewTapTest {
         activity.requestKeyboard = { requests += it }
         activity.togglePolished()
         assertThat(activity.visible(R.id.workbench_polished)).isFalse()
+        assertThat(activity.visible(R.id.workbench_polished_preview_scroll)).isTrue()
 
         activity.findViewById<View>(R.id.workbench_polished_preview).performClick()
 

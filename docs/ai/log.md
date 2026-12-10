@@ -1,5 +1,17 @@
 # Persistence Log
 
+## 2026-12-10, späte Nacht (#270 — Befunde 9+11 umgesetzt: Band-Clip im Content-Space, der Vorschau-Vertrag)
+- **Code** (Zwei Commits): `854ac0e` — Befund 9, der Band-Clip wird in CONTENT-Koordinaten gezeichnet (`bandTop + scrollY`; live am opo diagnostiziert: scrollY 5891, Band 270..1146, Viewport∩Clip im falschen Space = leer → Voll-Schwarz inkl. der gepinnten Leisten), `WorkbenchBand`-Diagnose-Logs gestrichen, Content-Space-Pin in `WorkbenchStickyBarsTest` (Recording-Canvas). Zweiter Commit — Befund 11, der Owner-Vorschau-Vertrag: `WorkbenchPreviewPolicy` (EINE Regel: `PREVIEW_MAX_LINES=7`, `capPx` = 7 × Zeilenhöhe + vertikales Padding), Polished-Vorschau in eigenem `workbench_polished_preview_scroll` (das #232-`MaxHeightScrollView`-Muster, `fadeScrollbars="false"`), `maxLines`/`ellipsize` gelöscht, Cap-Zuweisung über `applyPreviewHeights` (keine Fenster-Arithmetik mehr), Scroll-Position lebt EINEN Seitenbesuch (`render()`-Besuchs-Schlüssel; der #244-Zuklapp-`scrollTo` ist tot).
+- **Code gelöscht:** `WorkbenchRawHeights` + `WorkbenchRawHeightsTest` (die ½/Fenster-Geometrie von #244 ist begraben).
+- **Update** [decisions/workbench.md](decisions/workbench.md) — neuer Eintrag „Befunde 9+11"; Sandwich-Regel 7 inline revidiert (beide Felder eine Regel, 7 Zeilen, bleibender Daumen, Position einen Besuch).
+- **Update** [HISTORY.md](HISTORY.md) — die #244/#260-Vorschau-Caps verbatim archiviert (SUPERSEDED-Eintrag).
+- **Update** [CONVENTIONS.md](CONVENTIONS.md) — Vorschau-Regel auf den geteilten Cap umgeschrieben; [ARCHITECTURE.md](ARCHITECTURE.md) — Workbench-Zeile (Cap-Policy, Polished-Scroller, Besuchs-Schlüssel, #257-Flächenliste).
+- **Update** [help.html](../help.html) — Vorschau-Satz auf den 7-Zeilen-Vertrag (Daumen als Versprechen, Position pro Besuch).
+- **Update** [pitfalls/](pitfalls/) — keine neuen Einträge nötig (die Textmessungs-Regel deckte den Fall bereits; der Band-Clip ist ein Bugfix, kein Fallstrick).
+- **Update** [state/workbench.md](state/workbench.md) — #270-Abschnitt um die Nachträge Befund 9 + Befund 11.
+- **Update** [STATE.md](STATE.md) — Statuszeile/Focus/Pending: alle 10 Befunde drin, Owner-Verdikt ausstehend; [HANDOFF.md](HANDOFF.md) — Befunde 9+11 auf „erledigt", Watch-Item Phantom-Leerzeichen (uncharakterisiert) eingetragen.
+- **Tests:** Suite erzwungen frisch (Result-Verzeichnisse gelöscht, `--no-build-cache`): 1398 Tests, 0 Failures (app 1027/12 opt-in-Skips, core 316, analyzer 55), Lint 0. `WorkbenchLayoutPolicyTest`/`WorkbenchRawContractTest`/`WorkbenchActivityTest` Pins auf den neuen Vertrag umgeschrieben, `WorkbenchPreviewPolicyTest` neu (der EINE Cap-Pin).
+
 ## 2026-12-10, 23:20 (#270 — Befund 10 umgesetzt: Teilen-Chip gelöscht)
 - **Update** [decisions/workbench.md](decisions/workbench.md) — #264-Nachtrag: Direkt-Knopf versteckt sich nie (Dummy) und der Chip ist gelöscht (Spaltenbreiten-Oval); abgelöste Klauseln vermerkt.
 - **Update** [pitfalls/workbench.md](pitfalls/workbench.md) — neuer Fallstrick: Background-Disc auf Spaltenknopf folgt der Spaltenbreite → Oval; der #264-Skalierungs-Fallstrick trägt den Supersede-Verweis (Zähler 295 → 296, workbench 5 → 6).
