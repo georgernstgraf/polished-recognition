@@ -38,8 +38,9 @@ internal fun Context.themeColorStateList(attr: Int): ColorStateList {
  * twin — parity is ENFORCED by `XmlColorPolicyTest`, PITFALLS #59). Kotlin never
  * hard-codes a colour; screens and drawables reference the roles:
  *
- *  - `surface` / `surface_card` / `card_outline` — the #238 warm ground, the section
- *    cards raised on it, and the hairline that keeps the card edges clear;
+ *  - `surface` / `surface_card` / `card_outline` — the #238 warm ground, the card tone
+ *    the two BAR PILLS are built from (`accent_pill` red / `neutral_pill` — the #238
+ *    section cards are gone since #257), and the hairline that keeps the pill edges clear;
  *  - `accent_red` / `accent_on_red` — the signature red as an accent SURFACE (the
  *    Workbench's language pill) plus the one text colour that stays WCAG-clear on it;
  *  - `logo_chip` (#264) — the subtle disc under a remembered app's logo on the share

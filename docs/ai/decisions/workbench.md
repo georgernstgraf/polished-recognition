@@ -3,13 +3,89 @@ type: Decisions
 title: Decisions — Workbench
 description: The Workbench pages, the entry model, the polish sites, the unfinished-dictation ring and its actions.
 tags: [knowledge, decisions, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T00:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T19:30:00Z }
 status: stable
 ---
 
 # Decisions — Workbench
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-09: Sandwich — jedes Feld ist zwei GLEICHE Leisten mit dem Inhalt dazwischen; die 14 Regeln aus Epik #249 sind der stehende Vertrag
+
+Der Owner hat das Workbench-Design am 2026-12-09 am OnePlus gezeichnet, die Wireframes A-D
+liegen korrigiert im Epik #249 (dazu E: „vor dem ersten Teilen kein Logo", und das
+Klebe-Bild), und die Umsetzung lief als Tickets #250–#268. Das Design in einem Satz: **Jedes
+Feld ist ein Sandwich aus zwei gleichen Leisten mit dem Inhalt dazwischen — immer, auch
+zugeklappt.** Was hier steht, ist der stehende Vertrag; die Einzelheiten je Ticket stehen in
+den Einträgen vom 2026-12-10 (#242, #267, #266, #265, #264, #257, #256, #255, #253, #251) und
+vom 2026-12-09 (#250) sowie in `state/workbench.md`.
+
+Die 14 Regeln (Owner-Entscheidungen, Epik #249):
+
+1. **Aufbau:** Kopf (◀ Position ⚙ ＋ ▶) und darunter der zentrierte Stempel; dann das
+   Raw-Sandwich, dann das Polished-Sandwich; dicht gestapelt, keine Leerzeilen. Der Kopf
+   scrollt mit der Seite weg.
+2. **Sandwich:** Jedes Feld trägt IMMER zwei gleiche Leisten, oben und unten, in jedem
+   Zustand — auch zugeklappt. Die Seite hat immer vier Leisten. Beim Auf- und Zuklappen
+   wandert nichts; es wechseln nur die Chevrons und der Inhalt.
+3. **Raw-Leiste (rote Pille):** Zugriffs-Knopf · Sprachwahl · Zeilenumbruch-Spinner ·
+   Polieren ✦ · Kopieren · Teilen · App-Logo.
+4. **Polished-Leiste (neutral):** Zugriffs-Knopf · Mistkübel · Hochstufen · Kopieren ·
+   Teilen · App-Logo. Kein ✦. „Nochmal polieren" läuft über das ✦ der Raw-Leiste; das ist
+   dieselbe Pipeline.
+5. **Zugriffs-Knopf:** Chevron zuerst, dann Feld-Icon, zusammen EIN 48-dp-Knopf. Tippen
+   schaltet auf und zu, ohne Tastatur. Raw-Icon: Sprechblase mit Wellenform. Polished-Icon:
+   Brillant.
+6. **Chevron:** zugeklappt `>` in beiden Kopien. Ausgeklappt zeigen beide zum Inhalt: obere
+   Leiste `v`, untere Leiste `^`.
+7. **Inhalt zugeklappt:** Raw zeigt die graue, nur lesbare Vorschau, gedeckelt auf halben
+   bzw. ganzen Rest, innen scrollbar. Polished zeigt eine graue Vorschau von höchstens drei
+   Zeilen mit Auslassung; leer zeigt „None Yet". Tippen auf die Vorschau oder den Platzhalter
+   öffnet das Feld, bei Raw zusätzlich im Editiermodus mit Tastatur. Die Stufe „Collapse
+   Preview" entfällt.
+8. **Inhalt ausgeklappt:** Raw ist editierbar, ohne Deckel und ohne eigenen Rahmen, so hoch
+   wie der Text. Polished zeigt den ganzen Text. Die Seite scrollt.
+9. **Kleben:** Beim Scrollen klebt die obere Leiste eines Feldes am oberen Rand und die
+   untere am unteren Rand (über der Tastatur), jeweils nur innerhalb seines Feldes, bis man
+   am Feld vorbei ist. Auf kurzer Seite bleibt die untere Polished-Leiste unten am Rand. Der
+   Cursor bleibt beim Diktieren und Tippen immer zwischen den Leisten sichtbar; sonst
+   verrutscht nichts.
+10. **Verteilung:** gleiche Abstände, die Zwischenräume treten durch feine Trennstriche
+    hervor (wie in der Tastaturleiste). Auf kleinen Handys bricht die Pille nach der
+    Sprachwahl um: Zeile 1 ist Zugriffs-Knopf plus Sprachwahl plus Spinner, Zeile 2 die
+    übrigen Knöpfe gleichmäßig verteilt. Nie bleibt ein Knopf allein.
+11. **Stempel:** „14:31 · 18 words" — die Zeit wie heute, dazu die Wortzahl von Raw; ist Raw
+    leer, die von Polished. Live gezählt, zentriert.
+12. **Teilen:** Das Teilen-Icon öffnet den App-Picker. Das App-Logo daneben schickt denselben
+    Text direkt an die zuletzt gewählte App. Es erscheint erst nach der ersten Wahl; ist die
+    App weg, fällt es auf den Picker zurück. Das Logo sitzt auf einem dezenten runden
+    Untergrund.
+13. **Polier-Icon ✦:** um 90° im Uhrzeigersinn gedreht, das Schiff steigt. Reine Anzeige, das
+    Asset bleibt unverändert (Owner-Entscheidung 2026-12-03 in #242).
+14. **Tastatur-Leiste (IME):** unverändert.
+
+**Abgelöste Entscheidungen — keine davon gilt weiter:**
+
+- **Der #239-Vertrag** („zugeklappt ~5 Zeilen scrollbar/nicht editierbar, ausgeklappt
+  gedeckelt in begrenztem Gebiet mit sichtbaren Leisten") ist durch die Regeln 2, 7 und 8
+  ersetzt: die Vorschau ist eine echte Lesefläche am gemessenen Fenster, das offene Feld ist
+  ungedeckelt und so hoch wie sein Text. Der #239-Zeilenstand-in (`collapsedCapPx`) und die
+  #239-Denkweise „eine Leiste im Feld, die den Zustand umschaltet" sind damit tot.
+- **Die #244-Leisten-Regel** („ein Feld zeigt EINE Leiste, oben oder unten, je Zustand") ist
+  durch Regel 2 abgelöst: immer zwei, in jedem Zustand. Ebenso der **#244-Deckel des offenen
+  Feldes** samt 30-%-Tastatur-Mindesthöhe (`expandedCapPx`/`expandedCapFloorPx`/
+  `minExpandedCapFraction`) — Regel 8 hat keinen Deckel.
+- **#240 „die Seite bewegt sich beim Diktieren nicht"** ist durch Regel 9 abgelöst: die Seite
+  SCROLLT jetzt (das offene Feld ist unbeschränkt), die Leisten kleben, und die EINE gewollte
+  Bewegung ist die Cursor-Regel `ui/WorkbenchCaretPolicy` — `StableScrollView` weigert sich
+  weiter gegen jeden Bring-into-view-Wunsch von außen, also gegen Tastatur und Feld.
+
+**Bauprinzip (kein hartes Zeilentor):** eine Definition je Leistentyp, eingebunden statt
+kopiert (`ui/RawBar`/`ui/PolishedBar`/`ui/SharePair`/`ui/FieldToggle`, alle reinen Regeln in
+`ui/WorkbenchBarPolicy`/`ui/StickyBars`/`ui/WorkbenchCaretPolicy`/`ui/WorkbenchRawHeights`);
+löschen vor hinzufügen; keine zweite Wahrheit für Zustände; keine Trenner-Views, wenn die
+Zeile selbst zeichnen kann. Die Zeilenbilanz steht als Bericht im Ticket #268, nicht als Gate.
 
 ## 2026-12-10: #242 — der Wrap-Spinner der Pille schreibt DENSELBEN Speicher wie die Settings-Seite; ein offener Settings-Entwurf hat Vorrang
 

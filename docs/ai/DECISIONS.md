@@ -3,7 +3,7 @@ type: Decisions
 title: Decisions
 description: Index of the architectural and technical decisions still in force, grouped into theme concepts.
 tags: [knowledge, decisions]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T19:30:00Z }
 status: stable
 ---
 
@@ -11,7 +11,7 @@ status: stable
 
 Architectural and technical decisions made in this project. Each entry documents WHAT was
 decided and WHY. The entries themselves live in the theme concepts under
-[decisions/](decisions/index.md) — this file routes you to the right one and lists the ten
+[decisions/](decisions/index.md) — this file routes you to the right one and lists the
 newest.
 
 ## Where a new decision goes
@@ -34,9 +34,21 @@ body.
 
 ## Newest decisions
 
+* 2026-12-10: #242 — der Wrap-Spinner (80/120/200/ohne) sitzt in Zeile 1 der roten Pille und schreibt DENSELBEN `SettingsStore.wrapWidth` wie die Settings-Seite → [workbench](decisions/workbench.md)
+* 2026-12-10: #267 — das offene Raw-Feld hat keinen Deckel mehr: so hoch wie sein Text, die SEITE scrollt, die Cursor-Regel hält die Zeile zwischen den Leisten → [workbench](decisions/workbench.md)
+* 2026-12-10: #266 — die Leisten KLEBEN im eigenen Feld (oben und unten am Fensterrand), die untere Polished-Leiste lebt im Abschnitt → [workbench](decisions/workbench.md)
+* 2026-12-10: #265 — die Pille bricht NACH der Sprachwahl um, jede Zeile zeichnet ihre Trennstriche selbst, die Knöpfe teilen sich gleichmäßig → [workbench](decisions/workbench.md)
+* 2026-12-10: #264 — das Teilen-PAAR: Glyph = Picker, App-Logo = Direktversand auf einem dezenten Disc (`logo_chip`) → [workbench](decisions/workbench.md)
+* 2026-12-10: #257 — Inhalte tragen keinen eigenen Rahmen: die Leisten sind der Rahmen, EIN Texteinzug von 8 dp → [workbench](decisions/workbench.md)
+* 2026-12-10: #256 — die Leiste IST der Kopf des Feldes; beide Beschriftungszeilen sind gelöscht, der Zugriffs-Knopf ist der einzige Schalter → [workbench](decisions/workbench.md)
+* 2026-12-10: #255 — JEDES Feld trägt seine Leiste oben UND unten, in JEDEM Zustand (vier Leisten pro Seite) → [workbench](decisions/workbench.md)
+* 2026-12-10: #253 — der Zugriffs-Knopf ist ein Modul (Chevron zuerst, Feld-Icon, 48 dp), die Chevron-Regel ist rein → [workbench](decisions/workbench.md)
+* 2026-12-10: #251 — die Polished-Leiste ist ein Modul (neutrale Pille), zweimal eingebunden → [workbench](decisions/workbench.md)
+* 2026-12-09: #249 — **das Sandwich**: zwei GLEICHE Leisten je Feld in jedem Zustand, die 14 Owner-Regeln; löst den #239-RAW-Vertrag, die #244-Leisten-Regel samt Deckel und #240 „die Seite bewegt sich nicht" ab → [workbench](decisions/workbench.md)
+* 2026-12-09: #250 — die Raw-Leiste ist ein Modul (`workbench_bar_raw.xml` + `ui/RawBar`), zweimal eingebunden → [workbench](decisions/workbench.md)
 * 2026-12-03: #235/#237 — Owner wählt „warm": Design-Verfahren (A03-Screenshots → Seedream/Qwen/Flux-Matrix → Flash-Dossier → Wahl), rote Signatur bleibt → [workbench](decisions/workbench.md)
-* 2026-12-03: #239/#240 — der RAW-Feld-Vertrag (zugeklappt ~5 Zeilen scrollbar/nicht editierbar, ausgeklappt gedeckelt mit sichtbaren Leisten; die Seite verrutscht beim Diktieren nie) amendet #189 → [workbench](decisions/workbench.md)
-* 2026-12-03: #242 — Wrap-Spinner (80/120/200/ohne) in der Polier-Zeile, bidirektional an die Settings-Einstellung gekoppelt; ✦ rotiert 90° im Uhrzeigersinn = aufsteigendes Raumschiff → [workbench](decisions/workbench.md)
+* 2026-12-03: #239/#240 — der RAW-Feld-Vertrag (zugeklappt ~5 Zeilen scrollbar/nicht editierbar, ausgeklappt gedeckelt mit sichtbaren Leisten; die Seite verrutscht beim Diktieren nie) amendet #189 — **2026-12-09 vom Sandwich #249 abgelöst** → [workbench](decisions/workbench.md)
+* 2026-12-03: #242 — Wrap-Spinner in der Polier-Zeile und die ✦-Drehung um 90° = aufsteigendes Raumschiff (die Drehung gilt; der Spinner steht seit 2026-12-10 in Zeile 1) → [workbench](decisions/workbench.md)
 * 2026-12-01: #233 — der untouched Take wird NIE gesichert: `!touched && Dauer < 3 s` → stiller Kill (Button = Keep-Signal, Floor = Netz; der 2320-ms-A03-Zombie erzwang 3 s statt 2 s) → [session-lifecycle](decisions/session-lifecycle.md)
 * 2026-12-01: #232 — IME-Redesign: die Vorschau ganz oben (wachsen + scrollen), nur die Aktionsleiste blinkt, Farbverlauf statt Alpha → [ime-field](decisions/ime-field.md)
 * 2026-11-29: #231 — Vertrag C Welle 3: der kontrollierte Rückbau — die Composing-Maschinerie ist entfernt, Send/⌫ sind die einzigen Feld-Schreiber → [ime-field](decisions/ime-field.md)

@@ -3,16 +3,30 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-08T22:35:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T19:30:00Z }
 status: stable
 ---
 
 # Hand Off
 
+**#249 — die Sandwich-Welle ist FERTIG (2026-12-10):** Ticket 20 von 20 (#268, Abschluss) hat
+die Begleit-Doku auf die neue Sprache gebracht (`docs/help.html` Workbench-Abschnitt neu,
+`docs/FEATURES.md` re-fasst, `docs/ai/CONVENTIONS.md` + `decisions/workbench.md` mit dem
+„2026-12-09: Sandwich"-Eintrag und den 14 Regeln). **Alle 19 Implementierungs-Tickets sind
+implementiert und grün** — #250 ist CLOSED (Owner-Verdikt), #251–#268 plus #242 tragen
+`owner-verdict` und warten auf das Owner-Verdikt am Gerät; der Abschluss-Release liegt auf
+dem A03 (`R7SRB06XF5K`) und dem Pixel (`68251JEA307489`), der OnePlus (`f6de166c`) war beim
+Abschluss-Lauf nicht an USB und bekommt ihn beim nächsten Besuch (vorherige Wellen waren
+dort installiert).
+Die Owner-Checkliste für das ganze Sandwich (A–E, Kleben) steht im Issue #268. Abgelöst und
+nicht mehr zu zitieren: der #239-RAW-Vertrag, die #244-Leisten-Regel samt Deckel und #240
+„die Seite bewegt sich nicht" — die Begründung steht in `decisions/workbench.md`
+(2026-12-09). **Nächster Schritt ist die Owner-Abnahme, nicht neuer Code.**
+
 **#243 (2026-12-08, CLOSED — Evaluation; die Umsetzung läuft als Wellen):** #245 (minSdk 29 als 1.6.x-Patch), #246 (targetSdk 37 als eigener Patch), #247 (Aufräumen), dazu #248 (Play Large-Screen-Quality Stufe 3 verifizieren — Pressebericht, kann das 2027er Release-Timing beeinflussen). Die Wellen starten NACH dem #242-Release-Fenster (Plan-Risiko: Bumps nicht ins UI-Redesign-Zwischenbuild mischen). Kanonischer Plan = Issue-Kommentar 7530707901 auf #243, Bericht = 7531993674; Owner-Entscheidungen in `decisions/build-release.md` (2026-12-08). **Bis #245 liefert, gelten die vier „API 30"-Stellen als falsch** (`ARCHITECTURE.md:80`, `pitfalls/audio-pipeline.md:38`, `decisions/audio-pipeline.md:222`, `OpusOggTranscoder.kt`-KDoc:13): OGG-Muxer und Opus-Encoder sind seit API 29 verfügbar, `String.isBlank()` seit 33.
 
-**#235-Verfahren (2026-12-03, RUNNING): UI-Redesign — „warm" gewählt; C-Welle UND warme Welle ausgeliefert; die Korrektur-Welle #244 ist GESCHLOSSEN (Owner-Verdikti 2026-12-08, „it is done", Build auf allen drei Geräten); Reihenfolge nach Epic #249: die Sandwich-Welle läuft, #242 folgt als Ticket 19 (Tickets 1–3 = die Leisten-Module #250 + #251 und die Feld-Icons #252, ausgeliefert; #253 Zugriffs-Knopf implementiert, wartet auf das Owner-Verdikt; nächstes Ticket: #254).**
-Baseline: `docs/img/baseline/` (`535b6ef`), Matrix: `docs/img/design-proposals/` + #237 (mit Transparenz-Korrektur: GLM-Flash hat KEINEN Bild-Input — visuelle Verifikation = Script-Messung oder Owner-Blick). Geliefert: **#239/#240** (`2632ccc`, auf dem A03, `owner-verdict` — Checklist im Issue) und **#238 warm** (`a57a8cd`, auf dem A03, `owner-verdict` — Palette-Rollen, Karten, rote Pillen, Nacht-Zwilling; Contrast-Audit worst 4.92/4.98, 0 Verletzungen). **#242 (implementiert 2026-12-10, `owner-verdict`):** Wrap-Spinner 80/120/200/„ohne Zeilenumbruch" in Zeile 1 der Pille, an DENSELBEN `SettingsStore.wrapWidth` gekoppelt wie Settings → Output Control (`ui/WrapWidthPresets`) — EIN Wahrheitsort, ein gespeicherter 90 zeigt sich als eigener Eintrag; die ✦-Drehung war #261. Owner-Checkliste im Issue (Spinner „ohne" → Settings 0; Settings 120 → Spinner 120; OnePlus einzeilig). Settings & Co. tragen noch den neutralen Grund — nächste Palette-Welle nach #242.
+**#235-Verfahren (2026-12-03, RUNNING): UI-Redesign — „warm" gewählt; C-Welle, warme Welle und die Sandwich-Welle #249 sind ausgeliefert.**
+Baseline: `docs/img/baseline/` (`535b6ef`), Matrix: `docs/img/design-proposals/` + #237 (mit Transparenz-Korrektur: GLM-Flash hat KEINEN Bild-Input — visuelle Verifikation = Script-Messung oder Owner-Blick). Abgenommen: die **Korrektur-Welle #244** (Owner-Verdikt 2026-12-08, „it is done"). Ausgeliefert und noch am Gerät zu prüfen: **#239/#240** (`2632ccc`, A03) und **#238 warm** (`a57a8cd`, A03 — Palette-Rollen, Karten, rote Pillen, Nacht-Zwilling; Contrast-Audit worst 4.92/4.98, 0 Verletzungen). **Die Sandwich-Welle #249 hat #244 abgelöst** (siehe den Handoff-Kopf). Offen bleibt nur die Palette-Ausbreitung: Settings/Providers/Prompts/Output/Advanced tragen noch den neutralen Grund.
 
 **#241 (2026-12-03, CLOSED): `docs/IDEAS.md` — 15 kuratierte Vorschläge** (Qualität/Features/UX-Politur, `d43e49d`) zum Owner-Durchblättern; die Ausgewählten werden eigene Issues.
 

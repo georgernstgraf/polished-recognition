@@ -3,15 +3,55 @@ type: State
 title: Project State — Workbench
 description: The Workbench pages, the entry model, the polish sites and the recovery surface.
 tags: [knowledge, state, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T12:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T19:30:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
-sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251", "#253", "#254", "#255", "#256", "#257", "#263", "#264", "#265", "#266", "#267"]
+sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #268 — der Abschluss: Doku, Wissens-Check und Gesamtprüfung; die Sandwich-Welle ist fertig (2026-12-10, implementiert)
+
+- **Doku (der eigentliche Auftrag):** `docs/help.html` Workbench-Abschnitt als GANZES neu
+  geschrieben (Sandwich, Zugriffs-Knopf, Vorschau und Tipp, klebende Leisten, Teilen-Paar,
+  Stempel mit Wortzahl, Spinner, Umbruch) — die falsche Accent-Leisten-Sentenz aus der
+  #226-Zeit ist gestrichen, der Rest der Hilfe unberührt. `docs/FEATURES.md`: die neun
+  Einzeleinträge der Welle (#250, #256, #257, #259, #264, #265, #267, #242 und die
+  Workbench-Sätze aus #244) sind zu EINEM Stand-Absatz zusammengefasst (Datum + Epik #249);
+  ältere Einträge unverändert. `docs/ai/CONVENTIONS.md`: die „zwei Polier-Knöpfe"-Regel
+  (nannte die alten IDs) ist auf den EINEN ✦ der Raw-Leiste umgeschrieben, die
+  Hintergrund-Regel trägt jetzt die Pille als die eine Zeilenfläche mit dem App-Chip als
+  benannter Ausnahme, der `collapsedCapPx`-Satz war schon mit #266 erledigt (nur der
+  Polished-Vorschau-Satz auf drei Zeilen nachgezogen). `ThemeColors.kt`-KDoc: `surface_card`
+  ist der Pillen-Ton, nicht mehr die gelöschte Sektionskarte.
+- **Wissen:** `decisions/workbench.md` hat den Eintrag „2026-12-09: Sandwich" mit allen 14
+  Owner-Regeln und den drei abgelösten Entscheidungen (#239-Vertrag, #244-Leisten-Regel +
+  Deckel, #240 „die Seite bewegt sich nicht"); `DECISIONS.md` listet die Welle in den
+  „newest decisions" und markiert #239/#240 als abgelöst; `HANDOFF.md`/`STATE.md` stehen auf
+  dem geschlossenen Stand (Welle fertig, Owner-Abnahme ist der nächste Schritt);
+  `docs/ai/index.md`, `decisions/index.md`, `pitfalls/index.md` und `state/index.md` tragen
+  neu gerechnete Zähler.
+- **ConfigTransfer (task 10):** `last_share_target` UND `last_share_component` stehen seit
+  #263 in `ConfigTransfer.EXCLUDED_KEYS`; `ConfigTransferTest` pinnt es
+  („doesNotContain(\"last_share_target\")"). Nichts zu tun.
+- **Verifikation (erzwungen):** `./gradlew clean test lintDebug --rerun-tasks` →
+  BUILD SUCCESSFUL, 52 Tasks EXECUTED (kein `UP-TO-DATE`); **1394 Tests, 0 Failures**
+  (`:app` 1023 davon 12 opt-in-Skips, `:core` 316, `:analyzer` 55), `lintDebug` „No issues
+  found.". Die drei Kontrast-Gates (`ThemeContrastAuditTest`, `ThemeContrastAuditNightTest`,
+  `SurfacePaletteContrastTest`) sind im Lauf grün; der OEM-Fall-Through-Report zeigt
+  unverändert nur die vorbestehenden, ungegateten Zeilen („Forget" 1.88/2.59, „None Yet"
+  4.48 ×2 im hellen OEM-Lauf).
+- **Geräte:** Release auf `R7SRB06XF5K` (SM-A032F) und `68251JEA307489` (Pixel 10a)
+  installiert; `f6de166c` (OnePlus 7T) war beim Lauf nicht an USB.
+- **Zeilenbilanz (Bericht, kein Tor):** die acht Dateien der Epik-Tabelle stehen heute bei
+  3334 Zeilen (damals 3376); die Welle hat `activity_workbench.xml` um 176 Zeilen entlastet
+  und in fünf Layout-Module zerlegt (357 Zeilen), `WorkbenchActivity.kt` wuchs um 149, neu
+  sind zehn `ui/`-Module (1100 Zeilen). Die ganze Sandwich-Fläche (Activity + alle Layouts +
+  alle Module) misst 4791 Zeilen; Tests: 17 Klassen/6243 Zeilen (damals 9 Klassen/3876), die
+  Testzahl der Workbench-Klassen stieg von 133 auf 229.
 
 ## #242 — der Wrap-Spinner lebt in der Pille; die vier Breiten stehen an EINEM Ort (2026-12-10, implementiert)
 

@@ -1,5 +1,16 @@
 # Persistence Log
 
+## 2026-12-10, Abend (#268 — Sandwich 20/20: Abschluss; die #249-Welle ist fertig)
+
+* **Update**: [state/workbench.md](state/workbench.md) — neuer Abschnitt „#268": die Doku-Arbeit (help/FEATURES/CONVENTIONS/ThemeColors), die abgelösten Verträge, ConfigTransfer-Nachweis, die erzwungene Gesamtprüfung (1394 Tests, 0 Failures, Lint 0) und die Zeilenbilanz.
+* **Update**: [decisions/workbench.md](decisions/workbench.md) — Entscheid „2026-12-09: Sandwich" mit den 14 Owner-Regeln, den drei abgelösten Entscheidungen (#239-Vertrag, #244-Leisten-Regel + Deckel, #240 „Seite bewegt sich nicht") und dem Bauprinzip.
+* **Update**: [CONVENTIONS.md](CONVENTIONS.md) — EIN ✦ (Raw-Leiste) statt „zwei Polier-Knöpfe" mit alten IDs, die Pille als die eine Zeilenfläche (+ App-Chip-Ausnahme), der Umbruch-`fixedPx` zählt den Wrap-Spinner aus dem Layout, die Polished-Vorschau sind drei Zeilen (#260).
+* **Update**: [DECISIONS.md](DECISIONS.md) — „Newest decisions" um die Welle 2026-12-09/10 ergänzt, #239/#240 als abgelöst markiert, „the ten newest" → „the newest".
+* **Update**: [HANDOFF.md](HANDOFF.md), [STATE.md](STATE.md) — geschlossener Stand: Welle fertig, #250 abgenommen, #251–#268 + #242 `owner-verdict` und Release auf allen drei Geräten; nächster Schritt ist die Owner-Abnahme, dann die SDK-Wellen.
+* **Update**: [index.md](index.md), [decisions/index.md](decisions/index.md), [pitfalls/index.md](pitfalls/index.md), [state/index.md](state/index.md) — Zähler neu gerechnet (249 Entscheidungen, 294 Pitfalls, 92 State-Abschnitte; Rule: `## `-Überschriften bzw. Top-Level-`- `-Einträge vor dem „Also stored elsewhere"-Block).
+* **Update (nicht Wissen)**: `docs/help.html` Workbench-Abschnitt neu, `docs/FEATURES.md` Welle zu einem Stand-Absatz re-fasst, `ThemeColors.kt`-KDoc (`surface_card` = Pillen-Ton).
+* **Kontext**: Pipeline-Run (issue-pipeline) #268, Worker-Tasks 1–8 + 10; die unabhängige Code-Schau (task 9) läuft beim Orchestrator. der Release dieses Commits auf A03 + Pixel installiert („Installed on 1 device."), OnePlus nicht an USB.
+
 ## 2026-12-08, spät (#243 GESCHLOSSEN — SDK-Evaluation, Wellen #245/#246/#247 + #248 ausgerufen)
 
 * **Update**: [decisions/build-release.md](decisions/build-release.md) — Entscheid 2026-12-08: Bumps getrennt (minSdk-Patch zuerst), Emulator als Verifikationsfahrzeug (Agent installiert Images/AVDs), compress_audio unverändert auf Android 10 (Hide/Gate supersedet), OldTargetApi-Einlösung in #246, Play-Deklaration 25.08.2027.

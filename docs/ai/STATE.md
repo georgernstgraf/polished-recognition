@@ -3,15 +3,15 @@ type: State
 title: Project State
 description: Current project status and pointers to the open threads.
 tags: [knowledge, state]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T01:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T19:30:00Z }
 status: stable
 ---
 
 # Project State
 
-Current status as of 2026-12-08 (late evening): **#243 (SDK-Evaluation minSdk 29 / targetSdk 37) CLOSED — evaluation-only, kein Code, Repo auf `d295ba1`; die Umsetzung läuft als Wellen #245 (minSdk-Patch), #246 (targetSdk-Patch), #247 (Aufräumen), Watch #248 (Play Large-Screen verifizieren); Wellen-Start NACH dem #242-Release-Fenster.** Das UI-Redesign-Verfahren (#235) bleibt RUNNING; die #249-Sandwich-Welle läuft bis Ticket 18 (#267, implementiert), #242 (Wrap-Spinner in der Pille) ist als Ticket 19 implementiert und wartet auf das Owner-Verdikt.
+Current status as of 2026-12-10 (late evening): **#249 (Sandwich) ist FERTIG — 20 von 20 Tickets.** #250 ist CLOSED (Owner-Verdikt grün), #251–#267, #268 und #242 (Wrap-Spinner, Ticket 19) sind implementiert, grün verifiziert und tragen `owner-verdict`; der Abschluss-Release liegt auf dem A03 und dem Pixel, der OnePlus war beim Abschluss-Lauf nicht an USB. Die abgelösten Entscheidungen (#239-RAW-Vertrag, #244-Leisten-Regel + Deckel, #240 „Seite bewegt sich nicht") stehen mit Begründung in `decisions/workbench.md` (2026-12-09). **Nächster Schritt: die Owner-Abnahme des Sandwiches am Gerät** (Checkliste A–E im Issue #268). Das UI-Redesign-Verfahren (#235) bleibt RUNNING; die SDK-Wellen #245 (minSdk-Patch), #246 (targetSdk-Patch), #247 (Aufräumen) und Watch #248 (Play Large-Screen verifizieren) warten hinter der Abnahme.
 
-Open verdict queue (all `owner-verdict`, to verify against the installed builds): #242, #238, #239/#240, #233, #232, #230, #229, #228, #226, #225, #224, #223, #222, #219/#217, #214, #153, #210 — the detailed owner checks live in [HANDOFF.md](HANDOFF.md), the per-issue implementation detail in the `state/` theme files. (#205 and #207 were closed as obsolete by #231 — their content is contract C, which is shipped.)
+Open verdict queue (all `owner-verdict`, to verify against the installed builds): the whole sandwich (#251–#268 plus #242), plus #238, #239/#240, #233, #232, #230, #229, #228, #226, #225, #224, #223, #222, #219/#217, #214, #153, #210, #205/#207 — the detailed owner checks live in [HANDOFF.md](HANDOFF.md), the per-issue implementation detail in the `state/` theme files. (#205 and #207 were closed as obsolete by #231 — their content is contract C, which is shipped.)
 
 ## Shipped work by area
 
@@ -21,7 +21,7 @@ Open verdict queue (all `owner-verdict`, to verify against the installed builds)
 * [Session Lifecycle](state/session-lifecycle.md) — 15 sections
 * [Audio Pipeline](state/audio-pipeline.md) — 14 sections
 * [STT, LLM and Providers](state/stt-providers.md) — 5 sections
-* [Workbench](state/workbench.md) — 25 sections
+* [Workbench](state/workbench.md) — 26 sections
 * [Settings](state/settings.md) — 6 sections
 
 Per-issue detail lives in those files; only the status line, the focus, the pending
@@ -30,20 +30,22 @@ file listed above.
 
 ## Current Focus
 
-**#243 CLOSED (2026-12-08, Evaluation-only — die SDK-Wellen sind ausgerufen); als nächstes läuft die #249-Sandwich-Welle, #242 folgt als Ticket 19.** Evaluationstick: kein Code, Repo unverändert (`d295ba1`); Bericht = Issue-Kommentar, Plan-Kommentar 7530707901 = kanonischer Plan (Revision 4). Zentrale Korrekturen der Issue-Analyse: OGG-Muxer + Opus-Encoder seit API 29 (nicht 30), `String.isBlank()` seit 33 (Extension-Bindung, keine Rewrite-Welle), `ACCESS_LOCAL_NETWORK` als Welle-B-Kernposten, Play-Deklaration 25.08.2027. Owner-Entscheidungen + Wellenaufteilung: `decisions/build-release.md` (2026-12-08-Eintrag), Umsetzungsdetail: [state/build-release.md](state/build-release.md) (Abschnitt „#243"). Reihenfolge nach Epic #249: die Sandwich-Welle läuft, #242 folgt als Ticket 19 (Tickets 1–3 = die Leisten-Module #250 + #251 und die Feld-Icons #252, ausgeliefert; #253 (Zugriffs-Knopf) ist implementiert und wartet auf das Owner-Verdikt; #254–#257 sind ebenfalls implementiert und warten auf das Owner-Verdikt; als nächstes Ticket: #258).
+**#249 FERTIG (2026-12-10) — die Sandwich-Welle ist durch, der Owner prüft am Gerät.** Ticket 20 (#268) hat die Begleit-Doku (help, FEATURES, CONVENTIONS, Entscheidungs-Eintrag) auf die neue Sprache gebracht und die Gesamtprüfung erzwungen grün gefahren; alle 19 davor sind implementiert, #250 sogar schon abgenommen. Die abgelösten Verträge stehen in `decisions/workbench.md` (2026-12-09: „Sandwich"), die Umsetzungsdetails je Ticket in [state/workbench.md](state/workbench.md). Danach, in dieser Reihenfolge: die Owner-Abnahme, dann die SDK-Wellen #245/#246/#247.
+
+**#243 CLOSED (2026-12-08, Evaluation-only — die SDK-Wellen sind ausgerufen).** Evaluationstick: kein Code, Repo unverändert (`d295ba1`); Bericht = Issue-Kommentar, Plan-Kommentar 7530707901 = kanonischer Plan (Revision 4). Zentrale Korrekturen der Issue-Analyse: OGG-Muxer + Opus-Encoder seit API 29 (nicht 30), `String.isBlank()` seit 33 (Extension-Bindung, keine Rewrite-Welle), `ACCESS_LOCAL_NETWORK` als Welle-B-Kernposten, Play-Deklaration 25.08.2027. Owner-Entscheidungen + Wellenaufteilung: `decisions/build-release.md` (2026-12-08-Eintrag), Umsetzungsdetail: [state/build-release.md](state/build-release.md) (Abschnitt „#243").
 
 ## Pending
 
-- [ ] **#245/#246/#247 (SDK-Wellen aus #243, starten NACH #242)**: minSdk 29-Patch (#245: Lint-Inventar per NewApi-Lauf, API-29-Emulator-Matrix mit VIER Vorbedingungen, die vier „API 30"-Wissenskorrekturen, README.md:164 amending), targetSdk 37-Patch (#246: `ACCESS_LOCAL_NETWORK`-Konzept, CT-Verifikation, OldTargetApi-Einlösung, Update-Notices im selben Zug, Play-Deklaration 25.08.2027), Aufräumen (#247). Plan = Issue-Kommentar 7530707901 auf #243; Bericht = 7531993674.
+- [ ] **#249-Sandwich: Owner-Abnahme** (`owner-verdict` auf #251–#268 und #242; #250 ist CLOSED). Die Checkliste A–E (alles zugeklappt = Wireframe A; Raw offen mit Tastatur = B, Cursor sichtbar; Polished offen = C; A03: Pille bricht um = D; erstes Teilen = E; langes Feld scrollen → Leisten kleben) steht im Issue #268. Der Release liegt auf allen drei Geräten.
+- [ ] **#245/#246/#247 (SDK-Wellen aus #243, starten nach der Sandwich-Abnahme)**: minSdk 29-Patch (#245: Lint-Inventar per NewApi-Lauf, API-29-Emulator-Matrix mit VIER Vorbedingungen, die vier „API 30"-Wissenskorrekturen, README.md:164 amending), targetSdk 37-Patch (#246: `ACCESS_LOCAL_NETWORK`-Konzept, CT-Verifikation, OldTargetApi-Einlösung, Update-Notices im selben Zug, Play-Deklaration 25.08.2027), Aufräumen (#247). Plan = Issue-Kommentar 7530707901 auf #243; Bericht = 7531993674.
 - [ ] **#248 (Watch)**: Play Large-Screen-Quality Stufe 3 ab April 2027 (Pressebericht, unverifiziert) — gegen die offizielle Quelle verifizieren und mit dem 2027er Release-Timing (#246) zusammenbringen.
-- [ ] **#242 (implementiert, `owner-verdict`)**: Wrap-Spinner 80/120/200/„ohne Zeilenumbruch" in Zeile 1 der Pille, an DENSELBEN `SettingsStore.wrapWidth` gekoppelt wie die Settings-Seite (`ui/WrapWidthPresets`); ✦ 90° im Uhrzeigersinn war #261. Owner-Checkliste im Issue.
-- [ ] **Owner-Verdikti offen**: #238 (warme Palette, 4 Checkpunkte im Issue-Kommentar), #239/#240 (RAW-Vertrag, 4 Checkpunkte) — der Owner prüft optisch und auf Verhalten.
-- [ ] **Palette-Ausbreitung (nach #242)**: Settings/Providers/Prompts/Output/Advanced tragen noch den neutralen Grund.
+- [ ] **Palette-Ausbreitung (nach der Sandwich-Abnahme)**: Settings/Providers/Prompts/Output/Advanced tragen noch den neutralen Grund.
+- [ ] **Owner-Verdikte offen (älter als die Sandwich-Welle)**: #238 (warme Palette, 4 Checkpunkte im Issue-Kommentar), #239/#240 (RAW-Vertrag, 4 Checkpunkte — vom Sandwich abgelöst, aber die Geräte-Checks stehen noch).
 - [ ] **F-Droid pickup watch (issue #234 closed, watch rides here)** — v1.6.0 expected on f-droid.org ~2026-12-06 (tag 2026-12-03 + 3–5 days); verify the suggested version flips to 10600.
 - [ ] **#129 FINAL (gated on owner dictations; issue OPEN)**: bist-class dictations on either device → bundles land in `files/audio/` → analysis via the analyzer path (`analyzer pull` → `scan` Q-scan → offline Gegenprobe, loop-masked) → parameter proposal (adopt `axisK=0.75`; the REAL `qualityMin` from sick-seam data) → close-out.
 - [ ] **Owner dictation check (~25 s)** on the release build (rides #129): `session.json` cadence with REAL `stitched` values, stop→raw ≤ ~2.4 s worst case, Settings fragment field blank. NOTE: release builds still carry the PROVISIONAL seam defaults (0.65/100/10.0) until #129 concludes.
 - [ ] **#118 churn-line check (owner; issue closed, the check was never run)** — rotate while dictating and read ONE `churn=` line in `ime-lifecycle.log`; the repeated rebind cycle must read all zeros.
-- [ ] **UI redesign rides the #235 epic now** (was "owner-planned, not yet an issue") — waves #239/#240 → #238 → #242, then 1.6.x patch releases; #215/#216 fix candidates ride the same patches; #156 waits for the stabilized redesign.
+- [ ] **UI redesign rides the #235 epic** — die Wellen #239/#240 → #238 → #244 → #249 (Sandwich) sind ausgeliefert; die 1.6.x-Patch-Releases folgen, sobald der Owner das Sandwich abnimmt; #215/#216 fix candidates ride the same patches; #156 (README-Screenshots) wartet auf das stabilisierte Redesign.
 
 ## Device Notes
 - `68251JEA307489` = **Pixel 10a — new lab member 2026-11-28**: GrapheneOS 2026111801, bootloader RE-LOCKED (verified boot active), VPN fleet member `pixel10a` @ 10.8.0.6. **2026-12-03: v1.6.0/10600 installed IN PLACE** (`installRelease`, "Installed on 1 device."; config preserved). **2026-12-08: per USB attached während #243** — Android 16 macht das Gerät zum Regression-Fahrzeug für die SDK-Wellen #245/#246 (kein Install im Evaluationstick — evaluation-only); kein Android 17 in der Flotte. Open question: app-level DNS behind the OpenVPN split tunnel (see `pitfalls/device-lab.md`); Play/BAWAG test pending.

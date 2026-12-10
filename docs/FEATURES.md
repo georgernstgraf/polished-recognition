@@ -3,48 +3,20 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
-- In the red Workbench bar, a small spinner right of the language choice sets the
-  line-wrap width — 80, 120, 200 or off. It is the same setting as Settings →
-  Output Control, never a second one: a value stored there shows up in the pill,
-  and a value that is none of the four presets (say 90) shows as itself.
-  (2026-12-10, #242)
-- The open Raw field is as tall as its text — no cap and no inner scrollbar:
-  the page scrolls, the bars stay pinned and the caret stays in view while you
-  dictate. (2026-12-10, #267)
-- The Workbench bars spread their buttons evenly over the full width and separate
-  them with a fine hairline like the keyboard bar's. On a narrow phone the red
-  bar breaks after the language choice instead of squeezing it: the access
-  button and the language keep the first line, the actions share the second as
-  equal columns. (2026-12-10, #265)
-- Every field bar now ends in a share PAIR: the share glyph opens the app
-  chooser, and the logo of the app you picked last appears beside it on a small
-  circle — one tap on the logo sends the same text straight there, without the
-  chooser. Until you have picked an app there is only the glyph, and if that
-  app is gone the tap opens the chooser again. (2026-12-10, #264)
-- The Polished field's bar carries no polish button any more: trash, promote,
-  copy and share sit right of its access button, and polishing again is the ✦
-  in the Raw field's bar — the one polish step, unchanged. (2026-12-10, #259)
-- The Workbench text floats freely between its two bars: no extra frame or box
-  around the Raw text, the Polished text or the "None Yet" line, and every
-  content line starts at the same small distance from the left edge. (2026-12-10, #257)
-- The Workbench fields finally read as one stack: no more "Raw"/"Polished"
-  label rows — each field's bar above and below carries its own expand/collapse
-  button (the chevron-and-icon on the left), and the text sits directly between
-  the two bars. (2026-12-10, #256)
+- The Workbench is a stack of sandwiches: every field carries two identical bars —
+  red for Raw, neutral for Polished — above and below its text in every state, so the
+  page always shows four bars and expanding moves nothing; the bars stick to the window
+  edges while you scroll through their field, spread their buttons evenly with a fine
+  hairline between them, break after the language choice on a narrow phone, and end in a
+  share pair (the glyph opens the chooser, the remembered app's logo sends straight
+  there); the stamp under the header counts Raw's words live. A closed field shows a
+  greyed preview (Raw capped and scrollable, Polished three lines) or "None Yet" — tap
+  it and the field opens, Raw with the keyboard; an open Raw is as tall as its text, has
+  no cap and no inner scroller, the page scrolls and the caret stays between the bars.
+  (2026-12-10, epic #249)
 - Version 1.6.0 is on Google Play (alpha track) and F-Droid — the release that
   carries the keyboard-bar transcript, the send-only-commits IME contract and
   the never-lose-a-dictation Workbench rescue to every user. (2026-12-03, #234)
-- The red action bar above and below the Raw text works exactly as before —
-  language, polish, copy and share in both copies — now built from a single shared
-  module, so a future change to that bar lands in both places at once. (2026-12-10, #250)
-- The Workbench texts are fixed and shareable: the expanded text is reachable
-  again, the language picker works (and survives rotation), collapsed fields
-  show one tidy bar with a greyed preview or an honest "None Yet" instead of
-  dead space, the action bar sticks to the bottom, and Share hands the text to
-  any app — WhatsApp, Telegram, GitHub — through the chooser (since #264 with
-  the remembered app's logo as a second, direct button beside the glyph); the
-  open Raw field is as tall as its text, the page scrolls, the bars stay pinned
-  and the caret stays in view. (2026-12-08, #244)
 - The dictation preview now sits at the very top of the keyboard: it grows while
   you dictate, stops at half the free screen space and then scrolls (with a
   visible scrollbar, always showing the newest text) — only the five buttons at
