@@ -45,7 +45,6 @@ import com.georgernstgraf.polishedrecognition.recovery.RecoveryRestore
 import com.georgernstgraf.polishedrecognition.recovery.RecoveryShare
 import android.service.chooser.ChooserResult
 import androidx.core.content.ContextCompat
-import com.georgernstgraf.polishedrecognition.service.ImeTranscriptHeightPolicy
 import com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -112,16 +111,17 @@ import kotlin.math.ceil
  * field has no input connection). The two action rows below are identical —
  * promote + empty Polished at both Polish sites, with promote as an up arrow.
  *
- * #239/#240 give the Raw section its own contract, AMENDED by #244: the
- * collapsed state is a real greyed PREVIEW area again ([rawPreview] inside
- * its own capped scroller — never the editable field), capped at half of the
- * VISIBLE window's remaining space while Polished carries text and at the
- * full remaining height when it does not; the expanded state is editable
- * inside a height cap (half of the visible window's remaining space — the
- * #232 pattern), so the action bars above and below stay on the page, and
- * the page never scrolls itself (a bring-into-view request is refused by
- * [StableScrollView]; growth is handled inside the Raw area with the
- * layout-change caret hook, which fires only on real text/caret changes).
+ * #239/#240 give the Raw section its own contract, AMENDED by #244 and
+ * uncapped by #267: the collapsed state is a real greyed PREVIEW area
+ * ([rawPreview] inside its own capped scroller — never the editable field),
+ * capped at half of the VISIBLE window's remaining space while Polished
+ * carries text and at the full remaining height when it does not; the
+ * EXPANDED state is the editable field DIRECTLY in the section, as tall as
+ * its text (#267, epic #249 rule 8). The PAGE scrolls there, and the caret
+ * hook — which still fires only on real text/caret changes — moves it through
+ * [WorkbenchCaretPolicy] so the caret line stays between the sticking bars.
+ * A bring-into-view REQUEST is still refused by [StableScrollView]: the
+ * caret policy is the one deliberate scroller, not a request.
  * Polished keeps the #189 shape. Each field carries its action bar TWICE
  * (#255, "Sandwich") — and #266 makes them STICK: every field is a SECTION
  * ([rawSection]/[polishedSection]), both bars live inside it, and while the
@@ -263,18 +263,16 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #239: the capped inner scroller around the EDITABLE Raw field
-     * (#244 amended the collapsed stand-in: that is now the greyed preview
-     * area [rawPreviewScroll], never this scroller). Expanded it caps the
-     * editable field at half of the VISIBLE window's remaining space —
-     * growth is handled here, never by the page (#240).
+     * #239/#267: the capped inner scroller of the collapsed PREVIEW only.
+     * The open Raw field has no scroller of its own any more (#267): it grows
+     * with its text and the PAGE scrolls, keeping the caret between the bars.
      */
-    private lateinit var rawScroll: MaxHeightScrollView
+    private lateinit var rawPreviewScroll: MaxHeightScrollView
 
     /**
      * #244 (layout wave): the Raw section's open/closed state — one state per
      * visit, never persisted (#189). AMENDED against #239: the collapsed
-     * state is no longer the capped field itself but a real PREVIEW area
+     * state is no longer the field itself but a real PREVIEW area
      * ([rawPreview] inside [rawPreviewScroll]) — the owner wanted a reading
      * surface, not the editable field as a stand-in.
      */
@@ -287,7 +285,6 @@ class WorkbenchActivity : Activity() {
      * fields; a leftover page shows neither (its reason-aware hint is the
      * only empty statement, `pitfalls/workbench.md`).
      */
-    private lateinit var rawPreviewScroll: MaxHeightScrollView
     private lateinit var rawPreview: TextView
     private lateinit var noneYetRaw: TextView
     private lateinit var noneYetPolished: TextView
@@ -461,7 +458,6 @@ class WorkbenchActivity : Activity() {
         rawBottom = RawBar(findViewById(R.id.raw_bar_bottom))
         polishedTop = PolishedBar(findViewById(R.id.polished_bar_top))
         polishedBottom = PolishedBar(findViewById(R.id.polished_bar_bottom))
-        rawScroll = findViewById(R.id.workbench_raw_scroll)
         rawPreviewScroll = findViewById(R.id.workbench_raw_preview_scroll)
         rawPreview = findViewById(R.id.workbench_raw_preview)
         noneYetRaw = findViewById(R.id.workbench_none_yet_raw)
@@ -912,13 +908,15 @@ class WorkbenchActivity : Activity() {
         rawField.setOnFocusChangeListener { _, hasFocus ->
             if (!hasFocus) onRawFieldLeft()
         }
-        // #239/#240: growth is handled INSIDE the raw area — the
-        // layout-change listener is the deterministic hook (it fires AFTER
-        // the growth layout of a new tick, see [scrollRawToCaret]); the page
-        // itself never moves (the #240 StableScrollView contract).
+        // #267 (was #239/#240): the open field grows with its text, so the
+        // layout-change listener is the deterministic hook that keeps the
+        // caret line between the bars — on the PAGE, which is the one
+        // scroller now ([scrollRawToCaret]). A foreign re-layout still does
+        // nothing (the #244 gate).
         rawField.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             scrollRawToCaret()
-        }        // The enable policy follows the text while it is typed — copy/polish
+        }
+        // The enable policy follows the text while it is typed — copy/polish
         // light up on the first character instead of on the next focus change.
         rawField.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) =
@@ -1055,7 +1053,9 @@ class WorkbenchActivity : Activity() {
         rawPreview.isVisible = showPreview && rawText.isNotBlank()
         noneYetRaw.isVisible = showPreview && rawText.isBlank() && !leftover
         rawPreviewScroll.isVisible = rawPreview.isVisible || noneYetRaw.isVisible
-        rawScroll.isVisible = rawExpanded
+        // #267: the open field itself is the visible half of the pair — the
+        // collapsed state hides it behind the preview (its scroller is gone).
+        rawField.isVisible = rawExpanded
         if (!rawExpanded) rawPreviewScroll.scrollTo(0, 0)
         applyRawHeights()
     }
@@ -1079,14 +1079,16 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #239/#244: the Raw area's growth caps, measured on demand (the #232
-     * pattern — no completed layout pass needed, no layout race). Expanded,
-     * the editable field takes HALF of the visible window's remaining space;
-     * collapsed, the PREVIEW takes half of it while Polished carries text
-     * and the full remaining height when it does not (the preview may run
-     * down to the bottom of the window). Beyond the cap the area scrolls
-     * instead of growing, which keeps the action bars on the page and the
-     * page height stable while a dictation grows (#240).
+     * #244/#267: the COLLAPSED preview's cap, measured on demand (the #232
+     * pattern — no completed layout pass needed, no layout race). The preview
+     * takes half of the visible window's remaining space while Polished
+     * carries text and the full remaining height when it does not (the
+     * preview may run down to the bottom of the window).
+     *
+     * #267: the OPEN field has no cap at all — it is as tall as its text and
+     * the page scrolls ([WorkbenchCaretPolicy]). The #232/#239/#244 expanded
+     * cap and its 30 % floor are gone with that contract, and so is the
+     * `expandedCapPx`/`rawScroll.maxHeightPx` branch.
      *
      * #266: the visible height is the ScrollView's MEASURED height — the
      * window the scrolled content really owns (the Activity pads itself, so
@@ -1101,14 +1103,14 @@ class WorkbenchActivity : Activity() {
             ?.let { it.width - it.paddingLeft - it.paddingRight }
             ?: (resources.displayMetrics.widthPixels - root.paddingLeft - root.paddingRight)
         if (widthPx <= 0) return
-        // The raw scrollers are content, and the Polished field is content
-        // only while it carries text — a huge polished text must never uncap
-        // the Raw area, while the empty field's two lines are bounded and
-        // belong to the fixed rows.
+        // The open Raw field is CONTENT of unbounded height since #267, and
+        // the preview scroller is the surface the cap measures FOR — the
+        // polished field is content only while it carries text. Everything
+        // else is a fixed row.
         val polishedPresent = polishedField.text.isNotBlank()
         // #266: the fixed rows span the section nesting — the content's own
         // children (the two sections are skipped WHOLE: measuring a section
-        // would measure its capped scrollers), plus each section's fixed
+        // would measure its capped preview), plus each section's fixed
         // children (the bars, the collapsed previews), plus the margins the
         // excluded sections still occupy.
         val polishedExclude = if (polishedPresent) listOf(polishedField) else emptyList()
@@ -1120,23 +1122,16 @@ class WorkbenchActivity : Activity() {
             WorkbenchRawHeights.fixedRowsPx(
                 rawSection,
                 widthPx,
-                exclude = listOf(rawScroll, rawPreviewScroll),
+                exclude = listOf(rawField, rawPreviewScroll),
             ) +
             WorkbenchRawHeights.fixedRowsPx(polishedSection, widthPx, exclude = polishedExclude) +
             WorkbenchRawHeights.marginsPx(rawSection) +
             WorkbenchRawHeights.marginsPx(polishedSection)
-        if (rawExpanded) {
-            // #244 (owner decision): the expanded cap carries the keyboard-open
-            // FLOOR — a large system keyboard must never squeeze the field into
-            // an unusable sliver; see WorkbenchRawHeights.expandedCapPx.
-            rawScroll.maxHeightPx = WorkbenchRawHeights.expandedCapPx(visibleHeight, fixedRows)
-        } else {
-            rawPreviewScroll.maxHeightPx = WorkbenchRawHeights.previewCapPx(
-                visibleHeight,
-                fixedRows,
-                polishedPresent
-            )
-        }
+        rawPreviewScroll.maxHeightPx = WorkbenchRawHeights.previewCapPx(
+            visibleHeight,
+            fixedRows,
+            polishedPresent
+        )
     }
 
     /**
@@ -1193,21 +1188,26 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #239/#240: the growth is handled INSIDE the raw area. The
-     * layout-change listener (wired in [wireActions]) is the deterministic
-     * hook — it fires AFTER the growth layout of a new tick (a plain `post`
-     * reads stale bounds before the traversal) — and keeps the CARET's line
-     * in view: during a dictation that is the newest end (the #232
-     * pattern), in a manual edit it is wherever the user is typing.
-     * `scrollTo` clamps, so a field that never overflowed is a no-op.
+     * #267 (epic #249 rules 8-9): the caret line stays BETWEEN the sticking
+     * bars by moving the PAGE — the open Raw field is as tall as its text and
+     * has no scroller of its own any more.
      *
-     * #244 (bugfix 1a): the hook fired on EVERY re-layout of the field —
-     * a keyboard toggle, a cap change, any window resize — and each one
-     * yanked the scroller back to the caret line (= the text end). The owner
-     * scrolled up to read and the place "ran away". So the snap now fires
-     * only when the text length or the selection ACTUALLY changed since the
-     * last snap ([caretFollowLength]/[caretFollowEnd]); a foreign re-layout
-     * with the same text and caret is a no-op.
+     * The layout-change listener (wired in [wireActions]) is still the
+     * deterministic hook: it fires AFTER the growth layout of a new tick (a
+     * plain `post` reads stale bounds before the traversal), and the caret's
+     * line is translated into PAGE coordinates ([pageTopOf]) because that is
+     * what `scrollTo` moves. [WorkbenchCaretPolicy] answers with `null` when
+     * the caret already lies in the free band (the page then stays exactly
+     * where it is) and with the nearest `scrollY` otherwise. `scrollTo`
+     * clamps to the real scroll range.
+     *
+     * #244 (bugfix 1a) keeps its gating: the hook fired on EVERY re-layout of
+     * the field — a keyboard toggle, a rotation, any window resize — and each
+     * one yanked the scroll position back to the caret line (= the text end);
+     * the owner scrolled up to read and the place "ran away". So the snap
+     * fires only when the text length or the selection ACTUALLY changed since
+     * the last snap ([caretFollowLength]/[caretFollowEnd]); a foreign
+     * re-layout with the same text and caret is a no-op.
      */
     private fun scrollRawToCaret() {
         if (!rawExpanded) return
@@ -1218,16 +1218,53 @@ class WorkbenchActivity : Activity() {
         if (text.length == caretFollowLength && end == caretFollowEnd) return
         caretFollowLength = text.length
         caretFollowEnd = end
+        val windowHeight = scrollRoot.height
+        if (windowHeight <= 0) return
         val line = layout.getLineForOffset(end)
-        val top = layout.getLineTop(line) + rawField.paddingTop
-        val bottom = layout.getLineBottom(line) + rawField.paddingTop
-        val scrollY = rawScroll.scrollY
-        val height = rawScroll.height
-        if (height == 0) return
-        when {
-            top < scrollY -> rawScroll.scrollTo(0, top)
-            bottom > scrollY + height -> rawScroll.scrollTo(0, bottom - height)
+        val fieldTop = pageTopOf(rawField)
+        val caretTop = fieldTop + layout.getLineTop(line) + rawField.paddingTop
+        val caretBottom = fieldTop + layout.getLineBottom(line) + rawField.paddingTop
+        val scrollY = scrollRoot.scrollY
+        // The bars' occupancy is read from the CURRENT pinning: while the
+        // caret is inside the Raw section both of its bars are at the window's
+        // edges, so the band does not change under the single scrollTo.
+        val topOccupied = WorkbenchCaretPolicy.topEdgeOccupiedPx(
+            barViewportTop = rawSection.top - scrollY + rawTop.view.translationY.toInt(),
+            barHeight = rawTop.view.height,
+        )
+        val bottomOccupied = WorkbenchCaretPolicy.bottomEdgeOccupiedPx(
+            barViewportTop = rawSection.top - scrollY + rawSection.height -
+                rawBottom.view.height + rawBottom.view.translationY.toInt(),
+            barHeight = rawBottom.view.height,
+            windowHeight = windowHeight,
+        )
+        val target = WorkbenchCaretPolicy.targetScrollY(
+            caretTop = caretTop,
+            caretBottom = caretBottom,
+            scrollY = scrollY,
+            windowHeight = windowHeight,
+            topOccupied = topOccupied,
+            bottomOccupied = bottomOccupied,
+        ) ?: return
+        // The scroll listener re-pins the bars on this very call (it fires
+        // from View.onScrollChanged, synchronously).
+        scrollRoot.scrollTo(0, target)
+    }
+
+    /**
+     * #267: the y of [view] in PAGE coordinates — the space `scrollTo` moves.
+     * The sections are direct children of [contentRoot], which is the
+     * ScrollView's only child at y = 0, so the sum of the `top`s up to (and
+     * excluding) the ScrollView is that coordinate.
+     */
+    private fun pageTopOf(view: View): Int {
+        var top = 0
+        var current: View? = view
+        while (current != null && current !== scrollRoot) {
+            top += current.top
+            current = current.parent as? View
         }
+        return top
     }
 
     /** The test window into the caret-follow seam (the guard under test). */

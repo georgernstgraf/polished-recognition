@@ -166,18 +166,20 @@ class WorkbenchStickyBarsTest {
 
     @Test
     fun `a field whose end lies below the window hangs its bottom bar on the bottom edge`() {
-        val store = seed(longText(60))
+        val store = seed("kurzer Raw-Text")
         store.updatePolished(store.loadAll().last().id, longText(120))
         val activity = launch()
         activity.showNewest()
         idle()
 
         val scroll = activity.scroll()
+        scroll.scrollTo(0, 0)
         assertThat(scroll.scrollY).isEqualTo(0)
 
-        // The Raw section is capped, so it ends INSIDE the window: at rest its
-        // bottom bar stays exactly where the page put it (the `min(…, 0)` of
-        // the rule — a short field is never pushed downwards).
+        // The Raw field is SHORT (#267: an open field is as tall as its text),
+        // so its section ends INSIDE the window: at rest its bottom bar stays
+        // exactly where the page put it (the `min(…, 0)` of the rule — a short
+        // field is never pushed downwards).
         val rawSection = activity.rawSection()
         val rawBottom = activity.rawBottomBar()
         assertThat(rawSection.top + rawSection.height).isLessThan(scroll.height)

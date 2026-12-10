@@ -105,7 +105,7 @@ class WorkbenchPreviewTapTest {
 
         activity.rawPreviewScroll().performClick()
 
-        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
         assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isFalse()
         assertThat(activity.raw().isEnabled).isTrue()
         assertThat(activity.raw().hasFocus()).isTrue()
@@ -129,7 +129,7 @@ class WorkbenchPreviewTapTest {
 
         activity.findViewById<View>(R.id.workbench_none_yet_raw).performClick()
 
-        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
         assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isFalse()
         assertThat(activity.raw().hasFocus()).isTrue()
         assertThat(requests).containsExactly(activity.raw())
@@ -152,7 +152,7 @@ class WorkbenchPreviewTapTest {
         assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
         // Polished is a TextView: no keyboard, and Raw is left exactly as it was.
         assertThat(requests).isEmpty()
-        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
         assertThat(activity.raw().hasFocus()).isTrue()
     }
 

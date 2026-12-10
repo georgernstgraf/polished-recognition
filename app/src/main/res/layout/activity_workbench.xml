@@ -22,7 +22,11 @@
                run down to the bottom of the window). No raw text at all shows
                the mandatory "None Yet" placeholder (a Leftover page is the
                ONE exception — it keeps its reason-aware hint).
-               expanded: the editable EditText inside the #232 height cap.
+               expanded: the editable EditText DIRECTLY in the section, as
+               tall as its text — no cap and no inner scroller (#267, epic
+               #249 rule 8: "dem text soviel platz machen, wie er braucht,
+               und scrollen"). The PAGE scrolls; the bars stick (#266) and
+               ui/WorkbenchCaretPolicy keeps the caret line between them.
     Polished   collapsed: the #189/#260 ellipsised preview of up to THREE
                lines when filled, the "None Yet" placeholder when empty;
                expanded: the read-only field with the full text.
@@ -82,7 +86,8 @@
   (epic #249, wireframe B: "nicht noch ein extra Rahmen"). Each one carries
   the same 8dp start/end inset, so every text edge sits 8dp inside the bar
   edge; the #238 section-card drawables are deleted with this ticket. The page
-  root is a StableScrollView that never scrolls itself (#240).
+  root is a StableScrollView: it refuses every bring-into-view REQUEST
+  (#240); the one deliberate scroller is the caret policy of #267.
 
   #266: the bars' insets did not move with them — the content's 16dp padding
   is the page inset, so the bottom bar needs no own margins inside the
@@ -255,6 +260,10 @@
                  top bar sticks to the window's top while the page is inside
                  this section and gives up at its end.
 
+                 #267: the OPEN field is the section's own child — no inner
+                 scroller, no height cap — so the section grows with the text
+                 and the page does the scrolling (epic #249 rule 8).
+
                  The 8dp gap above the first bar belongs to the SECTION, never
                  to the bar: the top bar's own top must BE the section's top,
                  or its pinned position would hang 8dp below the window edge.
@@ -336,33 +345,29 @@
                 </com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView>
 
                 <!--
-                  #239: the capped inner scroller around the EDITABLE Raw field
-                  (the #232 pattern — the cap is set from WorkbenchRawHeights).
-                  Expanded it caps the field at half of the visible window's
-                  remaining space, so the action bars above and below stay on the
-                  page and the growth is handled HERE, never by the page (#240).
+                  #267 (epic #249 rule 8 — "dem text soviel platz machen, wie
+                  er braucht, und scrollen. ein fach gutes UI bitte!"): the
+                  editable Raw field lies DIRECTLY in the section. The #239
+                  inner MaxHeightScrollView and its #244 height cap are gone —
+                  the field is as tall as its text and the PAGE scrolls; the
+                  caret policy (ui/WorkbenchCaretPolicy) keeps the caret line
+                  between the sticking bars. The 8dp start/end inset is the
+                  field's OWN since it is a content surface (#257): the text
+                  edge sits 8dp inside the bar edge.
                 -->
-                <com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView
-                    android:id="@+id/workbench_raw_scroll"
+                <EditText
+                    android:id="@+id/workbench_raw"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:fadeScrollbars="false"
+                    android:gravity="top|start"
+                    android:hint="@string/workbench_raw"
+                    android:importantForAutofill="no"
+                    android:inputType="textMultiLine|textCapSentences"
+                    android:minLines="2"
                     android:paddingStart="8dp"
                     android:paddingEnd="8dp"
-                    android:scrollbars="vertical">
-
-                    <EditText
-                        android:id="@+id/workbench_raw"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="top|start"
-                        android:hint="@string/workbench_raw"
-                        android:importantForAutofill="no"
-                        android:inputType="textMultiLine|textCapSentences"
-                        android:minLines="2"
-                        android:paddingTop="8dp"
-                        android:paddingBottom="8dp" />
-                </com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView>
+                    android:paddingTop="8dp"
+                    android:paddingBottom="8dp" />
 
                 <!-- ========================================================
                      RAW FIELD BAR, COPY 2 (below the field). #250: the SAME

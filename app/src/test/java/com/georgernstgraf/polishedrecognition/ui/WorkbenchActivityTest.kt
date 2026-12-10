@@ -133,10 +133,10 @@ class WorkbenchActivityTest {
     private fun idle() = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
 
     private fun WorkbenchActivity.raw() = findViewById<EditText>(R.id.workbench_raw)
-    private fun WorkbenchActivity.rawScroll() =
-        findViewById<com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView>(
-            R.id.workbench_raw_scroll
-        )
+
+    /** #267: the page is the one scroller of the open Raw field. */
+    private fun WorkbenchActivity.page() =
+        findViewById<android.widget.ScrollView>(R.id.workbench_scroll)
 
     private fun longText(lines: Int): String =
         List(lines) { "Zeile $it des diktierten Textes" }.joinToString("\n")
@@ -511,7 +511,7 @@ class WorkbenchActivityTest {
         seed("filler", "raw text")
         val activity = launch()
         activity.showNewest()
-        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
         assertThat(activity.raw().isEnabled).isTrue()
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
@@ -522,7 +522,7 @@ class WorkbenchActivityTest {
         assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isTrue()
         assertThat(activity.visible(R.id.workbench_raw_preview)).isTrue()
         assertThat(activity.previewText(R.id.workbench_raw_preview)).isEqualTo("raw text")
-        assertThat(activity.visible(R.id.workbench_raw_scroll)).isFalse()
+        assertThat(activity.visible(R.id.workbench_raw)).isFalse()
         // The EditText's own flag stays VISIBLE inside the GONE scroller —
         // the honest check is isShown (the whole chain visible).
         assertThat(activity.raw().isShown).isFalse()
@@ -533,7 +533,7 @@ class WorkbenchActivityTest {
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
 
-        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
         assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isFalse()
         assertThat(activity.raw().isEnabled).isTrue()
         assertThat(activity.raw().isFocusable).isTrue()
@@ -594,7 +594,7 @@ class WorkbenchActivityTest {
         assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isTrue()
         assertThat(activity.visible(R.id.workbench_raw_preview)).isFalse()
         assertThat(activity.previewText(R.id.workbench_none_yet_raw)).isEqualTo("None Yet")
-        assertThat(activity.visible(R.id.workbench_raw_scroll)).isFalse()
+        assertThat(activity.visible(R.id.workbench_raw)).isFalse()
 
         activity.showNewest()
         activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
@@ -616,7 +616,7 @@ class WorkbenchActivityTest {
 
         // #239/#189: a take always opens the field it is going to type into —
         // expanded, so the field is editable again and can hold the caret.
-        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
         assertThat(activity.raw().isEnabled).isTrue()
         assertThat(activity.raw().isFocusable).isTrue()
     }
@@ -918,11 +918,11 @@ class WorkbenchActivityTest {
     }
 
     /**
-     * #244 (bugfix 1a): the caret snap fires only on REAL text/caret changes
-     * — a foreign re-layout (keyboard toggle, cap change) must never yank the
-     * scrolled position back to the caret line, the defect that made the
-     * expanded text unreachable ("ich scrolle hoch und die Stelle läuft mir
-     * weg").
+     * #244 (bugfix 1a), ported to the page by #267: the caret snap fires only
+     * on REAL text/caret changes — a foreign re-layout (keyboard toggle, a
+     * rotation, any window resize) must never yank the page back to the caret
+     * line, the defect that made the expanded text unreachable ("ich scrolle
+     * hoch und die Stelle läuft mir weg").
      */
     @Test
     @org.robolectric.annotation.Config(qualifiers = "w412dp-h892dp")
@@ -931,14 +931,13 @@ class WorkbenchActivityTest {
         val activity = launch()
         activity.showNewest()
         val raw = activity.raw()
-        val scroll = activity.rawScroll()
+        val page = activity.page()
         idle() // the initial layout pass — the first snap followed the caret
-        assertThat(scroll.maxHeightPx).isGreaterThan(0)
 
         // The user scrolls up to read: the caret-follow state is unchanged.
-        scroll.scrollTo(0, 0)
+        page.scrollTo(0, 0)
         activity.scrollRawToCaretForTest() // a foreign re-layout fires the hook
-        assertThat(scroll.scrollY).isEqualTo(0)
+        assertThat(page.scrollY).isEqualTo(0)
 
         // A REAL caret change snaps again (the caret jumps to the end, the
         // newest line — during a dictation that is the wanted behaviour).
@@ -946,7 +945,7 @@ class WorkbenchActivityTest {
         activity.scrollRawToCaretForTest() // the caret change is followed
         raw.setSelection(raw.text().length)
         activity.scrollRawToCaretForTest()
-        assertThat(scroll.scrollY).isGreaterThan(0)
+        assertThat(page.scrollY).isGreaterThan(0)
     }
 
     @Test
@@ -1534,7 +1533,7 @@ class WorkbenchActivityTest {
 
         // Raw collapsed — its content switches, its bars do not.
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
-        assertThat(activity.visible(R.id.workbench_raw_scroll)).isFalse()
+        assertThat(activity.visible(R.id.workbench_raw)).isFalse()
         assertFourBars("raw collapsed, polished expanded")
 
         // Both collapsed — still four bars.
@@ -1544,7 +1543,7 @@ class WorkbenchActivityTest {
 
         // Raw re-expanded, polished still collapsed — still four bars.
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
-        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
         assertFourBars("raw expanded, polished collapsed")
     }
 
@@ -1789,8 +1788,8 @@ class WorkbenchActivityTest {
         // The open marker is the FIELD's own area (#255: the bars never
         // switch, so bar visibility can no longer mark the state).
         val cases = listOf(
-            Triple(R.id.raw_bar_top, R.id.raw_bar_toggle, R.id.workbench_raw_scroll),
-            Triple(R.id.raw_bar_bottom, R.id.raw_bar_toggle, R.id.workbench_raw_scroll),
+            Triple(R.id.raw_bar_top, R.id.raw_bar_toggle, R.id.workbench_raw),
+            Triple(R.id.raw_bar_bottom, R.id.raw_bar_toggle, R.id.workbench_raw),
             Triple(R.id.polished_bar_top, R.id.polished_bar_toggle, R.id.workbench_polished),
             Triple(R.id.polished_bar_bottom, R.id.polished_bar_toggle, R.id.workbench_polished),
         )
@@ -1814,14 +1813,14 @@ class WorkbenchActivityTest {
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         settle()
-        assertThat(activity.visible(R.id.workbench_raw_scroll)).isFalse()
+        assertThat(activity.visible(R.id.workbench_raw)).isFalse()
         // #255: the bars themselves never move.
         assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
         assertThat(activity.raw().isEnabled).isFalse() // no focus, no keyboard
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         settle()
-        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
         assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
         assertThat(activity.raw().isEnabled).isTrue()
     }

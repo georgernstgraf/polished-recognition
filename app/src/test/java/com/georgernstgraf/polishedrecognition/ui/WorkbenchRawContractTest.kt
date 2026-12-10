@@ -5,13 +5,11 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import androidx.core.graphics.Insets
 import androidx.core.view.isVisible
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
 import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
-import com.georgernstgraf.polishedrecognition.service.ImeTranscriptHeightPolicy
 import com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
@@ -25,24 +23,24 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * #244: the Workbench RAW field's state contract, on the real screen.
+ * #244/#267: the Workbench RAW field's state contract, on the real screen.
  *
- * - **Collapsed (#244, amending #239):** the capped scroller shows the
- *   greyed, read-only PREVIEW TextView (never the EditText, never focused)
- *   — capped at HALF of the visible window's remaining space while Polished
- *   carries text, at the FULL remaining height when it does not (the preview
-   * may run down to the sticky bar). The second stage folds the preview
- *   away entirely; the editable field is never the stand-in any more.
- * - **Expanded (#239, amended):** the field is editable inside the height
- *   cap (half of the VISIBLE window's remaining space after the page's fixed
- *   rows — the #232 pattern), and the action bars above and below stay on
- *   the page.
- * - **Stability (#240):** growth during a dictation never moves the page —
- *   the root refuses auto-scroll, the growth is handled INSIDE the raw area.
+ * - **Collapsed (#244):** the capped scroller shows the greyed, read-only
+ *   PREVIEW TextView (never the EditText, never focused) — capped at HALF of
+ *   the visible window's remaining space while Polished carries text, at the
+ *   FULL remaining height when it does not. The editable field is never the
+ *   stand-in any more.
+ * - **Expanded (#267, epic #249 rule 8):** the field lies DIRECTLY in the
+ *   section and is as tall as its text — no cap, no inner scroller. The PAGE
+ *   carries the growth.
+ * - **Caret (#267, rule 9):** the page keeps the caret line between the
+ *   sticking bars; a caret that already lies between them moves nothing. The
+ *   page still REFUSES every bring-into-view request ([StableScrollView]) —
+ *   the caret policy is the one deliberate scroller, not a request.
  */
 @RunWith(RobolectricTestRunner::class)
 // A real phone's screen: the Robolectric default (320x470 px) is SMALLER than
-// the page's fixed rows, where the #232 cap correctly collapses to "uncapped"
+// the page's fixed rows, where the preview cap correctly collapses to zero
 // (ImeTranscriptHeightPolicyTest pins that edge) — the contract below needs a
 // device-sized display to be observable.
 @Config(qualifiers = "w412dp-h892dp")
@@ -85,11 +83,11 @@ class WorkbenchRawContractTest {
     private fun WorkbenchActivity.raw() =
         findViewById<android.widget.EditText>(R.id.workbench_raw)
 
-    private fun WorkbenchActivity.rawScroll() =
-        findViewById<MaxHeightScrollView>(R.id.workbench_raw_scroll)
-
     private fun WorkbenchActivity.rawPreviewScroll() =
         findViewById<MaxHeightScrollView>(R.id.workbench_raw_preview_scroll)
+
+    private fun WorkbenchActivity.scroll() =
+        findViewById<ScrollView>(R.id.workbench_scroll)
 
     /**
      * #256: the caption row is gone — the access button that heads the Raw
@@ -112,6 +110,35 @@ class WorkbenchRawContractTest {
     private fun longText(lines: Int): String =
         List(lines) { "Zeile $it des diktierten Textes" }.joinToString("\n")
 
+    /**
+     * #267: the y of [view] in PAGE coordinates — the space `scrollTo` moves.
+     * The sections are direct children of `workbench_content`, the ScrollView's
+     * only child at y = 0.
+     */
+    private fun pageTop(view: View): Int {
+        var top = 0
+        var current: View? = view
+        while (current != null && current.id != R.id.workbench_scroll) {
+            top += current.top
+            current = current.parent as? View
+        }
+        return top
+    }
+
+    /** The caret line's top and bottom in page coordinates. */
+    private fun caretBand(activity: WorkbenchActivity): Pair<Int, Int> {
+        val raw = activity.raw()
+        val layout = raw.layout
+        assertThat(layout).isNotNull()
+        val end = raw.selectionEnd.coerceIn(0, raw.text.length)
+        val line = layout!!.getLineForOffset(end)
+        val fieldTop = pageTop(raw)
+        return Pair(
+            fieldTop + layout.getLineTop(line) + raw.paddingTop,
+            fieldTop + layout.getLineBottom(line) + raw.paddingTop,
+        )
+    }
+
     // ------------------------------------------------- #244: collapsed preview
 
     @Test
@@ -130,8 +157,6 @@ class WorkbenchRawContractTest {
         // the EditText itself is gone and out of reach for focus and the IME.
         assertThat(previewScroll.isVisible).isTrue()
         assertThat(activity.rawPreview().isVisible).isTrue()
-        // The EditText's own flag stays VISIBLE inside the GONE scroller —
-        // the honest check is isShown (the whole chain visible).
         assertThat(raw.isShown).isFalse()
         assertThat(raw.isEnabled).isFalse()
         assertThat(raw.isFocusable).isFalse()
@@ -147,9 +172,9 @@ class WorkbenchRawContractTest {
         val fixedRows = independentFixedRows(
             content,
             widthPx,
-            excludes = setOf(activity.rawScroll(), previewScroll, activity.polished()),
+            excludes = setOf(raw, previewScroll, activity.polished()),
         )
-        val visibleHeight = activity.findViewById<View>(R.id.workbench_scroll).height
+        val visibleHeight = activity.scroll().height
         val expectedCap = (visibleHeight - fixedRows) / 2
         assertThat(previewScroll.maxHeightPx).isEqualTo(expectedCap)
         assertThat(previewScroll.measuredHeight).isAtMost(expectedCap)
@@ -177,9 +202,9 @@ class WorkbenchRawContractTest {
         val fixedRows = independentFixedRows(
             content,
             widthPx,
-            excludes = setOf(activity.rawScroll(), previewScroll),
+            excludes = setOf(activity.raw(), previewScroll),
         )
-        val visibleHeight = activity.findViewById<View>(R.id.workbench_scroll).height
+        val visibleHeight = activity.scroll().height
         val expectedCap = visibleHeight - fixedRows
         assertThat(previewScroll.maxHeightPx).isEqualTo(expectedCap)
         assertThat(previewScroll.measuredHeight).isAtMost(expectedCap)
@@ -187,49 +212,37 @@ class WorkbenchRawContractTest {
         assertThat(previewScroll.measuredHeight).isGreaterThan(halfCap)
     }
 
-    // --------------------------------------------------- #239.2: expanded
+    // ------------------------------------------------ #267: the open field
 
     @Test
-    fun `an expanded raw area is editable inside a height cap with the action bars visible`() {
+    fun `an expanded raw area is uncapped - it is as tall as its text`() {
         seed("filler", longText(200))
         val activity = launch()
         activity.showNewest()
         val raw = activity.raw()
-        val scroll = activity.rawScroll()
         idle()
 
         // Editable, exactly as the entry contract leaves it (#189).
         assertThat(raw.isEnabled).isTrue()
         assertThat(raw.isFocusable).isTrue()
-        // The cap is HALF of the VISIBLE window's remaining space after the
-        // fixed rows (the #232 pattern, reused via ImeTranscriptHeightPolicy).
-        // #266: the visible window is the ScrollView's MEASURED height.
-        val content = activity.findViewById<LinearLayout>(R.id.workbench_content)
-        val widthPx = content.width - content.paddingLeft - content.paddingRight
-        assertThat(widthPx).isGreaterThan(0)
-        // Polished is EMPTY here — its two bounded lines belong to the fixed
-        // rows now (#244); only a huge polished text is excluded from the
-        // arithmetic so it can never uncap the Raw area. Independent
-        // arithmetic (review N1), WITH the owner-decided keyboard-open floor
-        // (the max of both branches, computed in the test).
-        val fixedRows = independentFixedRows(
-            content,
-            widthPx,
-            excludes = setOf(scroll, activity.rawPreviewScroll()),
-        )
-        val visibleHeight = activity.findViewById<View>(R.id.workbench_scroll).height
-        val computedCap = (visibleHeight - fixedRows) / 2
-        val floor = (visibleHeight * WorkbenchRawHeights.minExpandedCapFraction).toInt()
-        assertThat(scroll.maxHeightPx).isEqualTo(maxOf(computedCap, floor))
-        // In THIS fixture the floor is what wins (the fixed rows exceed 40 %
-        // of the window) — pin that fact, it is the live-screen shape.
-        assertThat(scroll.maxHeightPx).isEqualTo(floor)
-        // The long field fits into the cap and scrolls internally instead.
-        assertThat(scroll.measuredHeight).isAtMost(scroll.maxHeightPx)
-        assertThat(scroll.measuredHeight).isLessThan(raw.measuredHeight)
+        assertThat(raw.isShown).isTrue()
+        // #267: the field lies DIRECTLY in the Raw section — the #239 inner
+        // scroller is gone, so no cap can be applied to it any more.
+        assertThat(raw.parent)
+            .isSameInstanceAs(activity.findViewById<View>(R.id.workbench_raw_section))
+        // "As tall as its text": the measured height is the whole text block
+        // plus the field's own paddings — NOT a cap and NOT an inner viewport.
+        val layout = raw.layout
+        assertThat(layout).isNotNull()
+        assertThat(raw.measuredHeight)
+            .isEqualTo(layout!!.height + raw.paddingTop + raw.paddingBottom)
+        // The PAGE carries that height: the scrolled content is taller than
+        // the window, so the page is the one that scrolls.
+        val content = activity.findViewById<View>(R.id.workbench_content)
+        assertThat(content.height).isGreaterThan(activity.scroll().height)
         // The action bars (Raw copy 1 above, copy 2 below, Polished bar 1)
         // are laid out on the page — no fullscreen editor. #266: they live in
-        // the sections now (and PIN there while their field is on screen, see
+        // the sections and PIN there while their field is on screen (see
         // WorkbenchStickyBarsTest), so a positive measured height is the
         // contract, not a document position under the root.
         assertThat(
@@ -246,20 +259,23 @@ class WorkbenchRawContractTest {
     // ------------------------------- #244 (review N1): independent arithmetic
 
     /**
-     * A SYNTHETIC fixed-height child (the #232 pattern, review N1): the cap
-     * must move by exactly half the row's height in the HALF branch — a pure
-     * before/after delta, no production helper involved, so a shared bug in
-     * the fixed-rows measurement cannot hide behind itself.
+     * A SYNTHETIC fixed-height child (the #232 pattern, review N1): the
+     * COLLAPSED preview's cap must move by exactly the row's height in the
+     * FULL branch — a pure before/after delta, no production helper involved,
+     * so a shared bug in the fixed-rows measurement cannot hide behind
+     * itself. (#267 removed the expanded cap this probe used to pin; the
+     * preview keeps its cap and so keeps this pin.)
      */
     @Test
-    fun `a synthetic fixed-height row moves the half cap by exactly half its height`() {
+    fun `a synthetic fixed-height row moves the full preview cap by exactly its height`() {
         seed("filler", longText(60))
         val activity = launch()
         activity.showNewest()
-        val scroll = activity.rawScroll()
+        activity.toggleRaw()
+        val previewScroll = activity.rawPreviewScroll()
         idle()
-        val before = scroll.maxHeightPx
-        assertThat(before).isGreaterThan(0)
+        val before = previewScroll.maxHeightPx
+        assertThat(before).isGreaterThan(PROBE_ROW_PX)
 
         // A synthetic child with a FIXED onMeasure height (the #232 pattern):
         // a plain View ignores its layoutParams.height under an UNSPECIFIED
@@ -279,45 +295,37 @@ class WorkbenchRawContractTest {
         content.addView(probe, 1)
         activity.applyRawHeightsForTest()
 
-        // #244 (the floor): in THIS fixture the expanded cap is the FLOOR
-        // (the fixed rows exceed 40 % of the window), so the probe must NOT
-        // move it — the floor's precedence over the computed branch is the
-        // pin. The fixed-rows counting itself is verified by the floor-free
-        // PREVIEW cap test below.
-        assertThat(scroll.maxHeightPx).isEqualTo(before)
+        // Polished is empty here, so the preview may take the FULL remaining
+        // height — the probe takes its height out of it, one to one.
+        assertThat(previewScroll.maxHeightPx).isEqualTo(before - PROBE_ROW_PX)
         val widthPx = content.width - content.paddingLeft - content.paddingRight
         val fixedRows = independentFixedRows(
-            content, widthPx, excludes = setOf(scroll, activity.rawPreviewScroll()),
+            content, widthPx, excludes = setOf(activity.raw(), previewScroll),
         )
-        val visible = activity.findViewById<View>(R.id.workbench_scroll).height
-        assertThat(scroll.maxHeightPx)
-            .isEqualTo(maxOf((visible - fixedRows) / 2, (visible * 3) / 10))
+        val visible = activity.scroll().height
+        assertThat(previewScroll.maxHeightPx).isEqualTo(visible - fixedRows)
 
-        // The FULL branch (collapsed preview, no floor) DOES respond to the
-        // synthetic row — bracketed by REMOVING it again.
-        activity.toggleRaw()
-        val previewScroll = activity.rawPreviewScroll()
-        val withProbe = previewScroll.maxHeightPx
-        assertThat(withProbe).isGreaterThan(0)
+        // Removing it again restores the cap exactly.
         content.removeView(probe)
         activity.applyRawHeightsForTest()
-        assertThat(previewScroll.maxHeightPx).isEqualTo(withProbe + PROBE_ROW_PX)
+        assertThat(previewScroll.maxHeightPx).isEqualTo(before)
     }
 
     /**
-     * An IME switch (review N1): dispatching a 900-px keyboard inset re-plans
-     * the cap against the SHRUNK visible window. #266 plans against the
-     * ScrollView's MEASURED height, so the test drives the layout pass the
+     * An IME switch (review N1): dispatching a 200-px keyboard inset re-plans
+     * the preview cap against the SHRUNK visible window. #266 plans against
+     * the ScrollView's MEASURED height, so the test drives the layout pass the
      * real window would get and reads the shrunken height back.
      */
     @Test
-    fun `an ime switch re-plans the cap against the shrunk visible window`() {
+    fun `an ime switch re-plans the preview cap against the shrunk visible window`() {
         seed("filler", longText(60))
         val activity = launch()
         activity.showNewest()
-        val scroll = activity.rawScroll()
+        activity.toggleRaw()
+        val previewScroll = activity.rawPreviewScroll()
         idle()
-        val window = activity.findViewById<View>(R.id.workbench_scroll)
+        val window = activity.scroll()
         val windowBefore = window.height
         assertThat(windowBefore).isGreaterThan(IME_PX)
 
@@ -342,15 +350,9 @@ class WorkbenchRawContractTest {
         val content = activity.findViewById<LinearLayout>(R.id.workbench_content)
         val widthPx = content.width - content.paddingLeft - content.paddingRight
         val fixedRows = independentFixedRows(
-            content, widthPx, excludes = setOf(scroll, activity.rawPreviewScroll()),
+            content, widthPx, excludes = setOf(activity.raw(), previewScroll),
         )
-        val computedCap = maxOf(0, (visible - fixedRows) / 2)
-        // (1) THE FLOOR PIN (owner decision): the keyboard-open regime may
-        // collapse the computed cap — the cap must never be a sliver, it
-        // rises to the floor (30 % of the SAME visible window, computed
-        // independently here).
-        val floor = (visible * WorkbenchRawHeights.minExpandedCapFraction).toInt()
-        assertThat(scroll.maxHeightPx).isEqualTo(maxOf(computedCap, floor))
+        assertThat(previewScroll.maxHeightPx).isEqualTo(visible - fixedRows)
     }
 
     /**
@@ -359,7 +361,7 @@ class WorkbenchRawContractTest {
      * except [excludes], its measured height plus its margins, plus the
      * container's vertical padding. #266: the page nests its fields in two
      * SECTIONS, and a section is measured through its own children (measuring
-     * the section itself would measure its capped scrollers).
+     * the section itself would measure its capped preview).
      */
     private fun independentFixedRows(
         content: LinearLayout,
@@ -387,22 +389,21 @@ class WorkbenchRawContractTest {
         return total
     }
 
-    // ------------------------------------------------- #240: page stability
+    // ------------------------------------------- #267: the caret on the page
 
     @Test
-    fun `raw growth during a dictation does not move the page`() {
-        // A long polished text makes the page taller than the screen, so the
-        // root really has a scroll range to lose.
+    fun `during a dictation the page keeps the caret between the bars`() {
+        // A long polished text makes the page taller than the window, so the
+        // root really has a scroll range to move in.
         seed("filler", "raw text")
         val store = DictationStore(context, fifoSize = { 10 })
         store.updatePolished(store.loadAll().last().id, longText(120))
         val activity = launch()
         activity.showNewest()
         idle()
-        val root = activity.findViewById<ScrollView>(R.id.workbench_scroll)
-        root.scrollTo(0, Int.MAX_VALUE)
-        val pinned = root.scrollY
-        assertThat(pinned).isGreaterThan(0)
+        val root = activity.scroll()
+        root.scrollTo(0, 0)
+        assertThat(root.scrollY).isEqualTo(0)
 
         activity.onRecordingStarted()
         val raw = activity.raw()
@@ -410,23 +411,65 @@ class WorkbenchRawContractTest {
         // where the IME leaves the caret after the insertion (D10)
         raw.setSelection(raw.text.length)
         idle()
+        activity.scrollRawToCaretForTest()
+        idle()
 
-        // The page stays exactly where it was; the growth is handled inside.
-        assertThat(root.scrollY).isEqualTo(pinned)
-        assertThat(activity.rawScroll().scrollY).isGreaterThan(0)
+        val windowHeight = root.height
+        assertThat(windowHeight).isGreaterThan(0)
+        val (caretTop, caretBottom) = caretBand(activity)
+        // The PAGE moved with the dictation and the caret line now lies where
+        // the user can see it — inside the window the bars leave free (the
+        // exact band arithmetic is pinned by WorkbenchCaretPolicyTest).
+        assertThat(root.scrollY).isGreaterThan(0)
+        assertThat(caretTop).isAtLeast(root.scrollY)
+        assertThat(caretBottom).isAtMost(root.scrollY + windowHeight)
     }
 
     @Test
-    fun `the page refuses auto-scroll requests - only the user scrolls it`() {
+    fun `a caret that already lies between the bars leaves the page still`() {
+        seed("filler", longText(200))
+        val activity = launch()
+        activity.showNewest()
+        idle()
+        val raw = activity.raw()
+        val root = activity.scroll()
+
+        // Position the page at the text end, then move the caret a few lines
+        // UP inside what is visible: the free band already covers it, so the
+        // page must not move at all.
+        raw.setSelection(0)
+        activity.scrollRawToCaretForTest()
+        raw.setSelection(raw.text.length)
+        activity.scrollRawToCaretForTest()
+        idle()
+        val pinned = root.scrollY
+        assertThat(pinned).isGreaterThan(0)
+
+        val layout = raw.layout!!
+        val lastLine = layout.getLineForOffset(raw.text.length)
+        val upperOffset = layout.getLineStart((lastLine - 2).coerceAtLeast(0))
+        raw.setSelection(upperOffset)
+        activity.scrollRawToCaretForTest()
+        idle()
+
+        assertThat(root.scrollY).isEqualTo(pinned)
+    }
+
+    @Test
+    fun `the page refuses auto-scroll requests - only the caret policy scrolls it`() {
         seed("filler", longText(120))
         val activity = launch()
         activity.showNewest()
+        idle()
 
         val root = activity.findViewById<View>(R.id.workbench_scroll) as StableScrollView
+        val before = root.scrollY
         val rectangle = android.graphics.Rect(0, 0, 10, 10_000)
         assertThat(
             root.requestChildRectangleOnScreen(root.getChildAt(0), rectangle, false)
         ).isFalse()
-        assertThat(root.scrollY).isEqualTo(0)
+        // A request moves nothing: the page's one deliberate scroller is the
+        // caret policy (#267), never a bring-into-view request (#240).
+        assertThat(root.scrollY).isEqualTo(before)
     }
 }
