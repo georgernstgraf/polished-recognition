@@ -34,9 +34,11 @@ Schluss-Doku erledigt: die FEATURES-Sätze der Runde stehen in `docs/FEATURES.md
 `CONVENTIONS.md` → „Owner Workflow". **Das Issue #270 ist GESCHLOSSEN (2026-12-10, spät):
 der Owner erklärte „Epic 270 ist hiermit ABGENOMMEN!" — mit diesem ausdrücklichen Wort hob
 er die Konvention „der Agent schließt nie" selbst auf; der Abschluss-Kommentar ist
-7603322829.** Die übrigen Verdikt-Warteschlangen (#251–#268 etc.)
-bleiben als bestehende offene Issues stehen; der Hinweis „warten hinter der Abnahme"
-entfällt — die Runde ist abgenommen.
+7603322829.** Die älteren Verdikt-Warteschlangen (#222, #224–#226, #228–#229, #233, #238–#240) bleiben als
+bestehende offene Issues stehen — sie gehören NICHT zum Sandwich-Epic und warten auf ihr
+eigenes Gerät-Verdikt. Die Sandwich-Familie selbst (#249 Epic, #242, #251–#268) ist am
+2026-12-10 auf das Owner-Abnahme-Wort hin geschlossen (reason completed, je Ticket ein
+Verweis auf das #270-Schlussverdict).
 
 **Was bleibt:**
 
