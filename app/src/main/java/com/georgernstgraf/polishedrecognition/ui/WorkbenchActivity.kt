@@ -476,11 +476,11 @@ class WorkbenchActivity : Activity() {
         // #251: the Polished bar exists twice when Polished is expanded —
         // both copies are bound together here, identical handlers. #253: the
         // access button of each copy toggles the Polished section, on either
-        // copy (no keyboard either way).
+        // copy (no keyboard either way). #259: no polish handler — polishing
+        // again is the Raw bar's ✦ (the one pipeline).
         for (bar in listOf(polishedTop, polishedBottom)) {
             bar.bind(
                 onToggle = { toggleSection(isRaw = false) },
-                onPolish = ::polishCurrent,
                 onTrash = ::emptyPolished,
                 onPromote = ::promotePolished,
                 onCopy = { deliver(polishedField.text.toString(), notify = true) },
@@ -1443,10 +1443,11 @@ class WorkbenchActivity : Activity() {
         // language spinner's own flag, the separate share flags, the
         // #213 alpha) live in [RawBar.apply].
         for (bar in listOf(rawTop, rawBottom)) bar.apply(actions, polishAlpha)
-        // #251: the same one call for BOTH Polished copies — the per-control
-        // rules (polish, trash, promote, copy, the field's own share flag and
-        // the #213 alpha) live in [PolishedBar.apply].
-        for (bar in listOf(polishedTop, polishedBottom)) bar.apply(actions, polishAlpha)
+        // #251/#259: the same one call for BOTH Polished copies — the
+        // per-control rules (trash, promote, copy, the field's own share flag)
+        // live in [PolishedBar.apply]; the #213 in-flight alpha belongs to the
+        // Raw bar's ✦ alone.
+        for (bar in listOf(polishedTop, polishedBottom)) bar.apply(actions)
         // #255: NO bar visibility is switched any more — every field carries
         // both of its bars in EVERY state (all four bars always on the page),
         // so expanding and collapsing moves nothing but the chevrons and the

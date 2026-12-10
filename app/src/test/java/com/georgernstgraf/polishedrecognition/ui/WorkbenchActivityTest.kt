@@ -1502,8 +1502,8 @@ class WorkbenchActivityTest {
         }
         // #251: the Polished bar is ONE layout included twice as well — the
         // Polished pairs are compared SCOPED per copy for the same reason.
+        // #259: the bar has no polish button.
         for (child in listOf(
-            R.id.polished_bar_polish,
             R.id.polished_bar_trash,
             R.id.polished_bar_promote,
             R.id.polished_bar_copy,
@@ -1570,7 +1570,6 @@ class WorkbenchActivityTest {
         val bottom = activity.findViewById<View>(R.id.polished_bar_bottom)
         assertThat(top).isNotSameInstanceAs(bottom)
         for (child in listOf(
-            R.id.polished_bar_polish,
             R.id.polished_bar_trash,
             R.id.polished_bar_promote,
             R.id.polished_bar_copy,
@@ -1642,31 +1641,6 @@ class WorkbenchActivityTest {
             assertThat(saved.polished).isNull()
             assertThat(activity.raw().text()).isEqualTo("polished text")
         }
-    }
-
-    /**
-     * #251: "ask again" exists in BOTH copies and runs the ONE polish
-     * pipeline (the same `polishCurrent()` the Raw bar's ✦ uses).
-     */
-    @Test
-    fun `both polished bar copies ask the pipeline for a new polish`() {
-        val store = seed("filler", "raw text")
-        store.updatePolished(store.loadAll().last().id, "polished text")
-        val activity = launch()
-        activity.showNewest()
-        val calls = mutableListOf<String>()
-        activity.polishRunner = { raw, _ ->
-            calls += raw
-            Result.success("again")
-        }
-
-        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_polish)
-        idle()
-        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_polish)
-        idle()
-
-        assertThat(calls).containsExactly("raw text", "raw text")
-        assertThat(store.loadAll().last().polished).isEqualTo("again")
     }
 
     // ------------------------------------------- #253: the access button
@@ -1785,8 +1759,10 @@ class WorkbenchActivityTest {
         for ((barId, toggleId, actionId) in listOf(
             Triple(R.id.raw_bar_top, R.id.raw_bar_toggle, R.id.raw_bar_polish),
             Triple(R.id.raw_bar_bottom, R.id.raw_bar_toggle, R.id.raw_bar_polish),
-            Triple(R.id.polished_bar_top, R.id.polished_bar_toggle, R.id.polished_bar_polish),
-            Triple(R.id.polished_bar_bottom, R.id.polished_bar_toggle, R.id.polished_bar_polish),
+            // #259: the Polished bar has no polish button — its action
+            // buttons all carry the same `textColorSecondary` tint.
+            Triple(R.id.polished_bar_top, R.id.polished_bar_toggle, R.id.polished_bar_trash),
+            Triple(R.id.polished_bar_bottom, R.id.polished_bar_toggle, R.id.polished_bar_trash),
         )) {
             val expected = activity.inBar<ImageView>(barId, actionId).imageTintList
             assertWithMessage("bar $barId: the action button carries no tint — the pin is vacuous")

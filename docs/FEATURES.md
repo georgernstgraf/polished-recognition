@@ -3,6 +3,9 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The Polished field's bar carries no polish button any more: trash, promote,
+  copy and share sit right of its access button, and polishing again is the ✦
+  in the Raw field's bar — the one polish step, unchanged. (2026-12-10, #259)
 - The Workbench text floats freely between its two bars: no extra frame or box
   around the Raw text, the Polished text or the "None Yet" line, and every
   content line starts at the same small distance from the left edge. (2026-12-10, #257)

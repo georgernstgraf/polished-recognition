@@ -348,12 +348,12 @@ class WorkbenchLayoutPolicyTest {
 
         // The shared definition's root carries no id on purpose (the
         // copy-specific attributes live at the includes) — hence childrenOfRoot.
+        // #259: no polish button — polish again is the Raw bar's ✦.
         val polishedBar = childrenOfRoot(polishedBarLayout)
         assertWithMessage(
-            "the Polished bar definition must read access button · polish · trash · promote · copy · share:\n$polishedBar"
+            "the Polished bar definition must read access button · trash · promote · copy · share:\n$polishedBar"
         ).that(polishedBar).containsExactly(
             "polished_bar_toggle",
-            "polished_bar_polish",
             "polished_bar_trash",
             "polished_bar_promote",
             "polished_bar_copy",

@@ -6,9 +6,10 @@
   The copy-specific attributes live at the <include> sites in
   activity_workbench.xml: the id (polished_bar_top/polished_bar_bottom) and
   the sticky bottom copy's 16dp margins. Everything here is shared: the
-  neutral pill (#251) and its five children — Polish (ask again) · Trash ·
-  Promote · Copy · Share (#244/#213). "Ask again" runs the same pipeline as
-  the Raw bar's ✦. Both copies are visible in every field state (#255).
+  neutral pill (#251) and its four actions — Trash · Promote · Copy · Share
+  (#244/#213). #259: this bar carries no polish button; polishing again runs
+  from the Raw bar's ✦ (the one pipeline). Both copies are visible in every
+  field state (#255).
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -28,14 +29,6 @@
         layout="@layout/workbench_field_toggle"
         android:layout_width="48dp"
         android:layout_height="48dp" />
-
-    <ImageButton
-        android:id="@+id/polished_bar_polish"
-        style="@style/WorkbenchIconButton"
-        android:contentDescription="@string/workbench_polish"
-        android:src="@drawable/ic_polish"
-        android:tooltipText="@string/workbench_polish"
-        android:tint="?android:attr/textColorSecondary" />
 
     <ImageButton
         android:id="@+id/polished_bar_trash"
