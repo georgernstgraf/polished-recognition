@@ -42,10 +42,15 @@
         android:textColor="@color/accent_on_red"
         android:textColorHint="@color/accent_on_red" />
 
+    <!-- #261 (owner decision in #242): the Gemini spark turns 90° clockwise —
+         the big star ends up on TOP, so the ship rises instead of flying left.
+         Display only, the asset stays byte-identical; the button is square
+         (48dp, centerInside), so the turn shifts nothing. -->
     <ImageButton
         android:id="@+id/raw_bar_polish"
         style="@style/WorkbenchIconButton"
         android:contentDescription="@string/workbench_polish"
+        android:rotation="90"
         android:src="@drawable/ic_polish"
         android:tooltipText="@string/workbench_polish"
         android:tint="@color/accent_on_red" />

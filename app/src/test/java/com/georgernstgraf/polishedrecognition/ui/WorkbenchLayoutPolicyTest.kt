@@ -652,6 +652,39 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
+     * #261 (owner decision recorded in #242): the ✦ in the Raw pill is turned
+     * a quarter turn CLOCKWISE — the big star ends up on TOP, the sparks
+     * below, so the ship rises instead of flying left. Display only: the
+     * asset stays `ic_polish` (the turn is the attribute's, never a second
+     * drawable), and the button is square (48dp, `centerInside`), so the
+     * rotation shifts nothing. The three sibling buttons keep their upright
+     * icons — the turn belongs to the one button.
+     */
+    @Test
+    fun `the polish sparkle is turned a quarter turn clockwise`() {
+        val rawButtons = parse(rawBarLayout).filter { it.name == "ImageButton" }
+        val polish = rawButtons.firstOrNull {
+            it.attributes["android:id"] == "@+id/raw_bar_polish"
+        } ?: throw AssertionError("workbench_bar_raw.xml declares no raw_bar_polish")
+
+        assertWithMessage(
+            "line ${polish.line}: raw_bar_polish must carry android:rotation=\"90\" (#261)"
+        ).that(polish.attributes["android:rotation"]).isEqualTo("90")
+        // The asset stays byte-identical — the turn is not a pre-rotated drawable.
+        assertWithMessage("line ${polish.line}: the polish icon must stay @drawable/ic_polish")
+            .that(polish.attributes["android:src"]).isEqualTo("@drawable/ic_polish")
+
+        val turnedSiblings = rawButtons
+            .filter { it !== polish && !it.attributes["android:rotation"].isNullOrBlank() }
+            .map { "line ${it.line} ${it.attributes["android:id"]}: " +
+                "android:rotation=${it.attributes["android:rotation"]}" }
+        assertWithMessage(
+            "only the polish sparkle turns; the other Raw-bar icons stay upright (#261):\n" +
+                turnedSiblings.joinToString("\n")
+        ).that(turnedSiblings).isEmpty()
+    }
+
+    /**
      * #213 icon wave: the header spreads its five children with equal space
      * around each one (owner: "space-around") — every slot divides the row by
      * weight, so no child bunches up at the centre.
