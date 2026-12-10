@@ -238,7 +238,13 @@ class WorkbenchActivity : Activity() {
     internal val lastShareReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent == null) return
-            val component = readChosenComponent(intent) ?: return
+            val component = readChosenComponent(intent)
+            // TEMP diagnosis (#270 finding 14): did the chooser call back at all?
+            android.util.Log.i(
+                "ShareIconDiag",
+                "receiver fired; component=$component"
+            )
+            if (component == null) return
             settings.lastShareTarget = component.packageName
             settings.lastShareComponent = component.flattenToString()
             renderShareTarget()
@@ -1939,6 +1945,13 @@ class WorkbenchActivity : Activity() {
         val pkg = settings.lastShareTarget?.takeIf { it.isNotBlank() }
             ?: ShareTarget.parse(settings.lastShareComponent)?.packageName?.takeIf { it.isNotBlank() }
         val icon = pkg?.let(appIconLoader)
+        // TEMP diagnosis (#270 finding 14): which key fed the loader, what came back?
+        android.util.Log.i(
+            "ShareIconDiag",
+            "renderShareTarget: target=${settings.lastShareTarget} " +
+                "component=${settings.lastShareComponent} -> pkg=$pkg " +
+                "icon=${icon?.let { it::class.java.simpleName + " " + it.bounds } ?: "null"}"
+        )
         for (pair in sharePairs) pair.showTarget(icon)
     }
 

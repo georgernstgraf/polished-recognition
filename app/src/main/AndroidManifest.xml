@@ -12,6 +12,17 @@
         <intent>
             <action android:name="android.view.InputMethod" />
         </intent>
+        <!-- #270 (finding 14): Android 11 package visibility — without a SEND
+             query the share targets (Markor et al.) are NOT visible on API 30+:
+             getApplicationIcon throws NameNotFoundException (the loader's catch
+             turns it into the dummy, the logo never paints) and the direct
+             component start risks the silent ActivityNotFoundException fallback.
+             The SEND text/plain query grants visibility to exactly the set the
+             chooser offers and the direct buttons paint. -->
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
     </queries>
 
     <application
