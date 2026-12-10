@@ -33,7 +33,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   `ui/ThemeColors.kt` dokumentiert. `SurfacePaletteContrastTest` pinnt Opazität + 1.3:1 gegen
   `accent_red` UND `surface_card` in beiden Modi; die Leisten-Wiring-Prüfung liest jetzt das
   Teilen-Modul und `app_icon_chip.xml`.
-- **Tests:** `WorkbenchShareTest` 12 → 17 (Picker-Aussagen unverändert, Direkt-Knopf:
+- **Tests:** `WorkbenchShareTest` 13 → 17 (Picker-Aussagen unverändert, Direkt-Knopf:
   expliziter Intent ohne Chooser, Paket-Fallback, `gone` ohne Ziel, veraltetes Ziel → Picker +
   Ziel gelöscht, Kaltstart/Nachbau nur auf dem Direkt-Knopf, R2/N2-Vertauschung), Modern-Pfad
   unverändert grün; `WorkbenchActivityTest` pinnt `bar_share_pick`/`bar_share_direct` in den
