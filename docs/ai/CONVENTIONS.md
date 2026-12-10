@@ -330,6 +330,12 @@ The transcription pipeline resolves the following template variables at runtime.
 - **Der Owner bekommt Tester-Checklisten:** bei jedem Checkpoint eine kurze,
   nutzersichtbare Prüfliste MIT Erwartung („Pause → erwarte ‚Paused…' + Pause-Icon").
   Testen ja, Dokumentieren nein.
+- **Schwere Beobachtungen als Skizze, nicht als Worte (2026-12-10, Sandwich-Runde):**
+  wenn ein Owner-Befund schwer in Worte geht, liefert der Owner ein Wireframe/Bild
+  statt einer Beschreibung — „das Zeichnen des Bildes (wireframe) hat es dann
+  gebracht". Die teure Iteration ist die am Gerät, nicht die im Dialog; eine Skizze
+  spart Iterationen. Der Agent darf den Owner aktiv zu einem Wireframe einladen,
+  wenn Wortbeschreibungen zweimal danebengegangen sind.
 - **`docs/FEATURES.md` („Was funktioniert") wächst automatisch:** bei jedem Issue-Abschluss
   ergänzt der Agent einen nutzersichtbaren Satz; der Owner schreibt sie nie selbst.
 - **`owner-verdict`-Label + Auto-Close:** jedes implementierte Issue, das auf den

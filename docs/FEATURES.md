@@ -3,6 +3,15 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- Opening the Workbench is quiet now: every field starts collapsed with its greyed
+  preview and no keyboard — the keyboard comes only from an action (the ＋, a preview
+  tap, starting a take). The remembered app's logo sits on all four share buttons,
+  painted from the remembered package alone when no component is kept, so a direct
+  share always shows where it lands. The sticky bars never clip the page away — the
+  band clipping is gone, the opaque pills are the only mask, and the text glides
+  cleanly under them. Both collapsed previews obey one contract: seven wrapped lines,
+  scrollable inside, a resting thumb as the invitation, and the scroll position held
+  across collapse and app switch, forgotten only by a page change. (2026-12-10, epic #270)
 - The Workbench is a stack of sandwiches: every field carries two identical bars —
   red for Raw, neutral for Polished — above and below its text in every state, so the
   page always shows four bars and expanding moves nothing; the bars stick to the window

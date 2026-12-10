@@ -13,7 +13,7 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
-## #270 — die Feedback-Runde: eine grüne Pille für alle vier Leisten, Teilen-Dummy, ✦ auf 180° (2026-12-10, implementiert, `owner-verdict`)
+## #270 — die Feedback-Runde: eine grüne Pille für alle vier Leisten, Teilen-Dummy, ✦ auf 180° (2026-12-10, abgeschlossen — Owner-Verdikt vollständig)
 
 - **Was:** die ersten sechs Befunde der Owner-Abnahme in einem Commit (`64cec85`, 23 Dateien,
   Suite erzwungen grün, Lint 0): (1) ✦ auf `rotation="180"` (dicker Stern rechts, zwei kleine
@@ -43,7 +43,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   (Eintrag 2026-12-10 + Regeln 3/4/12/13 inline revidiert), `pitfalls/workbench.md`
   (Grund-Änderungs-Fallstrick), `ARCHITECTURE.md` (Pillen-/Share-Sätze), FEATURES-Satz folgt
   beim Issue-Schluss.
-- **Offen:** Owner-Verdikt am Gerät — besonders die Geschmackswerte Dummy-Design (2) und
+- **Verdikt (im Abschluss unten):** am Gerät GUT — besonders die Geschmackswerte Dummy-Design (2) und
   Icon-Größe (5). Installiert auf OnePlus `f6de166c` + A03 `R7SRB06XF5K` (in-place); Pixel
   beim nächsten USB-Besuch. Owner-Checkliste: Issue-Kommentar 7579869451.
 - **Nachtrag — Abnahme-Befunde 7+8 (gleicher Tag, opo-Screenshot des Owners):** die
@@ -100,8 +100,16 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   `WorkbenchRawHeightsTest` GELÖSCHT, `WorkbenchPreviewPolicyTest` + Pins in
   `WorkbenchRawContractTest` (Cap-Formel, Ein-Regel-gegen-anderes-Feld, IME-Unempfindlichkeit,
   Position halten/vergessen). Der #260-Drei-Zeilen-Entscheid ist begraben (decisions inline
-  Regel 7 + HISTORY), help.html-Satz, CONVENTIONS, ARCHITECTURE nachgezogen. Offen: Owner-Verdikt
-  am Gerät (◀-Landung, 7-Zeilen-Vorschau, Daumen, Position).
+  Regel 7 + HISTORY), help.html-Satz, CONVENTIONS, ARCHITECTURE nachgezogen. Verdikt am Gerät:
+  GUT (Abschluss-Nachtrag unten).
+- **Abschluss (2026-12-10, spät):** das finale Owner-Verdikt — **„für mich ist das
+  sandwich-epic erledigt"**; zu den drei offenen Punkten: „2 vergessen wir 3 auch und 1:
+  da passt auch alles" — die Checklistenpunkte (Befund 9 ◀/Black Screen, Befund 11
+  Vorschau-Vertrag) sind am Gerät GUT; die Watch-Items **Phantom-Leerzeichen** und
+  **A03-Streifen-Diktat** sind FALLSCHLOSSEN ohne Charakterisierung. 14/14 Befunde gut;
+  die Root-Cause-Kette zum Befund-14-Logo lebt in `pitfalls/workbench.md`
+  (Manifest-Fix `dd6d183`). FEATURES-Sätze drin (`docs/FEATURES.md`); Schlusskommentar
+  in #270 = Issue-Kommentar 7603118749. **Der Issue-Schluss ist der Klick des Owners.**
 
 ## #268 — der Abschluss: Doku, Wissens-Check und Gesamtprüfung; die Sandwich-Welle ist fertig (2026-12-10, implementiert)
 

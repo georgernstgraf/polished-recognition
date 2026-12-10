@@ -3,78 +3,46 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T22:35:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T23:45:00Z }
 status: stable
 ---
 
 # Hand Off
 
-**NÄCHSTE SESSION — Befunde 13 + 14 sind UMGESETZT, Owner-Verdikt am Gerät offen.** Der Owner
-hat am 2026-12-10 die zwei angekündigten Befunde nachgeliefert und sie sind noch in derselben
-Session umgesetzt: **Befund 13** (On-Eintrag RUHT — beide Sektionen starten zugeklappt, keine
-Tastatur mehr beim Resume; Tastatur nur über ＋, Vorschau-Tap, Take-Start; offizielle Umkehr
-von #173-Entscheid 4 + #189-Eintragsvertrag, Commit `9948de4`) und **Befund 14** (Share-Logo:
-Paket-Fallback aus `lastShareComponent`, wenn `lastShareTarget` blank ist — denselben
-`ShareTarget.parse`-Parser wie die Direkt-Teil-Leiter; Logo auf 32 dp gepinnt — der „früher zu
-gross"-Schutz; idempotentes Repaint im `render()`, Commit `f772c68`); dazu die
-**ROOT CAUSE** hinter dem fehlenden Logo: Android-11-Paketsichtbarkeit — ohne
-`<queries>`/`ACTION_SEND text/plain` wirft `getApplicationIcon` am Gerät
-`NameNotFoundException` (Robolectric sieht das nie), und das AdaptiveIconDrawable
-kommt mit LEEREN Bounds (der 32-dp-Pin ist RENDER-Bedingung). Manifest-Fix
-`dd6d183`, Owner-Urteil: „passt super jetzt"; Fallstrick in `pitfalls/workbench.md`.
-Beide gepusht, Hook-Suite
-grün, auf allen drei Geräten installiert (opo, A03, drittes Gerät). Checkliste im
-Bericht; **Owner-Verdikt 2026-12-10 spät: beide GUT** (Issue-Kommentar
-7602216673). Das Gesamt-Verdikt über die Runde bleibt beim
-`owner-verdict`-Label, das Issue wird NIE vom Agenten geschlossen.
+**NÄCHSTE SESSION — FREI. Die Feedback-Runde #270 ist ABGESCHLOSSEN; das Owner-Verdikt ist
+vollständig.** Der Owner hat am 2026-12-10 (spät) sein finales Gerät-Verdikt gegeben:
+**„für mich ist das sandwich-epic erledigt. oder willst noch dass ich konkret was abchecke?"**
+Alle 14 Befunde der Runde sind umgesetzt und am Gerät GUT. Die Stationen:
 
-**Owner-Zwischensignal (2026-12-10, spät, nach dem Befund-12-Install `c8440fc` auf allen
-drei Geräten):** „wow das passt jetzt sehr super" — das Band-freie Verhalten (Leisten immer
-sichtbar, Text gleitet sauber darunter, Vorschau-Vertrag) ist am Gerät GUT. Das ist ein
-positives ZWISCHENurteil, kein formales Gesamtverdikt über die ganze Checkliste —
-`owner-verdict` bleibt.
+1. „zugeklappt on entry und last-app-logo" — Befunde 13 (ruhiger Eintritt: beide Sektionen
+   starten zugeklappt, keine Tastatur bis auf Aktion; `9948de4`) und 14 (Last-App-Logo auf
+   allen vier Share-Buttons; `f772c68`) gut (Issue-Kommentar 7602216673).
+2. „passt super jetzt" — nach der Root-Cause-Diagnose (Android-11-Paketsichtbarkeit ohne
+   `<queries>`/`ACTION_SEND text/plain` → `NameNotFoundException`, AdaptiveIconDrawable mit
+   LEEREN Bounds) und dem Manifest-Fix `dd6d183`; Beweis im Log:
+   `icon=AdaptiveIconDrawable Rect(0, 0 - 0, 0)`. Fallstrick in `pitfalls/workbench.md`.
+3. Das finale Verdikt (siehe oben).
+4. Zu den drei offenen Punkten: **„2 vergessen wir 3 auch und 1: da passt auch alles"** —
+   (1) die letzten Checklistenpunkte (Befund 9 ◀/Black Screen, Befund 11 Vorschau-Vertrag)
+   sind am Gerät GUT; (2) das Watch-Item **Phantom-Leerzeichen** und (3) die
+   **A03-Streifen-Diktat-Weisung** sind FALLSCHLOSSEN (2026-12-10) — der Owner lässt beide
+   fallen, ohne Charakterisierung; es gibt keinen offenen Eintrag mehr dazu.
 
-**#270 — Feedback-Runde zur Sandwich-Abnahme, MEHRERE Punktelieferrunden, läuft.** Zwölf
-Befunde sind umgesetzt: die ersten 6 (`64cec85`), 7+8 (`ee88b4d`), 10 (`290a9b9`), 9
-(`854ac0e`), 11 (der Vorschau-Vertrag-Commit `08cd50f`) — alle gepusht, Hook-Suite grün, auf
-allen drei Geräten installiert. Dazu:
+Schluss-Doku erledigt: die FEATURES-Sätze der Runde stehen in `docs/FEATURES.md`
+(Schlusskommentar in #270 = Issue-Kommentar 7603118749); die Wireframe-Lektion des Owners
+(„das Zeichnen des Bildes (wireframe) hat es dann gebracht") steht in
+`CONVENTIONS.md` → „Owner Workflow". **Das Issue #270 bleibt offen — der Schluss-Klick ist
+des Owners, der Agent schließt nie.** Die übrigen Verdikt-Warteschlangen (#251–#268 etc.)
+bleiben als bestehende offene Issues stehen; der Hinweis „warten hinter der Abnahme"
+entfällt — die Runde ist abgenommen.
 
-- **Befund 12 (Band-Clipping GANZ RAUS) — GEFIXT (Owner-Entscheid B, Abend 2026-12-10):** der
-  Owner-Screenshot 21:49 am opo (tief gescrolltes offenes Feld) zeigte den Text, aber ALLE
-  VIER Klebeleisten fehlten — die Leisten sind die Ränder des Bandes und Kinder des
-  geclippten ScrollView, der Clip malte sie fort, sobald das Band geschlossen war (tiefer
-  Scroll; bei `scrollY = 0` war das Band offen, deshalb zeigte flaches Testen es nie). Das
-  Band-Clipping ist KOMPLETT stillgelegt: `StableScrollView.setContentBand` + draw-Clip,
-  `StickyBars.topBand`/`bottomBand` samt Band-Tests gelöscht — die Klasse ist wieder der
-  reine #240-Verweigerer. Die Maske ist NUR der 100 % opake Vorkomposit (`pill_accent` hell
-  `#B1C2A8`, nacht `#23341E`, unverändert); die Pinning-Arithmetik ist unberührt. Die
-  Koordinatenraum-Lektion aus Befund 9 bleibt verallgemeinert in `pitfalls/workbench.md`.
-- **Befund 9 (Black Screen auf ◀) — GEFIXT (`854ac0e`), die Fix-Diagnose blieb die Fund-**
-  **geschichte des Befunds 12:** der Band-Clip stand im falschen Koordinatenraum
-  (View-Space statt Content-Space — der Canvas eines Kind-Draws ist bereits
-  um −scrollY verschoben); tief unten clippte er den ganzen Viewport weg. Der
-  Content-Space-Pin in `WorkbenchStickyBarsTest` ist mit dem Band selbst (Befund 12) wieder
-  gegangen; die Lektion lebt in `pitfalls/workbench.md`.
-- **Befund 11 (Vorschau-Vertrag) — UMGESETZT (unverändert, auch nach Befund 12):** beide zugeklappten Vorschau-EINE Regel: 7
-  umbrochene Zeilen (`WorkbenchPreviewPolicy`), innen scrollbar, bleibender Daumen als
-  Aufforderung, Scroll-Position lebt EINEN Seitenbesuch (Seitenwechsel vergisst, Churn/Zuklappen
-  hält). Polished hat jetzt seinen eigenen Cap-Scroller; `WorkbenchRawHeights` (½-Fenster-Regel)
-  und der #260-Drei-Zeilen-Entscheid sind begraben (HISTORY). Der Vertrag steht im
-  decisions-Eintrag „Befunde 9+11".
+**Was bleibt:**
 
-**Was bleibt:** (0) die ZWEI angekündigten neuen Befunde (oben — der nächste Session-Auftrag).
-(1) Owner-Verdikt am Gerät zu ALLEN zwölf Befunden (Issue-Kommentar mit
-Checkliste ist gepostet; `owner-verdict`-Label bleibt — das Issue wird NIE vom Agenten
-geschlossen). (2) der FEATURES-Satz kommt erst beim Issue-Schluss. (3) Watch-Item
-**Phantom-Leerzeichen** — Owner-Beobachtung aus der Abnahme, noch NICHT charakterisiert
-(im Issue und in `docs/ai/` bislang ohne Eintrag): beim nächsten Geräte-Kontakt klären, WO
-sie auftreten (IME-Komposition, Store-Text oder Polished-Ergebnis) und sie dann als
-pitfalls-Eintrag oder Issue persistieren. Die übrige Verdikt-Warteschlange (#251–#268 +
-#242 etc.) bleibt; die SDK-Wellen #245/#246/#247 + Watch #248 warten hinter der Abnahme.
-Details in `state/workbench.md` + `STATE.md`.
-
-**Aus der Wellen-Abnahme noch offen (unverändert):** das Pixel startet die App nicht (`Error
-type 3`, GrapheneOS-USB-Sperre — Neustart/Entsperren löst es mutmaßlich); auf dem A03 rutschte
-ein Streifen-Diktat ein (im #265-Kommentar offengelegt).
+- Die SDK-Wellen **#245/#246/#247** + Watch **#248** — die nächste Session kann dort
+  anfangen, es wartet nichts mehr hinter einer Abnahme.
+- Die älteren, davon unabhängigen Verdikt- und Watch-Punkte (verdict queue in `STATE.md`,
+  #129, F-Droid-Pickup, Palette-Ausbreitung) bleiben, wie sie sind.
+- Geräte-Randnotiz (nicht blockierend): das Pixel startet die App nicht per USB
+  (`Error type 3`, GrapheneOS-USB-Sperre — Neustart/Entsperren löst es mutmaßlich).
 
 **Automation:** issue-janitor (cron Mo 09:00 Europe/Vienna) ist aktiv — nichts zu tun.
