@@ -16,10 +16,11 @@ import androidx.core.graphics.Insets
  *  - the IME inset shares the bottom edge with the navigation bar, so the
  *    content clears whichever is larger.
  *
- * #244: the sticky action bar joins the arithmetic — not as a padding (the
- * bar is a child the page's LinearLayout places below the scrolled content,
- * inside the inset-cleared area), but as the CONTENT's bottom clearance the
- * cap arithmetic plans against ([contentBottomPx]).
+ * #244: the sticky action bar joined the arithmetic as the CONTENT's bottom
+ * clearance the cap plans against. #266 RETIRED that: the bottom bar lives
+ * inside the page now, and the Raw cap plans against the ScrollView's
+ * MEASURED height, so this object is back to the paddings alone — the window
+ * it pads IS the visible window.
  */
 object WorkbenchInsets {
 
@@ -36,21 +37,6 @@ object WorkbenchInsets {
         right = base.right + maxOf(systemBars.right, displayCutout.right),
         bottom = base.bottom + maxOf(systemBars.bottom, displayCutout.bottom, ime.bottom),
     )
-
-    /**
-     * #244: the bottom clearance of the SCROLLED content — the system inset
-     * at the bottom (bars, cutout, IME, the larger wins, exactly like the
-     * padding above) PLUS the sticky action bar's height. The height caps of
-     * the Raw area plan against this, never against the raw display height:
-     * with the keyboard open the cap must not push the action zones off the
-     * visible window.
-     */
-    fun contentBottomPx(
-        systemBars: Insets,
-        displayCutout: Insets,
-        ime: Insets,
-        stickyBarPx: Int,
-    ): Int = maxOf(systemBars.bottom, displayCutout.bottom, ime.bottom) + stickyBarPx
 
     /** Reads the paddings the layout declares, i.e. the value [paddings] builds on. */
     fun baseOf(root: View) = Paddings(

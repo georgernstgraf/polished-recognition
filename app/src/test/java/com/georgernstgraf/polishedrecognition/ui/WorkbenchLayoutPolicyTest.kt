@@ -12,9 +12,14 @@ import javax.xml.parsers.SAXParserFactory
  * #244 — the Workbench layout policy after the layout wave: THE tree the
  * plan, the order test and the visibility tests all describe.
  *
- * - The root is a vertical **LinearLayout**: the #240 StableScrollView takes
- *   the remaining space (`weight=1`) and the **sticky bar** is its SIBLING
- *   below it — never a child of the scroll, visible in every field state.
+ * - The root is a vertical **LinearLayout** that carries ONLY the #240
+ *   StableScrollView (`weight=1`) since #266 — the bottom bar moved into its
+ *   section.
+ * - #266: every field is a SECTION (`workbench_raw_section`,
+ *   `workbench_polished_section`): its two bars AND its content live inside
+ *   it, and the section is the boundary the sticky bars stick within
+ *   (`ui/StickyBars`). The Polished section ends in a 0dp spacer before its
+ *   bottom bar — the short page's "bar at the bottom edge".
  * - Every field carries BOTH of its bars in every state (#255); both copies
  *   of a bar have IDENTICAL children. #256 deleted the two caption rows:
  *   the access button in the bar is the field's head and its one switch, and
@@ -160,12 +165,14 @@ class WorkbenchLayoutPolicyTest {
     // ------------------------------------------------------------- THE tree
 
     /**
-     * #244: the binding tree — Header → Raw bar 1 → Raw row → the Raw areas
-     * → Raw bar 2 → Polished bar 1 → Polished row → the Polished preview and
-     * field, with the sticky bar as a SIBLING of the scroll below it.
+     * #244, amended by #266: the binding tree — the root carries the scroll
+     * and NOTHING else; the bottom Polished bar is the last child of its
+     * section. The page itself is Header → Raw section (both bars around the
+     * Raw areas) → Polished section (both bars around the Polished content,
+     * the 0dp spacer before the last bar).
      */
     @Test
-    fun `the root is a linear layout whose scroll and sticky bar are its direct children`() {
+    fun `the root carries only the scroll and every bar lives in its section`() {
         val root = parse(layout).first()
         assertWithMessage("the workbench root must be a vertical LinearLayout (#244)")
             .that(root.name).isEqualTo("LinearLayout")
@@ -174,11 +181,11 @@ class WorkbenchLayoutPolicyTest {
 
         val rootChildren = childrenOfRoot()
         assertWithMessage(
-            "the root must carry the StableScrollView and the sticky bar in that order:\n$rootChildren"
+            "the root must carry the StableScrollView ALONE — the bottom bar moved " +
+                "into its section (#266):\n$rootChildren"
         ).that(rootChildren).containsExactly(
             "workbench_scroll",
-            "polished_bar_bottom",
-        ).inOrder()
+        )
 
         val scroll = elementById("workbench_scroll")
         assertWithMessage("line ${scroll.line}: the page must stay the #240 StableScrollView")
@@ -187,25 +194,82 @@ class WorkbenchLayoutPolicyTest {
             .that(scroll.attributes["android:layout_height"]).isEqualTo("0dp")
         assertWithMessage("line ${scroll.line}: the scroll must own the vertical weight")
             .that(scroll.attributes["android:layout_weight"]).isEqualTo("1")
+        assertWithMessage("line ${scroll.line}: the short page must stretch the content")
+            .that(scroll.attributes["android:fillViewport"]).isEqualTo("true")
 
-        // #251: the sticky bar is an <include> of the ONE Polished-bar
-        // definition; its own margins must be restated there (layout_* on the
-        // include REPLACES the included root's params).
+        // #266: the bottom Polished bar is the LAST child of the Polished
+        // section — an <include> of the ONE Polished-bar definition, without
+        // height weight and without own side margins (the content's 16dp
+        // padding is the page inset, exactly where the bar sat beside the
+        // root's edge before).
+        val polishedChildren = childrenOf("workbench_polished_section")
+        assertWithMessage(
+            "the Polished section must end with the bottom bar (#266):\n$polishedChildren"
+        ).that(polishedChildren).containsExactly(
+            "polished_bar_top",
+            "workbench_polished_preview",
+            "workbench_none_yet_polished",
+            "workbench_polished",
+            "workbench_polished_spacer",
+            "polished_bar_bottom",
+        ).inOrder()
+
         val sticky = elementById("polished_bar_bottom")
-        assertWithMessage("the sticky bar must be the shared Polished-bar definition")
+        assertWithMessage("the bottom bar must be the shared Polished-bar definition")
             .that(sticky.name).isEqualTo("include")
-        assertWithMessage("the sticky bar must include workbench_bar_polished.xml")
+        assertWithMessage("the bottom bar must include workbench_bar_polished.xml")
             .that(sticky.attributes["layout"]).isEqualTo("@layout/workbench_bar_polished")
-        assertWithMessage("the sticky bar must not declare a height weight")
+        assertWithMessage("the bottom bar must not declare a height weight")
             .that(sticky.attributes["android:layout_height"]).isEqualTo("wrap_content")
-        assertWithMessage("the sticky bar keeps its 16dp side and bottom margins on the include")
-            .that(
-                listOf(
-                    sticky.attributes["android:layout_marginStart"],
-                    sticky.attributes["android:layout_marginEnd"],
-                    sticky.attributes["android:layout_marginBottom"],
-                )
-            ).containsExactly("16dp", "16dp", "16dp")
+        // The content's 16dp padding is the page inset, exactly where the bar
+        // sat beside the root's edge before — own margins would double it.
+        for (side in listOf("android:layout_marginStart", "android:layout_marginEnd", "android:layout_marginBottom")) {
+            assertWithMessage("the bottom bar must not declare $side (#266)")
+                .that(sticky.attributes).doesNotContainKey(side)
+        }
+    }
+
+    /**
+     * #266: both fields are SECTIONS — the container the sticky arithmetic
+     * bounds each bar to. The Raw section carries the two Raw bars around the
+     * preview and the field; its 8dp gap above the first bar belongs to the
+     * SECTION (a bar's own top must be the section's top, or its pinned
+     * position would hang below the window's edge).
+     */
+    @Test
+    fun `each field is one section around its two bars and its content`() {
+        val rawSection = elementById("workbench_raw_section")
+        assertWithMessage("line ${rawSection.line}: the Raw field must be one section")
+            .that(rawSection.name).isEqualTo("LinearLayout")
+        assertWithMessage("the Raw section must be vertical")
+            .that(rawSection.attributes["android:orientation"]).isEqualTo("vertical")
+        assertWithMessage("the Raw section must go with its content")
+            .that(rawSection.attributes["android:layout_height"]).isEqualTo("wrap_content")
+        assertWithMessage("the 8dp gap above the Raw bar belongs to the section (#266)")
+            .that(rawSection.attributes["android:layout_marginTop"]).isEqualTo("8dp")
+        assertWithMessage("the top bar itself carries no top margin (#266)")
+            .that(parse(layout).first { it.attributes["android:id"] == "@+id/raw_bar_top" }
+                .attributes["android:layout_marginTop"]).isNull()
+
+        assertWithMessage("the Raw section must read bar · preview · field · bar (#266)")
+            .that(childrenOf("workbench_raw_section")).containsExactly(
+                "raw_bar_top",
+                "workbench_raw_preview_scroll",
+                "workbench_raw_scroll",
+                "raw_bar_bottom",
+            ).inOrder()
+
+        // The Polished section absorbs the leftover height of a SHORT page
+        // (weight 1) and its spacer is the row that pushes the bottom bar
+        // down; a longer page resolves both to 0.
+        val polishedSection = elementById("workbench_polished_section")
+        assertWithMessage("the Polished section must absorb the short page's leftover")
+            .that(polishedSection.attributes["android:layout_weight"]).isEqualTo("1")
+        val spacer = elementById("workbench_polished_spacer")
+        assertWithMessage("the spacer must be the 0dp+weight row (#266)")
+            .that(spacer.attributes["android:layout_height"]).isEqualTo("0dp")
+        assertWithMessage("the spacer must take the leftover")
+            .that(spacer.attributes["android:layout_weight"]).isEqualTo("1")
     }
 
     /** The ids of the views directly inside the ROOT element (index 0). */
@@ -218,12 +282,11 @@ class WorkbenchLayoutPolicyTest {
 
     /**
      * #256: the field order inside the scrolled content — header → stamp →
-     * leftover actions → empty hint → Raw bar 1 → Raw preview → Raw field →
-     * Raw bar 2 → Polished bar 1 → Polished preview → Polished placeholder →
-     * Polished field. The two CAPTION ROWS that used to sit between the bars
-     * and their fields are deleted (the bar is the field's head), so the
-     * content's direct children are exactly that list. The sticky bar is NOT
-     * in this list (it is the scroll's sibling).
+     * leftover actions → empty hint → Raw section → Polished section. #266
+     * nested each field's bars AND content into its own section, so the
+     * content's direct children are exactly that list (the whole detail lives
+     * in the section test and in `childrenOf`). The bottom Polished bar is
+     * the scroll's sibling no longer — it is its section's last child.
      */
     @Test
     fun `the field bars frame their field in document order`() {
@@ -284,26 +347,20 @@ class WorkbenchLayoutPolicyTest {
         assertWithMessage("the #244/#256 field order is out of order:\n" +
             violations.joinToString("\n")).that(violations).isEmpty()
 
-        // #256: the WHOLE stack, pinned as the content's direct children —
-        // the two caption rows would show up here if they came back.
+        // #256/#266: the WHOLE stack, pinned as the content's direct children
+        // — the two caption rows would show up here if they came back, and so
+        // would a bar that left its section.
         val contentChildren = childrenOf("workbench_content")
         assertWithMessage(
             "the workbench stack must read header · stamp · leftover actions · empty hint · " +
-                "Raw bar · Raw content · Raw bar · Polished bar · Polished content:\n" +
-                contentChildren
+                "Raw section · Polished section:\n" + contentChildren
         ).that(contentChildren).containsExactly(
             "<LinearLayout>",
             "workbench_stamp",
             "workbench_leftover_actions",
             "workbench_empty_hint",
-            "raw_bar_top",
-            "workbench_raw_preview_scroll",
-            "workbench_raw_scroll",
-            "raw_bar_bottom",
-            "polished_bar_top",
-            "workbench_polished_preview",
-            "workbench_none_yet_polished",
-            "workbench_polished",
+            "workbench_raw_section",
+            "workbench_polished_section",
         ).inOrder()
     }
 

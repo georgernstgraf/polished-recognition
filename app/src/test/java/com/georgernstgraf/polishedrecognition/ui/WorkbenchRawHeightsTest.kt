@@ -8,22 +8,20 @@ import org.junit.Test
  *
  * The screen half ([WorkbenchRawContractTest]) pins the live contract; this
  * pins the arithmetic the Activity plans with — the cap basis is the VISIBLE
- * window height (the display minus the content's bottom clearance), never the
- * raw `displayMetrics.heightPixels` that pushed the action zones under the
- * keyboard.
+ * window height, which #266 made the ScrollView's MEASURED height (the
+ * display-minus-clearance estimate of #244 is retired with the sticky bar's
+ * move into the page).
  */
 class WorkbenchRawHeightsTest {
 
     @Test
-    fun `the visible height subtracts the content bottom clearance`() {
-        assertThat(WorkbenchRawHeights.visibleHeightPx(2400, 900)).isEqualTo(1500)
+    fun `the visible height is the measured scroll window`() {
+        assertThat(WorkbenchRawHeights.visibleHeightPx(2400)).isEqualTo(2400)
     }
 
     @Test
     fun `the visible height never goes negative`() {
-        // A keyboard taller than the display (reported insets can exceed it
-        // in edge cases) must not produce a negative basis.
-        assertThat(WorkbenchRawHeights.visibleHeightPx(2400, 2600)).isEqualTo(0)
+        assertThat(WorkbenchRawHeights.visibleHeightPx(-1)).isEqualTo(0)
     }
 
     /**

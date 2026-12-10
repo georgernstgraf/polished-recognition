@@ -19,9 +19,9 @@
     Raw        collapsed: a greyed, read-only preview of the raw text capped
                at half of the visible window while Polished carries text, and
                at the full remaining height when it does not (the preview may
-               run down to the sticky bar). No raw text at all shows the
-               mandatory "None Yet" placeholder (a Leftover page is the ONE
-               exception — it keeps its reason-aware hint).
+               run down to the bottom of the window). No raw text at all shows
+               the mandatory "None Yet" placeholder (a Leftover page is the
+               ONE exception — it keeps its reason-aware hint).
                expanded: the editable EditText inside the #232 height cap.
     Polished   collapsed: the #189/#260 ellipsised preview of up to THREE
                lines when filled, the "None Yet" placeholder when empty;
@@ -32,8 +32,19 @@
       in EVERY state, expanded or collapsed ("Sandwich"; the page always
       shows four bars). Nothing appears or disappears on expand/collapse:
       only the chevrons and the content change.
-    - The Polished bar's BOTTOM copy is the sticky bar: a SIBLING below the
-      StableScrollView (never its child).
+    - #266 — THE SECTIONS: every field's two bars and its content live in ONE
+      container (`workbench_raw_section` / `workbench_polished_section`), and
+      the Polished field's bottom copy is the LAST child of its section — not
+      a sibling of the scroll any more. The section is the boundary the
+      sticky arithmetic honours: while the page scrolls THROUGH a field, that
+      field's top bar sticks to the window's top edge and its bottom bar to
+      the bottom edge, and both give up at the section's own start and end
+      (`ui/StickyBars`). The ROOT therefore carries ONLY the scroll.
+    - #266 — the Polished section carries `weight=1` and ends in a 0dp
+      spacer: on a page SHORTER than the window the section absorbs the
+      leftover and the spacer pushes the bottom bar down to the bottom edge
+      (the owner: "auf kurzer Seite bleibt die untere Leiste unten"), on a
+      longer page both the weight and the spacer are 0 high.
 
   #256 — THE BAR IS THE FIELD'S HEAD: the two caption rows ("Raw" · copy and
   "Polished" · trash · promote · copy) are gone. The access button (#253) that
@@ -42,7 +53,7 @@
     header · stamp · leftover actions · empty hint
     raw_bar_top · raw preview · raw field · raw_bar_bottom
     polished_bar_top · polished preview/placeholder · polished field
-    (polished_bar_bottom = the sticky bar, the scroll's sibling)
+    (0dp spacer) · polished_bar_bottom
 
   Bar contents (both copies of a bar are identical):
     Raw bar:      access · target language · Polish · Copy raw · Share
@@ -53,10 +64,10 @@
   resolve them via ui/RawBar, never from this layout's root.
 
   #251: the Polished bar is ONE layout too (layout/workbench_bar_polished.xml),
-  included twice (polished_bar_top/polished_bar_bottom, the latter the sticky
-  bar); its child ids (polished_bar_*) therefore exist TWICE — resolve them
-  via ui/PolishedBar. Both copies wear the neutral pill (@drawable/neutral_pill)
-  instead of the section card edge.
+  included twice (polished_bar_top/polished_bar_bottom); its child ids
+  (polished_bar_*) therefore exist TWICE — resolve them via ui/PolishedBar.
+  Both copies wear the neutral pill (@drawable/neutral_pill) instead of the
+  section card edge.
 
   #244 share: the Share button opens the Android app chooser (ACTION_SEND,
   text/plain) — WhatsApp, Telegram, the GitHub app, Outlook are receivers
@@ -72,8 +83,14 @@
   the same 8dp start/end inset, so every text edge sits 8dp inside the bar
   edge; the #238 section-card drawables are deleted with this ticket. The page
   root is a StableScrollView that never scrolls itself (#240).
+
+  #266: the bars' insets did not move with them — the content's 16dp padding
+  is the page inset, so the bottom bar needs no own margins inside the
+  section (it sat at 16dp beside the root's edge before, it sits at 16dp
+  inside the padded content now).
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/workbench_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -97,7 +114,7 @@
             <!-- Header: icons only, the position label in the middle. Five equal
                  weight slots give the space-around spread; each slot centres its
                  content. The header scrolls WITH the page (the owner: "kann weg
-                 scrollen") — only the bottom bar is sticky. -->
+                 scrollen") — only the field bars stick (#266). -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -232,197 +249,252 @@
                 android:textSize="12sp" />
 
             <!-- ============================================================
-                 RAW FIELD BAR, COPY 1 (above the field). #250: ONE definition
-                 (workbench_bar_raw.xml), included here and below; #255: both
-                 copies are visible in EVERY field state.
-                 The layout_ attributes on the <include> are applied only
-                 together with an explicit width AND height (Android docs).
+                 #266: THE RAW SECTION — the field's two bars, its preview
+                 surface and its editable field in ONE container. The section
+                 is the boundary of the sticky arithmetic (ui/StickyBars): the
+                 top bar sticks to the window's top while the page is inside
+                 this section and gives up at its end.
+
+                 The 8dp gap above the first bar belongs to the SECTION, never
+                 to the bar: the top bar's own top must BE the section's top,
+                 or its pinned position would hang 8dp below the window edge.
                  ============================================================ -->
-            <include
-                android:id="@+id/raw_bar_top"
-                layout="@layout/workbench_bar_raw"
+            <LinearLayout
+                android:id="@+id/workbench_raw_section"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp" />
+                android:layout_marginTop="8dp"
+                android:orientation="vertical">
 
-            <!--
-              #256: the CAPTION ROW that used to stand here (chevron · "Raw" ·
-              Copy) is deleted — the access button in the bar above is the
-              field's head and its one switch; the copy affordance lives in
-              the bar (raw_bar_copy).
+                <!-- ========================================================
+                     RAW FIELD BAR, COPY 1 (above the field). #250: ONE
+                     definition (workbench_bar_raw.xml), included here and
+                     below; #255: both copies are visible in EVERY field
+                     state. The layout_ attributes on the <include> are
+                     applied only together with an explicit width AND height
+                     (Android docs).
+                     ======================================================== -->
+                <include
+                    android:id="@+id/raw_bar_top"
+                    layout="@layout/workbench_bar_raw"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
 
-              #244: the COLLAPSED Raw state is a real preview area — a greyed,
-              read-only TextView (never the EditText, never focused) inside
-              its own capped scroller. An EMPTY raw shows the mandatory
-              "None Yet" placeholder (a Leftover page shows neither). The two
-              TextViews are mutually exclusive; the host carries them because
-              a ScrollView hosts exactly one child.
-            -->
-            <com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView
-                android:id="@+id/workbench_raw_preview_scroll"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fadeScrollbars="false"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:scrollbars="vertical"
-                android:visibility="gone">
+                <!--
+                  #256: the CAPTION ROW that used to stand here (chevron · "Raw" ·
+                  Copy) is deleted — the access button in the bar above is the
+                  field's head and its one switch; the copy affordance lives in
+                  the bar (raw_bar_copy).
 
-                <LinearLayout
+                  #244: the COLLAPSED Raw state is a real preview area — a greyed,
+                  read-only TextView (never the EditText, never focused) inside
+                  its own capped scroller. An EMPTY raw shows the mandatory
+                  "None Yet" placeholder (a Leftover page shows neither). The two
+                  TextViews are mutually exclusive; the host carries them because
+                  a ScrollView hosts exactly one child.
+                -->
+                <com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView
+                    android:id="@+id/workbench_raw_preview_scroll"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical">
+                    android:fadeScrollbars="false"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:scrollbars="vertical"
+                    android:visibility="gone">
 
-                    <TextView
-                        android:id="@+id/workbench_raw_preview"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:focusable="false"
-                        android:focusableInTouchMode="false"
-                        android:longClickable="false"
-                        android:paddingTop="8dp"
-                        android:paddingBottom="8dp"
-                        android:textColor="?android:attr/textColorSecondary"
-                        android:textSize="14sp"
-                        android:visibility="gone" />
+                        android:orientation="vertical">
 
-                    <TextView
-                        android:id="@+id/workbench_none_yet_raw"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:focusable="false"
-                        android:paddingTop="8dp"
-                        android:paddingBottom="8dp"
-                        android:text="@string/workbench_none_yet"
-                        android:textColor="?android:attr/textColorTertiary"
-                        android:textSize="14sp"
-                        android:visibility="gone" />
-                </LinearLayout>
-            </com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView>
+                        <TextView
+                            android:id="@+id/workbench_raw_preview"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:focusable="false"
+                            android:focusableInTouchMode="false"
+                            android:longClickable="false"
+                            android:paddingTop="8dp"
+                            android:paddingBottom="8dp"
+                            android:textColor="?android:attr/textColorSecondary"
+                            android:textSize="14sp"
+                            android:visibility="gone" />
 
-            <!--
-              #239: the capped inner scroller around the EDITABLE Raw field
-              (the #232 pattern — the cap is set from WorkbenchRawHeights).
-              Expanded it caps the field at half of the visible window's
-              remaining space, so the action bars above and below stay on the
-              page and the growth is handled HERE, never by the page (#240).
-            -->
-            <com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView
-                android:id="@+id/workbench_raw_scroll"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fadeScrollbars="false"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:scrollbars="vertical">
+                        <TextView
+                            android:id="@+id/workbench_none_yet_raw"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:focusable="false"
+                            android:paddingTop="8dp"
+                            android:paddingBottom="8dp"
+                            android:text="@string/workbench_none_yet"
+                            android:textColor="?android:attr/textColorTertiary"
+                            android:textSize="14sp"
+                            android:visibility="gone" />
+                    </LinearLayout>
+                </com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView>
 
-                <EditText
-                    android:id="@+id/workbench_raw"
+                <!--
+                  #239: the capped inner scroller around the EDITABLE Raw field
+                  (the #232 pattern — the cap is set from WorkbenchRawHeights).
+                  Expanded it caps the field at half of the visible window's
+                  remaining space, so the action bars above and below stay on the
+                  page and the growth is handled HERE, never by the page (#240).
+                -->
+                <com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView
+                    android:id="@+id/workbench_raw_scroll"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="top|start"
-                    android:hint="@string/workbench_raw"
-                    android:importantForAutofill="no"
-                    android:inputType="textMultiLine|textCapSentences"
-                    android:minLines="2"
+                    android:fadeScrollbars="false"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:scrollbars="vertical">
+
+                    <EditText
+                        android:id="@+id/workbench_raw"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="top|start"
+                        android:hint="@string/workbench_raw"
+                        android:importantForAutofill="no"
+                        android:inputType="textMultiLine|textCapSentences"
+                        android:minLines="2"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp" />
+                </com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView>
+
+                <!-- ========================================================
+                     RAW FIELD BAR, COPY 2 (below the field). #250: the SAME
+                     workbench_bar_raw.xml definition, included a second time;
+                     #255: visible in EVERY field state — the page never
+                     switches a bar, expand/collapse only changes the field and
+                     the chevrons. #266: this is the bar that sticks to the
+                     window's BOTTOM while the page is inside the Raw section.
+                     ======================================================== -->
+                <include
+                    android:id="@+id/raw_bar_bottom"
+                    layout="@layout/workbench_bar_raw"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <!-- ============================================================
+                 #266: THE POLISHED SECTION — same shape as the Raw one, plus
+                 `weight=1` on the section and the 0dp spacer before the last
+                 bar: a page SHORTER than the window stretches this section
+                 (the scrolled content is the fillViewport child) and the
+                 spacer pushes the bottom bar down to the bottom edge. On a
+                 longer page the weight and the spacer both resolve to 0.
+
+                 `InefficientWeight` is suppressed deliberately: lint asks for
+                 `0dp` here, which is the ONE value that breaks the long page
+                 — measured under the ScrollView's UNSPECIFIED spec a `0dp`
+                 child is laid out at exactly 0 (ViewGroup.getChildMeasureSpec,
+                 childDimension >= 0 ⇒ EXACTLY), i.e. the whole Polished field
+                 would vanish. `wrap_content` + weight keeps its natural
+                 height and takes only the LEFTOVER of a short page; the
+                 sticky test pins both branches.
+                 ============================================================ -->
+            <LinearLayout
+                android:id="@+id/workbench_polished_section"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                tools:ignore="InefficientWeight">
+
+                <!-- ========================================================
+                     POLISHED FIELD BAR, COPY 1 (above the field). #251: ONE
+                     definition (workbench_bar_polished.xml), included here and
+                     below; #255: visible in EVERY field state (it used to start
+                     `gone` for the one-bar rule of #244).
+                     ======================================================== -->
+                <include
+                    android:id="@+id/polished_bar_top"
+                    layout="@layout/workbench_bar_polished"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <!--
+                  #213/#256: the Polished CAPTION ROW (chevron · "Polished" ·
+                  trash · promote · copy) is deleted — the access button in the
+                  bar above and the three actions of that bar carry it now.
+                -->
+                <!-- #189/#260: the ellipsised preview of the collapsed Polished
+                     section (filled only) — up to THREE lines since #260, the
+                     ellipsis sits at the end of the third. It stays a bounded
+                     fixed row in the Raw preview cap arithmetic
+                     (WorkbenchRawHeights.fixedRowsPx), which measures it. -->
+                <TextView
+                    android:id="@+id/workbench_polished_preview"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="3"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+
+                <!-- #244: the MANDATORY placeholder of the collapsed, EMPTY
+                     Polished section on normal pages (compose slot, stored
+                     dictations). A Leftover page never shows it — its reason-
+                     aware hint above is the only empty statement there. -->
+                <TextView
+                    android:id="@+id/workbench_none_yet_polished"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:focusable="false"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
                     android:paddingTop="8dp"
-                    android:paddingBottom="8dp" />
-            </com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView>
+                    android:paddingBottom="8dp"
+                    android:text="@string/workbench_none_yet"
+                    android:textColor="?android:attr/textColorTertiary"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
 
-            <!-- ============================================================
-                 RAW FIELD BAR, COPY 2 (below the field). #250: the SAME
-                 workbench_bar_raw.xml definition, included a second time;
-                 #255: visible in EVERY field state — the page never switches
-                 a bar, expand/collapse only changes the field and the
-                 chevrons.
-                 ============================================================ -->
-            <include
-                android:id="@+id/raw_bar_bottom"
-                layout="@layout/workbench_bar_raw"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
+                <TextView
+                    android:id="@+id/workbench_polished"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:focusable="false"
+                    android:longClickable="false"
+                    android:minLines="2"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="8dp"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="16sp" />
 
-            <!-- ============================================================
-                 POLISHED FIELD BAR, COPY 1 (above the field). #251: ONE
-                 definition (workbench_bar_polished.xml), included here and
-                 below; #255: visible in EVERY field state (it used to start
-                 `gone` for the one-bar rule of #244).
-                 ============================================================ -->
-            <include
-                android:id="@+id/polished_bar_top"
-                layout="@layout/workbench_bar_polished"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
+                <!-- #266: the spacer that carries the leftover height of a
+                     short page down to the bottom bar (0 high on a long one).
+                     `NestedWeights` is the design: the section's own weight
+                     stretches it on a short page and the spacer hands that
+                     leftover to the last bar. Two weights, one row, and no
+                     second layout pass in code — the memo is cheap here. -->
+                <Space
+                    android:id="@+id/workbench_polished_spacer"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    tools:ignore="NestedWeights" />
 
-            <!--
-              #213/#256: the Polished CAPTION ROW (chevron · "Polished" ·
-              trash · promote · copy) is deleted — the access button in the
-              bar above and the three actions of that bar carry it now.
-            -->
-            <!-- #189/#260: the ellipsised preview of the collapsed Polished
-                 section (filled only) — up to THREE lines since #260, the
-                 ellipsis sits at the end of the third. It stays a bounded
-                 fixed row in the Raw preview cap arithmetic
-                 (WorkbenchRawHeights.fixedRowsPx), which measures it. -->
-            <TextView
-                android:id="@+id/workbench_polished_preview"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="3"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:textColor="?android:attr/textColorSecondary"
-                android:textSize="14sp"
-                android:visibility="gone" />
-
-            <!-- #244: the MANDATORY placeholder of the collapsed, EMPTY
-                 Polished section on normal pages (compose slot, stored
-                 dictations). A Leftover page never shows it — its reason-
-                 aware hint above is the only empty statement there. -->
-            <TextView
-                android:id="@+id/workbench_none_yet_polished"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:focusable="false"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
-                android:text="@string/workbench_none_yet"
-                android:textColor="?android:attr/textColorTertiary"
-                android:textSize="14sp"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/workbench_polished"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:focusable="false"
-                android:longClickable="false"
-                android:minLines="2"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
-                android:textColor="?android:attr/textColorPrimary"
-                android:textSize="16sp" />
+                <!-- ========================================================
+                     POLISHED FIELD BAR, COPY 2 — the LAST child of the
+                     section (#266), visible in EVERY field state. #251: the
+                     SAME workbench_bar_polished.xml definition. It carries no
+                     own margins: the content's 16dp padding is the page inset.
+                     ======================================================== -->
+                <include
+                    android:id="@+id/polished_bar_bottom"
+                    layout="@layout/workbench_bar_polished"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
         </LinearLayout>
     </com.georgernstgraf.polishedrecognition.ui.StableScrollView>
-
-    <!-- ================================================================
-         POLISHED FIELD BAR, COPY 2 — THE STICKY BAR (#244). A SIBLING of
-         the StableScrollView (never its child), visible in EVERY field
-         state: the bottom bar always stays on the page. #251: the SAME
-         workbench_bar_polished.xml definition; the sticky copy's margins
-         sit here (layout_* on an <include> replaces the root's params).
-         ================================================================ -->
-    <include
-        android:id="@+id/polished_bar_bottom"
-        layout="@layout/workbench_bar_polished"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
-        android:layout_marginBottom="16dp" />
 </LinearLayout>

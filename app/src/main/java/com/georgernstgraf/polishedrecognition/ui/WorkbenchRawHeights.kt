@@ -26,17 +26,15 @@ import com.georgernstgraf.polishedrecognition.service.ImeTranscriptHeightPolicy
 object WorkbenchRawHeights {
 
     /**
-     * #244: the height basis the page's cap arithmetic plans against — the
-     * display height minus the CONTENT's bottom clearance (the system inset
-     * at the bottom plus the sticky action bar, [WorkbenchInsets
-     * .contentBottomPx]). The old arithmetic planned against the FULL
-     * `displayMetrics.heightPixels`: with the keyboard open the expanded cap
-     * could exceed the visible window and push the action zones under the
-     * keyboard — the owner could not reach the expanded text (#244 bugfix
-     * 1a). Never negative.
+     * #266: the height basis the page's cap arithmetic plans against — the
+     * MEASURED height of the page's ScrollView, i.e. the window the scrolled
+     * content really owns (the Activity pads itself, so keyboard and system
+     * bars are already gone from it). This replaces the #244 arithmetic
+     * (display pixels minus the content's bottom clearance, the sticky bar
+     * included): the bottom bar is INSIDE the page since #266, so nothing has
+     * to be subtracted for it any more. Never negative.
      */
-    fun visibleHeightPx(displayHeightPx: Int, contentBottomPx: Int): Int =
-        (displayHeightPx - contentBottomPx).coerceAtLeast(0)
+    fun visibleHeightPx(windowHeightPx: Int): Int = windowHeightPx.coerceAtLeast(0)
 
     /**
      * #244: the collapsed preview's cap — HALF of the height remaining after
@@ -99,9 +97,15 @@ object WorkbenchRawHeights {
      * skipped — a LinearLayout would skip them too.
      *
      * #232 measures the FIXED rows — chrome, not content. The Workbench
-     * excludes the Raw scroller itself AND the Polished field (content of
+     * excludes the Raw scrollers AND the Polished field (content of
      * unbounded height): a huge polished text must never collapse the Raw
      * cap to "uncapped", the #239.2 contract is unconditional.
+     *
+     * #266: the page nests its fields in SECTIONS, so the caller sums the
+     * content's own children (the sections excluded WHOLE — measuring a
+     * section would measure its capped scrollers) with each section's fixed
+     * children; the margins of an excluded section are occupied all the same
+     * and are added separately ([marginsPx]).
      */
     fun fixedRowsPx(content: ViewGroup, widthPx: Int, exclude: List<View>): Int {
         if (widthPx <= 0) return 0
@@ -112,9 +116,18 @@ object WorkbenchRawHeights {
             val child = content.getChildAt(i)
             if (child in exclude || child.isGone) continue
             child.measure(widthSpec, heightSpec)
-            val margins = child.layoutParams as? ViewGroup.MarginLayoutParams
-            total += child.measuredHeight + (margins?.topMargin ?: 0) + (margins?.bottomMargin ?: 0)
+            total += child.measuredHeight + marginsPx(child)
         }
         return total
+    }
+
+    /**
+     * #266: the vertical margins one row occupies — a view EXCLUDED from the
+     * fixed-rows sum still takes its margins out of the page, so the caller
+     * adds them for the excluded sections.
+     */
+    fun marginsPx(view: View): Int {
+        val margins = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return 0
+        return margins.topMargin + margins.bottomMargin
     }
 }

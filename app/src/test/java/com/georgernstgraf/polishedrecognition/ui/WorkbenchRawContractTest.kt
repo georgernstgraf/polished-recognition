@@ -140,16 +140,16 @@ class WorkbenchRawContractTest {
         // The cap is the HALF-remaining contract with Polished present,
         // planned against the visible window height — computed INDEPENDENTLY
         // here (the test's own child sum and arithmetic, never the
-        // production helpers; review N1).
-        val content = activity.rawPreviewScroll().parent as LinearLayout
+        // production helpers; review N1). #266: the visible window is the
+        // ScrollView's MEASURED height.
+        val content = activity.findViewById<LinearLayout>(R.id.workbench_content)
         val widthPx = content.width - content.paddingLeft - content.paddingRight
         val fixedRows = independentFixedRows(
             content,
             widthPx,
             excludes = setOf(activity.rawScroll(), previewScroll, activity.polished()),
         )
-        val sticky = activity.findViewById<View>(R.id.polished_bar_bottom).height
-        val visibleHeight = activity.resources.displayMetrics.heightPixels - sticky
+        val visibleHeight = activity.findViewById<View>(R.id.workbench_scroll).height
         val expectedCap = (visibleHeight - fixedRows) / 2
         assertThat(previewScroll.maxHeightPx).isEqualTo(expectedCap)
         assertThat(previewScroll.measuredHeight).isAtMost(expectedCap)
@@ -171,16 +171,15 @@ class WorkbenchRawContractTest {
         // Polished is empty: the preview may use the FULL remaining height
         // (the owner: "die Vorschau darf bis nach unten laufen") — more than
         // the half it gets while a polished text exists. Independent
-        // arithmetic again (review N1).
-        val content = previewScroll.parent as LinearLayout
+        // arithmetic again (review N1), against the MEASURED scroll window.
+        val content = activity.findViewById<LinearLayout>(R.id.workbench_content)
         val widthPx = content.width - content.paddingLeft - content.paddingRight
         val fixedRows = independentFixedRows(
             content,
             widthPx,
             excludes = setOf(activity.rawScroll(), previewScroll),
         )
-        val sticky = activity.findViewById<View>(R.id.polished_bar_bottom).height
-        val visibleHeight = activity.resources.displayMetrics.heightPixels - sticky
+        val visibleHeight = activity.findViewById<View>(R.id.workbench_scroll).height
         val expectedCap = visibleHeight - fixedRows
         assertThat(previewScroll.maxHeightPx).isEqualTo(expectedCap)
         assertThat(previewScroll.measuredHeight).isAtMost(expectedCap)
@@ -204,7 +203,8 @@ class WorkbenchRawContractTest {
         assertThat(raw.isFocusable).isTrue()
         // The cap is HALF of the VISIBLE window's remaining space after the
         // fixed rows (the #232 pattern, reused via ImeTranscriptHeightPolicy).
-        val content = scroll.parent as LinearLayout
+        // #266: the visible window is the ScrollView's MEASURED height.
+        val content = activity.findViewById<LinearLayout>(R.id.workbench_content)
         val widthPx = content.width - content.paddingLeft - content.paddingRight
         assertThat(widthPx).isGreaterThan(0)
         // Polished is EMPTY here — its two bounded lines belong to the fixed
@@ -217,8 +217,7 @@ class WorkbenchRawContractTest {
             widthPx,
             excludes = setOf(scroll, activity.rawPreviewScroll()),
         )
-        val sticky = activity.findViewById<View>(R.id.polished_bar_bottom).height
-        val visibleHeight = activity.resources.displayMetrics.heightPixels - sticky
+        val visibleHeight = activity.findViewById<View>(R.id.workbench_scroll).height
         val computedCap = (visibleHeight - fixedRows) / 2
         val floor = (visibleHeight * WorkbenchRawHeights.minExpandedCapFraction).toInt()
         assertThat(scroll.maxHeightPx).isEqualTo(maxOf(computedCap, floor))
@@ -229,16 +228,19 @@ class WorkbenchRawContractTest {
         assertThat(scroll.measuredHeight).isAtMost(scroll.maxHeightPx)
         assertThat(scroll.measuredHeight).isLessThan(raw.measuredHeight)
         // The action bars (Raw copy 1 above, copy 2 below, Polished bar 1)
-        // stay on the page — no fullscreen editor.
+        // are laid out on the page — no fullscreen editor. #266: they live in
+        // the sections now (and PIN there while their field is on screen, see
+        // WorkbenchStickyBarsTest), so a positive measured height is the
+        // contract, not a document position under the root.
         assertThat(
             activity.findViewById<View>(R.id.raw_bar_top)
                 .findViewById<View>(R.id.raw_bar_polish).isVisible
         ).isTrue()
         assertThat(activity.findViewById<View>(R.id.raw_bar_bottom).isVisible).isTrue()
-        assertThat(activity.findViewById<View>(R.id.polished_bar_top).isVisible)
-            .isTrue()
-        assertThat(activity.findViewById<View>(R.id.polished_bar_top).bottom)
-            .isAtMost(activity.findViewById<View>(R.id.workbench_root).height)
+        assertThat(activity.findViewById<View>(R.id.polished_bar_top).isVisible).isTrue()
+        for (barId in listOf(R.id.raw_bar_top, R.id.raw_bar_bottom, R.id.polished_bar_top)) {
+            assertThat(activity.findViewById<View>(barId).height).isGreaterThan(0)
+        }
     }
 
     // ------------------------------- #244 (review N1): independent arithmetic
@@ -273,7 +275,8 @@ class WorkbenchRawContractTest {
         probe.layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, PROBE_ROW_PX
         )
-        (scroll.parent as LinearLayout).addView(probe, 1)
+        val content = activity.findViewById<LinearLayout>(R.id.workbench_content)
+        content.addView(probe, 1)
         activity.applyRawHeightsForTest()
 
         // #244 (the floor): in THIS fixture the expanded cap is the FLOOR
@@ -282,13 +285,11 @@ class WorkbenchRawContractTest {
         // pin. The fixed-rows counting itself is verified by the floor-free
         // PREVIEW cap test below.
         assertThat(scroll.maxHeightPx).isEqualTo(before)
-        val content = scroll.parent as LinearLayout
         val widthPx = content.width - content.paddingLeft - content.paddingRight
         val fixedRows = independentFixedRows(
             content, widthPx, excludes = setOf(scroll, activity.rawPreviewScroll()),
         )
-        val visible = activity.resources.displayMetrics.heightPixels -
-            activity.findViewById<View>(R.id.polished_bar_bottom).height
+        val visible = activity.findViewById<View>(R.id.workbench_scroll).height
         assertThat(scroll.maxHeightPx)
             .isEqualTo(maxOf((visible - fixedRows) / 2, (visible * 3) / 10))
 
@@ -298,15 +299,16 @@ class WorkbenchRawContractTest {
         val previewScroll = activity.rawPreviewScroll()
         val withProbe = previewScroll.maxHeightPx
         assertThat(withProbe).isGreaterThan(0)
-        (scroll.parent as LinearLayout).removeView(probe)
+        content.removeView(probe)
         activity.applyRawHeightsForTest()
         assertThat(previewScroll.maxHeightPx).isEqualTo(withProbe + PROBE_ROW_PX)
     }
 
     /**
-     * An IME switch (review N1): dispatching a 900-px keyboard inset
-     * re-plans the cap against the SHRUNK visible window — the expected cap
-     * is computed from the known inset and the sticky bar read directly.
+     * An IME switch (review N1): dispatching a 900-px keyboard inset re-plans
+     * the cap against the SHRUNK visible window. #266 plans against the
+     * ScrollView's MEASURED height, so the test drives the layout pass the
+     * real window would get and reads the shrunken height back.
      */
     @Test
     fun `an ime switch re-plans the cap against the shrunk visible window`() {
@@ -315,21 +317,33 @@ class WorkbenchRawContractTest {
         activity.showNewest()
         val scroll = activity.rawScroll()
         idle()
-        val sticky = activity.findViewById<View>(R.id.polished_bar_bottom).height
-        assertThat(sticky).isGreaterThan(0)
+        val window = activity.findViewById<View>(R.id.workbench_scroll)
+        val windowBefore = window.height
+        assertThat(windowBefore).isGreaterThan(IME_PX)
 
         val ime = WindowInsets.Builder()
             .setInsets(WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, IME_PX))
             .build()
-        activity.findViewById<View>(R.id.workbench_root).dispatchApplyWindowInsets(ime)
+        val root = activity.findViewById<View>(R.id.workbench_root)
+        root.dispatchApplyWindowInsets(ime)
+        // The real window lays itself out after the padding change; here the
+        // same pass is driven by hand (Robolectric performs no traversal on
+        // its own after a dispatch).
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(root.width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(root.height, View.MeasureSpec.EXACTLY),
+        )
+        root.layout(root.left, root.top, root.right, root.bottom)
+        idle()
 
-        val content = scroll.parent as LinearLayout
+        // The window really shrank by the keyboard, and the cap follows it.
+        val visible = window.height
+        assertThat(visible).isEqualTo(windowBefore - IME_PX)
+        val content = activity.findViewById<LinearLayout>(R.id.workbench_content)
         val widthPx = content.width - content.paddingLeft - content.paddingRight
         val fixedRows = independentFixedRows(
             content, widthPx, excludes = setOf(scroll, activity.rawPreviewScroll()),
         )
-        val displayHeight = activity.resources.displayMetrics.heightPixels
-        val visible = displayHeight - IME_PX - sticky
         val computedCap = maxOf(0, (visible - fixedRows) / 2)
         // (1) THE FLOOR PIN (owner decision): the keyboard-open regime may
         // collapse the computed cap — the cap must never be a sliver, it
@@ -343,7 +357,9 @@ class WorkbenchRawContractTest {
      * The test's OWN fixed-rows arithmetic — independent of
      * [WorkbenchRawHeights.fixedRowsPx] (review N1): every VISIBLE child
      * except [excludes], its measured height plus its margins, plus the
-     * content's vertical padding.
+     * container's vertical padding. #266: the page nests its fields in two
+     * SECTIONS, and a section is measured through its own children (measuring
+     * the section itself would measure its capped scrollers).
      */
     private fun independentFixedRows(
         content: LinearLayout,
@@ -356,8 +372,15 @@ class WorkbenchRawContractTest {
         for (i in 0 until content.childCount) {
             val child = content.getChildAt(i)
             if (child in excludes || !child.isVisible) continue
-            child.measure(widthSpec, heightSpec)
             val margins = child.layoutParams as? ViewGroup.MarginLayoutParams
+            if (child.id == R.id.workbench_raw_section || child.id == R.id.workbench_polished_section) {
+                // #266: a SECTION is a container — its own children are the
+                // rows (and the container's margin still comes out of the page).
+                total += (margins?.topMargin ?: 0) + (margins?.bottomMargin ?: 0) +
+                    independentFixedRows(child as LinearLayout, widthPx, excludes)
+                continue
+            }
+            child.measure(widthSpec, heightSpec)
             total += child.measuredHeight +
                 (margins?.topMargin ?: 0) + (margins?.bottomMargin ?: 0)
         }

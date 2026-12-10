@@ -25,7 +25,6 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.FileProvider
-import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -123,9 +122,14 @@ import kotlin.math.ceil
  * the page never scrolls itself (a bring-into-view request is refused by
  * [StableScrollView]; growth is handled inside the Raw area with the
  * layout-change caret hook, which fires only on real text/caret changes).
- * Polished keeps the #189 shape. Each expanded field carries its action bar
- * TWICE, a collapsed one exactly once; the Polished bar's bottom copy is the
- * sticky bar below the scroll view.
+ * Polished keeps the #189 shape. Each field carries its action bar TWICE
+ * (#255, "Sandwich") — and #266 makes them STICK: every field is a SECTION
+ * ([rawSection]/[polishedSection]), both bars live inside it, and while the
+ * page scrolls through that section its top bar pins to the window's top and
+ * its bottom bar to the window's bottom ([StickyBars], applied from the
+ * ScrollView's measured geometry on every scroll and every layout). The root
+ * carries only the scroll; on a short page the Polished section's spacer
+ * keeps the bottom bar at the bottom edge.
  */
 class WorkbenchActivity : Activity() {
 
@@ -135,6 +139,25 @@ class WorkbenchActivity : Activity() {
     private lateinit var controller: VoiceSessionController
 
     private lateinit var root: View
+
+    /**
+     * #266: the page's scroll and the scrolled content. The scroll is the
+     * root's ONLY child (the bottom bar moved into its section), and its
+     * MEASURED height — never a display-metrics estimate — is the window the
+     * sticky arithmetic and the Raw caps plan against.
+     */
+    private lateinit var scrollRoot: StableScrollView
+    private lateinit var contentRoot: LinearLayout
+
+    /**
+     * #266: the two field sections — one container per field, holding that
+     * field's two bars AND its content. They are the boundary of the sticky
+     * arithmetic ([StickyBars]): a bar sticks only while the page is inside
+     * its own section.
+     */
+    private lateinit var rawSection: LinearLayout
+    private lateinit var polishedSection: LinearLayout
+
     private lateinit var rawField: EditText
 
     /**
@@ -166,8 +189,9 @@ class WorkbenchActivity : Activity() {
 
     /**
      * #244/#250/#255: the field bars. EVERY field carries its bar TWICE —
-     * above and below the field — in EVERY state ("Sandwich"); the Polished
-     * field's bottom copy is the sticky bar, a SIBLING below the scroll view.
+     * above and below the field — in EVERY state ("Sandwich"). #266: both
+     * copies live in their field's SECTION ([rawSection]/[polishedSection])
+     * and stick to the window's edges there; only the ROOT lost its bar.
      * No code switches a bar's visibility (#255).
      *
      * #250: the Raw bar is ONE layout (`workbench_bar_raw.xml`), included
@@ -316,18 +340,6 @@ class WorkbenchActivity : Activity() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    /**
-     * #244 (bugfix wave): the system insets as last dispatched, cached so the
-     * cap arithmetic can merge them with the STICKY BAR's CURRENT height at
-     * use time ([WorkbenchInsets.contentBottomPx]). Caching the merged value
-     * instead was a real defect the review-N1 refactor exposed: the inset
-     * dispatch ran while the bar still measured 0 px, so the cap never
-     * subtracted the bar at all.
-     */
-    private var lastSystemBars: Insets = Insets.NONE
-    private var lastCutout: Insets = Insets.NONE
-    private var lastIme: Insets = Insets.NONE
-
     /** Seam for the Robolectric tests; production scans the journal off-main. */
     internal var ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO
 
@@ -427,6 +439,10 @@ class WorkbenchActivity : Activity() {
 
         setContentView(R.layout.activity_workbench)
         root = findViewById(R.id.workbench_root)
+        scrollRoot = findViewById(R.id.workbench_scroll)
+        contentRoot = findViewById(R.id.workbench_content)
+        rawSection = findViewById(R.id.workbench_raw_section)
+        polishedSection = findViewById(R.id.workbench_polished_section)
         rawField = findViewById(R.id.workbench_raw)
         polishedField = findViewById(R.id.workbench_polished)
         positionLabel = findViewById(R.id.workbench_position)
@@ -810,24 +826,16 @@ class WorkbenchActivity : Activity() {
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             val target = WorkbenchInsets.paddings(base, systemBars, displayCutout, ime)
             view.setPadding(target.left, target.top, target.right, target.bottom)
-            // #244 (bugfix wave): the cap arithmetic plans against the VISIBLE
-            // window — the system inset at the bottom cached here, the sticky
-            // bar's height merged at USE time (the dispatch runs before the
-            // first layout, when the bar still measures 0 px).
-            lastSystemBars = systemBars
-            lastCutout = displayCutout
-            lastIme = ime
+            // #266: the cap and the sticky translations follow the MEASURED
+            // window, so the re-plan that matters runs from the layout hooks
+            // below (the padding change has not been laid out yet here). These
+            // calls are the immediate answer for a dispatch that does not
+            // resize anything (a navigation-bar change without a layout pass).
             applyRawHeights()
+            applyStickyBars()
             insets
         }
     }
-
-    /**
-     * #244: the sticky action bar's height in pixels — the scroll view's
-     * sibling below it (never its child), so the content caps must plan
-     * around it.
-     */
-    internal fun stickyBarPx(): Int = maxOf(polishedBottom.view.height, 0)
 
     /** #173 decision 4: entering the Workbench must show the soft keyboard. */
     private fun revealSoftKeyboard() = requestKeyboard(rawField)
@@ -873,12 +881,21 @@ class WorkbenchActivity : Activity() {
         // of a bar (#253) is the one switch that flips them (#256).
         setSectionExpanded(isRaw = true, expanded = true)
         setSectionExpanded(isRaw = false, expanded = true)
-        // #244: the sticky bar's height is only known after the first layout
-        // — re-apply the caps when it appears (the first applyRawHeights ran
-        // against a 0-height bar). No loop: the bar's own height does not
-        // depend on the Raw cap.
-        polishedBottom.view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        // #266: the sticky bars follow SCROLL and LAYOUT — the scroll listener
+        // is the live one; the layout listeners cover what scrolling never
+        // reports (a keyboard that shrinks the window, a field that grows or
+        // collapses, the very first measurement). No loop: a translation is a
+        // drawing property, it never asks for a new layout.
+        scrollRoot.setOnScrollChangeListener { _, _, _, _, _ -> applyStickyBars() }
+        scrollRoot.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             applyRawHeights()
+            applyStickyBars()
+        }
+        for (section in listOf(rawSection, polishedSection)) {
+            section.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyStickyBars() }
+        }
+        for (bar in listOf(rawTop.view, rawBottom.view, polishedTop.view, polishedBottom.view)) {
+            liftOverField(bar)
         }
         // #258: the collapsed preview (its scroll surface, its greyed text
         // and its "None Yet") is a door into the field it stands for — the
@@ -1067,38 +1084,47 @@ class WorkbenchActivity : Activity() {
      * the editable field takes HALF of the visible window's remaining space;
      * collapsed, the PREVIEW takes half of it while Polished carries text
      * and the full remaining height when it does not (the preview may run
-     * down to the sticky bar). Beyond the cap the area scrolls instead of
-     * growing, which keeps the action bars on the page and the page height
-     * stable while a dictation grows (#240).
+     * down to the bottom of the window). Beyond the cap the area scrolls
+     * instead of growing, which keeps the action bars on the page and the
+     * page height stable while a dictation grows (#240).
+     *
+     * #266: the visible height is the ScrollView's MEASURED height — the
+     * window the scrolled content really owns (the Activity pads itself, so
+     * keyboard and system bars are already gone from it). The #244 arithmetic
+     * (display pixels minus a hand-merged inset sum minus the sticky bar's
+     * height) is retired with the bar's move into the page.
      */
     private fun applyRawHeights() {
-        val content = rawScroll.parent as? LinearLayout ?: return
-        val widthPx = content.takeIf { it.width > 0 }
+        val visibleHeight = WorkbenchRawHeights.visibleHeightPx(scrollRoot.height)
+        if (visibleHeight <= 0) return
+        val widthPx = contentRoot.takeIf { it.width > 0 }
             ?.let { it.width - it.paddingLeft - it.paddingRight }
             ?: (resources.displayMetrics.widthPixels - root.paddingLeft - root.paddingRight)
         if (widthPx <= 0) return
-        // #244 (bugfix 1a): the cap plans against the VISIBLE window height
-        // (the display minus the content's bottom clearance — system bars,
-        // cutout, IME, the sticky bar) instead of the full
-        // displayMetrics.heightPixels; with the keyboard open the old cap
-        // exceeded the window and pushed the action zones below the fold.
-        // The clearance is merged from the cached system insets and the
-        // bar's LIVE height (see the field docs on the cached-value defect).
-        val visibleHeight = WorkbenchRawHeights.visibleHeightPx(
-            resources.displayMetrics.heightPixels,
-            WorkbenchInsets.contentBottomPx(lastSystemBars, lastCutout, lastIme, stickyBarPx()),
-        )
         // The raw scrollers are content, and the Polished field is content
         // only while it carries text — a huge polished text must never uncap
         // the Raw area, while the empty field's two lines are bounded and
         // belong to the fixed rows.
         val polishedPresent = polishedField.text.isNotBlank()
-        val exclude = buildList {
-            add(rawScroll)
-            add(rawPreviewScroll)
-            if (polishedPresent) add(polishedField)
-        }
-        val fixedRows = WorkbenchRawHeights.fixedRowsPx(content, widthPx, exclude)
+        // #266: the fixed rows span the section nesting — the content's own
+        // children (the two sections are skipped WHOLE: measuring a section
+        // would measure its capped scrollers), plus each section's fixed
+        // children (the bars, the collapsed previews), plus the margins the
+        // excluded sections still occupy.
+        val polishedExclude = if (polishedPresent) listOf(polishedField) else emptyList()
+        val fixedRows = WorkbenchRawHeights.fixedRowsPx(
+            contentRoot,
+            widthPx,
+            exclude = listOf(rawSection, polishedSection),
+        ) +
+            WorkbenchRawHeights.fixedRowsPx(
+                rawSection,
+                widthPx,
+                exclude = listOf(rawScroll, rawPreviewScroll),
+            ) +
+            WorkbenchRawHeights.fixedRowsPx(polishedSection, widthPx, exclude = polishedExclude) +
+            WorkbenchRawHeights.marginsPx(rawSection) +
+            WorkbenchRawHeights.marginsPx(polishedSection)
         if (rawExpanded) {
             // #244 (owner decision): the expanded cap carries the keyboard-open
             // FLOOR — a large system keyboard must never squeeze the field into
@@ -1111,6 +1137,59 @@ class WorkbenchActivity : Activity() {
                 polishedPresent
             )
         }
+    }
+
+    /**
+     * #266: re-applies the four bars' sticky translations from the REAL
+     * layout — the ScrollView's `scrollY` and measured height, each section's
+     * laid-out top and height, each bar's laid-out height. Never estimated,
+     * never measured here: the numbers come from the last layout pass.
+     *
+     * The sections are direct children of [contentRoot], which is the
+     * ScrollView's only child at y = 0 — so a section's `top` is exactly its
+     * scroll position in the ScrollView's coordinate space.
+     */
+    private fun applyStickyBars() {
+        val windowHeight = scrollRoot.height
+        if (windowHeight <= 0) return
+        val scrollY = scrollRoot.scrollY
+        pinBars(rawSection, rawTop.view, rawBottom.view, scrollY, windowHeight)
+        pinBars(polishedSection, polishedTop.view, polishedBottom.view, scrollY, windowHeight)
+    }
+
+    /** The sticky rule of one section ([StickyBars]) — see [applyStickyBars]. */
+    private fun pinBars(
+        section: View,
+        topBar: View,
+        bottomBar: View,
+        scrollY: Int,
+        windowHeight: Int,
+    ) {
+        topBar.translationY = StickyBars.topTranslation(
+            scrollY = scrollY,
+            sectionTop = section.top,
+            sectionHeight = section.height,
+            barHeight = topBar.height,
+        ).toFloat()
+        bottomBar.translationY = StickyBars.bottomTranslation(
+            scrollY = scrollY,
+            windowHeight = windowHeight,
+            sectionTop = section.top,
+            sectionHeight = section.height,
+            barHeight = bottomBar.height,
+        ).toFloat()
+    }
+
+    /**
+     * #266: a pinned bar must PAINT and HIT above the field it sticks over.
+     * A section draws its children in document order and the TOP bar is the
+     * FIRST child, so the field would cover it. The lift is one pixel of
+     * elevation — enough for the Z ordering of drawing and touch dispatch —
+     * with the outline dropped, so the flat look keeps no shadow.
+     */
+    private fun liftOverField(bar: View) {
+        bar.elevation = 1f
+        bar.outlineProvider = null
     }
 
     /**

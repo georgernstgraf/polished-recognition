@@ -62,29 +62,4 @@ class WorkbenchInsetsTest {
 
         assertThat(second).isEqualTo(first)
     }
-
-    /**
-     * #244: the sticky action bar joins the CONTENT's bottom clearance —
-     * the system inset at the bottom (max, never a sum) plus the bar's
-     * height, so the Raw cap plans against the space the scrolled content
-     * really owns.
-     */
-    @Test
-    fun `the content bottom clearance carries the system inset plus the sticky bar`() {
-        val barsOnly = WorkbenchInsets.contentBottomPx(
-            systemBars = Insets.of(0, 0, 0, 48),
-            displayCutout = Insets.NONE,
-            ime = Insets.NONE,
-            stickyBarPx = 0,
-        )
-        assertThat(barsOnly).isEqualTo(48)
-
-        val withKeyboard = WorkbenchInsets.contentBottomPx(
-            systemBars = Insets.of(0, 0, 0, 48),
-            displayCutout = Insets.NONE,
-            ime = Insets.of(0, 0, 0, 900),
-            stickyBarPx = 120,
-        )
-        assertThat(withKeyboard).isEqualTo(900 + 120)
-    }
 }

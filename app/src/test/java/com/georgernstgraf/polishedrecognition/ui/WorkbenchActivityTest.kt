@@ -1549,21 +1549,30 @@ class WorkbenchActivityTest {
     }
 
     /**
-     * #244: the sticky bar is NOT a child of the scroll — a sibling below it,
-     * so the page can scroll under it and it never leaves the screen.
+     * #266: the bottom Polished bar is the LAST child of its section — the
+     * root carries only the scroll. The bar therefore travels with its field
+     * and is pinned only while the page is inside that section (the pure
+     * arithmetic lives in [StickyBarsTest], the live pinning in
+     * [WorkbenchStickyBarsTest]).
      */
     @Test
-    fun `the sticky bar is a sibling of the scroll view`() {
+    fun `the bottom polished bar ends its section and the root carries only the scroll`() {
         val activity = launch()
 
         val sticky = activity.findViewById<View>(R.id.polished_bar_bottom)
-        val scroll = activity.findViewById<View>(R.id.workbench_scroll)
-        assertThat(sticky.parent).isNotEqualTo(scroll)
-        assertThat(sticky.parent).isEqualTo(scroll.parent)
-        // The bar sits below the scroll in the document order of the parent.
+        val section = activity.findViewById<View>(R.id.workbench_polished_section)
+        val scroll = activity.findViewById<android.view.ViewGroup>(R.id.workbench_scroll)
+        val root = activity.findViewById<View>(R.id.workbench_root) as android.view.ViewGroup
+
+        assertThat(sticky.parent).isEqualTo(section)
+        assertThat(section.parent).isEqualTo(scroll.getChildAt(0))
         val parent = sticky.parent as android.view.ViewGroup
-        assertThat(parent.indexOfChild(sticky)).isGreaterThan(parent.indexOfChild(scroll))
+        assertThat(parent.getChildAt(parent.childCount - 1)).isEqualTo(sticky)
+        assertThat(root.childCount).isEqualTo(1)
+        assertThat(root.getChildAt(0)).isEqualTo(scroll)
         assertThat(activity.visible(R.id.polished_bar_bottom)).isTrue()
+        // #266: a pinned bar paints and hits ABOVE the field it covers.
+        assertThat(sticky.elevation).isGreaterThan(0f)
     }
 
     /**

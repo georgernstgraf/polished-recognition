@@ -43,6 +43,13 @@ import kotlin.math.roundToInt
 internal class RawBar(private val root: View) {
 
     /**
+     * The bar itself. Public for the structural uses the activity owns: the
+     * sticky arithmetic reads its measured height and top (#266) and lifts it
+     * in Z above the field it sticks over.
+     */
+    val view: View get() = root
+
+    /**
      * The language dropdown. Public because the activity seeds the shared
      * [LanguageDropdownAdapter], mirrors the pick and reads the shown text.
      */

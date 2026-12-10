@@ -61,8 +61,9 @@ internal class PolishedBar(private val root: View) {
 
     /**
      * The bar itself. Public for the two structural uses the activity owns:
-     * the sticky copy's height (`stickyBarPx`) and its layout-change hook
-     * that re-plans the Raw caps when the bar first measures (#244).
+     * the sticky copy's measured height and top (#266 — [ui.StickyBars] reads
+     * them from the real layout on every scroll and layout pass) and its
+     * Z-lift above the field it sticks over.
      */
     val view: View get() = root
 
