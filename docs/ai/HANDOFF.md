@@ -9,11 +9,16 @@ status: stable
 
 # Hand Off
 
-**NÄCHSTE SESSION — ZWEI neue Owner-Befunde kommen.** Der Owner kündigt für die nächste
-Session zwei weitere Punkte aus der laufenden Feedback-Runde an und klärt sie mit dem neuen
-Agent-Selbst. Vorgehen beim Empfang: Duplicate-Check gegen #270 (und die Befunde 1–12
-dieser Runde), als Befund 13/14 in die Runde ziehen (oder eigenes Ticket, falls es
-abdriftet), Grilling bei Unklarheit, umsetzen, verifizieren, installieren, Checkliste.
+**NÄCHSTE SESSION — Befunde 13 + 14 sind UMGESETZT, Owner-Verdikt am Gerät offen.** Der Owner
+hat am 2026-12-10 die zwei angekündigten Befunde nachgeliefert und sie sind noch in derselben
+Session umgesetzt: **Befund 13** (On-Eintrag RUHT — beide Sektionen starten zugeklappt, keine
+Tastatur mehr beim Resume; Tastatur nur über ＋, Vorschau-Tap, Take-Start; offizielle Umkehr
+von #173-Entscheid 4 + #189-Eintragsvertrag, Commit `9948de4`) und **Befund 14** (Share-Logo:
+Paket-Fallback aus `lastShareComponent`, wenn `lastShareTarget` blank ist — denselben
+`ShareTarget.parse`-Parser wie die Direkt-Teil-Leiter; Logo auf 32 dp gepinnt — der „früher zu
+gross"-Schutz; idempotentes Repaint im `render()`, Commit `f772c68`). Beide gepusht, Hook-Suite
+grün, auf allen drei Geräten installiert (opo, A03, drittes Gerät). Checkliste im
+Bericht; `owner-verdict` bleibt, das Issue wird NIE vom Agenten geschlossen.
 
 **Owner-Zwischensignal (2026-12-10, spät, nach dem Befund-12-Install `c8440fc` auf allen
 drei Geräten):** „wow das passt jetzt sehr super" — das Band-freie Verhalten (Leisten immer
