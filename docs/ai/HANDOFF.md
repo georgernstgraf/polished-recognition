@@ -18,7 +18,9 @@ Paket-Fallback aus `lastShareComponent`, wenn `lastShareTarget` blank ist — de
 `ShareTarget.parse`-Parser wie die Direkt-Teil-Leiter; Logo auf 32 dp gepinnt — der „früher zu
 gross"-Schutz; idempotentes Repaint im `render()`, Commit `f772c68`). Beide gepusht, Hook-Suite
 grün, auf allen drei Geräten installiert (opo, A03, drittes Gerät). Checkliste im
-Bericht; `owner-verdict` bleibt, das Issue wird NIE vom Agenten geschlossen.
+Bericht; **Owner-Verdikt 2026-12-10 spät: beide GUT** (Issue-Kommentar
+7602216673). Das Gesamt-Verdikt über die Runde bleibt beim
+`owner-verdict`-Label, das Issue wird NIE vom Agenten geschlossen.
 
 **Owner-Zwischensignal (2026-12-10, spät, nach dem Befund-12-Install `c8440fc` auf allen
 drei Geräten):** „wow das passt jetzt sehr super" — das Band-freie Verhalten (Leisten immer
