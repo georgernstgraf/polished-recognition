@@ -1,5 +1,9 @@
 # Persistence Log
 
+## 2026-12-10, 20:40 (#268 — Wellen-Ende: Handoff für die Feedback-Session)
+- **Update** [HANDOFF.md](HANDOFF.md) — Release `a9ef9ec` auf allen drei Geräten (OnePlus 08:39 nachgereicht); die Verdikt-Checkliste der Welle mit allen Sammelpunkten (270°-Chevron, „one word", Cursor-Sprung, Caret-Tipp, A03-Umbruch, Pixel-Launch) als offene Aufgabe für die NEUE Feedback-Session.
+- **Update** [STATE.md](STATE.md) — Stand auf den Wellen-Ende gebracht: alle drei Geräte aktuell, Abnahme in neuer Session, SDK-Wellen warten dahinter.
+
 ## 2026-12-10, Abend (#268 — Sandwich 20/20: Abschluss; die #249-Welle ist fertig)
 
 * **Update**: [state/workbench.md](state/workbench.md) — neuer Abschnitt „#268": die Doku-Arbeit (help/FEATURES/CONVENTIONS/ThemeColors), die abgelösten Verträge, ConfigTransfer-Nachweis, die erzwungene Gesamtprüfung (1394 Tests, 0 Failures, Lint 0) und die Zeilenbilanz.

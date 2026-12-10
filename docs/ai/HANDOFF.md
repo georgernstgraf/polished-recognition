@@ -3,7 +3,7 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T19:30:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T20:40:00Z }
 status: stable
 ---
 
@@ -14,11 +14,25 @@ die Begleit-Doku auf die neue Sprache gebracht (`docs/help.html` Workbench-Absch
 `docs/FEATURES.md` re-fasst, `docs/ai/CONVENTIONS.md` + `decisions/workbench.md` mit dem
 „2026-12-09: Sandwich"-Eintrag und den 14 Regeln). **Alle 19 Implementierungs-Tickets sind
 implementiert und grün** — #250 ist CLOSED (Owner-Verdikt), #251–#268 plus #242 tragen
-`owner-verdict` und warten auf das Owner-Verdikt am Gerät; der Abschluss-Release liegt auf
-dem A03 (`R7SRB06XF5K`) und dem Pixel (`68251JEA307489`), der OnePlus (`f6de166c`) war beim
-Abschluss-Lauf nicht an USB und bekommt ihn beim nächsten Besuch (vorherige Wellen waren
-dort installiert).
-Die Owner-Checkliste für das ganze Sandwich (A–E, Kleben) steht im Issue #268. Abgelöst und
+`owner-verdict` und warten auf das Owner-Verdikt am Gerät; der Release `a9ef9ec` liegt auf
+ALLE DREI Geräten (A03 `R7SRB06XF5K` 07:48, Pixel `68251JEA307489` 07:49, OnePlus
+`f6de166c` 08:39 — in-place 2026-12-10).
+Die Owner-Checkliste für das ganze Sandwich (A–E, Kleben) steht im Issue #268; die
+detaillierte Verdikt-Checkliste der Welle (Aufgabenliste im Issue-Kommentar
+7577845653-nah + die Sammelpunkte der Ticket-Reports) liegt in der
+**Feedback-Session** — der Owner führt die Abnahme in einer NEUEN Session, die dort mit
+diesem Handoff startet. Sammelpunkte, die der Owner konkret beobachten soll: die obere
+Chevron-Drehung aus der Zugeklappt-Lage um 270° im Uhrzeigersinn (#253), 1 Wort liest
+„one word" (#262), das Öffnen eines langen Diktats springt an den Cursor (#267, gewollt,
+gepinnt), Cursor-Tipp ohne Layout-Änderung scrollt nicht (#267, offen), der 48-dp-
+Zugriffsknopf kostet die Sprache Platz auf schmalen Geräten (Umbruch greift #265),
+`wordCountLabel` liest ohne `commitEdits()` (#202, Display-only), das Pixel startet die
+App nicht (`Error type 3`, GrapheneOS-USB-Sperre — Neustart/Entsperren löst es
+mutmaßlich, Install läuft); auf dem A03 rutschte ein Streifen-Diktat („norwegischer
+Nonsens", 13 Wörter, 05:17) ein — im #265-Kommentar offengelegt. Aufgeschoben (Review-
+Aufräum-Kandidaten, nur auf Owner-Wunsch): `setColumn`-Duplikat RawBar/SharePair, das
+`(scrollY, windowHeight)`-Clump in der Sticky/Caret-Pfade, zwei String-Prefs fürs
+Share-Target, 7× gleiche Robolectric-Fixture. Abgelöst und
 nicht mehr zu zitieren: der #239-RAW-Vertrag, die #244-Leisten-Regel samt Deckel und #240
 „die Seite bewegt sich nicht" — die Begründung steht in `decisions/workbench.md`
 (2026-12-09). **Nächster Schritt ist die Owner-Abnahme, nicht neuer Code.**

@@ -3,13 +3,13 @@ type: State
 title: Project State
 description: Current project status and pointers to the open threads.
 tags: [knowledge, state]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T19:30:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T20:40:00Z }
 status: stable
 ---
 
 # Project State
 
-Current status as of 2026-12-10 (late evening): **#249 (Sandwich) ist FERTIG — 20 von 20 Tickets.** #250 ist CLOSED (Owner-Verdikt grün), #251–#267, #268 und #242 (Wrap-Spinner, Ticket 19) sind implementiert, grün verifiziert und tragen `owner-verdict`; der Abschluss-Release liegt auf dem A03 und dem Pixel, der OnePlus war beim Abschluss-Lauf nicht an USB. Die abgelösten Entscheidungen (#239-RAW-Vertrag, #244-Leisten-Regel + Deckel, #240 „Seite bewegt sich nicht") stehen mit Begründung in `decisions/workbench.md` (2026-12-09). **Nächster Schritt: die Owner-Abnahme des Sandwiches am Gerät** (Checkliste A–E im Issue #268). Das UI-Redesign-Verfahren (#235) bleibt RUNNING; die SDK-Wellen #245 (minSdk-Patch), #246 (targetSdk-Patch), #247 (Aufräumen) und Watch #248 (Play Large-Screen verifizieren) warten hinter der Abnahme.
+Current status as of 2026-12-10 (night): **#249 (Sandwich) ist FERTIG — 20 von 20 Tickets.** #250 ist CLOSED (Owner-Verdikt grün), #251–#267, #268 und #242 (Wrap-Spinner, Ticket 19) sind implementiert, grün verifiziert und tragen `owner-verdict`; der Release `a9ef9ec` (mit dem Aggregate-Review-Fix: EditText-Kästchen unter dem offenen Raw-Feld war real, `@null` + Testpin) liegt auf ALLEN DREI Geräten (A03 07:48, Pixel 07:49, OnePlus 08:39, in-place 2026-12-10). Die abgelösten Entscheidungen (#239-RAW-Vertrag, #244-Leisten-Regel + Deckel, #240 „Seite bewegt sich nicht") stehen mit Begründung in `decisions/workbench.md` (2026-12-09). **Nächster Schritt: die Owner-Abnahme des Sandwiches am Gerät — in einer NEUEN Session** (Checkliste A–E im Issue #268, Sammelpunkte im Handoff-Kopf). Das UI-Redesign-Verfahren (#235) bleibt RUNNING; die SDK-Wellen #245 (minSdk-Patch), #246 (targetSdk-Patch), #247 (Aufräumen) und Watch #248 (Play Large-Screen verifizieren) warten hinter der Abnahme.
 
 Open verdict queue (all `owner-verdict`, to verify against the installed builds): the whole sandwich (#251–#268 plus #242), plus #238, #239/#240, #233, #232, #230, #229, #228, #226, #225, #224, #223, #222, #219/#217, #214, #153, #210, #205/#207 — the detailed owner checks live in [HANDOFF.md](HANDOFF.md), the per-issue implementation detail in the `state/` theme files. (#205 and #207 were closed as obsolete by #231 — their content is contract C, which is shipped.)
 
@@ -49,7 +49,7 @@ file listed above.
 
 ## Device Notes
 - `68251JEA307489` = **Pixel 10a — new lab member 2026-11-28**: GrapheneOS 2026111801, bootloader RE-LOCKED (verified boot active), VPN fleet member `pixel10a` @ 10.8.0.6. **2026-12-03: v1.6.0/10600 installed IN PLACE** (`installRelease`, "Installed on 1 device."; config preserved). **2026-12-08: per USB attached während #243** — Android 16 macht das Gerät zum Regression-Fahrzeug für die SDK-Wellen #245/#246 (kein Install im Evaluationstick — evaluation-only); kein Android 17 in der Flotte. Open question: app-level DNS behind the OpenVPN split tunnel (see `pitfalls/device-lab.md`); Play/BAWAG test pending.
-- `f6de166c` = OnePlus 7T — the owner's DAILY DRIVER. **2026-12-03: v1.6.0/10600 installed IN PLACE** (`installRelease`, "Installed on 1 device."; config, permissions and `firstInstallTime` preserved — 2026-08-22/2026-10-03 era preserved across all in-place updates).
+- `f6de166c` = OnePlus 7T — the owner's DAILY DRIVER. **2026-12-03: v1.6.0/10600 installed IN PLACE** (`installRelease`, "Installed on 1 device."; config, permissions and `firstInstallTime` preserved — 2026-08-22/2026-10-03 era preserved across all in-place updates). **2026-12-10 08:39: the wave-final release `a9ef9ec` installed IN PLACE** — the sandwich wave's last missing device; all three are current.
 - `R7SRB06XF5K` = SM-A032F — **2026-12-03: v1.6.0/10600 installed IN PLACE** (`installRelease`, "Installed on 1 device."; `firstInstallTime=2026-10-03` verified). This is the device whose log measured the 2320 ms room-noise zombie (#233). The full study corpus (38 WAVs) stays at `files/samples/`.
 - gregor up (2026-10-12): reachable via `htl.graf.priv.at` (nginx 80→443, OpenAI-compatible `/v1/`); the #129 research arms measured ~16–20 s per arm (probe 16 s end-to-end incl. join + shadow reference).
 - Research results LIVE IN THE REPO (git-ignored, /tmp is unreliable): `samples/results/` (per-arm dirs + `winners.txt`), corpus `samples/corpus/` (38 WAVs, sha256-verified), retained pulls `samples/retained/` (3 research-run sessions, md5-verified). Derived CSV: `tools/seam-study/quality_results.csv` (git-ignored, regenerated per arm).
