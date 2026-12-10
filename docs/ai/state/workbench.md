@@ -5,13 +5,46 @@ description: The Workbench pages, the entry model, the polish sites and the reco
 tags: [knowledge, state, workbench]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-10T01:00:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
-sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251", "#253", "#255"]
+sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251", "#253", "#254", "#255", "#256"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #256 — die Leiste ist der Kopf des Feldes: die Beschriftungszeilen sind weg (2026-12-10, implementiert)
+
+- **Produktion:** `res/layout/activity_workbench.xml` — die zwei Zeilen-Blöcke
+  (`workbench_raw_toggle` mit `workbench_raw_chevron`/`workbench_copy_raw`,
+  `workbench_polished_toggle` mit `workbench_polished_chevron`/`workbench_clear_polished_b`/
+  `workbench_promote_b`/`workbench_copy_polished`) sind gelöscht; der Inhalt steht direkt
+  zwischen den Leisten. `WorkbenchActivity` verliert die Felder `copyRawButton`,
+  `copyPolishedButton`, `promoteBButton`, `clearPolishedBButton`, `rawToggle`, `rawChevron`,
+  `polishedToggle`, `polishedChevron`, ihre `findViewById`/Listener und die zwei eigenen
+  Chevron-Rotationszeilen (die Drehung lebt seit #253 nur in `FieldToggle.rotation`); vier
+  Enable-Zeilen in `updateChrome()` entfallen. Zeilendifferenz: −184/+47 im Produktionscode.
+- **Aufgabe 2 geprüft:** die Zugriffs-Knöpfe tragen die Content-Descriptions aus #253 —
+  `RawBar.init` setzt `workbench_raw_toggle_desc`, `PolishedBar.init` setzt
+  `workbench_polished_toggle_desc` auf den 48-dp-Knopf (Tooltip identisch).
+- **Strings:** `workbench_polished` (das Zeilen-Label) ist gelöscht; `workbench_raw` bleibt als
+  Hinweistext des EditText, `workbench_polish`/`workbench_promote`/`workbench_clear_polished`/
+  `workbench_copy_*_desc`/`*_toggle_desc` liest weiterhin je eine Leiste bzw. der Knopf.
+- **Neue Dokumentreihenfolge:** Kopf · Stempel · Reste-Aktionen · Leer-Hinweis · Raw-Leiste
+  oben · Raw-Vorschau · Raw-Feld · Raw-Leiste unten · Polished-Leiste oben · Polished-Vorschau ·
+  Polished-Platzhalter · Polished-Feld.
+- **Test-Umzug:** `WorkbenchActivityTest` — Zeilenklicks → Zugriffs-Knopf, Zeilenknöpfe →
+  Leistenknöpfe (gescopet über `inBar`/`clickInBar`/`enabledInBar`); die zwei
+  „untere Leiste spiegelt die Zeile"-Tests sind mit der Zeile entfallen (83 → 81 Tests).
+  `WorkbenchRawContractTest` klickt den Raw-Knopf über den neuen Helfer `toggleRaw()`.
+  `WorkbenchLayoutPolicyTest` — neuer Pin auf die direkten Kinder von `workbench_content` in
+  der neuen Reihenfolge, der Zeilen-Pin „the raw row carries chevron label and copy" entfällt,
+  der Polished-Akkordeon-Pin prüft nur noch Vorschau/Feld (17 → 16 Tests). `ContrastMatrix`
+  faltet beide Screens über die Zugriffs-Knöpfe.
+- **Verifikation:** `./gradlew test lintDebug --rerun-tasks` grün (Zahlen im Abschlussbericht),
+  Lint ohne neue Befunde, die drei Kontrast-Audits bei null Verletzungen.
+- **Owner-Check (offen, Liste im Issue):** keine Zeile „Raw"/„Polished" mehr; Zugriffs-Knopf
+  klappt auf und zu; Mistkübel, Hochstufen und Kopieren der Polished-Leiste wirken wie vorher.
 
 ## #255 — jedes Feld trägt immer beide Leisten, auch zugeklappt (2026-12-10, implementiert)
 
@@ -150,8 +183,10 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   (`workbench_raw_preview_scroll`, Cap `WorkbenchRawHeights.previewCapPx`: ½ Resthöhe bei
   Polished-Text, volle Resthöhe ohne); „None Yet"-Platzhalter
   (`workbench_none_yet_raw`/`workbench_none_yet_polished`, textColorTertiary, verbindlich,
-  Leftover-Ausnahme); der Collapse-Preview-Button in der Raw-Zeile
-  (`workbench_collapse_preview`, zweiseitig „Show Preview"); der Collapse-Pfad läuft durch
+  Leftover-Ausnahme); ein Collapse-Preview-Button in der Raw-Zeile
+  (`workbench_collapse_preview`, zweiseitig „Show Preview") — **seit #254 entfernt**
+  (die Zwischenstufe „Collapse Preview" ist abgelöst: zugeklappt zeigt immer die Vorschau);
+  der Collapse-Pfad läuft durch
   `onRawFieldLeft` VOR dem Disablen (Commit + D11b-Lieferung erhalten);
   `WorkbenchLayoutPolicyTest` neu geschrieben, `WorkbenchRawContractTest` invertiert
   (Preview statt Fünf-Zeilen), `ContrastMatrix` +2 Workbench-Zustände.

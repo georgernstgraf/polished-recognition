@@ -11,6 +11,37 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-10: #256 — die Leiste IST der Kopf des Feldes: beide Beschriftungszeilen sind gelöscht, der Zugriffs-Knopf ist der einzige Schalter
+
+Der Owner (Wireframes A/B im Epik, „dicht gestapelt"): es gibt keine Zeile mehr, die „Raw" oder
+„Polished" schreibt. Der Zugriffs-Knopf (#253) in jeder Leiste klappt das Feld auf und zu, der
+Inhalt liegt direkt zwischen den beiden Leisten seines Feldes — Leiste, Inhalt, Leiste. Die
+Zeilen waren bis dahin der Kopf der Felder und verdoppelten drei bis vier Leisten-Knöpfe.
+
+- **Gelöscht, nicht versteckt:** `workbench_raw_toggle` und `workbench_polished_toggle` samt
+  Kindern (`workbench_raw_chevron`, `workbench_copy_raw`, `workbench_polished_chevron`,
+  `workbench_clear_polished_b`, `workbench_promote_b`, `workbench_copy_polished`), ihre
+  Activity-Felder, Listener und die zwei eigenen Chevron-Rotationszeilen. Die Chevron-Drehung
+  lebt seit #253 nur in `FieldToggle.rotation` — nach #256 ist sie die einzige.
+- **Keine zweite Wahrheit:** die Zeilen-Knöpfe riefen dieselben Methoden wie die Leisten
+  (`copyRaw`, `promotePolished`, `emptyPolished`, `deliver(polished)`); nach dem Löschen gibt
+  es je Aktion genau einen Ort, und `updateChrome()` setzt vier Enable-Zeilen weniger.
+- **Die Content-Descriptions wandern mit dem Knopf:** `workbench_raw_toggle_desc` /
+  `workbench_polished_toggle_desc` benennen weiter den Schalter (jetzt den Zugriffs-Knopf,
+  gesetzt von `RawBar`/`PolishedBar`); `workbench_polished` (das Zeilen-Label) ist gelöscht,
+  `workbench_raw` bleibt als Hinweistext des EditText.
+- **Neue Dokumentreihenfolge (bindend für `WorkbenchLayoutPolicyTest`):** Kopf · Stempel ·
+  Reste-Aktionen · Leer-Hinweis · Raw-Leiste oben · Raw-Vorschau · Raw-Feld · Raw-Leiste
+  unten · Polished-Leiste oben · Polished-Vorschau · Polished-Platzhalter · Polished-Feld
+  (die Polished-Leiste unten ist die klebende, Geschwister des Scrolls).
+- **Test-Umzug:** Klick auf eine Zeile → Klick auf den Zugriffs-Knopf (`raw_bar_toggle` /
+  `polished_bar_toggle`), Knopf der Zeile → Knopf der Leiste (`raw_bar_copy`,
+  `polished_bar_promote`, `polished_bar_trash`, `polished_bar_copy`). Die zwei Vergleiche
+  „untere Leiste spiegelt die Zeile" sind mit der Zeile entfallen; ihre Aussagen decken
+  „both polished bar copies …" und „the bar copies share their enable states" ab.
+- **Unberührt:** Leisten-Inhalte/-Reihenfolge, Vorschau-Regeln, Teilen, IME, das ✦ der
+  Polished-Leiste (bis #259), `app/lint.xml`.
+
 ## 2026-12-10: #255 — JEDES Feld trägt seine Leiste oben UND unten, in JEDEM Zustand — die #244-Ein-Leisten-Regel ist abgelöst
 
 Der Owner (korrigiertes Wireframe A) zugeklappt: BEIDE Raw-Pillen und BEIDE Polished-Leisten

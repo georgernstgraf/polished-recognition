@@ -3,6 +3,10 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The Workbench fields finally read as one stack: no more "Raw"/"Polished"
+  label rows — each field's bar above and below carries its own expand/collapse
+  button (the chevron-and-icon on the left), and the text sits directly between
+  the two bars. (2026-12-10, #256)
 - Version 1.6.0 is on Google Play (alpha track) and F-Droid — the release that
   carries the keyboard-bar transcript, the send-only-commits IME contract and
   the never-lose-a-dictation Workbench rescue to every user. (2026-12-03, #234)
