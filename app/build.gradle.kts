@@ -172,8 +172,11 @@ android {
             // background throwable into `Process.killProcess` +
             // `System.exit(2)`, and a unit-test JVM hosts that Application.
             // The audio pipeline no longer lets a throwable escape its
-            // capture/fragment threads, and the IME tests capture the
-            // default handler so a recurrence fails readably. Test-only
+            // capture/fragment threads, and since #269 a fork-wide capturing
+            // handler (test sources, CaptureThreadGuard, installed by
+            // ForkWideCaptureShadows) sits at the bottom of the app-handler
+            // chain: a recurrence is captured, the chain is unwound before
+            // System.exit(2), and the run fails readably. Test-only
             // setting, no effect on release artifacts.
             all {
                 it.jvmArgs("-Xshare:off")
@@ -184,6 +187,23 @@ android {
                     "contrast.render",
                     providers.gradleProperty("contrast.render").getOrElse("false")
                 )
+                // #269: the capturing handler mirrors every uncaught background
+                // throwable into this file; the handler itself stops the app's
+                // crash handler before `System.exit(2)`. A throwable that no
+                // test claimed before the fork ended fails the build here —
+                // readably, with thread name and trace.
+                val uncaughtLog = File(it.temporaryDir, "uncaught-background.log")
+                it.systemProperty("polished.test.uncaughtLog", uncaughtLog.absolutePath)
+                it.doFirst { uncaughtLog.delete() }
+                it.doLast {
+                    if (uncaughtLog.exists() && uncaughtLog.length() > 0L) {
+                        throw GradleException(
+                            "uncaught background exception(s) during the test run — " +
+                                "the capturing handler stopped the app's exit(2) " +
+                                "(#269), see $uncaughtLog:\n" + uncaughtLog.readText()
+                        )
+                    }
+                }
             }
         }
     }

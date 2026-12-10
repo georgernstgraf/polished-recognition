@@ -77,7 +77,6 @@ class ImeHeldDeliveryTest {
     fun setUp() {
         app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
-        CaptureThreadGuard.install()
         service = Robolectric.buildService(HeldIme::class.java).create().get()
         ShadowToast.reset()
     }

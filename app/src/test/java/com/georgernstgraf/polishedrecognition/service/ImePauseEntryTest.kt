@@ -103,11 +103,6 @@ class ImePauseEntryTest {
         app.imeLastField = null
         sessionFile("session.pcm").delete()
         sessionFile("session.meta").delete()
-        // #198: the app's global crash handler turns one uncaught background
-        // throwable (here: the live capture thread and the fragment worker
-        // that read its spool) into `exit value 2` and no trace. The guard
-        // makes it a failing test with the throwable instead.
-        CaptureThreadGuard.install()
         service = Robolectric.buildService(RecordingIme::class.java).create().get()
     }
 
@@ -117,7 +112,7 @@ class ImePauseEntryTest {
         service.onDestroy()
         sessionFile("session.pcm").delete()
         sessionFile("session.meta").delete()
-        // #198: restore the app's handler; fails the test if it saw a throwable.
+        // #198/#269: the guard is installed fork-wide; a throwable it captured fails THIS test.
         CaptureThreadGuard.restoreAndFail()
     }
 

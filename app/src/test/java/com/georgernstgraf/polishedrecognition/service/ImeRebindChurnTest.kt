@@ -44,8 +44,6 @@ class ImeRebindChurnTest {
         app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         logFile().delete()
-        // #198: the app's global crash handler kills the fork — capture instead.
-        CaptureThreadGuard.install()
         service = Robolectric.buildService(PolishedVoiceInputIME::class.java).create().get()
     }
 
@@ -55,7 +53,7 @@ class ImeRebindChurnTest {
         // Robolectric); tear it down so its threads cannot outlive the test.
         if (controller.state != VoiceSessionController.State.IDLE) controller.cancel()
         service.onDestroy()
-        // #198: restore the app's handler; fails the test if it saw a throwable.
+        // #198/#269: the guard is installed fork-wide; a throwable it captured fails THIS test.
         CaptureThreadGuard.restoreAndFail()
     }
 

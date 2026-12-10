@@ -73,15 +73,12 @@ class VoiceSessionControllerTest {
         coEvery { pipeline.finishTranscription(any(), any(), any()) } returns Result.success("hi")
         coEvery { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns
             mockSttCall(Response.success(SttResponse(text = "hi", language = null)))
-        // #198: the app's JVM-global crash handler turns one uncaught
-        // background throwable into `exit value 2` and no trace; capture it so
-        // a recurrence is a failing test instead of a dead fork.
-        CaptureThreadGuard.install()
     }
 
     @After
     fun tearDown() {
-        // #198: the app's handler back, and a captured throwable fails THIS test.
+        // #198/#269: the guard is installed fork-wide; a throwable it captured
+        // fails THIS test with thread name and trace, not a dead fork.
         CaptureThreadGuard.restoreAndFail()
     }
 

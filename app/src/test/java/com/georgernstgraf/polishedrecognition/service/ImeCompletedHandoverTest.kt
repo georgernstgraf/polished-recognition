@@ -84,8 +84,6 @@ class ImeCompletedHandoverTest {
         // #177: without the mic permission there is no auto-start at all, and
         // the park tests would pass for the wrong reason.
         shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
-        // #198: the app's global crash handler kills the fork — capture instead.
-        CaptureThreadGuard.install()
         service = Robolectric.buildService(RecordingIme::class.java).create().get()
     }
 
@@ -93,7 +91,7 @@ class ImeCompletedHandoverTest {
     fun tearDown() {
         if (controller.state != VoiceSessionController.State.IDLE) controller.cancel()
         service.onDestroy()
-        // #198: restore the app's handler; fails the test if it saw a throwable.
+        // #198/#269: the guard is installed fork-wide; a throwable it captured fails THIS test.
         CaptureThreadGuard.restoreAndFail()
     }
 

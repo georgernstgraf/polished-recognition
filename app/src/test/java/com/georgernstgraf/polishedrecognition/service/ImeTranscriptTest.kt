@@ -131,7 +131,6 @@ class ImeTranscriptTest {
         app.imeLastField = null
         sessionFile("session.pcm").delete()
         sessionFile("session.meta").delete()
-        CaptureThreadGuard.install()
         service = Robolectric.buildService(RecordingIme::class.java).create().get()
     }
 
