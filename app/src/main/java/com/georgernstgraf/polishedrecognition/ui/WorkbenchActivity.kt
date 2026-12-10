@@ -2039,7 +2039,7 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #242 (epic #249, rule 11): the pill's wrap spinner shows the SAME global
+     * #242 (epic #249, rule 3): the pill's wrap spinner shows the SAME global
      * setting the Settings page's "Line wrap" field writes — no second truth.
      * Both copies, on every [onResume], so a Settings detour (or any other
      * writer) lands on the next visible frame (task 4).

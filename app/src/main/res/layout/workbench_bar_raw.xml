@@ -69,7 +69,7 @@
             android:textColor="@color/accent_on_red"
             android:textColorHint="@color/accent_on_red" />
 
-        <!-- #242 (epic #249, rule 11): the wrap-width spinner — 80 · 120 · 200
+        <!-- #242 (epic #249, rule 3): the wrap-width spinner — 80 · 120 · 200
              · off, the SAME `SettingsStore.wrapWidth` the Settings page's
              "Line wrap" field writes; ui/RawBar reads and writes it, ui/
              WrapWidthPresets owns the four choices. Compact on purpose: a

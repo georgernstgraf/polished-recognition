@@ -6,14 +6,18 @@ ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 - The Workbench is a stack of sandwiches: every field carries two identical bars —
   red for Raw, neutral for Polished — above and below its text in every state, so the
   page always shows four bars and expanding moves nothing; the bars stick to the window
-  edges while you scroll through their field, spread their buttons evenly with a fine
-  hairline between them, break after the language choice on a narrow phone, and end in a
-  share pair (the glyph opens the chooser, the remembered app's logo sends straight
-  there); the stamp under the header counts Raw's words live. A closed field shows a
-  greyed preview (Raw capped and scrollable, Polished three lines) or "None Yet" — tap
-  it and the field opens, Raw with the keyboard; an open Raw is as tall as its text, has
-  no cap and no inner scroller, the page scrolls and the caret stays between the bars.
-  (2026-12-10, epic #249)
+  edges while you scroll through their field and separate their buttons with a fine
+  hairline — the neutral bar spreads them as equal columns, the red pill keeps its
+  48-dp squares and lets the language choice take the slack, and on a narrow phone it
+  breaks after the language choice instead — and every bar ends in a share pair (the
+  glyph opens the chooser, the remembered app's logo sends straight there). In the red
+  bar's first line a small spinner sets the line-wrap width — 80, 120, 200 or off — and
+  it is the same setting as Settings → Output Control, never a second one (a stored 90
+  shows as itself). The stamp under the header counts Raw's words live. A closed field
+  shows a greyed preview (Raw capped and scrollable, Polished three lines) or "None
+  Yet" — tap it and the field opens, Raw with the keyboard; an open Raw is as tall as
+  its text, has no cap and no inner scroller, the page scrolls and the caret stays
+  between the bars. (2026-12-10, epic #249)
 - Version 1.6.0 is on Google Play (alpha track) and F-Droid — the release that
   carries the keyboard-bar transcript, the send-only-commits IME contract and
   the never-lose-a-dictation Workbench rescue to every user. (2026-12-03, #234)

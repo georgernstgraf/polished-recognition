@@ -43,7 +43,7 @@ import kotlin.math.roundToInt
  * only when the answer actually flips — a layout pass must not be given a
  * reason to repeat itself.
  *
- * #242 (epic #249, rule 11) — the wrap-width spinner of row 1. It is a plain
+ * #242 (epic #249, rule 3) — the wrap-width spinner of row 1. It is a plain
  * [Spinner] over [WrapWidthPresets] and it reads/writes the SAME
  * `SettingsStore.wrapWidth` the Settings page's "Line wrap" field writes: the
  * activity seeds every copy from the store whenever the Workbench becomes
@@ -69,7 +69,7 @@ internal class RawBar(private val root: View) {
     private val copy: ImageButton = root.findViewById(R.id.raw_bar_copy)
 
     /**
-     * #242: the wrap-width spinner of row 1 (epic #249, rule 11). Public because
+     * #242: the wrap-width spinner of row 1 (epic #249, rule 3). Public because
      * the activity seeds it from `SettingsStore.wrapWidth` and mirrors a pick
      * into the other copy — see [showWrapWidth].
      */
@@ -156,7 +156,7 @@ internal class RawBar(private val root: View) {
     }
 
     /**
-     * #242 (epic #249, rule 11): shows [stored] — the four presets, or the
+     * #242 (epic #249, rule 3): shows [stored] — the four presets, or the
      * stored value as its own entry when it is none of them
      * ([WrapWidthPresets.entries]: a stored 90 shows "90", never "80").
      *

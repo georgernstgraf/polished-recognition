@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  #242 (epic #249, rule 11) — the CLOSED view of the red pill's wrap-width
+  #242 (epic #249, rule 3) — the CLOSED view of the red pill's wrap-width
   spinner: the label alone ("80" · "120" · "200" · "off", or a stored odd
   value such as "90"), centred in the spinner's fixed 44-dp slot. The pill's
   own text colour role (`accent_on_red`, #238) and no background of its own —

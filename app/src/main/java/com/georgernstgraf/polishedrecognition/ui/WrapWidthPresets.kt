@@ -1,7 +1,9 @@
 package com.georgernstgraf.polishedrecognition.ui
 
+import java.util.Locale
+
 /**
- * #242 (epic #249, rule 11) — the global wrap width's four choices in ONE
+ * #242 (epic #249, rule 3) — the global wrap width's four choices in ONE
  * place. Two surfaces show them and both read this object:
  *
  *  - the Settings page's preset buttons in [OutputControlActivity] (they write
@@ -19,7 +21,9 @@ package com.georgernstgraf.polishedrecognition.ui
  * ("English", "LLM, keep language"): both objects are pure and testable
  * without a Context, and the strings are not translated (the app ships
  * English-only UI). The Settings FIELD keeps digits — its text is parsed as an
- * Int (#194), so [fieldText] is the number itself, `0` included.
+ * Int (#194), so [fieldText] is the number itself, `0` included, and it is
+ * formatted with `String.format(Locale.ROOT, "%d", …)` like every other
+ * numeric prefill (CONVENTIONS, "Build-output warnings").
  */
 object WrapWidthPresets {
 
@@ -33,7 +37,7 @@ object WrapWidthPresets {
     val widths: List<Int> = listOf(80, 120, 200, OFF)
 
     /** What the Settings text field receives: digits only, `0` for off. */
-    fun fieldText(width: Int): String = width.toString()
+    fun fieldText(width: Int): String = String.format(Locale.ROOT, "%d", width)
 
     /** What the pill's spinner shows: the number itself, or [OFF_LABEL]. */
     fun label(width: Int): String = if (width <= OFF) OFF_LABEL else width.toString()

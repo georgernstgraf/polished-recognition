@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * #242 (epic #249, rule 11): the wrap-width spinner in the red pill shows and
+ * #242 (epic #249, rule 3): the wrap-width spinner in the red pill shows and
  * writes the SAME `SettingsStore.wrapWidth` the Settings page's "Line wrap"
  * field writes — it is no second truth.
  *

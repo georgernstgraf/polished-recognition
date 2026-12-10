@@ -9,6 +9,7 @@
 * **Update**: [HANDOFF.md](HANDOFF.md), [STATE.md](STATE.md) — geschlossener Stand: Welle fertig, #250 abgenommen, #251–#268 + #242 `owner-verdict` und Release auf allen drei Geräten; nächster Schritt ist die Owner-Abnahme, dann die SDK-Wellen.
 * **Update**: [index.md](index.md), [decisions/index.md](decisions/index.md), [pitfalls/index.md](pitfalls/index.md), [state/index.md](state/index.md) — Zähler neu gerechnet (249 Entscheidungen, 294 Pitfalls, 92 State-Abschnitte; Rule: `## `-Überschriften bzw. Top-Level-`- `-Einträge vor dem „Also stored elsewhere"-Block).
 * **Update (nicht Wissen)**: `docs/help.html` Workbench-Abschnitt neu, `docs/FEATURES.md` Welle zu einem Stand-Absatz re-fasst, `ThemeColors.kt`-KDoc (`surface_card` = Pillen-Ton).
+* **Nachtrag (Review-Runde)**: `WrapWidthPresets.fieldText` → `String.format(Locale.ROOT, …)`, `workbench_raw` → `android:background="@null"` (Plattform-`editTextBackground` nachgewiesen), Spinner-Zitate „rule 11" → „rule 3", Layout-Kommentare (#259/#264) und die Verteilungs-Sätze in help/FEATURES auf #265 gebracht; CONVENTIONS-Tint-Regel und der `@null`-Satz nachgezogen.
 * **Kontext**: Pipeline-Run (issue-pipeline) #268, Worker-Tasks 1–8 + 10; die unabhängige Code-Schau (task 9) läuft beim Orchestrator. der Release dieses Commits auf A03 + Pixel installiert („Installed on 1 device."), OnePlus nicht an USB.
 
 ## 2026-12-08, spät (#243 GESCHLOSSEN — SDK-Evaluation, Wellen #245/#246/#247 + #248 ausgerufen)

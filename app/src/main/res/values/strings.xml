@@ -194,7 +194,7 @@
     <string name="workbench_promote">Make Polished the new RAW</string>
     <string name="workbench_clear_polished">Empty the Polished field</string>
     <string name="workbench_language">Target language</string>
-    <!-- #242: the wrap-width spinner of the red pill (epic #249, rule 11).
+    <!-- #242: the wrap-width spinner of the red pill (epic #249, rule 3).
          The tooltip names the slot; the visible label IS the value ("80",
          "120", "200", "off") exactly as the Settings field shows it. -->
     <string name="workbench_wrap">Line wrap width</string>

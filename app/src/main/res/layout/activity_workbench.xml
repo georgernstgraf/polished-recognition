@@ -60,8 +60,9 @@
     (0dp spacer) · polished_bar_bottom
 
   Bar contents (both copies of a bar are identical):
-    Raw bar:      access · target language · Polish · Copy raw · Share
-    Polished bar: access · Polish (ask again) · Trash · Promote · Copy · Share
+    Raw bar:      access · target language · wrap spinner · Polish · Copy · Share pair
+    Polished bar: access · Trash · Promote · Copy · Share pair
+  (the Polished bar carries no ✦ since #259 — polishing again is the Raw ✦.)
 
   #250: the Raw bar is ONE layout (layout/workbench_bar_raw.xml), included
   twice (raw_bar_top/raw_bar_bottom); its child ids therefore exist TWICE —
@@ -75,7 +76,9 @@
 
   #244 share: the Share button opens the Android app chooser (ACTION_SEND,
   text/plain) — WhatsApp, Telegram, the GitHub app, Outlook are receivers
-  like any other app. The button shows the LAST shared app's icon.
+  like any other app. #264: the glyph ALWAYS opens the chooser and never
+  changes its image; the remembered app's logo beside it sends the same text
+  straight to that app (the #244 behaviour moved to the direct button).
 
   #213 icon wave: every icon button wears WorkbenchIconButton (borderless
   ripple, 48dp, icon drawn 1.5x, long-press tooltip); #238: the language rows
@@ -354,11 +357,20 @@
                   between the sticking bars. The 8dp start/end inset is the
                   field's OWN since it is a content surface (#257): the text
                   edge sits 8dp inside the bar edge.
+
+                  `background=@null`: rule 8's "ohne eigenen Rahmen" in its
+                  literal sense. An EditText inherits the platform
+                  `editTextBackground` (the DeviceDefault underline/box) unless
+                  told otherwise — measured on the inflated view (an
+                  InsetDrawable under Theme.PolishedRecognition.Plain), so the
+                  attribute is what removes the box. The caret is the field's
+                  only affordance, the bars are the frame.
                 -->
                 <EditText
                     android:id="@+id/workbench_raw"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:background="@null"
                     android:gravity="top|start"
                     android:hint="@string/workbench_raw"
                     android:importantForAutofill="no"

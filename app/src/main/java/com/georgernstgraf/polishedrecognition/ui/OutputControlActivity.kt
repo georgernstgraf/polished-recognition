@@ -63,7 +63,7 @@ class OutputControlActivity : Activity() {
             override fun afterTextChanged(s: Editable?) {}
         })
 
-        // #242 (epic #249, rule 11): the four presets come from
+        // #242 (epic #249, rule 3): the four presets come from
         // `WrapWidthPresets` — the SAME list the red pill's spinner offers, so
         // the two surfaces cannot drift apart. Behaviour unchanged: a button
         // only sets the field's TEXT (the draft writes at Settings' back-exit),

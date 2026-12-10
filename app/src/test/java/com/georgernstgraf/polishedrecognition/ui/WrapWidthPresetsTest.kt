@@ -1,10 +1,11 @@
 package com.georgernstgraf.polishedrecognition.ui
 
 import com.google.common.truth.Truth.assertThat
+import java.util.Locale
 import org.junit.Test
 
 /**
- * #242 (epic #249, rule 11): `WrapWidthPresets` is THE one place for the four
+ * #242 (epic #249, rule 3): `WrapWidthPresets` is THE one place for the four
  * global wrap widths — the Settings page's preset buttons and the red pill's
  * spinner both read it, so the two surfaces cannot drift apart.
  *
@@ -37,6 +38,26 @@ class WrapWidthPresetsTest {
         assertThat(WrapWidthPresets.fieldText(80)).isEqualTo("80")
         assertThat(WrapWidthPresets.fieldText(200)).isEqualTo("200")
         assertThat(WrapWidthPresets.fieldText(WrapWidthPresets.OFF)).isEqualTo("0")
+    }
+
+    /**
+     * #268 review (CONVENTIONS, "Build-output warnings"): the numeric prefill is
+     * `String.format(Locale.ROOT, "%d", value)`. The field is re-parsed with
+     * `toInt()`, so it must stay ASCII digits — a locale-aware `%d` renders
+     * Arabic-Indic digits under `ar-EG-u-nu-arab` and the round trip breaks.
+     * The guard is the FORMAT CALL: this test fails the moment someone drops
+     * the `Locale.ROOT`.
+     */
+    @Test
+    fun `the field text stays ASCII digits under a foreign default locale`() {
+        val original = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ar-EG-u-nu-arab"))
+            assertThat(WrapWidthPresets.fieldText(200)).isEqualTo("200")
+            assertThat(WrapWidthPresets.fieldText(WrapWidthPresets.OFF)).isEqualTo("0")
+        } finally {
+            Locale.setDefault(original)
+        }
     }
 
     @Test

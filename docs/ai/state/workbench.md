@@ -46,6 +46,18 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   4.48 ×2 im hellen OEM-Lauf).
 - **Geräte:** Release auf `R7SRB06XF5K` (SM-A032F) und `68251JEA307489` (Pixel 10a)
   installiert; `f6de166c` (OnePlus 7T) war beim Lauf nicht an USB.
+- **Review-Runde (2026-12-10, nach der Code-Schau von `f9ae6fa`):** `WrapWidthPresets.fieldText`
+  nutzt `String.format(Locale.ROOT, "%d", …)` statt `toString()` (CONVENTIONS-Regel; ein
+  Locale-Test pinnt es — ohne ROOT rendert `ar-EG-u-nu-arab` arabische Ziffern), das offene
+  Raw-Feld trägt `android:background="@null"` (ein `EditText` erbt sonst den Plattform-
+  `editTextBackground` = Unterstrich/Kasten, gemessen als `InsetDrawable` auf dem
+  inflateten View — genau der Kasten, den Regel 8 verbietet), die „rule 11"-Zitate des
+  Spinners sind „rule 3" (Regel 11 ist der Stempel), die Bar-Inhalts- und Share-Kommentare im
+  Layout sind aktuell (#259/#264), und help/FEATURES beschreiben die Verteilung wie #265 sie
+  baut (neutrale Leiste = gleiche Spalten, rote Pille = 48-dp-Quadrate mit der Sprachwahl als
+  Dehnungsfeld). Offen als Geräte-Punkt notiert: ein Cursor-Sprung ohne Bounds-Änderung
+  scrollt nicht (Regel 9), und `wordCountLabel` liest den sichtbaren Raw-Text ohne
+  `commitEdits()` (reine Anzeige, pro Tastendruck).
 - **Zeilenbilanz (Bericht, kein Tor):** die acht Dateien der Epik-Tabelle stehen heute bei
   3334 Zeilen (damals 3376); die Welle hat `activity_workbench.xml` um 176 Zeilen entlastet
   und in fünf Layout-Module zerlegt (357 Zeilen), `WorkbenchActivity.kt` wuchs um 149, neu

@@ -542,8 +542,14 @@ class WorkbenchLayoutPolicyTest {
         for (id in surfaces) {
             val surface = elementById(id)
             surface.attributes["android:background"]?.let {
-                violations += "line ${surface.line} $id: carries a background ($it) — the " +
-                    "content sits on the page, the BARS are the frame (#257)"
+                // #268 review: `@null` is the REQUIRED value on the EditText —
+                // an EditText inherits the platform `editTextBackground` (an
+                // InsetDrawable: underline + ripple), which is the box rule 8
+                // forbids. Any OTHER value is still the #257 violation.
+                if (id != "workbench_raw" || it != "@null") {
+                    violations += "line ${surface.line} $id: carries a background ($it) — the " +
+                        "content sits on the page, the BARS are the frame (#257)"
+                }
             }
             for (side in listOf("android:paddingStart", "android:paddingEnd")) {
                 val inset = surface.attributes[side]
@@ -553,6 +559,13 @@ class WorkbenchLayoutPolicyTest {
                 }
             }
         }
+
+        // The one content view that DOES draw a surface on its own — the editable
+        // field, because the platform gives every EditText one by default.
+        assertWithMessage(
+            "workbench_raw must switch OFF the platform editTextBackground " +
+                "(an EditText draws an underline/box otherwise — #268 review)"
+        ).that(elementById("workbench_raw").attributes["android:background"]).isEqualTo("@null")
 
         // The inset belongs to the surface: an inner horizontal padding would
         // silently double it (16dp instead of 8dp inside the bar edge). #267:
@@ -1159,7 +1172,7 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #242 (epic #249, rule 11): the wrap spinner is a COMPACT slot of row 1 —
+     * #242 (epic #249, rule 3): the wrap spinner is a COMPACT slot of row 1 —
      * a fixed 44-dp column (the owner's ~49-dp budget beside the language on the
      * OnePlus), the pill's own text role and no platform spinner background, so
      * the red pill shows through and the contrast audits measure
@@ -1182,7 +1195,7 @@ class WorkbenchLayoutPolicyTest {
             .that(spinner.attributes["android:background"]).isEqualTo("@null")
         assertWithMessage("the spinner is a dropdown (epic #249's pill, not a dialog)")
             .that(spinner.attributes["android:spinnerMode"]).isEqualTo("dropdown")
-        assertWithMessage("the spinner belongs to row 1 (#249 rule 11)")
+        assertWithMessage("the spinner belongs to row 1 (#249 rule 3)")
             .that(childrenOf("raw_bar_head", rawBarLayout)).contains("raw_bar_wrap")
 
         val item = parse(File(moduleDir(), "src/main/res/layout/workbench_wrap_spinner_item.xml"))
