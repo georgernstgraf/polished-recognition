@@ -339,25 +339,20 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #244: the Raw field row carries chevron · label · copy · the
-     * Collapse-Preview control — the control sits in the FIELD ROW of the
-     * collapsed field (owner decision).
+     * #244/#254: the Raw field row carries chevron · label · copy — the
+     * Collapse-Preview control is gone; collapsed Raw always shows its
+     * preview, so the row ends with the copy button.
      */
     @Test
-    fun `the raw row carries the collapse-preview control after the copy`() {
+    fun `the raw row carries chevron label and copy`() {
         val row = childrenOf("workbench_raw_toggle")
         assertWithMessage(
-            "the Raw row must read chevron · label · copy · Collapse-Preview:\n$row"
+            "the Raw row must read chevron · label · copy:\n$row"
         ).that(row).containsExactly(
             "workbench_raw_chevron",
             "<TextView>",
             "workbench_copy_raw",
-            "workbench_collapse_preview",
         ).inOrder()
-
-        val control = elementById("workbench_collapse_preview")
-        assertWithMessage("the Collapse-Preview control starts collapsed")
-            .that(control.attributes["android:visibility"]).isEqualTo("gone")
     }
 
     /**

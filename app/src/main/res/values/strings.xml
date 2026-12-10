@@ -195,11 +195,9 @@
     <string name="workbench_delivered">Copied to clipboard</string>
     <string name="workbench_fifo_size">Keep last N dictations</string>
     <string name="workbench_fifo_size_hint">How many Workbench dictations are kept (1–10). The least recently edited one is deleted first.</string>
-    <!-- #244: the collapsed-state preview placeholders and the Collapse-Preview
-         control; the share button opens the Android app chooser (ACTION_SEND). -->
+    <!-- #244: the collapsed-state preview placeholders; the share button
+         opens the Android app chooser (ACTION_SEND). -->
     <string name="workbench_none_yet">None Yet</string>
-    <string name="workbench_collapse_preview">Collapse Preview</string>
-    <string name="workbench_show_preview">Show Preview</string>
     <string name="workbench_share_text">Share the text with another app</string>
     <string name="workbench_share_title">Share text</string>
     <!-- #212: workbench_fifo_size_error was retired with the Save button —

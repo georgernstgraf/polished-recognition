@@ -278,15 +278,6 @@ class WorkbenchActivity : Activity() {
     private var rawExpanded = true
 
     /**
-     * #244: the second stage of the collapsed Raw state — the preview area is
-     * folded away entirely (only the field row remains) and the other field
-     * gets the freed space. A pure reading position: never persisted, never
-     * restored; expanded Raw resets it, so a fresh collapse shows the preview
-     * first.
-     */
-    private var rawPreviewCollapsed = false
-
-    /**
      * #244: the raw PREVIEW (a TextView, never the EditText) and the
      * mandatory "None Yet" placeholders of the collapsed, empty state —
      * shown on every normal page (compose slot, stored dictations) for BOTH
@@ -297,12 +288,6 @@ class WorkbenchActivity : Activity() {
     private lateinit var rawPreview: TextView
     private lateinit var noneYetRaw: TextView
     private lateinit var noneYetPolished: TextView
-
-    /**
-     * #244: the Collapse-Preview control of the collapsed Raw field row —
-     * folds the preview away / brings it back (a toggle).
-     */
-    private lateinit var collapsePreviewButton: Button
 
     /**
      * #244: the Polished section's open/closed state, stored explicitly now —
@@ -500,7 +485,6 @@ class WorkbenchActivity : Activity() {
         rawPreview = findViewById(R.id.workbench_raw_preview)
         noneYetRaw = findViewById(R.id.workbench_none_yet_raw)
         noneYetPolished = findViewById(R.id.workbench_none_yet_polished)
-        collapsePreviewButton = findViewById(R.id.workbench_collapse_preview)
         polishedToggle = findViewById(R.id.workbench_polished_toggle)
         polishedChevron = findViewById(R.id.workbench_polished_chevron)
         polishedPreview = findViewById(R.id.workbench_polished_preview)
@@ -925,9 +909,6 @@ class WorkbenchActivity : Activity() {
         // field; both sections start open on every visit.
         rawToggle.setOnClickListener { toggleSection(isRaw = true) }
         polishedToggle.setOnClickListener { toggleSection(isRaw = false) }
-        // #244: the second stage of the collapsed Raw state — the preview
-        // area folds away entirely and comes back on the next tap.
-        collapsePreviewButton.setOnClickListener { toggleRawPreview() }
         setSectionExpanded(isRaw = true, expanded = true)
         setSectionExpanded(isRaw = false, expanded = true)
         // #244: the sticky bar's height is only known after the first layout
@@ -1021,19 +1002,6 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #244: the second stage of the collapsed Raw state — the preview area
-     * folds away entirely (only the field row remains) and the other field
-     * gets the freed space; a further tap brings the preview back. A pure
-     * reading position, never persisted (#189).
-     */
-    private fun toggleRawPreview() {
-        rawPreviewCollapsed = !rawPreviewCollapsed
-        // #244: the preview stage is pure reading state — the section's own
-        // apply is enough, the bars do not move with it.
-        applyRawSection()
-    }
-
-    /**
      * #189: one open/closed state per section, never persisted (it lives for
      * one visit — [setSectionExpanded] is only ever *changed* by a tap).
      *
@@ -1041,8 +1009,7 @@ class WorkbenchActivity : Activity() {
      * preview area again — the greyed, read-only [rawPreview] (never the
      * EditText, never focused), capped at half of the visible window while
      * Polished carries text and at the full remaining height when it does
-     * not. The second stage ([rawPreviewCollapsed]) folds the preview away
-     * entirely. Polished keeps the #189 shape: one-line, ellipsised preview
+     * not. Polished keeps the #189 shape: one-line, ellipsised preview
      * while collapsed and filled; the mandatory "None Yet" placeholder while
      * collapsed and empty (a leftover page shows neither — its reason-aware
      * hint is the only empty statement there).
@@ -1050,7 +1017,6 @@ class WorkbenchActivity : Activity() {
     private fun setSectionExpanded(isRaw: Boolean, expanded: Boolean) {
         if (isRaw) {
             rawExpanded = expanded
-            if (expanded) rawPreviewCollapsed = false
             applyRawSection()
             return
         }
@@ -1062,9 +1028,9 @@ class WorkbenchActivity : Activity() {
      * #244: the Raw section's state — editability, visibility, preview,
      * scroll, cap. The field is editable only expanded and only on a page
      * that can carry text (`pitfalls/workbench.md`: a leftover page has no
-     * text and never takes focus); the preview area shows the greyed text,
-     * the "None Yet" placeholder, or nothing (fully collapsed), and its
-     * scrolling starts at the FIRST rows.
+     * text and never takes focus); the preview area shows the greyed text
+     * or the "None Yet" placeholder while collapsed, and its scrolling
+     * starts at the FIRST rows.
      */
     private fun applyRawSection() {
         val leftover = pages.getOrNull(index) is WorkbenchPage.Leftover
@@ -1076,16 +1042,8 @@ class WorkbenchActivity : Activity() {
         // the top copy sits above the field, the bottom one below it.
         rawTop.setExpanded(rawExpanded, belowField = false)
         rawBottom.setExpanded(rawExpanded, belowField = true)
-        collapsePreviewButton.isVisible = !rawExpanded && !leftover
-        collapsePreviewButton.text = getString(
-            if (rawPreviewCollapsed) {
-                R.string.workbench_show_preview
-            } else {
-                R.string.workbench_collapse_preview
-            }
-        )
         val rawText = rawField.text.toString()
-        val showPreview = !rawExpanded && !rawPreviewCollapsed
+        val showPreview = !rawExpanded
         rawPreview.text = rawText
         rawPreview.isVisible = showPreview && rawText.isNotBlank()
         noneYetRaw.isVisible = showPreview && rawText.isBlank() && !leftover

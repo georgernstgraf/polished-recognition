@@ -280,16 +280,6 @@
                     android:src="@drawable/ic_copy"
                     android:tooltipText="@string/workbench_copy_raw_desc"
                     android:tint="?android:attr/textColorSecondary" />
-
-                <Button
-                    android:id="@+id/workbench_collapse_preview"
-                    style="?android:attr/buttonBarButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="0dp"
-                    android:text="@string/workbench_collapse_preview"
-                    android:textSize="12sp"
-                    android:visibility="gone" />
             </LinearLayout>
 
             <!--

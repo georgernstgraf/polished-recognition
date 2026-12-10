@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AutoCompleteTextView
-import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -1970,42 +1969,6 @@ class WorkbenchActivityTest {
         assertThat(activity.visible(R.id.workbench_none_yet_polished)).isFalse()
         assertThat(activity.findViewById<TextView>(R.id.workbench_empty_hint).text.toString())
             .isEqualTo("Not transcribed yet — Retry STT or start a new dictation")
-    }
-
-    /**
-     * #244: the Collapse-Preview control folds the collapsed Raw preview away
-     * entirely and brings it back — the second stage of the collapsed state.
-     */
-    @Test
-    fun `the collapse preview control folds the preview away and back`() {
-        seed("filler", "raw text")
-        val activity = launch()
-        activity.showNewest()
-        activity.click(R.id.workbench_raw_toggle)
-
-        // Collapsed with text: the preview is up, the control says collapse.
-        assertThat(activity.visible(R.id.workbench_raw_preview)).isTrue()
-        assertThat(activity.findViewById<Button>(R.id.workbench_collapse_preview).text.toString())
-            .isEqualTo("Collapse Preview")
-
-        activity.click(R.id.workbench_collapse_preview)
-
-        // The preview folded away entirely: neither the preview nor the
-        // placeholder shows, only the row remains.
-        assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isFalse()
-        assertThat(activity.visible(R.id.workbench_raw_preview)).isFalse()
-        assertThat(activity.visible(R.id.workbench_none_yet_raw)).isFalse()
-        assertThat(activity.visible(R.id.workbench_raw_scroll)).isFalse()
-        assertThat(activity.findViewById<Button>(R.id.workbench_collapse_preview).text.toString())
-            .isEqualTo("Show Preview")
-
-        // The chevron (the row tap) still re-expands the FIELD, and a fresh
-        // collapse shows the preview first.
-        activity.click(R.id.workbench_raw_toggle)
-        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
-
-        activity.click(R.id.workbench_raw_toggle)
-        assertThat(activity.visible(R.id.workbench_raw_preview)).isTrue()
     }
 
     /**
