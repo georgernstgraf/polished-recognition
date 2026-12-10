@@ -77,13 +77,6 @@ class WorkbenchPreviewTapTest {
 
     private fun WorkbenchActivity.raw() = findViewById<EditText>(R.id.workbench_raw)
 
-    private fun WorkbenchActivity.toggleRaw() =
-        findViewById<View>(R.id.raw_bar_top).findViewById<View>(R.id.raw_bar_toggle).performClick()
-
-    private fun WorkbenchActivity.togglePolished() =
-        findViewById<View>(R.id.polished_bar_top).findViewById<View>(R.id.polished_bar_toggle)
-            .performClick()
-
     private fun WorkbenchActivity.rawPreviewScroll() =
         findViewById<MaxHeightScrollView>(R.id.workbench_raw_preview_scroll)
 
@@ -100,7 +93,8 @@ class WorkbenchPreviewTapTest {
         activity.showNewest()
         val requests = mutableListOf<View>()
         activity.requestKeyboard = { requests += it }
-        activity.toggleRaw()
+        // #270 finding 13: the entry already rests collapsed — the tap alone
+        // is the door.
         assertThat(activity.raw().isEnabled).isFalse()
 
         activity.rawPreviewScroll().performClick()
@@ -124,7 +118,6 @@ class WorkbenchPreviewTapTest {
         val activity = launch()
         val requests = mutableListOf<View>()
         activity.requestKeyboard = { requests += it }
-        activity.toggleRaw()
         assertThat(activity.visible(R.id.workbench_none_yet_raw)).isTrue()
 
         activity.findViewById<View>(R.id.workbench_none_yet_raw).performClick()
@@ -143,7 +136,6 @@ class WorkbenchPreviewTapTest {
         activity.showNewest()
         val requests = mutableListOf<View>()
         activity.requestKeyboard = { requests += it }
-        activity.togglePolished()
         assertThat(activity.visible(R.id.workbench_polished)).isFalse()
         assertThat(activity.visible(R.id.workbench_polished_preview_scroll)).isTrue()
 
@@ -151,10 +143,11 @@ class WorkbenchPreviewTapTest {
 
         assertThat(activity.visible(R.id.workbench_polished)).isTrue()
         assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
-        // Polished is a TextView: no keyboard, and Raw is left exactly as it was.
+        // Polished is a TextView: no keyboard, and Raw is left exactly as it
+        // was (#270 finding 13: the entry rests collapsed, unfocused).
         assertThat(requests).isEmpty()
-        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
-        assertThat(activity.raw().hasFocus()).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw)).isFalse()
+        assertThat(activity.raw().hasFocus()).isFalse()
     }
 
     @Test
@@ -164,7 +157,6 @@ class WorkbenchPreviewTapTest {
         activity.showNewest()
         val requests = mutableListOf<View>()
         activity.requestKeyboard = { requests += it }
-        activity.togglePolished()
         assertThat(activity.visible(R.id.workbench_none_yet_polished)).isTrue()
 
         activity.findViewById<View>(R.id.workbench_none_yet_polished).performClick()
@@ -172,7 +164,9 @@ class WorkbenchPreviewTapTest {
         assertThat(activity.visible(R.id.workbench_polished)).isTrue()
         assertThat(activity.visible(R.id.workbench_none_yet_polished)).isFalse()
         assertThat(requests).isEmpty()
-        assertThat(activity.raw().hasFocus()).isTrue()
+        // #270 finding 13: Raw rests collapsed and unfocused — opening
+        // Polished never touches it.
+        assertThat(activity.raw().hasFocus()).isFalse()
     }
 
     @Test
@@ -182,7 +176,6 @@ class WorkbenchPreviewTapTest {
         activity.showNewest()
         val requests = mutableListOf<View>()
         activity.requestKeyboard = { requests += it }
-        activity.toggleRaw()
         assertThat(activity.raw().isEnabled).isFalse()
 
         activity.rawPreviewScroll().performClick()

@@ -81,6 +81,14 @@ class WorkbenchStickyBarsTest {
         findViewById<View>(R.id.workbench_next).performClick()
     }
 
+    /** #270 finding 13: the entry rests collapsed — the tests open the field. */
+    private fun WorkbenchActivity.toggleRaw() =
+        findViewById<View>(R.id.raw_bar_top).findViewById<View>(R.id.raw_bar_toggle).performClick()
+
+    private fun WorkbenchActivity.togglePolished() =
+        findViewById<View>(R.id.polished_bar_top).findViewById<View>(R.id.polished_bar_toggle)
+            .performClick()
+
     private fun WorkbenchActivity.scroll() = findViewById<ScrollView>(R.id.workbench_scroll)
 
     private fun WorkbenchActivity.rawSection() = findViewById<View>(R.id.workbench_raw_section)
@@ -116,6 +124,10 @@ class WorkbenchStickyBarsTest {
         store.updatePolished(store.loadAll().last().id, longText(120))
         val activity = launch()
         activity.showNewest()
+        // #270 finding 13: the entry rests collapsed — the tall field the
+        // bars pin on is opened by an owner action first.
+        activity.togglePolished()
+        activity.relayout()
         idle()
 
         val scroll = activity.scroll()
@@ -144,6 +156,11 @@ class WorkbenchStickyBarsTest {
         store.updatePolished(store.loadAll().last().id, longText(120))
         val activity = launch()
         activity.showNewest()
+        // #270 finding 13: the entry rests collapsed — the field the bars
+        // travel with is opened by an owner action first.
+        activity.toggleRaw()
+        activity.togglePolished()
+        activity.relayout()
         idle()
 
         val scroll = activity.scroll()
@@ -170,6 +187,10 @@ class WorkbenchStickyBarsTest {
         store.updatePolished(store.loadAll().last().id, longText(120))
         val activity = launch()
         activity.showNewest()
+        // #270 finding 13: the entry rests collapsed — the tall Polished
+        // field is opened by an owner action first.
+        activity.togglePolished()
+        activity.relayout()
         idle()
 
         val scroll = activity.scroll()

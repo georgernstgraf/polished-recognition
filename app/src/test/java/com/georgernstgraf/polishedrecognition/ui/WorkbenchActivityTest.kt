@@ -511,6 +511,13 @@ class WorkbenchActivityTest {
         seed("filler", "raw text")
         val activity = launch()
         activity.showNewest()
+        // #270 finding 13: the entry rests COLLAPSED.
+        assertThat(activity.visible(R.id.workbench_raw)).isFalse()
+        assertThat(activity.raw().isEnabled).isFalse()
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
+
+        // An owner action expands: the field is editable and holds the caret.
         assertThat(activity.visible(R.id.workbench_raw)).isTrue()
         assertThat(activity.raw().isEnabled).isTrue()
 
@@ -548,16 +555,17 @@ class WorkbenchActivityTest {
 
         activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
 
-        assertThat(activity.visible(R.id.workbench_polished)).isFalse()
-        assertThat(activity.visible(R.id.workbench_polished_preview)).isTrue()
-        assertThat(activity.previewText(R.id.workbench_polished_preview)).isEqualTo("polished text")
-        // The two sections are independent.
-        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
+        // The two sections are independent: opening Polished leaves Raw as it
+        // rests (#270 finding 13: collapsed and untouched).
+        assertThat(activity.visible(R.id.workbench_polished)).isTrue()
+        assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
+        assertThat(activity.visible(R.id.workbench_raw)).isFalse()
 
         activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
 
-        assertThat(activity.visible(R.id.workbench_polished)).isTrue()
-        assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
+        assertThat(activity.visible(R.id.workbench_polished)).isFalse()
+        assertThat(activity.visible(R.id.workbench_polished_preview)).isTrue()
+        assertThat(activity.previewText(R.id.workbench_polished_preview)).isEqualTo("polished text")
     }
 
     /**
@@ -575,8 +583,8 @@ class WorkbenchActivityTest {
         val activity = launch()
         activity.showNewest()
 
-        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
-
+        // #270 finding 13: Polished already rests collapsed — the preview
+        // surface IS the entry state.
         val preview = activity.findViewById<TextView>(R.id.workbench_polished_preview)
         assertThat(activity.visible(R.id.workbench_polished_preview)).isTrue()
         assertThat(activity.previewText(R.id.workbench_polished_preview)).isEqualTo(longPolished)
@@ -592,15 +600,14 @@ class WorkbenchActivityTest {
 
         // #244 (R3/B9): on normal pages the collapsed, EMPTY field shows the
         // "None Yet" placeholder — for BOTH fields, the #189 "no dead row"
-        // rule is amended. The compose slot is a normal page.
-        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
+        // rule is amended. The compose slot is a normal page, and the entry
+        // rests collapsed (#270 finding 13).
         assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isTrue()
         assertThat(activity.visible(R.id.workbench_raw_preview)).isFalse()
         assertThat(activity.previewText(R.id.workbench_none_yet_raw)).isEqualTo("None Yet")
         assertThat(activity.visible(R.id.workbench_raw)).isFalse()
 
         activity.showNewest()
-        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
 
         assertThat(activity.visible(R.id.workbench_polished)).isFalse()
         assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
@@ -612,7 +619,7 @@ class WorkbenchActivityTest {
         seed("filler", "raw text")
         val activity = launch()
         activity.showNewest()
-        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
+        // #270 finding 13: the entry rests collapsed — a take opens it.
         assertThat(activity.raw().isEnabled).isFalse()
 
         activity.onRecordingStarted()
@@ -933,6 +940,9 @@ class WorkbenchActivityTest {
         seed("filler", longText(40))
         val activity = launch()
         activity.showNewest()
+        // #270 finding 13: the entry rests collapsed — the caret policy tests
+        // the OPEN field, so an owner action opens it first.
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         val raw = activity.raw()
         val page = activity.page()
         idle() // the initial layout pass — the first snap followed the caret
@@ -1175,6 +1185,9 @@ class WorkbenchActivityTest {
         val store = seed("stored text")
         val activity = launch()
         activity.showNewest()
+        // #270 finding 13: the entry rests collapsed — an owner action opens
+        // the field whose editability the navigation then has to RESTORE.
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         activity.click(R.id.workbench_prev)
         assertThat(activity.raw().isEnabled).isFalse()
 
@@ -1212,12 +1225,14 @@ class WorkbenchActivityTest {
         val activity = launch()
 
         // walk the whole ring: three pages, exactly one of them a leftover
+        // (the leftover MARKER is its action row — the field's enabled state
+        // says "collapsed or read-only", never "leftover", since #270 finding 13)
         val labels = mutableListOf<String>()
         var leftoverPages = 0
         activity.showNewest()
         repeat(3) {
             labels += activity.position()
-            if (!activity.raw().isEnabled) leftoverPages++
+            if (activity.visible(R.id.workbench_leftover_actions)) leftoverPages++
             activity.click(R.id.workbench_prev)
         }
 
@@ -1531,23 +1546,23 @@ class WorkbenchActivityTest {
             }
         }
 
-        // Both expanded.
-        assertFourBars("raw expanded, polished expanded")
-
-        // Raw collapsed — its content switches, its bars do not.
-        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
-        assertThat(activity.visible(R.id.workbench_raw)).isFalse()
-        assertFourBars("raw collapsed, polished expanded")
-
-        // Both collapsed — still four bars.
-        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
-        assertThat(activity.visible(R.id.workbench_polished)).isFalse()
+        // Both collapsed — the entry state rests (#270 finding 13).
         assertFourBars("raw collapsed, polished collapsed")
 
-        // Raw re-expanded, polished still collapsed — still four bars.
+        // Raw expanded — its content switches, its bars do not.
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         assertThat(activity.visible(R.id.workbench_raw)).isTrue()
         assertFourBars("raw expanded, polished collapsed")
+
+        // Polished expanded too — still four bars.
+        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
+        assertThat(activity.visible(R.id.workbench_polished)).isTrue()
+        assertFourBars("raw expanded, polished expanded")
+
+        // Raw collapsed again, polished still expanded — still four bars.
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
+        assertThat(activity.visible(R.id.workbench_raw)).isFalse()
+        assertFourBars("raw collapsed, polished expanded")
     }
 
     /**
@@ -1786,7 +1801,7 @@ class WorkbenchActivityTest {
      */
     @Test
     fun `each of the four access buttons toggles its own field`() {
-        // Both sections start EXPANDED (the activity's initial state), so
+        // Both sections START COLLAPSED (the entry rests, #270 finding 13), so
         // every copy is in the state it is actually reachable in.
         // The open marker is the FIELD's own area (#255: the bars never
         // switch, so bar visibility can no longer mark the state).
@@ -1799,33 +1814,33 @@ class WorkbenchActivityTest {
         for ((barId, toggleId, openMarker) in cases) {
             val activity = launch()
             assertThat(activity.visible(openMarker))
-                .isTrue() // the field is open before the tap
+                .isFalse() // the field rests collapsed before the tap
 
             activity.clickInBar(barId, toggleId)
             settle()
 
-            assertWithMessage("a tap on the access button in bar $barId must collapse its field")
-                .that(activity.visible(openMarker)).isFalse()
+            assertWithMessage("a tap on the access button in bar $barId must expand its field")
+                .that(activity.visible(openMarker)).isTrue()
         }
     }
 
-    /** #253: the same button expands again — it is one toggle, not a closer. */
+    /** #253: the same button collapses again — it is one toggle, not an opener. */
     @Test
     fun `the access button expands the field again`() {
         val activity = launch()
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         settle()
-        assertThat(activity.visible(R.id.workbench_raw)).isFalse()
+        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
         // #255: the bars themselves never move.
         assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
-        assertThat(activity.raw().isEnabled).isFalse() // no focus, no keyboard
+        assertThat(activity.raw().isEnabled).isTrue()
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         settle()
-        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw)).isFalse()
         assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
-        assertThat(activity.raw().isEnabled).isTrue()
+        assertThat(activity.raw().isEnabled).isFalse() // no focus, no keyboard
     }
 
     /**
@@ -1837,19 +1852,45 @@ class WorkbenchActivityTest {
     fun `all four chevrons point at the content in every state`() {
         val activity = launch()
 
-        assertAccessChevrons(activity, rawExpanded = true, polishedExpanded = true)
-
-        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
-        settle()
-        assertAccessChevrons(activity, rawExpanded = false, polishedExpanded = true)
-
-        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
-        settle()
+        // #270 finding 13: the entry rests COLLAPSED in both sections.
         assertAccessChevrons(activity, rawExpanded = false, polishedExpanded = false)
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         settle()
         assertAccessChevrons(activity, rawExpanded = true, polishedExpanded = false)
+
+        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
+        settle()
+        assertAccessChevrons(activity, rawExpanded = true, polishedExpanded = true)
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
+        settle()
+        assertAccessChevrons(activity, rawExpanded = false, polishedExpanded = true)
+    }
+
+    /**
+     * #270 finding 13: the ENTRY RESTS — onResume without a prior owner
+     * action expands NOTHING and asks for NO keyboard: the requestKeyboard
+     * seam counts zero across resume and window focus, both fields stay
+     * collapsed (their bars remain — #255), and no focus is stolen.
+     */
+    @Test
+    fun `onResume without a prior action rests - collapsed and no keyboard request`() {
+        val controller = Robolectric.buildActivity(WorkbenchActivity::class.java)
+        controller.get().ioDispatcher = Dispatchers.Unconfined
+        val activity = controller.create().get()
+        val requests = mutableListOf<View>()
+        activity.requestKeyboard = { requests += it }
+        controller.start().resume().visible()
+        idle()
+
+        assertThat(requests).isEmpty()
+        assertThat(activity.raw().hasFocus()).isFalse()
+        assertThat(activity.visible(R.id.workbench_raw)).isFalse()
+        assertThat(activity.visible(R.id.workbench_polished)).isFalse()
+        // #255: every field carries both of its bars in every state.
+        assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
+        assertThat(activity.visible(R.id.polished_bar_top)).isTrue()
     }
 
     /**
@@ -1977,18 +2018,17 @@ class WorkbenchActivityTest {
         val activity = launch()
         activity.showNewest()
 
-        // Raw collapsed with text: the raw PREVIEW, no raw placeholder.
-        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
+        // Both collapsed — the entry state (#270 finding 13). Raw carries
+        // text: the raw PREVIEW, no raw placeholder.
         assertThat(activity.visible(R.id.workbench_raw_preview)).isTrue()
         assertThat(activity.visible(R.id.workbench_none_yet_raw)).isFalse()
 
-        // Polished collapsed and empty: its placeholder appears beside the
-        // raw preview.
-        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
+        // Polished is already collapsed and empty: its placeholder stands
+        // beside the raw preview.
         assertThat(activity.visible(R.id.workbench_none_yet_polished)).isTrue()
         assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
 
-        // Expand Polished again: the placeholder leaves with it.
+        // Expand Polished: the placeholder leaves with it.
         activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
         assertThat(activity.visible(R.id.workbench_none_yet_polished)).isFalse()
     }
@@ -1998,9 +2038,8 @@ class WorkbenchActivityTest {
     fun `the compose slot shows both placeholders when both fields collapse`() {
         val activity = launch()
 
-        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
-        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
-
+        // #270 finding 13: the entry rests collapsed — the placeholders ARE
+        // the entry state of the empty slot.
         assertThat(activity.previewText(R.id.workbench_none_yet_raw)).isEqualTo("None Yet")
         assertThat(activity.previewText(R.id.workbench_none_yet_polished)).isEqualTo("None Yet")
         assertThat(activity.visible(R.id.workbench_none_yet_raw)).isTrue()
@@ -2017,9 +2056,9 @@ class WorkbenchActivityTest {
         seedLeftover()
         val activity = launch()
         activity.showNewest()
-        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
-        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
 
+        // Collapsed (the entry state, #270 finding 13): a leftover page shows
+        // no placeholder — the reason-aware hint is the one empty statement.
         assertThat(activity.visible(R.id.workbench_none_yet_raw)).isFalse()
         assertThat(activity.visible(R.id.workbench_none_yet_polished)).isFalse()
         assertThat(activity.findViewById<TextView>(R.id.workbench_empty_hint).text.toString())
@@ -2036,6 +2075,9 @@ class WorkbenchActivityTest {
         val store = seed("filler", "original")
         val activity = launch()
         activity.showNewest()
+        // #270 finding 13: the entry rests collapsed — the edit needs the
+        // field open first; the COLLAPSE is the delivery trigger under test.
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         activity.raw().setText("edited text")
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)

@@ -163,7 +163,8 @@ class WorkbenchRawContractTest {
         val raw = activity.raw()
         val previewScroll = activity.rawPreviewScroll()
 
-        activity.toggleRaw()
+        // #270 finding 13: the entry already rests collapsed — the preview IS
+        // the entry state.
         idle()
 
         // The collapsed state is the PREVIEW area — visible, scrollable, and
@@ -197,8 +198,6 @@ class WorkbenchRawContractTest {
         val store = seed("filler", longText(30))
         val activity = launch()
         activity.showNewest()
-        activity.toggleRaw()
-        activity.togglePolished()
         idle()
         val rawScroll = activity.rawPreviewScroll()
         val polishedScroll = activity.polishedPreviewScroll()
@@ -212,8 +211,6 @@ class WorkbenchRawContractTest {
         // The same page with a polished text: identical caps.
         store.updatePolished(store.loadAll().last().id, longText(50))
         activity.syncPositionsForTest()
-        activity.toggleRaw()
-        activity.togglePolished()
         idle()
         assertThat(rawScroll.maxHeightPx).isEqualTo(rawExpected)
         assertThat(polishedScroll.maxHeightPx).isEqualTo(polishedExpected)
@@ -231,7 +228,6 @@ class WorkbenchRawContractTest {
         seed("filler", longText(60))
         val activity = launch()
         activity.showNewest()
-        activity.toggleRaw()
         val previewScroll = activity.rawPreviewScroll()
         idle()
         val capBefore = previewScroll.maxHeightPx
@@ -259,10 +255,14 @@ class WorkbenchRawContractTest {
         seed("filler", longText(200))
         val activity = launch()
         activity.showNewest()
+        // #270 finding 13: the entry rests collapsed — an OWNER action opens
+        // the field; that is the state under test here.
+        activity.toggleRaw()
         val raw = activity.raw()
         idle()
 
-        // Editable, exactly as the entry contract leaves it (#189).
+        // Editable — the state an owner action leaves it in (#270 finding 13:
+        // the entry contract no longer opens it; the toggle is the opener).
         assertThat(raw.isEnabled).isTrue()
         assertThat(raw.isFocusable).isTrue()
         assertThat(raw.isShown).isTrue()
@@ -311,7 +311,6 @@ class WorkbenchRawContractTest {
         val activity = launch()
         activity.showNewest()
         val previewScroll = activity.rawPreviewScroll()
-        activity.toggleRaw()
         idle()
 
         previewScroll.scrollTo(0, 150)
@@ -335,8 +334,6 @@ class WorkbenchRawContractTest {
         store.updatePolished(store.loadAll().last().id, longText(60))
         val activity = launch()
         activity.showNewest()
-        activity.toggleRaw()
-        activity.togglePolished()
         idle()
         val rawScroll = activity.rawPreviewScroll()
         val polishedScroll = activity.polishedPreviewScroll()
@@ -394,6 +391,9 @@ class WorkbenchRawContractTest {
         seed("filler", longText(200))
         val activity = launch()
         activity.showNewest()
+        // #270 finding 13: the entry rests collapsed — the caret policy tests
+        // the OPEN field, so an owner action opens it first.
+        activity.toggleRaw()
         idle()
         val raw = activity.raw()
         val root = activity.scroll()

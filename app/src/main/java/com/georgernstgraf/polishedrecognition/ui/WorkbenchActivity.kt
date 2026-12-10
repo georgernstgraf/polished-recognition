@@ -284,8 +284,9 @@ class WorkbenchActivity : Activity() {
      * state is no longer the field itself but a real PREVIEW area
      * ([rawPreview] inside [rawPreviewScroll]) — the owner wanted a reading
      * surface, not the editable field as a stand-in.
+     * #270 finding 13: a fresh visit STARTS COLLAPSED — the entry rests.
      */
-    private var rawExpanded = true
+    private var rawExpanded = false
 
     /**
      * #244: the raw PREVIEW (a TextView, never the EditText) and the
@@ -303,8 +304,9 @@ class WorkbenchActivity : Activity() {
      * the visibility matrix (placeholders, one-line preview) reads the state,
      * not the field's visibility. The field's access button sits in its bars
      * (#253); the caption row that used to carry it is gone (#256).
+     * #270 finding 13: a fresh visit STARTS COLLAPSED — the entry rests.
      */
-    private var polishedExpanded = true
+    private var polishedExpanded = false
 
     private lateinit var polishedPreview: TextView
 
@@ -608,25 +610,11 @@ class WorkbenchActivity : Activity() {
         // moment a saved dictation becomes transcribable. Foreground only —
         // onPause stops listening, and no background upload is ever started.
         monitor.start { onReconnected() }
-        // D15: entering the Workbench starts the IME immediately. The IME's
-        // own auto-start path does the rest — a foreign keyboard simply opens.
-        // #189: the entry contract needs an open Raw field to type into, so the
-        // visit starts with it expanded even if it was collapsed before the
-        // screen was left (the state belongs to one visit, not to the page).
-        setSectionExpanded(isRaw = true, expanded = true)
-        rawField.requestFocus()
-        revealSoftKeyboard()
-    }
-
-    /**
-     * #173 decision 4: the keyboard must be up on entry. OxygenOS ignored a
-     * `showSoftInput` that ran before the window held focus (`mShowRequested`
-     * stayed false on the OPO), so the focus callback retries once the window
-     * is really focused.
-     */
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && rawField.hasFocus()) revealSoftKeyboard()
+        // #270 finding 13: the entry RESTS — no forced expansion, no focus, no
+        // keyboard. Both sections keep whatever state they had (fresh visits
+        // start collapsed) and the keyboard comes only from an owner action:
+        // ＋, a preview tap or a started take. The IME's own auto-start path
+        // (D15, in the RecognitionService) is untouched.
     }
 
     override fun onPause() {
@@ -849,7 +837,11 @@ class WorkbenchActivity : Activity() {
         }
     }
 
-    /** #173 decision 4: entering the Workbench must show the soft keyboard. */
+    /**
+     * #270 finding 13: the keyboard rides only OWNER actions — ＋ (#173
+     * decision 6) and the preview tap (#258, through [requestKeyboard]
+     * directly). The entry itself no longer asks for it.
+     */
     private fun revealSoftKeyboard() = requestKeyboard(rawField)
 
     /**
@@ -889,10 +881,9 @@ class WorkbenchActivity : Activity() {
         // polish site runs polishCurrent(). #256: trash, promote and copy
         // live in the Polished bars only — the caption row that mirrored
         // them is gone.
-        // #189: both sections start open on every visit; the ACCESS BUTTON
-        // of a bar (#253) is the one switch that flips them (#256).
-        setSectionExpanded(isRaw = true, expanded = true)
-        setSectionExpanded(isRaw = false, expanded = true)
+        // #270 finding 13: the sections START COLLAPSED — no forced expansion
+        // here; the initial `false` values are the whole contract and the
+        // owner's actions (taps, ＋, a take) are the only thing that opens.
         // #266: the sticky bars follow SCROLL and LAYOUT — the scroll listener
         // is the live one; the layout listeners cover what scrolling never
         // reports (a keyboard that shrinks the window, a field that grows or
@@ -1026,7 +1017,9 @@ class WorkbenchActivity : Activity() {
 
     /**
      * #189: one open/closed state per section, never persisted (it lives for
-     * one visit — [setSectionExpanded] is only ever *changed* by a tap).
+     * one visit — [setSectionExpanded] is only ever *changed* by an owner
+     * action: a tap, ＋ or a started take; the entry rests since #270
+     * finding 13).
      *
      * #244 AMENDS the #239 raw contract: the collapsed state is a real
      * preview area again — the greyed, read-only [rawPreview] (never the

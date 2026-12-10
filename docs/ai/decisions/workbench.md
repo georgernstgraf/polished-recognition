@@ -11,6 +11,32 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-10: Feedback-Runde #270, Befund 13 — der On-Eintrag RUHT: beide Sektionen zugeklappt, keine Tastatur; die Tastatur kommt nur auf Owner-Aktion
+
+Der Owner am Gerät: der Eintritt (App-Start UND Re-Entry nach Back) zeigte beide Felder
+AUFgeklappt und hob sofort die Tastatur — zwei Aktionen, die er nie befohlen hatte. **Die
+Umkehr ist offiziell:** der #173-Entscheid 4 („entering the Workbench must show the soft
+keyboard" samt dem OxygenOS-Focus-Retry in `onWindowFocusChanged`) und der #189-Eintragsvertrag
+(„the visit starts with Raw expanded") sind WIDERRUFEN — Historie bleibt, die Texte stehen
+unten. Neu:
+
+- **Der Eintritt ruht.** `onResume` macht NICHTS mehr zum Zustand: kein `setSectionExpanded`,
+  kein `requestFocus`, kein `revealSoftKeyboard`. `onWindowFocusChanged` ist mit dem Retry
+  ganz entfallen. Die Sektionen behalten, was sie hatten; ein frischer Besuch beginnt
+  ZUgeklappt (`rawExpanded`/`polishedExpanded` initial `false` — die #189-D15-Zeilen im
+  `wireActions`-Erzwingen sind gelöscht, der Initialwert ist der ganze Vertrag).
+- **Die Tastatur kommt nur noch auf Owner-Aktion:** ＋ (`newEntry()`, #173 decision 6), der
+  Vorschau-Tap (#258, `openFromPreview`) und ein gestarteter Take (`onRecordingStarted()`,
+  das Feld für die IME-Einfügung). Der D15-Auto-Start des EIGENEN IME im RecognitionService
+  ist unangetastet — nur die Workbench fordert nichts mehr von sich aus an.
+- **Der Zustand bleibt Besuchs-Besitz** (#189: nie persistiert, `setSectionExpanded` ändert
+  sich nur durch Owner-Aktion) — geändert hat nur, WO er beginnt: zugeklappt, nicht offen.
+  Der #270-Vorschau-Vertrag (Befunde 9+11) ist damit der Einstiegs-Zustand beider Felder.
+- **Test-Seam:** der `requestKeyboard`-Seam (#258) ist der beobachtbare Kanal;
+  `WorkbenchActivityTest` pinnt „onResume ohne vorherige Aktion → kein requestKeyboard,
+  beide Sektionen zu". Die alten Entry-Erwartungen (Chevrons, Platzhalter-Matrix,
+  Sticky-Geometrie, Vorschau-Taps) sind auf den neuen Vertrag gedreht.
+
 ## 2026-12-10: Feedback-Runde #270, Befunde 9+11 — der Vorschau-Vertrag: BEIDE Felder EINE Regel, sieben Zeilen, der Daumen ist die Aufforderung, die Position lebt EINEN Seitenbesuch
 
 Die zweite Befunde-Runde am selben Abnahmetag. Befund 9 (Black Screen auf ◀) war ein BUG,
