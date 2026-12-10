@@ -221,10 +221,10 @@ class WorkbenchActivityTest {
         assertThat(activity.enabled(R.id.workbench_new)).isTrue()
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isFalse()
         assertThat(activity.enabledInBar(R.id.raw_bar_bottom, R.id.raw_bar_polish)).isFalse()
-        assertThat(activity.enabled(R.id.workbench_copy_raw)).isFalse()
-        assertThat(activity.enabled(R.id.workbench_copy_polished)).isFalse()
-        assertThat(activity.enabled(R.id.workbench_promote_b)).isFalse()
-        assertThat(activity.enabled(R.id.workbench_clear_polished_b)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_copy)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.polished_bar_copy)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.polished_bar_promote)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.polished_bar_trash)).isFalse()
         assertThat(activity.findViewById<TextView>(R.id.workbench_empty_hint).visibility)
             .isEqualTo(View.VISIBLE)
         assertThat(activity.raw().text()).isEmpty()
@@ -445,15 +445,20 @@ class WorkbenchActivityTest {
         assertThat(activity.polished().text.toString()).isEmpty()
     }
 
+    /**
+     * #256: the promote button lives in the Polished bars only (the caption
+     * row that mirrored it is gone). The bottom copy is the sticky bar, so
+     * this test drives it there.
+     */
     @Test
-    fun `promote in zone B makes polished the new raw and clears the polished slot`() {
+    fun `promote makes polished the new raw and clears the polished slot`() {
         val store = seed("filler", "raw text")
         val id = store.loadAll().last().id
         store.updatePolished(id, "polished text")
         val activity = launch()
         activity.showNewest()
 
-        activity.click(R.id.workbench_promote_b)
+        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)
 
         val saved = DictationStore(context).loadAll().last()
         assertThat(saved.id).isEqualTo(id)
@@ -463,22 +468,8 @@ class WorkbenchActivityTest {
         assertThat(activity.polished().text.toString()).isEmpty()
         assertThat(activity.position()).isEqualTo("2 / 2")
         // A promoted page has nothing left to promote or copy.
-        assertThat(activity.enabled(R.id.workbench_promote_b)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)).isFalse()
         assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)).isFalse()
-    }
-
-    @Test
-    fun `the bottom copy under the polished field delivers the same text as the summary row`() {
-        val store = seed("filler", "raw text")
-        val id = store.loadAll().last().id
-        store.updatePolished(id, "promoted")
-        val activity = launch()
-        activity.showNewest()
-
-        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)
-
-        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-        assertThat(clipboard.primaryClip?.getItemAt(0)?.text.toString()).isEqualTo("promoted")
     }
 
     @Test
@@ -487,9 +478,9 @@ class WorkbenchActivityTest {
         val activity = launch()
         activity.showNewest()
 
-        assertThat(activity.enabled(R.id.workbench_promote_b)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)).isFalse()
         // Nothing to promote: the store has no polished slot to move.
-        activity.click(R.id.workbench_promote_b)
+        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)
 
         assertThat(DictationStore(context).loadAll().last().raw).isEqualTo("raw only")
     }
@@ -501,18 +492,18 @@ class WorkbenchActivityTest {
         store.updatePolished(id, "polished text")
         val activity = launch()
         activity.showNewest()
-        assertThat(activity.enabled(R.id.workbench_clear_polished_b)).isTrue()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_trash)).isTrue()
 
-        activity.click(R.id.workbench_clear_polished_b)
+        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_trash)
 
         assertThat(DictationStore(context).loadAll().last().polished).isNull()
         assertThat(activity.polished().text.toString()).isEmpty()
-        assertThat(activity.enabled(R.id.workbench_promote_b)).isFalse()
-        assertThat(activity.enabled(R.id.workbench_copy_polished)).isFalse()
-        assertThat(activity.enabled(R.id.workbench_clear_polished_b)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_trash)).isFalse()
         // Raw and its actions are untouched by emptying Polished.
         assertThat(activity.raw().text()).isEqualTo("raw text")
-        assertThat(activity.enabled(R.id.workbench_copy_raw)).isTrue()
+        assertThat(activity.enabledInBar(R.id.raw_bar_bottom, R.id.raw_bar_copy)).isTrue()
     }
 
     @Test
@@ -523,7 +514,7 @@ class WorkbenchActivityTest {
         assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
         assertThat(activity.raw().isEnabled).isTrue()
 
-        activity.click(R.id.workbench_raw_toggle)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
 
         // #244 amends #239: the collapsed state is a real greyed PREVIEW —
         // visible, scrollable, NOT editable and out of reach for focus/IME.
@@ -540,7 +531,7 @@ class WorkbenchActivityTest {
         // Collapsing is a reading state, never a data change.
         assertThat(activity.raw().text()).isEqualTo("raw text")
 
-        activity.click(R.id.workbench_raw_toggle)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
 
         assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
         assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isFalse()
@@ -549,13 +540,13 @@ class WorkbenchActivityTest {
     }
 
     @Test
-    fun `the polished tab collapses the polished field while raw stays open`() {
+    fun `the polished access button collapses the polished field while raw stays open`() {
         val store = seed("filler", "raw text")
         store.updatePolished(store.loadAll().last().id, "polished text")
         val activity = launch()
         activity.showNewest()
 
-        activity.click(R.id.workbench_polished_toggle)
+        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
 
         assertThat(activity.visible(R.id.workbench_polished)).isFalse()
         assertThat(activity.visible(R.id.workbench_polished_preview)).isTrue()
@@ -563,7 +554,7 @@ class WorkbenchActivityTest {
         // The two sections are independent.
         assertThat(activity.visible(R.id.workbench_raw)).isTrue()
 
-        activity.click(R.id.workbench_polished_toggle)
+        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
 
         assertThat(activity.visible(R.id.workbench_polished)).isTrue()
         assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
@@ -577,14 +568,14 @@ class WorkbenchActivityTest {
         // #244 (R3/B9): on normal pages the collapsed, EMPTY field shows the
         // "None Yet" placeholder — for BOTH fields, the #189 "no dead row"
         // rule is amended. The compose slot is a normal page.
-        activity.click(R.id.workbench_raw_toggle)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isTrue()
         assertThat(activity.visible(R.id.workbench_raw_preview)).isFalse()
         assertThat(activity.previewText(R.id.workbench_none_yet_raw)).isEqualTo("None Yet")
         assertThat(activity.visible(R.id.workbench_raw_scroll)).isFalse()
 
         activity.showNewest()
-        activity.click(R.id.workbench_polished_toggle)
+        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
 
         assertThat(activity.visible(R.id.workbench_polished)).isFalse()
         assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
@@ -596,7 +587,7 @@ class WorkbenchActivityTest {
         seed("filler", "raw text")
         val activity = launch()
         activity.showNewest()
-        activity.click(R.id.workbench_raw_toggle)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         assertThat(activity.raw().isEnabled).isFalse()
 
         activity.onRecordingStarted()
@@ -606,36 +597,6 @@ class WorkbenchActivityTest {
         assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
         assertThat(activity.raw().isEnabled).isTrue()
         assertThat(activity.raw().isFocusable).isTrue()
-    }
-
-    @Test
-    fun `the bottom bar under the polished field mirrors the summary row's three actions`() {
-        // #213 (revised): the bottom row wears trash · promote · copy again —
-        // same handlers and enable states as the summary row above the field.
-        val store = seed("filler", "raw text")
-        val id = store.loadAll().last().id
-        store.updatePolished(id, "polished text")
-        val activity = launch()
-        activity.showNewest()
-
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)).isTrue()
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)).isTrue()
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_trash)).isTrue()
-
-        // The bottom promote does exactly what the summary row's does: the
-        // polished text becomes the new raw, the polished slot is cleared.
-        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)
-
-        val saved = DictationStore(context).loadAll().last()
-        assertThat(saved.id).isEqualTo(id)
-        assertThat(saved.raw).isEqualTo("polished text")
-        assertThat(saved.polished).isNull()
-        assertThat(activity.raw().text()).isEqualTo("polished text")
-        assertThat(activity.polished().text.toString()).isEmpty()
-        // A promoted page has nothing left to promote, clear or copy.
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)).isFalse()
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_trash)).isFalse()
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)).isFalse()
     }
 
     @Test
@@ -651,9 +612,9 @@ class WorkbenchActivityTest {
 
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isTrue()
         assertThat(activity.enabledInBar(R.id.raw_bar_bottom, R.id.raw_bar_polish)).isTrue()
-        assertThat(activity.enabled(R.id.workbench_copy_raw)).isTrue()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_copy)).isTrue()
         // Typed but not stored yet: nothing to promote or navigate.
-        assertThat(activity.enabled(R.id.workbench_promote_b)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.polished_bar_promote)).isFalse()
         assertThat(activity.enabled(R.id.workbench_prev)).isFalse()
     }
 
@@ -719,8 +680,8 @@ class WorkbenchActivityTest {
         assertThat(saved.raw).isEqualTo("raw text")
         assertThat(saved.polished).isEqualTo("polished text")
         assertThat(clipboardText()).isEqualTo("polished text")
-        assertThat(activity.enabled(R.id.workbench_promote_b)).isTrue()
-        assertThat(activity.enabled(R.id.workbench_copy_polished)).isTrue()
+        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.polished_bar_promote)).isTrue()
+        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.polished_bar_copy)).isTrue()
     }
 
     /**
@@ -1008,13 +969,17 @@ class WorkbenchActivityTest {
             .isEqualTo(1f)
     }
 
+    /**
+     * #256: the caption row's copy button is gone — the Raw bars carry the
+     * affordance (`raw_bar_copy`), the visible raw text is what they deliver.
+     */
     @Test
     fun `the copy button delivers the visible field`() {
         seed("filler", "copy me")
         val activity = launch()
         activity.showNewest()
 
-        activity.click(R.id.workbench_copy_raw)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_copy)
 
         val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
         assertThat(clipboard.primaryClip?.getItemAt(0)?.text.toString()).isEqualTo("copy me")
@@ -1480,17 +1445,17 @@ class WorkbenchActivityTest {
         assertFourBars("raw expanded, polished expanded")
 
         // Raw collapsed — its content switches, its bars do not.
-        activity.click(R.id.workbench_raw_toggle)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         assertThat(activity.visible(R.id.workbench_raw_scroll)).isFalse()
         assertFourBars("raw collapsed, polished expanded")
 
         // Both collapsed — still four bars.
-        activity.click(R.id.workbench_polished_toggle)
+        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
         assertThat(activity.visible(R.id.workbench_polished)).isFalse()
         assertFourBars("raw collapsed, polished collapsed")
 
         // Raw re-expanded, polished still collapsed — still four bars.
-        activity.click(R.id.workbench_raw_toggle)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
         assertFourBars("raw expanded, polished collapsed")
     }
@@ -1794,15 +1759,15 @@ class WorkbenchActivityTest {
 
         assertAccessChevrons(activity, rawExpanded = true, polishedExpanded = true)
 
-        activity.click(R.id.workbench_raw_toggle)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         settle()
         assertAccessChevrons(activity, rawExpanded = false, polishedExpanded = true)
 
-        activity.click(R.id.workbench_polished_toggle)
+        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
         settle()
         assertAccessChevrons(activity, rawExpanded = false, polishedExpanded = false)
 
-        activity.click(R.id.workbench_raw_toggle)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         settle()
         assertAccessChevrons(activity, rawExpanded = true, polishedExpanded = false)
     }
@@ -1931,18 +1896,18 @@ class WorkbenchActivityTest {
         activity.showNewest()
 
         // Raw collapsed with text: the raw PREVIEW, no raw placeholder.
-        activity.click(R.id.workbench_raw_toggle)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         assertThat(activity.visible(R.id.workbench_raw_preview)).isTrue()
         assertThat(activity.visible(R.id.workbench_none_yet_raw)).isFalse()
 
         // Polished collapsed and empty: its placeholder appears beside the
         // raw preview.
-        activity.click(R.id.workbench_polished_toggle)
+        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
         assertThat(activity.visible(R.id.workbench_none_yet_polished)).isTrue()
         assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
 
         // Expand Polished again: the placeholder leaves with it.
-        activity.click(R.id.workbench_polished_toggle)
+        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
         assertThat(activity.visible(R.id.workbench_none_yet_polished)).isFalse()
     }
 
@@ -1951,8 +1916,8 @@ class WorkbenchActivityTest {
     fun `the compose slot shows both placeholders when both fields collapse`() {
         val activity = launch()
 
-        activity.click(R.id.workbench_raw_toggle)
-        activity.click(R.id.workbench_polished_toggle)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
+        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
 
         assertThat(activity.previewText(R.id.workbench_none_yet_raw)).isEqualTo("None Yet")
         assertThat(activity.previewText(R.id.workbench_none_yet_polished)).isEqualTo("None Yet")
@@ -1970,8 +1935,8 @@ class WorkbenchActivityTest {
         seedLeftover()
         val activity = launch()
         activity.showNewest()
-        activity.click(R.id.workbench_raw_toggle)
-        activity.click(R.id.workbench_polished_toggle)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
+        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
 
         assertThat(activity.visible(R.id.workbench_none_yet_raw)).isFalse()
         assertThat(activity.visible(R.id.workbench_none_yet_polished)).isFalse()
@@ -1991,7 +1956,7 @@ class WorkbenchActivityTest {
         activity.showNewest()
         activity.raw().setText("edited text")
 
-        activity.click(R.id.workbench_raw_toggle)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         idle()
 
         assertThat(store.loadAll().first { it.raw == "edited text" }).isNotNull()

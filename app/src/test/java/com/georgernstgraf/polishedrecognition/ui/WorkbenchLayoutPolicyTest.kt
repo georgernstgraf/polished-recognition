@@ -15,13 +15,13 @@ import javax.xml.parsers.SAXParserFactory
  * - The root is a vertical **LinearLayout**: the #240 StableScrollView takes
  *   the remaining space (`weight=1`) and the **sticky bar** is its SIBLING
  *   below it — never a child of the scroll, visible in every field state.
- * - Every field that is EXPANDED carries its action bar TWICE (above and
- *   below the field — "vollkommen dupliziert"); every COLLAPSED field
- *   carries exactly ONE. Both copies of a bar have IDENTICAL children.
+ * - Every field carries BOTH of its bars in every state (#255); both copies
+ *   of a bar have IDENTICAL children. #256 deleted the two caption rows:
+ *   the access button in the bar is the field's head and its one switch, and
+ *   the content sits directly between the field's two bars.
  * - The collapsed Raw state is a real PREVIEW area (a greyed read-only
  *   TextView inside its own capped scroller) with the mandatory "None Yet"
- *   placeholder for the empty state; the Collapse-Preview control sits in
- *   the Raw field row.
+ *   placeholder for the empty state.
  *
  * Static XML guard in the [XmlColorPolicyTest] pattern: pure JUnit, no
  * Robolectric, read from disk so the assertion is about the resource that
@@ -209,10 +209,13 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #244: the field order inside the scrolled content — header → Raw bar 1
-     * → Raw row → the Raw preview and field → Raw bar 2 → Polished bar 1 →
-     * Polished row → the Polished preview / placeholder / field. The sticky
-     * bar is NOT in this list (it is the scroll's sibling).
+     * #256: the field order inside the scrolled content — header → stamp →
+     * leftover actions → empty hint → Raw bar 1 → Raw preview → Raw field →
+     * Raw bar 2 → Polished bar 1 → Polished preview → Polished placeholder →
+     * Polished field. The two CAPTION ROWS that used to sit between the bars
+     * and their fields are deleted (the bar is the field's head), so the
+     * content's direct children are exactly that list. The sticky bar is NOT
+     * in this list (it is the scroll's sibling).
      */
     @Test
     fun `the field bars frame their field in document order`() {
@@ -222,13 +225,11 @@ class WorkbenchLayoutPolicyTest {
             "workbench_leftover_actions",
             "workbench_empty_hint",
             "raw_bar_top",
-            "workbench_raw_toggle",
             "workbench_raw_preview_scroll",
             "workbench_raw_scroll",
             "workbench_raw",
             "raw_bar_bottom",
             "polished_bar_top",
-            "workbench_polished_toggle",
             "workbench_polished_preview",
             "workbench_none_yet_polished",
             "workbench_polished",
@@ -246,9 +247,10 @@ class WorkbenchLayoutPolicyTest {
                 violations += "$id must precede the Raw bar (#191)"
             }
         }
-        // Raw bar 1 above the Raw row; the preview and the field between the
-        // bars; bar 2 below the field.
-        for (id in listOf("workbench_raw_toggle", "workbench_raw_preview_scroll", "workbench_raw")) {
+        // #256: Raw bar 1 above the Raw content; the preview and the field
+        // between the bars; bar 2 below the field — and nothing between the
+        // bar and its content any more (the caption row is gone).
+        for (id in listOf("workbench_raw_preview_scroll", "workbench_raw")) {
             if (at(id) < at("raw_bar_top")) {
                 violations += "$id must follow the Raw bar copy 1 (#244)"
             }
@@ -259,10 +261,9 @@ class WorkbenchLayoutPolicyTest {
         if (at("workbench_raw_preview_scroll") > at("workbench_raw_scroll")) {
             violations += "the preview area must precede the editable field area"
         }
-        // Polished bar 1 above the Polished row; preview, placeholder and
-        // field below it.
+        // #256: Polished bar 1 above the Polished content; preview,
+        // placeholder and field below it and above the sticky bar.
         for (id in listOf(
-            "workbench_polished_toggle",
             "workbench_polished_preview",
             "workbench_none_yet_polished",
             "workbench_polished",
@@ -272,8 +273,30 @@ class WorkbenchLayoutPolicyTest {
             }
         }
 
-        assertWithMessage("the #244 field order is out of order:\n" +
+        assertWithMessage("the #244/#256 field order is out of order:\n" +
             violations.joinToString("\n")).that(violations).isEmpty()
+
+        // #256: the WHOLE stack, pinned as the content's direct children —
+        // the two caption rows would show up here if they came back.
+        val contentChildren = childrenOf("workbench_content")
+        assertWithMessage(
+            "the workbench stack must read header · stamp · leftover actions · empty hint · " +
+                "Raw bar · Raw content · Raw bar · Polished bar · Polished content:\n" +
+                contentChildren
+        ).that(contentChildren).containsExactly(
+            "<LinearLayout>",
+            "workbench_stamp",
+            "workbench_leftover_actions",
+            "workbench_empty_hint",
+            "raw_bar_top",
+            "workbench_raw_preview_scroll",
+            "workbench_raw_scroll",
+            "raw_bar_bottom",
+            "polished_bar_top",
+            "workbench_polished_preview",
+            "workbench_none_yet_polished",
+            "workbench_polished",
+        ).inOrder()
     }
 
     /**
@@ -339,24 +362,7 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #244/#254: the Raw field row carries chevron · label · copy — the
-     * Collapse-Preview control is gone; collapsed Raw always shows its
-     * preview, so the row ends with the copy button.
-     */
-    @Test
-    fun `the raw row carries chevron label and copy`() {
-        val row = childrenOf("workbench_raw_toggle")
-        assertWithMessage(
-            "the Raw row must read chevron · label · copy:\n$row"
-        ).that(row).containsExactly(
-            "workbench_raw_chevron",
-            "<TextView>",
-            "workbench_copy_raw",
-        ).inOrder()
-    }
-
-    /**
-     * #244: the collapsed Raw area — a greyed READ-ONLY preview TextView
+     * #244/#254: the collapsed Raw area — a greyed READ-ONLY preview TextView
      * (never the EditText, never focusable) and the mandatory "None Yet"
      * placeholder, mutually exclusive inside the host.
      */
@@ -501,33 +507,14 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #189 with the #244 amendment: Polished stays a `<summary>`-style
-     * accordion (one-line ellipsised preview while collapsed), while Raw's
-     * collapsed stand-in is the greyed preview area — the #239
-     * "the capped field is the stand-in" is amended, the scroller stays.
+     * #189 with the #244 amendment and the #256 deletion: Polished keeps its
+     * one-line ellipsised preview while collapsed, and Raw's collapsed
+     * stand-in is the greyed preview area — but there is NO caption row above
+     * either field any more: the access button of the bars (#253) is the one
+     * switch, and the "Polished"/"Raw" labels are gone with the rows.
      */
     @Test
-    fun `the polished section is a summary accordion and raw stands in via the preview area`() {
-        val toggle = elementById("workbench_polished_toggle")
-        assertWithMessage("line ${toggle.line} polished: the label row must be clickable")
-            .that(toggle.attributes["android:clickable"]).isEqualTo("true")
-        assertWithMessage("line ${toggle.line} polished: the label row must be focusable (TalkBack)")
-            .that(toggle.attributes["android:focusable"]).isEqualTo("true")
-        assertWithMessage("line ${toggle.line} polished: the toggle needs a content description")
-            .that(toggle.attributes["android:contentDescription"].isNullOrBlank()).isFalse()
-
-        val chevron = elementById("workbench_polished_chevron")
-        assertWithMessage("line ${chevron.line} polished: the chevron must not be announced")
-            .that(chevron.attributes["android:importantForAccessibility"]).isEqualTo("no")
-        // #209 follow-up: the chevron is a real 32dp drawable.
-        assertWithMessage("line ${chevron.line} polished: the chevron must be a 32dp ic_chevron_down ImageView")
-            .that(chevron.name).isEqualTo("ImageView")
-        assertWithMessage("line ${chevron.line} polished: the chevron must stay >= 32dp")
-            .that((chevron.attributes["android:layout_width"]?.removeSuffix("dp")?.toIntOrNull() ?: 0))
-            .isAtLeast(32)
-        assertWithMessage("the chevron carries ic_chevron_down")
-            .that(chevron.attributes["android:src"]).isEqualTo("@drawable/ic_chevron_down")
-
+    fun `polished keeps its one-line preview while raw stands in via the preview area`() {
         val preview = elementById("workbench_polished_preview")
         assertWithMessage("line ${preview.line} polished: the collapsed preview must stay one ellipsised line")
             .that(preview.attributes["android:maxLines"]).isEqualTo("1")

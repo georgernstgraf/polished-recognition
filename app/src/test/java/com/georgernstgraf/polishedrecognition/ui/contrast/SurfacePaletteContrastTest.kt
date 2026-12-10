@@ -108,7 +108,9 @@ class SurfacePaletteContrastTest {
 
         listOf(
             "@color/surface" to "the page ground",
-            "@drawable/card_section_top" to "the section cards",
+            // #256: the card TOP piece went with the caption rows — the
+            // middle piece (the Polished content) carries the role now.
+            "@drawable/card_section_middle" to "the section cards",
             "@drawable/card_section_bottom" to "the section cards",
             "@drawable/accent_pill" to "the signature red language pill",
         ).forEach { (reference, role) ->

@@ -22,7 +22,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.FileProvider
@@ -167,12 +166,10 @@ class WorkbenchActivity : Activity() {
     private lateinit var settingsButton: ImageButton
 
     /**
-     * #244/#250: the field bars. Every EXPANDED field carries its bar TWICE
-     * (above and below the field — "vollkommen dupliziert"); every COLLAPSED
-     * field carries exactly ONE: Raw keeps its top copy (the row's
-     * Collapse-Preview control lives there), Polished keeps only the sticky
-     * bar — its bottom copy, a SIBLING below the scroll view, visible in
-     * every state.
+     * #244/#250/#255: the field bars. EVERY field carries its bar TWICE —
+     * above and below the field — in EVERY state ("Sandwich"); the Polished
+     * field's bottom copy is the sticky bar, a SIBLING below the scroll view.
+     * No code switches a bar's visibility (#255).
      *
      * #250: the Raw bar is ONE layout (`workbench_bar_raw.xml`), included
      * twice — its child ids exist TWICE, so they are NEVER resolved from
@@ -187,11 +184,6 @@ class WorkbenchActivity : Activity() {
     private lateinit var rawBottom: RawBar
     private lateinit var polishedTop: PolishedBar
     private lateinit var polishedBottom: PolishedBar
-
-    private lateinit var copyRawButton: ImageButton
-    private lateinit var copyPolishedButton: ImageButton
-    private lateinit var promoteBButton: ImageButton
-    private lateinit var clearPolishedBButton: ImageButton
 
     /**
      * #244 (share wave): the four share buttons carry the LAST shared app's
@@ -250,16 +242,6 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #189: the two summary rows — a tap collapses or expands the section
-     * underneath, the chevron says which state it is in, and the preview line
-     * stands in for the text while the field is collapsed. The state lives for
-     * ONE visit (never persisted, never restored), exactly like #173's
-     * accordion before #178 dropped it.
-     */
-    private lateinit var rawToggle: LinearLayout
-    private lateinit var rawChevron: ImageView
-
-    /**
      * #239: the capped inner scroller around the EDITABLE Raw field
      * (#244 amended the collapsed stand-in: that is now the greyed preview
      * area [rawPreviewScroll], never this scroller). Expanded it caps the
@@ -290,21 +272,13 @@ class WorkbenchActivity : Activity() {
     private lateinit var noneYetPolished: TextView
 
     /**
-     * #244: the Polished section's open/closed state, stored explicitly now —
-     * the visibility matrix (placeholders, one-line preview, the bars) reads
-     * the state, not the field's visibility.
+     * #189/#256: the Polished field's open/closed state, stored explicitly —
+     * the visibility matrix (placeholders, one-line preview) reads the state,
+     * not the field's visibility. The field's access button sits in its bars
+     * (#253); the caption row that used to carry it is gone (#256).
      */
     private var polishedExpanded = true
 
-    /**
-     * #189: the two summary rows — a tap collapses or expands the section
-     * underneath, the chevron says which state it is in, and the preview line
-     * stands in for the text while the field is collapsed. The state lives for
-     * ONE visit (never persisted, never restored), exactly like #173's
-     * accordion before #178 dropped it.
-     */
-    private lateinit var polishedToggle: LinearLayout
-    private lateinit var polishedChevron: ImageView
     private lateinit var polishedPreview: TextView
 
     /**
@@ -474,19 +448,11 @@ class WorkbenchActivity : Activity() {
         rawBottom = RawBar(findViewById(R.id.raw_bar_bottom))
         polishedTop = PolishedBar(findViewById(R.id.polished_bar_top))
         polishedBottom = PolishedBar(findViewById(R.id.polished_bar_bottom))
-        copyRawButton = findViewById(R.id.workbench_copy_raw)
-        copyPolishedButton = findViewById(R.id.workbench_copy_polished)
-        promoteBButton = findViewById(R.id.workbench_promote_b)
-        clearPolishedBButton = findViewById(R.id.workbench_clear_polished_b)
-        rawToggle = findViewById(R.id.workbench_raw_toggle)
-        rawChevron = findViewById(R.id.workbench_raw_chevron)
         rawScroll = findViewById(R.id.workbench_raw_scroll)
         rawPreviewScroll = findViewById(R.id.workbench_raw_preview_scroll)
         rawPreview = findViewById(R.id.workbench_raw_preview)
         noneYetRaw = findViewById(R.id.workbench_none_yet_raw)
         noneYetPolished = findViewById(R.id.workbench_none_yet_polished)
-        polishedToggle = findViewById(R.id.workbench_polished_toggle)
-        polishedChevron = findViewById(R.id.workbench_polished_chevron)
         polishedPreview = findViewById(R.id.workbench_polished_preview)
 
         applyEdgeToEdgeInsets()
@@ -891,24 +857,19 @@ class WorkbenchActivity : Activity() {
         dismissButton.setOnClickListener { confirmDismissLeftover() }
         prevButton.setOnClickListener { navigate(older = true) }
         nextButton.setOnClickListener { navigate(older = false) }
-        // #244/#250: the Raw bar exists twice when Raw is expanded — both
-        // copies are bound together in onCreate (bind → polishCurrent,
-        // copyRaw, shareRaw); the field row's copy affordance stays.
-        copyRawButton.setOnClickListener { copyRaw() }
-        copyPolishedButton.setOnClickListener {
-            deliver(polishedField.text.toString(), notify = true)
-        }
+        // #244/#250/#256: the Raw bar exists twice — both copies are bound
+        // together in onCreate (bind → polishCurrent, copyRaw, shareRaw). The
+        // caption row's own copy affordance died with the row (#256): the bar
+        // is the field's head and carries every action.
         // #178/#244/#251: the Polish sites share one language and one
         // pipeline — the Raw bars carry the sites (bound in onCreate), the
         // Polished bars carry the "ask again" controls and their four other
         // actions (bound in onCreate through [PolishedBar.bind]); every
-        // polish site runs polishCurrent().
-        promoteBButton.setOnClickListener { promotePolished() }
-        clearPolishedBButton.setOnClickListener { emptyPolished() }
-        // #189: the label row is a summary — a tap collapses or expands its
-        // field; both sections start open on every visit.
-        rawToggle.setOnClickListener { toggleSection(isRaw = true) }
-        polishedToggle.setOnClickListener { toggleSection(isRaw = false) }
+        // polish site runs polishCurrent(). #256: trash, promote and copy
+        // live in the Polished bars only — the caption row that mirrored
+        // them is gone.
+        // #189: both sections start open on every visit; the ACCESS BUTTON
+        // of a bar (#253) is the one switch that flips them (#256).
         setSectionExpanded(isRaw = true, expanded = true)
         setSectionExpanded(isRaw = false, expanded = true)
         // #244: the sticky bar's height is only known after the first layout
@@ -955,8 +916,9 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #250: the ONE copy path of the Raw bar (both copies bind to it) and of
-     * the field row's copy button — the visible raw text onto the clipboard.
+     * #250/#256: the ONE copy path of the Raw bar (both copies bind to it) —
+     * the visible raw text onto the clipboard. The caption row's own copy
+     * button was the last caller beside the bars and died with the row.
      */
     private fun copyRaw() {
         deliver(rawField.text.toString(), notify = true)
@@ -1035,11 +997,9 @@ class WorkbenchActivity : Activity() {
     private fun applyRawSection() {
         val leftover = pages.getOrNull(index) is WorkbenchPage.Leftover
         setRawEditable(!leftover && rawExpanded)
-        // Same chevron language as Polished: down while open, toward the
-        // leading edge while closed (#209).
-        rawChevron.rotation = if (rawExpanded) 0f else -90f
-        // #253: the two access buttons of this field follow the same rule —
-        // the top copy sits above the field, the bottom one below it.
+        // #253/#256: the two access buttons of this field are the ONE
+        // chevron language — the top copy sits above the field, the bottom
+        // one below it. The caption row's own chevron died with the row.
         rawTop.setExpanded(rawExpanded, belowField = false)
         rawBottom.setExpanded(rawExpanded, belowField = true)
         val rawText = rawField.text.toString()
@@ -1062,11 +1022,8 @@ class WorkbenchActivity : Activity() {
         val leftover = pages.getOrNull(index) is WorkbenchPage.Leftover
         val text = polishedField.text.toString()
         polishedField.isVisible = polishedExpanded
-        // #209 follow-up: a real 24dp drawable now — the glyph was still too
-        // small at 22sp. The drawable points DOWN; collapsed rotates it toward
-        // the leading edge (right), expanded keeps it as-is.
-        polishedChevron.rotation = if (polishedExpanded) 0f else -90f
-        // #253: the access buttons of the Polished field follow the same rule.
+        // #253/#256: the access buttons of the Polished field point their
+        // chevrons at the content — the caption row's own chevron is gone.
         polishedTop.setExpanded(polishedExpanded, belowField = false)
         polishedBottom.setExpanded(polishedExpanded, belowField = true)
         polishedPreview.text = text
@@ -1436,13 +1393,10 @@ class WorkbenchActivity : Activity() {
         prevButton.isEnabled = actions.prev
         nextButton.isEnabled = actions.next
         newButton.isEnabled = actions.new
-        // #244/#251: the field bars exist TWICE when their field is expanded —
-        // both copies bind together (onCreate), identical handlers, identical
-        // states; the summary rows keep their own three affordances.
-        copyRawButton.isEnabled = actions.copyRaw
-        copyPolishedButton.isEnabled = actions.copyPolished
-        promoteBButton.isEnabled = actions.promote
-        clearPolishedBButton.isEnabled = actions.clearPolished
+        // #244/#251/#256: the field bars exist TWICE each — both copies bind
+        // together (onCreate), identical handlers, identical states. #256:
+        // every action of a field lives in its bars; the caption rows that
+        // mirrored three of them are gone.
         // #213 icon wave: the polish button lost its text with its border, so
         // the in-flight state shows on the icon — dimmed while a polish is
         // running, full alpha once it settles. The enabled/disabled pair is

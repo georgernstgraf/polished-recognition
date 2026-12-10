@@ -91,6 +91,13 @@ class WorkbenchRawContractTest {
     private fun WorkbenchActivity.rawPreviewScroll() =
         findViewById<MaxHeightScrollView>(R.id.workbench_raw_preview_scroll)
 
+    /**
+     * #256: the caption row is gone — the access button that heads the Raw
+     * bar (above the field) is the field's one switch.
+     */
+    private fun WorkbenchActivity.toggleRaw() =
+        findViewById<View>(R.id.raw_bar_top).findViewById<View>(R.id.raw_bar_toggle).performClick()
+
     private fun WorkbenchActivity.rawPreview() =
         findViewById<android.widget.TextView>(R.id.workbench_raw_preview)
 
@@ -116,7 +123,7 @@ class WorkbenchRawContractTest {
         val raw = activity.raw()
         val previewScroll = activity.rawPreviewScroll()
 
-        activity.click(R.id.workbench_raw_toggle)
+        activity.toggleRaw()
         idle()
 
         // The collapsed state is the PREVIEW area — visible, scrollable, and
@@ -158,7 +165,7 @@ class WorkbenchRawContractTest {
         activity.showNewest()
         val previewScroll = activity.rawPreviewScroll()
 
-        activity.click(R.id.workbench_raw_toggle)
+        activity.toggleRaw()
         idle()
 
         // Polished is empty: the preview may use the FULL remaining height
@@ -287,7 +294,7 @@ class WorkbenchRawContractTest {
 
         // The FULL branch (collapsed preview, no floor) DOES respond to the
         // synthetic row — bracketed by REMOVING it again.
-        activity.click(R.id.workbench_raw_toggle)
+        activity.toggleRaw()
         val previewScroll = activity.rawPreviewScroll()
         val withProbe = previewScroll.maxHeightPx
         assertThat(withProbe).isGreaterThan(0)

@@ -35,9 +35,18 @@
     - The Polished bar's BOTTOM copy is the sticky bar: a SIBLING below the
       StableScrollView (never its child).
 
+  #256 — THE BAR IS THE FIELD'S HEAD: the two caption rows ("Raw" · copy and
+  "Polished" · trash · promote · copy) are gone. The access button (#253) that
+  heads every bar is the ONE switch; each field's content sits directly
+  between its two bars, stacked tight (epic #249, wireframes A/B):
+    header · stamp · leftover actions · empty hint
+    raw_bar_top · raw preview · raw field · raw_bar_bottom
+    polished_bar_top · polished preview/placeholder · polished field
+    (polished_bar_bottom = the sticky bar, the scroll's sibling)
+
   Bar contents (both copies of a bar are identical):
-    Raw bar:      target language · Polish · Copy raw · Share
-    Polished bar: Polish (ask again) · Trash · Promote · Copy · Share
+    Raw bar:      access · target language · Polish · Copy raw · Share
+    Polished bar: access · Polish (ask again) · Trash · Promote · Copy · Share
 
   #250: the Raw bar is ONE layout (layout/workbench_bar_raw.xml), included
   twice (raw_bar_top/raw_bar_bottom); its child ids therefore exist TWICE —
@@ -56,8 +65,9 @@
   #213 icon wave: every icon button wears WorkbenchIconButton (borderless
   ripple, 48dp, icon drawn 1.5x, long-press tooltip); #238: the language rows
   are the signature RED PILL — their icons wear accent_on_red. The cards are
-  STACKED PIECES (card_section_top/middle/bottom) on the existing views, and
-  the page root is a StableScrollView that never scrolls itself (#240).
+  STACKED PIECES (card_section_middle/bottom since #256 dropped the top piece
+  with the caption rows) on the existing views, and the page root is a
+  StableScrollView that never scrolls itself (#240).
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/workbench_root"
@@ -230,59 +240,14 @@
                 android:layout_marginTop="8dp" />
 
             <!--
-              Raw: the summary row (chevron · label · copy · Collapse-Preview)
-              then the field. #189: a tap on the row collapses or expands the
-              section. #244: the Collapse-Preview control sits in the field row
-              of the COLLAPSED field and folds the preview area away entirely
-              (the row stays); a second tap — or the chevron — brings it back.
-            -->
-            <LinearLayout
-                android:id="@+id/workbench_raw_toggle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/card_section_top"
-                android:clickable="true"
-                android:contentDescription="@string/workbench_raw_toggle_desc"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="4dp"
-                android:paddingEnd="4dp">
+              #256: the CAPTION ROW that used to stand here (chevron · "Raw" ·
+              Copy) is deleted — the access button in the bar above is the
+              field's head and its one switch; the copy affordance lives in
+              the bar (raw_bar_copy).
 
-                <ImageView
-                    android:id="@+id/workbench_raw_chevron"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:importantForAccessibility="no"
-                    android:paddingStart="0dp"
-                    android:paddingEnd="6dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_chevron_down"
-                    android:tint="?android:attr/textColorSecondary" />
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/workbench_raw"
-                    android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-
-                <ImageButton
-                    android:id="@+id/workbench_copy_raw"
-                    style="@style/WorkbenchIconButton"
-                    android:contentDescription="@string/workbench_copy_raw_desc"
-                    android:src="@drawable/ic_copy"
-                    android:tooltipText="@string/workbench_copy_raw_desc"
-                    android:tint="?android:attr/textColorSecondary" />
-            </LinearLayout>
-
-            <!--
-              #244: the COLLAPSED Raw state is a real preview area again — a
-              greyed, read-only TextView (never the EditText, never focused)
-              inside its own capped scroller. An EMPTY raw shows the mandatory
+              #244: the COLLAPSED Raw state is a real preview area — a greyed,
+              read-only TextView (never the EditText, never focused) inside
+              its own capped scroller. An EMPTY raw shows the mandatory
               "None Yet" placeholder (a Leftover page shows neither). The two
               TextViews are mutually exclusive; the host carries them because
               a ScrollView hosts exactly one child.
@@ -379,68 +344,10 @@
                 android:layout_height="wrap_content" />
 
             <!--
-              #213: the Polished summary row carries the actions — chevron ·
-              label · trash · promote · copy. The row is the section's
-              accordion summary and stays visible in every state.
+              #213/#256: the Polished CAPTION ROW (chevron · "Polished" ·
+              trash · promote · copy) is deleted — the access button in the
+              bar above and the three actions of that bar carry it now.
             -->
-            <LinearLayout
-                android:id="@+id/workbench_polished_toggle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/card_section_top"
-                android:clickable="true"
-                android:contentDescription="@string/workbench_polished_toggle_desc"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="4dp"
-                android:paddingEnd="4dp">
-
-                <ImageView
-                    android:id="@+id/workbench_polished_chevron"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:importantForAccessibility="no"
-                    android:paddingStart="0dp"
-                    android:paddingEnd="6dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_chevron_down"
-                    android:tint="?android:attr/textColorSecondary" />
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/workbench_polished"
-                    android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-
-                <ImageButton
-                    android:id="@+id/workbench_clear_polished_b"
-                    style="@style/WorkbenchIconButton"
-                    android:contentDescription="@string/workbench_clear_polished"
-                    android:src="@drawable/ic_delete_outline"
-                    android:tooltipText="@string/workbench_clear_polished"
-                    android:tint="?android:attr/textColorSecondary" />
-
-                <ImageButton
-                    android:id="@+id/workbench_promote_b"
-                    style="@style/WorkbenchIconButton"
-                    android:contentDescription="@string/workbench_promote"
-                    android:src="@drawable/ic_promote"
-                    android:tooltipText="@string/workbench_promote"
-                    android:tint="?android:attr/textColorSecondary" />
-
-                <ImageButton
-                    android:id="@+id/workbench_copy_polished"
-                    style="@style/WorkbenchIconButton"
-                    android:contentDescription="@string/workbench_copy_polished_desc"
-                    android:src="@drawable/ic_copy"
-                    android:tooltipText="@string/workbench_copy_polished_desc"
-                    android:tint="?android:attr/textColorSecondary" />
-            </LinearLayout>
-
             <!-- #189: the one-line ellipsised preview of the collapsed
                  Polished section (filled only). -->
             <TextView

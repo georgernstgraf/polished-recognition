@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   #238: the section card, BOTTOM piece — the field end of a Workbench
-  section (the Raw scroller, the Polished action row). See
-  card_section_top.xml for why the card is pieces, not a wrapper.
+  section (the Raw scroller). The card is built from stacked pieces instead
+  of a wrapper ViewGroup (#256 deleted the TOP piece with the caption rows;
+  see card_section_middle.xml).
 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">

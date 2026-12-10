@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   #238: the section card, MIDDLE piece — a card body without its own corners
-  (the Raw preview line, the Polished field). See card_section_top.xml for
-  why the card is pieces, not a wrapper. GONE pieces simply do not draw, so
-  the stack stays seamless whichever rows the page state shows.
+  (the Raw preview line, the Polished field). The card is built from stacked
+  pieces instead of a wrapper ViewGroup, so the #239 height arithmetic
+  (`WorkbenchRawHeights.fixedRowsPx` walks the content LinearLayout's direct
+  children) sees the same children. #256 deleted the TOP piece: its only
+  consumer was the caption row, which is gone — the stack now starts with the
+  field bar.
 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
