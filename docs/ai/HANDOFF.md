@@ -16,7 +16,13 @@ Tastatur mehr beim Resume; Tastatur nur über ＋, Vorschau-Tap, Take-Start; off
 von #173-Entscheid 4 + #189-Eintragsvertrag, Commit `9948de4`) und **Befund 14** (Share-Logo:
 Paket-Fallback aus `lastShareComponent`, wenn `lastShareTarget` blank ist — denselben
 `ShareTarget.parse`-Parser wie die Direkt-Teil-Leiter; Logo auf 32 dp gepinnt — der „früher zu
-gross"-Schutz; idempotentes Repaint im `render()`, Commit `f772c68`). Beide gepusht, Hook-Suite
+gross"-Schutz; idempotentes Repaint im `render()`, Commit `f772c68`); dazu die
+**ROOT CAUSE** hinter dem fehlenden Logo: Android-11-Paketsichtbarkeit — ohne
+`<queries>`/`ACTION_SEND text/plain` wirft `getApplicationIcon` am Gerät
+`NameNotFoundException` (Robolectric sieht das nie), und das AdaptiveIconDrawable
+kommt mit LEEREN Bounds (der 32-dp-Pin ist RENDER-Bedingung). Manifest-Fix
+`dd6d183`, Owner-Urteil: „passt super jetzt"; Fallstrick in `pitfalls/workbench.md`.
+Beide gepusht, Hook-Suite
 grün, auf allen drei Geräten installiert (opo, A03, drittes Gerät). Checkliste im
 Bericht; **Owner-Verdikt 2026-12-10 spät: beide GUT** (Issue-Kommentar
 7602216673). Das Gesamt-Verdikt über die Runde bleibt beim
