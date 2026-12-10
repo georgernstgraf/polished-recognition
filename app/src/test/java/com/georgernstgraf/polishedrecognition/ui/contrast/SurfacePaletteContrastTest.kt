@@ -108,45 +108,6 @@ class SurfacePaletteContrastTest {
     }
 
     /**
-     * #264, #270-revised: the logo chip is a BACKGROUND role (like `surface_card`) —
-     * and since #270 ALL FOUR bars wear the same pale green pill, so it has ONE
-     * ground: the pill itself. It carries no text, so WCAG's 4.5:1 is not its
-     * floor; the floor is perceptibility — a disc that measures 1.0 against its
-     * ground is a disc nobody sees, i.e. the owner's "dezent" would have
-     * collapsed into "absent". The 1.3:1 floor pins "visible on the pill"
-     * without letting the disc shout. (The old warm sand #D8C9B2 FAILED this
-     * on the green — 1.16:1 — which is why #270 lightens the chip.)
-     */
-    @Test
-    @Config(qualifiers = "notnight")
-    fun `the logo chip is perceptible on the pill - light`() {
-        assertLogoChip()
-    }
-
-    @Test
-    @Config(qualifiers = "night")
-    fun `the logo chip is perceptible on the pill - night`() {
-        assertLogoChip()
-    }
-
-    private fun assertLogoChip() {
-        val context: Application = RuntimeEnvironment.getApplication()
-        val chip = colour(context, R.color.logo_chip)
-        assertWithMessage(
-            "logo_chip must be opaque — a translucent disc composites with whatever pill " +
-                "it sits on, so its measured ratio would be a lie"
-        ).that(Contrast.alpha(chip)).isEqualTo(0xFF)
-
-        val pill = colour(context, R.color.pill_accent)
-        val ratio = Contrast.contrastRatio(chip, pill)
-        assertWithMessage(
-            "logo_chip ${Contrast.hex(chip)} on the pill ${Contrast.hex(pill)} " +
-                "= ${Contrast.formatRatio(ratio)}:1 — below the 1.3:1 perceptibility " +
-                "floor: the chip must read as a circle on the green pill (#264/#270)"
-        ).that(ratio).isAtLeast(1.3)
-    }
-
-    /**
      * The palette is only real where it is WIRED: the Workbench must wear the roles, not
      * literals (XmlColorPolicyTest rule 1) and not theme defaults. Read as text, like
      * [XmlColorPolicyTest] does — this pins the #238/#270 wiring itself.
@@ -176,7 +137,6 @@ class SurfacePaletteContrastTest {
             "@color/surface" to "the page ground",
             "@drawable/accent_pill" to "the accent pill",
             "@color/pill_content" to "the pill's text pair",
-            "@drawable/app_icon_chip" to "the logo chip of the share pair (#264)",
         ).forEach { (reference, role) ->
             assertWithMessage("the workbench layouts no longer wire $role ($reference)")
                 .that(text).contains(reference)
@@ -200,13 +160,16 @@ class SurfacePaletteContrastTest {
         assertWithMessage("accent_pill.xml no longer fills with the palette's pill_accent")
             .that(pill.readText()).contains("@color/pill_accent")
 
-        // #264/#270: the chip's fill is the background role — a literal or a
-        // themed colour here would escape the two palettes.
+        // #270-revised: the direct slot sits directly on the pill — the chip
+        // is deleted. Pin its ABSENCE: a surviving reference or drawable file
+        // means the oval disc the owner rejected is back.
+        assertWithMessage(
+            "the workbench still wires the deleted chip — the direct slot sits " +
+                "directly on the pill green (#270-revised)"
+        ).that(text).doesNotContain("@drawable/app_icon_chip")
         val chip = File(res, "drawable/app_icon_chip.xml")
-        assertWithMessage("${chip.path} is missing — the wiring pin lost its file")
-            .that(chip.isFile).isTrue()
-        assertWithMessage("app_icon_chip.xml no longer fills with the palette's logo_chip")
-            .that(chip.readText()).contains("@color/logo_chip")
+        assertWithMessage("app_icon_chip.xml is deleted — the chip oval is retired (#270)")
+            .that(chip.isFile).isFalse()
 
         // The pill's text must be the explicit pair — a themed selector would dim the
         // disabled dropdown into unreadable grey on the pale green.

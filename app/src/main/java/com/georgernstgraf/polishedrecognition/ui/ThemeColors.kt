@@ -45,9 +45,6 @@ internal fun Context.themeColorStateList(attr: Int): ColorStateList {
  *    (#1B5E20 at 30 % alpha) as the ONE accent surface of ALL FOUR field bars,
  *    plus the explicitly pinned text/icon colour on it (the `accent_red` /
  *    `accent_on_red` pair is retired — the owner traded the red for the green);
- *  - `logo_chip` (#264, #270-revised) — the disc under a remembered app's logo —
- *    and the #270 share dummy — on the share pair; a background role that must
- *    stay perceptible on the pale green pill in both modes;
  *  - `text_primary_enabled` / `text_secondary_enabled` / `text_tertiary_enabled` /
  *    `text_disabled` — the #161 text palette, wired through the `res/color/text_*`
  *    selectors by the theme;

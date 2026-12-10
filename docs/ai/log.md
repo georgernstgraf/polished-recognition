@@ -1,5 +1,14 @@
 # Persistence Log
 
+## 2026-12-10, 23:20 (#270 — Befund 10 umgesetzt: Teilen-Chip gelöscht)
+- **Update** [decisions/workbench.md](decisions/workbench.md) — #264-Nachtrag: Direkt-Knopf versteckt sich nie (Dummy) und der Chip ist gelöscht (Spaltenbreiten-Oval); abgelöste Klauseln vermerkt.
+- **Update** [pitfalls/workbench.md](pitfalls/workbench.md) — neuer Fallstrick: Background-Disc auf Spaltenknopf folgt der Spaltenbreite → Oval; der #264-Skalierungs-Fallstrick trägt den Supersede-Verweis (Zähler 295 → 296, workbench 5 → 6).
+- **Update** [state/workbench.md](state/workbench.md) — #270-Abschnitt um Befund-10-Nachtrag.
+- **Update** [ARCHITECTURE.md](ARCHITECTURE.md), [CONVENTIONS.md](CONVENTIONS.md) — Chip-Ausnahme zurückgenommen: Direkt-Slot sitzt direkt auf dem Pillen-Grün (kein background, kein foreground-Ripple).
+- **Update** [STATE.md](STATE.md) — Statuszeile/Focus/Pending auf die laufende Feedback-Runde (9 von 10 Befunden drin, Befund 9 aktiv).
+- **Update** [HANDOFF.md](HANDOFF.md) — Befund 10 auf „GEFIXT"; Repo-State korrigiert (7+8 sind committed `ee88b4d`), nächste Schritte gestrafft.
+- **Code** (eigener Commit): `workbench_bar_share.xml` ohne background/foreground/scaleX/Y, `app_icon_chip.xml` + `logo_chip` (beide Paletten) gelöscht, `ThemeColors.kt`-KDoc, `SurfacePaletteContrastTest` + `WorkbenchLayoutPolicyTest` Pins umgedreht.
+
 ## 2026-12-10, 22:35 (#270 — Feedback-Runde läuft: Befunde 1–10, 7+8 umgesetzt, 9 aktiv im Debugging, 10 beschrieben)
 - **Update** [decisions/workbench.md](decisions/workbench.md) — Entscheid 2026-12-10 (#270): EINE blassgrüne Pille für alle 4 Leisten (`pill_accent` = App-Icon-Grün, `pill_content` gepinnt, `neutral_pill`/`accent_red`/`accent_on_red` gelöscht), Teilen-Dummy (Slot nie weg, Paar immer 2 Spalten), ✦ auf 180° (Regeln 3/4/12/13 inline revidiert), Glyph-Skala 1,2×, explizit regular (Spinner-Label + Raw-Feld); Nachtrag: Vorkomposit OPAK (Befund 7) + Scroll-Band (Befund 8).
 - **Update** [pitfalls/workbench.md](pitfalls/workbench.md) — zwei neue Fallstricke: Grund-Änderung → darauf sitzende Rollen neu messen (logo_chip 1,16:1 auf Grün, Chip hell `#F6F1E6`); transluzenter Grund auf Z-gehobener Klebefläche ist ein Fenster → Vorkomposit opak + Band-Clip (`StickyBars.topBand/bottomBand` → `StableScrollView.setContentBand`).

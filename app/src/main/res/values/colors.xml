@@ -80,12 +80,4 @@
     <color name="card_outline">#E0D5BF</color>
     <color name="pill_accent">#B1C2A8</color>
     <color name="pill_content">#404040</color>
-
-    <!-- #264, #270-revised: the disc under a remembered app's logo (and the
-         #270 share dummy) on the share pair. ALL FOUR bars now wear the same
-         pale green pill, so the disc has ONE ground — the pill composite
-         #B1C2A8 — and the old warm sand #D8C9B2 vanished on it (1.16:1, under
-         the 1.3 floor). A near-white warm tone reads again: 1.67:1 on the
-         pill. "Sichtbar, aber dezent" (owner). -->
-    <color name="logo_chip">#F6F1E6</color>
 </resources>

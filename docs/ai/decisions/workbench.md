@@ -312,6 +312,25 @@ Wirkung. Jetzt sind es zwei Knöpfe mit zwei Bedeutungen.
   Audio-Teilen der Reste-Seite, das IME, `app/lint.xml`.
 
 
+### #270-Nachtrag (2026-12-10, zwei Revisionen durch die Owner-Feedback-Runde)
+
+Die beiden Knopf-Lebenszyklus-Klauseln oben sind ABEGLÖST; die Leiter des direkten Sendens und
+der Tint-Satz bleiben unverändert:
+
+- **Der Direkt-Knopf versteckt sich NIE mehr.** #270 (Owner: „das icon … fehlt auf allen 4
+  Leisten"): vor der ersten Wahl trägt er das DUMMY (`ic_share_target_placeholder`, die
+  abgedunkelte App-Silhouette), danach das echte, nie getintete Logo; ein veraltetes Ziel fällt
+  aufs Dummy zurück. Das Paar spannt deshalb IMMER zwei Spalten („one column per VISIBLE button"
+  ist ausgemustert).
+- **Der Chip ist GELÖSCHT (#270-revised, Befund 10).** Der Owner: der Disc wirke „elliptisch".
+  Ursache: als Spaltenknopf (width 0dp + weight) füllt der Disc-Background die SPALTENBREITE —
+  auf den umgebrochenen Leisten war das kein Kreis, sondern ein Oval. `app_icon_chip` und
+  `logo_chip` sind aus beiden Paletten gestrichen, der Knopf sitzt direkt auf dem Pillen-Grün
+  (Style-Ripple, 8dp Atemring). Die Kontrast-Messung der Scheibe (1,67:1) entfällt mit dem Grund;
+  die `logo_chip`-Ampel-Klausel oben ist Geschichte. Pin: „kein background-Attribut" +
+  „drawable-Datei gelöscht" (`WorkbenchLayoutPolicyTest`, `SurfacePaletteContrastTest`).
+
+
 ## 2026-12-10: #257 — Inhalte tragen keinen eigenen Rahmen mehr: die Leisten sind der Rahmen, EIN Texteinzug von 8 dp
 
 Der Owner (Wireframe B im Epik): „nicht noch ein extra Rahmen, hier einfach editierbar sein" und

@@ -56,6 +56,13 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   `StableScrollView.setContentBand` clippt jeden Draw. Scroll-REICHWEITE unangetastet (an
   den Enden offenes Band — das Textende bleibt erreichbar, kein Feedback-Loop); die
   Stickyness selbst unberührt (Owner: „perfekt").
+- **Nachtrag — Befund 10 (Teilen-Chip, gleicher Tag):** der Chip-Disc unter dem Direkt-Knopf
+  war als Spaltenknopf ein OVAL (der Disc füllt die Spaltenbreite) → der Disc fliegt komplett
+  raus: `bar_share_direct` ohne background, Style-Ripple + 8dp Padding, `app_icon_chip`/
+  `logo_chip` in beiden Paletten GELÖSCHT; Pins umgedreht (kein background-Attribut, Datei
+  weg), ThemeColors-KDoc, ARCHITECTURE, CONVENTIONS (Chip-Ausnahme zurückgenommen), help.html
+  (nennt den Disc nie — nichts zu ändern), decisions/workbench.md (#264-Nachtrag). Dummy UND
+  echtes Logo sitzen direkt auf dem Pillen-Grün.
 
 ## #268 — der Abschluss: Doku, Wissens-Check und Gesamtprüfung; die Sandwich-Welle ist fertig (2026-12-10, implementiert)
 

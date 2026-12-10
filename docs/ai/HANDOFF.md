@@ -3,7 +3,7 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T22:35:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T23:20:00Z }
 status: stable
 ---
 
@@ -50,27 +50,22 @@ installiert (Owner lief selbst `installrelease`). Danach kamen vier weitere Befu
    - Der Screen-Verdacht Nr. 2: die Interaktion Band-Clip × `scrollRawToCaret` (Caret-Snap
      während des Seitenwechsels) — der Caret-Snap feuert beim ◀ (Textwechsel re-armed den
      Gate) und scrollt, während die Sektions-Geometrie noch alt ist.
-4. **Befund 10 (Teilen-Chip) — OFFEN, klar beschrieben:** der Chip-Disc („elliptischer
-   background", das Oval entsteht, weil der Disc die Spaltenbreite füllt) fliegt komplett raus:
-   `bar_share_direct` verliert `android:background="@drawable/app_icon_chip"` (und die
-   `scaleX/Y=1`-Ausnahme kann dann entfallen — der Disc-Clip-Grund ist weg), Dummy UND später
-   das echte Logo sitzen DIREKT auf dem Pillen-Grün. Mitziehen: `app_icon_chip` + `logo_chip`
-   löschen (beide Paletten), `SurfacePaletteContrastTest` (Logo-Chip-Test + Wiring-Pin),
-   `WorkbenchLayoutPolicyTest` (background-Pin → „kein background-Attribut"), KDoc in
-   `SharePair`/`workbench_bar_share.xml`, help.html-Absatz. Owner-Befund-Wortlaut im
-   Chat; „bitte rückfragen, wenn das nicht klar ist" — es ist klar.
+4. **Befund 10 (Teilen-Chip) — GEFIXT:** der Chip-Disc („elliptischer background") fliegt
+   komplett raus: `bar_share_direct` trägt KEIN background mehr (Style-Ripple + 8dp Padding,
+   keine `scaleX/Y=1`-Ausnahme mehr — der Disc-Clip-Grund ist weg), Dummy UND echtes Logo
+   sitzen DIREKT auf dem Pillen-Grün. `app_icon_chip` + `logo_chip` gelöscht (beide Paletten),
+   `SurfacePaletteContrastTest` (Chip-Tests entfernt, Abwesenheits-Pins), `WorkbenchLayoutPolicyTest`
+   (background-Pin umgedreht → „kein background-Attribut" + Datei-gelöscht-Pin), ThemeColors-KDoc,
+   help.html (nennt den Disc nie — nichts zu ändern), decisions/workbench.md (#264-Nachtrag),
+   pitfalls/workbench.md (Spaltenbreiten-Oval-Fallstrick).
 
-**Repo-State:** die Befund-7/8-Umsetzung (opake Pille, Band-Clip, `StickyBars`-Erweiterung,
-Tests, knowledge-Updates in decisions/pitfalls/state/workbench + ARCHITECTURE.md) liegt
-UNCOMMITTED im Arbeitsverzeichnis, zusammen mit den temporären Diagnose-Logs. Die
-Persistenz-Pass (HANDOFF/STATE/HISTORY/index/log, okf-check) ist TEILWEISE: decisions/,
-pitfalls/, state/, ARCHITECTURE.md sind auf #270-Stand (inkl. Befunde 7/8); HISTORY.md,
-STATE.md, `index.md`-Zähler und `log.md` fehlen noch. FEATURES.md-Satz kommt beim Issue-Schluss.
+**Repo-State:** die Befund-7/8-Umsetzung ist committed (`ee88b4d`, gepusht). Befund 10 liegt
+als ZWEITER Commit vor dem nächsten Push bereit (Suite grün, Lint-Anteil im Testlauf).
 
-**Nächste Session:** (1) Befund 9 debuggen (Schritte oben), (2) Befund 10 umsetzen, (3) Diagnose-
-Logs entscheiden, (4) Suite grün → Commit(s) mit #270 → Push (pre-push-Hook läuft), (5)
-Persistenz-Pass fertigstellen (HISTORY/STATE/index/log + okf-check), (6) Issue-Kommentar mit
-Befunden 7–10 + Owner-Checkliste, `owner-verdict`-Label bleibt.
+**Nächste Session:** (1) Befund 9 debuggen (Schritte oben), (2) Diagnose-Logs entscheiden,
+(3) Commit für Befund 10 pushen + installRelease auf die angeschlossenen Geräte, (4) Suite
+grün halten, (5) Persistenz-Pass fertigstellen (HISTORY/STATE-Abschluss, okf-check), (6)
+Issue-Kommentar mit Befunden 7–10 + Owner-Checkliste, `owner-verdict`-Label bleibt.
 
 **Aus der Wellen-Abnahme noch offen (unverändert):** das Pixel startet die App nicht (`Error
 type 3`, GrapheneOS-USB-Sperre — Neustart/Entsperren löst es mutmaßlich); auf dem A03 rutschte

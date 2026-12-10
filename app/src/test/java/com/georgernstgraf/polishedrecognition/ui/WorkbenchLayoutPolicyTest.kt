@@ -894,8 +894,9 @@ class WorkbenchLayoutPolicyTest {
      * #244/#250/#251/#264/#270: the share PAIR sits on every field bar — the
      * glyph that opens the picker (always, in the bar's tint) and the slot
      * beside it that sends straight to the remembered app (the #270 dummy
-     * until the first choice, then the logo, untinted on a subtle chip). ONE
-     * module, included by both bars.
+     * until the first choice, then the logo, untinted, sitting DIRECTLY on
+     * the pill green — #270-revised deleted the chip). ONE module, included
+     * by both bars.
      */
     @Test
     fun `every field bar carries the share pair`() {
@@ -957,22 +958,20 @@ class WorkbenchLayoutPolicyTest {
             violations += "line ${direct.line} bar_share_direct: declares visibility=" +
                 "${direct.attributes["android:visibility"]} — the slot never hides (#270)"
         }
-        if (direct.attributes["android:background"] != "@drawable/app_icon_chip") {
-            violations += "line ${direct.line} bar_share_direct: background=" +
-                "${direct.attributes["android:background"]} — the logo sits on the subtle " +
-                "circle chip (@drawable/app_icon_chip, #264)"
+        // #270-revised (owner finding): the chip disc read as an OVAL — it
+        // filled the column width on the wrapped bars — and flew out. The
+        // slot sits directly on the pill green: no background attribute, and
+        // the chip drawable is deleted (a surviving pin means the oval is
+        // back).
+        if (direct.attributes.containsKey("android:background")) {
+            violations += "line ${direct.line} bar_share_direct: declares background=" +
+                "${direct.attributes["android:background"]} — the direct slot sits " +
+                "directly on the pill green, no chip (#270-revised)"
         }
 
-        // The chip is a real disc in the palette's role, not a literal.
         val chip = File(moduleDir(), "src/main/res/drawable/app_icon_chip.xml")
-        assertWithMessage("${chip.path} is missing — the logo lost its chip")
-            .that(chip.isFile).isTrue()
-        val chipText = chip.readText()
-        if (!chipText.contains("@color/logo_chip")) {
-            violations += "app_icon_chip.xml must fill with @color/logo_chip"
-        }
-        if (!chipText.contains("android:shape=\"oval\"")) {
-            violations += "app_icon_chip.xml must be a circle (oval)"
+        if (chip.isFile) {
+            violations += "${chip.path} still exists — the chip oval is retired (#270-revised)"
         }
 
         assertWithMessage("the share pair is not wired to the share glyph:\n" +

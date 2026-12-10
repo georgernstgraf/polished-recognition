@@ -16,16 +16,15 @@
   first pick it wears the DUMMY (`ic_share_target_placeholder`, the darkened
   app silhouette), so the "share to the last app" slot is visible on all four
   bars from the start. SharePair paints the remembered app's logo (never
-  tinted — R2/N2) over the chip on the first pick and falls back to the dummy
+  tinted — R2/N2) directly onto the pill green on the first pick and falls back to the dummy
   when the target is forgotten or fails to load.
 
-  The chip is 4dp inset inside the 48dp target (`@drawable/app_icon_chip`,
-  the near-white disc in `@color/logo_chip`) and the logo keeps an 8dp
-  breathing ring inside it. The button does not wear the style's glyph scale:
-  a scaled background disc would be clipped by the 48dp bar, so this one
-  draws at its own box size and the logo sits INSIDE the disc instead of on
-  top of it. Its ripple comes from `android:foreground`, because the
-  background is the chip itself.
+  #270-revised (owner finding): the direct button sits DIRECTLY on the
+  pill's green — no disc of its own. The old chip circle filled the column
+  width on the wrapped bars and read as a distracting oval; it is deleted
+  (`app_icon_chip` / `logo_chip` retired). The button keeps the style's
+  borderless ripple, the plain 48dp square and the 8dp padding — the dummy
+  silhouette and the real logo breathe against the green, no background.
 
   #265: the pair is a row of the bar like any other, so it is a `ui/DividedRow`
   too — the stroke between glyph and logo (epic #249, wireframe A: `[Sh] | [Tm]`)
@@ -48,12 +47,8 @@
     <ImageButton
         android:id="@+id/bar_share_direct"
         style="@style/WorkbenchIconButton"
-        android:background="@drawable/app_icon_chip"
         android:contentDescription="@string/workbench_share_direct"
-        android:foreground="?android:attr/selectableItemBackgroundBorderless"
         android:padding="8dp"
-        android:scaleX="1"
-        android:scaleY="1"
         android:src="@drawable/ic_share_target_placeholder"
         android:tooltipText="@string/workbench_share_direct" />
 </com.georgernstgraf.polishedrecognition.ui.DividedRow>

@@ -14,7 +14,7 @@ router; entries live here. An entry is a top-level `-` item of the theme body �
 * [session-lifecycle.md](session-lifecycle.md) - Pitfalls — Session Lifecycle: Recording state machines: pause/resume/cancel, auto-start, rotation and rebind, the journal, the offline/recovery path and the post-send park. (16 entries)
 * [audio-pipeline.md](audio-pipeline.md) - Pitfalls — Audio Pipeline: Capture, spooling, slicing, seams, pre-roll, compression, evidence retention and the forensic bundle contents. (25 entries)
 * [stt-providers.md](stt-providers.md) - Pitfalls — STT, LLM and Providers: HTTP shape, provider endpoints and models, uploads, language handling, Whisper behaviour and latency. (34 entries)
-* [workbench.md](workbench.md) - Pitfalls — Workbench: The Workbench store and its pages: instances, focus rules, and the dictation ring. (5 entries)
+* [workbench.md](workbench.md) - Pitfalls — Workbench: The Workbench store and its pages: instances, focus rules, and the dictation ring. (6 entries)
 * [recognition-service.md](recognition-service.md) - Pitfalls — RecognitionService: The bound Android speech service and its caller-facing contract. (8 entries)
 * [testing.md](testing.md) - Pitfalls — Testing and the Harness: Robolectric, MockK, Truth, the Gradle test tasks, heap and flake behaviour — facts that only exist because of the harness. (32 entries)
 * [device-lab.md](device-lab.md) - Pitfalls — Devices and the Lab: Oplus/OnePlus, Samsung and Pixel/GrapheneOS behaviour, adb and shell tricks, emulators and the on-device capture pipeline. (28 entries)

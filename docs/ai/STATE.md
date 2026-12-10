@@ -3,13 +3,13 @@ type: State
 title: Project State
 description: Current project status and pointers to the open threads.
 tags: [knowledge, state]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T20:40:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T23:20:00Z }
 status: stable
 ---
 
 # Project State
 
-Current status as of 2026-12-10 (night): **#249 (Sandwich) ist FERTIG — 20 von 20 Tickets.** #250 ist CLOSED (Owner-Verdikt grün), #251–#267, #268 und #242 (Wrap-Spinner, Ticket 19) sind implementiert, grün verifiziert und tragen `owner-verdict`; der Release `a9ef9ec` (mit dem Aggregate-Review-Fix: EditText-Kästchen unter dem offenen Raw-Feld war real, `@null` + Testpin) liegt auf ALLEN DREI Geräten (A03 07:48, Pixel 07:49, OnePlus 08:39, in-place 2026-12-10). Die abgelösten Entscheidungen (#239-RAW-Vertrag, #244-Leisten-Regel + Deckel, #240 „Seite bewegt sich nicht") stehen mit Begründung in `decisions/workbench.md` (2026-12-09). **Nächster Schritt: die Owner-Abnahme des Sandwiches am Gerät — in einer NEUEN Session** (Checkliste A–E im Issue #268, Sammelpunkte im Handoff-Kopf). Das UI-Redesign-Verfahren (#235) bleibt RUNNING; die SDK-Wellen #245 (minSdk-Patch), #246 (targetSdk-Patch), #247 (Aufräumen) und Watch #248 (Play Large-Screen verifizieren) warten hinter der Abnahme.
+Current status as of 2026-12-10 (late night): **#270 (Feedback-Runde zur Sandwich-Abnahme) LÄUFT — 9 von 10 Befunden umgesetzt.** Befunde 1–6 (`64cec85`), 7+8 (opake Vorkomposit-Pille + Scroll-Band, `ee88b4d`) und 10 (Teilen-Chip gelöscht) sind umgesetzt, grün verifiziert und (7+8) auf allen drei Geräten installiert; Befund 9 (BLACK SCREEN auf ◀) ist im aktiven Debugging (instrumentiert, Owner-Sequenz ausstehend). Der Verdikt-Queue-Schnitt steht in [HANDOFF.md](HANDOFF.md); die SDK-Wellen #245/#246/#247 + Watch #248 warten hinter der Abnahme.
 
 Open verdict queue (all `owner-verdict`, to verify against the installed builds): the whole sandwich (#251–#268 plus #242), plus #238, #239/#240, #233, #232, #230, #229, #228, #226, #225, #224, #223, #222, #219/#217, #214, #153, #210, #205/#207 — the detailed owner checks live in [HANDOFF.md](HANDOFF.md), the per-issue implementation detail in the `state/` theme files. (#205 and #207 were closed as obsolete by #231 — their content is contract C, which is shipped.)
 
@@ -30,12 +30,13 @@ file listed above.
 
 ## Current Focus
 
-**#249 FERTIG (2026-12-10) — die Sandwich-Welle ist durch, der Owner prüft am Gerät.** Ticket 20 (#268) hat die Begleit-Doku (help, FEATURES, CONVENTIONS, Entscheidungs-Eintrag) auf die neue Sprache gebracht und die Gesamtprüfung erzwungen grün gefahren; alle 19 davor sind implementiert, #250 sogar schon abgenommen. Die abgelösten Verträge stehen in `decisions/workbench.md` (2026-12-09: „Sandwich"), die Umsetzungsdetails je Ticket in [state/workbench.md](state/workbench.md). Danach, in dieser Reihenfolge: die Owner-Abnahme, dann die SDK-Wellen #245/#246/#247.
+**#270 — Feedback-Runde zur Sandwich-Abnahme (läuft).** Der Owner prüft das Sandwich am Gerät und liefert Befunde in Runden; jede Runde wird umgesetzt, verifiziert und installiert (In-place, `installRelease`). Befunde 1–6, 7+8 und 10 sind drin (`64cec85`, `ee88b4d` + Chip-Commit), Befund 9 (Black Screen auf ◀) aktiv im Debugging — Diagnose-Schritte in [HANDOFF.md](HANDOFF.md). Danach: SDK-Wellen #245/#246/#247.
 
 **#243 CLOSED (2026-12-08, Evaluation-only — die SDK-Wellen sind ausgerufen).** Evaluationstick: kein Code, Repo unverändert (`d295ba1`); Bericht = Issue-Kommentar, Plan-Kommentar 7530707901 = kanonischer Plan (Revision 4). Zentrale Korrekturen der Issue-Analyse: OGG-Muxer + Opus-Encoder seit API 29 (nicht 30), `String.isBlank()` seit 33 (Extension-Bindung, keine Rewrite-Welle), `ACCESS_LOCAL_NETWORK` als Welle-B-Kernposten, Play-Deklaration 25.08.2027. Owner-Entscheidungen + Wellenaufteilung: `decisions/build-release.md` (2026-12-08-Eintrag), Umsetzungsdetail: [state/build-release.md](state/build-release.md) (Abschnitt „#243").
 
 ## Pending
 
+- [ ] **#270 — Feedback-Runde**: Befund 9 (Black Screen auf ◀) debuggen — nächste Schritte: Owner fährt die Sequenz MIT Instrumentierung (`adb logcat -d -s WorkbenchBand:D`), `navigate(older=true)`-Render-Pfad prüfen, Robolectric-Test „tief scrollen, Tastatur zu/auf, ◀" mit Band-Werten + Sichtbarkeits-Matrix. Nach dem Abschluss: Diagnose-Logs streichen oder entscheiden, FEATURES-Satz, Issue-Kommentar, `owner-verdict` bleibt.
 - [ ] **#249-Sandwich: Owner-Abnahme** (`owner-verdict` auf #251–#268 und #242; #250 ist CLOSED). Die Checkliste A–E (alles zugeklappt = Wireframe A; Raw offen mit Tastatur = B, Cursor sichtbar; Polished offen = C; A03: Pille bricht um = D; erstes Teilen = E; langes Feld scrollen → Leisten kleben) steht im Issue #268. Der Release liegt auf allen drei Geräten.
 - [ ] **#245/#246/#247 (SDK-Wellen aus #243, starten nach der Sandwich-Abnahme)**: minSdk 29-Patch (#245: Lint-Inventar per NewApi-Lauf, API-29-Emulator-Matrix mit VIER Vorbedingungen, die vier „API 30"-Wissenskorrekturen, README.md:164 amending), targetSdk 37-Patch (#246: `ACCESS_LOCAL_NETWORK`-Konzept, CT-Verifikation, OldTargetApi-Einlösung, Update-Notices im selben Zug, Play-Deklaration 25.08.2027), Aufräumen (#247). Plan = Issue-Kommentar 7530707901 auf #243; Bericht = 7531993674.
 - [ ] **#248 (Watch)**: Play Large-Screen-Quality Stufe 3 ab April 2027 (Pressebericht, unverifiziert) — gegen die offizielle Quelle verifizieren und mit dem 2027er Release-Timing (#246) zusammenbringen.

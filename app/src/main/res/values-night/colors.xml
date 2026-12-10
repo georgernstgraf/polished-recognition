@@ -50,10 +50,4 @@
     <color name="card_outline">#4E463C</color>
     <color name="pill_accent">#23341E</color>
     <color name="pill_content">#C0C0C0</color>
-
-    <!-- #264, #270-revised: the share pair's logo disc, night twin — the mid
-         warm grey on the night pill composite #23341E = 1.67:1 (floor 1.3:1,
-         pinned by SurfacePaletteContrastTest). A light disc would glare at
-         night; this one is the middle ground. -->
-    <color name="logo_chip">#575046</color>
 </resources>
