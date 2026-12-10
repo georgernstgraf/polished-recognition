@@ -5,13 +5,49 @@ description: The Workbench pages, the entry model, the polish sites and the reco
 tags: [knowledge, state, workbench]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-10T12:00:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
-sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251", "#253", "#254", "#255", "#256", "#257", "#263", "#264"]
+sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251", "#253", "#254", "#255", "#256", "#257", "#263", "#264", "#265"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #265 — die Pille bricht um, verteilt gleichmäßig und zeichnet ihre Trennstriche selbst (2026-12-10, implementiert)
+
+- **Produktion:** neu `ui/WorkbenchBarPolicy.kt` (rein: `twoRows(availablePx, fixedPx,
+  languageMinPx)`, `LANGUAGE_FLOOR_DP = 56`, `languageFloorPx`, `languageWidthPx`) und
+  `ui/DividedRow.kt` (LinearLayout-Unterklasse, zeichnet in `dispatchDraw` einen 1-dp-Strich
+  über 20 dp Höhe zwischen SICHTBAREN Nachbarn, Farbe `@color/recording_divider`; nur bei
+  `orientation == HORIZONTAL`; `onMeasuredWidth`-Hook für die Anordnung). `workbench_bar_raw.xml`
+  ist jetzt Pille → `raw_bar_head` (Zugriff + Sprache) + `raw_bar_actions` (✦, Copy, Teilen-Paar),
+  Wurzel-Orientierung = Umbruch, Zweizeiler ist der XML-Default; `workbench_bar_polished.xml`
+  verteilt fünf Spalten (`0dp` + Gewicht, Zugriffsknopf erste Spalte);
+  `workbench_bar_share.xml`-Wurzel ist ein `DividedRow` (Strich zwischen Glyph und Logo,
+  Wireframe A).
+- **Regeln:** `ui/RawBar.applyArrangement` entscheidet bei jedem Measure (über den
+  `DividedRow.onMeasuredWidth`-Hook — der ERSTE Layoutdurchlauf ist schon richtig), bei jeder
+  Layout-Änderung und bei jedem Sprachtext-Wechsel; `fixedPx` = 48 dp × (3 + sichtbare
+  Teilen-Knöpfe), `languageMinPx` = max(56 dp, `paint.measureText(Name) + Feld-Polster`).
+  Einzeilig: Kopfzeile nimmt den Rest (`weight 1`), Aktionszeile huggt ihre 48-dp-Knöpfe.
+  Zweizeilig: beide Zeilen `match_parent`, ✦/Copy `0dp`+Gewicht 1, Teilen-Paar `0dp`+Gewicht
+  = sichtbare Knöpfe (1 ohne, 2 mit gemerktem Ziel). `ui/SharePair.distributeAsColumns(on)`
+  besitzt den Spaltenanteil des Paares und meldet Änderungen über `onButtonsChanged` an die
+  Leiste (das gemerkte Logo ist eine 48-dp-Spalte mehr).
+- **Tests:** `WorkbenchBarPolicyTest` 5 (passt, lange Sprache bricht auf beiden Geräten um,
+  exakte Passung + 1 px, Boden 56 dp, eine Spalte mehr = #242), `WorkbenchBarArrangementTest` 4
+  (Robolectric: 412 dp einzeilig, 320 dp mit Logo zweizeilig, 412 dp mit Logo einzeilig,
+  Polished-Spalten in beiden Kopien), `WorkbenchLayoutPolicyTest` 17 → 21 (#265-Struktur,
+  Polished-Spalten, DividedRow-/Strich-Pins).
+- **Verifikation:** `./gradlew test lintDebug --rerun-tasks` grün (app 983, core 316,
+  analyzer 55; 0 Failures, 12 opt-in Render-Skips; Lint „No issues found"), die drei
+  Kontrast-Audits bei null Verletzungen. Geometrie am Renderer gegengeprüft (native graphics,
+  320 dp mit Logo): Pille 288×106, Zeile 1 Zugriff 48 + Sprache 228, Zeile 2 69/69/138
+  (vier gleiche Spalten), Polished 46/46/47/47/94 (sechs gleiche Spalten), Striche exakt auf
+  den Spaltengrenzen.
+- **Nicht am Gerät geprüft (bewusst):** die Schecks der Owner-Checkliste (OnePlus „English"
+  einzeilig, A03 „LLM, keep language" zweizeilig, Polished-Verteilung, Hell/Dunkel) — sie
+  stehen im Issue-Kommentar zu #265.
 
 ## #264 — das Teilen-Paar: Picker-Glyph und Direkt-Knopf mit App-Logo (2026-12-10, implementiert)
 

@@ -11,6 +11,42 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-10: #265 — die Pille bricht NACH der Sprachwahl um; die Zeile zeichnet ihre Trennstriche selbst; 56 dp sind der Boden, nicht die Messung
+
+Der Owner (Epik #249, Regel 10): „es dürfen 2 Reihen werden auf kleinen Handys … `{display: flex;
+flex-wrap: wrap; justify-content: space-around;}`. und lass die zwischenräume optisch etwas
+hervortreten." Drei Entscheidungen tragen das:
+
+- **Der Umbruch ist eine Orientierung, kein Mechanismus.** Die Pille ist eine Zeile aus zwei
+  Zeilen (`raw_bar_head` = Zugriff + Sprache, `raw_bar_actions` = ✦/Copy/Teilen); `ui/RawBar`
+  schaltet nur die Orientierung der äußeren Zeile und die Breiten der beiden Zeilen. Ein
+  Flow-Layout, ein zweiter Layout-Satz oder ein programmatisches Umhängen von Views wäre die
+  zweite Wahrheit für dieselbe Pille. Konsequenz: der Zweizeiler ist der XML-DEFAULT (der Fall,
+  der nie brechen darf), der Einzeiler wird bei gemessener Breite freigegeben.
+- **Die Zeile zeichnet, nicht eine Trenner-View.** `ui/DividedRow.dispatchDraw` malt 1 dp ×
+  20 dp in `@color/recording_divider` zwischen SICHTBAREN Nachbarn. Eine `<View>` wie in der
+  Tastaturleiste gehört zu EINEM Zwischenraum EINER Anordnung und bleibt beim Umbruch als
+  verwaister Strich stehen (das Argument des Issues); die gezeichnete Variante existiert genau
+  dort, wo zwei sichtbare Nachbarn sich treffen — auch im Teilen-Paar, wo das Logo erscheint
+  und verschwindet. Nur horizontale Zeilen zeichnen (vertikal gestapelt wäre der Strich ein
+  Fremdkörper).
+- **56 dp ist der Boden, die Textbreite die Wahrheit.** Die Regel lautet
+  `fixedPx + languageMinPx > availablePx`, und der Aufrufer übergibt
+  `min(max(56 dp, Textbreite + Feld-Polster))`: der Sprachname darf nicht unter 56 dp sinken
+  (dann wäre er ein Stumpf), aber solange er passt, bleibt die Pille einzeilig. Mit „English"
+  (≈60 dp) passt sie auf beiden Geräten; „LLM, keep language" (≈150 dp) bricht auf dem A03
+  (316 dp) um und — sobald das Teilen-Logo da ist (240 dp Knöpfe) — auch auf dem OnePlus
+  (349 dp). Kein Hexenwerk, nur die gemessene Arithmetik des Issues.
+- **Die Anordnung muss im `onMeasure` stehen, nicht im Layout-Listener.** Ein Layout-Listener
+  feuert NACH dem Durchlauf; die erste gezeichnete Frame zeigte sonst den XML-Default (gemessen
+  2026-12-10: die zweizeilige Geometrie erschien erst nach einem zweiten Durchlauf). Deshalb
+  der schmale Hook `DividedRow.onMeasuredWidth`, den nur die Pille bezahlt.
+- **Das Teilen-Paar ist eine Spalte pro SICHTBAREM Knopf.** `weight = 2` mit gemerktem Logo
+  (vier gleiche Spalten in Zeile 2, sechs in der Polished-Leiste — Wireframes C/D), `weight = 1`
+  ohne (fünf Spalten, Wireframe E). Ein Paar mit zwei Spalten und einem Knopf ließe den Glyph
+  in einer halben Spalte schwimmen; `SharePair.distributeAsColumns` besitzt den Anteil und
+  meldet jede Sichtbarkeitsänderung an die Leiste zurück.
+
 ## 2026-12-10: #264 — das Teilen-Paar: der Glyph öffnet den Picker, das App-Logo sendet direkt; `logo_chip` ist eine Hintergrund-Rolle mit ZWEI Gründen
 
 Der Owner (Epik #249, Regel 12): „der share icon soll den app-picker öffnen. und der icon rechts
