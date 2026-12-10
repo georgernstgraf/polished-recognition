@@ -120,6 +120,13 @@ internal class SharePair(private val root: View, tintSource: ImageView) {
      * say "an app logo will sit here", so it stays untinted like the logo
      * (its colour lives in the drawable). The glyph is untouched either way:
      * the picker is the fallback, and it is never the logo.
+     *
+     * #270 (finding 14): a real logo is PINNED to the icon area (the 48-dp
+     * button minus its 8-dp padding = 32 dp) whenever its bounds are empty
+     * or larger — an oversized launcher drawable (an `AdaptiveIconDrawable`
+     * has no fixed intrinsic size) can never paint past the button. The
+     * owner remembers the logo "was there before, it was just too large":
+     * the pin is exactly that guarantee, in the same 32-dp size as today.
      */
     fun showTarget(icon: Drawable?) {
         if (icon == null) {
@@ -127,6 +134,13 @@ internal class SharePair(private val root: View, tintSource: ImageView) {
             // imitation logo.
             direct.setImageResource(R.drawable.ic_share_target_placeholder)
         } else {
+            // #270 (finding 14): keep the logo inside the icon area.
+            val iconPx = (ICON_DP * direct.resources.displayMetrics.density).toInt()
+            if (icon.bounds.isEmpty ||
+                icon.bounds.width() > iconPx || icon.bounds.height() > iconPx
+            ) {
+                icon.setBounds(0, 0, iconPx, iconPx)
+            }
             direct.setImageDrawable(icon)
         }
         // R2/N2: a foreign app's logo — and its placeholder — keep their own
@@ -143,6 +157,12 @@ internal class SharePair(private val root: View, tintSource: ImageView) {
     companion object {
         /** The 48-dp square every bar button gets from `@style/WorkbenchIconButton` (#213). */
         private const val BUTTON_DP = 48
+
+        /**
+         * #270 (finding 14): the icon area inside the button — the 48-dp
+         * square minus the 8-dp padding on each side (`workbench_bar_share.xml`).
+         */
+        private const val ICON_DP = BUTTON_DP - 2 * 8
 
         /** #270: the pair always spans both buttons — the dummy keeps the slot. */
         private const val BUTTONS_PER_PAIR = 2

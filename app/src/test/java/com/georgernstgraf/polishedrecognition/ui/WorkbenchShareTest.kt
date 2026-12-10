@@ -555,6 +555,91 @@ class WorkbenchShareTest {
     }
 
     /**
+     * #270 (finding 14): the LOGO follows the same ladder as the direct send
+     * — the package key first, else the package derived from the remembered
+     * component — so a component-only memory paints the real logo, and a
+     * bare render() (any page change) repaints the stand idempotently.
+     */
+    @Test
+    fun `a component-only memory paints the logo and every render keeps it`() {
+        seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+
+        // (a) ONLY the component is remembered (#263's key): the direct send
+        // already works from it alone — the logo must follow suit, not let
+        // the #270 dummy stand. The loader is injected: the platform
+        // getApplicationIcon is not resolvable under Robolectric.
+        val component = ComponentName("com.example.only", "com.example.only.MainActivity")
+        SettingsStore(context).lastShareComponent = component.flattenToString()
+        val logo = icon()
+        activity.appIconLoader = { pkg -> if (pkg == "com.example.only") logo else null }
+        activity.renderShareTarget()
+        val bars = listOf(
+            R.id.raw_bar_top,
+            R.id.raw_bar_bottom,
+            R.id.polished_bar_top,
+            R.id.polished_bar_bottom,
+        )
+        for (barId in bars) {
+            val direct = activity.buttonInBar(barId, R.id.bar_share_direct)
+            assertThat(direct.drawable).isSameInstanceAs(logo)
+            // R2/N2: a foreign logo keeps its own colours — never tinted.
+            assertThat(direct.imageTintList).isNull()
+            assertThat(direct.visibility).isEqualTo(View.VISIBLE)
+        }
+
+        // (b) BOTH keys together: the explicit package key wins, same logo.
+        SettingsStore(context).lastShareTarget = "com.example.only"
+        activity.renderShareTarget()
+        assertThat(activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_direct).drawable)
+            .isSameInstanceAs(logo)
+
+        // The idempotent repaint: a PAGE CHANGE runs render() — the logo
+        // must survive it on all four bars (the ordering guard of #270).
+        activity.showNewest()
+        for (barId in bars) {
+            assertThat(activity.buttonInBar(barId, R.id.bar_share_direct).drawable)
+                .isSameInstanceAs(logo)
+        }
+
+        // (c) nothing remembered: the #270 dummy returns on every bar —
+        // untinted like the logo (its colour lives in the drawable).
+        SettingsStore(context).lastShareTarget = null
+        SettingsStore(context).lastShareComponent = null
+        activity.renderShareTarget()
+        for (barId in bars) {
+            val direct = activity.buttonInBar(barId, R.id.bar_share_direct)
+            assertThat(Shadows.shadowOf(direct.drawable).createdFromResId)
+                .isEqualTo(R.drawable.ic_share_target_placeholder)
+            assertThat(direct.imageTintList).isNull()
+        }
+    }
+
+    /**
+     * #270 (finding 14): the pinned logo never paints past the button — the
+     * bounds are clamped to the 32-dp icon area (48-dp button, 8-dp padding).
+     */
+    @Test
+    fun `an oversized remembered logo is pinned to the icon area`() {
+        seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+
+        val oversized = android.graphics.drawable.ColorDrawable(0xFF00CC00.toInt())
+        SettingsStore(context).lastShareTarget = "com.example.app"
+        activity.appIconLoader = { pkg -> if (pkg == "com.example.app") oversized else null }
+        activity.renderShareTarget()
+
+        val density = activity.resources.displayMetrics.density
+        val iconPx = (32 * density).toInt()
+        assertThat(oversized.bounds.width()).isAtMost(iconPx)
+        assertThat(oversized.bounds.height()).isAtMost(iconPx)
+        val direct = activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_direct)
+        assertThat(direct.drawable).isSameInstanceAs(oversized)
+    }
+
+    /**
      * The PendingIntent carries the MUTABLE flag the callback needs (API 31+)
      * and is package-scoped (the NOT_EXPORTED pairing).
      */

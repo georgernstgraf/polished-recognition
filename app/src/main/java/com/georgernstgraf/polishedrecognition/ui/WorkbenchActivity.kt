@@ -1438,6 +1438,11 @@ class WorkbenchActivity : Activity() {
         // and keyboard churn (applyRawSection no longer resets, #244's
         // scrollTo is retired).
         if (pageVisitKey() != previousVisit) resetPreviewScroll()
+        // #270 (finding 14): an idempotent repaint of the share logo — the
+        // bars live once per activity, but every page change (a position
+        // sync, a recovery rescan) reasserts the current stand for free, so
+        // no ordering gap can leave a stale dummy on the buttons.
+        renderShareTarget()
     }
 
     /**
@@ -1923,9 +1928,17 @@ class WorkbenchActivity : Activity() {
      * The painting rule — untinted logo, `null` means the placeholder — lives
      * in [SharePair.showTarget]; this funnel only resolves the icon once (a
      * failing loader or an icon-less package yields `null`, i.e. the dummy).
+     *
+     * #270 (finding 14): the resolution follows the SAME ladder as
+     * [directShareIntent] — the explicit package key first, then the package
+     * derived from the remembered component. The direct send already works
+     * with only the component set, so the logo must too: a component-only
+     * memory paints the real logo instead of leaving the dummy standing.
      */
     internal fun renderShareTarget() {
-        val icon = settings.lastShareTarget?.let(appIconLoader)
+        val pkg = settings.lastShareTarget?.takeIf { it.isNotBlank() }
+            ?: ShareTarget.parse(settings.lastShareComponent)?.packageName?.takeIf { it.isNotBlank() }
+        val icon = pkg?.let(appIconLoader)
         for (pair in sharePairs) pair.showTarget(icon)
     }
 
