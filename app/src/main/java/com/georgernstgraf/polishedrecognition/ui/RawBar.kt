@@ -3,7 +3,6 @@ package com.georgernstgraf.polishedrecognition.ui
 import android.view.View
 import android.widget.AutoCompleteTextView
 import android.widget.ImageButton
-import androidx.core.view.isVisible
 import com.georgernstgraf.polishedrecognition.R
 
 /**
@@ -49,17 +48,6 @@ internal class RawBar(private val root: View) {
         toggle.setIcon(R.drawable.ic_field_raw)
         toggle.setContent(root.context.getString(R.string.workbench_raw_toggle_desc))
     }
-
-    /**
-     * #250: only the BOTTOM copy is ever switched — `updateChrome` sets it to
-     * `rawExpanded`; the top copy is always visible (it is the ONE Raw bar
-     * of the collapsed state).
-     */
-    var isVisible: Boolean
-        get() = root.isVisible
-        set(value) {
-            root.isVisible = value
-        }
 
     /** Binds the access button and the three actions of this copy (Polish, Copy raw, Share). */
     fun bind(

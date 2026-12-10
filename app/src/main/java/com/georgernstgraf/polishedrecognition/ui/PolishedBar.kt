@@ -2,7 +2,6 @@ package com.georgernstgraf.polishedrecognition.ui
 
 import android.view.View
 import android.widget.ImageButton
-import androidx.core.view.isVisible
 import com.georgernstgraf.polishedrecognition.R
 
 /**
@@ -52,17 +51,6 @@ internal class PolishedBar(private val root: View) {
      * that re-plans the Raw caps when the bar first measures (#244).
      */
     val view: View get() = root
-
-    /**
-     * #244/#251: only the TOP copy is ever switched — `updateChrome` sets it
-     * to `polishedExpanded`; the sticky bottom copy is visible in EVERY field
-     * state (it is the ONE Polished bar of the collapsed state).
-     */
-    var isVisible: Boolean
-        get() = root.isVisible
-        set(value) {
-            root.isVisible = value
-        }
 
     /**
      * Binds the access button and the five actions of this copy

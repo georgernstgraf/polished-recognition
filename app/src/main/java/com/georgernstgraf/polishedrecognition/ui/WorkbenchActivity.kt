@@ -1457,13 +1457,11 @@ class WorkbenchActivity : Activity() {
         // rules (polish, trash, promote, copy, the field's own share flag and
         // the #213 alpha) live in [PolishedBar.apply].
         for (bar in listOf(polishedTop, polishedBottom)) bar.apply(actions, polishAlpha)
-        // #244: the bar visibility IS the one-bar rule — an EXPANDED field
-        // carries its bar twice (above and below), a COLLAPSED field exactly
-        // once. Raw keeps its top copy (collapsed too, it hosts the
-        // Collapse-Preview row); Polished's collapsed bar is the sticky one.
-        rawBottom.isVisible = rawExpanded
-        polishedTop.isVisible = polishedExpanded
-        // polishedBottom — the sticky bar — is visible in EVERY state.
+        // #255: NO bar visibility is switched any more — every field carries
+        // both of its bars in EVERY state (all four bars always on the page),
+        // so expanding and collapsing moves nothing but the chevrons and the
+        // content. The old #244 one-bar rule is gone; the layout's includes
+        // no longer start `gone`.
         // #189/#239/#244: chevron, preview, placeholders and cap follow the
         // CONTENT, never the open/closed state — a polish result or a freshly
         // loaded page shows up while the user keeps the section collapsed.

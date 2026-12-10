@@ -11,6 +11,33 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-10: #255 — JEDES Feld trägt seine Leiste oben UND unten, in JEDEM Zustand — die #244-Ein-Leisten-Regel ist abgelöst
+
+Der Owner (korrigiertes Wireframe A) zugeklappt: BEIDE Raw-Pillen und BEIDE Polished-Leisten
+bleiben stehen. Die Seite zeigt immer vier Leisten; beim Auf- und Zuklappen wandert nichts,
+nur die Chevrons und der Inhalt ändern sich. Das ersetzt verbindlich die Regel vom 2026-12-08
+(„ein zugeklapptes Feld trägt genau eine Leiste", unten als Geschichte) — #244 bleibt
+gültig für alles andere (Vorschau, „None Yet", Sticky-Leiste, Chooser-Share), seine
+Leisten-Zahl nicht.
+
+- **Produktion:** die zwei Sichtbarkeitszeilen aus `updateChrome()`
+  (`rawBottom.isVisible = rawExpanded`, `polishedTop.isVisible = polishedExpanded`) und die
+  `isVisible`-Eigenschaften von `ui/RawBar`/`ui/PolishedBar` sind weg; die Includes
+  `raw_bar_bottom` und `polished_bar_top` beginnen nicht mehr `gone`. **Kein Code schaltet
+  mehr eine Leiste** — das ist die Regel, nicht ein Zufall des Initialzustands (der Grund,
+  warum `polished_bar_top` mitgeändert wurde: die Aufgabenliste nannte nur die untere
+  Raw-Leiste, eine `gone`-Include ohne Schalter bliebe aber für immer unsichtbar).
+- **Kein Zuwachs an Zeilen im Ausklapp-Zustand:** zugeklappt hatte die Seite schon heute vier
+  Zeilen (zwei Leisten, zwei Beschriftungszeilen), ausgeklappt sechs.
+- **Unberührt:** Inhalt und Reihenfolge der Leisten, Vorschau-Deckel, das IME, `app/lint.xml`.
+  Die Beschriftungszeilen leben bis #256 weiter (zwei Wege zum Umschalten).
+- **Test-Pin:** `WorkbenchActivityTest` — „every field carries both of its bars in every
+  state" prüft in allen vier Zuständen alle vier Leisten; die zwei #253-Tests, die die
+  Leisten-Sichtbarkeit als Offen-Marker benutzten, hängen jetzt am Feld selbst
+  (`workbench_raw_scroll` / `workbench_polished`).
+- **Verifikation:** `./gradlew test lintDebug --rerun-tasks` grün (Zahlen im Issue-Abschluss),
+  Lint ohne neue Befunde, die drei Kontrast-Audits bei null Verletzungen.
+
 ## 2026-12-10: #253 — der Zugriffs-Knopf ist ein eigenes Modul (`workbench_field_toggle.xml` + `ui/FieldToggle`), Chevron zuerst, eine reine Dreh-Regel, Tint aus dem Layout
 
 Der Zugriff auf ein Feld (Owner-Skizze vom 2026-12-09, Kreise ①/②: „hier wünsche ich ein icon

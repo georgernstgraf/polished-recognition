@@ -3,11 +3,11 @@
   #250 — THE Raw bar: one definition, included twice (top + bottom); the
   child ids are therefore duplicated, resolve them via ui/RawBar.
 
-  The three copy-specific attributes live at the <include> sites in
-  activity_workbench.xml: the id (raw_bar_top/raw_bar_bottom), the top
-  copy's 8dp margin and the bottom copy's initial visibility. Everything
-  here is shared: the red signature pill and its children
-  language · Polish · Copy raw · Share (#238/#244).
+  The two copy-specific attributes live at the <include> sites in
+  activity_workbench.xml: the id (raw_bar_top/raw_bar_bottom) and the top
+  copy's 8dp margin. Everything here is shared: the red signature pill and
+  its children language · Polish · Copy raw · Share (#238/#244). Both copies
+  are visible in every field state (#255).
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"

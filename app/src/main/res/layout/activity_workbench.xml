@@ -27,15 +27,13 @@
                the "None Yet" placeholder when empty; expanded: the read-only
                field with the full text.
 
-  THE BAR RULES (#244):
-    - Every field that is EXPANDED carries its action bar TWICE — above and
-      below the field ("vollkommen dupliziert"; both fields expanded = four
-      field bars).
-    - Every field that is COLLAPSED carries exactly ONE of its bars: the Raw
-      bar's top copy stays (it hosts the field row's Collapse-Preview
-      control); the Polished field's only bar is the sticky one.
+  THE BAR RULES (#255, replaces the #244 one-bar rule):
+    - EVERY field carries its action bar TWICE — above and below the field,
+      in EVERY state, expanded or collapsed ("Sandwich"; the page always
+      shows four bars). Nothing appears or disappears on expand/collapse:
+      only the chevrons and the content change.
     - The Polished bar's BOTTOM copy is the sticky bar: a SIBLING below the
-      StableScrollView (never its child), visible in EVERY field state.
+      StableScrollView (never its child).
 
   Bar contents (both copies of a bar are identical):
     Raw bar:      target language · Polish · Copy raw · Share
@@ -219,9 +217,8 @@
 
             <!-- ============================================================
                  RAW FIELD BAR, COPY 1 (above the field). #250: ONE definition
-                 (workbench_bar_raw.xml), included here and below; this copy
-                 is ALWAYS visible — it is the ONE Raw bar of the collapsed
-                 state (the row below hosts the Collapse-Preview control).
+                 (workbench_bar_raw.xml), included here and below; #255: both
+                 copies are visible in EVERY field state.
                  The layout_ attributes on the <include> are applied only
                  together with an explicit width AND height (Android docs).
                  ============================================================ -->
@@ -359,28 +356,27 @@
             <!-- ============================================================
                  RAW FIELD BAR, COPY 2 (below the field). #250: the SAME
                  workbench_bar_raw.xml definition, included a second time;
-                 this copy is visible exactly while Raw is EXPANDED — its
-                 visibility is switched by updateChrome() alone.
+                 #255: visible in EVERY field state — the page never switches
+                 a bar, expand/collapse only changes the field and the
+                 chevrons.
                  ============================================================ -->
             <include
                 android:id="@+id/raw_bar_bottom"
                 layout="@layout/workbench_bar_raw"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:visibility="gone" />
+                android:layout_height="wrap_content" />
 
             <!-- ============================================================
                  POLISHED FIELD BAR, COPY 1 (above the field). #251: ONE
                  definition (workbench_bar_polished.xml), included here and
-                 below; this copy is visible exactly while Polished is
-                 EXPANDED — switched by updateChrome() alone.
+                 below; #255: visible in EVERY field state (it used to start
+                 `gone` for the one-bar rule of #244).
                  ============================================================ -->
             <include
                 android:id="@+id/polished_bar_top"
                 layout="@layout/workbench_bar_polished"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:visibility="gone" />
+                android:layout_height="wrap_content" />
 
             <!--
               #213: the Polished summary row carries the actions — chevron ·

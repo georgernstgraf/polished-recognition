@@ -1450,46 +1450,49 @@ class WorkbenchActivityTest {
         assertThat(activity.stamp()).doesNotContain("STT token rejected")
     }
 
-    // ---------------------------------------- #244: the bar rules and matrix
+    // ---------------------------------------- #255: the bar rules and matrix
 
     /**
-     * #244: THE one-bar rule, dynamic. An EXPANDED field carries its bar
-     * TWICE (above and below — "vollkommen dupliziert"); a COLLAPSED field
-     * carries exactly ONE. The sticky bar is always visible.
+     * #255: the SANDWICH rule, dynamic. EVERY field carries BOTH of its bars
+     * in EVERY state — four bars on the page, always. Expanding or
+     * collapsing switches no bar: only the chevrons and the content change.
+     * (This replaces #244's one-bar rule.)
      */
     @Test
-    fun `an expanded field carries its bar twice and a collapsed one exactly once`() {
+    fun `every field carries both of its bars in every state`() {
         seed("filler", "raw text")
         val activity = launch()
         activity.showNewest()
 
-        // Both expanded: both Raw copies + both Polished copies (four bars).
-        assertThat(activity.visible(R.id.raw_bar_top)).isTrue()
-        assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
-        assertThat(activity.visible(R.id.polished_bar_top)).isTrue()
-        assertThat(activity.visible(R.id.polished_bar_bottom)).isTrue()
+        fun assertFourBars(state: String) {
+            for (bar in listOf(
+                R.id.raw_bar_top,
+                R.id.raw_bar_bottom,
+                R.id.polished_bar_top,
+                R.id.polished_bar_bottom,
+            )) {
+                assertWithMessage("$state: bar $bar must stay visible (#255)")
+                    .that(activity.visible(bar)).isTrue()
+            }
+        }
 
-        // Raw collapsed: the top copy stays (the EONE Raw bar), the bottom
-        // copy is gone; the Polished bars are untouched.
+        // Both expanded.
+        assertFourBars("raw expanded, polished expanded")
+
+        // Raw collapsed — its content switches, its bars do not.
         activity.click(R.id.workbench_raw_toggle)
-        assertThat(activity.visible(R.id.raw_bar_top)).isTrue()
-        assertThat(activity.visible(R.id.raw_bar_bottom)).isFalse()
-        assertThat(activity.visible(R.id.polished_bar_top)).isTrue()
-        assertThat(activity.visible(R.id.polished_bar_bottom)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw_scroll)).isFalse()
+        assertFourBars("raw collapsed, polished expanded")
 
-        // Polished collapsed: the top copy is gone, the STICKY bar stays as
-        // the one Polished bar; the Raw bars are untouched.
+        // Both collapsed — still four bars.
         activity.click(R.id.workbench_polished_toggle)
-        assertThat(activity.visible(R.id.raw_bar_top)).isTrue()
-        assertThat(activity.visible(R.id.raw_bar_bottom)).isFalse()
-        assertThat(activity.visible(R.id.polished_bar_top)).isFalse()
-        assertThat(activity.visible(R.id.polished_bar_bottom)).isTrue()
+        assertThat(activity.visible(R.id.workbench_polished)).isFalse()
+        assertFourBars("raw collapsed, polished collapsed")
 
-        // Re-expanding brings the copies back.
+        // Raw re-expanded, polished still collapsed — still four bars.
         activity.click(R.id.workbench_raw_toggle)
-        activity.click(R.id.workbench_polished_toggle)
-        assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
-        assertThat(activity.visible(R.id.polished_bar_top)).isTrue()
+        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
+        assertFourBars("raw expanded, polished collapsed")
     }
 
     /**
@@ -1740,11 +1743,13 @@ class WorkbenchActivityTest {
     fun `each of the four access buttons toggles its own field`() {
         // Both sections start EXPANDED (the activity's initial state), so
         // every copy is in the state it is actually reachable in.
+        // The open marker is the FIELD's own area (#255: the bars never
+        // switch, so bar visibility can no longer mark the state).
         val cases = listOf(
-            Triple(R.id.raw_bar_top, R.id.raw_bar_toggle, R.id.raw_bar_bottom),
-            Triple(R.id.raw_bar_bottom, R.id.raw_bar_toggle, R.id.raw_bar_bottom),
-            Triple(R.id.polished_bar_top, R.id.polished_bar_toggle, R.id.polished_bar_top),
-            Triple(R.id.polished_bar_bottom, R.id.polished_bar_toggle, R.id.polished_bar_top),
+            Triple(R.id.raw_bar_top, R.id.raw_bar_toggle, R.id.workbench_raw_scroll),
+            Triple(R.id.raw_bar_bottom, R.id.raw_bar_toggle, R.id.workbench_raw_scroll),
+            Triple(R.id.polished_bar_top, R.id.polished_bar_toggle, R.id.workbench_polished),
+            Triple(R.id.polished_bar_bottom, R.id.polished_bar_toggle, R.id.workbench_polished),
         )
         for ((barId, toggleId, openMarker) in cases) {
             val activity = launch()
@@ -1766,11 +1771,14 @@ class WorkbenchActivityTest {
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         settle()
-        assertThat(activity.visible(R.id.raw_bar_bottom)).isFalse()
+        assertThat(activity.visible(R.id.workbench_raw_scroll)).isFalse()
+        // #255: the bars themselves never move.
+        assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
         assertThat(activity.raw().isEnabled).isFalse() // no focus, no keyboard
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         settle()
+        assertThat(activity.visible(R.id.workbench_raw_scroll)).isTrue()
         assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
         assertThat(activity.raw().isEnabled).isTrue()
     }

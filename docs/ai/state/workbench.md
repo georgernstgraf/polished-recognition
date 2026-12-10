@@ -5,13 +5,32 @@ description: The Workbench pages, the entry model, the polish sites and the reco
 tags: [knowledge, state, workbench]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-10T01:00:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
-sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251", "#253"]
+sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251", "#253", "#255"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #255 — jedes Feld trägt immer beide Leisten, auch zugeklappt (2026-12-10, implementiert)
+
+- **Regel jetzt:** die Seite zeigt IMMER vier Leisten (Raw oben/unten, Polished oben/unten);
+  Auf-/Zuklappen ändert nur Chevrons und Inhalt. Die #244-Ein-Leisten-Regel ist abgelöst
+  (Entscheidung: [decisions/workbench.md](../decisions/workbench.md), 2026-12-10 #255).
+- **Produktion:** die zwei Sichtbarkeitszeilen in `updateChrome()` und die
+  `isVisible`-Eigenschaften von `ui/RawBar`/`ui/PolishedBar` sind entfernt; die Includes
+  `raw_bar_bottom`/`polished_bar_top` starten nicht mehr `gone`. Kein Code schaltet eine
+  Leiste; `updateChrome()` schaltet nur noch Chevrons, Vorschauen, Platzhalter und Enablement.
+- **Unberührt:** Leisten-Inhalt/-Reihenfolge, Vorschau-Deckel, IME, `app/lint.xml`; die
+  Beschriftungszeilen bleiben bis #256.
+- **Test-Pins:** `WorkbenchActivityTest` — „every field carries both of its bars in every
+  state" (vier Zustände × vier Leisten); die zwei #253-Knopf-Tests markieren den Zustand jetzt
+  am Feld (`workbench_raw_scroll`/`workbench_polished`) statt an einer Leiste.
+- **Verifikation:** `./gradlew test lintDebug --rerun-tasks` grün, Lint ohne neue Befunde,
+  Kontrast-Audits bei null Verletzungen; Installation auf allen angeschlossenen Serials.
+- **Owner-Check (offen, Liste im Issue):** alles zuklappen → vier Leisten (Wireframe A); ein
+  Feld auf- und zuklappen → keine Leiste erscheint oder verschwindet.
 
 ## #253 — der Zugriffs-Knopf (Chevron + Feld-Icon) steht in allen vier Leisten (2026-12-10, implementiert)
 

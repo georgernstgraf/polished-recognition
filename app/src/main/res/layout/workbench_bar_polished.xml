@@ -4,11 +4,11 @@
   the child ids are therefore duplicated, resolve them via ui/PolishedBar.
 
   The copy-specific attributes live at the <include> sites in
-  activity_workbench.xml: the id (polished_bar_top/polished_bar_bottom),
-  the top copy's initial visibility and the sticky bottom copy's 16dp
-  margins. Everything here is shared: the neutral pill (#251) and its five
-  children — Polish (ask again) · Trash · Promote · Copy · Share
-  (#244/#213). "Ask again" runs the same pipeline as the Raw bar's ✦.
+  activity_workbench.xml: the id (polished_bar_top/polished_bar_bottom) and
+  the sticky bottom copy's 16dp margins. Everything here is shared: the
+  neutral pill (#251) and its five children — Polish (ask again) · Trash ·
+  Promote · Copy · Share (#244/#213). "Ask again" runs the same pipeline as
+  the Raw bar's ✦. Both copies are visible in every field state (#255).
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
