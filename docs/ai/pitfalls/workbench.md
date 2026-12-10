@@ -11,6 +11,8 @@ status: stable
 
 Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this area are appended here.
 
+- **Android 11 Paketsichtbarkeit gilt auch fürs ICON — und ein `AdaptiveIconDrawable` kommt mit LEEREN Bounds (2026-12-10, #270, Befund 14).** Zwei Fallen in einer: (1) Ohne `<queries>`-Intent für `ACTION_SEND text/plain` ist ein Teilziel (Markor & co.) auf API 30+ UNSICHTBAR — `packageManager.getApplicationIcon(pkg)` wirft `NameNotFoundException`, der Loader-Catch macht still `null` daraus, und alle vier Direkt-Knöpfe zeigen ewig den Dummy, während der Chooser-Rückruf fröhlich feuert und die Keys schreibt (die Diagnose-Logs am opo: `component` gesetzt, `icon=null`). Auch der DIREKTE Komponenten-Start (`startActivity` mit expliziter Komponente) braucht diese Sichtbarkeit — derselbe Eintrag fixt beides. (2) Das zurückgegebene `AdaptiveIconDrawable` trägt `Rect(0,0-0,0)` — ImageView malt es trotzdem nur, wenn die Bounds gesetzt sind; der 32-dp-Pin in `SharePair.showTarget` („leer ODER größer als die Icon-Fläche" → `setBounds`) ist ALSO kein nur-Kosmetik-Schutz, sondern die RENDER-BEDINGUNG. Beide zusammen (`dd6d183`), Owner-Urteil: „passt super jetzt". Diagnosemuster: TEMP-`Log.i` an Receiver + Loader, EINE Teilung am Gerät, `logcat -d -s <tag>` — Robolectric sieht keine von beiden Fallen (injizierter Loader, keine Sichtbarkeitsdurchsetzung).
+
 - **Änderst du einen GRUND, mess die Rollen neu, die AUF ihm sitzen — und bei einem blassen
   (transluzenten) Akzent auf dem KOMPOSIT (2026-12-10, #270).** Die Pillen wurden von Rot
   (`#D50000`, opak) auf blassgrün (`#1B5E20` @ 30 % Alpha) umgestellt; der Sand-Chip
