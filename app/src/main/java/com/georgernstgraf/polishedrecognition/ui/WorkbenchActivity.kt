@@ -1322,7 +1322,8 @@ class WorkbenchActivity : Activity() {
         if (rewriteFields && rawField.isEnabled && visible && !rawField.hasFocus()) {
             rawField.requestFocus()
         }
-        renderStamp(page)
+        // #262: the stamp binds in updateChrome — the same bind point the
+        // Raw field's text watcher runs, so the word count follows typing.
         updateChrome()
     }
 
@@ -1339,19 +1340,33 @@ class WorkbenchActivity : Activity() {
      * change; a leftover continues the same line with its size and the reason
      * it never became text (seconds · fragments · reason, from
      * [RecoveryReason] — this screen invents no rule). The compose slot has no
-     * instant, so the line is GONE rather than an empty row.
+     * instant, so only the word count can appear there.
+     *
+     * #262: the line also carries the live word count ("14:31 · 18 words"),
+     * counted from Raw and, when Raw is empty, from Polished — the same source
+     * the page would deliver. (The fallback is a guard: `DictationStore.read`
+     * drops entries with a blank raw, so a stored page always has Raw text.)
+     * [updateChrome] calls this on every text change, so the number follows
+     * typing. The parts are joined with " · " and an empty line is GONE rather
+     * than an empty row.
      */
     private fun renderStamp(page: WorkbenchPage?) {
         val at = page?.let { WorkbenchPages.changedAt(it) }
         val whenText = WorkbenchStamp.label(at, System.currentTimeMillis(), locale())
         val detail = (page as? WorkbenchPage.Leftover)?.let { leftoverDetail(it.summary) }
-        val text = when {
-            whenText == null -> detail.orEmpty()
-            detail == null -> whenText
-            else -> "$whenText · $detail"
-        }
+        val wordsText = wordCountLabel()
+        val text = listOfNotNull(whenText, wordsText, detail).joinToString(" · ")
         stampLabel.text = text
         stampLabel.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    /** #262: "one word" / "18 words" — nothing at all for an empty page. */
+    private fun wordCountLabel(): String? {
+        val count = WorkbenchStamp.words(
+            rawField.text.toString().ifBlank { polishedField.text.toString() }
+        )
+        if (count <= 0) return null
+        return resources.getQuantityString(R.plurals.workbench_words, count, count)
     }
 
     private fun leftoverDetail(summary: FragmentJournal.SessionSummary): String =
@@ -1459,6 +1474,9 @@ class WorkbenchActivity : Activity() {
         applyRawSection()
         applyPolishedSection()
         bindLeftoverActions(leftover)
+        // #262: the when-line's word count follows the text — updateChrome is
+        // the one bind point every text change already runs.
+        renderStamp(page)
     }
 
     /**

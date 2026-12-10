@@ -216,6 +216,13 @@
         <item quantity="one">%1$d s · %2$d fragment · %3$s</item>
         <item quantity="other">%1$d s · %2$d fragments · %3$s</item>
     </plurals>
+    <!-- #262: the when-line's second part — the live word count of the page.
+         "one" drops the digit: "14:31 · one word" reads better than "1 word"
+         and the line is a status, not a statistic. -->
+    <plurals name="workbench_words">
+        <item quantity="one">one word</item>
+        <item quantity="other">%1$d words</item>
+    </plurals>
     <string name="workbench_retry_stt">Retry STT</string>
     <string name="workbench_restore_text">Restore text</string>
     <string name="workbench_share_audio">Share audio</string>

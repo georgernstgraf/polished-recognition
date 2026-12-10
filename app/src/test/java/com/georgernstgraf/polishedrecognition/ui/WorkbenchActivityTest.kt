@@ -1437,6 +1437,72 @@ class WorkbenchActivityTest {
         assertThat(activity.stamp()).doesNotContain("STT token rejected")
     }
 
+    // --------------------------------------------- #262: the live word count
+
+    /**
+     * #262: the when-line's second part counts Raw — the page shows the same
+     * number the owner's sketch had ("14:31 180 words"), and the time tier
+     * keeps its place in front of it.
+     */
+    @Test
+    fun `a stored page counts its raw words on the when-line`() {
+        seed("filler", "Wie mache ich auf apple ipconfig slash flush dns?")
+        val activity = launch()
+
+        activity.showNewest()
+
+        assertThat(activity.stamp()).endsWith("· 9 words")
+    }
+
+    /**
+     * #262: the count is LIVE — the Raw field's text watcher runs updateChrome,
+     * which rebinds the line, so deleting a word lowers the number at once.
+     * On the compose slot there is no instant, so the line carries the count
+     * alone.
+     */
+    @Test
+    fun `the compose slot shows only the word count and follows typing`() {
+        val activity = launch()
+
+        activity.raw().setText("one two three")
+        idle()
+        assertThat(activity.stamp()).isEqualTo("3 words")
+
+        activity.raw().setText("one two")
+        idle()
+        assertThat(activity.stamp()).isEqualTo("2 words")
+    }
+
+    /** #262: the plural's "one" reads as a word, not as a statistic. */
+    @Test
+    fun `a single word reads one word`() {
+        val activity = launch()
+
+        activity.raw().setText("Hallo")
+        idle()
+
+        assertThat(activity.stamp()).isEqualTo("one word")
+    }
+
+    /**
+     * #262: the source is Raw — a page that carries both texts counts its Raw,
+     * never the polished one. (The issue's fallback "Raw empty → Polished"
+     * cannot be fixtured through the ring: `DictationStore.read` drops entries
+     * whose raw is blank, so every stored page has Raw text. The fallback
+     * stays as the guard the issue asked for.)
+     */
+    @Test
+    fun `the count follows raw and not polished`() {
+        val store = seed("filler", "one two")
+        val id = store.loadAll().last().id
+        store.updatePolished(id, "alpha beta gamma delta")
+        val activity = launch()
+
+        activity.showNewest()
+
+        assertThat(activity.stamp()).endsWith("· 2 words")
+    }
+
     // ---------------------------------------- #255: the bar rules and matrix
 
     /**

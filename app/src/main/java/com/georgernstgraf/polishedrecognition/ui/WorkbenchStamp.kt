@@ -8,7 +8,7 @@ import java.util.Locale
 
 /**
  * #188: the Workbench's "when" line — one tiered stamp instead of a full
- * date/time everywhere.
+ * date/time everywhere. #262 adds the live word count beside it.
  *
  * A page has to say *when* it last changed without pushing the text off the
  * screen, so the label gets coarser the further back the instant lies:
@@ -68,5 +68,30 @@ object WorkbenchStamp {
             else -> OLDER_OTHER_YEAR
         }
         return DateTimeFormatter.ofPattern(pattern, locale).format(at)
+    }
+
+    /**
+     * #262: the live word count of the page — the second part of the same
+     * line, so the user sees how much text the page holds while typing.
+     *
+     * A WORD is a run of non-whitespace characters; any whitespace separates
+     * (spaces, tabs, line breaks). Empty or whitespace-only text holds no
+     * word, so the caller can hide the part instead of printing "0 words".
+     *
+     * Pure JVM, no Android and no regex, so the boundaries are testable
+     * without a device.
+     */
+    fun words(text: String): Int {
+        var count = 0
+        var inWord = false
+        for (ch in text) {
+            if (ch.isWhitespace()) {
+                inWord = false
+            } else if (!inWord) {
+                inWord = true
+                count++
+            }
+        }
+        return count
     }
 }

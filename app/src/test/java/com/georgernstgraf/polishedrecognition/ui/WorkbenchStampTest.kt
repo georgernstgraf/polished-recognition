@@ -91,4 +91,32 @@ class WorkbenchStampTest {
     fun `no instant means no label`() {
         assertThat(WorkbenchStamp.label(null, at(2026, 11, 22, 15, 0), locale, vienna)).isNull()
     }
+
+    // ------------------------------------------------ #262: the word count
+
+    @Test
+    fun `an empty text holds no word`() {
+        assertThat(WorkbenchStamp.words("")).isEqualTo(0)
+    }
+
+    @Test
+    fun `whitespace-only text holds no word`() {
+        assertThat(WorkbenchStamp.words("  \t\n\r  ")).isEqualTo(0)
+    }
+
+    @Test
+    fun `repeated whitespace separates, it does not count`() {
+        assertThat(WorkbenchStamp.words("  hallo \t\t welt  ")).isEqualTo(2)
+    }
+
+    @Test
+    fun `line breaks separate words`() {
+        assertThat(WorkbenchStamp.words("erste Zeile\nzweite\tZeile\r\ndritte")).isEqualTo(5)
+    }
+
+    @Test
+    fun `the owner's example sentence counts nine words`() {
+        assertThat(WorkbenchStamp.words("Wie mache ich auf apple ipconfig slash flush dns?"))
+            .isEqualTo(9)
+    }
 }

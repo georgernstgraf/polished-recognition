@@ -156,14 +156,16 @@
             <!--
               #188: the "when" line of the shown page. A stored dictation shows its
               last change, a leftover its start plus seconds · fragments · reason.
-              Empty on the compose slot, so the line takes no room there.
+              #262: it also carries the live word count and sits centred under the
+              header group. Only the word count can appear on the compose slot,
+              so the line stays hidden while the page is empty.
             -->
             <TextView
                 android:id="@+id/workbench_stamp"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:gravity="start"
+                android:gravity="center_horizontal"
                 android:textColor="?android:attr/textColorSecondary"
                 android:textSize="14sp"
                 android:visibility="gone" />
