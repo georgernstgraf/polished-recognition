@@ -11,6 +11,42 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-10: #264 — das Teilen-Paar: der Glyph öffnet den Picker, das App-Logo sendet direkt; `logo_chip` ist eine Hintergrund-Rolle mit ZWEI Gründen
+
+Der Owner (Epik #249, Regel 12): „der share icon soll den app-picker öffnen. und der icon rechts
+daneben … soll ohne umschweife den text an die zuletzt gehabte app weitergeben." Bis #263 zeigte
+der EINE Teilen-Knopf das App-Logo und öffnete trotzdem den Picker — der Knopf log über seine
+Wirkung. Jetzt sind es zwei Knöpfe mit zwei Bedeutungen.
+
+- **EIN Modul, vier Paare.** `layout/workbench_bar_share.xml` (`bar_share_pick` +
+  `bar_share_direct`) wird von BEIDEN Leisten-Modulen eingebunden, also existiert jedes Kind
+  viermal (Raw oben/unten, Polished oben/unten); die Leisten behalten ihre Include-ID
+  (`raw_bar_share`/`polished_bar_share`). Alle Zugriffe laufen über `ui/SharePair`
+  (`bind(enabled, pick, direct)`, `setEnabled`, `showTarget(icon)`) — der #250/#251/#253-Modulpfad.
+- **Der Tint gehört der Leiste, nicht dem Modul.** Wie `FieldToggle` kopiert `SharePair` den
+  `imageTintList` eines Aktionsknopfs seiner Leiste (✦ bzw. Mistkübel). Damit sterben
+  `renderShareIcon`, `shareTints` (die IdentityHashMap aus #250) und `restoreShareFallback`
+  ersatzlos: der Glyph wechselt NIE sein Bild, ein fremdes Logo wird NIE eingefärbt (R2/N2) —
+  es gibt nichts mehr zu sichern und zurückzugeben.
+- **Der Direkt-Knopf existiert erst nach der ersten Wahl.** Er startet `gone` und ohne `src`;
+  `SharePair.showTarget(null)` (kein Ziel, oder kein Icon für das Paket) lässt das Paar auf den
+  Glyph zusammenschrumpfen. Kaltstart und Neuerzeugung malen ihn aus `settings.lastShareTarget`.
+- **Die Leiter des direkten Sendens** (`WorkbenchActivity.directShareIntent`): gemerkte
+  VOLL-KOMPONENTE (`ShareTarget.directIntent`, explizit, kein Chooser) → Alt-Wert nur mit Paket
+  (`ShareTarget.fallbackIntent`) → nichts gemerkt = Picker. `ActivityNotFoundException` heißt
+  „die App ist weg": Ziel vergessen (beide Keys), Paar neu zeichnen, Picker mit demselben Text —
+  der Tipp ist nie eine Sackgasse. Raw committet vorher wie beim Picker (#202/#203).
+- **`logo_chip` ist eine Hintergrund-Rolle mit zwei Messgründen.** Der Kreis sitzt auf der roten
+  UND auf der neutralen Pille; ein Wert kann nicht zu beiden 4.5:1 haben, und er muss es auch
+  nicht — er trägt keinen Text. Die Untergrenze ist Sichtbarkeit (1.3:1), `SurfacePaletteContrastTest`
+  pinnt sie in beiden Paletten (hell `#D8C9B2`: 3.37/1.52; Nacht `#575046`: 1.60/1.77).
+- **Der Direkt-Knopf trägt die 1.5×-Glyph-Skalierung des Styles NICHT** (`scaleX/Y=1`): eine
+  skalierte Hintergrund-Scheibe würde von der 48-dp-Leiste beschnitten. Er zeichnet in seiner
+  Box (Chip 40 dp, Logo 32 dp, Ripple als `android:foreground`) und sitzt damit ruhig im Kreis.
+- **Unberührt:** Enable-Regeln (`WorkbenchActions`), `commitEdits()` vor dem Rohtext-Teilen, das
+  Audio-Teilen der Reste-Seite, das IME, `app/lint.xml`.
+
+
 ## 2026-12-10: #257 — Inhalte tragen keinen eigenen Rahmen mehr: die Leisten sind der Rahmen, EIN Texteinzug von 8 dp
 
 Der Owner (Wireframe B im Epik): „nicht noch ein extra Rahmen, hier einfach editierbar sein" und

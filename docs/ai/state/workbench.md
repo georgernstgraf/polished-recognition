@@ -3,15 +3,46 @@ type: State
 title: Project State — Workbench
 description: The Workbench pages, the entry model, the polish sites and the recovery surface.
 tags: [knowledge, state, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T01:05:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T12:00:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
-sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251", "#253", "#254", "#255", "#256", "#257"]
+sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251", "#253", "#254", "#255", "#256", "#257", "#263", "#264"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #264 — das Teilen-Paar: Picker-Glyph und Direkt-Knopf mit App-Logo (2026-12-10, implementiert)
+
+- **Produktion:** neu `res/layout/workbench_bar_share.xml` (`bar_share_pick` mit `ic_share`,
+  `bar_share_direct` ohne `src` und `gone`) + `ui/SharePair.kt` + `drawable/app_icon_chip.xml`;
+  beide Leisten-Module ersetzen ihren einen Teilen-Knopf durch das `<include>`
+  (`raw_bar_share`/`polished_bar_share` bleiben die Include-IDs). `ui/RawBar`/`ui/PolishedBar`
+  reichen den Tint als `tintSource` weiter (✦ bzw. Mistkübel) und binden zwei Callbacks
+  (`onShare` = Picker, `onShareDirect`).
+- **Gelöscht (letzter Verbraucher weg):** `renderShareIcon`, `restoreShareFallback`,
+  `shareTints` (die IdentityHashMap aus #250) und `shareButtons`; `ImageButton`/`ColorStateList`/
+  `IdentityHashMap`-Importe. Der Glyph wechselt nie sein Bild — es gibt keine Rückfallebene mehr.
+- **Activity:** `shareRawDirect`/`sharePolishedDirect` → `shareDirectly(text)` →
+  `directShareIntent(text)` (Komponente aus #263 → Paket-Fallback → `null` = Picker) und
+  `shareStarter` (Seam) mit `ActivityNotFoundException` → `forgetShareTarget()` (beide Keys
+  löschen, `renderShareTarget()`) → Picker. `renderShareTarget()` löst das Icon EINMAL und ruft
+  `SharePair.showTarget` auf allen vier Paaren.
+- **Palette:** `@color/logo_chip` in beiden Paletten (hell `#D8C9B2`, Nacht `#575046`), Rolle in
+  `ui/ThemeColors.kt` dokumentiert. `SurfacePaletteContrastTest` pinnt Opazität + 1.3:1 gegen
+  `accent_red` UND `surface_card` in beiden Modi; die Leisten-Wiring-Prüfung liest jetzt das
+  Teilen-Modul und `app_icon_chip.xml`.
+- **Tests:** `WorkbenchShareTest` 12 → 17 (Picker-Aussagen unverändert, Direkt-Knopf:
+  expliziter Intent ohne Chooser, Paket-Fallback, `gone` ohne Ziel, veraltetes Ziel → Picker +
+  Ziel gelöscht, Kaltstart/Nachbau nur auf dem Direkt-Knopf, R2/N2-Vertauschung), Modern-Pfad
+  unverändert grün; `WorkbenchActivityTest` pinnt `bar_share_pick`/`bar_share_direct` in den
+  Distinct- und Enable-Vergleichen; `WorkbenchLayoutPolicyTest` liest das fünfte Modul, pinnt die
+  zwei Include-Slots, die Kinder-Reihenfolge und die Chip-Verdrahtung.
+- **Verifikation:** `./gradlew test lintDebug --rerun-tasks` grün, Lint ohne neue Befunde, die
+  drei Kontrast-Audits bei null Verletzungen.
+- **Doku:** `docs/help.html` (Teilen-Absatz) und `docs/FEATURES.md` (#244-Satz entschärft,
+  neuer #264-Eintrag); CONVENTIONS/ARCHITECTURE nennen das Paar.
 
 ## #257 — die Inhalte liegen ohne eigenen Rahmen zwischen den Leisten (2026-12-10, implementiert)
 

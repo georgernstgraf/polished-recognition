@@ -3,13 +3,15 @@ type: Pitfalls
 title: Pitfalls — Workbench
 description: The Workbench store and its pages: instances, focus rules, and the dictation ring.
 tags: [knowledge, pitfalls, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-25T12:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T12:00:00Z }
 status: stable
 ---
 
 # Pitfalls — Workbench
 
 Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this area are appended here.
+
+- **Die 1.5×-Glyph-Skalierung des `WorkbenchIconButton`-Styles skaliert AUCH den Hintergrund — eine Scheibe darauf wird von der 48-dp-Leiste beschnitten (2026-12-10, #264).** `android:scaleX/Y=1.5` auf dem Knopf vergrößert das ganze View-Rendering, nicht nur das Icon: ein 48-dp-Kreis als Hintergrund zeichnet 72 dp und `clipChildren` der Leiste schneidet ihn oben und unten ab — es bleibt ein abgerundetes Rechteck statt eines Kreises. Wer einen Hintergrund auf einem Bar-Knopf braucht, setzt für diesen Knopf `scaleX/Y=1` und legt die Größe über Innenabstand/`<inset>` fest (das Teilen-Paar: Chip 40 dp, Logo 32 dp); das Ripple wandert dann von `android:background` auf `android:foreground`, sonst ist es weg.
 
 - **Eine Seite im Ring kann KEINEN Text haben — und darf deshalb auch keinen Focus bekommen (2026-11-22, #188).** Das Leftover-Blatt zeigt Raw leer; `DictationStore.read()` verwirft jeden Record mit leerem `raw`, und die IME committet nur in das FOKUSSIERTE Feld. Lässt man Raw fokussierbar, kann die IME hineinschreiben, `commitEdits()` findet keinen `currentId` — die Eingabe ist weg, ohne Fehler. Deshalb setzt `render()` für eine Leftover-Seite `isEnabled`/`isFocusable`/`isFocusableInTouchMode` false (in EINEM `rendering`-Block, sonst feuert der Focus-Verlust `onRawFieldLeft` und liefert den Seiteninhalt an die Zwischenablage), und `onRecordingStarted` entscheidet dort `NEW` statt `RAW_EDIT`. Zweite Falle: `isEnabled=false` nimmt dem Feld den Focus — der Wechsel zurück auf ein gespeichertes Diktat muss die Flags ZURÜCKSETZEN und `requestFocus()` nachziehen, sonst landet das nächste Diktat nirgends.
 
