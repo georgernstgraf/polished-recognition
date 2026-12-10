@@ -1,5 +1,14 @@
 # Persistence Log
 
+## 2026-12-10, 22:35 (#270 — Feedback-Runde läuft: Befunde 1–10, 7+8 umgesetzt, 9 aktiv im Debugging, 10 beschrieben)
+- **Update** [decisions/workbench.md](decisions/workbench.md) — Entscheid 2026-12-10 (#270): EINE blassgrüne Pille für alle 4 Leisten (`pill_accent` = App-Icon-Grün, `pill_content` gepinnt, `neutral_pill`/`accent_red`/`accent_on_red` gelöscht), Teilen-Dummy (Slot nie weg, Paar immer 2 Spalten), ✦ auf 180° (Regeln 3/4/12/13 inline revidiert), Glyph-Skala 1,2×, explizit regular (Spinner-Label + Raw-Feld); Nachtrag: Vorkomposit OPAK (Befund 7) + Scroll-Band (Befund 8).
+- **Update** [pitfalls/workbench.md](pitfalls/workbench.md) — zwei neue Fallstricke: Grund-Änderung → darauf sitzende Rollen neu messen (logo_chip 1,16:1 auf Grün, Chip hell `#F6F1E6`); transluzenter Grund auf Z-gehobener Klebefläche ist ein Fenster → Vorkomposit opak + Band-Clip (`StickyBars.topBand/bottomBand` → `StableScrollView.setContentBand`).
+- **Update** [state/workbench.md](state/workbench.md) — Abschnitt „#270" (Umsetzung, Kontrast, Tests, Install auf OnePlus + A03) + Nachtrag Befunde 7/8.
+- **Update** [ARCHITECTURE.md](ARCHITECTURE.md) — Workbench-Zeile: eine Pille, Dummy-Slot nie weg, Paar immer 2 Spalten, opake Maskierung + Band-Clip.
+- **Update** [HANDOFF.md](HANDOFF.md) — Befund-Status 7 (gefixt), 8 (gefixt, im Verdacht), 9 (BLACK SCREEN auf ◀ — Aktiv-Debugging, Instrumentierung `WorkbenchBand`, konkrete next steps), 10 (Chip-Disc raus — klar beschrieben); Repo-State: Befund-7/8-Umsetzung UNCOMMITTED, Persistenz-Pass teilweise.
+- **Offen:** STATE.md, HISTORY.md, index-Zähler, log.md-Abschluss, okf-check; FEATURES-Satz beim Issue-Schluss; Diagnose-Logs (`WorkbenchBand`) streichen oder entscheiden.
+- **Kontext:** Session hart am Kontextlimit — der Owner startet `/new`; dieser Handoff trägt den ganzen offenen Pfad.
+
 ## 2026-12-10, 20:40 (#268 — Wellen-Ende: Handoff für die Feedback-Session)
 - **Update** [HANDOFF.md](HANDOFF.md) — Release `a9ef9ec` auf allen drei Geräten (OnePlus 08:39 nachgereicht); die Verdikt-Checkliste der Welle mit allen Sammelpunkten (270°-Chevron, „one word", Cursor-Sprung, Caret-Tipp, A03-Umbruch, Pixel-Launch) als offene Aufgabe für die NEUE Feedback-Session.
 - **Update** [STATE.md](STATE.md) — Stand auf den Wellen-Ende gebracht: alle drei Geräte aktuell, Abnahme in neuer Session, SDK-Wellen warten dahinter.

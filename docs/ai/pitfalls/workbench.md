@@ -3,13 +3,41 @@ type: Pitfalls
 title: Pitfalls — Workbench
 description: The Workbench store and its pages: instances, focus rules, and the dictation ring.
 tags: [knowledge, pitfalls, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T12:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:05:00Z }
 status: stable
 ---
 
 # Pitfalls — Workbench
 
 Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this area are appended here.
+
+- **Änderst du einen GRUND, mess die Rollen neu, die AUF ihm sitzen — und bei einem blassen
+  (transluzenten) Akzent auf dem KOMPOSIT (2026-12-10, #270).** Die Pillen wurden von Rot
+  (`#D50000`, opak) auf blassgrün (`#1B5E20` @ 30 % Alpha) umgestellt; der Sand-Chip
+  `logo_chip=#D8C9B2` war auf dem ROTEN Grund mit 3,37:1 sichtbar — auf dem grünen Komposit
+  `#B1C2A8` sank er auf 1,16:1, unter den 1,3-Wahrnehmungs-Floor: der Chip war weg, und KEIN
+  Test merkte es, weil der alte Test die Paare gegen die alten opaken Gründe pinnte. Zwei
+  Regeln: (1) Nach jeder Grund-Änderung die darauf sitzenden Hintergrund-Rollen (Chips,
+  Outlines, Stempel) GEGEN DEN NEUEN Grund nachmessen — die alten Quotienten sind Geschichte.
+  (2) Ein transluzenter Akzent hat keinen ehrlichen Quotienten gegen sich selbst: die Paare
+  werden auf `Contrast.compositeOver(fill, surface)` gerechnet (hell UND nacht), und der Test
+  pinnt die Transparenz selbst als Design (Alpha < 0xFF), damit niemand sie „repariert".
+
+- **Ein transluzenter Grund auf einer Z-gehobenen Klebefläche ist ein FENSTER — „blass"
+  wird über die Farbrechnung, nie über echtes Alpha (2026-12-10, #270, Owner-Befund am opo).**
+  Die 30-%-Alpha-Pille tat auf der Seite genau das Gewollte (blass, wie der Komposit) — aber
+  die #266-Sticky-Leisten sind Maskierungsflächen: Z-gehoben über dem wegscrollenden Inhalt
+  MÜSSEN sie decken, und mit echtem Alpha schien der Feldtext durch (der Owner sah seinen
+  Diktat-Text durch beide gepinnten Leisten). Fix in zwei Ebenen: (1) `pill_accent` trägt den
+  VORKOMPOSIT als opake Farbe (hell `#B1C2A8`, nacht `#23341E`) — pixelidentisch auf der
+  Seite, deckend über gescrolltem Inhalt; der Kontrast-Test pinnt die Opazität als Vertrag.
+  (2) Der Inhalt wird zusätzlich nur im Band zwischen den klebenden Leisten gezeichnet
+  (`StickyBars.topBand`/`bottomBand` → `StableScrollView.setContentBand` clippt jeden Draw;
+  ein Balken maskiert nur, wenn sein Körper den Fensterrand SCHNEIDT — inline ruhende und
+  weg gescrollte Balken clippen nichts, sonst würden Kopf/Stempel abgeschnitten oder
+  sichtbarer Text verdeckt). Die Scroll-REICHWEITE bleibt dabei voll — eine dynamisch von
+  der Pin-Lage abhängende Range wäre ein Feedback-Loop; an den Enden ist das Band offen,
+  das Textende bleibt erreichbar.
 
 - **Eine Anordnung, die von der gemessenen BREITE abhängt, gehört ins `onMeasure` — ein Layout-Listener entscheidet einen Durchlauf zu spät (2026-12-10, #265).** Die Pille soll auf schmalen Geräten umbrechen, und `ui/RawBar` entschied das zuerst in einem `OnLayoutChangeListener`. Der feuert NACH dem Durchlauf, also zeichnete die erste Frame den XML-Default (zweizeilig, +48 dp) und erst die nächste die richtige Anordnung — gemessen am Renderer: Pille 58 px hoch mit horizontal plazierten Zeilen, obwohl die Orientierung schon vertikal war. Robolectric-Dumps zeigen genau diesen Zustand und verwirren die Diagnose (die Kinder-Bounds sind von VOR dem Flip). Lösung: der Hook `DividedRow.onMeasuredWidth` ruft die Entscheidung VOR `super.onMeasure`, damit die Parameter beim Messen der Kinder schon stimmen; der Layout-Listener bleibt nur für spätere Größenänderungen.
 

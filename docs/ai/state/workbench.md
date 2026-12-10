@@ -3,15 +3,59 @@ type: State
 title: Project State — Workbench
 description: The Workbench pages, the entry model, the polish sites and the recovery surface.
 tags: [knowledge, state, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T19:30:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
-sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:05:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-10T21:05:00Z }
+sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #270 — die Feedback-Runde: eine grüne Pille für alle vier Leisten, Teilen-Dummy, ✦ auf 180° (2026-12-10, implementiert, `owner-verdict`)
+
+- **Was:** die ersten sechs Befunde der Owner-Abnahme in einem Commit (`64cec85`, 23 Dateien,
+  Suite erzwungen grün, Lint 0): (1) ✦ auf `rotation="180"` (dicker Stern rechts, zwei kleine
+  übereinander links; der #261-Pin auf 180° umgeschrieben). (2) `ic_share_target_placeholder`
+  (abgerundetes App-Quadrat in `pill_content` = abgedunkelt) als Start-Zustand des
+  `bar_share_direct` — `SharePair.showTarget(null)` malt den Dummy statt zu verstecken, das
+  Paar spannt IMMER zwei Spalten (`visibleButtonCount()=2`, Gewicht 2, Raw-Planung fünf
+  Fixspalten; „one column per VISIBLE button" #265 abgelöst). (3) `pill_accent` =
+  `#1B5E20` @ 30 % Alpha als DIE eine Pillen-Fläche für alle 4 Leisten (`neutral_pill`
+  GELÖSCHT, `accent_red`/`accent_on_red` gelöscht), Inhalt `pill_content` (hell `#404040`,
+  nacht `#C0C0C0`) explizit gepinnt auf Sprache, Spinner-Label und ALLE Bar-Tints
+  (`?android:attr/textColorSecondary` ist aus den Bars raus). (4) Spinner-Label pinnt
+  `sans-serif`/normal. (5) `WorkbenchIconButton` 1,5× → 1,2×. (6) `workbench_raw` pinnt
+  `sans-serif`/normal, Größe unberührt.
+- **Kontrast (neu gerechnet, auf dem KOMPOSIT über `surface`):** Pille hell `#B1C2A8`, nacht
+  `#23341E`; `pill_content` 5,50:1 / 7,30:1; `logo_chip` auf der Pille 1,67:1 / 1,67:1 — der
+  alte Sand-Chip `#D8C9B2` lag auf dem Grün bei 1,16:1 (unter Floor), deshalb hell neu
+  `#F6F1E6`. `SurfacePaletteContrastTest` rechnet mit `Contrast.compositeOver`, pinnt die
+  Pillen-Transparenz als Design (Alpha < 0xFF, ≥ 10) und trägt die Ein-Pillen-Wiring-Prüfung
+  (beide Bar-Module referenzieren `accent_pill`).
+- **Tests gezogen:** `WorkbenchLayoutPolicyTest` (Spark-180°-Pin, Dummy-Slot-Pin statt
+  GONE-Pin, „the polished bar wears the ONE accent pill", Spinner-Label-Pins, Skala 1,2),
+  `WorkbenchShareTest` (Dummy sichtbar + ResId in allen vier Kopien, Logo-Tausch, Fallback),
+  `WorkbenchWrapSpinnerTest` + `WorkbenchBarArrangementTest` (Fünf-Spalten-Arithmetik,
+  Gewicht immer 2), `WorkbenchActivityTest` (KDoc).
+- **Doku:** `docs/help.html` (Grün-Sätze, Teilen-Dummy-Absatz), `decisions/workbench.md`
+  (Eintrag 2026-12-10 + Regeln 3/4/12/13 inline revidiert), `pitfalls/workbench.md`
+  (Grund-Änderungs-Fallstrick), `ARCHITECTURE.md` (Pillen-/Share-Sätze), FEATURES-Satz folgt
+  beim Issue-Schluss.
+- **Offen:** Owner-Verdikt am Gerät — besonders die Geschmackswerte Dummy-Design (2) und
+  Icon-Größe (5). Installiert auf OnePlus `f6de166c` + A03 `R7SRB06XF5K` (in-place); Pixel
+  beim nächsten USB-Besuch. Owner-Checkliste: Issue-Kommentar 7579869451.
+- **Nachtrag — Abnahme-Befunde 7+8 (gleicher Tag, opo-Screenshot des Owners):** die
+  30-%-Alpha-Pille machte die klebenden Leisten durchscheinend (Feldtext schien durch) →
+  `pill_accent` ist jetzt der VORKOMPOSIT opak (hell `#B1C2A8` / nacht `#23341E`,
+  Kontrast unverändert 5,50/7,30 — der Test pinnt Opazität statt Transparenz). Und der
+  sichtbare Scrollbereich ist jetzt das BAND zwischen den Leisten: `StickyBars.topBand`/
+  `bottomBand` (pure, +4 Tests in `StickyBarsTest`) leiten es aus derselben Geometrie wie
+  die Translations her, `applyStickyBars` nimmt max/min über beide Sektionen,
+  `StableScrollView.setContentBand` clippt jeden Draw. Scroll-REICHWEITE unangetastet (an
+  den Enden offenes Band — das Textende bleibt erreichbar, kein Feedback-Loop); die
+  Stickyness selbst unberührt (Owner: „perfekt").
 
 ## #268 — der Abschluss: Doku, Wissens-Check und Gesamtprüfung; die Sandwich-Welle ist fertig (2026-12-10, implementiert)
 

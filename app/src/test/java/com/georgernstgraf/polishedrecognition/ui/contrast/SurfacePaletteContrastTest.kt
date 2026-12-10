@@ -24,13 +24,16 @@ import java.io.File
  *  - `surface_card` — the card tone (the section cards are gone since #257, and #270
  *    deleted `neutral_pill`; it stays in the palette as the raised-ground role);
  *  - `pill_content` on the PILL — #270 (owner decision 2026-12-10: "alle 4 Leisten
- *    in diesem grünton, aber etwas blasser"): the pill fill is the app icon's green
- *    (#1B5E20) at 30 % alpha, i.e. a TINT, not an opaque surface. Its pairs are
- *    therefore measured on the COMPOSITE over `surface` (the ground the bars actually
- *    sit on). The pill's text/hint/icons are pinned EXPLICITLY (never a selector):
- *    the platform's disabled dimming (#808080 / #8A8A8A on the pale green ≈ 2:1) can
- *    never be allowed near it — the accent_on_red precedent of #238. The floor is the
- *    NORMAL-text 4.5:1 (the dropdown is 13sp).
+ *    in diesem grünton, aber etwas blasser"): the pill is the app icon's green
+ *    PALED — as the PRE-COMPOSITED opaque tone (30 % of #1B5E20 over the page
+ *    ground), NOT a real alpha fill. The bars are sticky surfaces (#266) that
+ *    must MASK the content scrolling beneath them; the first attempt used a
+ *    real 30 % alpha and the field text shone through the pinned bars (the
+ *    owner's device finding of 2026-12-10). The pill's text/hint/icons are
+ *    pinned EXPLICITLY (never a selector): the platform's disabled dimming
+ *    (#808080 / #8A8A8A on the pale green ≈ 2:1) can never be allowed near it
+ *    — the accent_on_red precedent of #238. The floor is the NORMAL-text
+ *    4.5:1 (the dropdown is 13sp).
  *
  * Ratios are documented in `values/colors.xml` / `values-night/colors.xml`; this test
  * pins the floors, never a threshold-lowering "fix".
@@ -81,25 +84,21 @@ class SurfacePaletteContrastTest {
             }
         }
 
-        // #270: the pill is the owner's PALE green — the alpha is the design
-        // ("etwas blasser (mehr alpha)"), so the fill must stay translucent
-        // and the pair must be measured on what is actually SEEN: the fill
-        // composited over the page ground.
+        // #270: the pill is the owner's PALE green — as the PRE-COMPOSITED
+        // OPAQUE tone. Opaqueness is a contract, not taste: the sticky bars
+        // (#266) mask the content scrolling beneath them, and the first
+        // attempt (a real 30 % alpha) shone the field text through.
         assertWithMessage(
-            "pill_accent must carry alpha — the owner's pale green IS the translucency " +
-                "(#270); an opaque fill would be the loud accent #270 retired"
-        ).that(Contrast.alpha(pillFill)).isLessThan(0xFF)
+            "pill_accent must be opaque — the pill is a sticky MASKING surface " +
+                "(#266); a translucent fill shows the scrolled content through " +
+                "(the 2026-12-10 device finding)"
+        ).that(Contrast.alpha(pillFill)).isEqualTo(0xFF)
         assertWithMessage("pill_content must be opaque — translucency would fade into the pill")
             .that(Contrast.alpha(onPill)).isEqualTo(0xFF)
-        val pill = Contrast.compositeOver(pillFill, surface)
+        val pillRatio = Contrast.contrastRatio(onPill, pillFill)
         assertWithMessage(
-            "the pill fill must keep some of the page visible — below 10 % alpha the tint " +
-                "would read as an opaque block again"
-        ).that(Contrast.alpha(pillFill)).isAtLeast(10)
-        val pillRatio = Contrast.contrastRatio(onPill, pill)
-        assertWithMessage(
-            "pill_content ${Contrast.hex(onPill)} on the pill composite " +
-                "${Contrast.hex(pill)} = ${Contrast.formatRatio(pillRatio)}:1 — below the " +
+            "pill_content ${Contrast.hex(onPill)} on pill_accent " +
+                "${Contrast.hex(pillFill)} = ${Contrast.formatRatio(pillRatio)}:1 — below the " +
                 "4.5:1 floor for the pill's normal-size text and hint (both states wear " +
                 "this colour)"
         ).that(pillRatio).isAtLeast(4.5)
@@ -111,12 +110,12 @@ class SurfacePaletteContrastTest {
     /**
      * #264, #270-revised: the logo chip is a BACKGROUND role (like `surface_card`) —
      * and since #270 ALL FOUR bars wear the same pale green pill, so it has ONE
-     * ground: the pill composite over the page. It carries no text, so WCAG's
-     * 4.5:1 is not its floor; the floor is perceptibility — a disc that measures
-     * 1.0 against its ground is a disc nobody sees, i.e. the owner's "dezent"
-     * would have collapsed into "absent". The 1.3:1 floor pins "visible on the
-     * pill" without letting the disc shout. (The old warm sand #D8C9B2 FAILED
-     * this on the green — 1.16:1 — which is why #270 lightens the chip.)
+     * ground: the pill itself. It carries no text, so WCAG's 4.5:1 is not its
+     * floor; the floor is perceptibility — a disc that measures 1.0 against its
+     * ground is a disc nobody sees, i.e. the owner's "dezent" would have
+     * collapsed into "absent". The 1.3:1 floor pins "visible on the pill"
+     * without letting the disc shout. (The old warm sand #D8C9B2 FAILED this
+     * on the green — 1.16:1 — which is why #270 lightens the chip.)
      */
     @Test
     @Config(qualifiers = "notnight")
@@ -138,13 +137,10 @@ class SurfacePaletteContrastTest {
                 "it sits on, so its measured ratio would be a lie"
         ).that(Contrast.alpha(chip)).isEqualTo(0xFF)
 
-        val pill = Contrast.compositeOver(
-            colour(context, R.color.pill_accent),
-            colour(context, R.color.surface),
-        )
+        val pill = colour(context, R.color.pill_accent)
         val ratio = Contrast.contrastRatio(chip, pill)
         assertWithMessage(
-            "logo_chip ${Contrast.hex(chip)} on the pill composite ${Contrast.hex(pill)} " +
+            "logo_chip ${Contrast.hex(chip)} on the pill ${Contrast.hex(pill)} " +
                 "= ${Contrast.formatRatio(ratio)}:1 — below the 1.3:1 perceptibility " +
                 "floor: the chip must read as a circle on the green pill (#264/#270)"
         ).that(ratio).isAtLeast(1.3)

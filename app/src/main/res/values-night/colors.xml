@@ -39,14 +39,16 @@
          Measured (WCAG 2.1): text_primary #FFFFFF = 15.80:1 on surface,
          14.05:1 on card; secondary #C0C0C0 = 8.69:1 / 7.72:1; tertiary
          #A0A0A0 = 6.04:1 / 5.37:1; disabled #8A8A8A = 4.58:1 / 4.07:1; the
-         composited hint (#B3FFFFFF) = 7.67:1 on card. The pill is TRANSLUCENT
-         by design, so its pairs are measured on the COMPOSITE over the night
-         `surface`: #4D1B5E20 over #26221D = #23341E, and pill_content
-         #C0C0C0 on that = 7.30:1. SurfacePaletteContrastTest pins the pairs. -->
+         composited hint (#B3FFFFFF) = 7.67:1 on card. The pill is the
+         PRE-COMPOSITED pale green, OPAQUE (the #266 sticky bars must mask
+         the content scrolling beneath — the 30 % alpha fill shone through,
+         owner device finding 2026-12-10): 30 % of #1B5E20 over the night
+         `surface` #26221D = #23341E, measured directly. pill_content
+         #C0C0C0 on it = 7.30:1. SurfacePaletteContrastTest pins the pairs. -->
     <color name="surface">#26221D</color>
     <color name="surface_card">#2F2B26</color>
     <color name="card_outline">#4E463C</color>
-    <color name="pill_accent">#4D1B5E20</color>
+    <color name="pill_accent">#23341E</color>
     <color name="pill_content">#C0C0C0</color>
 
     <!-- #264, #270-revised: the share pair's logo disc, night twin — the mid

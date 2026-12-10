@@ -3,13 +3,61 @@ type: Decisions
 title: Decisions — Workbench
 description: The Workbench pages, the entry model, the polish sites, the unfinished-dictation ring and its actions.
 tags: [knowledge, decisions, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T19:30:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:05:00Z }
 status: stable
 ---
 
 # Decisions — Workbench
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-10: Feedback-Runde #270 — EINE blassgrüne Pille für alle vier Leisten, der Teilen-Dummy, ✦ auf 180°, dezente Glyphen
+
+Die erste Owner-Abnahme-Runde zum fertigen Sandwich (die Abnahme ist die Session selbst) ergab
+sechs Befunde; sie laufen als EINE Issue mit 6-Punkte-Checkliste (#270), Commit `64cec85`.
+Diese Entscheidung revidiert Teile des Sandwich-Vertrags vom 2026-12-09 (Regeln 3, 4, 12, 13 —
+dort inline markiert).
+
+- **Alle 4 Leisten tragen DIESELBE Pille (Owner: „alle 4 Leisten in diesem grünton, aber etwas
+  blasser (mehr alpha). und alle 4 Leisten gleich").** Neu: `pill_accent` = das App-Icon-Grün
+  `#1B5E20` (`ic_launcher_background`) bei 30 % Alpha — die Pille ist ein TRANSPARENTER Ton über
+  der Seite, kein opaker Flächen-Akzent mehr; das Rot `#D50000`/#D32F2F (`accent_red`) und das
+  neutrale `neutral_pill` sind gelöscht. Die Inhaltsrolle heißt `pill_content` (hell `#404040`,
+  nacht `#C0C0C0`) und bleibt EXPLIZIT gepinnt — das Disabled-Dimming des Themes darf nie auf
+  die blassgrüne Pille (accent_on_red-Präzedenz #238). Kontrast wird auf dem KOMPOSIT über
+  `surface` gemessen (hell `#B1C2A8`: 5,50:1; nacht `#23341E`: 7,30:1); `SurfacePaletteContrastTest`
+  pinnt die Transparenz selbst als Design und rechnet mit `Contrast.compositeOver`.
+- **Der Teilen-Direkt-Slot verschwindet nie (Owner: „rechts neben den share icons fehlt … das
+  icon … bei ersten Mal brauchen wir da ein dummy").** Vor dem ersten Pick trägt der Chip den
+  Dummy `ic_share_target_placeholder` (abgerundetes App-Quadrat in `pill_content`, also
+  abgedunkelt), danach das echte, nie getinte Logo; Vergessen/Ladefehler fällt auf den Dummy
+  zurück, der Tap fällt ohne Ziel auf den Picker (Bestand). Konsequenz: das Paar spannt IMMER
+  zwei Spalten (Gewicht 2), die Raw-Pille plant mit fünf 48-dp-Fixspalten — „one column per
+  VISIBLE button" (#265) ist abgelöst. Das ist Wireframe E's Widerruf: E („vor dem ersten
+  Teilen kein Logo") galt nur bis zur ersten Geräte-Sichtung.
+- **Das ✦ steht auf 180°** (Owner-Bild: „der fette Stern also wird dann rechts, die beiden
+  kleinen sind dann übereinander links") — die #261-Vierteldrehung („das Schiff steigt") ist
+  widerrufen; Reine Anzeige, das Asset bleibt byte-identisch.
+- **Die Glyph-Skala des `WorkbenchIconButton` sinkt 1,5× → 1,2×** (Owner: „die svg icons wirken
+  sehr klobig … der diamant und die sprechblase haben eine schön dezente Größe"). Geschmackswert,
+  Owner-Urteil am Gerät steht aus.
+- **Explizit regular, wo das OEM-Skin fettete:** das geschlossene Spinner-Label
+  (`workbench_wrap_spinner_item.xml`) und das Raw-Editierfeld (`workbench_raw`) pinnen
+  `sans-serif` + `textStyle="normal"`; die Größe bleibt (Owner: „die font-size passt aber").
+- **Kollateral (Kontrast-Arithmetik):** der Sand-Chip `logo_chip=#D8C9B2` verschwand auf der
+  blassgrünen Pille (1,16:1 < 1,3-Floor) → hell `#F6F1E6` (1,67:1 auf dem Komposit), nacht
+  bleibt `#575046` (1,67:1). Der Fallstrick steht in `pitfalls/workbench.md`.
+- **Nachtrag (Abnahme-Befunde 7+8, gleicher Tag am opo):** die Pille wird als VORKOMPOSIT
+  OPAK eingesetzt — 30 % von `#1B5E20` über den Seitengrund gerechnet und als feste Farbe
+  hinterlegt (hell `#B1C2A8`, nacht `#23341E`). Der erste Wurf mit ECHTEM Alpha machte die
+  klebenden Leisten zu Fenstern: der Feldtext schien durch (die Leisten sind
+  Maskierungsflächen, #266 — „blass" wird über die Farbrechnung, nie über Transparenz auf
+  einer Deckfläche). Und der Owner verschärfte: „der scrollbereich muss genau den Platz
+  zw. den Leisten sein" — die Seite zeichnet jetzt NUR im Band zwischen den klebenden
+  Leisten (`StickyBars.topBand`/`bottomBand` aus derselben Geometrie wie die Translations,
+  `StableScrollView.setContentBand` clippt jeden Draw); die Scroll-REICHWEITE bleibt voll,
+  an den Enden ist das Band offen, das Textende bleibt erreichbar. Die Stickyness selbst
+  blieb unangetastet (Owner: „perfekt").
 
 ## 2026-12-09: Sandwich — jedes Feld ist zwei GLEICHE Leisten mit dem Inhalt dazwischen; die 14 Regeln aus Epik #249 sind der stehende Vertrag
 
@@ -29,11 +77,11 @@ Die 14 Regeln (Owner-Entscheidungen, Epik #249):
 2. **Sandwich:** Jedes Feld trägt IMMER zwei gleiche Leisten, oben und unten, in jedem
    Zustand — auch zugeklappt. Die Seite hat immer vier Leisten. Beim Auf- und Zuklappen
    wandert nichts; es wechseln nur die Chevrons und der Inhalt.
-3. **Raw-Leiste (rote Pille):** Zugriffs-Knopf · Sprachwahl · Zeilenumbruch-Spinner ·
-   Polieren ✦ · Kopieren · Teilen · App-Logo.
-4. **Polished-Leiste (neutral):** Zugriffs-Knopf · Mistkübel · Hochstufen · Kopieren ·
-   Teilen · App-Logo. Kein ✦. „Nochmal polieren" läuft über das ✦ der Raw-Leiste; das ist
-   dieselbe Pipeline.
+3. **Raw-Leiste (grüne Pille seit #270, davor rot):** Zugriffs-Knopf · Sprachwahl ·
+   Zeilenumbruch-Spinner · Polieren ✦ · Kopieren · Teilen · App-Logo-Slot.
+4. **Polished-Leiste (dieselbe grüne Pille seit #270, davor neutral):** Zugriffs-Knopf ·
+   Mistkübel · Hochstufen · Kopieren · Teilen · App-Logo-Slot. Kein ✦. „Nochmal polieren"
+   läuft über das ✦ der Raw-Leiste; das ist dieselbe Pipeline.
 5. **Zugriffs-Knopf:** Chevron zuerst, dann Feld-Icon, zusammen EIN 48-dp-Knopf. Tippen
    schaltet auf und zu, ohne Tastatur. Raw-Icon: Sprechblase mit Wellenform. Polished-Icon:
    Brillant.
@@ -57,12 +105,14 @@ Die 14 Regeln (Owner-Entscheidungen, Epik #249):
     übrigen Knöpfe gleichmäßig verteilt. Nie bleibt ein Knopf allein.
 11. **Stempel:** „14:31 · 18 words" — die Zeit wie heute, dazu die Wortzahl von Raw; ist Raw
     leer, die von Polished. Live gezählt, zentriert.
-12. **Teilen:** Das Teilen-Icon öffnet den App-Picker. Das App-Logo daneben schickt denselben
-    Text direkt an die zuletzt gewählte App. Es erscheint erst nach der ersten Wahl; ist die
-    App weg, fällt es auf den Picker zurück. Das Logo sitzt auf einem dezenten runden
-    Untergrund.
-13. **Polier-Icon ✦:** um 90° im Uhrzeigersinn gedreht, das Schiff steigt. Reine Anzeige, das
-    Asset bleibt unverändert (Owner-Entscheidung 2026-12-03 in #242).
+12. **Teilen:** Das Teilen-Icon öffnet den App-Picker. Der Slot daneben schickt denselben
+    Text direkt an die zuletzt gewählte App — als DUMMY (abgedunkelte App-Silhouette) vor
+    der ersten Wahl, als echtes App-Logo danach (revidiert 2026-12-10, #270: „erscheint erst
+    nach der ersten Wahl" ist widerrufen). Ist die App weg, fällt es auf den Picker zurück
+    und der Dummy kehrt zurück. Das Logo sitzt auf einem dezenten runden Untergrund.
+13. **Polier-Icon ✦:** auf 180° gedreht — der dicke Stern rechts, die beiden kleinen
+    übereinander links (revidiert 2026-12-10, #270; die #261-Vierteldrehung „das Schiff
+    steigt" ist widerrufen). Reine Anzeige, das Asset bleibt unverändert.
 14. **Tastatur-Leiste (IME):** unverändert.
 
 **Abgelöste Entscheidungen — keine davon gilt weiter:**

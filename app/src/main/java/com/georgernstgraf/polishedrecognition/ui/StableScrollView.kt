@@ -1,10 +1,13 @@
 package com.georgernstgraf.polishedrecognition.ui
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Rect
 import android.util.AttributeSet
+import android.util.Log
 import android.view.View
 import android.widget.ScrollView
+import androidx.core.graphics.withClip
 
 /**
  * #240: the Workbench page never scrolls itself. A bring-into-view request
@@ -13,15 +16,55 @@ import android.widget.ScrollView
  * while the dictation grew. Growth is handled INSIDE the raw area instead
  * (#239 — the capped inner scroller keeps the caret in view), so the request
  * is refused here: only the user's own touch scrolls the page.
+ *
+ * #270 (owner finding 2026-12-10): the page's VISIBLE area is the band
+ * between the sticking bars — "genau den Platz zw. den Leisten". While
+ * [StickyBars] pins a bar to a window edge, that bar occupies the edge and
+ * the content must not slip beneath it: [setContentBand] receives the band
+ * (computed by [StickyBars.topBand]/[StickyBars.bottomBand] from the same
+ * geometry the translations use) and every draw is CLIPPED to it. The scroll
+ * RANGE is untouched — the page still scrolls its full length, and at the
+ * extremes (no bar pinned, or a bar resting at the page's end) the band is
+ * open, so the text's tail stays reachable. Nothing is ever painted under a
+ * bar, translucent or not.
  */
 class StableScrollView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : ScrollView(context, attrs) {
 
+    /** The band's top edge in this view's coordinates; 0 = open. */
+    private var bandTop = 0
+
+    /** The band's bottom edge in this view's coordinates; `height` = open. */
+    private var bandBottom = 0
+
     override fun requestChildRectangleOnScreen(
         child: View,
         rectangle: Rect,
         immediate: Boolean,
     ): Boolean = false
+
+    /**
+     * #270: narrows the drawable area to the band between the sticking bars.
+     * An unset band (`bandBottom == 0`) or a degenerate one draws unclipped.
+     */
+    fun setContentBand(top: Int, bottom: Int) {
+        Log.d("WorkbenchBand", "set $top..$bottom (h=$height)")
+        if (top == bandTop && bottom == bandBottom) return
+        bandTop = top
+        bandBottom = bottom
+        invalidate()
+    }
+
+    override fun draw(canvas: Canvas) {
+        val clip = bandBottom > bandTop && (bandTop > 0 || bandBottom < height)
+        if (!clip) {
+            super.draw(canvas)
+            return
+        }
+        canvas.withClip(0, bandTop, width, bandBottom) {
+            super.draw(canvas)
+        }
+    }
 }

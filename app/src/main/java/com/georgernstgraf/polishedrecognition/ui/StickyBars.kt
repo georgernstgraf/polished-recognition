@@ -69,4 +69,65 @@ object StickyBars {
      */
     private fun tooShortForSticking(sectionHeight: Int, barHeight: Int): Boolean =
         barHeight <= 0 || sectionHeight <= 2 * barHeight
+
+    // ------------------------------------------------------- #270: the band
+
+    /**
+     * #270 (owner finding 2026-12-10: "der scrollbereich … muss genau den
+     * Platz zw. den Leisten sein"): the visible band's TOP edge while THIS
+     * section's top bar masks the window's top — the bar's viewport BOTTOM —
+     * or 0 while it does not. A top bar masks the top edge exactly when its
+     * body straddles y = 0 (pinned at the edge, or mid-travel there); an
+     * INLINE bar (resting below its pin point) and a bar scrolled AWAY above
+     * the window both leave the band open — the header and stamp must flow
+     * freely, and the field must never be clipped by a bar it never reaches.
+     */
+    fun topBand(
+        scrollY: Int,
+        sectionTop: Int,
+        sectionHeight: Int,
+        barHeight: Int,
+    ): Int {
+        if (barHeight <= 0) return 0
+        val viewportTop = sectionTop - scrollY + topTranslation(
+            scrollY = scrollY,
+            sectionTop = sectionTop,
+            sectionHeight = sectionHeight,
+            barHeight = barHeight,
+        )
+        val viewportBottom = viewportTop + barHeight
+        return if (viewportTop <= 0 && viewportBottom >= 0) viewportBottom else 0
+    }
+
+    /**
+     * #270: the visible band's BOTTOM edge while THIS section's bottom bar
+     * masks the window's bottom — the bar's viewport TOP — or [windowHeight]
+     * while it does not. A bottom bar masks the bottom edge exactly when its
+     * body straddles the window's bottom line; resting at its natural place
+     * at the page's very end counts (nothing lies beneath it), resting BELOW
+     * the window (its section still runs past the edge) does not — it is not
+     * on screen, and clipping at its position would hide visible text.
+     */
+    fun bottomBand(
+        scrollY: Int,
+        windowHeight: Int,
+        sectionTop: Int,
+        sectionHeight: Int,
+        barHeight: Int,
+    ): Int {
+        if (barHeight <= 0) return windowHeight
+        val viewportTop = sectionTop + sectionHeight - barHeight - scrollY + bottomTranslation(
+            scrollY = scrollY,
+            windowHeight = windowHeight,
+            sectionTop = sectionTop,
+            sectionHeight = sectionHeight,
+            barHeight = barHeight,
+        )
+        val viewportBottom = viewportTop + barHeight
+        return if (viewportTop <= windowHeight && viewportBottom >= windowHeight) {
+            viewportTop
+        } else {
+            windowHeight
+        }
+    }
 }
