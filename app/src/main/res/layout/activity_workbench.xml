@@ -64,10 +64,14 @@
 
   #213 icon wave: every icon button wears WorkbenchIconButton (borderless
   ripple, 48dp, icon drawn 1.5x, long-press tooltip); #238: the language rows
-  are the signature RED PILL — their icons wear accent_on_red. The cards are
-  STACKED PIECES (card_section_middle/bottom since #256 dropped the top piece
-  with the caption rows) on the existing views, and the page root is a
-  StableScrollView that never scrolls itself (#240).
+  are the signature RED PILL — their icons wear accent_on_red.
+
+  #257: the five CONTENT surfaces (Raw preview, Raw field, Polished preview,
+  "None Yet", Polished field) carry NO background — the bars are the frame
+  (epic #249, wireframe B: "nicht noch ein extra Rahmen"). Each one carries
+  the same 8dp start/end inset, so every text edge sits 8dp inside the bar
+  edge; the #238 section-card drawables are deleted with this ticket. The page
+  root is a StableScrollView that never scrolls itself (#240).
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/workbench_root"
@@ -256,8 +260,9 @@
                 android:id="@+id/workbench_raw_preview_scroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/card_section_bottom"
                 android:fadeScrollbars="false"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
                 android:scrollbars="vertical"
                 android:visibility="gone">
 
@@ -273,7 +278,8 @@
                         android:focusable="false"
                         android:focusableInTouchMode="false"
                         android:longClickable="false"
-                        android:padding="8dp"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp"
                         android:textColor="?android:attr/textColorSecondary"
                         android:textSize="14sp"
                         android:visibility="gone" />
@@ -283,7 +289,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:focusable="false"
-                        android:padding="8dp"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp"
                         android:text="@string/workbench_none_yet"
                         android:textColor="?android:attr/textColorTertiary"
                         android:textSize="14sp"
@@ -302,8 +309,9 @@
                 android:id="@+id/workbench_raw_scroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/card_section_bottom"
                 android:fadeScrollbars="false"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
                 android:scrollbars="vertical">
 
                 <EditText
@@ -315,7 +323,8 @@
                     android:importantForAutofill="no"
                     android:inputType="textMultiLine|textCapSentences"
                     android:minLines="2"
-                    android:padding="8dp" />
+                    android:paddingTop="8dp"
+                    android:paddingBottom="8dp" />
             </com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView>
 
             <!-- ============================================================
@@ -354,11 +363,10 @@
                 android:id="@+id/workbench_polished_preview"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/card_section_middle"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
                 android:textColor="?android:attr/textColorSecondary"
                 android:textSize="14sp"
                 android:visibility="gone" />
@@ -371,10 +379,9 @@
                 android:id="@+id/workbench_none_yet_polished"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/card_section_middle"
                 android:focusable="false"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
                 android:paddingTop="8dp"
                 android:paddingBottom="8dp"
                 android:text="@string/workbench_none_yet"
@@ -386,11 +393,13 @@
                 android:id="@+id/workbench_polished"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/card_section_middle"
                 android:focusable="false"
                 android:longClickable="false"
                 android:minLines="2"
-                android:padding="8dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp"
                 android:textColor="?android:attr/textColorPrimary"
                 android:textSize="16sp" />
         </LinearLayout>

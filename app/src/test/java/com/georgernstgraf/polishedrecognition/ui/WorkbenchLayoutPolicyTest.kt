@@ -425,8 +425,58 @@ class WorkbenchLayoutPolicyTest {
             .that(polishedPlaceholder.attributes["android:visibility"]).isEqualTo("gone")
     }
 
-    // ------------------------------------------------- the standing #239 rule
+    /**
+     * #257 (epic #249, wireframe B — "nicht noch ein extra Rahmen, hier einfach
+     * editierbar sein"): the content lies directly on the page. NONE of the five
+     * content surfaces carries a background any more, and all five carry the
+     * SAME 8dp start/end inset — so the text edge sits 8dp inside the bar edge
+     * in every state, collapsed or expanded.
+     */
+    @Test
+    fun `the content surfaces carry no card background and one 8dp inset`() {
+        val surfaces = listOf(
+            "workbench_raw_preview_scroll",
+            "workbench_raw_scroll",
+            "workbench_polished_preview",
+            "workbench_none_yet_polished",
+            "workbench_polished",
+        )
+        val violations = mutableListOf<String>()
 
+        for (id in surfaces) {
+            val surface = elementById(id)
+            surface.attributes["android:background"]?.let {
+                violations += "line ${surface.line} $id: carries a background ($it) — the " +
+                    "content sits on the page, the BARS are the frame (#257)"
+            }
+            for (side in listOf("android:paddingStart", "android:paddingEnd")) {
+                val inset = surface.attributes[side]
+                if (inset != "8dp") {
+                    violations += "line ${surface.line} $id: $side=\"$inset\" — every content " +
+                        "surface carries the same 8dp start/end inset (#257)"
+                }
+            }
+        }
+
+        // The inset belongs to the surface: an inner horizontal padding would
+        // silently double it (16dp instead of 8dp inside the bar edge).
+        for (id in listOf("workbench_raw_preview", "workbench_none_yet_raw", "workbench_raw")) {
+            val inner = elementById(id)
+            for (side in listOf("android:padding", "android:paddingStart", "android:paddingEnd")) {
+                inner.attributes[side]?.let {
+                    violations += "line ${inner.line} $id: $side=\"$it\" — the horizontal inset " +
+                        "belongs to the content surface, not to the text view (#257)"
+                }
+            }
+        }
+
+        assertWithMessage(
+            "the #257 content rule is broken (no card background, one 8dp inset):\n" +
+                violations.joinToString("\n")
+        ).that(violations).isEmpty()
+    }
+
+    // ------------------------------------------------- the standing #239 rule
     @Test
     fun `the two workbench fields are wrap_content without an inner scrollbar`() {
         val fields = listOf("workbench_raw", "workbench_polished")

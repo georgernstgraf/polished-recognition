@@ -14,11 +14,14 @@ import java.io.File
  * #238: the WARM palette's surface pairs, checked against the colours it is painted on.
  *
  * [TextPaletteContrastTest] pins the #161 text palette against the app THEME background —
- * the window every screen floats on. The warm design adds two more grounds the same text
+ * the window every screen floats on. The warm design adds one more ground the same text
  * must survive on, plus one accent pair of its own:
  *
- *  - `surface` — the Workbench page ground (warm paper / warm charcoal);
- *  - `surface_card` — the section cards raised on it;
+ *  - `surface` — the Workbench page ground (warm paper / warm charcoal). Since #257 the
+ *    Workbench's whole content (the greyed previews, the Raw field, the Polished field)
+ *    sits directly on it: no content surface carries a card background any more.
+ *  - `surface_card` — the ground the PILLS are filled with (the red language pill keeps
+ *    `accent_red`, the neutral Polished bar wears `surface_card`; #238/#251/#257);
  *  - `accent_on_red` on `accent_red` — the language pill's text and hint. The pill is a
  *    RED SURFACE, so the platform's disabled dimming (#808080 / #8A8A8A on red ≈ 1.4:1 /
  *    1.5:1) can never be allowed near it — the layout pins the same explicit colour for
@@ -84,7 +87,7 @@ class SurfacePaletteContrastTest {
                 "language pill's normal-size text and hint (both states wear this colour)"
         ).that(accentRatio).isAtLeast(4.5)
 
-        assertWithMessage("card_outline must be opaque — the hairline is the card's edge")
+        assertWithMessage("card_outline must be opaque — the pill's hairline is its edge")
             .that(Contrast.alpha(outline)).isEqualTo(0xFF)
     }
 
@@ -92,29 +95,34 @@ class SurfacePaletteContrastTest {
      * The palette is only real where it is WIRED: the Workbench must wear the roles, not
      * literals (XmlColorPolicyTest rule 1) and not theme defaults. Read as text, like
      * [XmlColorPolicyTest] does — this pins the #238 wiring itself.
+     *
+     * #257: the five CONTENT surfaces carry no background any more (the bars are the frame),
+     * so the section-card drawables are deleted and are NOT pinned here. What the pin
+     * follows is the page ground, the TWO PILLS and the on-red text pair — and the pills live
+     * in the bar modules (#250/#251), which are read WITH the page.
      */
     @Test
     fun `the workbench wears the palette roles`() {
         val res = moduleResDir()
-        val layout = File(res, "layout/activity_workbench.xml")
-        assertWithMessage("${layout.path} is missing — the wiring pin lost its file")
-            .that(layout.isFile).isTrue()
-        // #250: the Raw bar's pill lives in its OWN layout file now — the
-        // page text alone no longer carries @drawable/accent_pill.
-        val rawBar = File(res, "layout/workbench_bar_raw.xml")
-        assertWithMessage("${rawBar.path} is missing — the wiring pin lost its file")
-            .that(rawBar.isFile).isTrue()
-        val text = layout.readText() + rawBar.readText()
+        val files = listOf(
+            "layout/activity_workbench.xml" to "the page",
+            "layout/workbench_bar_raw.xml" to "the Raw bar module (#250)",
+            "layout/workbench_bar_polished.xml" to "the Polished bar module (#251)",
+        ).map { (path, role) ->
+            File(res, path).also {
+                assertWithMessage("${it.path} is missing — the wiring pin lost $role")
+                    .that(it.isFile).isTrue()
+            }
+        }
+        val text = files.joinToString("\n") { it.readText() }
 
         listOf(
             "@color/surface" to "the page ground",
-            // #256: the card TOP piece went with the caption rows — the
-            // middle piece (the Polished content) carries the role now.
-            "@drawable/card_section_middle" to "the section cards",
-            "@drawable/card_section_bottom" to "the section cards",
             "@drawable/accent_pill" to "the signature red language pill",
+            "@drawable/neutral_pill" to "the neutral Polished pill",
+            "@color/accent_on_red" to "the red pill's text pair",
         ).forEach { (reference, role) ->
-            assertWithMessage("activity_workbench.xml no longer wires $role ($reference)")
+            assertWithMessage("the workbench layouts no longer wire $role ($reference)")
                 .that(text).contains(reference)
         }
 
