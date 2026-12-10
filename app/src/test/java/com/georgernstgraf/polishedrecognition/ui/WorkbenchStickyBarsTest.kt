@@ -1,8 +1,5 @@
 package com.georgernstgraf.polishedrecognition.ui
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.RectF
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -225,62 +222,5 @@ class WorkbenchStickyBarsTest {
         assertThat(bar.translationY).isEqualTo(0f)
         assertThat(windowBottom(scroll, section, bar))
             .isEqualTo(scroll.height - content.paddingBottom)
-    }
-
-    // ------------------------------------------------------------ the band
-
-    /**
-     * #270, finding 9 — the BLACK SCREEN on ◀, diagnosed live on the opo:
-     * scrolled deep (scrollY 5891, page content 8093), the screen went
-     * fully black — the pinned bars included. The band values were CLEAN
-     * (270..1146 between the bars); the clip was drawn in the WRONG
-     * coordinate space. A view's own scroll offsets are applied by its
-     * PARENT when it draws it, so `StableScrollView.draw()` receives the
-     * canvas already translated by −scrollY: in CONTENT coordinates. A clip
-     * expressed in this view's coordinates (the band) therefore only worked
-     * at scrollY = 0 — deep down it clipped the viewport away entirely.
-     *
-     * The pin: the clipRect recorded during a real draw pass equals the
-     * band SHIFTED BY THE SCROLL — the content-space contract.
-     */
-    @Test
-    fun `the band clip is drawn in content coordinates - the scroll shifts it`() {
-        val store = seed(longText(60))
-        store.updatePolished(store.loadAll().last().id, longText(120))
-        val activity = launch()
-        activity.showNewest()
-        idle()
-
-        val scroll = activity.scroll() as StableScrollView
-        val section = activity.polishedSection()
-        // Deep inside the tall field — the state that was black before.
-        scroll.scrollTo(0, section.top + section.height / 2)
-        assertThat(scroll.scrollY).isEqualTo(section.top + section.height / 2)
-        idle()
-
-        // The scroll listener re-applied the band; it is a NARROWED one
-        // (otherwise the clip below would never engage).
-        assertThat(scroll.bandBottom).isGreaterThan(scroll.bandTop)
-        assertThat(scroll.bandTop).isGreaterThan(0)
-        assertThat(scroll.bandBottom).isLessThan(scroll.height)
-
-        val clips = mutableListOf<RectF>()
-        val bitmap = Bitmap.createBitmap(scroll.width, scroll.height, Bitmap.Config.ARGB_8888)
-        val canvas = object : Canvas(bitmap) {
-            override fun clipRect(left: Int, top: Int, right: Int, bottom: Int): Boolean {
-                clips += RectF(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat())
-                return super.clipRect(left, top, right, bottom)
-            }
-        }
-        scroll.draw(canvas)
-
-        assertThat(clips).contains(
-            RectF(
-                0f,
-                (scroll.bandTop + scroll.scrollY).toFloat(),
-                scroll.width.toFloat(),
-                (scroll.bandBottom + scroll.scrollY).toFloat(),
-            )
-        )
     }
 }

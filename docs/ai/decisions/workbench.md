@@ -17,9 +17,12 @@ Die zweite Befunde-Runde am selben Abnahmetag. Befund 9 (Black Screen auf ◀) w
 keine Entscheidung: der Band-Clip wurde im FALSCHEN Koordinatenraum gezeichnet (lokaler
 Space statt Content-Space — der Canvas eines Kindes ist vom Elternteil schon um −scrollY
 verschoben, `StableScrollView.draw` fängt ihn also in CONTENT-Koordinaten; der Clip
-`band + scrollY` ist der Vertrag, live am opo bestätigt: scrollY 5891, Band 270..1146,
+`band + scrollY` war der Vertrag, live am opo bestätigt: scrollY 5891, Band 270..1146,
 Überlappung mit dem Viewport im falschen Space: keine — alles schwarz, die gepinnten
-Leisten eingeschlossen). Befund 11 ist der Owner-Vertrag (Grilling 2026-12-10, FINAL) und
+Leisten eingeschlossen). **[RETIRED 2026-12-10, Befund 12: der Band-Clip als Ganzes ist
+seither stillgelegt (Owner-Entscheid B — die opaken Pillen sind die Maske); die
+Koordinatenraum-Diagnose bleibt als Fundgeschichte und als plattform-unabhängige Lektion
+in `pitfalls/workbench.md`.]** Befund 11 ist der Owner-Vertrag (Grilling 2026-12-10, FINAL) und
 revidiert Sandwich-Regel 7 (dort inline markiert):
 
 - **Eine Regel für beide Felder (Owner: „beide gleich — eine Regel").** Zugeklappt zeigt
@@ -92,11 +95,28 @@ dort inline markiert).
   klebenden Leisten zu Fenstern: der Feldtext schien durch (die Leisten sind
   Maskierungsflächen, #266 — „blass" wird über die Farbrechnung, nie über Transparenz auf
   einer Deckfläche). Und der Owner verschärfte: „der scrollbereich muss genau den Platz
-  zw. den Leisten sein" — die Seite zeichnet jetzt NUR im Band zwischen den klebenden
-  Leisten (`StickyBars.topBand`/`bottomBand` aus derselben Geometrie wie die Translations,
-  `StableScrollView.setContentBand` clippt jeden Draw); die Scroll-REICHWEITE bleibt voll,
-  an den Enden ist das Band offen, das Textende bleibt erreichbar. Die Stickyness selbst
-  blieb unangetastet (Owner: „perfekt").
+  zw. den Leisten sein" — kurzfristig zeichnete die Seite nur im Band zwischen den klebenden
+  Leisten (`StickyBars.topBand`/`bottomBand` → `StableScrollView.setContentBand`).
+  **[RETIRED 2026-12-10, Befund 12, Owner-Entscheid B — „Band raus, die opaken Pillen sind
+  die Maske": die Pillen erfüllen die Befund-8-Forderung selbst — jeder Streifen, den das
+  Band maskiert hätte, ist genau der, auf dem eine opake Leiste malt; das Band war für den
+  Inhalt ein visuelles No-op und clippte im tiefen Scroll die Leisten selbst fort. Die
+  Stickyness selbst blieb unangetastet (Owner: „perfekt").]**
+
+## 2026-12-10: Feedback-Runde #270, Befund 12 — das Band-Clipping fliegt ganz raus; die opaken Pillen sind die EINE Maske
+
+Der Owner testete den Befund-9-Fix am opo (Screenshot 21:49, tief gescrolltes offenes Feld):
+der Text rendert (die Koordinatenraum-Fixierung von Befund 9 war wirksam — kein Schwarz
+mehr), aber ALLE VIER Klebeleisten fehlen. Diagnose: das Band IST der Platz zwischen den
+Leisten — die Leisten sind seine Ränder und Kinder des geclippten ScrollView, der Clip
+malt sie fort, sobald das Band geschlossen ist (tiefer Scroll); bei `scrollY = 0` ist das
+Band offen, deshalb zeigte sich das im flachen Test nie. **Owner-Entscheid (Abend,
+Option B): das Band-Clipping fliegt KOMPLETT raus.** Gelöscht: `StableScrollView.setContentBand`
++ der draw-Clip, `StickyBars.topBand`/`bottomBand` samt Band-Tests; die Pinning-Arithmetik
+(`topTranslation`/`bottomTranslation`, `elevation = 1f`) bleibt unangetastet. Die Maske ist
+ab jetzt NUR der 100 % opake Vorkomposit (`pill_accent`, hell `#B1C2A8`, nacht `#23341E` —
+KEIN Alpha-Änderung, kein 99-%-Experiment). Verhalten: der Text gleitet unter den opaken
+Leisten hindurch, nichts erscheint unter ihnen, die Leisten sind immer sichtbar.
 
 ## 2026-12-09: Sandwich — jedes Feld ist zwei GLEICHE Leisten mit dem Inhalt dazwischen; die 14 Regeln aus Epik #249 sind der stehende Vertrag
 

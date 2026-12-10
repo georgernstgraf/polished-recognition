@@ -9,24 +9,35 @@ status: stable
 
 # Hand Off
 
-**#270 — Feedback-Runde zur Sandwich-Abnahme, MEHRERE Punktelieferrunden, läuft.** Zehn
-Befunde sind umgesetzt: die ersten 6 (`64cec85`), 7+8 (`ee88b4d`), 10 (`290a9b9`) — alle
-gepusht, Hook-Suite grün, auf allen drei Geräten installiert. Dazu:
+**#270 — Feedback-Runde zur Sandwich-Abnahme, MEHRERE Punktelieferrunden, läuft.** Elf
+Befunde sind umgesetzt: die ersten 6 (`64cec85`), 7+8 (`ee88b4d`), 10 (`290a9b9`), 9
+(`854ac0e`), 11 (der Vorschau-Vertrag-Commit `08cd50f`) — alle gepusht, Hook-Suite grün, auf
+allen drei Geräten installiert. Dazu:
 
-- **Befund 9 (Black Screen auf ◀) — GEFIXT (`854ac0e`):** der Band-Clip stand im falschen
-  Koordinatenraum (View-Space statt Content-Space — der Canvas eines Kind-Draws ist bereits
-  um −scrollY verschoben); tief unten clippte er den ganzen Viewport weg. Fix: Clip = Band +
-  scrollY; live am opo bestätigt (scrollY 5891, Band 270..1146, Viewport∩Clip im falschen
-  Space = leer). Die temporären `WorkbenchBand`-Logs sind weg, der Content-Space-Pin steht
-  in `WorkbenchStickyBarsTest`.
-- **Befund 11 (Vorschau-Vertrag) — UMGESETZT:** beide zugeklappten Vorschau-EINE Regel: 7
+- **Befund 12 (Band-Clipping GANZ RAUS) — GEFIXT (Owner-Entscheid B, Abend 2026-12-10):** der
+  Owner-Screenshot 21:49 am opo (tief gescrolltes offenes Feld) zeigte den Text, aber ALLE
+  VIER Klebeleisten fehlten — die Leisten sind die Ränder des Bandes und Kinder des
+  geclippten ScrollView, der Clip malte sie fort, sobald das Band geschlossen war (tiefer
+  Scroll; bei `scrollY = 0` war das Band offen, deshalb zeigte flaches Testen es nie). Das
+  Band-Clipping ist KOMPLETT stillgelegt: `StableScrollView.setContentBand` + draw-Clip,
+  `StickyBars.topBand`/`bottomBand` samt Band-Tests gelöscht — die Klasse ist wieder der
+  reine #240-Verweigerer. Die Maske ist NUR der 100 % opake Vorkomposit (`pill_accent` hell
+  `#B1C2A8`, nacht `#23341E`, unverändert); die Pinning-Arithmetik ist unberührt. Die
+  Koordinatenraum-Lektion aus Befund 9 bleibt verallgemeinert in `pitfalls/workbench.md`.
+- **Befund 9 (Black Screen auf ◀) — GEFIXT (`854ac0e`), die Fix-Diagnose blieb die Fund-**
+  **geschichte des Befunds 12:** der Band-Clip stand im falschen Koordinatenraum
+  (View-Space statt Content-Space — der Canvas eines Kind-Draws ist bereits
+  um −scrollY verschoben); tief unten clippte er den ganzen Viewport weg. Der
+  Content-Space-Pin in `WorkbenchStickyBarsTest` ist mit dem Band selbst (Befund 12) wieder
+  gegangen; die Lektion lebt in `pitfalls/workbench.md`.
+- **Befund 11 (Vorschau-Vertrag) — UMGESETZT (unverändert, auch nach Befund 12):** beide zugeklappten Vorschau-EINE Regel: 7
   umbrochene Zeilen (`WorkbenchPreviewPolicy`), innen scrollbar, bleibender Daumen als
   Aufforderung, Scroll-Position lebt EINEN Seitenbesuch (Seitenwechsel vergisst, Churn/Zuklappen
   hält). Polished hat jetzt seinen eigenen Cap-Scroller; `WorkbenchRawHeights` (½-Fenster-Regel)
   und der #260-Drei-Zeilen-Entscheid sind begraben (HISTORY). Der Vertrag steht im
   decisions-Eintrag „Befunde 9+11".
 
-**Was bleibt:** (1) Owner-Verdikt am Gerät zu ALLEN zehn Befunden (Issue-Kommentar mit
+**Was bleibt:** (1) Owner-Verdikt am Gerät zu ALLEN elf Befunden (Issue-Kommentar mit
 Checkliste ist gepostet; `owner-verdict`-Label bleibt — das Issue wird NIE vom Agenten
 geschlossen). (2) der FEATURES-Satz kommt erst beim Issue-Schluss. (3) Watch-Item
 **Phantom-Leerzeichen** — Owner-Beobachtung aus der Abnahme, noch NICHT charakterisiert

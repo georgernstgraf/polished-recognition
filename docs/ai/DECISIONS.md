@@ -34,6 +34,7 @@ body.
 
 ## Newest decisions
 
+* 2026-12-10: #270 Befund 12 — das Band-Clipping fliegt GANZ raus: die opaken Pillen sind die EINE Maske (Owner-Entscheid B, `setContentBand`/`topBand`/`bottomBand` gelöscht) → [workbench](decisions/workbench.md)
 * 2026-12-10: #270 Befunde 9+11 — der Vorschau-Vertrag: BEIDE Felder EINE Regel (7 umbrochene Zeilen, innen scrollbar, bleibender Daumen, Position einen Seitenbesuch); Befund 9 = der Band-Clip stand im falschen Koordinatenraum → [workbench](decisions/workbench.md)
 * 2026-12-10: #242 — der Wrap-Spinner (80/120/200/ohne) sitzt in Zeile 1 der roten Pille und schreibt DENSELBEN `SettingsStore.wrapWidth` wie die Settings-Seite → [workbench](decisions/workbench.md)
 * 2026-12-10: #267 — das offene Raw-Feld hat keinen Deckel mehr: so hoch wie sein Text, die SEITE scrollt, die Cursor-Regel hält die Zeile zwischen den Leisten → [workbench](decisions/workbench.md)

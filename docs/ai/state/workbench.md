@@ -50,12 +50,13 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   30-%-Alpha-Pille machte die klebenden Leisten durchscheinend (Feldtext schien durch) →
   `pill_accent` ist jetzt der VORKOMPOSIT opak (hell `#B1C2A8` / nacht `#23341E`,
   Kontrast unverändert 5,50/7,30 — der Test pinnt Opazität statt Transparenz). Und der
-  sichtbare Scrollbereich ist jetzt das BAND zwischen den Leisten: `StickyBars.topBand`/
-  `bottomBand` (pure, +4 Tests in `StickyBarsTest`) leiten es aus derselben Geometrie wie
-  die Translations her, `applyStickyBars` nimmt max/min über beide Sektionen,
-  `StableScrollView.setContentBand` clippt jeden Draw. Scroll-REICHWEITE unangetastet (an
-  den Enden offenes Band — das Textende bleibt erreichbar, kein Feedback-Loop); die
-  Stickyness selbst unberührt (Owner: „perfekt").
+  sichtbare Scrollbereich sollte das BAND zwischen den Leisten werden: `StickyBars.topBand`/
+  `bottomBand` (pure, +4 Tests in `StickyBarsTest`) leiteten es aus derselben Geometrie wie
+  die Translations her, `applyStickyBars` nahm max/min über beide Sektionen,
+  `StableScrollView.setContentBand` clippte jeden Draw. Scroll-REICHWEITE unangetastet (an
+  den Enden offenes Band — das Textende blieb erreichbar, kein Feedback-Loop); die
+  Stickyness selbst unberührt (Owner: „perfekt"). **[RETIRED — siehe den Befund-12-Nachtrag
+  unten: das Band-Clipping ist am Abend desselben Tags komplett stillgelegt.]**
 - **Nachtrag — Befund 10 (Teilen-Chip, gleicher Tag):** der Chip-Disc unter dem Direkt-Knopf
   war als Spaltenknopf ein OVAL (der Disc füllt die Spaltenbreite) → der Disc fliegt komplett
   raus: `bar_share_direct` ohne background, Style-Ripple + 8dp Padding, `app_icon_chip`/
@@ -73,6 +74,22 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   Hinweis). Fix: `canvas.withClip(0, bandTop + scrollY, …, bandBottom + scrollY)`, die
   temporären `WorkbenchBand`-Logs gestrichen, neuer Pin „the band clip is drawn in content
   coordinates - the scroll shifts it" (Recording-Canvas-Subklasse). Commit `854ac0e`.
+  **[RETIRED — der Pin ging mit dem Band (Befund 12); die Lektion steht verallgemeinert in
+  `pitfalls/workbench.md`.]**
+- **Nachtrag — Befund 12 (das Band-Clipping fliegt, Abend desselben Tages, Owner-Entscheid
+  B):** der Owner testete den Befund-9-Fix am opo (Screenshot 21:49, tief gescrolltes offenes
+  Feld): der Text rendert, aber ALLE VIER Klebeleisten fehlen. Diagnose: das Band IST der
+  Platz zwischen den Leisten — die Leisten sind seine Ränder und Kinder des geclippten
+  ScrollView, der Clip malte sie fort, sobald das Band geschlossen war (tiefer Scroll); bei
+  `scrollY = 0` war das Band offen, deshalb zeigte sich das im flachen Test nie. Entscheidung
+  (Option B): das Band-Clipping KOMPLETT raus — `setContentBand` + draw-Clip,
+  `topBand`/`bottomBand` samt Band-Tests gelöscht (der „the band clip is drawn in content
+  coordinates"-Pin eingeschlossen, Bitmap/Canvas/RectF-Imports mit), Pinning
+  (`topTranslation`/`bottomTranslation`, `elevation = 1f`) unangetastet. Die Maske ist NUR
+  der 100 % opake Vorkomposit (`pill_accent`, hell `#B1C2A8`, nacht `#23341E`) — Befund 8
+  („genau den Platz zw. den Leisten") ist dadurch erfüllt, dass die Pillen genau dort malen,
+  nicht durch einen Clip. Befund-11-Vorschau-Vertrag und Caret-Snap unberührt;
+  `docs/FEATURES.md` folgt beim Issue-Schluss.
 - **Nachtrag — Befund 11 (Vorschau-Vertrag, gleicher Tag):** der Owner-Vertrag: BEIDE
   zugeklappten Vorschauen EINE Regel — 7 umbrochene Layout-Zeilen (`WorkbenchPreviewPolicy.PREVIEW_MAX_LINES`,
   `capPx` = 7 × Zeilenhöhe + vertikales Padding), innen scrollbar, der bleibende Daumen

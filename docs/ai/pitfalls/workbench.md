@@ -28,16 +28,24 @@ Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this a
   Die 30-%-Alpha-Pille tat auf der Seite genau das Gewollte (blass, wie der Komposit) — aber
   die #266-Sticky-Leisten sind Maskierungsflächen: Z-gehoben über dem wegscrollenden Inhalt
   MÜSSEN sie decken, und mit echtem Alpha schien der Feldtext durch (der Owner sah seinen
-  Diktat-Text durch beide gepinnten Leisten). Fix in zwei Ebenen: (1) `pill_accent` trägt den
-  VORKOMPOSIT als opake Farbe (hell `#B1C2A8`, nacht `#23341E`) — pixelidentisch auf der
-  Seite, deckend über gescrolltem Inhalt; der Kontrast-Test pinnt die Opazität als Vertrag.
-  (2) Der Inhalt wird zusätzlich nur im Band zwischen den klebenden Leisten gezeichnet
-  (`StickyBars.topBand`/`bottomBand` → `StableScrollView.setContentBand` clippt jeden Draw;
-  ein Balken maskiert nur, wenn sein Körper den Fensterrand SCHNEIDT — inline ruhende und
-  weg gescrollte Balken clippen nichts, sonst würden Kopf/Stempel abgeschnitten oder
-  sichtbarer Text verdeckt). Die Scroll-REICHWEITE bleibt dabei voll — eine dynamisch von
-  der Pin-Lage abhängende Range wäre ein Feedback-Loop; an den Enden ist das Band offen,
-  das Textende bleibt erreichbar.
+  Diktat-Text durch beide gepinnten Leisten). Die Maske ist der OPAKE Vorkomposit: `pill_accent`
+  trägt ihn als opake Farbe (hell `#B1C2A8`, nacht `#23341E`) — pixelidentisch auf der Seite,
+  deckend über gescrolltem Inhalt; der Kontrast-Test pinnt die Opazität als Vertrag. Ein
+  zusätzliches Draw-Clip-Band zwischen den Leisten (`StickyBars.topBand/bottomBand` →
+  `StableScrollView.setContentBand`) wurde am selben Tag noch ergänzt, aber am Abend wieder
+  stillgelegt (Befund 12): die Leisten sind die Ränder des Bandes und Kinder des geclippten
+  ScrollView, der Clip malte die Leisten selbst weg (tiefer Scroll = alle vier Leisten weg);
+  mit opaken Pillen war das Band für den Inhalt ohnehin ein No-op — die Pillen SIND die Maske.
+
+- **Der Canvas eines Kinder-`draw()` ist im INHALTSKoordinatenraum — der Parent wendet die
+  eigene Scroll-Verschiebung des Kindes beim Zeichnen an; ein Clip in View-Koordinaten
+  funktioniert nur bei scrollY = 0 (2026-12-10, #270: der Black-Screen-Fund, Befund 9).**
+  Der Band-Clip des `StableScrollView` stand im View-Space; tief unten (scrollY 5891,
+  Band 270..1146) war die Überlappung Viewport∩Clip im falschen Space leer — alles schwarz,
+  die gepinnten Leisten eingeschlossen. Plattform-Wissen, unabhängig vom (seither
+  stillgelegten) Band gültig: ein Rect, das in der eigenen View-Koordinate gemessen ist,
+  muss am Draw um `+scrollY` in den Content-Space verschoben werden — der Pin dafür lebte in
+  `WorkbenchStickyBarsTest` und ging mit dem Band; die Regel bleibt im Kopf, nicht im Test.
 
 - **Ein Background-Disc auf einem SPALTEN-Knopf (0dp + weight) folgt der Spaltenbreite, nicht
   48 dp — er wird zum Oval (2026-12-10, #270, Befund 10).** Der Chip unter dem Direkt-Knopf

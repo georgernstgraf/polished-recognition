@@ -1149,44 +1149,6 @@ class WorkbenchActivity : Activity() {
         val scrollY = scrollRoot.scrollY
         pinBars(rawSection, rawTop.view, rawBottom.view, scrollY, windowHeight)
         pinBars(polishedSection, polishedTop.view, polishedBottom.view, scrollY, windowHeight)
-        // #270: the page paints ONLY in the band between the sticking bars —
-        // the owner's "genau den Platz zw. den Leisten". The band is the
-        // MAX of the top masks and the MIN of the bottom masks over BOTH
-        // sections (one section's bars can pin while the other's rest); a
-        // bar that is not at a window edge contributes no inset. The band
-        // follows the very same geometry the translations were computed
-        // from, so it cannot disagree with a pin.
-        val bandTop = maxOf(
-            StickyBars.topBand(
-                scrollY = scrollY,
-                sectionTop = rawSection.top,
-                sectionHeight = rawSection.height,
-                barHeight = rawTop.view.height,
-            ),
-            StickyBars.topBand(
-                scrollY = scrollY,
-                sectionTop = polishedSection.top,
-                sectionHeight = polishedSection.height,
-                barHeight = polishedTop.view.height,
-            ),
-        )
-        val bandBottom = minOf(
-            StickyBars.bottomBand(
-                scrollY = scrollY,
-                windowHeight = windowHeight,
-                sectionTop = rawSection.top,
-                sectionHeight = rawSection.height,
-                barHeight = rawBottom.view.height,
-            ),
-            StickyBars.bottomBand(
-                scrollY = scrollY,
-                windowHeight = windowHeight,
-                sectionTop = polishedSection.top,
-                sectionHeight = polishedSection.height,
-                barHeight = polishedBottom.view.height,
-            ),
-        )
-        scrollRoot.setContentBand(bandTop, bandBottom)
     }
 
     /** The sticky rule of one section ([StickyBars]) — see [applyStickyBars]. */
