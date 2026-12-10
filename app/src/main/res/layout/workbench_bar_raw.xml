@@ -68,6 +68,24 @@
             android:inputType="text"
             android:textColor="@color/accent_on_red"
             android:textColorHint="@color/accent_on_red" />
+
+        <!-- #242 (epic #249, rule 11): the wrap-width spinner — 80 · 120 · 200
+             · off, the SAME `SettingsStore.wrapWidth` the Settings page's
+             "Line wrap" field writes; ui/RawBar reads and writes it, ui/
+             WrapWidthPresets owns the four choices. Compact on purpose: a
+             fixed 44-dp slot in row 1 (the owner's budget: ~49 dp beside the
+             language on the OnePlus), which ui/RawBar also counts in the wrap
+             rule's `fixedPx` — read from THIS layout width, never duplicated
+             as a constant. `background=@null`: no platform arrow, the pill's
+             red shows through and the closed label keeps the pill's text role
+             (contrast: `accent_on_red` on `accent_red`). -->
+        <Spinner
+            android:id="@+id/raw_bar_wrap"
+            android:layout_width="44dp"
+            android:layout_height="48dp"
+            android:background="@null"
+            android:spinnerMode="dropdown"
+            android:tooltipText="@string/workbench_wrap" />
     </com.georgernstgraf.polishedrecognition.ui.DividedRow>
 
     <!-- ROW 2 (#265): the action buttons — the equal columns of the wrapped

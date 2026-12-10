@@ -398,11 +398,13 @@ class WorkbenchLayoutPolicyTest {
         ).inOrder()
 
         val rawHead = childrenOf("raw_bar_head", rawBarLayout)
-        assertWithMessage("row 1 must read access button · language:\n$rawHead")
-            .that(rawHead).containsExactly(
-                "raw_bar_toggle",
-                "raw_bar_language",
-            ).inOrder()
+        assertWithMessage(
+            "row 1 must read access button · language · wrap spinner (#242):\n$rawHead"
+        ).that(rawHead).containsExactly(
+            "raw_bar_toggle",
+            "raw_bar_language",
+            "raw_bar_wrap",
+        ).inOrder()
 
         val rawActions = childrenOf("raw_bar_actions", rawBarLayout)
         assertWithMessage(
@@ -1154,6 +1156,43 @@ class WorkbenchLayoutPolicyTest {
         val share = elements.first { it.attributes["android:id"] == "@+id/raw_bar_share" }
         assertWithMessage("the share pair spans two columns while its logo exists (#264/#265)")
             .that(share.attributes["android:layout_weight"]).isEqualTo("2")
+    }
+
+    /**
+     * #242 (epic #249, rule 11): the wrap spinner is a COMPACT slot of row 1 —
+     * a fixed 44-dp column (the owner's ~49-dp budget beside the language on the
+     * OnePlus), the pill's own text role and no platform spinner background, so
+     * the red pill shows through and the contrast audits measure
+     * `accent_on_red` on `accent_red`. `ui/RawBar` reads this SAME layout width
+     * for the wrap rule's `fixedPx` — the test pins the number the arithmetic
+     * depends on.
+     */
+    @Test
+    fun `the wrap spinner is a compact row-1 slot of the pill`() {
+        val spinner = parse(rawBarLayout)
+            .firstOrNull { it.attributes["android:id"] == "@+id/raw_bar_wrap" }
+            ?: throw AssertionError("workbench_bar_raw.xml declares no raw_bar_wrap")
+        assertWithMessage("the spinner is a Spinner")
+            .that(spinner.name).isEqualTo("Spinner")
+        assertWithMessage("the spinner is a fixed 44-dp slot (ui/RawBar counts this width)")
+            .that(spinner.attributes["android:layout_width"]).isEqualTo("44dp")
+        assertWithMessage("the spinner is one 48-dp row high, like every bar control")
+            .that(spinner.attributes["android:layout_height"]).isEqualTo("48dp")
+        assertWithMessage("no platform spinner background — the pill's red shows through")
+            .that(spinner.attributes["android:background"]).isEqualTo("@null")
+        assertWithMessage("the spinner is a dropdown (epic #249's pill, not a dialog)")
+            .that(spinner.attributes["android:spinnerMode"]).isEqualTo("dropdown")
+        assertWithMessage("the spinner belongs to row 1 (#249 rule 11)")
+            .that(childrenOf("raw_bar_head", rawBarLayout)).contains("raw_bar_wrap")
+
+        val item = parse(File(moduleDir(), "src/main/res/layout/workbench_wrap_spinner_item.xml"))
+        val label = item.first()
+        assertWithMessage("the closed label wears the pill's text role (contrast: accent_on_red)")
+            .that(label.attributes["android:textColor"]).isEqualTo("@color/accent_on_red")
+        assertWithMessage("the label is centred in its 44-dp slot")
+            .that(label.attributes["android:gravity"]).isEqualTo("center")
+        assertWithMessage("the label stays one line (#242: the pill must not grow)")
+            .that(label.attributes["android:singleLine"]).isEqualTo("true")
     }
 
     /**

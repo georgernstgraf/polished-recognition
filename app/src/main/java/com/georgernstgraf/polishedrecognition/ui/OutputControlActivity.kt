@@ -63,16 +63,18 @@ class OutputControlActivity : Activity() {
             override fun afterTextChanged(s: Editable?) {}
         })
 
-        findViewById<Button>(R.id.wrap_80).setOnClickListener {
-            wrapWidthField.setText(getString(R.string.wrap_width_preset_80))
+        // #242 (epic #249, rule 11): the four presets come from
+        // `WrapWidthPresets` — the SAME list the red pill's spinner offers, so
+        // the two surfaces cannot drift apart. Behaviour unchanged: a button
+        // only sets the field's TEXT (the draft writes at Settings' back-exit),
+        // and `0` stays the field's spelling of "off" (`SettingsValidation`
+        // parses digits, never the label).
+        val presetButtons = listOf(R.id.wrap_80, R.id.wrap_120, R.id.wrap_200, R.id.wrap_off)
+        WrapWidthPresets.widths.forEachIndexed { index, width ->
+            findViewById<Button>(presetButtons[index]).setOnClickListener {
+                wrapWidthField.setText(WrapWidthPresets.fieldText(width))
+            }
         }
-        findViewById<Button>(R.id.wrap_120).setOnClickListener {
-            wrapWidthField.setText(getString(R.string.wrap_width_preset_120))
-        }
-        findViewById<Button>(R.id.wrap_200).setOnClickListener {
-            wrapWidthField.setText(getString(R.string.wrap_width_preset_200))
-        }
-        findViewById<Button>(R.id.wrap_off).setOnClickListener { wrapWidthField.setText("0") }
 
         setupAppWrapSection()
     }

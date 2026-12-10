@@ -4,9 +4,12 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.Spinner
 import com.georgernstgraf.polishedrecognition.R
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -39,6 +42,13 @@ import kotlin.math.roundToInt
  * every language change (a longer name wraps, a shorter one unwraps), applied
  * only when the answer actually flips — a layout pass must not be given a
  * reason to repeat itself.
+ *
+ * #242 (epic #249, rule 11) — the wrap-width spinner of row 1. It is a plain
+ * [Spinner] over [WrapWidthPresets] and it reads/writes the SAME
+ * `SettingsStore.wrapWidth` the Settings page's "Line wrap" field writes: the
+ * activity seeds every copy from the store whenever the Workbench becomes
+ * visible and mirrors a pick into both copies, exactly the discipline the
+ * language choice already follows. The pill owns no value of its own.
  */
 internal class RawBar(private val root: View) {
 
@@ -57,6 +67,13 @@ internal class RawBar(private val root: View) {
 
     private val polish: ImageButton = root.findViewById(R.id.raw_bar_polish)
     private val copy: ImageButton = root.findViewById(R.id.raw_bar_copy)
+
+    /**
+     * #242: the wrap-width spinner of row 1 (epic #249, rule 11). Public because
+     * the activity seeds it from `SettingsStore.wrapWidth` and mirrors a pick
+     * into the other copy — see [showWrapWidth].
+     */
+    val wrap: Spinner = root.findViewById(R.id.raw_bar_wrap)
 
     /** #265: row 1 of the pill — the access button and the language choice. */
     private val head: View = root.findViewById(R.id.raw_bar_head)
@@ -83,6 +100,15 @@ internal class RawBar(private val root: View) {
     /** The arrangement last applied; `null` until the pill has been measured. */
     private var appliedTwoRows: Boolean? = null
 
+    /** #242: the widths the spinner offers right now, in adapter order. */
+    private var wrapEntries: List<Int> = WrapWidthPresets.widths
+
+    /** #242: the value the spinner currently SHOWS — picking it again is no choice. */
+    private var wrapShown: Int = WrapWidthPresets.widths.first()
+
+    /** #242: what a deliberate pick does — set by [bind], owned by the activity. */
+    private var wrapPick: ((Int) -> Unit)? = null
+
     init {
         toggle.setIcon(R.drawable.ic_field_raw)
         toggle.setContent(root.context.getString(R.string.workbench_raw_toggle_desc))
@@ -102,6 +128,52 @@ internal class RawBar(private val root: View) {
         // A remembered share app adds a 48-dp column to the fixed width (#264) —
         // the wrap rule must see it.
         share.onButtonsChanged = { applyArrangement() }
+        // #242: only a DELIBERATE pick writes the store. The render's own
+        // selection notifications arrive late (an adapter swap posts one for
+        // position 0 before `setSelection` takes effect), so the listener trusts
+        // the spinner's CURRENT selection and the value it already displays —
+        // never a "rendering" flag, which would race exactly those posts.
+        wrap.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                parent: AdapterView<*>?,
+                view: View?,
+                position: Int,
+                id: Long,
+            ) {
+                if (position != wrap.selectedItemPosition) return
+                val width = wrapEntries.getOrNull(position) ?: return
+                if (width == wrapShown) return
+                wrapShown = width
+                wrapPick?.invoke(width)
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        // The pill must never show an empty slot: a bar built without the
+        // activity's seed (tests, a reinstantiated view) starts on the first
+        // preset, and the seed corrects it before the first frame.
+        showWrapWidth(WrapWidthPresets.widths.first())
+    }
+
+    /**
+     * #242 (epic #249, rule 11): shows [stored] — the four presets, or the
+     * stored value as its own entry when it is none of them
+     * ([WrapWidthPresets.entries]: a stored 90 shows "90", never "80").
+     *
+     * The activity calls this on every [WorkbenchActivity.onResume] (so a
+     * Settings detour lands here, task 4) and after every pick, on BOTH copies.
+     */
+    fun showWrapWidth(stored: Int) {
+        val shown = WrapWidthPresets.normalised(stored)
+        wrapEntries = WrapWidthPresets.entries(shown)
+        wrapShown = shown
+        wrap.adapter = ArrayAdapter(
+            root.context,
+            R.layout.workbench_wrap_spinner_item,
+            wrapEntries.map(WrapWidthPresets::label),
+        ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        val index = wrapEntries.indexOf(shown)
+        if (index > 0) wrap.setSelection(index, false)
     }
 
     /** Binds the access button and the three actions of this copy (Polish, Copy raw, Share). */
@@ -111,10 +183,12 @@ internal class RawBar(private val root: View) {
         onCopy: () -> Unit,
         onShare: () -> Unit,
         onShareDirect: () -> Unit,
+        onWrapWidth: (Int) -> Unit,
     ) {
         toggle.setOnClickListener(onToggle)
         polish.setOnClickListener { onPolish() }
         copy.setOnClickListener { onCopy() }
+        wrapPick = onWrapWidth
         share.bind(
             // #178: the enable truth arrives with the first updateChrome();
             // until then the pair is honest and disabled.
@@ -157,6 +231,9 @@ internal class RawBar(private val root: View) {
         // #264: the pair shares ONE enable state — the field's own share flag.
         share.setEnabled(actions.shareRaw)
         polish.alpha = polishAlpha
+        // #242: the wrap spinner stays enabled on EVERY page — the width is a
+        // global OUTPUT setting (it wraps the text of all fields), not a
+        // property of the shown dictation, so a leftover page must not lock it.
     }
 
     // ------------------------------------------------ #265: the arrangement
@@ -178,9 +255,7 @@ internal class RawBar(private val root: View) {
         val density = root.resources.displayMetrics.density
         val twoRows = WorkbenchBarPolicy.twoRows(
             availablePx = availablePx,
-            // #265: the access button and the two single action buttons, plus
-            // one column per VISIBLE share button (the ✦ of #242 will join).
-            fixedPx = ((BUTTON_DP * density).roundToInt()) * (3 + share.visibleButtonCount()),
+            fixedPx = fixedWidthPx(density),
             languageMinPx = WorkbenchBarPolicy.languageWidthPx(languageNeededPx(), density),
         )
         if (twoRows == appliedTwoRows) return
@@ -209,6 +284,18 @@ internal class RawBar(private val root: View) {
 
     private fun rowParams(width: Int, weight: Float): LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, weight)
+
+    /**
+     * #265/#242: the pill's fixed columns for the wrap rule — the access button
+     * and the two single action buttons, one more per VISIBLE share button
+     * (#264), plus the wrap spinner's own slot in row 1 (#242). The spinner's
+     * width is read from the layout `workbench_bar_raw.xml` inflated (44 dp),
+     * never repeated as a constant here: one definition, no drift.
+     */
+    private fun fixedWidthPx(density: Float): Int {
+        val wrapPx = wrap.layoutParams?.width?.takeIf { it > 0 } ?: 0
+        return ((BUTTON_DP * density).roundToInt()) * (3 + share.visibleButtonCount()) + wrapPx
+    }
 
     /** A button as an equal column ([column]) or as its natural 48-dp square. */
     private fun setColumn(button: View, column: Boolean) {

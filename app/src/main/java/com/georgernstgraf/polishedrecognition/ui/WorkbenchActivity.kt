@@ -471,6 +471,7 @@ class WorkbenchActivity : Activity() {
             onCopy = ::copyRaw,
             onShare = ::shareRaw,
             onShareDirect = ::shareRawDirect,
+            onWrapWidth = ::chooseWrapWidth,
         )
         rawBottom.bind(
             onToggle = { toggleSection(isRaw = true) },
@@ -478,6 +479,7 @@ class WorkbenchActivity : Activity() {
             onCopy = ::copyRaw,
             onShare = ::shareRaw,
             onShareDirect = ::shareRawDirect,
+            onWrapWidth = ::chooseWrapWidth,
         )
         // #251: the Polished bar exists twice when Polished is expanded —
         // both copies are bound together here, identical handlers. #253: the
@@ -575,6 +577,10 @@ class WorkbenchActivity : Activity() {
         // D9: the spinner is seeded from the global settings at display time;
         // the choice lives for this visit only and is never written back.
         seedLanguageSpinner()
+        // #242: the wrap spinner reads the same global setting the Settings
+        // page writes — re-seeded here, so a Settings detour shows up on the
+        // next visible frame (task 4).
+        seedWrapSpinner()
         reload(pendingReloadSelection ?: currentSelection())
         pendingReloadSelection = null
         // #210: the IME may have auto-resumed the paused take BEFORE this fresh
@@ -2030,6 +2036,43 @@ class WorkbenchActivity : Activity() {
         polishLanguage = if (item == LanguageOptions.NONE_TARGET_LANGUAGE) null else item
         rawTop.language.setText(item, false)
         rawBottom.language.setText(item, false)
+    }
+
+    /**
+     * #242 (epic #249, rule 11): the pill's wrap spinner shows the SAME global
+     * setting the Settings page's "Line wrap" field writes — no second truth.
+     * Both copies, on every [onResume], so a Settings detour (or any other
+     * writer) lands on the next visible frame (task 4).
+     */
+    private fun seedWrapSpinner() {
+        val stored = settings.wrapWidth
+        rawTop.showWrapWidth(stored)
+        rawBottom.showWrapWidth(stored)
+    }
+
+    /**
+     * #242 task 3: a pick in the pill writes `SettingsStore.wrapWidth`
+     * immediately — the same store the Settings page uses.
+     *
+     * The one state the pill must NOT write through: an OPEN Settings draft
+     * holding a pending global wrap width ([SettingsDraft.wrapWidth]). That
+     * draft is applied at Settings' back-exit, so a store write here would be
+     * silently undone afterwards while the spinner had already shown the new
+     * value — the display would have lied. Writing INTO the draft instead
+     * would break the Settings page's promise that nothing is persisted while
+     * the user edits. So the pill yields: it keeps showing the stored truth
+     * and says why — the "im Zweifel nur schreiben, wenn dort kein Entwurf
+     * hält" branch of task 3, ruled in the #242 comment and
+     * `docs/ai/decisions/workbench.md`.
+     */
+    private fun chooseWrapWidth(width: Int) {
+        if (SettingsDraft.wrapWidth != null) {
+            Toasts.short(this, getString(R.string.workbench_wrap_draft_pending))
+            seedWrapSpinner()
+            return
+        }
+        settings.wrapWidth = width
+        seedWrapSpinner()
     }
 
     /** D9: the visible raw text through the LLM with the chosen language. */
