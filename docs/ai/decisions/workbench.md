@@ -11,6 +11,26 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-10: #257 — Inhalte tragen keinen eigenen Rahmen mehr: die Leisten sind der Rahmen, EIN Texteinzug von 8 dp
+
+Der Owner (Wireframe B im Epik): „nicht noch ein extra Rahmen, hier einfach editierbar sein" und
+„dem text soviel platz machen, wie er braucht". Bis hierher waren die zwei Inhalts-Karten des
+#238-Entwurfs gestapelte `card_section_*`-ShapeDrawables auf den Inhalts-Views (Vorschau,
+Felder, „None Yet"). Sie sind ersatzlos weg: die vier Leisten (je Feld oben und unten) rahmen den
+Inhalt, dazwischen liegt der Seitengrund `surface`.
+
+- **Die eine Regel:** eine INHALTSFLÄCHE bekommt nie einen Hintergrund. Die einzigen bemalten
+  Flächen des Screens sind die Pillen (`accent_pill` rot, `neutral_pill` neutral) — deshalb
+  bleiben `surface_card`/`card_outline` als Farbrollen bestehen, obwohl die Karten-Drawables
+  gelöscht sind.
+- **Der eine Einzug:** alle fünf Flächen tragen `paddingStart`/`paddingEnd` = 8 dp, damit die
+  Textkante überall gleich weit (8 dp) innerhalb der Leistenkante liegt. Der horizontale Einzug
+  gehört der FLÄCHE, nie der Text-View darin — sonst addiert er sich still auf das Doppelte;
+  `WorkbenchLayoutPolicyTest` pinnt beides („no card background and one 8dp inset").
+- **#238 ist damit für den Inhalt überholt** (die Palette-Rollen selbst bleiben): die
+  Karten-Optik lebt nur noch als Pille weiter. Ein künftiges „der Inhalt braucht eine Fläche"
+  wäre eine neue Owner-Entscheidung, kein Rückbau dieser.
+
 ## 2026-12-10: #256 — die Leiste IST der Kopf des Feldes: beide Beschriftungszeilen sind gelöscht, der Zugriffs-Knopf ist der einzige Schalter
 
 Der Owner (Wireframes A/B im Epik, „dicht gestapelt"): es gibt keine Zeile mehr, die „Raw" oder

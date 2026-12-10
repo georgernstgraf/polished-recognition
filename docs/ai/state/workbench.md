@@ -3,15 +3,46 @@ type: State
 title: Project State — Workbench
 description: The Workbench pages, the entry model, the polish sites and the recovery surface.
 tags: [knowledge, state, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T01:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T01:05:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
-sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251", "#253", "#254", "#255", "#256"]
+sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251", "#253", "#254", "#255", "#256", "#257"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #257 — die Inhalte liegen ohne eigenen Rahmen zwischen den Leisten (2026-12-10, implementiert)
+
+- **Produktion:** `res/layout/activity_workbench.xml` — die fünf Inhaltsflächen
+  (`workbench_raw_preview_scroll`, `workbench_raw_scroll`, `workbench_polished_preview`,
+  `workbench_none_yet_polished`, `workbench_polished`) verlieren ihren `android:background` und
+  tragen `paddingStart`/`paddingEnd` = 8 dp (Polished-Preview/„None Yet" von 12 dp auf 8 dp).
+  Der horizontale Einzug wanderte von den Text-Views auf die Fläche (deren `paddingTop`/
+  `paddingBottom` 8 dp bleiben) — sonst hätte er sich auf 16 dp verdoppelt. Die Textkante liegt
+  damit überall 8 dp innerhalb der Leistenkante (24 dp ab Bildschirmrand beim 16-dp-Seiten-Padding
+  von `workbench_content`).
+- **Gelöscht (letzter Verbraucher weg):** `res/drawable/card_section_middle.xml` und
+  `card_section_bottom.xml`; `card_section_top.xml` war schon mit #256 gegangen. `grep
+  card_section app/src` ist leer. `surface_card`/`card_outline` bleiben — die neutrale Pille
+  trägt sie.
+- **Tests:** `SurfacePaletteContrastTest` pinnt jetzt die Rollen, die die Seite wirklich trägt —
+  `@color/surface`, `@drawable/accent_pill`, `@drawable/neutral_pill`, `@color/accent_on_red` —
+  und liest dafür die Seite PLUS beide Leisten-Module (`workbench_bar_raw/polished.xml`).
+  `WorkbenchLayoutPolicyTest` pinnt neu „the content surfaces carry no card background and one
+  8dp inset": alle fünf Flächen ohne `android:background` und mit 8-dp-Start/Ende, und die
+  inneren Text-Views ohne horizontalen Eigenabstand (17 Tests).
+- **Verifikation:** `./gradlew test lintDebug --rerun-tasks` grün (app 942, core 316,
+  analyzer 55, 0 Failures; Lint „No issues found"), die drei Kontrast-Audits bei null
+  Verletzungen (App-Theme-Gate).
+- **Randnotiz OEM-Lauf (nicht gegated, per Owner-Entscheid):** die zwei „None Yet"-Zeilen des
+  `collapsed empty`-Screens fallen im OEM-Theme von 4.55:1 (auf `surface_card`) auf 4.48:1 (auf
+  `surface`) und stehen dort als FAIL; das App-Theme misst 4.92:1 und besteht. Ursache ist der
+  Grundwechsel, nicht eine Textfarbe — `text_tertiary` ist unangetastet.
+- **Install:** `installRelease` nach dem Push auf jedem angeschlossenen Gerät (siehe unten).
+- **Nicht am Gerät geprüft (bewusst):** der Texteindruck links (Pille vs. Textkante) in Hell-
+  und Dunkelmodus — der Owner-Punkt der Checkliste im Issue.
 
 ## #256 — die Leiste ist der Kopf des Feldes: die Beschriftungszeilen sind weg (2026-12-10, implementiert)
 

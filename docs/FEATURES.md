@@ -3,6 +3,9 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The Workbench text floats freely between its two bars: no extra frame or box
+  around the Raw text, the Polished text or the "None Yet" line, and every
+  content line starts at the same small distance from the left edge. (2026-12-10, #257)
 - The Workbench fields finally read as one stack: no more "Raw"/"Polished"
   label rows — each field's bar above and below carries its own expand/collapse
   button (the chevron-and-icon on the left), and the text sits directly between
