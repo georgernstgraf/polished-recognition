@@ -1194,14 +1194,6 @@ class WorkbenchActivity : Activity() {
             ),
         )
         scrollRoot.setContentBand(bandTop, bandBottom)
-        Log.d(
-            "WorkbenchBand",
-            "apply h=$windowHeight y=$scrollY raw[top=${rawSection.top},h=${rawSection.height}] " +
-                "pol[top=${polishedSection.top},h=${polishedSection.height}] " +
-                "barH=${rawTop.view.height}/${rawBottom.view.height}|" +
-                "${polishedTop.view.height}/${polishedBottom.view.height} " +
-                "band=$bandTop..$bandBottom"
-        )
     }
 
     /** The sticky rule of one section ([StickyBars]) — see [applyStickyBars]. */

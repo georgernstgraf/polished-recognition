@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.util.AttributeSet
-import android.util.Log
 import android.view.View
 import android.widget.ScrollView
 import androidx.core.graphics.withClip
@@ -34,10 +33,12 @@ class StableScrollView @JvmOverloads constructor(
 ) : ScrollView(context, attrs) {
 
     /** The band's top edge in this view's coordinates; 0 = open. */
-    private var bandTop = 0
+    internal var bandTop = 0
+        private set
 
     /** The band's bottom edge in this view's coordinates; `height` = open. */
-    private var bandBottom = 0
+    internal var bandBottom = 0
+        private set
 
     override fun requestChildRectangleOnScreen(
         child: View,
@@ -50,7 +51,6 @@ class StableScrollView @JvmOverloads constructor(
      * An unset band (`bandBottom == 0`) or a degenerate one draws unclipped.
      */
     fun setContentBand(top: Int, bottom: Int) {
-        Log.d("WorkbenchBand", "set $top..$bottom (h=$height)")
         if (top == bandTop && bottom == bandBottom) return
         bandTop = top
         bandBottom = bottom
@@ -63,7 +63,19 @@ class StableScrollView @JvmOverloads constructor(
             super.draw(canvas)
             return
         }
-        canvas.withClip(0, bandTop, width, bandBottom) {
+        // The canvas this view draws into is in CONTENT coordinates: the
+        // parent applies this view's OWN scroll offsets when it draws it
+        // (the child's mScrollX/mScrollY are part of the child's draw
+        // translation), so every child of the scroll paints at its content
+        // position — the clipRect must be expressed there too. The band is
+        // measured in THIS view's coordinates, hence the +scrollY. At
+        // scrollY = 0 the two spaces coincide — which is exactly why the
+        // missing offset hid until the first deep scroll and fell out as the
+        // owner's black screen on ◀ (finding 9 of #270, diagnosed live on
+        // the opo: scrollY 5891, band 270..1146, overlap of the viewport
+        // with the clip in the WRONG space: none — everything black,
+        // including the pinned bars).
+        canvas.withClip(0, bandTop + scrollY, width, bandBottom + scrollY) {
             super.draw(canvas)
         }
     }
