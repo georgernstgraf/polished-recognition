@@ -1,21 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  #242 (epic #249, rule 3) — the CLOSED view of the red pill's wrap-width
-  spinner: the label alone ("80" · "120" · "200" · "off", or a stored odd
-  value such as "90"), centred in the spinner's fixed 44-dp slot. The pill's
-  own text colour role (`accent_on_red`, #238) and no background of its own —
-  the pill's red shows through, which is also what the contrast audits measure
-  (`@color/accent_on_red` on `@color/accent_red`, #161/#162).
+  #242 (epic #249, rule 3) — the CLOSED view of the wrap-width spinner: the
+  label alone ("80" · "120" · "200" · "off", or a stored odd value such as
+  "90"), centred in the spinner's fixed 44-dp slot. The pill's own text
+  colour role (`pill_content`, #270) and no background of its own — the pill
+  shows through, which is also what the contrast audits measure
+  (`@color/pill_content` on the pill composite, #161/#270).
+
+  #270 (owner: "den spinner in fett, bitte normal"): the weight is pinned
+  EXPLICITLY to sans-serif regular — the OEM skin's default spinner item
+  rendered bold, and nothing in the theme chain was allowed to leak that in.
 
   The DROPDOWN rows are the platform's own `simple_spinner_dropdown_item`
-  (textColorPrimary on the popup panel) — a popup is not the red pill, so the
+  (textColorPrimary on the popup panel) — a popup is not the pill, so the
   pill's text role must not leak into it.
 -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:ellipsize="end"
+    android:fontFamily="sans-serif"
     android:gravity="center"
     android:singleLine="true"
-    android:textColor="@color/accent_on_red"
-    android:textSize="13sp" />
+    android:textColor="@color/pill_content"
+    android:textSize="13sp"
+    android:textStyle="normal" />

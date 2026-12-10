@@ -704,9 +704,10 @@ class WorkbenchLayoutPolicyTest {
      * #213 icon wave: every icon button wears `WorkbenchIconButton` — the
      * borderless ripple stands in for the platform ImageButton default (which
      * painted the bordered sheet the owner read as a box), the touch target is
-     * 48dp, the icon draws 1.5x, and each button answers a long press with a
-     * native tooltip. The layout only references the style, so the style's
-     * own definition in themes.xml is pinned too.
+     * 48dp, the icon draws scaled (#270: 1.2x — the owner read the 1.5x
+     * glyphs as bulky next to the 26-dp field icons), and each button answers
+     * a long press with a native tooltip. The layout only references the
+     * style, so the style's own definition in themes.xml is pinned too.
      */
     @Test
     fun `every icon button wears the borderless icon-button style with a tooltip`() {
@@ -744,8 +745,8 @@ class WorkbenchLayoutPolicyTest {
                 "android:background" to "?android:attr/selectableItemBackgroundBorderless",
                 "android:layout_width" to "48dp",
                 "android:layout_height" to "48dp",
-                "android:scaleX" to "1.5",
-                "android:scaleY" to "1.5",
+                "android:scaleX" to "1.2",
+                "android:scaleY" to "1.2",
                 "android:scaleType" to "centerInside",
             )
             for ((name, value) in expected) {
@@ -763,24 +764,24 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #261 (owner decision recorded in #242): the ✦ in the Raw pill is turned
-     * a quarter turn CLOCKWISE — the big star ends up on TOP, the sparks
-     * below, so the ship rises instead of flying left. Display only: the
-     * asset stays `ic_polish` (the turn is the attribute's, never a second
-     * drawable), and the button is square (48dp, `centerInside`), so the
-     * rotation shifts nothing. The three sibling buttons keep their upright
-     * icons — the turn belongs to the one button.
+     * #261, REVISED by the owner 2026-12-10 (#270): the ✦ stands at 180° —
+     * the big star on the RIGHT, the two small ones stacked on the LEFT (the
+     * owner's picture, after trying the #261 quarter turn "the ship rises").
+     * Display only: the asset stays `ic_polish` (the turn is the attribute's,
+     * never a second drawable), and the button is square (48dp,
+     * `centerInside`), so the rotation shifts nothing. The three sibling
+     * buttons keep their upright icons — the turn belongs to the one button.
      */
     @Test
-    fun `the polish sparkle is turned a quarter turn clockwise`() {
+    fun `the polish sparkle stands at 180 degrees`() {
         val rawButtons = parse(rawBarLayout).filter { it.name == "ImageButton" }
         val polish = rawButtons.firstOrNull {
             it.attributes["android:id"] == "@+id/raw_bar_polish"
         } ?: throw AssertionError("workbench_bar_raw.xml declares no raw_bar_polish")
 
         assertWithMessage(
-            "line ${polish.line}: raw_bar_polish must carry android:rotation=\"90\" (#261)"
-        ).that(polish.attributes["android:rotation"]).isEqualTo("90")
+            "line ${polish.line}: raw_bar_polish must carry android:rotation=\"180\" (#270)"
+        ).that(polish.attributes["android:rotation"]).isEqualTo("180")
         // The asset stays byte-identical — the turn is not a pre-rotated drawable.
         assertWithMessage("line ${polish.line}: the polish icon must stay @drawable/ic_polish")
             .that(polish.attributes["android:src"]).isEqualTo("@drawable/ic_polish")
@@ -790,7 +791,7 @@ class WorkbenchLayoutPolicyTest {
             .map { "line ${it.line} ${it.attributes["android:id"]}: " +
                 "android:rotation=${it.attributes["android:rotation"]}" }
         assertWithMessage(
-            "only the polish sparkle turns; the other Raw-bar icons stay upright (#261):\n" +
+            "only the polish sparkle turns; the other Raw-bar icons stay upright (#261/#270):\n" +
                 turnedSiblings.joinToString("\n")
         ).that(turnedSiblings).isEmpty()
     }
@@ -890,10 +891,11 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #244/#250/#251/#264: the share PAIR sits on every field bar — the glyph
-     * that opens the picker (always, in the bar's tint) and the app logo that
-     * sends straight to the remembered app (only after the first choice,
-     * untinted on a subtle chip). ONE module, included by both bars.
+     * #244/#250/#251/#264/#270: the share PAIR sits on every field bar — the
+     * glyph that opens the picker (always, in the bar's tint) and the slot
+     * beside it that sends straight to the remembered app (the #270 dummy
+     * until the first choice, then the logo, untinted on a subtle chip). ONE
+     * module, included by both bars.
      */
     @Test
     fun `every field bar carries the share pair`() {
@@ -942,14 +944,18 @@ class WorkbenchLayoutPolicyTest {
         val direct = parse(shareLayout).first {
             it.attributes["android:id"] == "@+id/bar_share_direct"
         }
-        // It has no meaning before the first pick: no icon, and gone.
-        if (direct.attributes.containsKey("android:src")) {
-            violations += "line ${direct.line} bar_share_direct: declares a src — the logo " +
-                "is painted by SharePair.showTarget()"
+        // #270, owner decision: the slot NEVER hides — before the first pick
+        // it wears the DUMMY silhouette ("bei ersten Mal brauchen wir da ein
+        // dummy"), so the "share to the last app" place is visible on all
+        // four bars from the start. SharePair swaps in the real logo.
+        if (direct.attributes["android:src"] != "@drawable/ic_share_target_placeholder") {
+            violations += "line ${direct.line} bar_share_direct: not the #270 dummy " +
+                "(@drawable/ic_share_target_placeholder) — the slot must be visible " +
+                "on all four bars from the start"
         }
-        if (direct.attributes["android:visibility"] != "gone") {
-            violations += "line ${direct.line} bar_share_direct: visibility=" +
-                "${direct.attributes["android:visibility"]} — the pair starts as the glyph alone"
+        if (direct.attributes.containsKey("android:visibility")) {
+            violations += "line ${direct.line} bar_share_direct: declares visibility=" +
+                "${direct.attributes["android:visibility"]} — the slot never hides (#270)"
         }
         if (direct.attributes["android:background"] != "@drawable/app_icon_chip") {
             violations += "line ${direct.line} bar_share_direct: background=" +
@@ -974,14 +980,15 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #251: both copies of the Polished bar wear the NEUTRAL pill — the one
-     * intended visible change of this ticket. The pill is the definition
-     * root's background, never overridden at an include (an `<include>` can
-     * only carry id and layout_*), and it is the same shape as the red
-     * language pill with the card roles instead of the accent.
+     * #251, #270-revised: both copies of the Polished bar wear the ONE accent
+     * pill the Raw bars wear — the owner's "alle 4 Leisten gleich" (2026-12-
+     * 10): the pale green of the app icon, hairline edge, 24dp shape. The
+     * pill is the definition root's background, never overridden at an
+     * include (an `<include>` can only carry id and layout_*), and
+     * `neutral_pill` is deleted.
      */
     @Test
-    fun `the polished bar is one neutral pill in both copies`() {
+    fun `the polished bar wears the one accent pill in both copies`() {
         val root = parse(polishedBarLayout).first()
         assertWithMessage("the Polished bar's root must be a horizontal DividedRow (#251/#265)")
             .that(root.name).isEqualTo(DIVIDED_ROW)
@@ -989,20 +996,20 @@ class WorkbenchLayoutPolicyTest {
             .that(root.attributes["android:layout_height"]).isEqualTo("wrap_content")
         assertWithMessage("the bar must span the page")
             .that(root.attributes["android:layout_width"]).isEqualTo("match_parent")
-        assertWithMessage("both copies wear the neutral pill (#251)")
-            .that(root.attributes["android:background"]).isEqualTo("@drawable/neutral_pill")
+        assertWithMessage("both copies wear the ONE accent pill (#270)")
+            .that(root.attributes["android:background"]).isEqualTo("@drawable/accent_pill")
         assertWithMessage("the definition's root carries no id — the copies are named at the includes")
             .that(root.attributes).doesNotContainKey("android:id")
 
-        val pill = File(moduleDir(), "src/main/res/drawable/neutral_pill.xml")
-        assertWithMessage("${pill.path} is missing — the neutral pill lost its definition")
+        val pill = File(moduleDir(), "src/main/res/drawable/accent_pill.xml")
+        assertWithMessage("${pill.path} is missing — the accent pill lost its definition")
             .that(pill.isFile).isTrue()
         val pillText = pill.readText()
-        assertWithMessage("neutral_pill.xml must fill with the card surface")
-            .that(pillText).contains("@color/surface_card")
-        assertWithMessage("neutral_pill.xml must keep the card edge")
+        assertWithMessage("accent_pill.xml must fill with the pale green pill_accent (#270)")
+            .that(pillText).contains("@color/pill_accent")
+        assertWithMessage("accent_pill.xml must keep the hairline edge")
             .that(pillText).contains("@color/card_outline")
-        assertWithMessage("neutral_pill.xml must be the 24dp pill shape of accent_pill")
+        assertWithMessage("accent_pill.xml must stay the 24dp pill shape")
             .that(pillText).contains("android:radius=\"24dp\"")
     }
 
@@ -1012,8 +1019,9 @@ class WorkbenchLayoutPolicyTest {
      * "Chevron zuerst, dann Feld-Icon" (the `[> SPR]` / `[> DIA]` legend of the
      * owner's sketch): a 48-dp clickable target, the 16-dp chevron and the
      * 26-dp field icon 2 dp apart, and NO colour of its own — the tint is
-     * adopted per bar in `ui/FieldToggle` (the red pill and the neutral pill
-     * legitimately differ).
+     * adopted per bar in `ui/FieldToggle` (all four bars pin the same
+     * `pill_content` since #270, but the adoption rule is what keeps this
+     * file colour-free).
      */
     @Test
     fun `the access button heads both field bars as one 48dp target`() {
@@ -1109,7 +1117,7 @@ class WorkbenchLayoutPolicyTest {
             .that(root.attributes["android:paddingStart"]).isEqualTo("8dp")
         assertWithMessage("the pill keeps its 8dp/4dp inner padding")
             .that(root.attributes["android:paddingEnd"]).isEqualTo("4dp")
-        assertWithMessage("the pill keeps the red signature background")
+        assertWithMessage("the pill keeps the accent background (#270: the pale green)")
             .that(root.attributes["android:background"]).isEqualTo("@drawable/accent_pill")
 
         // Row 1 — access button + language, horizontal in BOTH arrangements.
@@ -1165,9 +1173,10 @@ class WorkbenchLayoutPolicyTest {
             "a name that still does not fit is ellipsised, not clipped (#265)"
         ).that(language.attributes["android:ellipsize"]).isEqualTo("end")
 
-        // The share pair spans one column per VISIBLE button (wireframe D/E).
+        // The share pair spans two columns — #270: ALWAYS, the dummy keeps
+        // the second slot alive (wireframe D).
         val share = elements.first { it.attributes["android:id"] == "@+id/raw_bar_share" }
-        assertWithMessage("the share pair spans two columns while its logo exists (#264/#265)")
+        assertWithMessage("the share pair spans two columns (#264/#265/#270)")
             .that(share.attributes["android:layout_weight"]).isEqualTo("2")
     }
 
@@ -1175,10 +1184,10 @@ class WorkbenchLayoutPolicyTest {
      * #242 (epic #249, rule 3): the wrap spinner is a COMPACT slot of row 1 —
      * a fixed 44-dp column (the owner's ~49-dp budget beside the language on the
      * OnePlus), the pill's own text role and no platform spinner background, so
-     * the red pill shows through and the contrast audits measure
-     * `accent_on_red` on `accent_red`. `ui/RawBar` reads this SAME layout width
-     * for the wrap rule's `fixedPx` — the test pins the number the arithmetic
-     * depends on.
+     * the pale green pill shows through and the contrast audits measure
+     * `pill_content` on the pill composite (#270). `ui/RawBar` reads this SAME
+     * layout width for the wrap rule's `fixedPx` — the test pins the number the
+     * arithmetic depends on.
      */
     @Test
     fun `the wrap spinner is a compact row-1 slot of the pill`() {
@@ -1191,7 +1200,7 @@ class WorkbenchLayoutPolicyTest {
             .that(spinner.attributes["android:layout_width"]).isEqualTo("44dp")
         assertWithMessage("the spinner is one 48-dp row high, like every bar control")
             .that(spinner.attributes["android:layout_height"]).isEqualTo("48dp")
-        assertWithMessage("no platform spinner background — the pill's red shows through")
+        assertWithMessage("no platform spinner background — the pill's green shows through")
             .that(spinner.attributes["android:background"]).isEqualTo("@null")
         assertWithMessage("the spinner is a dropdown (epic #249's pill, not a dialog)")
             .that(spinner.attributes["android:spinnerMode"]).isEqualTo("dropdown")
@@ -1200,12 +1209,18 @@ class WorkbenchLayoutPolicyTest {
 
         val item = parse(File(moduleDir(), "src/main/res/layout/workbench_wrap_spinner_item.xml"))
         val label = item.first()
-        assertWithMessage("the closed label wears the pill's text role (contrast: accent_on_red)")
-            .that(label.attributes["android:textColor"]).isEqualTo("@color/accent_on_red")
+        assertWithMessage("the closed label wears the pill's text role (contrast: pill_content)")
+            .that(label.attributes["android:textColor"]).isEqualTo("@color/pill_content")
         assertWithMessage("the label is centred in its 44-dp slot")
             .that(label.attributes["android:gravity"]).isEqualTo("center")
         assertWithMessage("the label stays one line (#242: the pill must not grow)")
             .that(label.attributes["android:singleLine"]).isEqualTo("true")
+        // #270 (owner: "den spinner in fett, bitte normal"): the weight is
+        // pinned EXPLICITLY — the OEM skin's default spinner item is bold.
+        assertWithMessage("the label must pin sans-serif regular (#270)")
+            .that(label.attributes["android:fontFamily"]).isEqualTo("sans-serif")
+        assertWithMessage("the label must pin textStyle normal (#270)")
+            .that(label.attributes["android:textStyle"]).isEqualTo("normal")
     }
 
     /**

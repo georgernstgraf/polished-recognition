@@ -83,16 +83,17 @@ internal class RawBar(private val root: View) {
 
     /**
      * #264: the share pair of this copy — the glyph (chooser) and the
-     * remembered app's logo (direct send). Public because the activity paints
-     * the target on all four pairs. Its tint is adopted from [polish], so the
-     * colour stays where it is declared (the layout's `accent_on_red`).
+     * remembered app's slot (the #270 dummy until the first pick, the logo
+     * after). Public because the activity paints the target on all four
+     * pairs. Its tint is adopted from [polish], so the colour stays where it
+     * is declared (the layout's `pill_content`).
      */
     val share = SharePair(root.findViewById(R.id.raw_bar_share), tintSource = polish)
 
     /**
      * #253: the access button that heads this copy — chevron + Raw field icon
      * in ONE 48-dp target. It adopts its tint from [polish], so the colour
-     * stays where it is declared (the layout's `accent_on_red`).
+     * stays where it is declared (the layout's `pill_content`).
      */
     private val toggle =
         FieldToggle(root.findViewById(R.id.raw_bar_toggle), tintSource = polish)
@@ -125,8 +126,9 @@ internal class RawBar(private val root: View) {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) = applyArrangement()
         })
-        // A remembered share app adds a 48-dp column to the fixed width (#264) —
-        // the wrap rule must see it.
+        // #270: the share slot is ALWAYS there (the dummy before the first
+        // pick), so the pair's column count never moves — the hook stays for
+        // the arrangement re-application on a target swap.
         share.onButtonsChanged = { applyArrangement() }
         // #242: only a DELIBERATE pick writes the store. The render's own
         // selection notifications arrive late (an adapter swap posts one for
@@ -286,11 +288,12 @@ internal class RawBar(private val root: View) {
         LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, weight)
 
     /**
-     * #265/#242: the pill's fixed columns for the wrap rule — the access button
-     * and the two single action buttons, one more per VISIBLE share button
-     * (#264), plus the wrap spinner's own slot in row 1 (#242). The spinner's
-     * width is read from the layout `workbench_bar_raw.xml` inflated (44 dp),
-     * never repeated as a constant here: one definition, no drift.
+     * #265/#242: the pill's fixed columns for the wrap rule — the access
+     * button and the two single action buttons, plus the share pair's TWO
+     * slots (#270: dummy or logo, the pair always spans both), plus the wrap
+     * spinner's own slot in row 1 (#242). The spinner's width is read from
+     * the layout `workbench_bar_raw.xml` inflated (44 dp), never repeated as
+     * a constant here: one definition, no drift.
      */
     private fun fixedWidthPx(density: Float): Int {
         val wrapPx = wrap.layoutParams?.width?.takeIf { it > 0 } ?: 0

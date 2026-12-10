@@ -20,41 +20,45 @@ import kotlin.math.roundToInt
  *
  * Two buttons, two meanings (epic #249, rule 12):
  *  - the GLYPH always opens the app chooser — the share path of #244, unchanged;
- *  - the APP LOGO beside it sends the same text straight to the app the user
- *    picked last time. It only exists AFTER that first choice: without a
- *    remembered target it is GONE, and when Android no longer resolves the app
- *    the activity forgets the target and re-renders (the picker stays).
+ *  - the slot beside it sends the same text straight to the app the user
+ *    picked last time. #270 (owner: "das icon ... fehlt auf allen 4 Leisten"):
+ *    the slot NEVER disappears — before the first choice it wears the DUMMY
+ *    (`ic_share_target_placeholder`, the darkened app silhouette), and when
+ *    Android no longer resolves the app the activity forgets the target and
+ *    re-renders (the dummy returns, the picker stays one tap away).
  *
- * The tint is the bar's, not this file's: the layout declares no colour (the two
- * bars legitimately differ — `accent_on_red` on the red pill,
- * `textColorSecondary` on the neutral one), the constructor copies the
+ * The tint is the bar's, not this file's: the layout declares no colour (all
+ * four bars pin `pill_content` since #270), the constructor copies the
  * `imageTintList` of an action button of the bar that owns this copy (the
  * [FieldToggle] rule of #253). Only the glyph is ever tinted: a foreign app's
- * logo keeps its own colours on the chip (rule R2/N2).
+ * logo — and its placeholder — keep their own colours (rule R2/N2).
  *
  * #265: the pair is also one COLUMN of its bar. Which width that column has
  * depends on the bar's arrangement (the Raw pill's wrap, the Polished bar's
  * even distribution), so both bar classes ask [distributeAsColumns] for it:
- * as columns, the pair spans one column per VISIBLE button — glyph alone while
- * nothing is remembered, glyph + logo afterwards (epic #249, wireframes D/E).
- * A pair that spans two columns and holds one button would leave the glyph
- * floating in half a column.
+ * as columns, the pair spans one column per button — and #270 makes that
+ * ALWAYS two (the dummy keeps the second slot alive; "one column per VISIBLE
+ * button" is retired). A pair that spans two columns and holds one button
+ * would leave the glyph floating in half a column.
  */
 internal class SharePair(private val root: View, tintSource: ImageView) {
 
     /** The one always-present button: the share glyph in the bar's tint. */
     private val pick: ImageButton = root.findViewById(R.id.bar_share_pick)
 
-    /** The remembered-app button: starts GONE, gets the logo and the chip. */
+    /**
+     * The remembered-app button: starts on the #270 DUMMY, gets the real logo
+     * on the first pick — and never goes away again.
+     */
     private val direct: ImageButton = root.findViewById(R.id.bar_share_direct)
 
     /** The arrangement last asked for — re-applied when a button appears (#265). */
     private var columns = false
 
     /**
-     * #265: called after a button appeared or disappeared, so the OWNING bar can
-     * re-decide its arrangement — a remembered logo adds a 48-dp column to the
-     * fixed width the wrap rule plans with.
+     * #265: called after the target changed (dummy → logo → dummy), so the
+     * OWNING bar can re-apply its arrangement. #270: the slot count no longer
+     * moves, but the bar classes keep the hook for the re-distribute.
      */
     var onButtonsChanged: (() -> Unit)? = null
 
@@ -62,15 +66,15 @@ internal class SharePair(private val root: View, tintSource: ImageView) {
         pick.imageTintList = tintSource.imageTintList
     }
 
-    /** How many buttons this pair currently shows — 1 (glyph) or 2 (glyph + logo). */
-    fun visibleButtonCount(): Int = if (direct.isVisible) 2 else 1
+    /** How many buttons this pair spans — #270: always both (glyph + slot). */
+    fun visibleButtonCount(): Int = BUTTONS_PER_PAIR
 
     /**
      * #265: the pair as equal columns ([on]) or as natural 48-dp squares
      * (off — the one-row Raw pill). In column mode the pair spans one column
-     * per visible button and each button fills one column; the bar classes
-     * call this on every arrangement change, [showTarget] whenever a logo
-     * appears or goes.
+     * per button — #270: ALWAYS two — and each button fills one column; the
+     * bar classes call this on every arrangement change, [showTarget] on
+     * every target change.
      */
     fun distributeAsColumns(on: Boolean) {
         columns = on
@@ -108,24 +112,30 @@ internal class SharePair(private val root: View, tintSource: ImageView) {
     }
 
     /**
-     * Paints the remembered app's logo — or hides the direct button entirely
-     * ([icon] `null`: nothing shared yet, or no icon for the remembered
-     * package). The glyph is untouched either way: the picker is the fallback,
-     * and it is never the logo.
+     * Paints the remembered app's logo — or, with [icon] `null` (nothing
+     * shared yet, no target, or no icon for the remembered package), the
+     * #270 DUMMY (`ic_share_target_placeholder`). #270: the slot NEVER
+     * hides — the owner wants the "share to the last app" place visible on
+     * all four bars from the first start, and a placeholder only needs to
+     * say "an app logo will sit here", so it stays untinted like the logo
+     * (its colour lives in the drawable). The glyph is untouched either way:
+     * the picker is the fallback, and it is never the logo.
      */
     fun showTarget(icon: Drawable?) {
         if (icon == null) {
-            direct.setImageDrawable(null)
-            direct.isVisible = false
+            // #270: the darkened app silhouette — a placeholder, never an
+            // imitation logo.
+            direct.setImageResource(R.drawable.ic_share_target_placeholder)
         } else {
             direct.setImageDrawable(icon)
-            // R2/N2: the logo keeps its own colours — the one-colour silhouette
-            // of a tinted foreign icon is never acceptable.
-            direct.imageTintList = null
-            direct.isVisible = true
         }
-        // #265: the column weight follows the VISIBLE buttons — and the bar may
-        // have to wrap differently now (one 48-dp column more or less).
+        // R2/N2: a foreign app's logo — and its placeholder — keep their own
+        // colours; the one-colour silhouette of a tinted icon is never
+        // acceptable.
+        direct.imageTintList = null
+        direct.isVisible = true
+        // #265: the bar re-applies its arrangement on a target change (the
+        // slot count no longer moves, #270, but the distribute is idempotent).
         distributeAsColumns(columns)
         onButtonsChanged?.invoke()
     }
@@ -133,5 +143,8 @@ internal class SharePair(private val root: View, tintSource: ImageView) {
     companion object {
         /** The 48-dp square every bar button gets from `@style/WorkbenchIconButton` (#213). */
         private const val BUTTON_DP = 48
+
+        /** #270: the pair always spans both buttons — the dummy keeps the slot. */
+        private const val BUTTONS_PER_PAIR = 2
     }
 }

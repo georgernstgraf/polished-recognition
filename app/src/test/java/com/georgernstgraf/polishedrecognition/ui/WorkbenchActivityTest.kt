@@ -1852,8 +1852,8 @@ class WorkbenchActivityTest {
     /**
      * #253: the tint comes from the bar's LAYOUT, not from code — the access
      * button wears exactly the ColorStateList of an action button of its own
-     * bar (`accent_on_red` on the red pill, `textColorSecondary` on the
-     * neutral one), on the chevron and on the field icon.
+     * bar (`pill_content` on all four bars since #270), on the chevron and on
+     * the field icon.
      */
     @Test
     fun `the access buttons adopt the tint of their own bar`() {

@@ -252,8 +252,8 @@
     <h3>The sandwich</h3>
     <p>Every field is a sandwich: two identical bars with the content between them — always, even when the field is closed. The page therefore always shows four bars, and opening or closing a field moves nothing on the page: only the chevrons and the content change.</p>
     <ul>
-        <li><strong>Raw bar (red)</strong>: access button · target language · line-wrap spinner · polish ✦ · copy · share pair.</li>
-        <li><strong>Polished bar (neutral)</strong>: access button · bin · promote · copy · share pair. It has no ✦ of its own — polishing again is the ✦ in the Raw bar, the very same step.</li>
+        <li><strong>Raw bar (green)</strong>: access button · target language · line-wrap spinner · polish ✦ · copy · share pair. All four bars wear the same pale green — the green of the app icon, softened.</li>
+        <li><strong>Polished bar (green, too)</strong>: access button · bin · promote · copy · share pair. It has no ✦ of its own — polishing again is the ✦ in the Raw bar, the very same step.</li>
         <li><strong>Access button</strong>: the chevron comes first, then the field's own icon — a speech bubble with a waveform for Raw, a cut diamond for Polished — together one button sized for a thumb. A tap opens or closes the field and never brings the keyboard up. Closed, the chevron points right in both copies of the bar; open, both point into the field: down on the bar above, up on the bar below.</li>
     </ul>
 
@@ -267,8 +267,8 @@
         <li><strong>Polish</strong> is the only polish step, and it is the ✦ in the Raw bar: it sends the current Raw text through the language model with the target language you picked for that dictation — pick it before or after dictating, the choice is per dictation. Nothing polishes on its own, so dictations arrive raw and what you redact is what was said; a raw edit discards the polished text, deliberately.</li>
         <li><strong>Promote</strong> makes the polished text the new Raw; the bin empties the Polished field.</li>
         <li><strong>Copy</strong> puts the field's text on the clipboard — ready to paste anywhere. On Android 13+ the copy is marked sensitive, so it does not land in the clipboard history. Leaving a <em>changed</em> Raw field delivers it the same way.</li>
-        <li><strong>Share</strong> is a pair at the right end of every bar. The glyph opens Android's app chooser (WhatsApp, Telegram, the GitHub app, your mail client — the text goes wherever you send it) and never changes its image. Once you have picked an app, its logo appears beside the glyph on a small disc: tap the logo and the same text goes straight to that app, no chooser in between. If that app is gone, the tap opens the chooser instead.</li>
-        <li><strong>Evenly spread, and the pill wraps</strong>: every bar separates its buttons with a fine hairline, the same stroke the keyboard bar uses. The neutral Polished bar spreads its buttons as equal columns over the full width; the red Raw bar keeps its square buttons and gives the spare width to the language choice. On a narrow phone the red bar breaks after the language choice instead of squeezing it: the access button, the language and the wrap spinner keep the first line, the action buttons share the second in equal parts.</li>
+        <li><strong>Share</strong> is a pair at the right end of every bar. The glyph opens Android's app chooser (WhatsApp, Telegram, the GitHub app, your mail client — the text goes wherever you send it) and never changes its image. Beside it sits the direct slot — a dimmed app silhouette until you have picked an app once. After that the slot shows that app's logo: tap it and the same text goes straight to that app, no chooser in between. If that app is gone, the tap opens the chooser instead and the slot returns to the silhouette.</li>
+        <li><strong>Evenly spread, and the pill wraps</strong>: every bar separates its buttons with a fine hairline, the same stroke the keyboard bar uses. The Polished bar spreads its buttons as equal columns over the full width; the Raw bar keeps its square buttons and gives the spare width to the language choice. On a narrow phone the green bar breaks after the language choice instead of squeezing it: the access button, the language and the wrap spinner keep the first line, the action buttons share the second in equal parts.</li>
     </ul>
     <p class="hint">Dictations stay on your device only: they survive a restart but are excluded from cloud backup and device transfer. Settings is reachable from the header of the window (and from the keyboard's gear).</p>
     <h3>Unfinished dictations</h3>
@@ -373,7 +373,7 @@
     <ul>
         <li><strong>Target language</strong> — pick one and your dictation is translated on the way in. The list accepts any language name; long-press the language field to add or edit your own.</li>
         <li><strong>Prompts</strong> — the system prompt is fully editable, with variables for the source and target language. Make the LLM format markdown, translate, or just fix punctuation. Reset individually or all at once.</li>
-        <li><strong>Per-app line wrapping</strong> — the finished text is wrapped to a width you choose (default 80). The small spinner beside the language choice in the red Workbench bar picks the same width — 80, 120, 200 or <em>off</em> — and both places always show the same value. You can override the width per app you have dictated into.</li>
+        <li><strong>Per-app line wrapping</strong> — the finished text is wrapped to a width you choose (default 80). The small spinner beside the language choice in the Workbench bar picks the same width — 80, 120, 200 or <em>off</em> — and both places always show the same value. You can override the width per app you have dictated into.</li>
     </ul>
 </section>
 

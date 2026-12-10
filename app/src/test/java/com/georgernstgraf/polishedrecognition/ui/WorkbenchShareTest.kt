@@ -27,10 +27,10 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * #244 (share wave), extended by #264: the ACTION_SEND text share over the
+ * #244 (share wave), extended by #264/#270: the ACTION_SEND text share over the
  * field bars — the GLYPH (`bar_share_pick`, always) opens the app chooser, the
- * APP LOGO (`bar_share_direct`, after the first pick) sends the same text
- * straight to the remembered app.
+ * slot beside it (`bar_share_direct`) sends the same text straight to the
+ * remembered app: the #270 DUMMY until the first pick, the app logo after.
  *
  * The tests are SPLIT BY RUNTIME (R4/B6) — the sender extra's NAME and the
  * callback payload both change at API 35:
@@ -310,11 +310,12 @@ class WorkbenchShareTest {
     }
 
     /**
-     * #264 task 7: without a remembered app the direct button does not exist —
-     * the pair shrinks to the one glyph in EVERY bar copy.
+     * #264 task 7, #270-revised: without a remembered app the direct slot
+     * wears the DUMMY — visible on EVERY bar copy (the owner: "das icon
+     * fehlt auf allen 4 Leisten … bei ersten Mal brauchen wir da ein dummy").
      */
     @Test
-    fun `without a remembered app the direct button is gone`() {
+    fun `without a remembered app the direct slot wears the dummy`() {
         seed("filler", "raw text")
         val activity = launch()
         activity.showNewest()
@@ -325,9 +326,11 @@ class WorkbenchShareTest {
             R.id.polished_bar_top,
             R.id.polished_bar_bottom,
         )) {
-            assertThat(activity.inBar(bar, R.id.bar_share_direct).visibility)
-                .isEqualTo(View.GONE)
-            // The picker never becomes the logo: it keeps the share glyph.
+            val direct = activity.inBar(bar, R.id.bar_share_direct)
+            assertThat(direct.visibility).isEqualTo(View.VISIBLE)
+            assertThat(Shadows.shadowOf(activity.buttonInBar(bar, R.id.bar_share_direct).drawable)
+                .createdFromResId).isEqualTo(R.drawable.ic_share_target_placeholder)
+            // The picker never becomes the dummy: it keeps the share glyph.
             assertThat(Shadows.shadowOf(activity.buttonInBar(bar, R.id.bar_share_pick).drawable)
                 .createdFromResId).isEqualTo(R.drawable.ic_share)
         }
@@ -357,8 +360,14 @@ class WorkbenchShareTest {
 
         assertThat(SettingsStore(context).lastShareTarget).isNull()
         assertThat(SettingsStore(context).lastShareComponent).isNull()
+        // #270: the slot never hides — the dummy returns with the forgotten
+        // target (renderShareTarget runs on forget).
         assertThat(activity.inBar(R.id.raw_bar_top, R.id.bar_share_direct).visibility)
-            .isEqualTo(View.GONE)
+            .isEqualTo(View.VISIBLE)
+        assertThat(
+            Shadows.shadowOf(activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_direct).drawable)
+                .createdFromResId
+        ).isEqualTo(R.drawable.ic_share_target_placeholder)
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
         assertThat(chooser.action).isEqualTo(Intent.ACTION_CHOOSER)
         val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
@@ -479,19 +488,24 @@ class WorkbenchShareTest {
     // -------------------------------------------------------- the icon rules
 
     @Test
-    fun `the remembered app shows on the direct button and disappears without one`() {
+    fun `the remembered app shows on the direct slot and falls back to the dummy without one`() {
         seed("filler", "raw text")
         val activity = launch()
         activity.showNewest()
 
-        // No target yet: the pair is the glyph alone (R2/N2 keeps the bar tint).
+        // No target yet: the slot wears the #270 dummy (R2/N2 keeps it
+        // untinted — the placeholder carries its own colour).
         val pick = activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_pick)
         val barTint = pick.imageTintList
         assertThat(barTint).isNotNull()
         assertThat(activity.inBar(R.id.raw_bar_top, R.id.bar_share_direct).visibility)
-            .isEqualTo(View.GONE)
+            .isEqualTo(View.VISIBLE)
+        assertThat(
+            Shadows.shadowOf(activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_direct).drawable)
+                .createdFromResId
+        ).isEqualTo(R.drawable.ic_share_target_placeholder)
 
-        // The remembered app's logo takes over the direct button — the tint on
+        // The remembered app's logo takes over the direct slot — the tint on
         // it stays empty so the logo keeps its own colours (never a one-colour
         // silhouette). The loader is injected: the platform getApplicationIcon
         // is not resolvable under Robolectric.
@@ -513,23 +527,31 @@ class WorkbenchShareTest {
         assertThat(Shadows.shadowOf(pick.drawable).createdFromResId)
             .isEqualTo(R.drawable.ic_share)
 
-        // The app disappears (or nothing was shared): the direct button is
-        // gone again; there is no glyph to restore, because the glyph never
-        // left its own button.
+        // The app disappears (or nothing was shared): the slot falls back to
+        // the #270 dummy; there is no glyph to restore, because the glyph
+        // never left its own button.
         SettingsStore(context).lastShareTarget = null
         activity.renderShareTarget()
         assertThat(activity.inBar(R.id.raw_bar_top, R.id.bar_share_direct).visibility)
-            .isEqualTo(View.GONE)
+            .isEqualTo(View.VISIBLE)
+        assertThat(
+            Shadows.shadowOf(activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_direct).drawable)
+                .createdFromResId
+        ).isEqualTo(R.drawable.ic_share_target_placeholder)
         assertThat(pick.imageTintList).isEqualTo(barTint)
         assertThat(Shadows.shadowOf(pick.drawable).createdFromResId)
             .isEqualTo(R.drawable.ic_share)
 
         // A deinstalled app falls back deterministically through the seam:
-        // the loader returns null, the button stays hidden.
+        // the loader returns null, the slot wears the dummy.
         SettingsStore(context).lastShareTarget = "com.example.uninstalled"
         activity.renderShareTarget()
         assertThat(activity.inBar(R.id.raw_bar_top, R.id.bar_share_direct).visibility)
-            .isEqualTo(View.GONE)
+            .isEqualTo(View.VISIBLE)
+        assertThat(
+            Shadows.shadowOf(activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_direct).drawable)
+                .createdFromResId
+        ).isEqualTo(R.drawable.ic_share_target_placeholder)
     }
 
     /**

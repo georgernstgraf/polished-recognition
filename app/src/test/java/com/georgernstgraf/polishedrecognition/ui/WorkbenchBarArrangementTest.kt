@@ -25,11 +25,12 @@ import java.io.File
  * 18.0 for "en" and for a 40-character sentence (measured 2026-12-10), so a
  * text-driven wrap case is not writable in the harness (`pitfalls/testing.md`).
  *
- * What IS deterministic is the width arithmetic: six 48-dp columns plus the
- * 56-dp language floor need 296 dp inside the pill, four of them (before the
- * share logo exists) need 248 dp. The displays below sit clearly on either
- * side, and a remembered share app adds the fifth button for real — the same
- * two states the A03 meets on the owner's desk.
+ * What IS deterministic is the width arithmetic: FIVE 48-dp columns (#270:
+ * the share dummy keeps the fifth slot alive on a fresh install) plus the
+ * 56-dp language floor need 296 dp inside the pill. The displays below sit
+ * clearly on either side, and remembering a share app swaps the dummy for a
+ * logo without moving the count — the same two states the A03 meets on the
+ * owner's desk.
  */
 @RunWith(RobolectricTestRunner::class)
 class WorkbenchBarArrangementTest {
@@ -51,7 +52,7 @@ class WorkbenchBarArrangementTest {
         return controller.setup().get()
     }
 
-    /** #264: a remembered share app — one more 48-dp column in the pill. */
+    /** #264/#270: a remembered share app — the dummy swaps for a real logo. */
     private fun WorkbenchActivity.showShareLogo() {
         com.georgernstgraf.polishedrecognition.config.SettingsStore(context).lastShareTarget =
             "com.example.logo"
@@ -75,7 +76,7 @@ class WorkbenchBarArrangementTest {
     fun `a wide phone keeps the pill in one row with the language taking the rest`() {
         val activity = launch()
 
-        // Four columns (the logo has not appeared yet) leave the language far
+        // Five columns (#270: the dummy is the fifth) leave the language far
         // more than its floor: ONE row.
         assertThat(activity.pill().orientation).isEqualTo(LinearLayout.HORIZONTAL)
         assertThat(activity.inBar(R.id.raw_bar_language).width()).isEqualTo(0)
@@ -92,10 +93,10 @@ class WorkbenchBarArrangementTest {
     @Config(qualifiers = "w320dp-h470dp")
     fun `a narrow phone wraps the pill after the language choice`() {
         val activity = launch()
-        // The A03 case: the remembered app's logo exists, i.e. five 48-dp
-        // columns (240 dp) beside a language floor of 56 dp — 296 dp against
-        // the ~276 dp inside a 320-dp pill.
-        activity.showShareLogo()
+        // The A03 case: FIVE 48-dp columns (240 dp, the #270 dummy is the
+        // fifth) beside a language floor of 56 dp — 296 dp against the ~276 dp
+        // inside a 320-dp pill. The logo test below proves the dummy counts
+        // exactly like the real logo.
 
         assertThat(activity.pill().orientation).isEqualTo(LinearLayout.VERTICAL)
         // Row 1 still hands the rest of its width to the language …
@@ -107,7 +108,7 @@ class WorkbenchBarArrangementTest {
             assertThat(activity.inBar(childId).width()).isEqualTo(0)
             assertThat(activity.inBar(childId).weight()).isEqualTo(1f)
         }
-        // #264/#265: the pair spans one column per VISIBLE button — two here.
+        // #264/#265/#270: the pair ALWAYS spans both slots — dummy or logo.
         assertThat(activity.inBar(R.id.raw_bar_share).weight()).isEqualTo(2f)
     }
 
@@ -115,7 +116,8 @@ class WorkbenchBarArrangementTest {
     @Config(qualifiers = "w412dp-h892dp")
     fun `a remembered share logo keeps the wide pill in one row and widens the pair`() {
         val activity = launch()
-        // 240 dp of columns + 56 dp floor = 296 dp against ~368 dp: still one row.
+        // 240 dp of columns + 56 dp floor = 296 dp against ~368 dp: still one
+        // row — the logo counts exactly like the dummy it replaces (#270).
         activity.showShareLogo()
 
         assertThat(activity.pill().orientation).isEqualTo(LinearLayout.HORIZONTAL)
@@ -146,12 +148,12 @@ class WorkbenchBarArrangementTest {
                 assertThat(column.width()).isEqualTo(0)
                 assertThat(column.weight()).isEqualTo(1f)
             }
-            // The pair spans one column per VISIBLE button — the glyph alone
-            // until an app is remembered (#264), two columns afterwards.
-            assertThat(bar.findViewById<View>(R.id.polished_bar_share).weight()).isEqualTo(1f)
+            // #270: the pair ALWAYS spans two columns — the dummy keeps the
+            // second slot alive before the first pick (#264).
+            assertThat(bar.findViewById<View>(R.id.polished_bar_share).weight()).isEqualTo(2f)
         }
 
-        // Once the logo exists, the pair takes two of the six equal columns.
+        // The logo swaps in without moving the count (#270).
         activity.showShareLogo()
         for (barId in listOf(R.id.polished_bar_top, R.id.polished_bar_bottom)) {
             assertThat(

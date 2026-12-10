@@ -55,16 +55,18 @@
          background of its own: the borderless ripple stands in for the
          platform ImageButton default, which painted a bordered sheet the
          owner read as a box around each icon. 48dp keeps the touch target at
-         the accessibility minimum, and the icon is drawn 1.5x
-         (scaleX/scaleY, the IME buttons' pattern) — with the frames gone the
-         icons must carry the affordance alone. The ripple is transparent
-         until touched, so night mode stays clean (#173). -->
+         the accessibility minimum, and the icon is drawn scaled
+         (scaleX/scaleY) — #270 (owner: "die svg icons wirken sehr klobig;
+         der diamant und die sprechblase haben eine schön dezente Größe"):
+         1.5x read bulky next to the 26-dp field icons, the scale steps down
+         to 1.2x. The ripple is transparent until touched, so night mode
+         stays clean (#173). -->
     <style name="WorkbenchIconButton">
         <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
         <item name="android:layout_width">48dp</item>
         <item name="android:layout_height">48dp</item>
-        <item name="android:scaleX">1.5</item>
-        <item name="android:scaleY">1.5</item>
+        <item name="android:scaleX">1.2</item>
+        <item name="android:scaleY">1.2</item>
         <item name="android:scaleType">centerInside</item>
     </style>
 </resources>

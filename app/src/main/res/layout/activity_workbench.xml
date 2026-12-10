@@ -71,18 +71,20 @@
   #251: the Polished bar is ONE layout too (layout/workbench_bar_polished.xml),
   included twice (polished_bar_top/polished_bar_bottom); its child ids
   (polished_bar_*) therefore exist TWICE — resolve them via ui/PolishedBar.
-  Both copies wear the neutral pill (@drawable/neutral_pill) instead of the
-  section card edge.
+  Both copies wear the SAME accent pill as the Raw bars (#270: one pale green
+  drawable, `@drawable/accent_pill`, for all four bars).
 
   #244 share: the Share button opens the Android app chooser (ACTION_SEND,
   text/plain) — WhatsApp, Telegram, the GitHub app, Outlook are receivers
   like any other app. #264: the glyph ALWAYS opens the chooser and never
-  changes its image; the remembered app's logo beside it sends the same text
-  straight to that app (the #244 behaviour moved to the direct button).
+  changes its image; the slot beside it (the #270 dummy until the first pick,
+  the remembered app's logo afterwards) sends the same text straight to that
+  app (the #244 behaviour moved to the direct button).
 
   #213 icon wave: every icon button wears WorkbenchIconButton (borderless
-  ripple, 48dp, icon drawn 1.5x, long-press tooltip); #238: the language rows
-  are the signature RED PILL — their icons wear accent_on_red.
+  ripple, 48dp, long-press tooltip); #270: the glyph scale is 1.2x (the
+  owner read 1.5x as bulky) and the language rows' icons — like ALL bar
+  icons — wear `pill_content` on the pale green pill.
 
   #257: the five CONTENT surfaces (Raw preview, Raw field, Polished preview,
   "None Yet", Polished field) carry NO background — the bars are the frame
@@ -365,12 +367,19 @@
                   InsetDrawable under Theme.PolishedRecognition.Plain), so the
                   attribute is what removes the box. The caret is the field's
                   only affordance, the bars are the frame.
+
+                  #270 (owner: "bitte kein bold font im editierfeld; die
+                  font-size passt aber"): the font is pinned to sans-serif
+                  regular EXPLICITLY — the device skin rendered the field bold
+                  through the inherited default style. The SIZE is untouched
+                  (the owner accepted it).
                 -->
                 <EditText
                     android:id="@+id/workbench_raw"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@null"
+                    android:fontFamily="sans-serif"
                     android:gravity="top|start"
                     android:hint="@string/workbench_raw"
                     android:importantForAutofill="no"
@@ -379,7 +388,8 @@
                     android:paddingStart="8dp"
                     android:paddingEnd="8dp"
                     android:paddingTop="8dp"
-                    android:paddingBottom="8dp" />
+                    android:paddingBottom="8dp"
+                    android:textStyle="normal" />
 
                 <!-- ========================================================
                      RAW FIELD BAR, COPY 2 (below the field). #250: the SAME

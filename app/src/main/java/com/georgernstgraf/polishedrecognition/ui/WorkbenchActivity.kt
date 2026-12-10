@@ -1789,7 +1789,7 @@ class WorkbenchActivity : Activity() {
      * [ShareTarget.fallbackIntent], and — when nothing is remembered at all —
      * the picker, so the tap is never a dead end. If Android no longer
      * resolves the app (`ActivityNotFoundException`: uninstalled, disabled,
-     * updated away), the target is FORGOTTEN, the logo disappears from all
+     * updated away), the target is FORGOTTEN, the #270 dummy returns to all
      * four bars and the picker opens instead (owner rule: "ist die App weg,
      * fällt der Tipp auf den Picker zurück").
      */
@@ -1905,11 +1905,11 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #244/#264: paints the remembered app's logo on every bar's direct
-     * button. The painting rule — untinted logo, no target means no button —
-     * lives in [SharePair.showTarget]; this funnel only resolves the icon once
-     * (a failing loader or an icon-less package yields `null`, i.e. the pair
-     * shrinks to the glyph).
+     * #244/#264/#270: paints the remembered app's logo on every bar's direct
+     * button — or the #270 DUMMY while there is none (the slot never hides).
+     * The painting rule — untinted logo, `null` means the placeholder — lives
+     * in [SharePair.showTarget]; this funnel only resolves the icon once (a
+     * failing loader or an icon-less package yields `null`, i.e. the dummy).
      */
     internal fun renderShareTarget() {
         val icon = settings.lastShareTarget?.let(appIconLoader)

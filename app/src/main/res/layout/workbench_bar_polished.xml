@@ -6,23 +6,24 @@
   The copy-specific attributes live at the <include> sites in
   activity_workbench.xml: the id (polished_bar_top/polished_bar_bottom) and
   the sticky bottom copy's 16dp margins. Everything here is shared: the
-  neutral pill (#251) and its four actions — Trash · Promote · Copy · Share
-  (#244/#213). #259: this bar carries no polish button; polishing again runs
-  from the Raw bar's ✦ (the one pipeline). Both copies are visible in every
-  field state (#255).
+  ACCENT pill (#270: all four bars wear the SAME pale green, `accent_pill` —
+  `neutral_pill` is deleted) and its four actions — Trash · Promote · Copy ·
+  Share (#244/#213). #259: this bar carries no polish button; polishing again
+  runs from the Raw bar's ✦ (the one pipeline). Both copies are visible in
+  every field state (#255).
 
   #265 (epic #249, rule 10) — EVENLY DISTRIBUTED: the bar never wraps, it
   spreads its buttons over the full width as equal columns (`0dp` + weight;
-  the access button is the first column). The share include carries the weight
-  of its VISIBLE buttons — one glyph, or glyph + logo — so after the first
-  share six equal columns share the row (wireframe C), and five while there is
-  no remembered app (wireframe E). The root is a `ui/DividedRow` and draws its
-  own strokes between visible neighbours (1 dp, `@color/recording_divider`).
+  the access button is the first column). The share include carries weight 2
+  (#270: the pair always shows both slots — the dummy before the first pick,
+  the logo afterwards), so six equal columns share the row (wireframe C).
+  The root is a `ui/DividedRow` and draws its own strokes between visible
+  neighbours (1 dp, `@color/recording_divider`).
 -->
 <com.georgernstgraf.polishedrecognition.ui.DividedRow xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/neutral_pill"
+    android:background="@drawable/accent_pill"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="4dp"
@@ -33,7 +34,9 @@
          keyboard. Shared shape in workbench_field_toggle.xml; the icon, the
          description and the tint come from ui/PolishedBar. #265: at its
          include it becomes the FIRST COLUMN (0dp + weight), its chevron and
-         icon stay centred in it. -->
+         icon stay centred in it. #270: all four bars pin the SAME content
+         colour — an explicit role, never a selector (the disabled dimming
+         must not fade a label into the pale green). -->
     <include
         android:id="@+id/polished_bar_toggle"
         layout="@layout/workbench_field_toggle"
@@ -49,7 +52,7 @@
         android:contentDescription="@string/workbench_clear_polished"
         android:src="@drawable/ic_delete_outline"
         android:tooltipText="@string/workbench_clear_polished"
-        android:tint="?android:attr/textColorSecondary" />
+        android:tint="@color/pill_content" />
 
     <ImageButton
         android:id="@+id/polished_bar_promote"
@@ -59,7 +62,7 @@
         android:contentDescription="@string/workbench_promote"
         android:src="@drawable/ic_promote"
         android:tooltipText="@string/workbench_promote"
-        android:tint="?android:attr/textColorSecondary" />
+        android:tint="@color/pill_content" />
 
     <ImageButton
         android:id="@+id/polished_bar_copy"
@@ -69,14 +72,14 @@
         android:contentDescription="@string/workbench_copy_polished_desc"
         android:src="@drawable/ic_copy"
         android:tooltipText="@string/workbench_copy_polished_desc"
-        android:tint="?android:attr/textColorSecondary" />
+        android:tint="@color/pill_content" />
 
     <!-- #264 (epic #249, rule 12): the share PAIR — the glyph opens the app
-         chooser, the app logo beside it sends straight to the last used app.
-         ONE module for both bars; the tint is adopted from the bin by
-         ui/SharePair, so no colour is declared on the included buttons.
-         #265: the pair is a column of its own per VISIBLE button (weight 2
-         with a remembered app, 1 without) — ui/SharePair owns that weight. -->
+         chooser, the app logo (or the #270 dummy before the first pick)
+         beside it sends straight to the last used app. ONE module for both
+         bars; the tint is adopted from the bin by ui/SharePair, so no colour
+         is declared on the included buttons. #265/#270: the pair is TWO
+         columns, always — ui/SharePair owns the weight. -->
     <include
         android:id="@+id/polished_bar_share"
         layout="@layout/workbench_bar_share"

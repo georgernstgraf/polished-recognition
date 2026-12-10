@@ -20,10 +20,10 @@ import com.georgernstgraf.polishedrecognition.R
  * one BELOW reads `^` (epic #249, rule 6) — the pure [rotation] rule, unit
  * tested without a view.
  *
- * The tint is the bar's, not this file's: the layout declares no colour (the
- * two bars legitimately differ — `accent_on_red` on the red pill,
- * `textColorSecondary` on the neutral one), the constructor copies the
- * `imageTintList` of an action button of the bar that owns the toggle.
+ * The tint is the bar's, not this file's: the layout declares no colour (all
+ * four bars pin the SAME `pill_content` on their action buttons since #270),
+ * the constructor copies the `imageTintList` of an action button of the bar
+ * that owns the toggle.
  */
 internal class FieldToggle(root: View, tintSource: ImageView) {
 

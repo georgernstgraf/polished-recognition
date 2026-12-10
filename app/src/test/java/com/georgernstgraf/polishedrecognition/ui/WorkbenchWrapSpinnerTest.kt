@@ -206,18 +206,20 @@ class WorkbenchWrapSpinnerTest {
         val head = activity.findViewById<View>(R.id.raw_bar_top).findViewById<View>(R.id.raw_bar_head)
         assertThat(head.findViewById<View>(R.id.raw_bar_wrap)).isNotNull()
 
-        // At 270 dp the pill's inside is ~226 dp: 3 × 48 dp columns + the 56-dp
-        // language floor = 200 dp fitted WITHOUT the spinner (one row, #265);
-        // with the spinner's 44-dp slot it is 244 dp and the pill wraps. The
-        // vertical orientation here is the spinner's own contribution.
+        // At 270 dp the pill's inside is ~226 dp: the FIVE 48-dp fixed columns
+        // (#270: the share dummy keeps the fifth slot alive) already need
+        // 240 dp, and the language floor pushes the total past it — the pill
+        // wraps here regardless of the spinner; the spinner's 44-dp slot is
+        // part of that same arithmetic (#242). The vertical orientation here
+        // is the narrow phone's state.
         val pill = activity.findViewById<View>(R.id.raw_bar_top)
         val insidePx = pill.width - pill.paddingLeft - pill.paddingRight
-        assertThat(insidePx).isGreaterThan(200) // 3 × 48 + 56 would fit without the spinner
-        assertThat(insidePx).isLessThan(244) // …and no longer fits with its 44-dp slot
+        assertThat(insidePx).isLessThan(244) // five 48-dp columns alone outgrow it
         assertThat((pill as LinearLayout).orientation).isEqualTo(LinearLayout.VERTICAL)
-        // …and no share logo is remembered in this test, so nothing else grew.
-        assertThat(activity.findViewById<View>(R.id.raw_bar_top).findViewById<View>(R.id.bar_share_direct).visibility)
-            .isEqualTo(View.GONE)
+        // #270: the share slot is visible from the start — as the DUMMY.
+        val direct = activity.findViewById<View>(R.id.raw_bar_top)
+            .findViewById<View>(R.id.bar_share_direct)
+        assertThat(direct.visibility).isEqualTo(View.VISIBLE)
     }
 
     @Test

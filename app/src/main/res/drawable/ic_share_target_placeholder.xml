@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  #270: the share pair's DUMMY — the silhouette a never-used direct button
+  wears until its first pick (owner: "bei ersten Mal brauchen wir da ein
+  dummy"). A generic app shape (the rounded square every launcher icon lives
+  in) in the pill's content role, i.e. DARKENED — it says "here an app logo
+  will sit" without imitating one. ui/SharePair swaps this for the REAL,
+  untinted logo on the first pick and back on forget/failure; the tap is
+  never a dead end (shareDirectly falls through to the picker while nothing
+  is remembered). The colour is a ROLE reference, not a literal — on the
+  light chip #F6F1E6 it measures 9.20:1, on the night chip #575046 4.37:1
+  (a placeholder only needs to be found, but both clear it easily).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@color/pill_content"
+        android:pathData="M7,2.5 h10 a4.5,4.5 0 0 1 4.5,4.5 v10 a4.5,4.5 0 0 1 -4.5,4.5 h-10 a4.5,4.5 0 0 1 -4.5,-4.5 v-10 a4.5,4.5 0 0 1 4.5,-4.5 z" />
+</vector>

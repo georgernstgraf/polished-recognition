@@ -38,13 +38,16 @@ internal fun Context.themeColorStateList(attr: Int): ColorStateList {
  * twin — parity is ENFORCED by `XmlColorPolicyTest`, PITFALLS #59). Kotlin never
  * hard-codes a colour; screens and drawables reference the roles:
  *
- *  - `surface` / `surface_card` / `card_outline` — the #238 warm ground, the card tone
- *    the two BAR PILLS are built from (`accent_pill` red / `neutral_pill` — the #238
- *    section cards are gone since #257), and the hairline that keeps the pill edges clear;
- *  - `accent_red` / `accent_on_red` — the signature red as an accent SURFACE (the
- *    Workbench's language pill) plus the one text colour that stays WCAG-clear on it;
- *  - `logo_chip` (#264) — the subtle disc under a remembered app's logo on the share
- *    pair; a background role that must stay perceptible on BOTH pills (red and neutral);
+ *  - `surface` / `surface_card` / `card_outline` — the #238 warm ground, the hairline
+ *    that keeps the pill edges clear, and the card tone (the #238 section cards are
+ *    gone since #257, and #270 put the hairline INTO the one pill drawable);
+ *  - `pill_accent` / `pill_content` — #270: the pale green of the app icon
+ *    (#1B5E20 at 30 % alpha) as the ONE accent surface of ALL FOUR field bars,
+ *    plus the explicitly pinned text/icon colour on it (the `accent_red` /
+ *    `accent_on_red` pair is retired — the owner traded the red for the green);
+ *  - `logo_chip` (#264, #270-revised) — the disc under a remembered app's logo —
+ *    and the #270 share dummy — on the share pair; a background role that must
+ *    stay perceptible on the pale green pill in both modes;
  *  - `text_primary_enabled` / `text_secondary_enabled` / `text_tertiary_enabled` /
  *    `text_disabled` — the #161 text palette, wired through the `res/color/text_*`
  *    selectors by the theme;
@@ -57,6 +60,6 @@ internal fun Context.themeColorStateList(attr: Int): ColorStateList {
  * does not declare, and a palette swap must be a value change in two files, not a
  * hunt through Kotlin. This comment is the layer's map; the pairing gates live in
  * `ui/contrast/` — `TextPaletteContrastTest` (text on the app background),
- * `SurfacePaletteContrastTest` (#238: text on surface/card and on the accent red),
- * and the `ThemeContrastAudit*` walk of the real screens.
+ * `SurfacePaletteContrastTest` (#238/#270: text on surface/card and on the
+ * composited pill), and the `ThemeContrastAudit*` walk of the real screens.
  */
