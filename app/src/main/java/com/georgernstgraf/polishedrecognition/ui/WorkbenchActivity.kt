@@ -3,12 +3,12 @@ package com.georgernstgraf.polishedrecognition.ui
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
@@ -56,7 +56,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.IdentityHashMap
 import java.util.Locale
 import kotlin.math.ceil
 
@@ -186,18 +185,14 @@ class WorkbenchActivity : Activity() {
     private lateinit var polishedBottom: PolishedBar
 
     /**
-     * #244 (share wave): the four share buttons carry the LAST shared app's
-     * icon; the tint is captured per button at inflation (the layout tint:
-     * accent_on_red on the red pill, textColorSecondary on the neutral bars)
-     * and restored when the generic glyph comes back — a foreign logo must
-     * never appear as a one-colour silhouette (R2/N2).
-     *
-     * #250: keyed by the VIEW INSTANCE, not by its id — `raw_bar_share`
-     * exists TWICE now, and an id-keyed map would collapse both Raw copies
-     * onto one entry.
+     * #264: the four share PAIRS (one per bar copy) — `sharePairs` is only the
+     * render funnel: the glyph always opens the picker, the app logo beside it
+     * sends straight to the remembered app. The per-instance tint bookkeeping
+     * of #244/#250 (`shareTints`, an IdentityHashMap) is GONE: nothing tints a
+     * foreign logo any more, and the glyph's tint never changes — the pair
+     * adopts it from its own bar ([SharePair]).
      */
-    private val shareTints = IdentityHashMap<ImageButton, ColorStateList?>()
-    private val shareButtons: List<ImageButton>
+    private val sharePairs: List<SharePair>
         get() = listOf(
             rawTop.share,
             rawBottom.share,
@@ -212,7 +207,7 @@ class WorkbenchActivity : Activity() {
      * [toastStripHost]). It reads BOTH callback payload forms with the
      * API-35 guard (see [readChosenComponent]) and persists the chosen
      * app's package name (for the icon) AND its full flattened component
-     * (#263, for the direct send of #264).
+     * (#263, for the direct send of #264) — then repaints the pair.
      */
     internal val lastShareReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -220,7 +215,7 @@ class WorkbenchActivity : Activity() {
             val component = readChosenComponent(intent) ?: return
             settings.lastShareTarget = component.packageName
             settings.lastShareComponent = component.flattenToString()
-            renderShareIcon()
+            renderShareTarget()
         }
     }
 
@@ -458,22 +453,19 @@ class WorkbenchActivity : Activity() {
         polishedPreview = findViewById(R.id.workbench_polished_preview)
 
         applyEdgeToEdgeInsets()
-        // #244 (share wave): capture every share button's LAYOUT tint before
-        // the first icon swap — renderShareIcon restores it on the fallback.
-        for (button in shareButtons) {
-            shareTints[button] = button.imageTintList
-        }
         rawTop.bind(
             onToggle = { toggleSection(isRaw = true) },
             onPolish = ::polishCurrent,
             onCopy = ::copyRaw,
             onShare = ::shareRaw,
+            onShareDirect = ::shareRawDirect,
         )
         rawBottom.bind(
             onToggle = { toggleSection(isRaw = true) },
             onPolish = ::polishCurrent,
             onCopy = ::copyRaw,
             onShare = ::shareRaw,
+            onShareDirect = ::shareRawDirect,
         )
         // #251: the Polished bar exists twice when Polished is expanded —
         // both copies are bound together here, identical handlers. #253: the
@@ -487,6 +479,7 @@ class WorkbenchActivity : Activity() {
                 onPromote = ::promotePolished,
                 onCopy = { deliver(polishedField.text.toString(), notify = true) },
                 onShare = ::sharePolished,
+                onShareDirect = ::sharePolishedDirect,
             )
         }
         ContextCompat.registerReceiver(
@@ -495,11 +488,10 @@ class WorkbenchActivity : Activity() {
             IntentFilter(ACTION_SHARE_TARGET_PICKED),
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
-        // #244 (review B1): a cold start or recreation must show the LAST
-        // shared app's icon immediately — the receiver only paints on the
-        // NEXT chooser callback. The tints are captured above, so the render
-        // sees the layout tints on the fallback path.
-        renderShareIcon()
+        // #244/#264: a cold start or recreation must show the LAST shared
+        // app's logo immediately — the receiver only paints on the NEXT
+        // chooser callback.
+        renderShareTarget()
         // #222: the owned toast strip — an overlay on the activity's content
         // root, anchored by ToastStripPolicy at ~60 % of the usable height.
         // Attached here (the overlay must exist before any recovery toast),
@@ -1653,6 +1645,76 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
+     * #264: the DIRECT send of the Raw pair — the same payload as [shareRaw]
+     * (the edit still commits first, #202/#203), but to the remembered app
+     * instead of the chooser.
+     */
+    private fun shareRawDirect() {
+        commitEdits()
+        shareDirectly(rawField.text.toString())
+    }
+
+    /** #264: the DIRECT send of the Polished pair — read-only, no commit. */
+    private fun sharePolishedDirect() {
+        shareDirectly(polishedField.text.toString())
+    }
+
+    /**
+     * #264: one tap, one app — [text] goes to the target #263 remembered.
+     *
+     * The ladder: the stored FULL component first ([ShareTarget.directIntent],
+     * no chooser in between), a legacy value that only knows the package as
+     * [ShareTarget.fallbackIntent], and — when nothing is remembered at all —
+     * the picker, so the tap is never a dead end. If Android no longer
+     * resolves the app (`ActivityNotFoundException`: uninstalled, disabled,
+     * updated away), the target is FORGOTTEN, the logo disappears from all
+     * four bars and the picker opens instead (owner rule: "ist die App weg,
+     * fällt der Tipp auf den Picker zurück").
+     */
+    private fun shareDirectly(text: String) {
+        if (text.isBlank()) return
+        val intent = directShareIntent(text)
+        if (intent == null) {
+            shareVisibleText(text)
+            return
+        }
+        try {
+            shareStarter(intent)
+        } catch (_: ActivityNotFoundException) {
+            forgetShareTarget()
+            shareVisibleText(text)
+        }
+    }
+
+    /**
+     * The intent behind the direct button — `null` when no target is
+     * remembered. `internal` because it is the rule without an Activity: the
+     * ladder (component → package → nothing) is asserted on its own.
+     */
+    internal fun directShareIntent(text: String): Intent? {
+        ShareTarget.parse(settings.lastShareComponent)?.let {
+            return ShareTarget.directIntent(it, text)
+        }
+        val pkg = settings.lastShareTarget?.takeIf { it.isNotBlank() } ?: return null
+        return ShareTarget.fallbackIntent(pkg, text)
+    }
+
+    /**
+     * #264: the platform start behind the direct button. A seam for the one
+     * branch Robolectric cannot reach — an uninstalled app only fails in the
+     * REAL resolver, so the `ActivityNotFoundException` path is exercised by
+     * throwing from here (the [appIconLoader] pattern of #244).
+     */
+    internal var shareStarter: (Intent) -> Unit = { startActivity(it) }
+
+    /** #264: the remembered app is gone — drop it and repaint the four pairs. */
+    private fun forgetShareTarget() {
+        settings.lastShareComponent = null
+        settings.lastShareTarget = null
+        renderShareTarget()
+    }
+
+    /**
      * The ACTION_SEND chooser for [text]: the three-argument createChooser
      * overload covers the WHOLE minSdk range (API 22+), and it puts the
      * share intent under [Intent.EXTRA_INTENT] on EVERY API. WHERE the
@@ -1721,31 +1783,15 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #244 (share wave): renders the share buttons' icon — the LAST shared
-     * app's icon in its own colours (imageTintList = null), the generic
-     * share glyph with the restored layout tint otherwise.
+     * #244/#264: paints the remembered app's logo on every bar's direct
+     * button. The painting rule — untinted logo, no target means no button —
+     * lives in [SharePair.showTarget]; this funnel only resolves the icon once
+     * (a failing loader or an icon-less package yields `null`, i.e. the pair
+     * shrinks to the glyph).
      */
-    internal fun renderShareIcon() {
-        val target = settings.lastShareTarget
-        for (button in shareButtons) {
-            val icon = if (target == null) null else appIconLoader(target)
-            if (icon == null) {
-                restoreShareFallback(button)
-                continue
-            }
-            button.setImageDrawable(icon)
-            // R2/N2: the logo keeps its own colours — the one-colour
-            // silhouette of a tinted foreign icon is never acceptable.
-            button.imageTintList = null
-        }
-    }
-
-    /** The test window into the captured layout tints (the R2/N2 rule). */
-    internal fun shareTintForTest(button: ImageButton): ColorStateList? = shareTints[button]
-
-    private fun restoreShareFallback(button: ImageButton) {
-        button.setImageResource(R.drawable.ic_share)
-        button.imageTintList = shareTints[button]
+    internal fun renderShareTarget() {
+        val icon = settings.lastShareTarget?.let(appIconLoader)
+        for (pair in sharePairs) pair.showTarget(icon)
     }
 
     /** FLAG_MUTABLE exists from API 31; below it a PendingIntent is mutable anyway. */

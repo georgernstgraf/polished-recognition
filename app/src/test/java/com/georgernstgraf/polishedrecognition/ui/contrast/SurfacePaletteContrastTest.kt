@@ -92,6 +92,49 @@ class SurfacePaletteContrastTest {
     }
 
     /**
+     * #264: the logo chip is a BACKGROUND role (like `surface_card`) — but it
+     * has TWO grounds to stay visible on: the red pill and the neutral one.
+     * It carries no text, so WCAG's 4.5:1 is not its floor; the floor is
+     * perceptibility — a disc that measures 1.0 against its ground is a disc
+     * nobody sees, i.e. the owner's "dezent" would have collapsed into
+     * "absent". The 1.3:1 floor pins "visible on both pills" without letting
+     * the disc shout on either.
+     */
+    @Test
+    @Config(qualifiers = "notnight")
+    fun `the logo chip is perceptible on both pills - light`() {
+        assertLogoChipp()
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    fun `the logo chip is perceptible on both pills - night`() {
+        assertLogoChipp()
+    }
+
+    private fun assertLogoChipp() {
+        val context: Application = RuntimeEnvironment.getApplication()
+        val chip = colour(context, R.color.logo_chip)
+        assertWithMessage(
+            "logo_chip must be opaque — a translucent disc composites with whatever pill " +
+                "it sits on, so its measured ratio would be a lie"
+        ).that(Contrast.alpha(chip)).isEqualTo(0xFF)
+
+        val grounds = listOf(
+            "accent_red" to colour(context, R.color.accent_red),
+            "surface_card" to colour(context, R.color.surface_card),
+        )
+        for ((name, ground) in grounds) {
+            val ratio = Contrast.contrastRatio(chip, ground)
+            assertWithMessage(
+                "logo_chip ${Contrast.hex(chip)} on $name ${Contrast.hex(ground)} = " +
+                    "${Contrast.formatRatio(ratio)}:1 — below the 1.3:1 perceptibility floor: " +
+                    "the chip must read as a circle on BOTH pills (#264)"
+            ).that(ratio).isAtLeast(1.3)
+        }
+    }
+
+    /**
      * The palette is only real where it is WIRED: the Workbench must wear the roles, not
      * literals (XmlColorPolicyTest rule 1) and not theme defaults. Read as text, like
      * [XmlColorPolicyTest] does — this pins the #238 wiring itself.
@@ -108,6 +151,7 @@ class SurfacePaletteContrastTest {
             "layout/activity_workbench.xml" to "the page",
             "layout/workbench_bar_raw.xml" to "the Raw bar module (#250)",
             "layout/workbench_bar_polished.xml" to "the Polished bar module (#251)",
+            "layout/workbench_bar_share.xml" to "the share pair module (#264)",
         ).map { (path, role) ->
             File(res, path).also {
                 assertWithMessage("${it.path} is missing — the wiring pin lost $role")
@@ -121,6 +165,7 @@ class SurfacePaletteContrastTest {
             "@drawable/accent_pill" to "the signature red language pill",
             "@drawable/neutral_pill" to "the neutral Polished pill",
             "@color/accent_on_red" to "the red pill's text pair",
+            "@drawable/app_icon_chip" to "the logo chip of the share pair (#264)",
         ).forEach { (reference, role) ->
             assertWithMessage("the workbench layouts no longer wire $role ($reference)")
                 .that(text).contains(reference)
@@ -132,6 +177,14 @@ class SurfacePaletteContrastTest {
             .that(pill.isFile).isTrue()
         assertWithMessage("accent_pill.xml no longer fills with the palette's accent_red")
             .that(pill.readText()).contains("@color/accent_red")
+
+        // #264: the chip's fill is the new background role — a literal or a
+        // themed colour here would escape the two palettes.
+        val chip = File(res, "drawable/app_icon_chip.xml")
+        assertWithMessage("${chip.path} is missing — the wiring pin lost its file")
+            .that(chip.isFile).isTrue()
+        assertWithMessage("app_icon_chip.xml no longer fills with the palette's logo_chip")
+            .that(chip.readText()).contains("@color/logo_chip")
 
         // The pill's text must be the explicit pair — a themed selector would dim the
         // disabled dropdown into unreadable grey on the red (≈1.4:1).

@@ -63,11 +63,11 @@
         android:tooltipText="@string/workbench_copy_raw_desc"
         android:tint="@color/accent_on_red" />
 
-    <ImageButton
+    <!-- #264 (epic #249, rule 12): the share PAIR — the glyph opens the app
+         chooser, the app logo beside it sends straight to the last used app.
+         ONE module for both bars; the tint is adopted from the ✦ by
+         ui/SharePair, so no colour is declared on the included buttons. -->
+    <include
         android:id="@+id/raw_bar_share"
-        style="@style/WorkbenchIconButton"
-        android:contentDescription="@string/workbench_share_text"
-        android:src="@drawable/ic_share"
-        android:tooltipText="@string/workbench_share_text"
-        android:tint="@color/accent_on_red" />
+        layout="@layout/workbench_bar_share" />
 </LinearLayout>

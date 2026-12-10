@@ -19,20 +19,23 @@ import com.georgernstgraf.polishedrecognition.R
  * bar's ✦ (the one pipeline).
  *
  * It stays a thin view wrapper (no rules of its own): which controls are
- * enabled comes from [WorkbenchActions.enabled], the share ICON rule stays in
- * the activity (it spans all four share buttons).
+ * enabled comes from [WorkbenchActions.enabled], the share ICON rule lives in
+ * [SharePair] (#264: the glyph opens the picker, the remembered app's logo
+ * beside it sends directly).
  */
 internal class PolishedBar(private val root: View) {
-
-    /**
-     * The share button. Public because the activity renders the last shared
-     * app's icon and restores the captured layout tint per button.
-     */
-    val share: ImageButton = root.findViewById(R.id.polished_bar_share)
 
     private val trash: ImageButton = root.findViewById(R.id.polished_bar_trash)
     private val promote: ImageButton = root.findViewById(R.id.polished_bar_promote)
     private val copy: ImageButton = root.findViewById(R.id.polished_bar_copy)
+
+    /**
+     * #264: the share pair of this copy — the glyph (chooser) and the
+     * remembered app's logo (direct send). Public because the activity paints
+     * the target on all four pairs. Its tint is adopted from [trash], so the
+     * colour stays where it is declared (the layout's `textColorSecondary`).
+     */
+    val share = SharePair(root.findViewById(R.id.polished_bar_share), tintSource = trash)
 
     /**
      * #253: the access button that heads this copy — chevron + Polished field
@@ -56,7 +59,7 @@ internal class PolishedBar(private val root: View) {
 
     /**
      * Binds the access button and the four actions of this copy
-     * (Trash, Promote, Copy, Share).
+     * (Trash, Promote, Copy, Share — the last one a PAIR since #264).
      */
     fun bind(
         onToggle: () -> Unit,
@@ -64,12 +67,19 @@ internal class PolishedBar(private val root: View) {
         onPromote: () -> Unit,
         onCopy: () -> Unit,
         onShare: () -> Unit,
+        onShareDirect: () -> Unit,
     ) {
         toggle.setOnClickListener(onToggle)
         trash.setOnClickListener { onTrash() }
         promote.setOnClickListener { onPromote() }
         copy.setOnClickListener { onCopy() }
-        share.setOnClickListener { onShare() }
+        share.bind(
+            // #178: the enable truth arrives with the first updateChrome();
+            // until then the pair is honest and disabled.
+            enabled = false,
+            pick = onShare,
+            direct = onShareDirect,
+        )
     }
 
     /**
@@ -99,6 +109,7 @@ internal class PolishedBar(private val root: View) {
         trash.isEnabled = actions.clearPolished
         promote.isEnabled = actions.promote
         copy.isEnabled = actions.copyPolished
-        share.isEnabled = actions.sharePolished
+        // #264: the pair shares ONE enable state — the field's own share flag.
+        share.setEnabled(actions.sharePolished)
     }
 }

@@ -1584,6 +1584,8 @@ class WorkbenchActivityTest {
             R.id.raw_bar_copy,
             R.id.raw_bar_polish,
             R.id.raw_bar_language,
+            R.id.bar_share_pick,
+            R.id.bar_share_direct,
         )) {
             assertThat(activity.enabledInBar(R.id.raw_bar_top, child))
                 .isEqualTo(activity.enabledInBar(R.id.raw_bar_bottom, child))
@@ -1595,7 +1597,8 @@ class WorkbenchActivityTest {
             R.id.polished_bar_trash,
             R.id.polished_bar_promote,
             R.id.polished_bar_copy,
-            R.id.polished_bar_share,
+            R.id.bar_share_pick,
+            R.id.bar_share_direct,
         )) {
             assertThat(activity.enabledInBar(R.id.polished_bar_top, child))
                 .isEqualTo(activity.enabledInBar(R.id.polished_bar_bottom, child))
@@ -1618,7 +1621,10 @@ class WorkbenchActivityTest {
             R.id.raw_bar_language,
             R.id.raw_bar_polish,
             R.id.raw_bar_copy,
-            R.id.raw_bar_share,
+            // #264: the share pair — two buttons, one pair per bar copy, four
+            // pairs on the page. Both ids must be distinct per copy.
+            R.id.bar_share_pick,
+            R.id.bar_share_direct,
         )) {
             assertThat(top.findViewById<View>(child))
                 .isNotSameInstanceAs(bottom.findViewById<View>(child))
@@ -1661,7 +1667,8 @@ class WorkbenchActivityTest {
             R.id.polished_bar_trash,
             R.id.polished_bar_promote,
             R.id.polished_bar_copy,
-            R.id.polished_bar_share,
+            R.id.bar_share_pick,
+            R.id.bar_share_direct,
         )) {
             assertThat(top.findViewById<View>(child))
                 .isNotSameInstanceAs(bottom.findViewById<View>(child))

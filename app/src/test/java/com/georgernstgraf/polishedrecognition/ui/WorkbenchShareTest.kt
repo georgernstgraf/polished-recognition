@@ -1,6 +1,7 @@
 package com.georgernstgraf.polishedrecognition.ui
 
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
@@ -23,11 +24,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowDrawable
 import java.io.File
 
 /**
- * #244 (share wave): the ACTION_SEND text share over the field bars.
+ * #244 (share wave), extended by #264: the ACTION_SEND text share over the
+ * field bars — the GLYPH (`bar_share_pick`, always) opens the app chooser, the
+ * APP LOGO (`bar_share_direct`, after the first pick) sends the same text
+ * straight to the remembered app.
  *
  * The tests are SPLIT BY RUNTIME (R4/B6) — the sender extra's NAME and the
  * callback payload both change at API 35:
@@ -69,6 +72,15 @@ class WorkbenchShareTest {
         return controller.setup().get()
     }
 
+    /** A deterministic stand-in for a foreign app's logo (R2/N2 keeps its colours). */
+    private fun icon(): android.graphics.drawable.Drawable =
+        android.graphics.drawable.ColorDrawable(0xFF00CC00.toInt())
+
+    private fun remember(component: ComponentName) {
+        SettingsStore(context).lastShareTarget = component.packageName
+        SettingsStore(context).lastShareComponent = component.flattenToString()
+    }
+
     private fun WorkbenchActivity.click(id: Int) = findViewById<View>(id).performClick()
 
     private fun WorkbenchActivity.enabled(id: Int) = findViewById<View>(id).isEnabled
@@ -76,9 +88,10 @@ class WorkbenchShareTest {
     private fun WorkbenchActivity.button(id: Int): ImageButton = findViewById(id)
 
     /**
-     * #250: the Raw bar is ONE layout included twice — `raw_bar_share` exists
-     * TWICE, so the Raw share button is always resolved SCOPED to its copy
-     * (an unscoped lookup would always hit copy 1).
+     * #250/#264: both bar modules are included TWICE — every child id
+     * (`bar_share_pick`, `bar_share_direct`) exists in each copy, so a share
+     * button is always resolved SCOPED to its copy (an unscoped lookup would
+     * always hit copy 1).
      */
     private fun WorkbenchActivity.inBar(barId: Int, childId: Int): View =
         findViewById<View>(barId).findViewById(childId)
@@ -105,7 +118,7 @@ class WorkbenchShareTest {
         val activity = launch()
         activity.showNewest()
 
-        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_share)
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
         assertThat(chooser.action).isEqualTo(Intent.ACTION_CHOOSER)
@@ -128,9 +141,9 @@ class WorkbenchShareTest {
     }
 
     /**
-     * #250: the BOTTOM Raw copy shares exactly like the top one — the share
-     * button of the second include runs the same shareRaw() handler (before
-     * this ticket no test clicked it).
+     * #250/#264: the BOTTOM Raw copy shares exactly like the top one — the
+     * glyph of the second include runs the same shareRaw() handler (before
+     * #250 no test clicked it).
      */
     @Test
     fun `the bottom raw bar shares like the top one`() {
@@ -138,7 +151,7 @@ class WorkbenchShareTest {
         val activity = launch()
         activity.showNewest()
 
-        activity.clickInBar(R.id.raw_bar_bottom, R.id.raw_bar_share)
+        activity.clickInBar(R.id.raw_bar_bottom, R.id.bar_share_pick)
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
         assertThat(chooser.action).isEqualTo(Intent.ACTION_CHOOSER)
@@ -155,7 +168,7 @@ class WorkbenchShareTest {
         val activity = launch()
         activity.showNewest()
 
-        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_share)
+        activity.clickInBar(R.id.polished_bar_top, R.id.bar_share_pick)
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
         val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
@@ -163,8 +176,8 @@ class WorkbenchShareTest {
     }
 
     /**
-     * #251: the BOTTOM Polished copy (the sticky bar) shares exactly like the
-     * top one — the share button of the second include runs the same
+     * #251/#264: the BOTTOM Polished copy (the sticky bar) shares exactly like
+     * the top one — the glyph of the second include runs the same
      * sharePolished() handler against the chooser + EXTRA_TEXT.
      */
     @Test
@@ -174,7 +187,7 @@ class WorkbenchShareTest {
         val activity = launch()
         activity.showNewest()
 
-        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_share)
+        activity.clickInBar(R.id.polished_bar_bottom, R.id.bar_share_pick)
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
         assertThat(chooser.action).isEqualTo(Intent.ACTION_CHOOSER)
@@ -196,7 +209,7 @@ class WorkbenchShareTest {
         activity.findViewById<android.widget.EditText>(R.id.workbench_raw)
             .setText("raw text, edited")
 
-        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_share)
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
 
         assertThat(store.loadAll().last().raw).isEqualTo("raw text, edited")
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
@@ -209,9 +222,9 @@ class WorkbenchShareTest {
     fun `an empty field has no share and nothing starts`() {
         val activity = launch()
 
-        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_share)).isFalse()
-        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.polished_bar_share)).isFalse()
-        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_share)
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.bar_share_pick)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.bar_share_pick)).isFalse()
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
         assertThat(Shadows.shadowOf(activity).nextStartedActivity).isNull()
     }
 
@@ -225,21 +238,143 @@ class WorkbenchShareTest {
         val activity = launch()
         activity.showNewest()
 
-        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_share)).isTrue()
-        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.polished_bar_share)).isFalse()
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_share)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.bar_share_pick)).isTrue()
+        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.bar_share_pick)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.bar_share_pick)).isFalse()
+    }
+
+    // ---------------------------------------------------- the direct button
+
+    /**
+     * #264 task 5: the logo sends the SAME payload as the glyph — but as an
+     * EXPLICIT intent to the remembered component, with no chooser anywhere.
+     * Raw still commits its edit first (#202/#203).
+     */
+    @Test
+    fun `the direct button sends the remembered app the text without a chooser`() {
+        val store = seed("filler", "raw text")
+        val component = ComponentName("com.example.termux", "com.example.termux.SendActivity")
+        remember(component)
+        val activity = launch()
+        activity.showNewest()
+        activity.findViewById<android.widget.EditText>(R.id.workbench_raw)
+            .setText("raw text, edited")
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_direct)
+
+        val sent = Shadows.shadowOf(activity).nextStartedActivity
+        assertThat(sent.action).isEqualTo(Intent.ACTION_SEND)
+        assertThat(sent.component).isEqualTo(component)
+        assertThat(sent.type).isEqualTo("text/plain")
+        assertThat(sent.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text, edited")
+        // No chooser on ANY shape: no EXTRA_INTENT wrapper, and the queue is empty.
+        assertThat(sent.hasExtra(Intent.EXTRA_INTENT)).isFalse()
+        assertThat(Shadows.shadowOf(activity).nextStartedActivity).isNull()
+        assertThat(store.loadAll().last().raw).isEqualTo("raw text, edited")
+    }
+
+    @Test
+    fun `the polished direct button sends the polished text`() {
+        val store = seed("filler", "raw text")
+        store.updatePolished(store.loadAll().last().id, "polished text")
+        remember(ComponentName("com.example.termux", "com.example.termux.SendActivity"))
+        val activity = launch()
+        activity.showNewest()
+
+        activity.clickInBar(R.id.polished_bar_bottom, R.id.bar_share_direct)
+
+        val sent = Shadows.shadowOf(activity).nextStartedActivity
+        assertThat(sent.component?.packageName).isEqualTo("com.example.termux")
+        assertThat(sent.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("polished text")
+    }
+
+    /**
+     * #263/#264: a value stored BEFORE the component existed only knows the
+     * package — the direct send still works, package-addressed
+     * ([ShareTarget.fallbackIntent]), never a crash and never a chooser.
+     */
+    @Test
+    fun `a legacy package-only target sends by package`() {
+        seed("filler", "raw text")
+        SettingsStore(context).lastShareTarget = "com.example.legacy"
+        val activity = launch()
+        activity.showNewest()
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_direct)
+
+        val sent = Shadows.shadowOf(activity).nextStartedActivity
+        assertThat(sent.action).isEqualTo(Intent.ACTION_SEND)
+        assertThat(sent.`package`).isEqualTo("com.example.legacy")
+        assertThat(sent.component).isNull()
+        assertThat(sent.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text")
+    }
+
+    /**
+     * #264 task 7: without a remembered app the direct button does not exist —
+     * the pair shrinks to the one glyph in EVERY bar copy.
+     */
+    @Test
+    fun `without a remembered app the direct button is gone`() {
+        seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+
+        for (bar in listOf(
+            R.id.raw_bar_top,
+            R.id.raw_bar_bottom,
+            R.id.polished_bar_top,
+            R.id.polished_bar_bottom,
+        )) {
+            assertThat(activity.inBar(bar, R.id.bar_share_direct).visibility)
+                .isEqualTo(View.GONE)
+            // The picker never becomes the logo: it keeps the share glyph.
+            assertThat(Shadows.shadowOf(activity.buttonInBar(bar, R.id.bar_share_pick).drawable)
+                .createdFromResId).isEqualTo(R.drawable.ic_share)
+        }
+    }
+
+    /**
+     * #264 task 5 (owner checklist): the remembered app was uninstalled — the
+     * tap forgets it, the logo disappears and the picker opens with the same
+     * text. The throw is injected: the REAL resolver is the only place an
+     * uninstalled component fails, and Robolectric resolves nothing.
+     */
+    @Test
+    fun `a stale target forgets the app and opens the picker`() {
+        seed("filler", "raw text")
+        val component = ComponentName("com.example.gone", "com.example.gone.MainActivity")
+        remember(component)
+        val goneIcon = icon()
+        val activity = launch()
+        activity.appIconLoader = { pkg -> if (pkg == component.packageName) goneIcon else null }
+        activity.renderShareTarget()
+        activity.showNewest()
+        assertThat(activity.inBar(R.id.raw_bar_top, R.id.bar_share_direct).visibility)
+            .isEqualTo(View.VISIBLE)
+
+        activity.shareStarter = { throw ActivityNotFoundException() }
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_direct)
+
+        assertThat(SettingsStore(context).lastShareTarget).isNull()
+        assertThat(SettingsStore(context).lastShareComponent).isNull()
+        assertThat(activity.inBar(R.id.raw_bar_top, R.id.bar_share_direct).visibility)
+            .isEqualTo(View.GONE)
+        val chooser = Shadows.shadowOf(activity).nextStartedActivity
+        assertThat(chooser.action).isEqualTo(Intent.ACTION_CHOOSER)
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text")
     }
 
     // ------------------------------------------- the legacy callback payload
 
     @Test
-    fun `a legacy callback persists the chosen app package`() {
-        val icon = android.graphics.drawable.ColorDrawable(0xFF00CC00.toInt())
+    fun `a legacy callback persists the chosen app package and paints the logo`() {
+        val logo = icon()
         val activity = launch()
         // The icon path is deterministic through the loader seam (the
         // platform getApplicationIcon is not resolvable under Robolectric).
         activity.appIconLoader = { pkg ->
-            if (pkg == "com.example.share") icon else null
+            if (pkg == "com.example.share") logo else null
         }
 
         val broadcast = Intent(WorkbenchActivity.ACTION_SHARE_TARGET_PICKED)
@@ -257,53 +392,71 @@ class WorkbenchShareTest {
                 ComponentName("com.example.share", "com.example.share.MainActivity")
                     .flattenToString()
             )
-        // The icon followed: the tint is gone (R2/N2 — the logo's own colours).
-        assertThat(
-            activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share).imageTintList
-        ).isNull()
-        assertThat(activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share).drawable)
-            .isSameInstanceAs(icon)
+        // #264: the LOGO is the direct button's — untinted (R2/N2), the glyph
+        // keeps its bar tint and stays the share icon.
+        val direct = activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_direct)
+        assertThat(direct.imageTintList).isNull()
+        assertThat(direct.drawable).isSameInstanceAs(logo)
+        assertThat(direct.visibility).isEqualTo(View.VISIBLE)
+        val pick = activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_pick)
+        assertThat(pick.imageTintList).isNotNull()
+        assertThat(Shadows.shadowOf(pick.drawable).createdFromResId).isEqualTo(R.drawable.ic_share)
     }
 
     /**
-     * #244 (review B1): a COLD START with a pre-filled lastShareTarget shows
-     * the last app's icon AND the dropped tint — WITHOUT any call to
-     * renderShareIcon() from the test. The lifecycle call (onCreate, after
-     * the tint capture) is the thing under test here; the old test hid this
-     * exact gap by calling the render method itself.
+     * #244 (review B1), #264: a COLD START with a pre-filled lastShareTarget
+     * shows the last app's logo on the DIRECT button — WITHOUT any call to a
+     * render method from the test. The lifecycle call (onCreate) is the thing
+     * under test here; the old test hid this exact gap by calling the render
+     * method itself.
      */
     @Test
-    fun `a cold start renders the persisted last-share icon without a callback`() {
+    fun `a cold start renders the persisted logo only on the direct button`() {
         SettingsStore(context).lastShareTarget = "com.example.coldstart"
-        val icon = android.graphics.drawable.ColorDrawable(0xFF00CC00.toInt())
+        val logo = icon()
         val controller = Robolectric.buildActivity(WorkbenchActivity::class.java)
         // The seam must be in place BEFORE onCreate — the lifecycle call is
         // the subject, so the icon has to come from the injected loader.
         controller.get().appIconLoader = { pkg ->
-            if (pkg == "com.example.coldstart") icon else null
+            if (pkg == "com.example.coldstart") logo else null
         }
         controller.get().ioDispatcher = Dispatchers.Unconfined
         val activity = controller.setup().get()
 
-        val rawTop = activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share)
-        assertThat(rawTop.drawable).isSameInstanceAs(icon)
-        assertThat(rawTop.imageTintList).isNull()
-        // All four buttons render the same icon.
-        assertThat(activity.buttonInBar(R.id.polished_bar_bottom, R.id.polished_bar_share).drawable)
-            .isSameInstanceAs(icon)
+        // The logo lives on the direct button …
+        val direct = activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_direct)
+        assertThat(direct.drawable).isSameInstanceAs(logo)
+        assertThat(direct.imageTintList).isNull()
+        assertThat(direct.visibility).isEqualTo(View.VISIBLE)
+        // … in EVERY bar copy …
+        assertThat(activity.buttonInBar(R.id.polished_bar_bottom, R.id.bar_share_direct).drawable)
+            .isSameInstanceAs(logo)
+        // … and the picker never shows it: the glyph stays the share glyph.
+        for (bar in listOf(
+            R.id.raw_bar_top,
+            R.id.raw_bar_bottom,
+            R.id.polished_bar_top,
+            R.id.polished_bar_bottom,
+        )) {
+            val pick = activity.buttonInBar(bar, R.id.bar_share_pick)
+            assertThat(Shadows.shadowOf(pick.drawable).createdFromResId)
+                .isEqualTo(R.drawable.ic_share)
+            assertThat(pick.imageTintList).isNotNull()
+        }
     }
 
     /**
-     * #244 (review B1): the recreation path too — a saved-instance recreate
-     * with a pre-filled target must render the icon from the lifecycle.
+     * #244 (review B1), #264: the recreation path too — a saved-instance
+     * recreate with a pre-filled target must render the logo from the
+     * lifecycle.
      */
     @Test
-    fun `a recreated screen renders the persisted last-share icon`() {
+    fun `a recreated screen renders the persisted logo`() {
         SettingsStore(context).lastShareTarget = "com.example.recreate"
-        val icon = android.graphics.drawable.ColorDrawable(0xFF00CC00.toInt())
+        val logo = icon()
         val controller = Robolectric.buildActivity(WorkbenchActivity::class.java)
         controller.get().appIconLoader = { pkg ->
-            if (pkg == "com.example.recreate") icon else null
+            if (pkg == "com.example.recreate") logo else null
         }
         controller.get().ioDispatcher = Dispatchers.Unconfined
         controller.setup()
@@ -316,70 +469,67 @@ class WorkbenchShareTest {
         reborn.get().ioDispatcher = Dispatchers.Unconfined
         val recreated = reborn.create(saved).start().resume().visible().get()
 
-        val rawTop = recreated.findViewById<View>(R.id.raw_bar_top)
-            .findViewById<ImageButton>(R.id.raw_bar_share)
-        assertThat(rawTop.drawable).isSameInstanceAs(icon)
-        assertThat(rawTop.imageTintList).isNull()
+        val direct = recreated.findViewById<View>(R.id.raw_bar_top)
+            .findViewById<ImageButton>(R.id.bar_share_direct)
+        assertThat(direct.drawable).isSameInstanceAs(logo)
+        assertThat(direct.imageTintList).isNull()
+        assertThat(direct.visibility).isEqualTo(View.VISIBLE)
     }
 
     // -------------------------------------------------------- the icon rules
 
     @Test
-    fun `a known last target renders its icon and a fallback restores the tint`() {
+    fun `the remembered app shows on the direct button and disappears without one`() {
         seed("filler", "raw text")
         val activity = launch()
         activity.showNewest()
 
-        // No target yet: the generic glyph with the layout tint (R2/N2).
-        val before = activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share).imageTintList
-        assertThat(before).isNotNull()
+        // No target yet: the pair is the glyph alone (R2/N2 keeps the bar tint).
+        val pick = activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_pick)
+        val barTint = pick.imageTintList
+        assertThat(barTint).isNotNull()
+        assertThat(activity.inBar(R.id.raw_bar_top, R.id.bar_share_direct).visibility)
+            .isEqualTo(View.GONE)
 
-        // The last app's icon takes over — the tint is DROPPED so the logo
-        // keeps its own colours (never a one-colour silhouette). The loader
-        // is injected: the platform getApplicationIcon is not resolvable
-        // under Robolectric, and the seam makes the ICON path deterministic.
-        val icon = android.graphics.drawable.ColorDrawable(0xFF00CC00.toInt())
+        // The remembered app's logo takes over the direct button — the tint on
+        // it stays empty so the logo keeps its own colours (never a one-colour
+        // silhouette). The loader is injected: the platform getApplicationIcon
+        // is not resolvable under Robolectric.
+        val logo = icon()
         activity.appIconLoader = { pkg ->
-            if (pkg == "com.example.app") icon else null
+            if (pkg == "com.example.app") logo else null
         }
         SettingsStore(context).lastShareTarget = "com.example.app"
-        activity.renderShareIcon()
+        activity.renderShareTarget()
 
-        assertThat(
-            activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share).imageTintList
-        ).isNull()
-        assertThat(activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share).drawable)
-            .isSameInstanceAs(icon)
-        assertThat(activity.buttonInBar(R.id.polished_bar_bottom, R.id.polished_bar_share).imageTintList).isNull()
-        // #250: the BOTTOM Raw copy shows the same icon and drops its tint
-        // too; the fallback below restores glyph and tint on that copy.
-        val bottomShare = activity.buttonInBar(R.id.raw_bar_bottom, R.id.raw_bar_share)
-        assertThat(bottomShare.drawable).isSameInstanceAs(icon)
-        assertThat(bottomShare.imageTintList).isNull()
-
-        // The app disappears (or nothing was shared): the glyph comes back
-        // and the layout tint is restored. The loader returning null for the
-        // unknown package exercises the same fallback path.
-        SettingsStore(context).lastShareTarget = null
-        activity.renderShareIcon()
-        assertThat(activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share).imageTintList)
-            .isEqualTo(before)
-        assertThat(activity.buttonInBar(R.id.polished_bar_bottom, R.id.polished_bar_share).imageTintList)
-            .isEqualTo(activity.buttonInBar(R.id.polished_bar_bottom, R.id.polished_bar_share)
-                .let { activity.shareTintForTest(it) })
-        // #250 (closes the open state/workbench.md point for the bottom copy):
-        // the fallback restores the GLYPH too, not only the tint.
-        assertThat(Shadows.shadowOf(bottomShare.drawable).createdFromResId)
+        val direct = activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_direct)
+        assertThat(direct.imageTintList).isNull()
+        assertThat(direct.drawable).isSameInstanceAs(logo)
+        assertThat(direct.visibility).isEqualTo(View.VISIBLE)
+        assertThat(activity.inBar(R.id.polished_bar_bottom, R.id.bar_share_direct).visibility)
+            .isEqualTo(View.VISIBLE)
+        // The glyph is untouched by the logo: same drawable, same tint.
+        assertThat(pick.imageTintList).isEqualTo(barTint)
+        assertThat(Shadows.shadowOf(pick.drawable).createdFromResId)
             .isEqualTo(R.drawable.ic_share)
-        assertThat(bottomShare.imageTintList).isEqualTo(activity.shareTintForTest(bottomShare))
-        assertThat(bottomShare.imageTintList).isNotNull()
+
+        // The app disappears (or nothing was shared): the direct button is
+        // gone again; there is no glyph to restore, because the glyph never
+        // left its own button.
+        SettingsStore(context).lastShareTarget = null
+        activity.renderShareTarget()
+        assertThat(activity.inBar(R.id.raw_bar_top, R.id.bar_share_direct).visibility)
+            .isEqualTo(View.GONE)
+        assertThat(pick.imageTintList).isEqualTo(barTint)
+        assertThat(Shadows.shadowOf(pick.drawable).createdFromResId)
+            .isEqualTo(R.drawable.ic_share)
 
         // A deinstalled app falls back deterministically through the seam:
-        // the loader returns null, the glyph and the layout tint return.
+        // the loader returns null, the button stays hidden.
         SettingsStore(context).lastShareTarget = "com.example.uninstalled"
-        activity.renderShareIcon()
-        assertThat(activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share).imageTintList)
-            .isEqualTo(before)
+        activity.renderShareTarget()
+        assertThat(activity.inBar(R.id.raw_bar_top, R.id.bar_share_direct).visibility)
+            .isEqualTo(View.GONE)
     }
 
     /**
@@ -434,7 +584,7 @@ class WorkbenchShareModernPathTest {
         activity.findViewById<View>(R.id.workbench_next).performClick()
 
         activity.findViewById<View>(R.id.raw_bar_top)
-            .findViewById<View>(R.id.raw_bar_share).performClick()
+            .findViewById<View>(R.id.bar_share_pick).performClick()
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
         assertThat(chooser.action).isEqualTo(Intent.ACTION_CHOOSER)
@@ -492,10 +642,12 @@ class WorkbenchShareModernPathTest {
                 ComponentName("com.example.modern", "com.example.modern.MainActivity")
                     .flattenToString()
             )
-        val rawShare = activity.findViewById<View>(R.id.raw_bar_top)
-            .findViewById<ImageButton>(R.id.raw_bar_share)
-        assertThat(rawShare.imageTintList).isNull()
-        assertThat(rawShare.drawable).isSameInstanceAs(icon)
+        // #264: the logo lands on the direct button, untinted (R2/N2).
+        val direct = activity.findViewById<View>(R.id.raw_bar_top)
+            .findViewById<ImageButton>(R.id.bar_share_direct)
+        assertThat(direct.imageTintList).isNull()
+        assertThat(direct.drawable).isSameInstanceAs(icon)
+        assertThat(direct.visibility).isEqualTo(View.VISIBLE)
     }
 
     /**

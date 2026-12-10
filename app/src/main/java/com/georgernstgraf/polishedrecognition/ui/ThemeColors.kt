@@ -42,6 +42,8 @@ internal fun Context.themeColorStateList(attr: Int): ColorStateList {
  *    cards raised on it, and the hairline that keeps the card edges clear;
  *  - `accent_red` / `accent_on_red` — the signature red as an accent SURFACE (the
  *    Workbench's language pill) plus the one text colour that stays WCAG-clear on it;
+ *  - `logo_chip` (#264) — the subtle disc under a remembered app's logo on the share
+ *    pair; a background role that must stay perceptible on BOTH pills (red and neutral);
  *  - `text_primary_enabled` / `text_secondary_enabled` / `text_tertiary_enabled` /
  *    `text_disabled` — the #161 text palette, wired through the `res/color/text_*`
  *    selectors by the theme;

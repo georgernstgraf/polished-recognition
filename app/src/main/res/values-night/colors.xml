@@ -49,4 +49,11 @@
     <color name="card_outline">#4E463C</color>
     <color name="accent_red">#D32F2F</color>
     <color name="accent_on_red">#FFFFFF</color>
+
+    <!-- #264: the share pair's logo disc, night twin — a mid warm grey that
+         reads as a circle on the red pill AND on the card surface:
+         1.60:1 on accent_red, 1.77:1 on surface_card (floor 1.3:1, pinned by
+         SurfacePaletteContrastTest). A light disc would glare at night; this
+         one is the middle ground the two pills share. -->
+    <color name="logo_chip">#575046</color>
 </resources>

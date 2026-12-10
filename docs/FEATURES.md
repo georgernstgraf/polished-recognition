@@ -3,6 +3,11 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- Every field bar now ends in a share PAIR: the share glyph opens the app
+  chooser, and the logo of the app you picked last appears beside it on a small
+  circle — one tap on the logo sends the same text straight there, without the
+  chooser. Until you have picked an app there is only the glyph, and if that
+  app is gone the tap opens the chooser again. (2026-12-10, #264)
 - The Polished field's bar carries no polish button any more: trash, promote,
   copy and share sit right of its access button, and polishing again is the ✦
   in the Raw field's bar — the one polish step, unchanged. (2026-12-10, #259)
@@ -23,8 +28,9 @@ ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
   again, the language picker works (and survives rotation), collapsed fields
   show one tidy bar with a greyed preview or an honest "None Yet" instead of
   dead space, the action bar sticks to the bottom, and Share hands the text to
-  any app — WhatsApp, Telegram, GitHub — with the last-used app's icon on the
-  button; even with the system keyboard open the editing field keeps a usable
+  any app — WhatsApp, Telegram, GitHub — through the chooser (since #264 with
+  the remembered app's logo as a second, direct button beside the glyph); even
+  with the system keyboard open the editing field keeps a usable
   third of the screen. (2026-12-08, #244)
 - The dictation preview now sits at the very top of the keyboard: it grows while
   you dictate, stops at half the free screen space and then scrolls (with a

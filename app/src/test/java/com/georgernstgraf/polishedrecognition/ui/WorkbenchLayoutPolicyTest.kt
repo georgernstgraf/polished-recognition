@@ -65,9 +65,18 @@ class WorkbenchLayoutPolicyTest {
     private val toggleLayout: File =
         File(moduleDir(), "src/main/res/layout/workbench_field_toggle.xml")
 
-    /** Every layout file of the Workbench screen (page + both bar modules). */
+    /**
+     * #264: the share pair is its own module too — a FIFTH file (both bars
+     * include it), read by every scan for the same reason: its two buttons are
+     * the ones the whole share wave turns on.
+     */
+    private val shareLayout: File =
+        File(moduleDir(), "src/main/res/layout/workbench_bar_share.xml")
+
+    /** Every layout file of the Workbench screen (page + all bar modules). */
     private fun allWorkbenchLayouts(): List<Element> =
-        parse(layout) + parse(rawBarLayout) + parse(polishedBarLayout) + parse(toggleLayout)
+        parse(layout) + parse(rawBarLayout) + parse(polishedBarLayout) +
+            parse(toggleLayout) + parse(shareLayout)
 
     /** #213 icon wave: the WorkbenchIconButton style lives next to AppButton. */
     private val themes: File = File(moduleDir(), "src/main/res/values/themes.xml")
@@ -359,6 +368,19 @@ class WorkbenchLayoutPolicyTest {
             "polished_bar_copy",
             "polished_bar_share",
         ).inOrder()
+
+        // #264: the share entry of both bars is the SAME module — the pair
+        // (glyph + app logo) exists once, not as two hand-copies.
+        for (barFile in listOf(rawBarLayout, polishedBarLayout)) {
+            val shareIncludes = parse(barFile).filter {
+                it.name == "include" &&
+                    it.attributes["layout"] == "@layout/workbench_bar_share"
+            }
+            assertWithMessage(
+                "${barFile.name} must include the ONE share pair module (#264):\n" +
+                    shareIncludes.map { it.attributes["android:id"] }
+            ).that(shareIncludes).hasSize(1)
+        }
     }
 
     /**
@@ -779,35 +801,86 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #244/#250/#251: the share buttons sit on every field bar and wear the
-     * share glyph.
+     * #244/#250/#251/#264: the share PAIR sits on every field bar — the glyph
+     * that opens the picker (always, in the bar's tint) and the app logo that
+     * sends straight to the remembered app (only after the first choice,
+     * untinted on a subtle chip). ONE module, included by both bars.
      */
     @Test
-    fun `every field bar carries a share button`() {
-        // #250/#251: each bar's two copies share ONE declaration
-        // (raw_bar_share in workbench_bar_raw.xml, polished_bar_share in
-        // workbench_bar_polished.xml), so there are TWO declarations for four
-        // slots — the assertion is "every bar carries the glyph", not a count
-        // of four separate buttons.
+    fun `every field bar carries the share pair`() {
+        // The two includes are the four slots on the page (two per bar type).
         val shareIds = listOf(
             "@+id/raw_bar_share",
             "@+id/polished_bar_share",
         )
-        val shareButtons = (parse(rawBarLayout) + parse(polishedBarLayout)).filter {
+        val includes = (parse(rawBarLayout) + parse(polishedBarLayout)).filter {
             it.attributes["android:id"] in shareIds
         }
         assertWithMessage(
-            "the share buttons declare fewer than their two slots — the scan is vacuous"
-        ).that(shareButtons.map { it.attributes["android:id"] }).hasSize(2)
-
+            "the share includes declare fewer than their two slots — the scan is vacuous"
+        ).that(includes.map { it.attributes["android:id"] }).hasSize(2)
         val violations = mutableListOf<String>()
-        for (button in shareButtons) {
-            val id = button.attributes["android:id"] ?: "<no id>"
-            if (button.attributes["android:src"] != "@drawable/ic_share") {
-                violations += "line ${button.line} $id: not the share glyph"
+        for (include in includes) {
+            if (include.name != "include" ||
+                include.attributes["layout"] != "@layout/workbench_bar_share"
+            ) {
+                violations += "line ${include.line} ${include.attributes["android:id"]}: " +
+                    "not the shared workbench_bar_share module"
             }
         }
-        assertWithMessage("the share buttons are not wired to the share glyph:\n" +
+
+        // The module: exactly the two buttons of the pair, in that order.
+        val pair = childrenOfRoot(shareLayout)
+        assertWithMessage(
+            "the share module must read share glyph · remembered app:\n$pair"
+        ).that(pair).containsExactly(
+            "bar_share_pick",
+            "bar_share_direct",
+        ).inOrder()
+
+        val pick = parse(shareLayout).first {
+            it.attributes["android:id"] == "@+id/bar_share_pick"
+        }
+        if (pick.attributes["android:src"] != "@drawable/ic_share") {
+            violations += "line ${pick.line} bar_share_pick: not the share glyph"
+        }
+        // #264: the glyph takes its colour from the BAR, never from this file.
+        if (pick.attributes.containsKey("android:tint")) {
+            violations += "line ${pick.line} bar_share_pick: declares a tint — the colour " +
+                "belongs to the bar (SharePair adopts it from an action button)"
+        }
+
+        val direct = parse(shareLayout).first {
+            it.attributes["android:id"] == "@+id/bar_share_direct"
+        }
+        // It has no meaning before the first pick: no icon, and gone.
+        if (direct.attributes.containsKey("android:src")) {
+            violations += "line ${direct.line} bar_share_direct: declares a src — the logo " +
+                "is painted by SharePair.showTarget()"
+        }
+        if (direct.attributes["android:visibility"] != "gone") {
+            violations += "line ${direct.line} bar_share_direct: visibility=" +
+                "${direct.attributes["android:visibility"]} — the pair starts as the glyph alone"
+        }
+        if (direct.attributes["android:background"] != "@drawable/app_icon_chip") {
+            violations += "line ${direct.line} bar_share_direct: background=" +
+                "${direct.attributes["android:background"]} — the logo sits on the subtle " +
+                "circle chip (@drawable/app_icon_chip, #264)"
+        }
+
+        // The chip is a real disc in the palette's role, not a literal.
+        val chip = File(moduleDir(), "src/main/res/drawable/app_icon_chip.xml")
+        assertWithMessage("${chip.path} is missing — the logo lost its chip")
+            .that(chip.isFile).isTrue()
+        val chipText = chip.readText()
+        if (!chipText.contains("@color/logo_chip")) {
+            violations += "app_icon_chip.xml must fill with @color/logo_chip"
+        }
+        if (!chipText.contains("android:shape=\"oval\"")) {
+            violations += "app_icon_chip.xml must be a circle (oval)"
+        }
+
+        assertWithMessage("the share pair is not wired to the share glyph:\n" +
             violations.joinToString("\n")).that(violations).isEmpty()
     }
 

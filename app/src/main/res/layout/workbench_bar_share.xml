@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  #264 — THE share pair of a field bar (epic #249, rule 12): the glyph opens
+  the Android app chooser, the app logo beside it sends the same text straight
+  to the app the user picked last time.
+
+  Included by BOTH bar modules (workbench_bar_raw.xml / workbench_bar_polished.xml),
+  so `bar_share_pick` and `bar_share_direct` exist FOUR times on the page (raw
+  top/bottom, polished top/bottom) — resolve them via ui/SharePair, never from
+  an activity root (the #250/#251 module rule).
+
+  Nothing copy-specific and no colour lives here: the glyph is `ic_share` and
+  takes the BAR's tint (accent_on_red on the red pill, textColorSecondary on
+  the neutral one) — SharePair adopts the `imageTintList` of an action button
+  of its own bar, like FieldToggle (#253). The direct button starts GONE and
+  carries no `src`: it has no meaning before the first pick, and SharePair
+  paints the remembered app's logo (never tinted — R2/N2) onto the chip.
+
+  The chip is 4dp inset inside the 48dp target (`@drawable/app_icon_chip`,
+  a subtle disc in `@color/logo_chip` that is visible on BOTH pills) and the
+  icon keeps an 8dp breathing ring inside it. The button does not wear the
+  style's 1.5× glyph scale: a scaled background disc would be clipped by the
+  48dp bar, so this one draws at its own box size and the logo sits INSIDE the
+  disc instead of on top of it. Its ripple comes from `android:foreground`,
+  because the background is the chip itself.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <ImageButton
+        android:id="@+id/bar_share_pick"
+        style="@style/WorkbenchIconButton"
+        android:contentDescription="@string/workbench_share_text"
+        android:src="@drawable/ic_share"
+        android:tooltipText="@string/workbench_share_text" />
+
+    <ImageButton
+        android:id="@+id/bar_share_direct"
+        style="@style/WorkbenchIconButton"
+        android:background="@drawable/app_icon_chip"
+        android:contentDescription="@string/workbench_share_direct"
+        android:foreground="?android:attr/selectableItemBackgroundBorderless"
+        android:padding="8dp"
+        android:scaleX="1"
+        android:scaleY="1"
+        android:tooltipText="@string/workbench_share_direct"
+        android:visibility="gone" />
+</LinearLayout>
