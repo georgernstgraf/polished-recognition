@@ -11,6 +11,39 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-10: #266 — die Leisten KLEBEN: oben und unten am Fensterrand, solange man im eigenen Feld ist; die Leisten-Regel von #244 ist damit abgelöst
+
+Der Owner (Epik #249, Regel 9): „die begrenzenden action-leisten bleiben sticky am oberen bzw.
+unteren rand, bis sie wegscrollen". Das ist CSS `position: sticky` mit `top: 0` bzw.
+`bottom: 0`, begrenzt auf das eigene Feld. Zwei Entscheidungen tragen das:
+
+- **Das Feld ist ein ABSCHNITT, und nur der Abschnitt begrenzt das Kleben.** Jedes Feld liegt
+  in EINEM Container (`workbench_raw_section`/`workbench_polished_section`) mit seinen beiden
+  Leisten und seinem Inhalt; die Wurzel hat nur noch das Scroll. Die Regel ist reine
+  Arithmetik (`ui/StickyBars`, tabellarisch getestet): oben
+  `clamp(scrollY − abschnittTop, 0, abschnittHöhe − leistenHöhe)`, unten
+  `max(min(fensterHöhe + scrollY − (abschnittTop + abschnittHöhe), 0), −(abschnittHöhe − leistenHöhe))`,
+  und ein Abschnitt, der nicht höher ist als seine zwei Leisten, bewegt nichts. `translationY`,
+  nie ein Padding: die Leiste bleibt im Layout ihres Feldes und wird nur gezeichnet verschoben.
+- **Die „sichtbare Höhe" ist die GEMESSENE Höhe des ScrollViews.** Der #244-Deckel rechnete
+  Display-Pixel minus Inset-Summe minus Leistenhöhe; seit die untere Leiste IM Feld liegt, ist
+  das die zweite Wahrheit für dieselbe Größe. `WorkbenchInsets.contentBottomPx` und
+  `stickyBarPx()` sind mit dem #244-Deckel ersatzlos weg, `WorkbenchRawHeights.visibleHeightPx`
+  nimmt die gemessene Scroll-Höhe — die Tastatur ist damit automatisch drin (das Fenster
+  polstert sich selbst).
+- **Auf kurzer Seite bleibt die untere Leiste unten.** Der Polished-Abschnitt trägt `weight=1`
+  und vor der letzten Leiste einen `0dp`-Abstandhalter: die Seite ist der fillViewport-Inhalt,
+  der Abschnitt schluckt die Resthöhe und der Abstandhalter schiebt die Leiste an den unteren
+  Rand (auf langer Seite sind beide 0). Lint möchte an dieser Stelle `0dp` (InefficientWeight)
+  — genau dieser Wert klappt den Abschnitt auf langer Seite zusammen (UNSPECIFIED-Spec des
+  ScrollViews ⇒ EXACTLY 0); die Unterdrückung mit Begründung steht im Layout.
+- **Eine klebende Leiste muss ÜBER ihrem Feld liegen.** Der Abschnitt zeichnet seine Kinder in
+  Dokumentreihenfolge, die OBERE Leiste ist das ERSTE — ohne Zutun deckt das Feld sie zu.
+  Deshalb `elevation = 1f` + `outlineProvider = null` (Z-Ordnung für Zeichnen UND Touch, kein
+  Schatten, die flache Optik bleibt).
+- **Unberührt:** der Deckel des editierbaren Raw (#267), die Chevron-Regel, das IME,
+  `requestChildRectangleOnScreen` bleibt `false`, `app/lint.xml`.
+
 ## 2026-12-10: #265 — die Pille bricht NACH der Sprachwahl um; die Zeile zeichnet ihre Trennstriche selbst; 56 dp sind der Boden, nicht die Messung
 
 Der Owner (Epik #249, Regel 10): „es dürfen 2 Reihen werden auf kleinen Handys … `{display: flex;
@@ -230,12 +263,14 @@ Neugestaltung der Workbench sind Fehler passiert." Drei Wellen, alle verbindlich
   Vertrag entfernt. Zweite Stufe: **„Collapse Preview"** sitzt in der Feld-Zeile des
   zugeklappten Raw und klappt DIESEN Vorschaubereich ganz ein; ein erneuter Tap (oder der
   Chevron) holt sie zurück. Beide Zustände sind reine Lesepositionen, nie persistiert.
-- **Die Leisten-Regel:** ein AUfgeklapptes Feld trägt seine Aktionsleiste ZWEIMAL (über und
+- **Die Leisten-Regel (ABGELÖST von #266, siehe oben):** ein AUfgeklapptes Feld trug seine Aktionsleiste ZWEIMAL (über und
   unter dem Feld — „vollkommen dupliziert", beide Felder aufgeklappt = vier Leisten); ein
-  ZUgeklapptes Feld trägt GENAU EINE. Raw behält seine obere Kopie (auch zugeklappt), Polished
+  ZUgeklapptes Feld trug GENAU EINE. Raw behält seine obere Kopie (auch zugeklappt), Polished
   nur die **Sticky-Bar** — die Polished-Kopie 2, ein GESCHWISTER unterhalb des
   StableScrollView (nie dessen Kind), in JEDERM Zustand sichtbar. Beide Kopien einer Leiste
-  haben identische Kinder und identische Enabled-Zustände (gebunden in updateChrome).
+  haben identische Kinder und identische Enabled-Zustände (gebunden in updateChrome). (#255
+  löste die Leisten-ZAHL ab, #266 die Geschwister-Rolle der unteren Leiste: sie liegt jetzt im
+  Abschnitt und klebt dort.)
 - **„None Yet" ist verbindlich (R3/B9):** auf normalen Seiten (Compose-Slot, gespeicherte
   Diktate) zeigt jedes ZUgeklappte, LEERE Feld den Platzhalter in `textColorTertiary` — für
   Raw wie Polished, eigene Resource-IDs (`workbench_none_yet_raw`/`workbench_none_yet_polished`,

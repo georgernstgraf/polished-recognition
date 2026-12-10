@@ -5,13 +5,50 @@ description: The Workbench pages, the entry model, the polish sites and the reco
 tags: [knowledge, state, workbench]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-10T12:00:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-03T21:50:00Z }
-sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251", "#253", "#254", "#255", "#256", "#257", "#263", "#264", "#265"]
+sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#250", "#251", "#253", "#254", "#255", "#256", "#257", "#263", "#264", "#265", "#266"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #266 — die Leisten kleben im eigenen Feld; die untere Polished-Leiste lebt im Abschnitt (2026-12-10, implementiert)
+
+- **Produktion:** neu `ui/StickyBars.kt` (rein: `topTranslation(scrollY, sectionTop,
+  sectionHeight, barHeight)`, `bottomTranslation(scrollY, windowHeight, sectionTop,
+  sectionHeight, barHeight)`, ein Abschnitt ≤ zwei Leisten bewegt nichts).
+  `activity_workbench.xml`: `workbench_raw_section` (Raw-Leiste · Vorschau · Feld · Raw-Leiste,
+  8 dp Abstand OBEN am Abschnitt) und `workbench_polished_section` (`weight=1`, Polished-Leiste ·
+  Vorschau/Platzhalter · Feld · `0dp`-Abstandhalter `workbench_polished_spacer` · untere Leiste
+  als LETZTES Kind, ohne eigene Ränder); die Wurzel trägt nur noch `workbench_scroll`.
+  `WorkbenchActivity.applyStickyBars`/`pinBars` setzen die vier `translationY` aus dem ECHTEN
+  Layout (Scroll-Listener + Layout-Listener an Scroll und beiden Abschnitten), `liftOverField`
+  hebt jede Leiste 1 px in Z (`outlineProvider = null`, kein Schatten). `RawBar.view` neu
+  (wie `PolishedBar.view`) als struktureller Griff.
+- **Entschlackt (#266 entfernt die #244-Kopplung):** `WorkbenchInsets.contentBottomPx` und
+  `WorkbenchActivity.stickyBarPx()` gelöscht, `WorkbenchRawHeights.visibleHeightPx` nimmt nur
+  noch die GEMESSENE ScrollView-Höhe, `fixedRowsPx`-Aufrufe summieren über die
+  Abschnitts-Schachtelung (Abschnitte ganz übersprungen, ihre Leisten je Abschnitt, plus
+  `marginsPx` der Abschnitte); die gecachten Insets (`lastSystemBars/lastCutout/lastIme`) sind
+  weg.
+- **Tests:** `StickyBarsTest` 8 (Tabelle: oben/unten je davor · darin · dahinter, kurzer
+  Abschnitt, ungemessene Leiste), `WorkbenchStickyBarsTest` 4 (Robolectric: kleben beide
+  Leisten im hohen Polished-Feld, wegdrehen hinter dem Raw-Feld, kurze Seite → untere Leiste am
+  Seitenrand bei `translationY = 0`), `WorkbenchLayoutPolicyTest` 21 → 22 (Wurzel ein Kind,
+  Abschnitts-Kinder, Abstandhalter, keine Ränder am Include), `WorkbenchActivityTest`-Sibling-Test
+  umgedreht (letztes Kind des Abschnitts), `WorkbenchRawContractTest` auf die gemessene
+  Scroll-Höhe umgestellt (inkl. IME-Test mit erzwungenem Layout-Durchlauf),
+  `WorkbenchInsetsTest` 5 → 4, `WorkbenchRawHeightsTest` 2 (neue Basis).
+- **Verifikation:** `./gradlew test lintDebug --rerun-tasks --no-build-cache` grün (app 995,
+  core 316, analyzer 55; 0 Failures, 7 opt-in Render-Skips; Lint „No issues found"), die
+  Kontrast-Audits (`ThemeContrastAuditTest`/`…NightTest`/`ContrastTest`/`SurfacePaletteContrastTest`)
+  bei null Verletzungen. Lint-Unterdrückungen im Layout: `InefficientWeight` am
+  Polished-Abschnitt (0dp würde den Abschnitt auf langer Seite kollabieren) und
+  `NestedWeights` am Abstandhalter (der Entwurf), beide mit Begründung im XML.
+- **Nicht am Gerät geprüft (bewusst):** die Owner-Checkliste (langes Feld → beide Leisten an
+  den Rändern, am Feld vorbei → sie wandern weg, kurze Seite → unten) — sie steht im
+  Issue-Kommentar zu #266.
 
 ## #265 — die Pille bricht um, verteilt gleichmäßig und zeichnet ihre Trennstriche selbst (2026-12-10, implementiert)
 
