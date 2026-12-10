@@ -3,13 +3,25 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:52Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T22:35:00Z }
 status: stable
 ---
 
 # Hand Off
 
-**#270 — Feedback-Runde zur Sandwich-Abnahme, MEHRERE Punktelieferrunden, läuft.** Elf
+**NÄCHSTE SESSION — ZWEI neue Owner-Befunde kommen.** Der Owner kündigt für die nächste
+Session zwei weitere Punkte aus der laufenden Feedback-Runde an und klärt sie mit dem neuen
+Agent-Selbst. Vorgehen beim Empfang: Duplicate-Check gegen #270 (und die Befunde 1–12
+dieser Runde), als Befund 13/14 in die Runde ziehen (oder eigenes Ticket, falls es
+abdriftet), Grilling bei Unklarheit, umsetzen, verifizieren, installieren, Checkliste.
+
+**Owner-Zwischensignal (2026-12-10, spät, nach dem Befund-12-Install `c8440fc` auf allen
+drei Geräten):** „wow das passt jetzt sehr super" — das Band-freie Verhalten (Leisten immer
+sichtbar, Text gleitet sauber darunter, Vorschau-Vertrag) ist am Gerät GUT. Das ist ein
+positives ZWISCHENurteil, kein formales Gesamtverdikt über die ganze Checkliste —
+`owner-verdict` bleibt.
+
+**#270 — Feedback-Runde zur Sandwich-Abnahme, MEHRERE Punktelieferrunden, läuft.** Zwölf
 Befunde sind umgesetzt: die ersten 6 (`64cec85`), 7+8 (`ee88b4d`), 10 (`290a9b9`), 9
 (`854ac0e`), 11 (der Vorschau-Vertrag-Commit `08cd50f`) — alle gepusht, Hook-Suite grün, auf
 allen drei Geräten installiert. Dazu:
@@ -37,7 +49,8 @@ allen drei Geräten installiert. Dazu:
   und der #260-Drei-Zeilen-Entscheid sind begraben (HISTORY). Der Vertrag steht im
   decisions-Eintrag „Befunde 9+11".
 
-**Was bleibt:** (1) Owner-Verdikt am Gerät zu ALLEN elf Befunden (Issue-Kommentar mit
+**Was bleibt:** (0) die ZWEI angekündigten neuen Befunde (oben — der nächste Session-Auftrag).
+(1) Owner-Verdikt am Gerät zu ALLEN zwölf Befunden (Issue-Kommentar mit
 Checkliste ist gepostet; `owner-verdict`-Label bleibt — das Issue wird NIE vom Agenten
 geschlossen). (2) der FEATURES-Satz kommt erst beim Issue-Schluss. (3) Watch-Item
 **Phantom-Leerzeichen** — Owner-Beobachtung aus der Abnahme, noch NICHT charakterisiert

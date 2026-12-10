@@ -3,13 +3,13 @@ type: State
 title: Project State
 description: Current project status and pointers to the open threads.
 tags: [knowledge, state]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:52Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-10T22:35:00Z }
 status: stable
 ---
 
 # Project State
 
-Current status as of 2026-12-10 (late night): **#270 (Feedback-Runde zur Sandwich-Abnahme) LÄUFT — ALLE 11 Befunde umgesetzt, Owner-Verdikt ausstehend.** Befunde 1–6 (`64cec85`), 7+8 (opake Vorkomposit-Pille + Scroll-Band, `ee88b4d`), 10 (Teilen-Chip gelöscht, `290a9b9`), 9 (Black Screen auf ◀ — Band-Clip im Content-Space, `854ac0e`), 11 (Vorschau-Vertrag: BEIDE Felder EINE Regel, 7 Zeilen, bleibender Daumen, Position einen Seitenbesuch, `08cd50f`) und 12 (Band-Clipping RETIRED — die opaken Pillen sind die EINE Maske, Owner-Entscheid B) sind umgesetzt, grün verifiziert und gepusht. Der Verdikt-Queue-Schnitt steht in [HANDOFF.md](HANDOFF.md); die SDK-Wellen #245/#246/#247 + Watch #248 warten hinter der Abnahme.
+Current status as of 2026-12-10 (late night): **#270 (Feedback-Runde zur Sandwich-Abnahme) LÄUFT — ALLE 12 Befunde umgesetzt und installiert; ZWEI weitere angekündigt.** Befunde 1–6 (`64cec85`), 7+8 (opake Vorkomposit-Pille + Scroll-Band, `ee88b4d`), 10 (Teilen-Chip gelöscht, `290a9b9`), 9 (Black Screen auf ◀ — Band-Clip im Content-Space, `854ac0e`), 11 (Vorschau-Vertrag: BEIDE Felder EINE Regel, 7 Zeilen, bleibender Daumen, Position einen Seitenbesuch, `08cd50f`) und 12 (Band-Clipping RETIRED — die opaken Pillen sind die EINE Maske, Owner-Entscheid B, `c8440fc`) sind umgesetzt, grün verifiziert, gepusht und auf allen drei Geräten installiert (in-place 21:40/22:15). **Owner-Zwischensignal nach dem Befund-12-Install: „wow das passt jetzt sehr super"** — positives Zwischenurteil, `owner-verdict` bleibt. **Nächste Session: der Owner bringt ZWEI neue Befunde** (Details in [HANDOFF.md](HANDOFF.md)); die SDK-Wellen #245/#246/#247 + Watch #248 warten hinter der Abnahme.
 
 Open verdict queue (all `owner-verdict`, to verify against the installed builds): the whole sandwich (#251–#268 plus #242), plus #238, #239/#240, #233, #232, #230, #229, #228, #226, #225, #224, #223, #222, #219/#217, #214, #153, #210, #205/#207 — the detailed owner checks live in [HANDOFF.md](HANDOFF.md), the per-issue implementation detail in the `state/` theme files. (#205 and #207 were closed as obsolete by #231 — their content is contract C, which is shipped.)
 
@@ -36,7 +36,7 @@ file listed above.
 
 ## Pending
 
-- [ ] **#270 — Feedback-Runde**: alle 11 Befunde umgesetzt und gepusht (1–6 `64cec85`, 7+8 `ee88b4d`, 10 `290a9b9`, 9 `854ac0e`, 11 Vorschau-Vertrag, 12 Band-Retirement). Offen: Owner-Verdikt am Gerät (◀-Landung, Vorschau-Daumen, Position, Chip), FEATURES-Satz erst beim Issue-Schluss, `owner-verdict` bleibt. Watch-Item Phantom-Leerzeichen (HANDOFF) braucht Charakterisierung beim nächsten Geräte-Kontakt.
+- [ ] **#270 — Feedback-Runde**: alle 12 Befunde umgesetzt, gepusht und installiert (1–6 `64cec85`, 7+8 `ee88b4d`, 10 `290a9b9`, 9 `854ac0e`, 11 `08cd50f`, 12 `c8440fc`). **Nächste Session: ZWEI neue Owner-Befunde empfangen** (Duplicate-Check, Befund 13/14 oder eigenes Ticket). Offen: Owner-Verdikt am Gerät, FEATURES-Satz erst beim Issue-Schluss, `owner-verdict` bleibt. Watch-Item Phantom-Leerzeichen (HANDOFF) braucht Charakterisierung beim nächsten Geräte-Kontakt.
 - [ ] **#249-Sandwich: Owner-Abnahme** (`owner-verdict` auf #251–#268 und #242; #250 ist CLOSED). Die Checkliste A–E (alles zugeklappt = Wireframe A; Raw offen mit Tastatur = B, Cursor sichtbar; Polished offen = C; A03: Pille bricht um = D; erstes Teilen = E; langes Feld scrollen → Leisten kleben) steht im Issue #268. Der Release liegt auf allen drei Geräten.
 - [ ] **#245/#246/#247 (SDK-Wellen aus #243, starten nach der Sandwich-Abnahme)**: minSdk 29-Patch (#245: Lint-Inventar per NewApi-Lauf, API-29-Emulator-Matrix mit VIER Vorbedingungen, die vier „API 30"-Wissenskorrekturen, README.md:164 amending), targetSdk 37-Patch (#246: `ACCESS_LOCAL_NETWORK`-Konzept, CT-Verifikation, OldTargetApi-Einlösung, Update-Notices im selben Zug, Play-Deklaration 25.08.2027), Aufräumen (#247). Plan = Issue-Kommentar 7530707901 auf #243; Bericht = 7531993674.
 - [ ] **#248 (Watch)**: Play Large-Screen-Quality Stufe 3 ab April 2027 (Pressebericht, unverifiziert) — gegen die offizielle Quelle verifizieren und mit dem 2027er Release-Timing (#246) zusammenbringen.
