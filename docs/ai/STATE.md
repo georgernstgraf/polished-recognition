@@ -9,9 +9,9 @@ status: stable
 
 # Project State
 
-Current status as of 2026-12-08 (late evening): **#243 (SDK-Evaluation minSdk 29 / targetSdk 37) CLOSED — evaluation-only, kein Code, Repo auf `d295ba1`; die Umsetzung läuft als Wellen #245 (minSdk-Patch), #246 (targetSdk-Patch), #247 (Aufräumen), Watch #248 (Play Large-Screen verifizieren); Wellen-Start NACH dem #242-Release-Fenster.** Das UI-Redesign-Verfahren (#235) bleibt RUNNING; die #249-Sandwich-Welle läuft, #242 folgt als Ticket 19.
+Current status as of 2026-12-08 (late evening): **#243 (SDK-Evaluation minSdk 29 / targetSdk 37) CLOSED — evaluation-only, kein Code, Repo auf `d295ba1`; die Umsetzung läuft als Wellen #245 (minSdk-Patch), #246 (targetSdk-Patch), #247 (Aufräumen), Watch #248 (Play Large-Screen verifizieren); Wellen-Start NACH dem #242-Release-Fenster.** Das UI-Redesign-Verfahren (#235) bleibt RUNNING; die #249-Sandwich-Welle läuft bis Ticket 18 (#267, implementiert), #242 (Wrap-Spinner in der Pille) ist als Ticket 19 implementiert und wartet auf das Owner-Verdikt.
 
-Open verdict queue (all `owner-verdict`, to verify against the installed builds): #238, #239/#240, #233, #232, #230, #229, #228, #226, #225, #224, #223, #222, #219/#217, #214, #153, #210 — the detailed owner checks live in [HANDOFF.md](HANDOFF.md), the per-issue implementation detail in the `state/` theme files. (#205 and #207 were closed as obsolete by #231 — their content is contract C, which is shipped.)
+Open verdict queue (all `owner-verdict`, to verify against the installed builds): #242, #238, #239/#240, #233, #232, #230, #229, #228, #226, #225, #224, #223, #222, #219/#217, #214, #153, #210 — the detailed owner checks live in [HANDOFF.md](HANDOFF.md), the per-issue implementation detail in the `state/` theme files. (#205 and #207 were closed as obsolete by #231 — their content is contract C, which is shipped.)
 
 ## Shipped work by area
 
@@ -21,7 +21,7 @@ Open verdict queue (all `owner-verdict`, to verify against the installed builds)
 * [Session Lifecycle](state/session-lifecycle.md) — 15 sections
 * [Audio Pipeline](state/audio-pipeline.md) — 14 sections
 * [STT, LLM and Providers](state/stt-providers.md) — 5 sections
-* [Workbench](state/workbench.md) — 20 sections
+* [Workbench](state/workbench.md) — 25 sections
 * [Settings](state/settings.md) — 6 sections
 
 Per-issue detail lives in those files; only the status line, the focus, the pending
@@ -36,7 +36,7 @@ file listed above.
 
 - [ ] **#245/#246/#247 (SDK-Wellen aus #243, starten NACH #242)**: minSdk 29-Patch (#245: Lint-Inventar per NewApi-Lauf, API-29-Emulator-Matrix mit VIER Vorbedingungen, die vier „API 30"-Wissenskorrekturen, README.md:164 amending), targetSdk 37-Patch (#246: `ACCESS_LOCAL_NETWORK`-Konzept, CT-Verifikation, OldTargetApi-Einlösung, Update-Notices im selben Zug, Play-Deklaration 25.08.2027), Aufräumen (#247). Plan = Issue-Kommentar 7530707901 auf #243; Bericht = 7531993674.
 - [ ] **#248 (Watch)**: Play Large-Screen-Quality Stufe 3 ab April 2027 (Pressebericht, unverifiziert) — gegen die offizielle Quelle verifizieren und mit dem 2027er Release-Timing (#246) zusammenbringen.
-- [ ] **#242 (OPEN, als nächstes)**: Wrap-Spinner 80/120/200/„ohne Zeilenumbruch" in der Polier-Zeile, bidirektional an die Settings-Einstellung gekoppelt; ✦ 90° im Uhrzeigersinn (aufsteigendes Raumschiff, Owner-Entscheidung).
+- [ ] **#242 (implementiert, `owner-verdict`)**: Wrap-Spinner 80/120/200/„ohne Zeilenumbruch" in Zeile 1 der Pille, an DENSELBEN `SettingsStore.wrapWidth` gekoppelt wie die Settings-Seite (`ui/WrapWidthPresets`); ✦ 90° im Uhrzeigersinn war #261. Owner-Checkliste im Issue.
 - [ ] **Owner-Verdikti offen**: #238 (warme Palette, 4 Checkpunkte im Issue-Kommentar), #239/#240 (RAW-Vertrag, 4 Checkpunkte) — der Owner prüft optisch und auf Verhalten.
 - [ ] **Palette-Ausbreitung (nach #242)**: Settings/Providers/Prompts/Output/Advanced tragen noch den neutralen Grund.
 - [ ] **F-Droid pickup watch (issue #234 closed, watch rides here)** — v1.6.0 expected on f-droid.org ~2026-12-06 (tag 2026-12-03 + 3–5 days); verify the suggested version flips to 10600.

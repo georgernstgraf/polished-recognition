@@ -13,6 +13,42 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
+## #242 — der Wrap-Spinner lebt in der Pille; die vier Breiten stehen an EINEM Ort (2026-12-10, implementiert)
+
+- **Produktion:** neu `ui/WrapWidthPresets.kt` (rein, ohne Context: `widths = [80, 120, 200, 0]`,
+  `OFF = 0`, `label()` → „80"/„120"/„200"/„off", `fieldText()` → Ziffern (0 = aus),
+  `normalised()`/`entries()` — ein gespeicherter 90 steht als EIGENER Eintrag, die Anzeige lügt
+  nicht) und `res/layout/workbench_wrap_spinner_item.xml` (geschlossene Ansicht: zentriert, 13 sp,
+  `@color/accent_on_red`, kein eigener Hintergrund). `workbench_bar_raw.xml`: ein `Spinner`
+  `raw_bar_wrap` in Zeile 1 hinter der Sprachwahl — 44 dp × 48 dp, `background=@null` (kein
+  Plattform-Pfeil, die rote Pille scheint durch, der Kontrast-Audit misst `accent_on_red` auf
+  `accent_red`), `spinnerMode=dropdown`, Dropdown-Zeilen = Plattform-`simple_spinner_dropdown_item`.
+  `ui/RawBar` besitzt Anzeige und Auswahl: `showWrapWidth(stored)` baut den Adapter aus
+  `entries(stored)`, der Item-Selected-Listener schreibt NUR eine echte Änderung (er vergleicht den
+  angezeigten Wert plus `position == selectedItemPosition`, nie ein Render-Flag — die
+  Adapter-Wechsel-Benachrichtigung läuft nach, siehe `pitfalls/testing.md`). `fixedWidthPx()` zählt
+  die Spinner-Breite aus DEM Layout (`layoutParams.width`), nicht als Konstante; damit zählt die
+  #265-Umbruch-Regel sie mit. `WorkbenchActivity`: `seedWrapSpinner()` in `onResume` (task 4),
+  `chooseWrapWidth()` schreibt `SettingsStore.wrapWidth` und rendert beide Kopien. `OutputControlActivity`:
+  die vier Preset-Knöpfe lesen `WrapWidthPresets.widths`/`fieldText()` — Verhalten unverändert
+  (Feldtext, Draft, „0" für off).
+- **Entwurfs-Regel (task 3):** hält `SettingsDraft.wrapWidth` einen offenen Entwurf, schreibt die
+  Pille NICHT (Toast `workbench_wrap_draft_pending`, Spinner springt auf den gespeicherten Wert
+  zurück) — Begründung im `decisions/workbench.md`-Eintrag vom 2026-12-10 (#242).
+- **Tests:** `WrapWidthPresetsTest` 6 (Reihenfolge, Labels inkl. 90 und ≤ 0, `fieldText`, `entries`
+  für Preset/Nicht-Preset/≤ 0), `WorkbenchWrapSpinnerTest` 10 (Robolectric: 80 / off / 120 / 90 in
+  BEIDEN Kopien, eine Auswahl schreibt den Store und spiegelt, gleicher Wert schreibt nichts, eine
+  Settings-Änderung erscheint nach `pause()`/`resume()`, ein offener Entwurf blockt, `w270dp` bricht
+  NUR wegen des Spinners um (Innenbreite 200–244 px gepinnt), `w412dp` bleibt einzeilig),
+  `WorkbenchLayoutPolicyTest` 23 (Zeile-1-Pin um `raw_bar_wrap` erweitert, neuer Struktur-Pin
+  44 dp/48 dp/`@null`/dropdown + Item-Layout mit `accent_on_red`/zentriert/`singleLine`).
+- **Verifikation:** `./gradlew test lintDebug --rerun-tasks` grün (app 1023 Tests, 0 Failures, 12
+  opt-in Render-Skips; core 316; analyzer 55; Lint „No issues found", Report nach der letzten
+  Quelländerung), die drei Kontrast-Audits bei null Verletzungen.
+- **Nicht am Gerät geprüft (bewusst):** die Owner-Checkliste (Spinner „ohne" → Settings „0 (off)";
+  Settings 120 → Spinner „120"; OnePlus bleibt mit „English" einzeilig). Die Zeilenmessung steht im
+  Issue-Kommentar zu #242.
+
 ## #267 — das offene Raw-Feld ist ungedeckelt; die Seite scrollt und hält den Cursor zwischen den Leisten (2026-12-10, implementiert)
 
 - **Produktion:** `activity_workbench.xml` — `workbench_raw_scroll` gelöscht, `workbench_raw`

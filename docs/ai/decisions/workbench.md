@@ -11,6 +11,39 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-10: #242 — der Wrap-Spinner der Pille schreibt DENSELBEN Speicher wie die Settings-Seite; ein offener Settings-Entwurf hat Vorrang
+
+Der Owner (Epik #249, Regel 11): ein kompakter Spinner rechts der Sprachwahl mit 80 / 120 / 200 /
+„ohne Zeilenumbruch", der DIESELBE Einstellung liest und schreibt wie die Settings-Seite „Line wrap
+and per-app line wrap" — „EIN Wahrheitsort, kein zweiter". Drei Entscheidungen tragen das:
+
+- **Die vier Breiten stehen an einem Ort.** `ui/WrapWidthPresets` (rein, ohne Context) trägt
+  `widths = [80, 120, 200, 0]`, `label()` („80"/„120"/„200"/„off"), `fieldText()` (Ziffern, 0 = aus)
+  und `entries(stored)`. Die vier Settings-Preset-Knöpfe lesen dieselbe Liste (Verhalten
+  unverändert: sie setzen weiter nur den Feldtext, `SettingsValidation` parst Ziffern), die Pille
+  baut ihren Adapter daraus. Ein gespeicherter Wert, der keiner der vier ist (alles ab 20 ist
+  gültig, also auch 90), steht als EIGENER Eintrag in der Liste — die Anzeige lügt nie, sie
+  verkleidet 90 nicht als 80. Die Labels sind Literale im Objekt, wie `LanguageOptions` seine
+  trägt (beide sind ohne Context testbar, die App liefert englische UI).
+- **Die Pille hat keinen eigenen Wert.** `WorkbenchActivity.seedWrapSpinner()` läuft in jedem
+  `onResume` und füllt BEIDE Kopien aus `SettingsStore.wrapWidth` (#250-Spiegel-Disziplin wie bei
+  der Sprachwahl); eine Auswahl schreibt sofort in denselben Store und rendert beide Kopien neu.
+  Der Spinner ist ein zweiter ANZEIGER, nie ein zweiter Speicher. Die Spinner-Breite zählt in der
+  #265-Umbruch-Regel mit, und zwar aus dem Layout (`layoutParams.width` = 44 dp), nicht als
+  zweite Konstante im Code.
+- **Ein offener Settings-Entwurf gewinnt (task 3, „im Zweifel nur schreiben, wenn dort kein Entwurf
+  hält").** `SettingsDraft.wrapWidth != null` heißt: die Settings-Seite hält eine ungespeicherte
+  Breite, die sie erst beim Back-Exit anwendet. Ein Store-Schreibvorgang der Pille würde also
+  später stillschweigend überschrieben — die Pille hätte in der Zwischenzeit eine Unwahrheit
+  gezeigt. In den Entwurf hineinzuschreiben wäre der umgekehrte Bruch: die Settings-Seite
+  verspricht, während des Editierens nichts zu persistieren. Deshalb schreibt die Pille NICHT, sagt
+  einmal warum (`workbench_wrap_draft_pending`) und springt auf den gespeicherten Wert zurück. Der
+  Zustand ist nur erreichbar, wenn man Settings über Home aus einem Unterscreen verlässt (der
+  Back-Exit räumt den Entwurf auf); im Normalfall ist er beim Betreten der Workbench leer.
+- **Unberührt:** `LineWrapPolicy`, die Per-App-Einstellung, der Rest der Settings-Seite, das IME,
+  `app/lint.xml`, alle Farben (der Spinner erbt `accent_on_red` der Pille, das Dropdown nutzt die
+  Plattform-Zeile).
+
 ## 2026-12-10: #267 — das offene Raw-Feld hat keinen Deckel mehr: es ist so hoch wie sein Text, die SEITE scrollt, der Cursor bleibt zwischen den Leisten
 
 Owner (Epik #249, Regeln 8-9): „die deckelung des editierbaren raums fällt weg" und im

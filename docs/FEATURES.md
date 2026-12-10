@@ -3,6 +3,11 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- In the red Workbench bar, a small spinner right of the language choice sets the
+  line-wrap width — 80, 120, 200 or off. It is the same setting as Settings →
+  Output Control, never a second one: a value stored there shows up in the pill,
+  and a value that is none of the four presets (say 90) shows as itself.
+  (2026-12-10, #242)
 - The open Raw field is as tall as its text — no cap and no inner scrollbar:
   the page scrolls, the bars stay pinned and the caret stays in view while you
   dictate. (2026-12-10, #267)
