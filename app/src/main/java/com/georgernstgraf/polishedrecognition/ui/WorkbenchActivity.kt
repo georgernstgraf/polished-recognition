@@ -211,13 +211,15 @@ class WorkbenchActivity : Activity() {
      * unregistered once in onDestroy (the field-grown pattern of
      * [toastStripHost]). It reads BOTH callback payload forms with the
      * API-35 guard (see [readChosenComponent]) and persists the chosen
-     * app's package name.
+     * app's package name (for the icon) AND its full flattened component
+     * (#263, for the direct send of #264).
      */
     internal val lastShareReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent == null) return
             val component = readChosenComponent(intent) ?: return
             settings.lastShareTarget = component.packageName
+            settings.lastShareComponent = component.flattenToString()
             renderShareIcon()
         }
     }

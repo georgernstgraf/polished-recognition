@@ -264,6 +264,18 @@ class SettingsStore(
         set(value) = prefs.edit { putString(LAST_SHARE_TARGET_KEY, value) }
 
     /**
+     * #263 (share wave): the FULL component of the app the user last shared a
+     * Workbench text with — [ComponentName.flattenToString()], i.e. package
+     * AND entry point. [lastShareTarget] keeps the package alone for the
+     * icon; this is what lets #264 start the same app directly instead of
+     * letting Android guess the entry (and pop up a chooser for apps with
+     * several). Device-local like [lastShareTarget].
+     */
+    var lastShareComponent: String?
+        get() = prefs.getString(LAST_SHARE_COMPONENT_KEY, null)
+        set(value) = prefs.edit { putString(LAST_SHARE_COMPONENT_KEY, value) }
+
+    /**
      * Output line-wrap width in characters (#81). 0 (or negative) disables
      * wrapping entirely; otherwise the final transcription text is word-wrapped
      * to this width. Default 80.
@@ -875,6 +887,7 @@ class SettingsStore(
         private const val STT_MODEL_LISTS_KEY = "stt_model_lists"
         private const val LLM_MODEL_LISTS_KEY = "llm_model_lists"
         private const val LAST_SHARE_TARGET_KEY = "last_share_target"
+        private const val LAST_SHARE_COMPONENT_KEY = "last_share_component"
         private const val RAW_MODE_KEY = "raw_mode"
         private const val IME_TRANSCRIPT_KEY = "ime_transcript"
         private const val CROSS_APP_KEEP_KEY = "cross_app_keep"

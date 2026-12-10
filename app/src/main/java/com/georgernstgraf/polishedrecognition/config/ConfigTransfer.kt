@@ -38,7 +38,11 @@ import com.google.gson.JsonPrimitive
  *  - `opencode_session_id` in the settings file (a PER-INSTALL routing id,
  *    #153 — an import must not copy one device's identity onto another),
  *  - `stt_profiles` / `stt_profiles_version` (latency MEASUREMENTS of the
- *    old device, #116/#124 — they re-bootstrap there in minutes).
+ *    old device, #116/#124 — they re-bootstrap there in minutes),
+ *  - `last_share_target` / `last_share_component` (#263 — the last app the
+ *    user shared to is DEVICE-bound like `known_apps`: the package may not
+ *    even be installed on the importing device, and a copied value would
+ *    render a missing icon or aim a later direct send at nothing).
  * A REPLACE-ALL import wipes `stt_profiles` on the importing device too
  * (it lives in the settings file): harmless — the profiles re-learn.
  */
@@ -73,7 +77,9 @@ object ConfigTransfer {
      */
     private val EXCLUDED_KEYS = mapOf(
         SettingsStore.SETTINGS_PREFS_NAME to setOf(
-            "opencode_session_id", "stt_profiles", "stt_profiles_version"
+            "opencode_session_id", "stt_profiles", "stt_profiles_version",
+            // #263: the last-chosen share app is device-bound (like known_apps).
+            "last_share_target", "last_share_component"
         )
     )
 

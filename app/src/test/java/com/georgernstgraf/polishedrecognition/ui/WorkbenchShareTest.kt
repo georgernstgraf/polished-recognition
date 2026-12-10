@@ -252,6 +252,11 @@ class WorkbenchShareTest {
 
         assertThat(SettingsStore(context).lastShareTarget)
             .isEqualTo("com.example.share")
+        assertThat(SettingsStore(context).lastShareComponent)
+            .isEqualTo(
+                ComponentName("com.example.share", "com.example.share.MainActivity")
+                    .flattenToString()
+            )
         // The icon followed: the tint is gone (R2/N2 — the logo's own colours).
         assertThat(
             activity.buttonInBar(R.id.raw_bar_top, R.id.raw_bar_share).imageTintList
@@ -481,6 +486,12 @@ class WorkbenchShareModernPathTest {
         activity.lastShareReceiver.onReceive(activity, broadcast)
 
         assertThat(SettingsStore(context).lastShareTarget).isEqualTo("com.example.modern")
+        // #263: the FULL component rides along, not just the package.
+        assertThat(SettingsStore(context).lastShareComponent)
+            .isEqualTo(
+                ComponentName("com.example.modern", "com.example.modern.MainActivity")
+                    .flattenToString()
+            )
         val rawShare = activity.findViewById<View>(R.id.raw_bar_top)
             .findViewById<ImageButton>(R.id.raw_bar_share)
         assertThat(rawShare.imageTintList).isNull()
@@ -507,6 +518,11 @@ class WorkbenchShareModernPathTest {
         activity.lastShareReceiver.onReceive(activity, broadcast)
 
         assertThat(SettingsStore(context).lastShareTarget).isEqualTo("com.example.legacy")
+        assertThat(SettingsStore(context).lastShareComponent)
+            .isEqualTo(
+                ComponentName("com.example.legacy", "com.example.legacy.MainActivity")
+                    .flattenToString()
+            )
     }
 
     /** A ChooserResult of a non-selection type (copy/edit) changes nothing. */
@@ -531,5 +547,6 @@ class WorkbenchShareModernPathTest {
         activity.lastShareReceiver.onReceive(activity, broadcast)
 
         assertThat(SettingsStore(context).lastShareTarget).isNull()
+        assertThat(SettingsStore(context).lastShareComponent).isNull()
     }
 }

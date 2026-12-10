@@ -74,6 +74,9 @@ class ConfigTransferTest {
         store.sliceSecondsOverride = 42f
         store.evidenceRetentionSeconds = SettingsStore.THIRTY_DAYS_SECONDS
         store.targetLanguage = "German"
+        // #263: device-bound values that must not leave the device.
+        store.lastShareTarget = "com.example.share"
+        store.lastShareComponent = "com.example.share/com.example.share.MainActivity"
         store.customLanguages = listOf("German", "Pseudo-German")
         store.setSttModels("https://stt.example/v1", listOf("whisper-1", "whisper-2"))
         prompts.set(PromptStore.KEY_SYSTEM, "custom system prompt")
@@ -117,6 +120,9 @@ class ConfigTransferTest {
         // The per-install session id and the latency profiles are not config.
         assertThat(settings.keySet()).doesNotContain("opencode_session_id")
         assertThat(settings.keySet()).doesNotContain("stt_profiles")
+        // #263: the last-chosen share app is device-bound, not config.
+        assertThat(settings.keySet()).doesNotContain("last_share_target")
+        assertThat(settings.keySet()).doesNotContain("last_share_component")
         // The learned-apps file is not part of the transfer at all.
         assertThat(files.keySet()).doesNotContain("known_apps")
     }
