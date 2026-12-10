@@ -31,8 +31,10 @@ Alle 14 Befunde der Runde sind umgesetzt und am Gerät GUT. Die Stationen:
 Schluss-Doku erledigt: die FEATURES-Sätze der Runde stehen in `docs/FEATURES.md`
 (Schlusskommentar in #270 = Issue-Kommentar 7603118749); die Wireframe-Lektion des Owners
 („das Zeichnen des Bildes (wireframe) hat es dann gebracht") steht in
-`CONVENTIONS.md` → „Owner Workflow". **Das Issue #270 bleibt offen — der Schluss-Klick ist
-des Owners, der Agent schließt nie.** Die übrigen Verdikt-Warteschlangen (#251–#268 etc.)
+`CONVENTIONS.md` → „Owner Workflow". **Das Issue #270 ist GESCHLOSSEN (2026-12-10, spät):
+der Owner erklärte „Epic 270 ist hiermit ABGENOMMEN!" — mit diesem ausdrücklichen Wort hob
+er die Konvention „der Agent schließt nie" selbst auf; der Abschluss-Kommentar ist
+7603322829.** Die übrigen Verdikt-Warteschlangen (#251–#268 etc.)
 bleiben als bestehende offene Issues stehen; der Hinweis „warten hinter der Abnahme"
 entfällt — die Runde ist abgenommen.
 
