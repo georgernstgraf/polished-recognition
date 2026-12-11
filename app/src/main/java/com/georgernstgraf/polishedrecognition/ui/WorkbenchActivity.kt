@@ -361,6 +361,14 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
+     * #271: the second request of a ✦ run — the headline. Its own seam (like
+     * [polishRunner]) so the screen's sequencing is testable without a network.
+     */
+    internal var summaryRunner: suspend (String) -> Result<String> = { text ->
+        app.transcriptionPipeline.summarize(text)
+    }
+
+    /**
      * #188: the manual re-run of one journal session, injectable for the same
      * reason (the retry path must be testable without a request).
      */
@@ -1494,10 +1502,35 @@ class WorkbenchActivity : Activity() {
         val whenText = WorkbenchStamp.label(at, System.currentTimeMillis(), locale())
         val detail = (page as? WorkbenchPage.Leftover)?.let { leftoverDetail(it.summary) }
         val wordsText = wordCountLabel()
-        val text = listOfNotNull(whenText, wordsText, detail).joinToString(" · ")
+        // #271: the summary leads the line — "KF (21:48 · 570 words)". Without
+        // one the line is exactly what #188/#262 built (byte for byte).
+        val text = WorkbenchStamp.overview(
+            summaryOf(page),
+            listOfNotNull(whenText, wordsText, detail)
+        )
         stampLabel.text = text
         stampLabel.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
     }
+
+    /**
+     * #271: the summary to SHOW (and to send) — only a stored page can carry
+     * one, and only while it belongs to the language the spinner holds now.
+     *
+     * The owner's rule is "one summary per language", so a spinner change makes
+     * the stored headline stale: it disappears from the line (and from the
+     * share title) until the next ✦ produces a fresh one. `null` (the
+     * keep-language pick) matches `null` like any other value — risk R6 in the
+     * plan's wording: a page's polished text keeps its own language, the
+     * spinner decides which headline counts.
+     */
+    private fun summaryOf(page: WorkbenchPage?): String? {
+        val dictation = (page as? WorkbenchPage.Stored)?.dictation ?: return null
+        val summary = dictation.summary?.takeIf { it.isNotBlank() } ?: return null
+        return summary.takeIf { dictation.summaryLanguage == polishLanguage }
+    }
+
+    /** The summary of the page the buttons act on — the same rule as [summaryOf]. */
+    private fun summaryOfShownPage(): String? = summaryOf(pages.getOrNull(index))
 
     /** #262: "one word" / "18 words" — nothing at all for an empty page. */
     private fun wordCountLabel(): String? {
@@ -1776,33 +1809,36 @@ class WorkbenchActivity : Activity() {
      * chooser — WhatsApp, Telegram, the GitHub app, Outlook are receivers
      * like any other app. Every reader commits first (#202/#203), so the
      * store matches the screen before the text leaves it.
+     *
+     * #271: the page's summary rides along as the subject — the GitHub app
+     * reads it as the issue title while the text becomes the body.
      */
     private fun shareRaw() {
         commitEdits()
-        shareVisibleText(rawField.text.toString())
+        shareVisibleText(rawField.text.toString(), summaryOfShownPage())
     }
 
     /**
      * #244 (share wave): share the POLISHED text. Polished is read-only —
-     * nothing to commit; the visible text is the truth.
+     * nothing to commit; the visible text is the truth. #271: same subject.
      */
     private fun sharePolished() {
-        shareVisibleText(polishedField.text.toString())
+        shareVisibleText(polishedField.text.toString(), summaryOfShownPage())
     }
 
     /**
      * #264: the DIRECT send of the Raw pair — the same payload as [shareRaw]
      * (the edit still commits first, #202/#203), but to the remembered app
-     * instead of the chooser.
+     * instead of the chooser. #271: the same subject as the chooser path.
      */
     private fun shareRawDirect() {
         commitEdits()
-        shareDirectly(rawField.text.toString())
+        shareDirectly(rawField.text.toString(), summaryOfShownPage())
     }
 
     /** #264: the DIRECT send of the Polished pair — read-only, no commit. */
     private fun sharePolishedDirect() {
-        shareDirectly(polishedField.text.toString())
+        shareDirectly(polishedField.text.toString(), summaryOfShownPage())
     }
 
     /**
@@ -1816,19 +1852,22 @@ class WorkbenchActivity : Activity() {
      * updated away), the target is FORGOTTEN, the #270 dummy returns to all
      * four bars and the picker opens instead (owner rule: "ist die App weg,
      * fällt der Tipp auf den Picker zurück").
+     *
+     * #271: [subject] is the page's summary — both branches (direct and the
+     * picker fallback) carry it, so they stay the same payload.
      */
-    private fun shareDirectly(text: String) {
+    private fun shareDirectly(text: String, subject: String?) {
         if (text.isBlank()) return
-        val intent = directShareIntent(text)
+        val intent = directShareIntent(text, subject)
         if (intent == null) {
-            shareVisibleText(text)
+            shareVisibleText(text, subject)
             return
         }
         try {
             shareStarter(intent)
         } catch (_: ActivityNotFoundException) {
             forgetShareTarget()
-            shareVisibleText(text)
+            shareVisibleText(text, subject)
         }
     }
 
@@ -1837,12 +1876,12 @@ class WorkbenchActivity : Activity() {
      * remembered. `internal` because it is the rule without an Activity: the
      * ladder (component → package → nothing) is asserted on its own.
      */
-    internal fun directShareIntent(text: String): Intent? {
+    internal fun directShareIntent(text: String, subject: String?): Intent? {
         ShareTarget.parse(settings.lastShareComponent)?.let {
-            return ShareTarget.directIntent(it, text)
+            return ShareTarget.directIntent(it, text, subject)
         }
         val pkg = settings.lastShareTarget?.takeIf { it.isNotBlank() } ?: return null
-        return ShareTarget.fallbackIntent(pkg, text)
+        return ShareTarget.fallbackIntent(pkg, text, subject)
     }
 
     /**
@@ -1869,13 +1908,15 @@ class WorkbenchActivity : Activity() {
      * [Intent.EXTRA_CHOSEN_COMPONENT_INTENT_SENDER], on API >= 35 under
      * [Intent.EXTRA_CHOOSER_RESULT_INTENT_SENDER] — one call, no extra
      * fiddling in the code; the tests pin the extras per runtime.
+     *
+     * #271: the payload comes from [ShareTarget.send], the SAME builder the
+     * direct send uses, so the chooser and the remembered app receive a
+     * byte-identical `ACTION_SEND` (text plus, when there is one, the
+     * summary as `EXTRA_SUBJECT`).
      */
-    private fun shareVisibleText(text: String) {
+    private fun shareVisibleText(text: String, subject: String?) {
         if (text.isBlank()) return
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, text)
-        }
+        val send = ShareTarget.send(text, subject)
         startActivity(
             Intent.createChooser(
                 send,
@@ -2068,6 +2109,10 @@ class WorkbenchActivity : Activity() {
         polishLanguage = if (item == LanguageOptions.NONE_TARGET_LANGUAGE) null else item
         rawTop.language.setText(item, false)
         rawBottom.language.setText(item, false)
+        // #271: the summary is bound to this pick — a language change makes the
+        // stored headline stale, so the when-line repaints at once instead of
+        // on the next text change.
+        updateChrome()
     }
 
     /**
@@ -2129,16 +2174,34 @@ class WorkbenchActivity : Activity() {
         polishJob = scope.launch {
             val result = runCatching { polishRunner(raw, polishLanguage) }
                 .getOrElse { Result.failure(it) }
-            polishing = false
             result.onSuccess { polished ->
-                // D9: the result overwrites the single polished slot and is
-                // delivered to the clipboard; Raw is untouched.
-                store.updatePolished(id, polished)
+                // #271: the summary is a polish ARTIFACT and is produced in the
+                // SAME ✦ run — one headline per (text, language). A stored one
+                // that still matches this language is reused (no second
+                // round-trip); "1× pro Sprache" is exactly this slot.
+                //
+                // SEQUENTIAL on purpose: the text to summarize is the polish
+                // RESULT (the text that would be shared), so it cannot be asked
+                // for in parallel. `polishing` stays true across both requests —
+                // the dimmed ✦ covers the longer in-flight time honestly.
+                val summary = storedSummaryFor(id)
+                    ?: runCatching { summaryRunner(polished) }
+                        .getOrElse { Result.failure(it) }
+                        .getOrNull()
+                        ?.takeIf { it.isNotBlank() }
+                polishing = false
+                // D9/#271: polished text and headline are written in ONE call
+                // (one stamp bump, both visible at the same moment); the result
+                // is delivered to the clipboard, Raw is untouched. The clipboard
+                // keeps the polished text — the headline is a title, not a body.
+                store.applyPolish(id, polished, summary, polishLanguage)
                 reload(Selection.Stored(id))
                 deliver(polished, notify = true)
             }.onFailure {
                 // Keep the previous polished text — a failed call never
-                // destroys the dictation.
+                // destroys the dictation (and a stored summary over it stays
+                // valid; nothing is written at all, #271 N1).
+                polishing = false
                 Toasts.show(
                     this@WorkbenchActivity,
                     getString(R.string.workbench_polish_failed)
@@ -2146,6 +2209,18 @@ class WorkbenchActivity : Activity() {
             }
             updateChrome()
         }
+    }
+
+    /**
+     * #271: the summary already stored for this dictation **in the language the
+     * spinner holds now** — `null` when there is none, so the ✦ run asks for a
+     * new one. Written back unchanged by the run's [DictationStore.applyPolish],
+     * which keeps the existing stamp behaviour.
+     */
+    private fun storedSummaryFor(id: String): String? {
+        val dictation = storedById(id) ?: return null
+        val summary = dictation.summary?.takeIf { it.isNotBlank() } ?: return null
+        return summary.takeIf { dictation.summaryLanguage == polishLanguage }
     }
 
     // ----------------------------------------------------- promote / empty

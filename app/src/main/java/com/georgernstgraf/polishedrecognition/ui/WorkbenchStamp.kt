@@ -8,7 +8,8 @@ import java.util.Locale
 
 /**
  * #188: the Workbench's "when" line — one tiered stamp instead of a full
- * date/time everywhere. #262 adds the live word count beside it.
+ * date/time everywhere. #262 adds the live word count beside it, #271 the
+ * summary headline in front of both.
  *
  * A page has to say *when* it last changed without pushing the text off the
  * screen, so the label gets coarser the further back the instant lies:
@@ -68,6 +69,21 @@ object WorkbenchStamp {
             else -> OLDER_OTHER_YEAR
         }
         return DateTimeFormatter.ofPattern(pattern, locale).format(at)
+    }
+
+    /**
+     * #271: the line itself — the summary (when there is one) in front of the
+     * parts, in parentheses, e.g. `KF (21:48 · 570 words)`.
+     *
+     * Without a summary the line is EXACTLY what #188/#262 built
+     * (`parts.joinToString`), so a page that was never polished does not
+     * change its look by one byte. The summary is expected to be sanitized by
+     * the caller (a blank one counts as none).
+     */
+    fun overview(summary: String?, parts: List<String>): String {
+        val body = parts.joinToString(" · ")
+        val headline = summary?.takeIf { it.isNotBlank() } ?: return body
+        return if (body.isEmpty()) headline else "$headline ($body)"
     }
 
     /**

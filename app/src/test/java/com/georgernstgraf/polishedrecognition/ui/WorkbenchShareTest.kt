@@ -655,6 +655,131 @@ class WorkbenchShareTest {
         assertThat(Shadows.shadowOf(sender).getSavedIntent().`package`)
             .isEqualTo(activity.packageName)
     }
+
+    // ------------------------------------ #271: the summary as the title
+
+    /** Seeds one dictation WITH a summary in the language the spinner holds. */
+    private fun seedWithSummary(text: String = "raw text", summary: String = "the headline"): DictationStore {
+        val store = DictationStore(context, fifoSize = { 10 })
+        store.append("filler")
+        val dictation = store.append(text)
+        store.applyPolish(dictation.id, text, summary, null)
+        return store
+    }
+
+    /**
+     * #271: the chooser payload carries the summary as `EXTRA_SUBJECT` — the
+     * GitHub app reads it as the issue TITLE, `EXTRA_TEXT` stays the body.
+     */
+    @Test
+    fun `the chooser sends the summary as the subject beside the raw text`() {
+        seedWithSummary()
+        val activity = launch()
+        activity.showNewest()
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
+
+        val chooser = Shadows.shadowOf(activity).nextStartedActivity
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text")
+        assertThat(send?.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
+    }
+
+    @Test
+    fun `the polished chooser sends the summary too`() {
+        val store = DictationStore(context, fifoSize = { 10 })
+        store.append("filler")
+        val dictation = store.append("raw text")
+        store.applyPolish(dictation.id, "polished text", "the headline", null)
+        val activity = launch()
+        activity.showNewest()
+
+        activity.clickInBar(R.id.polished_bar_bottom, R.id.bar_share_pick)
+
+        val chooser = Shadows.shadowOf(activity).nextStartedActivity
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("polished text")
+        assertThat(send?.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
+    }
+
+    /**
+     * #271: the DIRECT send (component and legacy-package ladder) carries the
+     * same payload as the chooser — one builder, so the two cannot drift.
+     */
+    @Test
+    fun `the direct send carries the summary as the subject`() {
+        seedWithSummary()
+        remember(ComponentName("com.example.termux", "com.example.termux.SendActivity"))
+        val activity = launch()
+        activity.showNewest()
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_direct)
+
+        val sent = Shadows.shadowOf(activity).nextStartedActivity
+        assertThat(sent.action).isEqualTo(Intent.ACTION_SEND)
+        assertThat(sent.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text")
+        assertThat(sent.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
+    }
+
+    @Test
+    fun `the polished direct send carries the summary as the subject`() {
+        val store = DictationStore(context, fifoSize = { 10 })
+        store.append("filler")
+        val dictation = store.append("raw text")
+        store.applyPolish(dictation.id, "polished text", "the headline", null)
+        remember(ComponentName("com.example.termux", "com.example.termux.SendActivity"))
+        val activity = launch()
+        activity.showNewest()
+
+        activity.clickInBar(R.id.polished_bar_top, R.id.bar_share_direct)
+
+        val sent = Shadows.shadowOf(activity).nextStartedActivity
+        assertThat(sent.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("polished text")
+        assertThat(sent.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
+    }
+
+    /** A never-polished dictation shares without a title — no empty extra. */
+    @Test
+    fun `a page without a summary sends no subject and no error`() {
+        seed("filler", "raw text")
+        remember(ComponentName("com.example.termux", "com.example.termux.SendActivity"))
+        val activity = launch()
+        activity.showNewest()
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
+        val chooser = Shadows.shadowOf(activity).nextStartedActivity
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertThat(send?.hasExtra(Intent.EXTRA_SUBJECT)).isFalse()
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_direct)
+        val sent = Shadows.shadowOf(activity).nextStartedActivity
+        assertThat(sent.hasExtra(Intent.EXTRA_SUBJECT)).isFalse()
+    }
+
+    /**
+     * #271 / plan R6: the summary is bound to the SPINNER language. Picking
+     * another language makes the stored headline stale — it disappears from
+     * the payload until the next ✦ writes a fresh one.
+     */
+    @Test
+    fun `a summary in another language is not sent`() {
+        val store = DictationStore(context, fifoSize = { 10 })
+        store.append("filler")
+        val dictation = store.append("raw text")
+        store.applyPolish(dictation.id, "raw text", "the german headline", "German")
+        val activity = launch()
+        activity.showNewest()
+        // The per-visit spinner value is the seam (the language rows are
+        // exercised in WorkbenchActivityTest): picking another language makes
+        // the stored headline stale.
+        activity.polishLanguage = "English"
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
+
+        val chooser = Shadows.shadowOf(activity).nextStartedActivity
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertThat(send?.hasExtra(Intent.EXTRA_SUBJECT)).isFalse()
+    }
 }
 
 /**

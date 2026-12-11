@@ -697,6 +697,9 @@ class WorkbenchActivityTest {
             seenLanguage = language
             Result.success("polished text")
         }
+        // #271: the ✦ run carries a second request — injected so the run stays
+        // network-free and synchronous like the polish seam.
+        activity.summaryRunner = { Result.success("the headline") }
         // The language row is picked for real (the shared adapter's label
         // click); index 1 is "English" in LanguageOptions.buildLanguageList.
         activity.clickLanguageRowIn(R.id.raw_bar_top, languagePosition("English"))
@@ -733,6 +736,8 @@ class WorkbenchActivityTest {
             seenText = text
             Result.success("polished text")
         }
+        // #271: the second request of the run — injected, see above.
+        activity.summaryRunner = { Result.success("the headline") }
 
         activity.raw().setText("raw text, edited")
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
@@ -983,6 +988,7 @@ class WorkbenchActivityTest {
         activity.showNewest()
         val gate = CompletableDeferred<Result<String>>()
         activity.polishRunner = { _, _ -> gate.await() }
+        activity.summaryRunner = { Result.success("the headline") }
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
         idle()
@@ -1001,6 +1007,173 @@ class WorkbenchActivityTest {
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isTrue()
         assertThat(activity.inBar<ImageButton>(R.id.raw_bar_top, R.id.raw_bar_polish).alpha)
             .isEqualTo(1f)
+    }
+
+    // ---- #271: the summary is a polish artifact --------------------------
+
+    /**
+     * One ✦ run = polish, then the summary OF THE POLISH RESULT (sequential:
+     * the headline describes the text that would be shared), written in ONE
+     * store call and shown on the when-line.
+     */
+    @Test
+    fun `one polish run asks for the summary of the polished text and stores both`() {
+        val store = seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+        val seen = mutableListOf<String>()
+        activity.polishRunner = { _, _ -> Result.success("polished text") }
+        activity.summaryRunner = { text ->
+            seen += text
+            Result.success("the headline")
+        }
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
+        idle()
+
+        // The summary input is the polish RESULT, not the raw text.
+        assertThat(seen).containsExactly("polished text")
+        val saved = store.loadAll().last()
+        assertThat(saved.polished).isEqualTo("polished text")
+        assertThat(saved.summary).isEqualTo("the headline")
+        // The spinner was seeded from the (empty) global target — null is the
+        // keep-language value and is a legit summary language.
+        assertThat(saved.summaryLanguage).isNull()
+        // The when-line leads with the headline: "KF (HH:mm · 2 words)".
+        assertThat(activity.stamp()).startsWith("the headline (")
+        assertThat(activity.stamp()).endsWith("· 2 words)")
+    }
+
+    /** "1× pro Sprache": an unchanged text in the same language reuses the slot. */
+    @Test
+    fun `a second polish in the same language reuses the stored summary`() {
+        val store = seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+        var summaryCalls = 0
+        activity.polishRunner = { _, _ -> Result.success("polished text") }
+        activity.summaryRunner = {
+            summaryCalls++
+            Result.success("the headline")
+        }
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
+        idle()
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
+        idle()
+
+        assertThat(summaryCalls).isEqualTo(1)
+        assertThat(store.loadAll().last().summary).isEqualTo("the headline")
+    }
+
+    /** A spinner change makes the stored headline stale — the next ✦ renews it. */
+    @Test
+    fun `changing the language asks for a fresh summary`() {
+        val store = seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+        val seen = mutableListOf<String>()
+        activity.polishRunner = { _, _ -> Result.success("polished text") }
+        activity.summaryRunner = { text ->
+            seen += activity.polishLanguage ?: "keep"
+            Result.success("headline ${seen.size}")
+        }
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
+        idle()
+        activity.clickLanguageRowIn(R.id.raw_bar_top, languagePosition("English"))
+        // The stale headline leaves the line with the language change …
+        assertThat(activity.stamp()).doesNotContain("headline 1")
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
+        idle()
+
+        assertThat(seen).containsExactly("keep", "English").inOrder()
+        val saved = store.loadAll().last()
+        assertThat(saved.summary).isEqualTo("headline 2")
+        assertThat(saved.summaryLanguage).isEqualTo("English")
+        assertThat(activity.stamp()).startsWith("headline 2 (")
+    }
+
+    /** A failed polish spends NO summary request and writes nothing. */
+    @Test
+    fun `a failed polish asks for no summary`() {
+        val store = seed("filler", "raw text")
+        store.applyPolish(store.loadAll().last().id, "old polish", "old headline", null)
+        val activity = launch()
+        activity.showNewest()
+        var summaryCalls = 0
+        activity.polishRunner = { _, _ -> Result.failure(java.io.IOException("offline")) }
+        activity.summaryRunner = {
+            summaryCalls++
+            Result.success("must not run")
+        }
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
+        idle()
+
+        assertThat(summaryCalls).isEqualTo(0)
+        // The store is untouched (plan N1): the old headline stays valid over
+        // the old polished text.
+        assertThat(store.loadAll().last().summary).isEqualTo("old headline")
+        assertThat(store.loadAll().last().polished).isEqualTo("old polish")
+    }
+
+    /** A failed summary keeps the polish, stores no headline and says nothing. */
+    @Test
+    fun `a failed summary keeps the polish and shows no toast`() {
+        val store = seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+        activity.polishRunner = { _, _ -> Result.success("polished text") }
+        activity.summaryRunner = { Result.failure(java.io.IOException("offline")) }
+        org.robolectric.shadows.ShadowToast.reset()
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
+        idle()
+
+        val saved = store.loadAll().last()
+        assertThat(saved.polished).isEqualTo("polished text")
+        assertThat(saved.summary).isNull()
+        assertThat(saved.summaryLanguage).isNull()
+        // The summary is the optional part — no error message for it.
+        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).isNull()
+        assertThat(activity.stamp()).doesNotContain("(")
+    }
+
+    /** A blank headline from the model is stored as "no summary", never `""`. */
+    @Test
+    fun `a blank summary from the model is stored as none`() {
+        val store = seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+        activity.polishRunner = { _, _ -> Result.success("polished text") }
+        activity.summaryRunner = { Result.success("   ") }
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
+        idle()
+
+        val saved = store.loadAll().last()
+        assertThat(saved.polished).isEqualTo("polished text")
+        assertThat(saved.summary).isNull()
+    }
+
+    /** A raw edit discards the headline with the polished slot (no stale title). */
+    @Test
+    fun `a raw edit removes the summary from the store and the line`() {
+        val store = seed("filler", "raw text")
+        store.applyPolish(store.loadAll().last().id, "polished text", "the headline", null)
+        val activity = launch()
+        activity.showNewest()
+        assertThat(activity.stamp()).startsWith("the headline (")
+        val raw = activity.raw()
+
+        raw.setText("raw text, edited")
+        // The field-leave path commits immediately (the debounce needs 500 ms).
+        raw.onFocusChangeListener.onFocusChange(raw, false)
+        idle()
+
+        assertThat(store.loadAll().last().summary).isNull()
+        assertThat(activity.stamp()).doesNotContain("the headline")
     }
 
     /**

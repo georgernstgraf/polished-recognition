@@ -119,4 +119,31 @@ class WorkbenchStampTest {
         assertThat(WorkbenchStamp.words("Wie mache ich auf apple ipconfig slash flush dns?"))
             .isEqualTo(9)
     }
+
+    // ------------------------------------------- #271: the overview line
+
+    @Test
+    fun `without a summary the line is exactly the joined parts`() {
+        val parts = listOf("21:48", "570 words")
+
+        assertThat(WorkbenchStamp.overview(null, parts)).isEqualTo("21:48 · 570 words")
+        // A blank summary counts as none — never an empty pair of brackets.
+        assertThat(WorkbenchStamp.overview("   ", parts)).isEqualTo("21:48 · 570 words")
+    }
+
+    @Test
+    fun `a summary leads the line in parentheses`() {
+        assertThat(WorkbenchStamp.overview("Fix the dns flush", listOf("21:48", "18 words")))
+            .isEqualTo("Fix the dns flush (21:48 · 18 words)")
+    }
+
+    @Test
+    fun `a summary without parts stands alone - never empty brackets`() {
+        assertThat(WorkbenchStamp.overview("Headline", emptyList())).isEqualTo("Headline")
+    }
+
+    @Test
+    fun `an empty line stays empty`() {
+        assertThat(WorkbenchStamp.overview(null, emptyList())).isEmpty()
+    }
 }

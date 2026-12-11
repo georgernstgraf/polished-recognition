@@ -21,7 +21,7 @@ class ShareTargetTest {
 
     @Test
     fun `directIntent carries the component, the action, the type and the text`() {
-        val intent = ShareTarget.directIntent(component, "hello world")
+        val intent = ShareTarget.directIntent(component, "hello world", null)
 
         assertThat(intent.action).isEqualTo(Intent.ACTION_SEND)
         assertThat(intent.type).isEqualTo("text/plain")
@@ -29,17 +29,49 @@ class ShareTargetTest {
         assertThat(intent.component).isEqualTo(component)
         // A direct intent setPackage()s nothing — the component is the address.
         assertThat(intent.`package`).isNull()
+        // #271: no summary, no subject — never an empty extra.
+        assertThat(intent.hasExtra(Intent.EXTRA_SUBJECT)).isFalse()
     }
 
     @Test
     fun `fallbackIntent carries the package and no component`() {
-        val intent = ShareTarget.fallbackIntent("com.example.app", "hello world")
+        val intent = ShareTarget.fallbackIntent("com.example.app", "hello world", null)
 
         assertThat(intent.action).isEqualTo(Intent.ACTION_SEND)
         assertThat(intent.type).isEqualTo("text/plain")
         assertThat(intent.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("hello world")
         assertThat(intent.`package`).isEqualTo("com.example.app")
         assertThat(intent.component).isNull()
+        assertThat(intent.hasExtra(Intent.EXTRA_SUBJECT)).isFalse()
+    }
+
+    // ---- #271: the summary as EXTRA_SUBJECT --------------------------------
+
+    @Test
+    fun `send carries the summary as the subject beside the text`() {
+        val intent = ShareTarget.send("the body", "  the headline  ")
+
+        assertThat(intent.action).isEqualTo(Intent.ACTION_SEND)
+        assertThat(intent.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("the body")
+        // Trimmed on the way in — a stray newline is never part of a title.
+        assertThat(intent.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
+    }
+
+    @Test
+    fun `a blank subject adds no subject extra at all`() {
+        for (subject in listOf(null, "", "   ", "\n\t")) {
+            val intent = ShareTarget.send("the body", subject)
+            assertThat(intent.hasExtra(Intent.EXTRA_SUBJECT)).isFalse()
+        }
+    }
+
+    @Test
+    fun `both direct builders carry the subject too`() {
+        val direct = ShareTarget.directIntent(component, "the body", "the headline")
+        val fallback = ShareTarget.fallbackIntent("com.example.app", "the body", "the headline")
+
+        assertThat(direct.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
+        assertThat(fallback.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
     }
 
     @Test
