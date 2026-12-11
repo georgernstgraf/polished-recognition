@@ -8,6 +8,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- #246: targeting 37 — Android 17 requires this runtime permission for
+         LAN (non-loopback private-range) endpoints. Declared in the SAME
+         commit as the targetSdk bump, as the platform docs demand. Loopback
+         (localhost/127.0.0.1) is exempt and stays permission-free; see
+         LocalNetworkGate. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
     <queries>
         <intent>
             <action android:name="android.view.InputMethod" />

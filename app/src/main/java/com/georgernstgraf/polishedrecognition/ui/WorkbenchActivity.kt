@@ -849,6 +849,11 @@ class WorkbenchActivity : Activity() {
      * OBSERVE the request (the shadow IME reports nothing). Production shows
      * the system IME for the given field.
      */
+    // #246: API 37 deprecated `SHOW_IMPLICIT` without a replacement overload,
+    // while lint's `WrongConstant` still REQUIRES that exact constant here —
+    // the two tools disagree, so the deprecation is silenced at this one seam
+    // and the release compile stays warning-free (#187 rule).
+    @Suppress("DEPRECATION")
     internal var requestKeyboard: (View) -> Unit = { view ->
         view.post {
             val imm = getSystemService(InputMethodManager::class.java)

@@ -48,12 +48,12 @@ val stageHelpAssets = tasks.register<StageHelpAssets>("stageHelpAssets") {
 
 android {
     namespace = "com.georgernstgraf.polishedrecognition"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.georgernstgraf.polishedrecognition"
         minSdk = 29
-        targetSdk = 36
+        targetSdk = 37
         // === RELEASE INSTRUCTIONS ===
         // 1. Bump versionCode + versionName here (and the static GIT_HASH
         //    fallback above — release.yml passes the true hash regardless)

@@ -252,6 +252,11 @@ class SettingsActivity : Activity() {
             .show()
     }
 
+    // #246: API 37 deprecated `SHOW_IMPLICIT` without a replacement overload,
+    // while lint's `WrongConstant` still REQUIRES that exact constant here —
+    // the two tools disagree, so the deprecation is silenced at this one call
+    // and the release compile stays warning-free (#187 rule).
+    @Suppress("DEPRECATION")
     private fun enterLanguageEditMode() {
         languageEditPrevious = targetLanguageDropdown.text.toString()
         targetLanguageDropdown.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
@@ -392,5 +397,6 @@ class SettingsActivity : Activity() {
 
     companion object {
         private const val TAG = "SettingsActivity"
+
     }
 }
