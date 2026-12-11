@@ -122,7 +122,10 @@ X64, think]`, user `ghrunner`, SDK preinstalled at `/home/ghrunner/android-sdk`)
 `pull_request` runs deliberately stay on the GitHub-hosted `ubuntu-latest`
 runner (#273). `release.yml` and `fdroid-apk.yml` only take effect from the
 **next** `v*` tag, because a tag-triggered run executes the workflow file from
-the tag itself.
+the tag itself. The runner service is soft-throttled against interactive work
+on think: `CPUWeight=50`/`MemoryHigh=16G` (systemd drop-in `10-hardening.conf`)
+and `Nice=5` on every runner process, inherited by all job children
+(`20-nice.conf`, #275).
 
 ```bash
 ./gradlew assembleRelease   # Release APK (minified, signed with debug key)
