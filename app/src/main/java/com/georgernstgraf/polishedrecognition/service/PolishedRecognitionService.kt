@@ -21,7 +21,7 @@ import com.georgernstgraf.polishedrecognition.config.SettingsStore
 import com.georgernstgraf.polishedrecognition.ui.Toasts
 import com.georgernstgraf.polishedrecognition.pipeline.TranscriptionPipeline
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
-import com.georgernstgraf.polishedrecognition.ui.MicrophonePermissionActivity
+import com.georgernstgraf.polishedrecognition.ui.PermissionTrampolineActivity
 import com.georgernstgraf.polishedrecognition.ui.SettingsActivity
 
 /**
@@ -60,10 +60,7 @@ class PolishedRecognitionService : RecognitionService() {
 
     override fun onStartListening(intent: Intent, listener: Callback) {
         if (!hasMicPermission()) {
-            startActivity(
-                Intent(this, MicrophonePermissionActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
+            startActivity(PermissionTrampolineActivity.microphone(this))
             listener.error(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS)
             return
         }

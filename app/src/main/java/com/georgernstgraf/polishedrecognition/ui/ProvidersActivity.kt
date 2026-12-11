@@ -1,6 +1,8 @@
 package com.georgernstgraf.polishedrecognition.ui
 
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -15,6 +17,8 @@ import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.api.dto.ChatMessage
 import com.georgernstgraf.polishedrecognition.api.dto.ChatRequest
+import com.georgernstgraf.polishedrecognition.network.LocalNetworkGate
+import com.georgernstgraf.polishedrecognition.network.LocalNetworkPermission
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -53,6 +57,9 @@ class ProvidersActivity : Activity() {
 
     /** Guards the programmatic loads: only USER edits write the draft. */
     private var silenceDraftWatchers = false
+
+    /** #246: the action to resume after the local-network dialog answered. */
+    private var pendingLanResume: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -297,6 +304,11 @@ class ProvidersActivity : Activity() {
             return
         }
 
+        // #246: a LAN endpoint needs Android 17's local-network grant — this
+        // screen is the primary request site (owner decision). On a denial the
+        // action is not resumed and the hint names the missing grant.
+        if (!ensureLocalNetworkAccess(baseUrl) { validateSttProvider() }) return
+
         validateSttButton.isEnabled = false
         scope.launch {
             try {
@@ -345,6 +357,10 @@ class ProvidersActivity : Activity() {
             Toasts.show(this, "Enter an API URL first")
             return
         }
+
+        // #246: same LAN grant for the LLM endpoint (the endpoint may be
+        // Ollama/LM Studio on another LAN host).
+        if (!ensureLocalNetworkAccess(baseUrl) { fetchLlmModels() }) return
 
         fetchLlmModelsButton.isEnabled = false
         scope.launch {
@@ -411,6 +427,9 @@ class ProvidersActivity : Activity() {
             Toasts.show(this, "Enter an API URL first")
             return
         }
+
+        // #246: same LAN grant for the LLM endpoint.
+        if (!ensureLocalNetworkAccess(baseUrl) { testLlmToken() }) return
 
         testLlmTokenButton.isEnabled = false
         scope.launch {
@@ -556,5 +575,51 @@ class ProvidersActivity : Activity() {
         } else {
             dropdown.setAdapter(null)
         }
+    }
+
+    /**
+     * #246: Android 17 requires `ACCESS_LOCAL_NETWORK` for non-loopback
+     * private-range targets. When the URL entered here resolves to such a
+     * target and the grant is missing, the system dialog is shown and
+     * [resume] re-runs the same action afterwards (a recursion that is
+     * idempotent: `requestPermissions` returns immediately once decided).
+     *
+     * @return `true` when the caller may proceed right now; `false` when the
+     *   dialog was started (or the grant was denied — then a hint is shown).
+     */
+    private fun ensureLocalNetworkAccess(baseUrl: String, resume: () -> Unit): Boolean {
+        // Below API 37 the permission does not exist — never gate on it there.
+        if (Build.VERSION.SDK_INT < 37) return true
+        if (!LocalNetworkGate.isLocalTarget(LocalNetworkGate.hostOf(baseUrl))) return true
+        if (checkSelfPermission(LocalNetworkPermission.ACCESS_LOCAL_NETWORK) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return true
+        }
+        pendingLanResume = resume
+        requestPermissions(
+            arrayOf(LocalNetworkPermission.ACCESS_LOCAL_NETWORK), RC_LOCAL_NETWORK
+        )
+        return false
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != RC_LOCAL_NETWORK) return
+        val resume = pendingLanResume
+        pendingLanResume = null
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            resume?.invoke()
+        } else if (resume != null) {
+            // Denied: the one visible place names the missing grant.
+            Toasts.show(this, getString(R.string.ime_stt_local_network))
+        }
+    }
+
+    private companion object {
+        /** #246: the local-network dialog's request code. */
+        const val RC_LOCAL_NETWORK = 43
     }
 }

@@ -163,4 +163,29 @@ class SttFailureClassifierTest {
         assertThat(SttFailureClassifier.classify(null, IOException("no route"), offline = false))
             .isEqualTo(SttFailure.TRANSIENT)
     }
+
+    @Test
+    fun `a blocked local-network target is its own class, before the matrix (#246)`() {
+        assertThat(SttFailureClassifier.classify(200, localBlocked = true))
+            .isEqualTo(SttFailure.LOCAL_NETWORK)
+        assertThat(SttFailureClassifier.classify(401, localBlocked = true))
+            .isEqualTo(SttFailure.LOCAL_NETWORK)
+        assertThat(SttFailureClassifier.classify(null, IOException("x"), localBlocked = true))
+            .isEqualTo(SttFailure.LOCAL_NETWORK)
+    }
+
+    @Test
+    fun `offline outranks a blocked local-network target (#246)`() {
+        // "no network at all" is the stronger fact when both gates are closed
+        assertThat(SttFailureClassifier.classify(200, offline = true, localBlocked = true))
+            .isEqualTo(SttFailure.OFFLINE)
+    }
+
+    @Test
+    fun `the local-network class is distinguishable and fail-open by default (#246)`() {
+        assertThat(SttFailure.LOCAL_NETWORK).isNotEqualTo(SttFailure.OFFLINE)
+        // localBlocked defaults to false: the whole matrix is untouched
+        assertThat(SttFailureClassifier.classify(200)).isEqualTo(SttFailure.PROTOCOL)
+        assertThat(SttFailureClassifier.classify(null, IOException("x"))).isEqualTo(SttFailure.TRANSIENT)
+    }
 }

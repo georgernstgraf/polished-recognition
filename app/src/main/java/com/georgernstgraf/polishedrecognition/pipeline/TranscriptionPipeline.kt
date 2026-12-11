@@ -29,7 +29,16 @@ class TranscriptionPipeline(
      * failure is [SttFailure.OFFLINE] — "saved", not "broken". Default `true`
      * keeps every existing construction unchanged.
      */
-    private val isOnline: () -> Boolean = { true }
+    private val isOnline: () -> Boolean = { true },
+    /**
+     * #246: the local-network gate, the same one the STT runner uses. The
+     * polish call targets the LLM endpoint, which may be a LAN address — on
+     * Android 17 a missing `ACCESS_LOCAL_NETWORK` grant must fail as
+     * [SttFailure.LOCAL_NETWORK] before the round-trip (and without losing the
+     * raw text), exactly like an offline polish. Default `true` keeps every
+     * existing construction unchanged.
+     */
+    private val canReach: (String) -> Boolean = { true }
 ) {
 
     data class SttResult(
@@ -189,6 +198,21 @@ class TranscriptionPipeline(
             return@withContext Result.failure(failure)
         }
 
+        // #246: the polish call is a request to the LLM endpoint as well — a
+        // LAN target without Android 17's permission must not spend a
+        // round-trip either. The raw text is the outcome, so nothing is lost.
+        if (!canReach(llmConfig.baseUrl)) {
+            val failure = localNetworkFailure()
+            onOutcome?.invoke(
+                PipelineOutcome(
+                    rawText = whisper.text,
+                    rawMode = false,
+                    llmError = failure.message
+                )
+            )
+            return@withContext Result.failure(failure)
+        }
+
         val request = ChatRequest(
             model = llmConfig.model,
             messages = listOf(
@@ -258,6 +282,10 @@ class TranscriptionPipeline(
             // #186: the manual re-polish is a request as well — offline it
             // fails as OFFLINE instead of pretending the provider refused.
             if (!isOnline()) return@withContext Result.failure(offlineFailure())
+            // #246: same for an ungranted LAN target (Android 17).
+            if (!canReach(llmConfig.baseUrl)) {
+                return@withContext Result.failure(localNetworkFailure())
+            }
             // No STT result exists for a re-polish, so the source-language
             // clause is dropped (the prompt template treats "" as "omit").
             val systemPrompt = promptStore.systemPrompt
@@ -314,6 +342,14 @@ class TranscriptionPipeline(
             SttRequestRunner.OFFLINE_MESSAGE,
             httpCode = null,
             failure = SttFailure.OFFLINE
+        )
+
+    /** #246: an ungranted Android-17 LAN permission — "saved", like offline. */
+    private fun localNetworkFailure(): SttRequestRunner.SttRequestException =
+        SttRequestRunner.SttRequestException(
+            SttRequestRunner.LOCAL_NETWORK_MESSAGE,
+            httpCode = null,
+            failure = SttFailure.LOCAL_NETWORK
         )
 
     private fun targetLanguageClause(targetLanguage: String?): String =

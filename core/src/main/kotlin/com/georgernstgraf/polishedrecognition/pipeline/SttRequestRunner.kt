@@ -41,6 +41,11 @@ import java.io.File
  * re-reads the same gate, so a genuine outage is recorded as OFFLINE while any
  * other exception keeps its #183 class.
  *
+ * #246: a second gate, [canReach], covers Android 17's `ACCESS_LOCAL_NETWORK`:
+ * a LAN target (non-loopback private range) without the grant returns a
+ * [SttFailure.LOCAL_NETWORK] failure — again without a request and without an
+ * evidence record. Public and loopback targets always pass (fail-open).
+ *
  * Writes two evidence streams:
  * - `stt-upload.json` (unchanged #115 semantics): pre-send proof that the
  *   request went out, with size/model/endpoint — on a read-timeout no
@@ -97,7 +102,18 @@ class SttRequestRunner(
      * written because nothing went out. Default `true` keeps every existing
      * call site (and every test that does not care) unchanged.
      */
-    private val isOnline: () -> Boolean = { true }
+    private val isOnline: () -> Boolean = { true },
+    /**
+     * #246: the local-network gate. Android 17 (targeting 37) refuses
+     * non-loopback private-range targets unless `ACCESS_LOCAL_NETWORK` is
+     * granted; the app wires this to `LocalNetworkGate.blocked(host, granted)`.
+     * A `false` answer means "do not even build the request": the fragment
+     * fails as [SttFailure.LOCAL_NETWORK] (not an error — the audio is kept),
+     * and no `stt-upload`/`stt-latency` record is written because nothing went
+     * out. Public and loopback targets always return `true` (fail-open), so
+     * the default keeps every existing call site unchanged.
+     */
+    private val canReach: (String) -> Boolean = { true }
 ) {
 
     /** Successful request measurement (#116 Phase 2 profile sample). */
@@ -163,6 +179,7 @@ class SttRequestRunner(
      * | PROTOCOL | 1 | the envelope broke; a repeat breaks the same way |
      * | TERMINAL | 1 | the request itself is refused |
      * | OFFLINE (#186) | 1 | no request is attempted; the gate returns first |
+     * | LOCAL_NETWORK (#246) | 1 | no request is attempted; the LAN gate returns first |
      */
     fun attemptsFor(failure: SttFailure): Int = when (failure) {
         SttFailure.TRANSIENT -> MAX_ATTEMPTS
@@ -173,7 +190,10 @@ class SttRequestRunner(
         // #186: unreachable by request — the gate returns before the attempt
         // loop. The value exists so the table stays total, and 1 is the honest
         // number for a fragment that never asked the network.
-        SttFailure.OFFLINE -> 1
+        SttFailure.OFFLINE,
+        // #246: same contract — a missing grant is not cleared by asking
+        // again, and the gate returns before the attempt loop.
+        SttFailure.LOCAL_NETWORK -> 1
     }
 
     /**
@@ -208,6 +228,9 @@ class SttRequestRunner(
         // latency record, no request. A fragment recorded without a usable
         // network is not a failed upload; it is a saved one.
         if (!isOnline()) return Result.failure(offlineFailure())
+        // #246: same contract for the local-network gate — an ungranted LAN
+        // target produces no evidence record and no request either.
+        if (!canReach(config.baseUrl)) return Result.failure(localNetworkFailure())
 
         val mediaType = if (isOgg(audioFile)) "audio/ogg" else "audio/wav"
         val uploadName = if (isOgg(audioFile)) "audio.ogg" else "audio.wav"
@@ -370,6 +393,17 @@ class SttRequestRunner(
     )
 
     /**
+     * #246: the failure an ungranted LAN target reports — no HTTP code,
+     * because nothing was asked; the audio is kept and transcribes once the
+     * permission is granted.
+     */
+    private fun localNetworkFailure(): SttRequestException = SttRequestException(
+        LOCAL_NETWORK_MESSAGE,
+        httpCode = null,
+        failure = SttFailure.LOCAL_NETWORK
+    )
+
+    /**
      * #183: the user/log visible message, with the server's wait advice.
      */
     private fun httpMessage(code: Int, retryAfterMs: Long?): String =
@@ -501,6 +535,13 @@ class SttRequestRunner(
          * error sentence: the audio is saved and will transcribe later.
          */
         const val OFFLINE_MESSAGE = "No usable network — saved for later"
+
+        /**
+         * #246: what an ungranted local-network target reports. Not an error
+         * sentence: the audio is saved and transcribes once the Android 17
+         * permission is granted.
+         */
+        const val LOCAL_NETWORK_MESSAGE = "Local network access not granted — saved for later"
 
         /**
          * #183: ceiling for ONE wait. A gateway that asks for more is obeyed

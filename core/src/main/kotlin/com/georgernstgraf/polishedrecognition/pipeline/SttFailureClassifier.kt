@@ -68,7 +68,21 @@ enum class SttFailure {
      * manual Retry STT). The class exists so the journal, the ring and the IME
      * can say "offline — saved" instead of "transcription failed".
      */
-    OFFLINE
+    OFFLINE,
+
+    /**
+     * #246: targeting 37 — the target is a local-network address (RFC 1918,
+     * link-local, `fc00::/7`, `.local`) and Android 17's
+     * `ACCESS_LOCAL_NETWORK` grant is missing, so the request was not
+     * attempted at all.
+     *
+     * Like [OFFLINE] this is not an error and must stay distinguishable from
+     * it (#186's gate contract): the audio is kept, a granted permission heals
+     * the session (Retry STT / the next entry), and the IME opens the system
+     * dialog instead of only showing a Toast. Loopback and public endpoints are
+     * never classified this way — the permission only gates LAN traffic.
+     */
+    LOCAL_NETWORK
 }
 
 /**
@@ -99,15 +113,22 @@ object SttFailureClassifier {
      *   than the missing network. Only ever `true` on a path that already
      *   decided not to ask — a `false` value leaves the whole matrix as it
      *   was.
+     * @param localBlocked #246: the target is a LAN address and Android 17's
+     *   `ACCESS_LOCAL_NETWORK` grant is missing (the `:app`
+     *   `LocalNetworkGate`). Like [offline] it is only ever `true` on a path
+     *   that decided not to ask; `offline` still wins when both are set,
+     *   because "no network at all" is the stronger fact.
      */
     fun classify(
         httpCode: Int?,
         throwable: Throwable? = null,
         envelopeUnusable: Boolean = false,
         providerError: ProviderError? = null,
-        offline: Boolean = false
+        offline: Boolean = false,
+        localBlocked: Boolean = false
     ): SttFailure {
         if (offline) return SttFailure.OFFLINE
+        if (localBlocked) return SttFailure.LOCAL_NETWORK
         if (envelopeUnusable) return SttFailure.PROTOCOL
         if (httpCode != null) {
             return when {

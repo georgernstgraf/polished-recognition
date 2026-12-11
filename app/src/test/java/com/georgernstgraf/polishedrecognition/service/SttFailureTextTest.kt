@@ -106,4 +106,26 @@ class SttFailureTextTest {
         assertThat(service.failureText(IllegalStateException()))
             .isEqualTo(service.getString(R.string.ime_error))
     }
+
+    @Test
+    fun `a local-network block says which permission is missing (#246)`() {
+        assertThat(SttFailureText.resFor(SttFailure.LOCAL_NETWORK))
+            .isEqualTo(R.string.ime_stt_local_network)
+
+        val text = service.failureText(
+            SttRequestRunner.SttRequestException(
+                "Local network access not granted — saved for later",
+                null,
+                SttFailure.LOCAL_NETWORK
+            )
+        )
+
+        // hint names the action, detail says the audio is safe — and the text
+        // never claims the dictation failed
+        assertThat(text).isEqualTo(
+            service.getString(R.string.ime_stt_local_network) +
+                "\n" +
+                "Local network access not granted — saved for later"
+        )
+    }
 }

@@ -115,7 +115,7 @@
             android:theme="@style/Theme.PolishedRecognition.Plain.Transparent" />
 
         <activity
-            android:name=".ui.MicrophonePermissionActivity"
+            android:name=".ui.PermissionTrampolineActivity"
             android:exported="false"
             android:theme="@style/Theme.PolishedRecognition.Plain.Transparent"
             android:excludeFromRecents="true" />

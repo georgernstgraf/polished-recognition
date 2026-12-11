@@ -43,7 +43,16 @@ object RecoveryReason {
          * the network is back (reconnect in the Workbench, next entry, or the
          * manual Retry STT).
          */
-        OFFLINE
+        OFFLINE,
+
+        /**
+         * #246: recorded as a LAN target without Android 17's
+         * `ACCESS_LOCAL_NETWORK` grant — no request was made. Not an error
+         * either: the audio is kept and the session transcribes once the
+         * permission is granted (granting it heals the state, like a
+         * reconnect does for [OFFLINE]).
+         */
+        LOCAL_NETWORK
     }
 
     fun of(completed: Boolean, failureClass: String?): Kind = when {
@@ -54,6 +63,7 @@ object RecoveryReason {
         failureClass == "TERMINAL" -> Kind.TERMINAL
         failureClass == "BUDGET" -> Kind.BUDGET
         failureClass == "OFFLINE" -> Kind.OFFLINE
+        failureClass == "LOCAL_NETWORK" -> Kind.LOCAL_NETWORK
         else -> Kind.INTERRUPTED
     }
 
@@ -77,7 +87,9 @@ object RecoveryReason {
      * #186: an OFFLINE session is the strongest case of "heals by waiting" —
      * it never reached the provider at all — so it is auto-retryable like a
      * network failure; the runner's gate keeps an attempt that happens while
-     * still offline at zero requests.
+     * still offline at zero requests. #246: the same holds for
+     * `LOCAL_NETWORK` — a granted permission heals the state, and until then
+     * the LAN gate keeps every attempt at zero requests.
      */
     fun autoRetryable(kind: Kind): Boolean =
         kind != Kind.AUTH && kind != Kind.BUDGET && kind != Kind.COMPLETED

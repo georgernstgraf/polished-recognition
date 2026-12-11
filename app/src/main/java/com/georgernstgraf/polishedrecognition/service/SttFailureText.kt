@@ -32,6 +32,10 @@ object SttFailureText {
         // #186: nothing was sent — say so, and say the audio is safe. This is
         // the one "failure" that fixes itself, so the hint promises that.
         SttFailure.OFFLINE -> R.string.ime_stt_offline
+        // #246: Android 17 refused the LAN target for a missing permission —
+        // the action is granting it (the Providers screen or the IME's
+        // trampoline), and the audio is kept.
+        SttFailure.LOCAL_NETWORK -> R.string.ime_stt_local_network
         SttFailure.TRANSIENT, SttFailure.TERMINAL, null -> null
     }
 }

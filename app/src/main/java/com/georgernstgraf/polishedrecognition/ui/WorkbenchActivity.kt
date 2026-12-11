@@ -1537,6 +1537,7 @@ class WorkbenchActivity : Activity() {
                 RecoveryReason.Kind.TERMINAL -> R.string.recovery_reason_terminal
                 RecoveryReason.Kind.INTERRUPTED -> R.string.recovery_reason_interrupted
                 RecoveryReason.Kind.OFFLINE -> R.string.recovery_reason_offline
+                RecoveryReason.Kind.LOCAL_NETWORK -> R.string.recovery_reason_local_network
             }
         )
     }

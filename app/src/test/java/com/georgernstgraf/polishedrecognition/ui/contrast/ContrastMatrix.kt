@@ -7,7 +7,7 @@ import android.view.View
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.ui.AdvancedActivity
 import com.georgernstgraf.polishedrecognition.ui.CrashDialogActivity
-import com.georgernstgraf.polishedrecognition.ui.MicrophonePermissionActivity
+import com.georgernstgraf.polishedrecognition.ui.PermissionTrampolineActivity
 import com.georgernstgraf.polishedrecognition.ui.OutputControlActivity
 import com.georgernstgraf.polishedrecognition.ui.ProvidersActivity
 import com.georgernstgraf.polishedrecognition.ui.PromptsActivity
@@ -48,7 +48,7 @@ object ContrastMatrix {
     const val SCREEN_CRASH = "CrashDialogActivity"
     const val SCREEN_HINT = "SettingsHintActivity"
     const val SCREEN_IME = "ImeVoiceInput"
-    const val SCREEN_MIC = "MicrophonePermissionActivity"
+    const val SCREEN_MIC = "PermissionTrampolineActivity"
 
     /** A screen to audit: its root view, or a [note] when it has nothing to measure. */
     data class Screen(
@@ -221,7 +221,7 @@ object ContrastMatrix {
      * explicitly instead of being silently dropped from the matrix.
      */
     private fun microphonePermission(themeRes: Int): Screen {
-        launch(MicrophonePermissionActivity::class.java, themeRes)
+        launch(PermissionTrampolineActivity::class.java, themeRes)
         return Screen(
             SCREEN_MIC,
             root = null,

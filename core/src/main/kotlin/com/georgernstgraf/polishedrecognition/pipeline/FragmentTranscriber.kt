@@ -56,7 +56,10 @@ import java.util.concurrent.atomic.AtomicLong
  * hammered — one dictation can never produce more than one budget request, and
  * an offline session costs zero. [resetFailures] clears the latch, because a
  * new run may carry the token the user just fixed (or a budget they just
- * topped up, or a network that is back).
+ * topped up, or a network that is back). #246 adds
+ * [SttFailure.LOCAL_NETWORK] to the same latch: an ungranted Android-17
+ * permission is session-wide, so every further fragment would fail at the
+ * gate with zero requests — one cause, one message.
  *
  * **Acoustic pre-roll (#117 round 2):** each fragment's UPLOAD is composed
  * as `preRoll + fragment` byte-concatenation (OGG chaining makes that a
@@ -226,6 +229,16 @@ class FragmentTranscriber(
          * class (`OFFLINE`) is what the ring and the auto path act on.
          */
         const val OFFLINE_BLOCKED_MESSAGE = "No usable network — saved for later"
+
+        /**
+         * #246: the same for a session blocked by Android 17's
+         * `ACCESS_LOCAL_NETWORK` gate. Not an error — the audio is kept and
+         * transcribes once the permission is granted; the class
+         * (`LOCAL_NETWORK`) is what the ring, the recovery UI and the IME act
+         * on.
+         */
+        const val LOCAL_NETWORK_BLOCKED_MESSAGE =
+            "Local network access not granted — saved for later"
 
         /**
          * #205: the DISPLAY placeholder for a contiguous gap of finally-failed
@@ -583,12 +596,13 @@ class FragmentTranscriber(
                 // requests — the remaining fragments are recorded without one
                 // (see process).
                 if (ex.failure == SttFailure.AUTH || ex.failure == SttFailure.BUDGET ||
-                    ex.failure == SttFailure.OFFLINE
+                    ex.failure == SttFailure.OFFLINE || ex.failure == SttFailure.LOCAL_NETWORK
                 ) {
                     if (blockedFailure != ex.failure) {
                         val what = when (ex.failure) {
                             SttFailure.AUTH -> "auth"
                             SttFailure.BUDGET -> "budget"
+                            SttFailure.LOCAL_NETWORK -> "local network"
                             else -> "offline"
                         }
                         CoreLog.w(TAG, "$what rejected (HTTP ${ex.httpCode}) — pausing STT for this session")
@@ -669,6 +683,7 @@ class FragmentTranscriber(
         SttFailure.BUDGET -> BUDGET_BLOCKED_MESSAGE
         SttFailure.AUTH -> AUTH_BLOCKED_MESSAGE
         SttFailure.OFFLINE -> OFFLINE_BLOCKED_MESSAGE
+        SttFailure.LOCAL_NETWORK -> LOCAL_NETWORK_BLOCKED_MESSAGE
         else -> "STT paused for this session (${failure.name})"
     }
 

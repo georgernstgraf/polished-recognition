@@ -228,6 +228,13 @@ class FragmentTranscriberTest {
         failure = SttFailure.AUTH
     )
 
+    /** #246: the Android-17 LAN gate — no request was made, the audio is kept. */
+    private fun localNetworkFailure() = SttRequestRunner.SttRequestException(
+        SttRequestRunner.LOCAL_NETWORK_MESSAGE,
+        httpCode = null,
+        failure = SttFailure.LOCAL_NETWORK
+    )
+
     /**
      * #75: the measured refusal — a 429 whose body names the provider's spend
      * cap. It carries the parsed error and the limits, exactly as the runner
@@ -1208,4 +1215,68 @@ class FragmentTranscriberTest {
             "eins ${FragmentTranscriber.PENDING_MARKER} drei" to 1
         ).inOrder()
     }
+
+    /**
+     * #246: an ungranted LAN permission is session-wide — the first fragment
+     * latches the session, every further fragment fails WITHOUT a request and
+     * carries its own reason so the audio and the journal survive.
+     */
+    @Test
+    fun `a local-network failure latches the session without further requests`() = runBlocking {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns
+            Result.failure(localNetworkFailure())
+        val journal = FragmentJournal(File(tmp.root, "journal-lan"))
+        val lan = FragmentTranscriber(
+            sttRunner = sttRunner,
+            configProvider = { config },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            journal = journal,
+            sessionId = "s246"
+        )
+        lan.start()
+        lan.offer(fragment(0))
+        lan.offer(fragment(1))
+        lan.offer(fragment(2))
+        val drained = lan.drain()
+
+        coVerify(exactly = 1) { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) }
+        assertThat(drained.failedIndex).isEqualTo(0)
+        assertThat(drained.chunkCount).isEqualTo(3)
+        assertThat(drained.failure!!.failure).isEqualTo(SttFailure.LOCAL_NETWORK)
+        // every fragment — the latched ones included — carries its class and
+        // keeps its audio, so a granted permission can re-run them
+        for (index in 0..2) {
+            val record = journal.readRecord("s246", index)!!
+            assertThat(record.state).isEqualTo(FragmentJournal.State.PENDING.name)
+            assertThat(record.failureClass).isEqualTo(SttFailure.LOCAL_NETWORK.name)
+        }
+        lan.cancel()
+        Unit
+    }
+
+    /**
+     * #246: the latch heals — a granted permission is a new state, exactly
+     * like a reconnect for OFFLINE, so Send re-runs the failed fragments.
+     */
+    @Test
+    fun `resetting failures clears the local-network latch so a granted permission can retry`() =
+        runBlocking {
+            coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns
+                Result.failure(localNetworkFailure())
+            transcriber.start()
+            transcriber.offer(fragment(0))
+            transcriber.offer(fragment(1))
+            transcriber.drain()
+            coVerify(exactly = 1) { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) }
+
+            // the user granted the permission in Providers, then tapped Send
+            coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns ok("zwei")
+            transcriber.resetFailures()
+            val drained = transcriber.drain()
+
+            coVerify(exactly = 3) { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) }
+            assertThat(drained.failure).isNull()
+            assertThat(drained.chunkCount).isEqualTo(2)
+            assertThat(drained.text).isNotEmpty()
+        }
 }

@@ -43,12 +43,14 @@ import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.config.LanguageOptions
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
+import com.georgernstgraf.polishedrecognition.network.LocalNetworkPermission
+import com.georgernstgraf.polishedrecognition.pipeline.SttFailure
 import com.georgernstgraf.polishedrecognition.pipeline.SttRequestRunner
 import com.georgernstgraf.polishedrecognition.pipeline.TranscriptionPipeline
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.georgernstgraf.polishedrecognition.ui.HelpActivity
 import com.georgernstgraf.polishedrecognition.ui.ImeToastStripHost
-import com.georgernstgraf.polishedrecognition.ui.MicrophonePermissionActivity
+import com.georgernstgraf.polishedrecognition.ui.PermissionTrampolineActivity
 import com.georgernstgraf.polishedrecognition.ui.SettingsActivity
 import com.georgernstgraf.polishedrecognition.ui.SettingsHintActivity
 import com.georgernstgraf.polishedrecognition.ui.Toasts
@@ -1088,10 +1090,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
             controller.start { handleEvent(it) }
             scheduleMicGuard()
         } else {
-            startActivity(
-                Intent(this, MicrophonePermissionActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
+            startActivity(PermissionTrampolineActivity.microphone(this))
         }
     }
 
@@ -1203,6 +1202,14 @@ open class PolishedVoiceInputIME : InputMethodService() {
                     handleCompletedSuccess(text, event)
                 } else {
                     showToast(failureText(result.exceptionOrNull()))
+                    // #246: a dictation blocked by the local-network gate
+                    // opens the SYSTEM dialog instead of leaving the user with
+                    // a Toast only (the service may not ask itself).
+                    if ((result.exceptionOrNull() as? SttRequestRunner.SttRequestException)?.failure ==
+                        SttFailure.LOCAL_NETWORK
+                    ) {
+                        requestLocalNetworkPermission()
+                    }
                 }
                 applyUiState()
             }
@@ -1896,6 +1903,29 @@ open class PolishedVoiceInputIME : InputMethodService() {
 
     private fun hasMicPermission(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /**
+     * #246: the IME is the fallback request path for Android 17's
+     * `ACCESS_LOCAL_NETWORK` — after a dictation failed at the LAN gate, the
+     * user sees the system dialog right away. The primary site is the
+     * Providers screen; below API 37 the permission does not exist and nothing
+     * happens.
+     */
+    private fun requestLocalNetworkPermission() {
+        if (Build.VERSION.SDK_INT < 37) return
+        if (hasLocalNetworkPermission()) return
+        startActivity(
+            PermissionTrampolineActivity.intent(
+                this, LocalNetworkPermission.ACCESS_LOCAL_NETWORK
+            )
+        )
+    }
+
+    /** #246: only ever `true` from API 37 on — older runtimes have no such permission. */
+    private fun hasLocalNetworkPermission(): Boolean =
+        Build.VERSION.SDK_INT >= 37 &&
+            ContextCompat.checkSelfPermission(this, LocalNetworkPermission.ACCESS_LOCAL_NETWORK) ==
             PackageManager.PERMISSION_GRANTED
 
     private fun openKeyboardSettings() {

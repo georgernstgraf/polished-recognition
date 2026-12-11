@@ -2,7 +2,9 @@ package com.georgernstgraf.polishedrecognition
 
 import android.app.Application
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.os.Build
 import android.os.Process
 import android.util.Log
 import com.georgernstgraf.polishedrecognition.api.OpenAiChatApiService
@@ -13,6 +15,8 @@ import com.georgernstgraf.polishedrecognition.config.SttFragmentSizer
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
 import com.georgernstgraf.polishedrecognition.network.AndroidNetworkStatus
 import com.georgernstgraf.polishedrecognition.network.AndroidReconnectMonitor
+import com.georgernstgraf.polishedrecognition.network.LocalNetworkGate
+import com.georgernstgraf.polishedrecognition.network.LocalNetworkPermission
 import com.georgernstgraf.polishedrecognition.network.NetworkGate
 import com.georgernstgraf.polishedrecognition.network.NetworkStatus
 import com.georgernstgraf.polishedrecognition.network.ReconnectMonitor
@@ -136,6 +140,18 @@ class PolishedRecognitionApp : Application() {
     /** #226: guards [startBackgroundRecovery] — the trigger fires once. */
     internal var backgroundRecoveryStarted = false
 
+    /**
+     * #246: is Android 17's `ACCESS_LOCAL_NETWORK` granted? Only ever
+     * consulted from API 37 on — below it the permission does not exist, so
+     * asking would report "denied" for a gate that never applies (the #245
+     * InlinedApi lesson, inverted). The string literal lives in
+     * [LocalNetworkPermission].
+     */
+    private fun hasLocalNetworkPermission(): Boolean =
+        Build.VERSION.SDK_INT >= 37 &&
+            checkSelfPermission(LocalNetworkPermission.ACCESS_LOCAL_NETWORK) ==
+            PackageManager.PERMISSION_GRANTED
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**
@@ -255,6 +271,16 @@ class PolishedRecognitionApp : Application() {
     }
 
     val transcriptionPipeline by lazy {
+        // #246: the Android-17 local-network gate. Both the STT runner and the
+        // polish call share this ONE lambda: a LAN target without the grant is
+        // blocked (fail-open everywhere else — public and loopback targets are
+        // never affected, and below API 37 the permission does not exist).
+        val canReach: (String) -> Boolean = { baseUrl ->
+            !LocalNetworkGate.blocked(
+                LocalNetworkGate.hostOf(baseUrl),
+                hasLocalNetworkPermission()
+            )
+        }
         TranscriptionPipeline(
             getSttApi = { baseUrl -> getSttApi(baseUrl) },
             getChatApi = { baseUrl -> getChatApi(baseUrl) },
@@ -264,6 +290,8 @@ class PolishedRecognitionApp : Application() {
             // #186: the polish call is a request too — offline it must not go
             // out, and the raw text is what the session keeps.
             isOnline = { NetworkGate.shouldAttempt(networkStatus.isValidated()) },
+            // #246: the polish call may target a LAN LLM endpoint as well.
+            canReach = canReach,
             sttRunner = SttRequestRunner(
                 getSttApi = { baseUrl -> getSttApi(baseUrl) },
                 logger = jsonLogger,
@@ -272,6 +300,8 @@ class PolishedRecognitionApp : Application() {
                 // journal replay and the legacy chunk path, so one wiring
                 // covers all three.
                 isOnline = { NetworkGate.shouldAttempt(networkStatus.isValidated()) },
+                // #246: Android 17's ACCESS_LOCAL_NETWORK gate.
+                canReach = canReach,
                 // Per-provider latency profile feed (#116 Phase 2): every
                 // successful evidenced request is a (S, t) sample. The
                 // runner invokes this only on success with duration parsed.

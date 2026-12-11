@@ -322,6 +322,50 @@ class TranscriptionPipelineTest {
         verify(exactly = 0) { chatApi.chatSync(any(), any()) }
     }
 
+    /**
+     * #246: a LAN LLM endpoint without Android 17's local-network grant is a
+     * request the gate must stop BEFORE the round-trip — the raw text stays
+     * the session's outcome, exactly like the offline case.
+     */
+    @Test
+    fun `a blocked local-network polish keeps the raw text and reports LOCAL_NETWORK (#246)`() =
+        runBlocking {
+            mockSttSuccess()
+            val gated = TranscriptionPipeline(
+                getSttApi, getChatApi, promptStore, settingsStore,
+                canReach = { false }
+            )
+            val outcomes = mutableListOf<PipelineOutcome>()
+            gated.onOutcome = { outcomes += it }
+
+            val result = gated.transcribe(listOf(lincolnFile))
+
+            assertThat(result.isFailure).isTrue()
+            val failure = result.exceptionOrNull() as SttRequestRunner.SttRequestException
+            assertThat(failure.failure).isEqualTo(SttFailure.LOCAL_NETWORK)
+            assertThat(failure.httpCode).isNull()
+            assertThat(failure.message).isEqualTo(SttRequestRunner.LOCAL_NETWORK_MESSAGE)
+            verify(exactly = 0) { chatApi.chatSync(any(), any()) }
+            assertThat(outcomes.single().rawText).isEqualTo(lincolnGermanText)
+            assertThat(outcomes.single().llmError).isEqualTo(SttRequestRunner.LOCAL_NETWORK_MESSAGE)
+        }
+
+    @Test
+    fun `a manual re-polish at a blocked local-network target is LOCAL_NETWORK (#246)`() =
+        runBlocking {
+            val gated = TranscriptionPipeline(
+                getSttApi, getChatApi, promptStore, settingsStore,
+                canReach = { false }
+            )
+
+            val result = gated.polish("Hallo Welt", null)
+
+            assertThat(result.isFailure).isTrue()
+            assertThat((result.exceptionOrNull() as SttRequestRunner.SttRequestException).failure)
+                .isEqualTo(SttFailure.LOCAL_NETWORK)
+            verify(exactly = 0) { chatApi.chatSync(any(), any()) }
+        }
+
     @Test
     fun `raw mode writes stt-text log but no llm-prompt log`() = runBlocking {
         settingsStore.rawMode = true

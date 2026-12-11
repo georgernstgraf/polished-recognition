@@ -58,4 +58,17 @@ class RecoveryReasonTest {
         assertThat(RecoveryReason.of(false, "OFFLINE")).isEqualTo(RecoveryReason.Kind.OFFLINE)
         assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.OFFLINE)).isTrue()
     }
+
+    @Test
+    fun `a session recorded at the local-network gate has its own reason and heals by granting`() {
+        // #246: no request went out (Android 17 permission missing), so the
+        // row must not claim a network error — and granting the permission is
+        // a new state, so the automatic path may replay it
+        assertThat(RecoveryReason.of(false, "LOCAL_NETWORK"))
+            .isEqualTo(RecoveryReason.Kind.LOCAL_NETWORK)
+        assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.LOCAL_NETWORK)).isTrue()
+        // still distinguishable from the offline class it resembles
+        assertThat(RecoveryReason.Kind.LOCAL_NETWORK)
+            .isNotEqualTo(RecoveryReason.Kind.OFFLINE)
+    }
 }

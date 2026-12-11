@@ -698,4 +698,54 @@ class SttRequestRunnerTest {
     fun `the offline class is worth one attempt in the table`() {
         assertThat(runner().attemptsFor(SttFailure.OFFLINE)).isEqualTo(1)
     }
+
+    /**
+     * #246: an ungranted LAN target is blocked BEFORE anything observable —
+     * no request, no stt-upload record, no latency record — and the class is
+     * LOCAL_NETWORK, distinguishable from OFFLINE.
+     */
+    @Test
+    fun `a blocked local-network target fails as LOCAL_NETWORK without a request or evidence`() =
+        kotlinx.coroutines.runBlocking {
+            mockStt(success())
+
+            val result = SttRequestRunner(
+                getSttApi = { sttApi },
+                logger = RotatingJsonLogger(logDir),
+                sleep = { delays.add(it) },
+                isOnline = { true },
+                canReach = { false }
+            ).run(wavFile(), config, chunk = 1, chunkCount = 1)
+
+            verify(exactly = 0) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+            assertThat(File(logDir, "stt-upload.json").exists()).isFalse()
+            assertThat(File(logDir, "stt-latency.json").exists()).isFalse()
+            assertThat(delays).isEmpty()
+
+            val failure = failureOf(result)
+            assertThat(failure.failure).isEqualTo(SttFailure.LOCAL_NETWORK)
+            assertThat(failure.httpCode).isNull()
+            assertThat(failure.message).isEqualTo(SttRequestRunner.LOCAL_NETWORK_MESSAGE)
+        }
+
+    @Test
+    fun `the local-network gate receives the target url and passes a reachable one`() =
+        kotlinx.coroutines.runBlocking {
+            mockStt(success())
+            val checked = mutableListOf<String>()
+
+            SttRequestRunner(
+                getSttApi = { sttApi },
+                sleep = { },
+                canReach = { url -> checked += url; true }
+            ).run(wavFile(), config)
+
+            assertThat(checked).containsExactly(config.baseUrl)
+            Unit
+        }
+
+    @Test
+    fun `the local-network class is worth one attempt in the table`() {
+        assertThat(runner().attemptsFor(SttFailure.LOCAL_NETWORK)).isEqualTo(1)
+    }
 }
