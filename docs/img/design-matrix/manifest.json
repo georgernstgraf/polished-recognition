@@ -132,5 +132,490 @@
    "note": "first probe without reasoning control burned all 8000 tokens on reasoning and returned empty content (finish_reason length, cost 0.119492 EUR); retried once with reasoning_effort=low -> 1811 text tokens, valid SVG. All 12 sonnet cells use reasoning_effort=low"
   }
  ],
- "artifacts": []
+ "artifacts": [
+  {
+   "id": "ime-S1-qwen",
+   "part": "ime",
+   "style": "S1",
+   "family": "qwen",
+   "model": "openrouter/qwen/qwen-image-3-pro",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:f0b7cce70e134bd7306f6751e9d823d532221e403ffcd3e9974c80e1114e5d24",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S1-qwen.png",
+   "committed": "docs/img/design-matrix/ime-S1-qwen.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.081,
+   "cumulativeEur": 1.3679,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "ime-S2-qwen",
+   "part": "ime",
+   "style": "S2",
+   "family": "qwen",
+   "model": "openrouter/qwen/qwen-image-3-pro",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:59439ba4e067ed69fdf9a13d9318866599407f8e475dd205c2b760dd2d0dfe21",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S2-qwen.png",
+   "committed": "docs/img/design-matrix/ime-S2-qwen.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.081,
+   "cumulativeEur": 1.3679,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "ime-S3-qwen",
+   "part": "ime",
+   "style": "S3",
+   "family": "qwen",
+   "model": "openrouter/qwen/qwen-image-3-pro",
+   "mode": "night",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:0d119d0a1e719d1b42e693064b8bf95b111d5fa771e775459dc8c0bf1c040adf",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S3-qwen.png",
+   "committed": "docs/img/design-matrix/ime-S3-qwen.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.081,
+   "cumulativeEur": 1.3679,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "ime-S4-qwen",
+   "part": "ime",
+   "style": "S4",
+   "family": "qwen",
+   "model": "openrouter/qwen/qwen-image-3-pro",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:890d2f4fb9a678acaa5023f0515ac4125709cad96417538f273fe1118f193e57",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S4-qwen.png",
+   "committed": "docs/img/design-matrix/ime-S4-qwen.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.081,
+   "cumulativeEur": 1.3679,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "settings-S1-qwen",
+   "part": "settings",
+   "style": "S1",
+   "family": "qwen",
+   "model": "openrouter/qwen/qwen-image-3-pro",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:cdb2398ca8fe219662ea619173feae405adf641898b97cad9fc57ea64fef2711",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S1-qwen.png",
+   "committed": "docs/img/design-matrix/settings-S1-qwen.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.081,
+   "cumulativeEur": 1.3679,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "settings-S2-qwen",
+   "part": "settings",
+   "style": "S2",
+   "family": "qwen",
+   "model": "openrouter/qwen/qwen-image-3-pro",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:cb9786b13d79a64797a7d380ffe4971c1eeda176261b4a33f816a76248563ade",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S2-qwen.png",
+   "committed": "docs/img/design-matrix/settings-S2-qwen.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.081,
+   "cumulativeEur": 1.3679,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "settings-S3-qwen",
+   "part": "settings",
+   "style": "S3",
+   "family": "qwen",
+   "model": "openrouter/qwen/qwen-image-3-pro",
+   "mode": "night",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:a99e398b726c79bf02f724dedec93263e060f8d6fbee2869144f59a489688c22",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S3-qwen.png",
+   "committed": "docs/img/design-matrix/settings-S3-qwen.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.081,
+   "cumulativeEur": 1.3679,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "settings-S4-qwen",
+   "part": "settings",
+   "style": "S4",
+   "family": "qwen",
+   "model": "openrouter/qwen/qwen-image-3-pro",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:f3fc236fe37e2f0a704c9819f33bec7ad6fb3439a5cdcf039912b896cf0171da",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S4-qwen.png",
+   "committed": "docs/img/design-matrix/settings-S4-qwen.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.081,
+   "cumulativeEur": 1.3679,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "workbench-S1-qwen",
+   "part": "workbench",
+   "style": "S1",
+   "family": "qwen",
+   "model": "openrouter/qwen/qwen-image-3-pro",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png"
+   ],
+   "promptHash": "sha256:20c1e6ead623ed5a76b667e2a5caad95aff68fc4df4876b5ab0ae402414939e6",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S1-qwen.png",
+   "committed": "docs/img/design-matrix/workbench-S1-qwen.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.081,
+   "cumulativeEur": 1.3679,
+   "status": "ok",
+   "notes": "qwen accepts at most 3 input references (provider error: input_references must have between 0 and 3 items); the keyboard reference was dropped, all other workbench cells keep the 4-image set"
+  },
+  {
+   "id": "workbench-S2-qwen",
+   "part": "workbench",
+   "style": "S2",
+   "family": "qwen",
+   "model": "openrouter/qwen/qwen-image-3-pro",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png"
+   ],
+   "promptHash": "sha256:61425a3ab695cef226e58b3a146ebbe8ea4d6067b7049f0183f5f6ee6cac6987",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S2-qwen.png",
+   "committed": "docs/img/design-matrix/workbench-S2-qwen.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.081,
+   "cumulativeEur": 1.3679,
+   "status": "ok",
+   "notes": "qwen accepts at most 3 input references (provider error: input_references must have between 0 and 3 items); the keyboard reference was dropped, all other workbench cells keep the 4-image set"
+  },
+  {
+   "id": "workbench-S3-qwen",
+   "part": "workbench",
+   "style": "S3",
+   "family": "qwen",
+   "model": "openrouter/qwen/qwen-image-3-pro",
+   "mode": "night",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png"
+   ],
+   "promptHash": "sha256:a4ff08070cc0b78f22c2d3bce9f39517de317daa47c75ea3af5ea2c2aa7e1233",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S3-qwen.png",
+   "committed": "docs/img/design-matrix/workbench-S3-qwen.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.081,
+   "cumulativeEur": 1.3679,
+   "status": "ok",
+   "notes": "qwen accepts at most 3 input references (provider error: input_references must have between 0 and 3 items); the keyboard reference was dropped, all other workbench cells keep the 4-image set"
+  },
+  {
+   "id": "workbench-S4-qwen",
+   "part": "workbench",
+   "style": "S4",
+   "family": "qwen",
+   "model": "openrouter/qwen/qwen-image-3-pro",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png"
+   ],
+   "promptHash": "sha256:310ee4fb5c1b8e617291260d3ff5256485f27026a9387e0147ed5349e947c17c",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S4-qwen.png",
+   "committed": "docs/img/design-matrix/workbench-S4-qwen.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.081,
+   "cumulativeEur": 1.3679,
+   "status": "ok",
+   "notes": "qwen accepts at most 3 input references (provider error: input_references must have between 0 and 3 items); the keyboard reference was dropped, all other workbench cells keep the 4-image set"
+  },
+  {
+   "id": "ime-S1-seedream",
+   "part": "ime",
+   "style": "S1",
+   "family": "seedream",
+   "model": "openrouter/bytedance-seed/seedream-5-5",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:f0b7cce70e134bd7306f6751e9d823d532221e403ffcd3e9974c80e1114e5d24",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S1-seedream.png",
+   "committed": "docs/img/design-matrix/ime-S1-seedream.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.05367,
+   "cumulativeEur": 1.9533,
+   "status": "ok",
+   "notes": "output is 2048x2048 (square), not 720x1600 portrait; reference-accepting but ignores the portrait frame — note, no abort (plan §5 U3)"
+  },
+  {
+   "id": "ime-S2-seedream",
+   "part": "ime",
+   "style": "S2",
+   "family": "seedream",
+   "model": "openrouter/bytedance-seed/seedream-5-5",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:59439ba4e067ed69fdf9a13d9318866599407f8e475dd205c2b760dd2d0dfe21",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S2-seedream.png",
+   "committed": "docs/img/design-matrix/ime-S2-seedream.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.05367,
+   "cumulativeEur": 1.9533,
+   "status": "ok",
+   "notes": "output is 2048x2048 (square), not 720x1600 portrait; reference-accepting but ignores the portrait frame — note, no abort (plan §5 U3)"
+  },
+  {
+   "id": "ime-S3-seedream",
+   "part": "ime",
+   "style": "S3",
+   "family": "seedream",
+   "model": "openrouter/bytedance-seed/seedream-5-5",
+   "mode": "night",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:0d119d0a1e719d1b42e693064b8bf95b111d5fa771e775459dc8c0bf1c040adf",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S3-seedream.png",
+   "committed": "docs/img/design-matrix/ime-S3-seedream.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.05367,
+   "cumulativeEur": 1.9533,
+   "status": "ok",
+   "notes": "output is 2048x2048 (square), not 720x1600 portrait; reference-accepting but ignores the portrait frame — note, no abort (plan §5 U3)"
+  },
+  {
+   "id": "ime-S4-seedream",
+   "part": "ime",
+   "style": "S4",
+   "family": "seedream",
+   "model": "openrouter/bytedance-seed/seedream-5-5",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:890d2f4fb9a678acaa5023f0515ac4125709cad96417538f273fe1118f193e57",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S4-seedream.png",
+   "committed": "docs/img/design-matrix/ime-S4-seedream.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.05367,
+   "cumulativeEur": 1.9533,
+   "status": "ok",
+   "notes": "output is 2048x2048 (square), not 720x1600 portrait; reference-accepting but ignores the portrait frame — note, no abort (plan §5 U3)"
+  },
+  {
+   "id": "settings-S1-seedream",
+   "part": "settings",
+   "style": "S1",
+   "family": "seedream",
+   "model": "openrouter/bytedance-seed/seedream-5-5",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:cdb2398ca8fe219662ea619173feae405adf641898b97cad9fc57ea64fef2711",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S1-seedream.png",
+   "committed": "docs/img/design-matrix/settings-S1-seedream.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.05367,
+   "cumulativeEur": 1.9533,
+   "status": "ok",
+   "notes": "output is 2048x2048 (square), not 720x1600 portrait; reference-accepting but ignores the portrait frame — note, no abort (plan §5 U3)"
+  },
+  {
+   "id": "settings-S2-seedream",
+   "part": "settings",
+   "style": "S2",
+   "family": "seedream",
+   "model": "openrouter/bytedance-seed/seedream-5-5",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:cb9786b13d79a64797a7d380ffe4971c1eeda176261b4a33f816a76248563ade",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S2-seedream.png",
+   "committed": "docs/img/design-matrix/settings-S2-seedream.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.05367,
+   "cumulativeEur": 1.9533,
+   "status": "ok",
+   "notes": "output is 2048x2048 (square), not 720x1600 portrait; reference-accepting but ignores the portrait frame — note, no abort (plan §5 U3)"
+  },
+  {
+   "id": "settings-S3-seedream",
+   "part": "settings",
+   "style": "S3",
+   "family": "seedream",
+   "model": "openrouter/bytedance-seed/seedream-5-5",
+   "mode": "night",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:a99e398b726c79bf02f724dedec93263e060f8d6fbee2869144f59a489688c22",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S3-seedream.png",
+   "committed": "docs/img/design-matrix/settings-S3-seedream.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.05367,
+   "cumulativeEur": 1.9533,
+   "status": "ok",
+   "notes": "output is 2048x2048 (square), not 720x1600 portrait; reference-accepting but ignores the portrait frame — note, no abort (plan §5 U3)"
+  },
+  {
+   "id": "settings-S4-seedream",
+   "part": "settings",
+   "style": "S4",
+   "family": "seedream",
+   "model": "openrouter/bytedance-seed/seedream-5-5",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:f3fc236fe37e2f0a704c9819f33bec7ad6fb3439a5cdcf039912b896cf0171da",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S4-seedream.png",
+   "committed": "docs/img/design-matrix/settings-S4-seedream.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.05367,
+   "cumulativeEur": 1.9533,
+   "status": "ok",
+   "notes": "output is 2048x2048 (square), not 720x1600 portrait; reference-accepting but ignores the portrait frame — note, no abort (plan §5 U3)"
+  },
+  {
+   "id": "workbench-S1-seedream",
+   "part": "workbench",
+   "style": "S1",
+   "family": "seedream",
+   "model": "openrouter/bytedance-seed/seedream-5-5",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png",
+    "workbench-new-keyboard.png"
+   ],
+   "promptHash": "sha256:20c1e6ead623ed5a76b667e2a5caad95aff68fc4df4876b5ab0ae402414939e6",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S1-seedream.png",
+   "committed": "docs/img/design-matrix/workbench-S1-seedream.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.05367,
+   "cumulativeEur": 1.9533,
+   "status": "ok",
+   "notes": "output is 2048x2048 (square), not 720x1600 portrait; reference-accepting but ignores the portrait frame — note, no abort (plan §5 U3)"
+  },
+  {
+   "id": "workbench-S2-seedream",
+   "part": "workbench",
+   "style": "S2",
+   "family": "seedream",
+   "model": "openrouter/bytedance-seed/seedream-5-5",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png",
+    "workbench-new-keyboard.png"
+   ],
+   "promptHash": "sha256:61425a3ab695cef226e58b3a146ebbe8ea4d6067b7049f0183f5f6ee6cac6987",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S2-seedream.png",
+   "committed": "docs/img/design-matrix/workbench-S2-seedream.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.05367,
+   "cumulativeEur": 1.9533,
+   "status": "ok",
+   "notes": "output is 2048x2048 (square), not 720x1600 portrait; reference-accepting but ignores the portrait frame — note, no abort (plan §5 U3)"
+  },
+  {
+   "id": "workbench-S3-seedream",
+   "part": "workbench",
+   "style": "S3",
+   "family": "seedream",
+   "model": "openrouter/bytedance-seed/seedream-5-5",
+   "mode": "night",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png",
+    "workbench-new-keyboard.png"
+   ],
+   "promptHash": "sha256:a4ff08070cc0b78f22c2d3bce9f39517de317daa47c75ea3af5ea2c2aa7e1233",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S3-seedream.png",
+   "committed": "docs/img/design-matrix/workbench-S3-seedream.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.05367,
+   "cumulativeEur": 1.9533,
+   "status": "ok",
+   "notes": "output is 2048x2048 (square), not 720x1600 portrait; reference-accepting but ignores the portrait frame — note, no abort (plan §5 U3)"
+  },
+  {
+   "id": "workbench-S4-seedream",
+   "part": "workbench",
+   "style": "S4",
+   "family": "seedream",
+   "model": "openrouter/bytedance-seed/seedream-5-5",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png",
+    "workbench-new-keyboard.png"
+   ],
+   "promptHash": "sha256:310ee4fb5c1b8e617291260d3ff5256485f27026a9387e0147ed5349e947c17c",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S4-seedream.png",
+   "committed": "docs/img/design-matrix/workbench-S4-seedream.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.05367,
+   "cumulativeEur": 1.9533,
+   "status": "ok",
+   "notes": "output is 2048x2048 (square), not 720x1600 portrait; reference-accepting but ignores the portrait frame — note, no abort (plan §5 U3)"
+  }
+ ]
 }
