@@ -110,7 +110,7 @@ markierten aber echte Schwachstellen. Die Entscheidungen dahinter:
   Manifest wäre der schlechtere Kompromiss: es würde eine fremde Datei
   weiterreichen.
 - **`checkOpNoThrow` statt `unsafeCheckOpNoThrow`:** der Ersatz ist seit API 29
-  öffentlich, `minSdk` ist 30 — keine Versionsweiche, kein `@Suppress`.
+  öffentlich, `minSdk` ist 29 (seit #245) — keine Versionsweiche, kein `@Suppress`.
 - **Testquellen bleiben außen vor:** die zwei verbleibenden `Unchecked cast`-
   Warnungen in `VoiceSessionControllerTest` (Gson-Map-Assertions auf
   `session.json`) erscheinen im Release-Compile nicht und wurden nicht

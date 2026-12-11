@@ -1112,7 +1112,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
     private fun checkMicAccess() {
         micGuardPending = false
         if (controller.state != VoiceSessionController.State.RECORDING) return
-        // minSdk 30: `checkOpNoThrow` is the public replacement for the
+        // minSdk 29: `checkOpNoThrow` is the public replacement for the
         // deprecated `unsafeCheckOpNoThrow` (deprecated in API 29).
         val mode = runCatching {
             getSystemService(AppOpsManager::class.java)
@@ -1978,11 +1978,20 @@ open class PolishedVoiceInputIME : InputMethodService() {
             return
         }
         try {
+            // minSdk 29: below 30 the microphone type buys nothing — the
+            // platform does not gate the service on it, so the typeless form
+            // (type 0) is used. From 30 up the type is required; Android 14+
+            // throws MissingForegroundServiceTypeException without it.
+            val type = if (Build.VERSION.SDK_INT >= 30) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            } else {
+                0
+            }
             ServiceCompat.startForeground(
                 this,
                 NOTIFICATION_ID,
                 buildNotification(listening),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                type
             )
             foregroundAsserted = true
             lastNotificationText = listening

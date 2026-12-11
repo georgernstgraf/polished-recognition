@@ -1,5 +1,6 @@
 package com.georgernstgraf.polishedrecognition.ui
 
+import android.app.Application
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -8,10 +9,14 @@ import android.widget.LinearLayout
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.service.PolishedVoiceInputIME
 import com.google.common.truth.Truth.assertThat
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 
 /**
@@ -22,7 +27,24 @@ import org.robolectric.shadows.ShadowToast
  * `GONE` while idle, hidden by a detach and replaced cancel-safely.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [29, 34])
 class ToastStripTest {
+
+    /**
+     * #245: on API 29 `ContextCompat.registerReceiver` builds the registration
+     * through its permission-guarded path — `<applicationId>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`,
+     * a `signature` permission the androidx.core manifest declares and the
+     * platform auto-grants to the same package. Robolectric does not auto-grant
+     * declared signature permissions inside the API-29 sandbox, so the grant is
+     * replayed here. From API 33 up the permission is never consulted.
+     */
+    @Before
+    fun grantDynamicReceiverPermission() {
+        val app = RuntimeEnvironment.getApplication() as Application
+        shadowOf(app).grantPermissions(
+            app.packageName + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        )
+    }
 
     // ---- the Workbench overlay ---------------------------------------------
 

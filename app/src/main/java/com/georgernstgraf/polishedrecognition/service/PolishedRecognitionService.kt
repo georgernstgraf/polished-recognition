@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionService
 import android.speech.RecognizerIntent
@@ -321,11 +322,18 @@ class PolishedRecognitionService : RecognitionService() {
 
     private fun startServiceForeground() {
         try {
+            // Same shape as the IME (#245, minSdk 29): type 0 below 30, the
+            // microphone type from 30 up (mandatory on Android 14+).
+            val type = if (Build.VERSION.SDK_INT >= 30) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            } else {
+                0
+            }
             ServiceCompat.startForeground(
                 this,
                 NOTIFICATION_ID,
                 buildNotification(getString(R.string.listening_notification)),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                type
             )
         } catch (_: Exception) {
         }

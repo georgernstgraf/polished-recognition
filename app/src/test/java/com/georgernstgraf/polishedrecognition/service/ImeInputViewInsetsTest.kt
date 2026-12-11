@@ -11,6 +11,7 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.RuntimeEnvironment
 
 /**
@@ -23,6 +24,7 @@ import org.robolectric.RuntimeEnvironment
  * the padding is dropped — or applied twice.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [29, 34])
 class ImeInputViewInsetsTest {
 
     private fun root(): View {
@@ -81,6 +83,13 @@ class ImeInputViewInsetsTest {
     }
 
     @Test
+    // #245: no API-29 leg. androidx's WindowInsetsCompat.Builder cannot express
+    // a display-cutout inset on API 29 — the compat builder maps type masks
+    // through WindowInsets.Builder#setInsets, which only exists from API 30
+    // (api-versions: since="30"), so the cutout inset arrives as zero here.
+    // The rules themselves run on 29 through the sibling tests; the cutout
+    // dispatch is covered on 34 and on the API-29 emulator (matrix, #245).
+    @Config(sdk = [34])
     fun `landscape cutout pads the sides`() {
         val root = root()
         val base = ImeWindowInsets.baseOf(root)

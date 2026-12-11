@@ -671,7 +671,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   steht nicht mehr im Text, sondern dimmt das Icon (`alpha 0.4`, Konstante
   `POLISHING_ALPHA`); `workbench_polishing`-String entfernt. Der
   Zusatz-Tooltip kommt nativ: `android:tooltipText` auf jedem Icon-Button
-  (API 26+, Min-SDK 30 — der Tooltip zeigt die Sprechblase beim Long Press
+  (API 26+, Min-SDK 29 — der Tooltip zeigt die Sprechblase beim Long Press
   und löst die Aktion NICHT aus), Text = die jeweilige
   contentDescription-Resource.
 - **Header space-around:** die fünf Header-Kinder sitzen in gleichen

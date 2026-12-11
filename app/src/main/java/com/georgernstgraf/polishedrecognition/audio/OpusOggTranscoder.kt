@@ -10,7 +10,7 @@ import java.nio.ByteBuffer
 /**
  * Transcodes the 16 kHz mono 16-bit WAV produced by [AudioRecorder] into an
  * Ogg/Opus file using the platform MediaCodec Opus encoder and MediaMuxer
- * (OGG muxing is API 30+, which matches the app's minSdk).
+ * (OGG muxing is API 29+, which matches the app's minSdk).
  *
  * Opus at 24 kbps is ~10x smaller than the equivalent 256 kbps WAV upload.
  * Throws on any failure — callers fall back to uploading the original WAV.

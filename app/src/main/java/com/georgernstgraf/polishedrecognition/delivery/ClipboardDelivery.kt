@@ -14,7 +14,7 @@ import android.os.PersistableBundle
  * Because the delivery is automatic, the copy is not the deliberate "copy the
  * transcript" gesture of the IME salvage path: a client dictation must not
  * land in the system clipboard history or the cloud clipboard. From API 33 the
- * clip is therefore marked `EXTRA_IS_SENSITIVE`; below that (minSdk 30) the
+ * clip is therefore marked `EXTRA_IS_SENSITIVE`; below that (minSdk 29) the
  * platform offers no protection — accepted in #166 D12.
  *
  * An empty text is a no-op: a delivery must never overwrite a real clipboard

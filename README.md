@@ -161,7 +161,8 @@ Everything sensitive — keys, prompts, logs — stays on your device. See the
 | `./gradlew test`            | Run all unit tests                   |
 
 Stack: Kotlin, Retrofit + OkHttp, AudioRecord (16 kHz mono → in-memory
-WAV), plain XML settings UI on `Theme.DeviceDefault.DayNight`. Min SDK 30.
+WAV), plain XML settings UI on `Theme.DeviceDefault.DayNight`. Min SDK 29.
+Requires Android 10 (API 29) and newer.
 No DI framework, no Room, no Compose — deliberately small and fast.
 
 Technical details (architecture, decisions, conventions, pitfalls) are

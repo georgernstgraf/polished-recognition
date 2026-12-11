@@ -29,6 +29,8 @@ class ClipboardDeliveryTest {
     }
 
     @Test
+    // The flag only exists from API 33 up; the API-29 leg of the sibling test
+    // below covers the "no protection exists" branch (#245).
     @Config(sdk = [34])
     fun `the clip is marked sensitive on api 33 and newer`() {
         ClipboardDelivery.deliver(context, "client dictation", "Workbench")
@@ -39,7 +41,7 @@ class ClipboardDeliveryTest {
     }
 
     @Test
-    @Config(sdk = [30])
+    @Config(sdk = [29, 30])
     fun `below api 33 the delivery still works without the flag`() {
         val delivered = ClipboardDelivery.deliver(context, "old device", "Workbench")
 
@@ -47,7 +49,7 @@ class ClipboardDeliveryTest {
         assertThat(clipboard().primaryClip?.getItemAt(0)?.text.toString()).isEqualTo("old device")
         // No protection exists below 33 (#166 D12, accepted) — the mechanism
         // must simply not break.
-        assertThat(Build.VERSION.SDK_INT).isEqualTo(30)
+        assertThat(Build.VERSION.SDK_INT).isLessThan(33)
         assertThat(extras()?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE, false) ?: false).isFalse()
     }
 

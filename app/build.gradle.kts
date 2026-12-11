@@ -52,7 +52,7 @@ android {
 
     defaultConfig {
         applicationId = "com.georgernstgraf.polishedrecognition"
-        minSdk = 30
+        minSdk = 29
         targetSdk = 36
         // === RELEASE INSTRUCTIONS ===
         // 1. Bump versionCode + versionName here (and the static GIT_HASH

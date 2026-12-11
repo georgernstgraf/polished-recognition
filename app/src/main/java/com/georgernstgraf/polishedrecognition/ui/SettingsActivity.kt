@@ -91,7 +91,7 @@ class SettingsActivity : Activity() {
     // `GestureBackNavigation`: lint assumes predictive back is enabled and would
     // send every back gesture straight to the dispatcher callback. This app does
     // NOT set `android:enableOnBackInvokedCallback` in the manifest (API ≤ 32
-    // devices have no dispatcher at all, minSdk 30), so the classic
+    // devices have no dispatcher at all, minSdk 29), so the classic
     // `onBackPressed` route is the LIVE path here; the dispatcher callback
     // (registered for API ≥ 33) routes into the same handler. Both paths are
     // needed; the guard in `handleBackExit` makes a double delivery a no-op.

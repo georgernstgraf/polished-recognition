@@ -14,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import java.io.File
@@ -31,6 +32,7 @@ import java.io.File
  * line), which is the device artifact the owner can read after a rotation.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [29, 34])
 class ImeRebindChurnTest {
 
     private lateinit var app: PolishedRecognitionApp
