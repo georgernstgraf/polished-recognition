@@ -616,6 +616,478 @@
    "cumulativeEur": 1.9533,
    "status": "ok",
    "notes": "output is 2048x2048 (square), not 720x1600 portrait; reference-accepting but ignores the portrait frame — note, no abort (plan §5 U3)"
+  },
+  {
+   "id": "ime-S1-gptimage",
+   "part": "ime",
+   "style": "S1",
+   "family": "gptimage",
+   "model": "openrouter/openai/gpt-image-2.5-sunburst",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:f0b7cce70e134bd7306f6751e9d823d532221e403ffcd3e9974c80e1114e5d24",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S1-gptimage.png",
+   "committed": "docs/img/design-matrix/ime-S1-gptimage.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.04456,
+   "cumulativeEur": 2.4394,
+   "status": "ok",
+   "notes": "output 1003x1568 (aspect 0.640 vs 0.450) — the model picked its own frame; note, no abort (plan §5 U3)"
+  },
+  {
+   "id": "ime-S2-gptimage",
+   "part": "ime",
+   "style": "S2",
+   "family": "gptimage",
+   "model": "openrouter/openai/gpt-image-2.5-sunburst",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:59439ba4e067ed69fdf9a13d9318866599407f8e475dd205c2b760dd2d0dfe21",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S2-gptimage.png",
+   "committed": "docs/img/design-matrix/ime-S2-gptimage.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.04456,
+   "cumulativeEur": 2.4394,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "ime-S3-gptimage",
+   "part": "ime",
+   "style": "S3",
+   "family": "gptimage",
+   "model": "openrouter/openai/gpt-image-2.5-sunburst",
+   "mode": "night",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:0d119d0a1e719d1b42e693064b8bf95b111d5fa771e775459dc8c0bf1c040adf",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S3-gptimage.png",
+   "committed": "docs/img/design-matrix/ime-S3-gptimage.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.04456,
+   "cumulativeEur": 2.4394,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "ime-S4-gptimage",
+   "part": "ime",
+   "style": "S4",
+   "family": "gptimage",
+   "model": "openrouter/openai/gpt-image-2.5-sunburst",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:890d2f4fb9a678acaa5023f0515ac4125709cad96417538f273fe1118f193e57",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S4-gptimage.png",
+   "committed": "docs/img/design-matrix/ime-S4-gptimage.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.04456,
+   "cumulativeEur": 2.4394,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "settings-S1-gptimage",
+   "part": "settings",
+   "style": "S1",
+   "family": "gptimage",
+   "model": "openrouter/openai/gpt-image-2.5-sunburst",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:cdb2398ca8fe219662ea619173feae405adf641898b97cad9fc57ea64fef2711",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S1-gptimage.png",
+   "committed": "docs/img/design-matrix/settings-S1-gptimage.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.04456,
+   "cumulativeEur": 2.4394,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "settings-S2-gptimage",
+   "part": "settings",
+   "style": "S2",
+   "family": "gptimage",
+   "model": "openrouter/openai/gpt-image-2.5-sunburst",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:cb9786b13d79a64797a7d380ffe4971c1eeda176261b4a33f816a76248563ade",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S2-gptimage.png",
+   "committed": "docs/img/design-matrix/settings-S2-gptimage.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.04456,
+   "cumulativeEur": 2.4394,
+   "status": "ok",
+   "notes": "output 1003x1568 (aspect 0.640 vs 0.450) — the model picked its own frame; note, no abort (plan §5 U3)"
+  },
+  {
+   "id": "settings-S3-gptimage",
+   "part": "settings",
+   "style": "S3",
+   "family": "gptimage",
+   "model": "openrouter/openai/gpt-image-2.5-sunburst",
+   "mode": "night",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:a99e398b726c79bf02f724dedec93263e060f8d6fbee2869144f59a489688c22",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S3-gptimage.png",
+   "committed": "docs/img/design-matrix/settings-S3-gptimage.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.04456,
+   "cumulativeEur": 2.4394,
+   "status": "ok",
+   "notes": "output 1003x1568 (aspect 0.640 vs 0.450) — the model picked its own frame; note, no abort (plan §5 U3)"
+  },
+  {
+   "id": "settings-S4-gptimage",
+   "part": "settings",
+   "style": "S4",
+   "family": "gptimage",
+   "model": "openrouter/openai/gpt-image-2.5-sunburst",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:f3fc236fe37e2f0a704c9819f33bec7ad6fb3439a5cdcf039912b896cf0171da",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S4-gptimage.png",
+   "committed": "docs/img/design-matrix/settings-S4-gptimage.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.04456,
+   "cumulativeEur": 2.4394,
+   "status": "ok",
+   "notes": "output 1003x1568 (aspect 0.640 vs 0.450) — the model picked its own frame; note, no abort (plan §5 U3)"
+  },
+  {
+   "id": "workbench-S1-gptimage",
+   "part": "workbench",
+   "style": "S1",
+   "family": "gptimage",
+   "model": "openrouter/openai/gpt-image-2.5-sunburst",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png",
+    "workbench-new-keyboard.png"
+   ],
+   "promptHash": "sha256:20c1e6ead623ed5a76b667e2a5caad95aff68fc4df4876b5ab0ae402414939e6",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S1-gptimage.png",
+   "committed": "docs/img/design-matrix/workbench-S1-gptimage.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.04456,
+   "cumulativeEur": 2.4394,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "workbench-S2-gptimage",
+   "part": "workbench",
+   "style": "S2",
+   "family": "gptimage",
+   "model": "openrouter/openai/gpt-image-2.5-sunburst",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png",
+    "workbench-new-keyboard.png"
+   ],
+   "promptHash": "sha256:61425a3ab695cef226e58b3a146ebbe8ea4d6067b7049f0183f5f6ee6cac6987",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S2-gptimage.png",
+   "committed": "docs/img/design-matrix/workbench-S2-gptimage.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.04456,
+   "cumulativeEur": 2.4394,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "workbench-S3-gptimage",
+   "part": "workbench",
+   "style": "S3",
+   "family": "gptimage",
+   "model": "openrouter/openai/gpt-image-2.5-sunburst",
+   "mode": "night",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png",
+    "workbench-new-keyboard.png"
+   ],
+   "promptHash": "sha256:a4ff08070cc0b78f22c2d3bce9f39517de317daa47c75ea3af5ea2c2aa7e1233",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S3-gptimage.png",
+   "committed": "docs/img/design-matrix/workbench-S3-gptimage.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.04456,
+   "cumulativeEur": 2.4394,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "workbench-S4-gptimage",
+   "part": "workbench",
+   "style": "S4",
+   "family": "gptimage",
+   "model": "openrouter/openai/gpt-image-2.5-sunburst",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png",
+    "workbench-new-keyboard.png"
+   ],
+   "promptHash": "sha256:310ee4fb5c1b8e617291260d3ff5256485f27026a9387e0147ed5349e947c17c",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S4-gptimage.png",
+   "committed": "docs/img/design-matrix/workbench-S4-gptimage.jpg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.04456,
+   "cumulativeEur": 2.4394,
+   "status": "ok",
+   "notes": "output 1003x1568 (aspect 0.640 vs 0.450) — the model picked its own frame; note, no abort (plan §5 U3)"
+  },
+  {
+   "id": "ime-S1-recraft",
+   "part": "ime",
+   "style": "S1",
+   "family": "recraft",
+   "model": "openrouter/recraft/recraft-v4.1-vector",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png"
+   ],
+   "promptHash": "sha256:f0b7cce70e134bd7306f6751e9d823d532221e403ffcd3e9974c80e1114e5d24",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S1-recraft.svg",
+   "committed": "docs/img/design-matrix/ime-S1-recraft.svg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.08,
+   "cumulativeEur": 3.3121,
+   "status": "ok",
+   "notes": "recraft-v4.1-vector accepts at most 1 input reference (provider error: input_references must have between 0 and 1 items); the row uses the part's main screenshot. Output is a real SVG; generate_image keeps a .png filename, the artifact is committed as .svg"
+  },
+  {
+   "id": "ime-S2-recraft",
+   "part": "ime",
+   "style": "S2",
+   "family": "recraft",
+   "model": "openrouter/recraft/recraft-v4.1-vector",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png"
+   ],
+   "promptHash": "sha256:59439ba4e067ed69fdf9a13d9318866599407f8e475dd205c2b760dd2d0dfe21",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S2-recraft.svg",
+   "committed": "docs/img/design-matrix/ime-S2-recraft.svg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.08,
+   "cumulativeEur": 3.3121,
+   "status": "ok",
+   "notes": "recraft-v4.1-vector accepts at most 1 input reference (provider error: input_references must have between 0 and 1 items); the row uses the part's main screenshot. Output is a real SVG; generate_image keeps a .png filename, the artifact is committed as .svg"
+  },
+  {
+   "id": "ime-S3-recraft",
+   "part": "ime",
+   "style": "S3",
+   "family": "recraft",
+   "model": "openrouter/recraft/recraft-v4.1-vector",
+   "mode": "night",
+   "refs": [
+    "ime-recording.png"
+   ],
+   "promptHash": "sha256:0d119d0a1e719d1b42e693064b8bf95b111d5fa771e775459dc8c0bf1c040adf",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S3-recraft.svg",
+   "committed": "docs/img/design-matrix/ime-S3-recraft.svg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.08,
+   "cumulativeEur": 3.3121,
+   "status": "ok",
+   "notes": "recraft-v4.1-vector accepts at most 1 input reference (provider error: input_references must have between 0 and 1 items); the row uses the part's main screenshot. Output is a real SVG; generate_image keeps a .png filename, the artifact is committed as .svg"
+  },
+  {
+   "id": "ime-S4-recraft",
+   "part": "ime",
+   "style": "S4",
+   "family": "recraft",
+   "model": "openrouter/recraft/recraft-v4.1-vector",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png"
+   ],
+   "promptHash": "sha256:890d2f4fb9a678acaa5023f0515ac4125709cad96417538f273fe1118f193e57",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S4-recraft.svg",
+   "committed": "docs/img/design-matrix/ime-S4-recraft.svg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.08,
+   "cumulativeEur": 3.3121,
+   "status": "ok",
+   "notes": "recraft-v4.1-vector accepts at most 1 input reference (provider error: input_references must have between 0 and 1 items); the row uses the part's main screenshot. Output is a real SVG; generate_image keeps a .png filename, the artifact is committed as .svg"
+  },
+  {
+   "id": "settings-S1-recraft",
+   "part": "settings",
+   "style": "S1",
+   "family": "recraft",
+   "model": "openrouter/recraft/recraft-v4.1-vector",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:cdb2398ca8fe219662ea619173feae405adf641898b97cad9fc57ea64fef2711",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S1-recraft.svg",
+   "committed": "docs/img/design-matrix/settings-S1-recraft.svg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.08,
+   "cumulativeEur": 3.3121,
+   "status": "ok",
+   "notes": "recraft-v4.1-vector accepts at most 1 input reference (provider error: input_references must have between 0 and 1 items); the row uses the part's main screenshot. Output is a real SVG; generate_image keeps a .png filename, the artifact is committed as .svg; this SVG exceeds the 300 KB per-file cap (≈390-434 KB of vector path data) — the cap was set for raster previews, the folder total stays far below 12 MB"
+  },
+  {
+   "id": "settings-S2-recraft",
+   "part": "settings",
+   "style": "S2",
+   "family": "recraft",
+   "model": "openrouter/recraft/recraft-v4.1-vector",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:cb9786b13d79a64797a7d380ffe4971c1eeda176261b4a33f816a76248563ade",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S2-recraft.svg",
+   "committed": "docs/img/design-matrix/settings-S2-recraft.svg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.08,
+   "cumulativeEur": 3.3121,
+   "status": "ok",
+   "notes": "recraft-v4.1-vector accepts at most 1 input reference (provider error: input_references must have between 0 and 1 items); the row uses the part's main screenshot. Output is a real SVG; generate_image keeps a .png filename, the artifact is committed as .svg; this SVG exceeds the 300 KB per-file cap (≈390-434 KB of vector path data) — the cap was set for raster previews, the folder total stays far below 12 MB"
+  },
+  {
+   "id": "settings-S3-recraft",
+   "part": "settings",
+   "style": "S3",
+   "family": "recraft",
+   "model": "openrouter/recraft/recraft-v4.1-vector",
+   "mode": "night",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:a99e398b726c79bf02f724dedec93263e060f8d6fbee2869144f59a489688c22",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S3-recraft.svg",
+   "committed": "docs/img/design-matrix/settings-S3-recraft.svg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.08,
+   "cumulativeEur": 3.3121,
+   "status": "ok",
+   "notes": "recraft-v4.1-vector accepts at most 1 input reference (provider error: input_references must have between 0 and 1 items); the row uses the part's main screenshot. Output is a real SVG; generate_image keeps a .png filename, the artifact is committed as .svg; this SVG exceeds the 300 KB per-file cap (≈390-434 KB of vector path data) — the cap was set for raster previews, the folder total stays far below 12 MB"
+  },
+  {
+   "id": "settings-S4-recraft",
+   "part": "settings",
+   "style": "S4",
+   "family": "recraft",
+   "model": "openrouter/recraft/recraft-v4.1-vector",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:f3fc236fe37e2f0a704c9819f33bec7ad6fb3439a5cdcf039912b896cf0171da",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S4-recraft.svg",
+   "committed": "docs/img/design-matrix/settings-S4-recraft.svg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.08,
+   "cumulativeEur": 3.3121,
+   "status": "ok",
+   "notes": "recraft-v4.1-vector accepts at most 1 input reference (provider error: input_references must have between 0 and 1 items); the row uses the part's main screenshot. Output is a real SVG; generate_image keeps a .png filename, the artifact is committed as .svg; this SVG exceeds the 300 KB per-file cap (≈390-434 KB of vector path data) — the cap was set for raster previews, the folder total stays far below 12 MB"
+  },
+  {
+   "id": "workbench-S1-recraft",
+   "part": "workbench",
+   "style": "S1",
+   "family": "recraft",
+   "model": "openrouter/recraft/recraft-v4.1-vector",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png"
+   ],
+   "promptHash": "sha256:20c1e6ead623ed5a76b667e2a5caad95aff68fc4df4876b5ab0ae402414939e6",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S1-recraft.svg",
+   "committed": "docs/img/design-matrix/workbench-S1-recraft.svg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.08,
+   "cumulativeEur": 3.3121,
+   "status": "ok",
+   "notes": "recraft-v4.1-vector accepts at most 1 input reference (provider error: input_references must have between 0 and 1 items); the row uses the part's main screenshot. Output is a real SVG; generate_image keeps a .png filename, the artifact is committed as .svg"
+  },
+  {
+   "id": "workbench-S2-recraft",
+   "part": "workbench",
+   "style": "S2",
+   "family": "recraft",
+   "model": "openrouter/recraft/recraft-v4.1-vector",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png"
+   ],
+   "promptHash": "sha256:61425a3ab695cef226e58b3a146ebbe8ea4d6067b7049f0183f5f6ee6cac6987",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S2-recraft.svg",
+   "committed": "docs/img/design-matrix/workbench-S2-recraft.svg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.08,
+   "cumulativeEur": 3.3121,
+   "status": "ok",
+   "notes": "recraft-v4.1-vector accepts at most 1 input reference (provider error: input_references must have between 0 and 1 items); the row uses the part's main screenshot. Output is a real SVG; generate_image keeps a .png filename, the artifact is committed as .svg"
+  },
+  {
+   "id": "workbench-S3-recraft",
+   "part": "workbench",
+   "style": "S3",
+   "family": "recraft",
+   "model": "openrouter/recraft/recraft-v4.1-vector",
+   "mode": "night",
+   "refs": [
+    "workbench-new.png"
+   ],
+   "promptHash": "sha256:a4ff08070cc0b78f22c2d3bce9f39517de317daa47c75ea3af5ea2c2aa7e1233",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S3-recraft.svg",
+   "committed": "docs/img/design-matrix/workbench-S3-recraft.svg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.08,
+   "cumulativeEur": 3.3121,
+   "status": "ok",
+   "notes": "recraft-v4.1-vector accepts at most 1 input reference (provider error: input_references must have between 0 and 1 items); the row uses the part's main screenshot. Output is a real SVG; generate_image keeps a .png filename, the artifact is committed as .svg"
+  },
+  {
+   "id": "workbench-S4-recraft",
+   "part": "workbench",
+   "style": "S4",
+   "family": "recraft",
+   "model": "openrouter/recraft/recraft-v4.1-vector",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png"
+   ],
+   "promptHash": "sha256:310ee4fb5c1b8e617291260d3ff5256485f27026a9387e0147ed5349e947c17c",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S4-recraft.svg",
+   "committed": "docs/img/design-matrix/workbench-S4-recraft.svg",
+   "priceBasis": "usage-delta",
+   "costUsd": 0.08,
+   "cumulativeEur": 3.3121,
+   "status": "ok",
+   "notes": "recraft-v4.1-vector accepts at most 1 input reference (provider error: input_references must have between 0 and 1 items); the row uses the part's main screenshot. Output is a real SVG; generate_image keeps a .png filename, the artifact is committed as .svg"
   }
  ]
 }
