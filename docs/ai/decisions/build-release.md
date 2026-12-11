@@ -11,6 +11,16 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-11: #246 — targetSdk 37 als eigener Patch; ACCESS_LOCAL_NETWORK ist der Kern, AGP 9.1.1 reicht
+
+- **Entscheidung (Owner, 2026-12-11):** `1.6.2`/`10602` als eigener Patch, getrennt von Welle A (1.6.1) — bei einer Regression bleibt die Ursache eindeutig. #247 läuft als Doku-Schatten mit, ohne eigenen Release-Inhalt.
+- **AGP-Befund (F3, revidiert):** AGP **9.1.1 baut gegen `compileSdk = 37` mit `android.suppressUnsupportedCompileSdk=37`** — kein AGP-Upgrade nötig. Die sdklib-32.1.1-Grenze (`HIGHEST_SUPPORTED_API = 36`) ist real, aber der Suppress-Flag ist genau für diesen Fall da; Platform-Paket ist `platforms;android-37.0` (Minor-Name, nicht `android-37`).
+- **Lint:** `OldTargetApi`-Ignore aus `app/lint.xml` entfernt (Einlösung #234); `lintDebug` lokal grün („No issues found."), ebenso der Release-Compile warnungsfrei. Die drei Update-Notice-Ignores (#187) bleiben; ein einmaliger Lauf mit ihnen off ergab 11 Upgrade-Hinweise (Gradle 9.5.1→9.9.4, core-ktx 1.12.0→1.19.1, androidx.test 1.6.1→1.7.0, coroutines 1.7.3→1.11.0, retrofit/converter 2.9.0→3.0.0, okhttp 4.12.0→5.5.1, mockk 1.14.4→1.14.13, truth 1.4.4→1.4.5, robolectric 4.14.1→4.18.1, coroutines-test 1.7.3→1.11.0). Kein Upgrade committet (#187/#193: Owner-Entscheidung).
+- **Local-Network-Konzept (F2/F4):** Deklaration im SELBEN Commit wie der Bump; Klassifikation konservativ (alle Private-Ranges inkl. VPN `10.8.0.x` = LAN; Loopback ausgenommen, öffentlich/Unbekannt fail-open); Anfrageort ist **Providers** (primär, `requestPermissions` mit fortgesetzter Aktion) mit dem IME-Trampolin als Fallback — **keine** neue UI-Fläche. Die Permission-Konstante ist ein String-Literal (API 37 vs. `minSdk` 29, #245-Lehre).
+- **API-37-Deprecation:** `InputMethodManager.SHOW_IMPLICIT` ist ab API 37 deprecated, aber lint `WrongConstant` verlangt die Konstante weiter (ein eigener `1`/`0`-Wert wird abgelehnt) — die zwei Aufrufstellen unterdrücken nur die Deprecation (`@Suppress("DEPRECATION")`), damit der Release-Compile warnungsfrei bleibt.
+- **CT-Verifikation:** öffentlicher Preset-Endpunkt über HTTPS lieferte auf API 37 `httpCode 200` (kein TLS-/CT-Fehler) — Leaf-SCTs reichen; keine Änderung an `network_security_config.xml`, kein `<certificateTransparency>`-Opt-out.
+- **Play-Console-Deklaration:** bleibt Owner-Aktion (Console-Zugang), wirksam ab **25.08.2027**; Begründungstext gehört ins Issue, hält es aber nicht offen (F5).
+
 ## 2026-12-11: #245 — minSdk 29 als 1.6.1 ausgeliefert; compress_audio unverändert, der Beleg kommt von echter Android-10-Hardware
 
 - **Umsetzung:** `minSdk` 30 → 29 als eigener Patch `1.6.1`/`10601` (Bump `bc0b0c5`, Pin `465cdf1`, Tag `v1.6.1` auf dem Bump-Commit, separat gepusht). `compileSdk`/`targetSdk` bleiben 36, der `OldTargetApi`-Ignore bleibt bis #246; #215/#216 sind **nicht** im Patch (Ein-Ursachen-Release, Owner F1).

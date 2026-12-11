@@ -34,6 +34,7 @@ body.
 
 ## Newest decisions
 
+* 2026-12-11: #246 — targetSdk 37 als eigener Patch: AGP 9.1.1 reicht (Suppress-Flag), `ACCESS_LOCAL_NETWORK`-Gate (Private Ranges = LAN, Loopback ausgenommen, fail-open), Anfrage über Providers + Trampolin, `OldTargetApi` eingelöst → [build-release](decisions/build-release.md)
 * 2026-12-10: #270 Befund 12 — das Band-Clipping fliegt GANZ raus: die opaken Pillen sind die EINE Maske (Owner-Entscheid B, `setContentBand`/`topBand`/`bottomBand` gelöscht) → [workbench](decisions/workbench.md)
 * 2026-12-10: #270 Befunde 9+11 — der Vorschau-Vertrag: BEIDE Felder EINE Regel (7 umbrochene Zeilen, innen scrollbar, bleibender Daumen, Position einen Seitenbesuch); Befund 9 = der Band-Clip stand im falschen Koordinatenraum → [workbench](decisions/workbench.md)
 * 2026-12-10: #242 — der Wrap-Spinner (80/120/200/ohne) sitzt in Zeile 1 der roten Pille und schreibt DENSELBEN `SettingsStore.wrapWidth` wie die Settings-Seite → [workbench](decisions/workbench.md)

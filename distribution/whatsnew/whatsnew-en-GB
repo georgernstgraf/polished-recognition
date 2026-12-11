@@ -1,2 +1,3 @@
-• Polished now runs on Android 10 (API 29) and newer, so the voice keyboard also works on older phones.
-• This is a compatibility update: everything you know from 1.6.0 stays exactly as it is.
+• Polished is ready for Android 17.
+• Self-hosted STT/LLM endpoints on your local network ask once for the system's local-network permission; localhost endpoints (Ollama, LM Studio) need nothing.
+• Everything else stays exactly as it is.

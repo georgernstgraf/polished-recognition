@@ -9,7 +9,16 @@ status: stable
 
 # Hand Off
 
-**NÄCHSTE SESSION — #245 ist durch, #246 ist der nächste Schritt.** Die SDK-Welle A ist als
+**NÄCHSTE SESSION — #246 ist durch; #247 (Aufräumen) und Watch #248 sind der nächste Schritt.** Die Welle B ist als **1.6.2/10602** umgesetzt und auf dem neuen API-37-Emulator verifiziert:
+
+1. **SDK-Bump:** `compileSdk`/`targetSdk` 37 + `suppressUnsupportedCompileSdk=37`; **AGP 9.1.1 reicht** (F3 nicht gebraucht). Side-finding: `SHOW_IMPLICIT` ist API-37-deprecated, lint `WrongConstant` verlangt sie weiter → `@Suppress("DEPRECATION")` an zwei Stellen.
+2. **Local Network (Kernposten):** `LocalNetworkGate` (Private Ranges inkl. VPN = LAN, Loopback ausgenommen, fail-open), `SttFailure.LOCAL_NETWORK` mit Latch + Hint + Recovery-Kind, `canReach`-Gate in Runner und Pipeline (null Requests, null Evidence), Anfrage über **Providers** (primär) + `PermissionTrampolineActivity` (IME-Fallback; aus `MicrophonePermissionActivity` hervorgegangen, Mikrofon-Pfad byte-gleich). Der Rescue-Pfad trug die Fehlerklasse auf `PartialInfo.failure` — die Lücke fand der Emulator, Fix `2c1d622`.
+3. **Verifikation:** erzwungene Suite **1428 Tests, 0 Fehler**; `lintDebug` ohne `OldTargetApi` sauber; Release-Compile warnungsfrei; aapt2: `ACCESS_LOCAL_NETWORK` + `targetSdkVersion:'37'`. API-37-Emulator-Matrix: LAN ohne Grant blockiert (Journal `LOCAL_NETWORK`, Dialog), LAN mit Grant (10.0.2.2 **und** Host-LAN-IP) HTTP 200, Loopback ohne Grant ok, öffentlicher HTTPS-Endpunkt HTTP 200 (CT default-on ohne Regressionsfall), Rotation/Pause/FGS/Toasts/RecognitionService ohne Befund. Emulator-Eigenheiten in [pitfalls/device-lab.md](pitfalls/device-lab.md).
+4. **Update-Notices** einmalig gelesen (11 Hinweise, Liste in [decisions/build-release.md](decisions/build-release.md)); kein Upgrade committet. `OldTargetApi`-Ignore entfernt (Einlösung #234).
+5. **Owner-Punkte (halten das Issue nicht offen):** Play-Console-Deklaration für `ACCESS_LOCAL_NETWORK` (wirksam ab 25.08.2027; Dialog-Copy: „find, connect to, and determine the relative position of nearby devices") und die Geräte-Regression über `owner-verdict`. F-Droid-Pickup von 1.6.2 ~3–5 Tage nach dem Tag.
+6. **Fallstrick für Nachahmer:** das frische API-37-Image zeigt bei der ERSTEN IME-Bindung keine Input-View (`ImeTracker … PHASE_IME_ON_SHOW_SOFT_INPUT_TRUE`); ein `ime set` auf Gboard und zurück bindet neu (Details `pitfalls/device-lab.md`).
+
+**Vorher — #245 ist durch.** Die SDK-Welle A ist als
 **1.6.1/10601** ausgeliefert (Bump `bc0b0c5`, Pin `465cdf1`, Tag `v1.6.1` separat gepusht,
 Alpha-Upload über `release.yml`; Whatsnew 193 Zeichen). Die Stationen kurz:
 
