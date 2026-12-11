@@ -278,6 +278,107 @@ class TranscriptionPipelineTest {
         verify(exactly = 0) { chatApi.chatSync(any(), any()) }
     }
 
+    // ---- #271: the summary/headline request --------------------------------
+
+    @Test
+    fun `summarize sends the summary prompt as the system message (#271)`() = runBlocking {
+        val requestSlot = slot<ChatRequest>()
+        mockChatSuccessWithCapture(requestSlot)
+
+        val result = pipeline.summarize("Hallo Welt")
+
+        assertThat(result.isSuccess).isTrue()
+        assertThat(result.getOrNull()).isEqualTo("ok")
+        val request = requestSlot.captured
+        // The editable summary prompt is the instruction …
+        assertThat(request.messages.first().role).isEqualTo("system")
+        assertThat(request.messages.first().content).isEqualTo(promptStore.summaryPrompt)
+        // … and the shared user carrier carries the text.
+        assertThat(request.messages.last().role).isEqualTo("user")
+        assertThat(request.messages.last().content).isEqualTo("Hallo Welt")
+        assertThat(request.reasoningEffort).isEqualTo(settingsStore.llmProvider!!.reasoningEffort)
+    }
+
+    @Test
+    fun `summarize honours an edited prompt override (#271)`() = runBlocking {
+        promptStore.set(PromptStore.KEY_SUMMARY, "Give me a headline")
+        val requestSlot = slot<ChatRequest>()
+        mockChatSuccessWithCapture(requestSlot)
+
+        pipeline.summarize("Hallo Welt")
+
+        assertThat(requestSlot.captured.messages.first().content).isEqualTo("Give me a headline")
+    }
+
+    @Test
+    fun `an empty summary prompt spends no request (#271)`() = runBlocking {
+        promptStore.set(PromptStore.KEY_SUMMARY, "")
+
+        val result = pipeline.summarize("Hallo Welt")
+
+        assertThat(result.isFailure).isTrue()
+        verify(exactly = 0) { chatApi.chatSync(any(), any()) }
+    }
+
+    @Test
+    fun `summarize refuses an empty text (#271)`() = runBlocking {
+        val result = pipeline.summarize("   ")
+
+        assertThat(result.isFailure).isTrue()
+        verify(exactly = 0) { chatApi.chatSync(any(), any()) }
+    }
+
+    @Test
+    fun `summarize needs a configured llm provider (#271)`() = runBlocking {
+        settingsStore.llmProvider = null
+
+        val result = pipeline.summarize("Hallo Welt")
+
+        assertThat(result.isFailure).isTrue()
+        verify(exactly = 0) { chatApi.chatSync(any(), any()) }
+    }
+
+    @Test
+    fun `an offline summarize is OFFLINE and sends nothing (#271)`() = runBlocking {
+        val offline = TranscriptionPipeline(
+            getSttApi, getChatApi, promptStore, settingsStore,
+            isOnline = { false }
+        )
+
+        val result = offline.summarize("Hallo Welt")
+
+        assertThat(result.isFailure).isTrue()
+        assertThat(result.exceptionOrNull()?.message)
+            .contains(SttRequestRunner.OFFLINE_MESSAGE)
+        verify(exactly = 0) { chatApi.chatSync(any(), any()) }
+    }
+
+    @Test
+    fun `a blocked local-network summarize is LOCAL_NETWORK and sends nothing (#271)`() = runBlocking {
+        val gated = TranscriptionPipeline(
+            getSttApi, getChatApi, promptStore, settingsStore,
+            canReach = { false }
+        )
+
+        val result = gated.summarize("Hallo Welt")
+
+        assertThat(result.isFailure).isTrue()
+        assertThat(result.exceptionOrNull()?.message)
+            .contains(SttRequestRunner.LOCAL_NETWORK_MESSAGE)
+        verify(exactly = 0) { chatApi.chatSync(any(), any()) }
+    }
+
+    @Test
+    fun `a refused summarize call carries the http status (#271)`() = runBlocking {
+        every { chatApi.chatSync(any(), any()) } returns
+            mockCall(Response.error(500, ResponseBody.create(null, "Server Error")))
+
+        val result = pipeline.summarize("Hallo Welt")
+
+        assertThat(result.isFailure).isTrue()
+        assertThat(result.exceptionOrNull()?.message).contains("HTTP 500")
+    }
+
     /**
      * #186: the polish is a network request too. Offline it must not be sent —
      * and the raw transcript, the half that cost the recording, still comes

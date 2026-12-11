@@ -83,23 +83,63 @@ class DictationStore(
     /**
      * Replaces the raw text and **discards** the polished transcript — a raw
      * edit never leaves stale polished text behind (inherited rule, no
-     * confirmation and no silent re-polish).
+     * confirmation and no silent re-polish). #271: the summary is derived from
+     * the polished text, so it goes with it (a headline over text that no
+     * longer exists is a lie).
      *
      * An unchanged raw text is a strict no-op: no write, no MRU bump (#173).
      */
     @Synchronized
     fun updateRaw(id: String, raw: String): Dictation? = update(id) { current ->
-        if (raw == current.raw) current else current.copy(raw = raw, polished = null)
+        if (raw == current.raw) current else current.copy(
+            raw = raw,
+            polished = null,
+            summary = null,
+            summaryLanguage = null
+        )
     }
 
     /**
      * Sets (or overwrites) the single polished slot; blank or `null` clears
      * it. Writing the same value again is a no-op — no MRU bump (#173).
+     *
+     * #271: a replaced polished slot takes its summary with it — the headline
+     * described the text that just went away.
      */
     @Synchronized
     fun updatePolished(id: String, polished: String?): Dictation? = update(id) { current ->
         val normalized = polished?.takeIf { it.isNotBlank() }
-        if (normalized == current.polished) current else current.copy(polished = normalized)
+        if (normalized == current.polished) current else current.copy(
+            polished = normalized,
+            summary = null,
+            summaryLanguage = null
+        )
+    }
+
+    /**
+     * #271: **the one write of a ✦ run** — polished text and its summary land
+     * together, in ONE `update()`, so the MRU stamp bumps exactly once and the
+     * page shows both at the same moment (a summary-only write would reorder
+     * the ring a second time).
+     *
+     * A blank or `null` summary is stored as `null` (never `""`), and then
+     * [summaryLanguage] is dropped with it — a language without a summary
+     * would claim a headline that does not exist.
+     */
+    @Synchronized
+    fun applyPolish(
+        id: String,
+        polished: String?,
+        summary: String?,
+        summaryLanguage: String?
+    ): Dictation? = update(id) { current ->
+        val normalizedPolished = polished?.takeIf { it.isNotBlank() }
+        val normalizedSummary = summary?.takeIf { it.isNotBlank() }
+        current.copy(
+            polished = normalizedPolished,
+            summary = normalizedSummary,
+            summaryLanguage = if (normalizedSummary == null) null else summaryLanguage
+        )
     }
 
     /**
@@ -108,6 +148,9 @@ class DictationStore(
      * its own text in place showed the same content twice, in the fields and
      * across the ring's pages). A real promotion is a write like any other
      * content change.
+     *
+     * #271: the summary **survives** the promotion — it describes exactly the
+     * text that is now Raw, and a promote is a move, not a new dictation.
      *
      * No polished text means nothing to promote: `null`, no write. Promoting
      * when `raw == polished` already holds is a strict no-op — no write
@@ -124,10 +167,12 @@ class DictationStore(
     /**
      * **Clear**: empties the single polished slot — `null`, never `""` — and
      * bumps the MRU stamp. Clearing an already empty slot is the usual no-op
-     * (no write, no MRU bump).
+     * (no write, no MRU bump). #271: the summary goes with the slot.
      */
     @Synchronized
-    fun clearPolished(id: String): Dictation? = update(id) { it.copy(polished = null) }
+    fun clearPolished(id: String): Dictation? = update(id) {
+        it.copy(polished = null, summary = null, summaryLanguage = null)
+    }
 
     /** Deletes every kept dictation. */
     @Synchronized

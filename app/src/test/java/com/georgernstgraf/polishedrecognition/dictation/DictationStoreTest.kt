@@ -389,4 +389,123 @@ class DictationStoreTest {
         assertThat(id).matches("$prefix-[0-9a-f]{8}")
         assertThat(id).doesNotContain("/")
     }
+
+    // --- #271: the summary as a polish artifact ---
+
+    @Test
+    fun `applyPolish writes the polished slot and the summary in one write`() {
+        val store = store(cap = 10)
+        store.append("a")
+        clock += 1_000
+        store.append("b")
+        val a = store.loadAll().first { it.raw == "a" }
+        val newestBefore = store.loadAll().last().updatedAtMs
+
+        val applied = store.applyPolish(a.id, "polished a", "short headline", "English")
+
+        assertThat(applied!!.polished).isEqualTo("polished a")
+        assertThat(applied.summary).isEqualTo("short headline")
+        assertThat(applied.summaryLanguage).isEqualTo("English")
+        val reloaded = store.loadAll().last()
+        assertThat(reloaded.id).isEqualTo(a.id)
+        assertThat(reloaded.summary).isEqualTo("short headline")
+        // ONE hole: the single update stamped it above the previous newest.
+        assertThat(reloaded.updatedAtMs).isGreaterThan(newestBefore)
+        assertThat(store.loadAll()).hasSize(2)
+    }
+
+    @Test
+    fun `applyPolish stores a blank summary as null and drops its language`() {
+        val store = store()
+        val dictation = store.append("raw")
+
+        val applied = store.applyPolish(dictation.id, "polished", "   ", "English")
+
+        assertThat(applied!!.summary).isNull()
+        assertThat(applied.summaryLanguage).isNull()
+    }
+
+    @Test
+    fun `applyPolish keeps a null language, which is the keep-language value`() {
+        val store = store()
+        val dictation = store.append("raw")
+
+        val applied = store.applyPolish(dictation.id, "polished", "headline", null)
+
+        assertThat(applied!!.summary).isEqualTo("headline")
+        assertThat(applied.summaryLanguage).isNull()
+    }
+
+    @Test
+    fun `a raw edit discards the summary together with the polished slot`() {
+        val store = store()
+        val dictation = store.append("raw")
+        store.applyPolish(dictation.id, "polished", "headline", "English")
+
+        val updated = store.updateRaw(dictation.id, "raw, edited")
+
+        assertThat(updated!!.polished).isNull()
+        assertThat(updated.summary).isNull()
+        assertThat(updated.summaryLanguage).isNull()
+    }
+
+    @Test
+    fun `a replaced polished slot takes the summary with it`() {
+        val store = store()
+        val dictation = store.append("raw")
+        store.applyPolish(dictation.id, "polished", "headline", "English")
+
+        val updated = store.updatePolished(dictation.id, "another polish")
+
+        assertThat(updated!!.polished).isEqualTo("another polish")
+        assertThat(updated.summary).isNull()
+        assertThat(updated.summaryLanguage).isNull()
+    }
+
+    @Test
+    fun `clearing the polished slot clears the summary too`() {
+        val store = store()
+        val dictation = store.append("raw")
+        store.applyPolish(dictation.id, "polished", "headline", "English")
+
+        val cleared = store.clearPolished(dictation.id)
+
+        assertThat(cleared!!.polished).isNull()
+        assertThat(cleared.summary).isNull()
+        assertThat(cleared.summaryLanguage).isNull()
+    }
+
+    /** #208/#271: promote is a MOVE — the headline still describes the text. */
+    @Test
+    fun `promote keeps the summary - it describes the text that became raw`() {
+        val store = store()
+        val dictation = store.append("raw")
+        store.applyPolish(dictation.id, "polished text", "headline", "English")
+
+        val promoted = store.replaceRawWithPolished(dictation.id)
+
+        assertThat(promoted!!.raw).isEqualTo("polished text")
+        assertThat(promoted.polished).isNull()
+        assertThat(promoted.summary).isEqualTo("headline")
+        assertThat(promoted.summaryLanguage).isEqualTo("English")
+        val reloaded = store.loadAll().single()
+        assertThat(reloaded.summary).isEqualTo("headline")
+        assertThat(reloaded.summaryLanguage).isEqualTo("English")
+    }
+
+    @Test
+    fun `a file written before the summary fields existed parses with nulls`() {
+        val id = "20261119-1200-nosummary"
+        dir().mkdirs()
+        File(dir(), "$id.json").writeText(
+            """{"id":"$id","raw":"legacy","polished":"polished","createdAtMs":4242,"updatedAtMs":4242}""",
+            Charsets.UTF_8
+        )
+
+        val loaded = store().loadAll().single()
+
+        assertThat(loaded.polished).isEqualTo("polished")
+        assertThat(loaded.summary).isNull()
+        assertThat(loaded.summaryLanguage).isNull()
+    }
 }

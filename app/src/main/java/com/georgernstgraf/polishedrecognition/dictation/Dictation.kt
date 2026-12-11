@@ -14,6 +14,12 @@ import kotlin.random.Random
  * [polished] is `null` until a polish arrives; a raw edit discards it
  * (inherited desktop rule, enforced by [DictationStore.updateRaw]).
  *
+ * #271: [summary] and [summaryLanguage] are the headline (the share title and
+ * the Workbench overview line) and the language it was written in. Both are
+ * DERIVED — they belong to the polish run that produced them (`null` language
+ * is a legitimate value: "keep the text's language"), and every path that
+ * discards the polished slot discards them too.
+ *
  * [id] is the file stem: a LOCAL-time prefix plus 8 hex characters, the same
  * shape as a session id (`yyyyMMdd-HHmm-<8hex>`) so a directory listing is
  * recognisable by dictation date/time.
@@ -22,6 +28,17 @@ data class Dictation(
     val id: String,
     val raw: String,
     val polished: String? = null,
+    /**
+     * #271: the one-line headline of [polished], `null` until a ✦ run produced
+     * it. Never `""` (the store normalizes a blank value to `null`).
+     */
+    val summary: String? = null,
+    /**
+     * #271: the language the summary was written for — the per-visit spinner
+     * value of the run that wrote it. `null` is a legit value ("keep the
+     * text's language"), so `null == null` matches like any other pair.
+     */
+    val summaryLanguage: String? = null,
     val createdAtMs: Long = System.currentTimeMillis(),
     /**
      * #173: the last real content change (Raw or Polished) — the MRU key the

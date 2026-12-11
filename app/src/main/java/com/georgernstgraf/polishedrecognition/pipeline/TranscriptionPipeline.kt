@@ -314,6 +314,55 @@ class TranscriptionPipeline(
         }
 
     /**
+     * #271: the one-line **headline** of a text — the share title
+     * (`Intent.EXTRA_SUBJECT`) and the Workbench overview line.
+     *
+     * The same gates as [polish] (this is a second request to the same LLM
+     * endpoint), and deliberately nothing else: no line wrap (a headline is one
+     * line), no `onOutcome` (the summary is not a transcription), no raw-mode
+     * branch (the caller decides whether it asks at all).
+     *
+     * The instruction is the editable [PromptStore.summaryPrompt]; an EMPTY
+     * prompt is the off switch — no request is spent, the caller stores no
+     * summary. The user carrier stays the shared `{{text}}` template.
+     */
+    suspend fun summarize(text: String): Result<String> = withContext(Dispatchers.IO) {
+        val body = text.trim()
+        if (body.isEmpty()) return@withContext Result.failure(Exception("nothing to summarize"))
+        val summaryPrompt = promptStore.summaryPrompt
+        if (summaryPrompt.isBlank()) {
+            return@withContext Result.failure(Exception("summary prompt is empty"))
+        }
+        val llmConfig = settingsStore.llmProvider ?: return@withContext Result.failure(
+            Exception("LLM provider not configured")
+        )
+        // #186/#246: the summary is a network request too — the same two gates
+        // as the polish, in the same order.
+        if (!isOnline()) return@withContext Result.failure(offlineFailure())
+        if (!canReach(llmConfig.baseUrl)) {
+            return@withContext Result.failure(localNetworkFailure())
+        }
+        val userPrompt = promptStore.userPromptTemplate.replace("{{text}}", body)
+        val request = ChatRequest(
+            model = llmConfig.model,
+            messages = listOf(
+                ChatMessage(role = "system", content = summaryPrompt.trim()),
+                ChatMessage(role = "user", content = userPrompt)
+            ),
+            reasoningEffort = llmConfig.reasoningEffort
+        )
+        logger?.log("llm-prompt", GsonBuilder().setPrettyPrinting().create().toJson(request))
+        val response = getChatApi(llmConfig.baseUrl).chatSync(
+            authorization = "Bearer ${llmConfig.apiToken}",
+            request = request
+        ).execute()
+        if (!response.isSuccessful || response.body() == null) {
+            return@withContext Result.failure(llmFailure(response))
+        }
+        Result.success(response.body()!!.getContent().trim())
+    }
+
+    /**
      * #75: a refused chat call as the same carrier the STT path uses
      * ([SttRequestRunner.SttRequestException]) — `LLM post-processing failed:
      * HTTP 429 — <provider sentence>`, with the provider's error body parsed by
