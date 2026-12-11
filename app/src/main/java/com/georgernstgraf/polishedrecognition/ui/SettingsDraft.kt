@@ -44,6 +44,9 @@ object SettingsDraft {
     var systemPrompt: String? = null
     var targetLanguageClause: String? = null
 
+    /** #271: the headline prompt behind the share title — same draft rule. */
+    var summaryPrompt: String? = null
+
     // ---- Output Control (OutputControlActivity) ----
     var wrapWidth: String? = null
 
@@ -73,6 +76,7 @@ object SettingsDraft {
             llmProviderName == null && llmUrl == null && llmToken == null && llmModel == null &&
             llmReasoningEffort == null &&
             systemPrompt == null && targetLanguageClause == null &&
+            summaryPrompt == null &&
             wrapWidth == null && appWrapWidths.isEmpty() && pendingAppWrap == null &&
             appWrapForgotten.isEmpty() &&
             sliceAuto == null && sliceSeconds == null && searchAuto == null && searchPercent == null &&
@@ -94,6 +98,7 @@ object SettingsDraft {
         llmReasoningEffort = null
         systemPrompt = null
         targetLanguageClause = null
+        summaryPrompt = null
         wrapWidth = null
         appWrapWidths.clear()
         pendingAppWrap = null

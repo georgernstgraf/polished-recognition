@@ -111,6 +111,51 @@
 
         <View style="@style/SettingsDivider" />
 
+        <!-- Summary Prompt (#271: the share title / overview headline) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="4dp">
+            <TextView
+                android:id="@+id/summary_prompt_label"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:labelFor="@+id/summary_prompt"
+                android:text="@string/summary_prompt"
+                android:textSize="16sp"
+                android:textColor="?android:attr/textColorPrimary" />
+            <Button
+                android:id="@+id/reset_summary_prompt"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/reset_prompt"
+                style="@style/AppButton"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/prompt_variables"
+            android:textSize="12sp"
+            android:textColor="?android:attr/textColorSecondary"
+            android:layout_marginBottom="4dp" />
+
+        <EditText
+            android:id="@+id/summary_prompt"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="textMultiLine"
+            android:importantForAutofill="no"
+            android:minLines="2"
+            android:gravity="top"
+            android:layout_marginBottom="16dp" />
+
+        <View style="@style/SettingsDivider" />
+
         <!-- Source Language Clause (automatic, not configurable) -->
         <TextView
             android:layout_width="match_parent"

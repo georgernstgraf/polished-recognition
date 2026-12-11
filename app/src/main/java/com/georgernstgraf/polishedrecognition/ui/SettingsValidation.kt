@@ -282,5 +282,8 @@ object SettingsValidation {
 
         draft.systemPrompt?.let { promptStore.set(PromptStore.KEY_SYSTEM, it) }
         draft.targetLanguageClause?.let { promptStore.set(PromptStore.KEY_TRANSLATE, it) }
+        // #271: the headline prompt is a prompt like the other two — written
+        // verbatim, an empty value turns the summary off.
+        draft.summaryPrompt?.let { promptStore.set(PromptStore.KEY_SUMMARY, it) }
     }
 }

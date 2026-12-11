@@ -230,12 +230,14 @@ class SettingsValidationTest {
     fun `apply writes only pending prompts and leaves the store untouched otherwise`() {
         val beforeSystem = promptStore.get(PromptStore.KEY_SYSTEM)
         val beforeTranslate = promptStore.get(PromptStore.KEY_TRANSLATE)
+        val beforeSummary = promptStore.get(PromptStore.KEY_SUMMARY)
         SettingsDraft.systemPrompt = "edited prompt"
         SettingsValidation.apply(
             RuntimeEnvironment.getApplication(), SettingsDraft, store, promptStore, emptySet()
         )
         assertThat(promptStore.get(PromptStore.KEY_SYSTEM)).isEqualTo("edited prompt")
         assertThat(promptStore.get(PromptStore.KEY_TRANSLATE)).isEqualTo(beforeTranslate)
+        assertThat(promptStore.get(PromptStore.KEY_SUMMARY)).isEqualTo(beforeSummary)
 
         SettingsDraft.clear()
         SettingsDraft.targetLanguageClause = "edited clause"
@@ -245,6 +247,15 @@ class SettingsValidationTest {
         assertThat(promptStore.get(PromptStore.KEY_SYSTEM)).isEqualTo("edited prompt")
         assertThat(promptStore.get(PromptStore.KEY_TRANSLATE)).isEqualTo("edited clause")
         assertThat(beforeSystem).isNotEqualTo("edited prompt")
+
+        // #271: the third prompt is written the same way — verbatim, and an
+        // empty value is persisted as the off switch.
+        SettingsDraft.clear()
+        SettingsDraft.summaryPrompt = ""
+        SettingsValidation.apply(
+            RuntimeEnvironment.getApplication(), SettingsDraft, store, promptStore, emptySet()
+        )
+        assertThat(promptStore.get(PromptStore.KEY_SUMMARY)).isEmpty()
     }
 
     // ---- #153: the reasoning effort in the draft/apply flow -------------------

@@ -61,6 +61,7 @@
     <string name="no_saved_languages_hint">No saved languages yet — long-press the language field above to add one.</string>
     <string name="system_prompt">System Prompt</string>
     <string name="target_language_clause">Target Language Clause (omitted when no target language is set)</string>
+    <string name="summary_prompt">Summary Prompt — the headline sent as the share title (empty = no summary)</string>
     <string name="source_language_clause_title">Source Language Clause (automatic, not configurable)</string>
     <string name="source_language_clause_info">The system prompt always contains the sentence “The STT service transcribed audio spoken in &lt;Language&gt;.” when Whisper reports a language. When Whisper returns null, blank, or “unknown”, the whole sentence is dropped. This clause cannot be edited.</string>
     <string name="restore_defaults">Restore all prompts to default</string>

@@ -33,10 +33,21 @@ class PromptStore(context: Context) {
     val userPromptTemplate: String get() = get(KEY_USER)
     val targetLanguageClauseTemplate: String get() = get(KEY_TRANSLATE)
 
+    /**
+     * #271: the headline prompt — the instruction behind the share title
+     * (`Intent.EXTRA_SUBJECT`) and the Workbench's overview line. Editable
+     * like the other two; an empty value is the off switch (the pipeline
+     * sends no request then, see `TranscriptionPipeline.summarize`).
+     */
+    val summaryPrompt: String get() = get(KEY_SUMMARY)
+
     companion object {
         const val KEY_SYSTEM = "system"
         const val KEY_USER = "user"
         const val KEY_TRANSLATE = "translate"
+
+        /** #271: the summary/headline prompt — travels with config export. */
+        const val KEY_SUMMARY = "summary"
 
         /**
          * #223: the prompt overrides file — public so

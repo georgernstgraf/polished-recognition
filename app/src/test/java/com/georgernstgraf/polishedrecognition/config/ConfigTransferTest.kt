@@ -81,6 +81,8 @@ class ConfigTransferTest {
         store.setSttModels("https://stt.example/v1", listOf("whisper-1", "whisper-2"))
         prompts.set(PromptStore.KEY_SYSTEM, "custom system prompt")
         prompts.set(PromptStore.KEY_TRANSLATE, "custom translate clause")
+        // #271: the summary prompt is config too — it travels with the file.
+        prompts.set(PromptStore.KEY_SUMMARY, "custom summary prompt")
         knownAppsPrefs().edit().putString("known_apps", """{"com.app":{}}""").commit()
         settingsPrefs().edit().putString("stt_profiles", """{"x":1}""").commit()
         settingsPrefs().edit().putString("opencode_session_id", "per-install-id").commit()
@@ -108,6 +110,9 @@ class ConfigTransferTest {
             .contains("stt_token")
         assertThat(files.getAsJsonObject(PromptStore.PREFS_NAME).keySet())
             .contains("system")
+        // #271: the third prompt is exported with the same file.
+        assertThat(files.getAsJsonObject(PromptStore.PREFS_NAME).keySet())
+            .contains(PromptStore.KEY_SUMMARY)
     }
 
     @Test
@@ -166,6 +171,9 @@ class ConfigTransferTest {
             .containsExactly("whisper-1", "whisper-2")
         assertThat(prompts.get(PromptStore.KEY_SYSTEM)).isEqualTo("custom system prompt")
         assertThat(prompts.get(PromptStore.KEY_TRANSLATE)).isEqualTo("custom translate clause")
+        // #271: the summary prompt needs no production change in ConfigTransfer
+        // — the whole prompts prefs file travels, so the new key rides along.
+        assertThat(prompts.get(PromptStore.KEY_SUMMARY)).isEqualTo("custom summary prompt")
 
         // Replace-all: the OLD config is gone...
         assertThat(store.vaultTokenFor("https://old.example/v1")).isNull()

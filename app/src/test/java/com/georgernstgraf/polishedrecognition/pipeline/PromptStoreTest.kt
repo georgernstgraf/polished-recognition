@@ -100,4 +100,34 @@ class PromptStoreTest {
     fun `targetLanguageClauseTemplate convenience property matches get`() {
         assertThat(store.targetLanguageClauseTemplate).contains("{{target_language}}")
     }
+
+    // ---- #271: the summary/headline prompt -------------------------------
+
+    @Test
+    fun `summaryPrompt returns the headline default`() {
+        val prompt = store.summaryPrompt
+        assertThat(prompt).contains("headline")
+        assertThat(prompt).contains("60 characters")
+        // The user carrier stays the one `{{text}}` template — the summary
+        // prompt carries no variable of its own.
+        assertThat(prompt).doesNotContain("{{text}}")
+        assertThat(store.summaryPrompt).isEqualTo(store.get(PromptStore.KEY_SUMMARY))
+    }
+
+    @Test
+    fun `a summary override and its reset round-trip`() {
+        store.set(PromptStore.KEY_SUMMARY, "one line please")
+        assertThat(store.summaryPrompt).isEqualTo("one line please")
+
+        store.restoreDefault(PromptStore.KEY_SUMMARY)
+
+        assertThat(store.summaryPrompt).contains("headline")
+    }
+
+    @Test
+    fun `restoreAllDefaults also reverts the summary prompt`() {
+        store.set(PromptStore.KEY_SUMMARY, "custom headline")
+        store.restoreAllDefaults()
+        assertThat(store.summaryPrompt).contains("headline")
+    }
 }

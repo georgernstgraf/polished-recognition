@@ -49,6 +49,9 @@ class PromptsActivityTest {
             .isEqualTo(promptStore.systemPrompt)
         assertThat(activity.field(R.id.target_language_clause).text.toString())
             .isEqualTo(promptStore.targetLanguageClauseTemplate)
+        // #271: the third prompt comes from the same store.
+        assertThat(activity.field(R.id.summary_prompt).text.toString())
+            .isEqualTo(promptStore.summaryPrompt)
     }
 
     @Test
@@ -89,16 +92,55 @@ class PromptsActivityTest {
         val activity = launch()
         activity.field(R.id.system_prompt).setText("custom prompt")
         activity.field(R.id.target_language_clause).setText("custom clause")
+        activity.field(R.id.summary_prompt).setText("custom headline")
 
         activity.findViewById<Button>(R.id.restore_defaults).performClick()
 
         assertThat(SettingsDraft.systemPrompt).isNull()
         assertThat(SettingsDraft.targetLanguageClause).isNull()
+        // #271: the third prompt is part of "all prompts", draft entry included.
+        assertThat(SettingsDraft.summaryPrompt).isNull()
         assertThat(activity.field(R.id.system_prompt).text.toString())
             .isEqualTo(promptStore.get(PromptStore.KEY_SYSTEM))
         assertThat(activity.field(R.id.target_language_clause).text.toString())
             .isEqualTo(promptStore.get(PromptStore.KEY_TRANSLATE))
+        assertThat(activity.field(R.id.summary_prompt).text.toString())
+            .isEqualTo(promptStore.get(PromptStore.KEY_SUMMARY))
         assertThat(ShadowToast.getTextOfLatestToast())
             .isEqualTo(RuntimeEnvironment.getApplication().getString(R.string.saved))
+    }
+
+    // ---- #271: the summary prompt's own reset button ----------------------
+
+    @Test
+    fun `the summary reset restores the default immediately and clears the draft entry`() {
+        val activity = launch()
+        activity.field(R.id.summary_prompt).setText("custom headline")
+        assertThat(SettingsDraft.summaryPrompt).isEqualTo("custom headline")
+
+        activity.findViewById<Button>(R.id.reset_summary_prompt).performClick()
+
+        // Immediate store write (the #212 rule) + the stale draft entry is gone.
+        assertThat(promptStore.get(PromptStore.KEY_SUMMARY)).contains("headline")
+        assertThat(SettingsDraft.summaryPrompt).isNull()
+        assertThat(activity.field(R.id.summary_prompt).text.toString())
+            .isEqualTo(promptStore.summaryPrompt)
+    }
+
+    @Test
+    fun `a summary edit lands in the draft and applies on exit`() {
+        val activity = launch()
+        activity.field(R.id.summary_prompt).setText("Just the gist")
+
+        assertThat(SettingsDraft.summaryPrompt).isEqualTo("Just the gist")
+        // The sub-screen did not write the store.
+        assertThat(promptStore.summaryPrompt).isNotEqualTo("Just the gist")
+
+        SettingsValidation.apply(
+            RuntimeEnvironment.getApplication(), SettingsDraft,
+            (RuntimeEnvironment.getApplication() as PolishedRecognitionApp).settingsStore,
+            promptStore, emptySet()
+        )
+        assertThat(promptStore.summaryPrompt).isEqualTo("Just the gist")
     }
 }
