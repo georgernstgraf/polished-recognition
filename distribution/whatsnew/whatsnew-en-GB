@@ -1,4 +1,2 @@
-• Dictations now transcribe live in the keyboard bar — the target field stays untouched until you press Send.
-• Never lose a take: dictations interrupted by app switches are rescued to the Workbench and recover on their own.
-• Settings gain config import/export, remembered API tokens per provider, and a reasoning-effort setting for capable models.
-• Fixes: Groq uploads rejected with HTTP 400; paused takes no longer keep a notification; discarding resets the timer to 0:00.
+• Polished now runs on Android 10 (API 29) and newer, so the voice keyboard also works on older phones.
+• This is a compatibility update: everything you know from 1.6.0 stays exactly as it is.
