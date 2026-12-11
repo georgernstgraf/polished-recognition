@@ -11,6 +11,16 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
+## #245 — minSdk 29 / Release 1.6.1 (2026-12-11, abgeschlossen)
+
+- **Code:** `minSdk` 29 in `app/build.gradle.kts`; FGS-Typ-Guard in `PolishedVoiceInputIME.startMicForeground` und `PolishedRecognitionService.startServiceForeground` (`SDK_INT >= 30` → Mikrofon-Typ, sonst `0`). Lint erzwungen (`--rerun-tasks --no-build-cache`, Guard vorher temporär entfernt): **genau zwei** `InlinedApi`-Funde, danach „No issues found."; Release-Compile warnungsfrei.
+- **Tests:** API-29-Legs (`@Config(sdk = [29, 34])`) für `ImeInputViewInsetsTest`, `ImeRebindChurnTest`, `ToastStripTest`; `ClipboardDeliveryTest` mit `[29, 30]`. Zwei Legs bleiben bewusst auf 34: die Sensitive-Clip-Markierung (Flag erst ab 33) und der Display-Cutout-Fall (androidx-Compat-Builder kann auf 29 keine Cutout-Inset ausdrücken — `WindowInsets.Builder#setInsets` ist API 30). Erzwungene Suite: 1408 Tests, 0 Fehler (12 skipped).
+- **Emulator-Matrix (`Medium_Phone_API_29`, headless ohne `-no-audio`):** 13 Punkte, 12 beobachtet ohne Regressionsbefund (Kaltstart, Nacht, IME auf/zu, 3-Button-Insets, FGS `isForeground=true foregroundId=1002`, Diktat Ende-zu-Ende, Pause/Resume, Rotation ohne Take-Verlust, Toast-Strips, Clipboard ohne Crash, RecognitionService `values-v31`-Gate, Workbench-Leisten kleben); Recovery-Pfad teilweise (Ring-Record `{rawRescue:true, failed:"fragment 1/1", error:"HTTP 500 — mock failure"}` + Toast-Strip).
+- **OGG-Evidenz:** Emulator **nein** (kein registrierter Opus-Encoder in den Goldfish-Images, s. `decisions/build-release.md` 2026-12-11), **S5 (`d890cc9e`, LOS 17.1) ja**: 4 Fragmente `mode:"ogg"`, `frag_00000{0..3}.ogg`, `mediaType:"audio/ogg"`, `OggS`, `encodeMs` 1341–1942, kein `fallback` — mit den vier Vorbedingungen (compress_audio ON, Mock-Provider via `adb reverse`, Evidence-Retention 3600 s, Mikrofon-Grant) und geleertem Log-Ring.
+- **Release:** `10601`/`1.6.1`, Whatsnew 193 Zeichen („läuft jetzt auch auf Android 10"), Bump `bc0b0c5` + Pin `465cdf1`, Tag `v1.6.1` separat gepusht.
+- **Geräte:** alle drei hängenden Geräte auf 1.6.1 in place (`68251JEA307489`, `f6de166c`, `d890cc9e`; `firstInstallTime` überall erhalten). `R7SRB06XF5K` (A03) war nicht angeschlossen.
+- **Watch:** F-Droid-Pickup von 1.6.1 ~3–5 Tage nach dem Tag (2026-12-11) — erwartet ~2026-12-15.
+
 ## #243 — SDK-Evaluation abgeschlossen; Wellen #245/#246/#247 ausgerufen (2026-12-08)
 
 - **Evaluation-only-Ticket** — kein Code, Repo unverändert auf `d295ba1` (erzwungene Gesamtsuite `test lintDebug --rerun-tasks` grün, 49/49 Tasks beim Close). Deliverable = Evaluationsbericht (Issue-Kommentar 7531993674), Plan-Kommentar 7530707901 ist der kanonische Plan (Revision 4, bytegleich zur Arbeitskopie).

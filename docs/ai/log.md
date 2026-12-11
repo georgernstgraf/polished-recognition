@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-11, 02:35 (#245 — minSdk 29 als 1.6.1/10601 ausgeliefert)
+- **Release:** `minSdk` 29, Bump `bc0b0c5` (10601/1.6.1, Whatsnew 193 Zeichen), Pin `465cdf1`, Tag `v1.6.1` separat gepusht; Alpha-Upload + F-Droid-APK über die Workflows.
+- **Guard:** FGS-Mikrofon-Typ ist API 30 → `SDK_INT >= 30`-Weiche (Typ) / `0` darunter an IME + RecognitionService; Lint-Inventar genau zwei `InlinedApi`, keine Baseline.
+- **Evidenz:** Emulator-Matrix 13 Punkte ohne Regressionsbefund; OGG-Produktion **nicht** auf dem Emulator (Goldfish ohne registrierten Opus-Encoder → WAV-Fallback trotz vier Vorbedingungen), **ja** auf dem S5 (klte/LOS 17.1): vier Fragmente `mode:"ogg"`, `mediaType:"audio/ogg"`, `OggS`. Owner-Entscheid „erst echte API-29-Hardware" damit eingelöst.
+- **Update** [decisions/build-release.md](decisions/build-release.md) (2026-12-11), [state/build-release.md](state/build-release.md) („#245"), [pitfalls/ime-field.md](pitfalls/ime-field.md) (FGS-Typ-Guard-Lehre), [STATE.md](STATE.md), [HANDOFF.md](HANDOFF.md), [FEATURES.md](FEATURES.md).
+
 ## 2026-12-11, 01:40 (#272 — Owner-Entscheid: kein HeliBoard auf dem S5)
 - **Update** [pitfalls/device-lab.md](pitfalls/device-lab.md) + [STATE.md](STATE.md) — der „HeliBoard neu installieren"-Hinweis ist erledigt: Owner-Entscheid 2026-12-11, das Stock-AOSP-Latin-IME genügt für die IME-Switch-Tests auf dem S5; keine Neuinstallation.
 

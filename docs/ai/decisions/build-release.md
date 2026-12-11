@@ -11,6 +11,13 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-11: #245 — minSdk 29 als 1.6.1 ausgeliefert; compress_audio unverändert, der Beleg kommt von echter Android-10-Hardware
+
+- **Umsetzung:** `minSdk` 30 → 29 als eigener Patch `1.6.1`/`10601` (Bump `bc0b0c5`, Pin `465cdf1`, Tag `v1.6.1` auf dem Bump-Commit, separat gepusht). `compileSdk`/`targetSdk` bleiben 36, der `OldTargetApi`-Ignore bleibt bis #246; #215/#216 sind **nicht** im Patch (Ein-Ursachen-Release, Owner F1).
+- **Lint-Inventar:** genau ZWEI Funde, beide `InlinedApi` auf `ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE` — die Konstante ist **API 30** (api-versions), nicht 29. Guard in IME und RecognitionService: `SDK_INT >= 30` → Mikrofon-Typ, darunter `0`; kein `@Suppress`, keine Baseline, der `try`/`catch` bleibt.
+- **compress_audio bleibt unverändert** (kein Hide, kein Gate — die Owner-Entscheidung vom 2026-12-08 steht). **Der Emulator kann den Beleg nicht liefern:** beide installierten API-29-Goldfish-Images (und das API-30-Image) registrieren keinen Opus-Encoder (`/vendor/etc/media_codecs_google_audio.xml` listet nur `OMX.google.opus.decoder`; `/system/etc` hat keine Codec-XML) → trotz erfüllter vier Vorbedingungen `prepare_<N>.json` mit `"fallback":true` + `"error":"no MediaCodec Opus encoder available"`, Uploads als WAV. Der Kontingenzfall ging an den Owner; **Owner-Entscheidung 2026-12-11: erst auf echter API-29-Hardware testen.** Auf dem S5 (klte, LineageOS 17.1) lief die OGG-Produktion sofort: vier Fragmente `"mode":"ogg"` ohne `fallback`, `mediaType:"audio/ogg"`, `OggS`, `bytes` == Dateigröße. Damit ist die Deklaration (MUXER_OUTPUT_OGG und Opus-Encoder seit API 29) auch praktisch belegt — **für echte Android-10-Geräte**; die Emulator-Lücke ist eine Eigenschaft der Goldfish-Images, kein App-Befund.
+- **Fahrzeug-Lehre:** der API-29-Emulator bleibt das Layout-/IME-/Recovery-Fahrzeug (13-Punkte-Matrix, Matrix ohne Regressionsbefund), aber **Encoder-Evidenz braucht Geräte-Hardware**.
+
 ## 2026-12-08: #243 — SDK-Bumps getrennt ausliefern; Emulator als Verifikationsfahrzeug; compress_audio bleibt auf Android 10 unverändert
 
 Die Owner-Entscheidungen des Evaluationsticks #243 (Bericht = Issue-Kommentar 7531993674; die Umsetzung läuft als Wellen #245/#246/#247):

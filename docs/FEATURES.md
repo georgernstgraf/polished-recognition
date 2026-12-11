@@ -3,6 +3,9 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- Polished now also runs on Android 10 and newer phones: the voice keyboard, the
+  Workbench and both dictation paths are the same build, with the same setting toggles.
+  (2026-12-11, #245)
 - Opening the Workbench is quiet now: every field starts collapsed with its greyed
   preview and no keyboard — the keyboard comes only from an action (the ＋, a preview
   tap, starting a take). The remembered app's logo sits on all four share buttons,

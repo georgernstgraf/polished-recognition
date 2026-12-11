@@ -3,11 +3,35 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T23:45:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-11T02:35:00Z }
 status: stable
 ---
 
 # Hand Off
+
+**NÄCHSTE SESSION — #245 ist durch, #246 ist der nächste Schritt.** Die SDK-Welle A ist als
+**1.6.1/10601** ausgeliefert (Bump `bc0b0c5`, Pin `465cdf1`, Tag `v1.6.1` separat gepusht,
+Alpha-Upload über `release.yml`; Whatsnew 193 Zeichen). Die Stationen kurz:
+
+1. `minSdk` 29 + FGS-Typ-Guard (die Mikrofon-Konstante ist API 30) — Lint erzwungen, genau
+   zwei `InlinedApi`-Funde, danach 0 Findings; Release-Compile warnungsfrei.
+2. API-29-Test-Legs (Robolectric 29) für IME-Insets, Rebind-Churn, Toast-Strips, Clipboard;
+   erzwungene Suite 1408 Tests / 0 Fehler.
+3. Emulator-Matrix (13 Punkte) auf `Medium_Phone_API_29` — ohne Regressionsbefund.
+4. **Encoder-Evidenz:** der Emulator kann kein OGG (Goldfish-Images registrieren keinen
+   Opus-Encoder) → Kontingenz an den Owner → **auf dem S5 (klte, LOS 17.1) belegt**:
+   vier Fragmente `mode:"ogg"`, `mediaType:"audio/ogg"`, `OggS`, kein `fallback`.
+   Details in [state/build-release.md](state/build-release.md) („#245"), Entscheidung in
+   [decisions/build-release.md](decisions/build-release.md) (2026-12-11).
+5. Doku-Sweep: vier falsche „API 30"-Aussagen → „seit API 29", alle minSdk-Floor-Aussagen
+   auf 29, README-Nutzerzeile „Requires Android 10 (API 29) and newer.".
+6. Geräte: `68251JEA307489`, `f6de166c`, `d890cc9e` alle auf 1.6.1 in place;
+   `R7SRB06XF5K` war nicht angeschlossen.
+
+**Nächster Schritt: #246 (targetSdk 37)** — `ACCESS_LOCAL_NETWORK`-Konzept, CT-Verifikation,
+`OldTargetApi`-Einlösung, Update-Notices im selben Zug, Play-Deklaration 25.08.2027. Danach
+#247 (Aufräumen) und Watch #248. Der Issue-Abschluss von #245 (Kommentar + `owner-verdict`)
+ist Sache des Orchestrators.
 
 **NÄCHSTE SESSION — FREI. Die Feedback-Runde #270 ist ABGESCHLOSSEN; das Owner-Verdikt ist
 vollständig.** Der Owner hat am 2026-12-10 (spät) sein finales Gerät-Verdikt gegeben:
