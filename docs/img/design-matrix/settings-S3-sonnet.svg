@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1600" viewBox="0 0 720 1600">
+<rect width="720" height="1600" fill="#121212"/>
+<g font-family="sans-serif" fill="#F2F2F2">
+<text x="32" y="30" font-size="24" fill="#9A9A9E">21:22</text>
+<text x="620" y="30" font-size="24" fill="#9A9A9E" text-anchor="end">100%</text>
+<text x="40" y="136" font-size="40" font-weight="bold">Einstellungen</text>
+<text x="40" y="180" font-size="24" fill="#9A9A9E">Diktat &amp; Tastatur</text>
+<rect x="0" y="220" width="720" height="1" fill="#FFFFFF" fill-opacity="0.12"/>
+<text x="40" y="276" font-size="20" letter-spacing="2" fill="#9A9A9E">SPRACHE</text>
+<rect x="32" y="298" width="656" height="104" rx="16" fill="#1C1C1E"/>
+<text x="60" y="360" font-size="32">English</text>
+<text x="660" y="360" font-size="28" fill="#9A9A9E" text-anchor="end">›</text>
+<text x="40" y="436" font-size="22" fill="#9A9A9E">Sprachnamen auf Englisch eingeben, z. B. German.</text>
+<text x="40" y="466" font-size="22" fill="#9A9A9E">Antippen zum Wählen, lange drücken zum Ändern.</text>
+<text x="40" y="548" font-size="20" letter-spacing="2" fill="#9A9A9E">KATEGORIEN</text>
+<g>
+<rect x="32" y="574" width="656" height="116" rx="16" fill="#1C1C1E"/>
+<text x="60" y="624" font-size="30">Providers &amp; Tokens</text>
+<text x="60" y="662" font-size="22" fill="#9A9A9E">Endpoints, API tokens and model selection</text>
+<rect x="32" y="706" width="656" height="116" rx="16" fill="#1C1C1E"/>
+<text x="60" y="756" font-size="30">Manage Prompts</text>
+<text x="60" y="794" font-size="22" fill="#9A9A9E">System prompt, language clauses, reset</text>
+<rect x="32" y="838" width="656" height="116" rx="16" fill="#1C1C1E"/>
+<text x="60" y="888" font-size="30">Output Control</text>
+<text x="60" y="926" font-size="22" fill="#9A9A9E">Line wrap and per-app line wrap</text>
+<rect x="32" y="970" width="656" height="116" rx="16" fill="#1C1C1E"/>
+<text x="60" y="1020" font-size="30">Advanced / Debugging</text>
+<text x="60" y="1058" font-size="22" fill="#9A9A9E">Fragment geometry, FIFO depth, audio</text>
+</g>
+<g fill="#6A6A6E" font-size="28">
+<text x="660" y="640" text-anchor="end">›</text><text x="660" y="772" text-anchor="end">›</text><text x="660" y="904" text-anchor="end">›</text><text x="660" y="1036" text-anchor="end">›</text>
+</g>
+<rect x="32" y="1128" width="656" height="88" rx="44" fill="none" stroke="#FFFFFF" stroke-opacity="0.3" stroke-width="2"/>
+<circle cx="86" cy="1172" r="8" fill="#FF1744"/>
+<text x="360" y="1182" font-size="28" text-anchor="middle">Enable Voice Keyboard (IME)</text>
+<rect x="32" y="1270" width="656" height="1" fill="#FFFFFF" fill-opacity="0.12"/>
+<text x="40" y="1328" font-size="20" letter-spacing="2" fill="#9A9A9E">ABOUT</text>
+<text x="40" y="1380" font-size="24" fill="#9A9A9E">Version 1.6.0</text>
+<text x="40" y="1418" font-size="22" fill="#6A6A6E">Commit 361778a</text>
+<rect x="560" y="1344" width="128" height="64" rx="32" fill="#1C1C1E"/>
+<text x="624" y="1385" font-size="26" text-anchor="middle">Help</text>
+</g>
+</svg>

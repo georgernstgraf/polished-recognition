@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1600" viewBox="0 0 720 1600">
+  <rect width="720" height="1600" fill="#FAFAFA"/>
+  <rect width="720" height="48" fill="#F5F5F5"/>
+  <text x="32" y="32" fill="#424242" font-family="sans-serif" font-size="21" font-weight="500">21:23</text>
+  <path d="M510 23c7-7 21-7 28 0M515 28c5-5 13-5 18 0M521 33c2-2 5-2 7 0" fill="none" stroke="#616161" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="524.5" cy="37" r="2.5" fill="#616161"/>
+  <path d="M550 34v-7M557 34V21M564 34V15M571 34V11" fill="none" stroke="#616161" stroke-width="3" stroke-linecap="round"/>
+  <text x="588" y="33" fill="#424242" font-family="sans-serif" font-size="24">100%</text>
+  <rect x="664" y="16" width="13" height="19" rx="2" fill="#616161"/>
+  <rect x="678" y="21" width="2" height="9" rx="1" fill="#616161"/>
+
+  <rect y="48" width="720" height="64" fill="#FAFAFA"/>
+  <path d="M42 80h28M42 80l12-12M42 80l12 12" fill="none" stroke="#424242" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="360" y="87" text-anchor="middle" fill="#212121" font-family="sans-serif" font-size="22" font-weight="500">4 / 5</text>
+  <path d="M666 80h-28M666 80l-12-12M666 80l-12 12" fill="none" stroke="#424242" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="0" y1="111.5" x2="720" y2="111.5" stroke="#E0E0E0"/>
+
+  <text x="32" y="158" fill="#757575" font-family="sans-serif" font-size="15" font-weight="500" letter-spacing="1.2">DICTATION</text>
+  <text x="32" y="197" fill="#212121" font-family="sans-serif" font-size="29" font-weight="500">Deutsch</text>
+  <text x="32" y="223" fill="#757575" font-family="sans-serif" font-size="16">Diktat bearbeiten und senden</text>
+  <line x1="32" y1="250.5" x2="688" y2="250.5" stroke="#E0E0E0"/>
+
+  <text x="32" y="297" fill="#212121" font-family="sans-serif" font-size="19" font-weight="600">Raw text</text>
+  <text x="688" y="297" text-anchor="end" fill="#757575" font-family="sans-serif" font-size="15">18 Wörter</text>
+  <text x="32" y="342" fill="#424242" font-family="sans-serif" font-size="21">Dies ist ein Testdiktat für die Designbasis der</text>
+  <text x="32" y="373" fill="#424242" font-family="sans-serif" font-size="21">Workbench und zeigt eine ruhige, klare neue</text>
+  <text x="32" y="404" fill="#424242" font-family="sans-serif" font-size="21">Anordnung für alle.</text>
+  <line x1="32" y1="435.5" x2="688" y2="435.5" stroke="#BDBDBD"/>
+
+  <text x="32" y="488" fill="#212121" font-family="sans-serif" font-size="19" font-weight="600">Polished</text>
+  <text x="32" y="528" fill="#757575" font-family="sans-serif" font-size="20">Noch nicht überarbeitet</text>
+  <line x1="32" y1="563.5" x2="688" y2="563.5" stroke="#E0E0E0"/>
+
+  <text x="32" y="620" fill="#757575" font-family="sans-serif" font-size="15" font-weight="500" letter-spacing="1.2">AKTIONEN</text>
+  <text x="32" y="663" fill="#424242" font-family="sans-serif" font-size="18">Kopieren</text>
+  <path d="M650 646l14 14-14 14" fill="none" stroke="#757575" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="32" y1="686.5" x2="688" y2="686.5" stroke="#E0E0E0"/>
+  <text x="32" y="731" fill="#424242" font-family="sans-serif" font-size="18">Diktat löschen</text>
+  <path d="M650 714l14 14-14 14" fill="none" stroke="#757575" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="32" y1="754.5" x2="688" y2="754.5" stroke="#E0E0E0"/>
+
+  <rect y="1010" width="720" height="1" fill="#BDBDBD"/>
+  <rect y="1011" width="720" height="164" fill="#FAFAFA"/>
+  <text x="32" y="1044" fill="#757575" font-family="sans-serif" font-size="14" font-weight="500" letter-spacing="1.1">LIVE-TRANSKRIPT</text>
+  <text x="32" y="1081" fill="#212121" font-family="sans-serif" font-size="18">Dies ist ein Testdiktat für die Designbasis der</text>
+  <text x="32" y="1107" fill="#212121" font-family="sans-serif" font-size="18">Workbench und zeigt eine ruhige, klare neue</text>
+  <text x="32" y="1133" fill="#212121" font-family="sans-serif" font-size="18">Anordnung für alle.</text>
+  <rect x="32" y="1144" width="2" height="20" fill="#424242"/>
+
+  <rect y="1175" width="720" height="106" fill="#D50000"/>
+  <path d="M56 1219a14 14 0 1 0 0 .1M56 1195v-8M56 1251v-8M32 1219h-8M88 1219h-8M39 1202l-6-6M73 1236l6 6M73 1202l6-6M39 1236l-6 6" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="112" y="1213" fill="#FFFFFF" font-family="sans-serif" font-size="14" font-weight="500" letter-spacing="1">AUFNAHME</text>
+  <text x="112" y="1242" fill="#FFFFFF" font-family="sans-serif" font-size="28" font-weight="400">0:12</text>
+  <line x1="237" y1="1195" x2="237" y2="1257" stroke="#FF8A80" stroke-width="1"/>
+  <text x="270" y="1213" fill="#FFFFFF" font-family="sans-serif" font-size="14" font-weight="500" letter-spacing="1">SPRACHE</text>
+  <text x="270" y="1242" fill="#FFFFFF" font-family="sans-serif" font-size="21">English</text>
+  <path d="M430 1221l8 8 8-8" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="473" y1="1195" x2="473" y2="1257" stroke="#FF8A80" stroke-width="1"/>
+  <text x="505" y="1213" fill="#FFFFFF" font-family="sans-serif" font-size="14" font-weight="500" letter-spacing="1">LLM</text>
+  <rect x="505" y="1223" width="58" height="28" rx="14" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="549" cy="1237" r="10" fill="#FFFFFF"/>
+
+  <rect y="1281" width="720" height="164" fill="#D50000"/>
+  <line x1="0" y1="1281.5" x2="720" y2="1281.5" stroke="#FF8A80"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="44" y="1332" width="56" height="36" rx="2"/>
+    <path d="M52 1341h5M62 1341h5M72 1341h5M82 1341h5M52 1350h5M62 1350h5M72 1350h5M82 1350h10M62 1359h20"/>
+    <path d="M190 1332h52l14 18-14 18h-52l-14-18zM209 1341l28 18M237 1341l-28 18"/>
+    <path d="M337 1335h42M344 1335v-8h28v8M341 1335l3 35h28l3-35"/>
+    <path d="M491 1330v40M476 1350h30"/>
+    <path d="M614 1335l38 15-38 15zM614 1350h-15"/>
+  </g>
+  <text x="72" y="1405" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="14">Tastatur</text>
+  <text x="223" y="1405" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="14">Löschen</text>
+  <text x="358" y="1405" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="14">Papierkorb</text>
+  <text x="491" y="1405" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="14">Pause</text>
+  <text x="630" y="1405" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="14">Senden</text>
+
+  <rect y="1445" width="720" height="155" fill="#FAFAFA"/>
+  <line x1="0" y1="1445.5" x2="720" y2="1445.5" stroke="#E0E0E0"/>
+  <path d="M144 1543v-25M157 1543v-25M170 1543v-25" stroke="#424242" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="360" cy="1530" r="16" fill="none" stroke="#424242" stroke-width="3"/>
+  <path d="M547 1523l14 14 14-14" fill="none" stroke="#424242" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M670 1522h5M680 1522h5M690 1522h5M670 1530h5M680 1530h5M690 1530h5M670 1538h5M680 1538h5M690 1538h5M698 1521v19" stroke="#424242" stroke-width="2.5"/>
+</svg>

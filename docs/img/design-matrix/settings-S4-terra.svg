@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1600" viewBox="0 0 720 1600">
+  <rect x="0" y="0" width="720" height="1600" fill="#FAF9F5"/>
+  <rect x="0" y="0" width="720" height="72" fill="#FAF9F5"/>
+  <text x="32" y="45" fill="#171716" font-family="sans-serif" font-size="24" font-weight="700">21:22</text>
+  <text x="565" y="44" fill="#171716" font-family="sans-serif" font-size="21" font-weight="700">▴▴</text>
+  <text x="622" y="45" fill="#171716" font-family="sans-serif" font-size="24" font-weight="700">100%</text>
+  <rect x="680" y="27" width="12" height="22" rx="2" fill="#171716"/>
+  <rect x="693" y="33" width="3" height="10" rx="1" fill="#171716"/>
+  <line x1="32" y1="72" x2="688" y2="72" stroke="#171716" stroke-width="1"/>
+
+  <text x="32" y="111" fill="#171716" font-family="sans-serif" font-size="12" font-weight="700" letter-spacing="2.2">DICTATE / SETTINGS</text>
+  <circle cx="670" cy="104" r="10" fill="#D50000"/>
+  <path d="M670 97 L670 111 M664 104 L676 104" stroke="#FAF9F5" stroke-width="2" stroke-linecap="round"/>
+
+  <text x="32" y="184" fill="#171716" font-family="serif" font-size="55" font-weight="700">Dictation</text>
+  <text x="34" y="218" fill="#5A5A56" font-family="sans-serif" font-size="17">Voice keyboard · raw speech to polished text</text>
+  <line x1="32" y1="252" x2="688" y2="252" stroke="#171716" stroke-width="2"/>
+
+  <text x="32" y="293" fill="#171716" font-family="sans-serif" font-size="12" font-weight="700" letter-spacing="2">LANGUAGE</text>
+  <text x="32" y="343" fill="#171716" font-family="sans-serif" font-size="31" font-weight="700">English</text>
+  <text x="32" y="374" fill="#5A5A56" font-family="sans-serif" font-size="17">Recognition, prompts and polished output use this language.</text>
+  <line x1="32" y1="400" x2="688" y2="400" stroke="#A8A7A1" stroke-width="1"/>
+
+  <text x="32" y="444" fill="#171716" font-family="sans-serif" font-size="12" font-weight="700" letter-spacing="2">CONFIGURATION</text>
+
+  <line x1="32" y1="473" x2="688" y2="473" stroke="#171716" stroke-width="1"/>
+  <text x="32" y="514" fill="#171716" font-family="sans-serif" font-size="27" font-weight="700">Providers &amp; Tokens</text>
+  <text x="32" y="544" fill="#5A5A56" font-family="sans-serif" font-size="17">Endpoints, API tokens and model selection</text>
+  <text x="671" y="521" fill="#171716" font-family="sans-serif" font-size="27" text-anchor="end">›</text>
+
+  <line x1="32" y1="575" x2="688" y2="575" stroke="#171716" stroke-width="1"/>
+  <text x="32" y="616" fill="#171716" font-family="sans-serif" font-size="27" font-weight="700">Manage Prompts</text>
+  <text x="32" y="646" fill="#5A5A56" font-family="sans-serif" font-size="17">System prompt, language clauses, reset to default</text>
+  <text x="671" y="623" fill="#171716" font-family="sans-serif" font-size="27" text-anchor="end">›</text>
+
+  <line x1="32" y1="677" x2="688" y2="677" stroke="#171716" stroke-width="1"/>
+  <text x="32" y="718" fill="#171716" font-family="sans-serif" font-size="27" font-weight="700">Output Control</text>
+  <text x="32" y="748" fill="#5A5A56" font-family="sans-serif" font-size="17">Line wrap and per-app line wrap</text>
+  <text x="671" y="725" fill="#171716" font-family="sans-serif" font-size="27" text-anchor="end">›</text>
+
+  <line x1="32" y1="779" x2="688" y2="779" stroke="#171716" stroke-width="1"/>
+  <text x="32" y="820" fill="#171716" font-family="sans-serif" font-size="27" font-weight="700">Advanced / Debugging</text>
+  <text x="32" y="850" fill="#5A5A56" font-family="sans-serif" font-size="17">Fragment geometry, FIFO depth, audio evidence, compression</text>
+  <text x="671" y="827" fill="#171716" font-family="sans-serif" font-size="27" text-anchor="end">›</text>
+  <line x1="32" y1="881" x2="688" y2="881" stroke="#171716" stroke-width="1"/>
+
+  <text x="32" y="934" fill="#171716" font-family="sans-serif" font-size="12" font-weight="700" letter-spacing="2">KEYBOARD</text>
+  <rect x="32" y="959" width="656" height="68" fill="none" stroke="#171716" stroke-width="2"/>
+  <text x="360" y="1003" fill="#171716" font-family="sans-serif" font-size="23" font-weight="700" text-anchor="middle">Enable Voice Keyboard (IME)</text>
+  <text x="32" y="1064" fill="#5A5A56" font-family="sans-serif" font-size="16">Use Dictation in any app where your keyboard is available.</text>
+
+  <line x1="32" y1="1114" x2="688" y2="1114" stroke="#171716" stroke-width="2"/>
+  <text x="32" y="1163" fill="#171716" font-family="sans-serif" font-size="12" font-weight="700" letter-spacing="2">ABOUT</text>
+  <text x="32" y="1215" fill="#171716" font-family="serif" font-size="37" font-weight="700">A quiet tool for speech.</text>
+  <text x="32" y="1248" fill="#5A5A56" font-family="sans-serif" font-size="17">Raw words stay visible; polished text stays yours.</text>
+
+  <rect x="590" y="1280" width="98" height="42" rx="21" fill="none" stroke="#171716" stroke-width="1.5"/>
+  <text x="639" y="1307" fill="#171716" font-family="sans-serif" font-size="16" font-weight="700" text-anchor="middle">Help</text>
+  <line x1="32" y1="1280" x2="561" y2="1280" stroke="#A8A7A1" stroke-width="1"/>
+  <text x="32" y="1312" fill="#5A5A56" font-family="sans-serif" font-size="16">Version 1.6.0</text>
+  <text x="32" y="1340" fill="#5A5A56" font-family="sans-serif" font-size="16">Commit 361778a</text>
+
+  <line x1="32" y1="1434" x2="688" y2="1434" stroke="#171716" stroke-width="1"/>
+  <text x="32" y="1470" fill="#171716" font-family="sans-serif" font-size="11" font-weight="700" letter-spacing="1.8">DICTATION WINDOW</text>
+  <text x="32" y="1500" fill="#5A5A56" font-family="sans-serif" font-size="15">RAW</text>
+  <text x="130" y="1500" fill="#171716" font-family="sans-serif" font-size="15">speech as heard</text>
+  <text x="32" y="1530" fill="#5A5A56" font-family="sans-serif" font-size="15">POLISHED</text>
+  <text x="130" y="1530" fill="#171716" font-family="sans-serif" font-size="15">ready to place</text>
+
+  <rect x="0" y="1560" width="720" height="40" fill="#171716"/>
+  <path d="M340 1580 L380 1580" stroke="#FAF9F5" stroke-width="4" stroke-linecap="round"/>
+</svg>

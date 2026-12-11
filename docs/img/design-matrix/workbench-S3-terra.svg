@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1600" viewBox="0 0 720 1600">
+<rect x="0" y="0" width="720" height="1600" fill="#121212"/>
+<rect x="0" y="0" width="720" height="48" fill="#1C1C1E"/>
+<text x="28" y="32" fill="#F5F5F5" font-family="sans-serif" font-size="23" font-weight="400">21:20</text>
+<path d="M584 25h5v10h-5zm10-6h5v16h-5zm10-5h5v21h-5zm10-8h5v29h-5z" fill="#F5F5F5"/>
+<path d="M645 18c8-8 21-8 29 0m-25 5c6-6 15-6 21 0m-17 5c4-4 9-4 13 0m-8 5a3 3 0 1 0 6 0 3 3 0 0 0-6 0z" fill="none" stroke="#F5F5F5" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M684 17h11v20h-11zm3-4h5v4h-5z" fill="#F5F5F5"/>
+<rect x="0" y="48" width="720" height="1" fill="#FFFFFF" opacity=".16"/>
+
+<rect x="0" y="49" width="720" height="84" fill="#1C1C1E"/>
+<text x="32" y="101" fill="#F5F5F5" font-family="sans-serif" font-size="24" font-weight="600">DICTA</text>
+<text x="32" y="121" fill="#A8A8AA" font-family="sans-serif" font-size="13" letter-spacing="1.4">WORKBENCH</text>
+<text x="360" y="102" text-anchor="middle" fill="#F5F5F5" font-family="sans-serif" font-size="19" font-weight="600">4 / 5</text>
+<path d="M578 91l-10 10 10 10" fill="none" stroke="#E9E9EA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M650 91l10 10-10 10" fill="none" stroke="#E9E9EA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M686 89v24m-12-12h24" fill="none" stroke="#E9E9EA" stroke-width="3" stroke-linecap="round"/>
+<rect x="0" y="132" width="720" height="1" fill="#FFFFFF" opacity=".16"/>
+
+<rect x="24" y="153" width="672" height="48" fill="#1C1C1E"/>
+<text x="40" y="183" fill="#F5F5F5" font-family="sans-serif" font-size="18" font-weight="600">Diktat 4</text>
+<text x="154" y="183" fill="#A8A8AA" font-family="sans-serif" font-size="15">Heute, 21:20</text>
+<path d="M660 169a11 11 0 1 1 0 16m-9-16a11 11 0 0 0 0 16" fill="none" stroke="#A8A8AA" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M655 176h11" stroke="#A8A8AA" stroke-width="2.4" stroke-linecap="round"/>
+
+<text x="32" y="232" fill="#A8A8AA" font-family="sans-serif" font-size="13" font-weight="600" letter-spacing="1.2">RAW · BEARBEITBAR</text>
+<rect x="24" y="248" width="672" height="54" fill="#1C1C1E"/>
+<text x="44" y="282" fill="#F5F5F5" font-family="sans-serif" font-size="17">Deutsch</text>
+<path d="M121 271l7 7 7-7" fill="none" stroke="#BDBDBF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="161" y="263" width="1" height="24" fill="#FFFFFF" opacity=".16"/>
+<path d="M184 267h22m-22 7h15m-15 7h22" fill="none" stroke="#D4D4D6" stroke-width="2" stroke-linecap="round"/>
+<text x="218" y="282" fill="#D4D4D6" font-family="sans-serif" font-size="15">Umbruch</text>
+<rect x="343" y="263" width="1" height="24" fill="#FFFFFF" opacity=".16"/>
+<text x="365" y="282" fill="#F5F5F5" font-family="sans-serif" font-size="17" font-weight="600">✦</text>
+<text x="390" y="282" fill="#F5F5F5" font-family="sans-serif" font-size="16">Polieren</text>
+<rect x="24" y="302" width="672" height="1" fill="#FFFFFF" opacity=".16"/>
+
+<rect x="24" y="303" width="672" height="214" fill="#121212"/>
+<path d="M33 326v167" stroke="#D50000" stroke-width="3"/>
+<text x="48" y="350" fill="#F5F5F5" font-family="sans-serif" font-size="25" font-weight="400">Dies ist ein Testdiktat für die</text>
+<text x="48" y="384" fill="#F5F5F5" font-family="sans-serif" font-size="25" font-weight="400">Designbasis der Workbench, mit vier</text>
+<text x="48" y="418" fill="#F5F5F5" font-family="sans-serif" font-size="25" font-weight="400">Stilen, drei App-Teilen und einem</text>
+<text x="48" y="452" fill="#F5F5F5" font-family="sans-serif" font-size="25" font-weight="400">roten Akzent.</text>
+<path d="M208 457v-26" stroke="#F5F5F5" stroke-width="2"/>
+
+<rect x="24" y="517" width="672" height="54" fill="#1C1C1E"/>
+<path d="M49 537h14v17H49zM52 533h8v4" fill="none" stroke="#D4D4D6" stroke-width="2" stroke-linejoin="round"/>
+<text x="75" y="551" fill="#D4D4D6" font-family="sans-serif" font-size="16">Kopieren</text>
+<rect x="187" y="532" width="1" height="24" fill="#FFFFFF" opacity=".16"/>
+<path d="M213 553v-15m0 0l-6 6m6-6l6 6m-12 9h12" fill="none" stroke="#D4D4D6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="232" y="551" fill="#D4D4D6" font-family="sans-serif" font-size="16">Teilen</text>
+<path d="M329 540a4 4 0 1 0 0 .1m16-7a4 4 0 1 0 0 .1m0 27a4 4 0 1 0 0 .1M333 542l8-6m-8 10l8 11" fill="none" stroke="#D4D4D6" stroke-width="2" stroke-linecap="round"/>
+<text x="363" y="551" fill="#D4D4D6" font-family="sans-serif" font-size="16">Senden</text>
+<rect x="24" y="570" width="672" height="1" fill="#FFFFFF" opacity=".16"/>
+
+<text x="32" y="613" fill="#A8A8AA" font-family="sans-serif" font-size="13" font-weight="600" letter-spacing="1.2">POLISHED · NUR LESEN</text>
+<rect x="24" y="629" width="672" height="54" fill="#1C1C1E"/>
+<path d="M49 647l14 14m0-14L49 661" fill="none" stroke="#D4D4D6" stroke-width="2" stroke-linecap="round"/>
+<text x="76" y="663" fill="#D4D4D6" font-family="sans-serif" font-size="16">Einklappen</text>
+<rect x="202" y="644" width="1" height="24" fill="#FFFFFF" opacity=".16"/>
+<text x="226" y="663" fill="#D4D4D6" font-family="sans-serif" font-size="16">Keine polierte Fassung</text>
+<rect x="24" y="683" width="672" height="1" fill="#FFFFFF" opacity=".16"/>
+<rect x="24" y="684" width="672" height="48" fill="#121212"/>
+<text x="44" y="715" fill="#77777A" font-family="sans-serif" font-size="16">Nach dem Diktat mit ✦ sprachlich glätten.</text>
+<rect x="24" y="732" width="672" height="54" fill="#1C1C1E"/>
+<path d="M50 748h15v19H50zm3-4h9l2 4H51z" fill="none" stroke="#8E8E93" stroke-width="2" stroke-linejoin="round"/>
+<text x="78" y="767" fill="#8E8E93" font-family="sans-serif" font-size="16">Löschen</text>
+<rect x="182" y="747" width="1" height="24" fill="#FFFFFF" opacity=".16"/>
+<path d="M211 766v-17m0 0l-6 6m6-6l6 6m-12 17h12" fill="none" stroke="#8E8E93" stroke-width="2" stroke-linecap="round"/>
+<text x="229" y="767" fill="#8E8E93" font-family="sans-serif" font-size="16">Übernehmen</text>
+<rect x="422" y="747" width="1" height="24" fill="#FFFFFF" opacity=".16"/>
+<path d="M447 750h14v17h-14zM450 746h8v4" fill="none" stroke="#8E8E93" stroke-width="2" stroke-linejoin="round"/>
+<text x="473" y="767" fill="#8E8E93" font-family="sans-serif" font-size="16">Kopieren</text>
+<path d="M615 751a4 4 0 1 0 0 .1m15-7a4 4 0 1 0 0 .1m0 27a4 4 0 1 0 0 .1m-11-17l7-6m-7 10l7 11" fill="none" stroke="#8E8E93" stroke-width="2" stroke-linecap="round"/>
+
+<rect x="0" y="826" width="720" height="1" fill="#FFFFFF" opacity=".16"/>
+<rect x="0" y="827" width="720" height="773" fill="#1C1C1E"/>
+<rect x="0" y="827" width="720" height="62" fill="#252527"/>
+<text x="28" y="865" fill="#F5F5F5" font-family="sans-serif" font-size="20" font-weight="600">Deutsch – Spracheingabe</text>
+<text x="507" y="864" fill="#D50000" font-family="sans-serif" font-size="15" font-weight="600">AUFNAHME</text>
+<circle cx="675" cy="857" r="7" fill="#D50000"/>
+<rect x="0" y="888" width="720" height="1" fill="#FFFFFF" opacity=".16"/>
+
+<path d="M360 924c-45 0-82 37-82 82 0 37 24 68 57 79v25h50v-25c33-11 57-42 57-79 0-45-37-82-82-82z" fill="#29292B"/>
+<path d="M360 953v57m-23-26v25a23 23 0 0 0 46 0v-25m-23 48v22m-19 0h38" fill="none" stroke="#FF1744" stroke-width="5" stroke-linecap="round"/>
+<text x="360" y="1144" text-anchor="middle" fill="#F5F5F5" font-family="sans-serif" font-size="24" font-weight="600">Ich höre zu</text>
+<text x="360" y="1170" text-anchor="middle" fill="#A8A8AA" font-family="sans-serif" font-size="16">Deutsch · Diktat 4</text>
+<path d="M274 1202h172" stroke="#FFFFFF" stroke-opacity=".16" stroke-width="1"/>
+<text x="360" y="1232" text-anchor="middle" fill="#A8A8AA" font-family="sans-serif" font-size="14">Sprich natürlich. Pausen setzen Satzzeichen.</text>
+
+<rect x="0" y="1264" width="720" height="336" fill="#252527"/>
+<rect x="8" y="1274" width="100" height="54" rx="5" fill="#343436"/>
+<text x="58" y="1308" text-anchor="middle" fill="#F5F5F5" font-family="sans-serif" font-size="18">123</text>
+<rect x="116" y="1274" width="380" height="54" rx="5" fill="#343436"/>
+<text x="306" y="1308" text-anchor="middle" fill="#F5F5F5" font-family="sans-serif" font-size="18">Leertaste</text>
+<rect x="504" y="1274" width="208" height="54" rx="5" fill="#343436"/>
+<text x="608" y="1308" text-anchor="middle" fill="#F5F5F5" font-family="sans-serif" font-size="18">↵</text>
+
+<g fill="#303032">
+<rect x="8" y="1338" width="62" height="59" rx="5"/><rect x="78" y="1338" width="62" height="59" rx="5"/><rect x="148" y="1338" width="62" height="59" rx="5"/><rect x="218" y="1338" width="62" height="59" rx="5"/><rect x="288" y="1338" width="62" height="59" rx="5"/><rect x="358" y="1338" width="62" height="59" rx="5"/><rect x="428" y="1338" width="62" height="59" rx="5"/><rect x="498" y="1338" width="62" height="59" rx="5"/><rect x="568" y="1338" width="62" height="59" rx="5"/><rect x="638" y="1338" width="74" height="59" rx="5"/>
+<rect x="42" y="1405" width="62" height="59" rx="5"/><rect x="112" y="1405" width="62" height="59" rx="5"/><rect x="182" y="1405" width="62" height="59" rx="5"/><rect x="252" y="1405" width="62" height="59" rx="5"/><rect x="322" y="1405" width="62" height="59" rx="5"/><rect x="392" y="1405" width="62" height="59" rx="5"/><rect x="462" y="1405" width="62" height="59" rx="5"/><rect x="532" y="1405" width="62" height="59" rx="5"/><rect x="602" y="1405" width="76" height="59" rx="5"/>
+<rect x="8" y="1472" width="89" height="60" rx="5"/><rect x="105" y="1472" width="62" height="60" rx="5"/><rect x="175" y="1472" width="62" height="60" rx="5"/><rect x="245" y="1472" width="230" height="60" rx="5"/><rect x="483" y="1472" width="62" height="60" rx="5"/><rect x="553" y="1472" width="62" height="60" rx="5"/><rect x="623" y="1472" width="89" height="60" rx="5"/>
+</g>
+<g fill="#F5F5F5" font-family="sans-serif" font-size="27" text-anchor="middle">
+<text x="39" y="1377">Q</text><text x="109" y="1377">W</text><text x="179" y="1377">E</text><text x="249" y="1377">R</text><text x="319" y="1377">T</text><text x="389" y="1377">Z</text><text x="459" y="1377">U</text><text x="529" y="1377">I</text><text x="599" y="1377">O</text><text x="675" y="1377">P</text>
+<text x="73" y="1444">A</text><text x="143" y="1444">S</text><text x="213" y="1444">D</text><text x="283" y="1444">F</text><text x="353" y="1444">G</text><text x="423" y="1444">H</text><text x="493" y="1444">J</text><text x="563" y="1444">K</text><text x="640" y="1444">L</text>
+<text x="136" y="1511">Y</text><text x="206" y="1511">X</text><text x="514" y="1511">.</text><text x="584" y="1511">,</text>
+</g>
+<path d="M52 1491v17m-10-9v8a10 10 0 0 0 20 0v-8m-10 19v8m-9 0h18" fill="none" stroke="#FF1744" stroke-width="3" stroke-linecap="round"/>
+<text x="360" y="1511" text-anchor="middle" fill="#F5F5F5" font-family="sans-serif" font-size="18">Deutsch</text>
+<text x="52" y="1571" text-anchor="middle" fill="#F5F5F5" font-family="sans-serif" font-size="24">⌂</text>
+<text x="667" y="1511" text-anchor="middle" fill="#F5F5F5" font-family="sans-serif" font-size="28">⌫</text>
+<rect x="0" y="1598" width="720" height="2" fill="#FFFFFF" opacity=".16"/>
+</svg>

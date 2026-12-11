@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1600" viewBox="0 0 720 1600">
+  <rect width="720" height="1600" fill="#FAFAFA"/>
+  <rect x="0" y="0" width="720" height="54" fill="#F5F5F5"/>
+  <text x="32" y="35" font-family="sans-serif" font-size="23" fill="#424242">21:20</text>
+  <text x="595" y="35" font-family="sans-serif" font-size="22" fill="#424242">100%</text>
+  <path d="M550 26h7v10h-7zm12-7h7v17h-7zm12-7h7v24h-7z" fill="#424242"/>
+  <path d="M670 20h13v17h-13zM672 16h9v4h-9z" fill="#424242"/>
+  <path d="M514 23q10-10 20 0M518 27q6-6 12 0M522 31q2-2 4 0" fill="none" stroke="#424242" stroke-width="2.5" stroke-linecap="round"/>
+  <rect x="0" y="54" width="720" height="1" fill="#D6D6D6"/>
+  <rect x="0" y="55" width="720" height="74" fill="#FAFAFA"/>
+  <text x="32" y="101" font-family="sans-serif" font-size="25" font-weight="700" fill="#212121">Diktat</text>
+  <text x="32" y="119" font-family="sans-serif" font-size="12" fill="#757575">VOICE KEYBOARD</text>
+  <text x="323" y="101" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#616161">4 / 5</text>
+  <path d="M468 82l-11 10 11 10" fill="none" stroke="#424242" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M499 92h24M511 80v24" stroke="#424242" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M592 82a11 11 0 1 1-8 19l-7 7" fill="none" stroke="#424242" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M620 82l11 10-11 10" fill="none" stroke="#424242" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="0" y="129" width="720" height="1" fill="#D6D6D6"/>
+
+  <rect x="0" y="130" width="720" height="54" fill="#FAFAFA"/>
+  <text x="32" y="163" font-family="sans-serif" font-size="14" font-weight="700" fill="#424242">RAW</text>
+  <text x="79" y="163" font-family="sans-serif" font-size="14" fill="#757575">Bearbeitbar</text>
+  <text x="517" y="163" font-family="sans-serif" font-size="14" fill="#424242">Deutsch</text>
+  <path d="M577 157l5 5 5-5" fill="none" stroke="#616161" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M620 153h18M620 160h13M620 167h18" stroke="#616161" stroke-width="2" stroke-linecap="round"/>
+  <rect x="24" y="184" width="672" height="1" fill="#D6D6D6"/>
+
+  <rect x="24" y="185" width="672" height="279" fill="#FFFFFF"/>
+  <text x="48" y="229" font-family="sans-serif" font-size="22" fill="#212121">„Dies ist ein Testdiktat für die Designbasis der</text>
+  <text x="48" y="263" font-family="sans-serif" font-size="22" fill="#212121">Workbench, mit vier Stilen, drei App-Teilen und</text>
+  <text x="48" y="297" font-family="sans-serif" font-size="22" fill="#212121">einem roten Akzent."</text>
+  <rect x="48" y="323" width="4" height="31" fill="#D50000"/>
+  <text x="64" y="346" font-family="sans-serif" font-size="15" fill="#D50000">Aufnahme läuft</text>
+  <path d="M48 382h624" stroke="#D6D6D6" stroke-width="1"/>
+
+  <rect x="0" y="464" width="720" height="66" fill="#FAFAFA"/>
+  <path d="M41 491h18M41 499h13M41 507h18" stroke="#616161" stroke-width="2" stroke-linecap="round"/>
+  <text x="74" y="504" font-family="sans-serif" font-size="15" fill="#424242">Zeilenumbruch</text>
+  <path d="M245 493l5 5 5-5" fill="none" stroke="#616161" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="306" y="504" font-family="sans-serif" font-size="16" fill="#424242">✦</text>
+  <text x="331" y="504" font-family="sans-serif" font-size="15" font-weight="700" fill="#424242">Polieren</text>
+  <path d="M477 490h18v18h-18zM481 486h18v18" fill="none" stroke="#616161" stroke-width="2"/>
+  <text x="511" y="504" font-family="sans-serif" font-size="15" fill="#424242">Kopieren</text>
+  <path d="M650 490v20M641 499l9-9 9 9M641 513h18" fill="none" stroke="#616161" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="0" y="529" width="720" height="1" fill="#D6D6D6"/>
+
+  <rect x="0" y="530" width="720" height="54" fill="#FAFAFA"/>
+  <text x="32" y="563" font-family="sans-serif" font-size="14" font-weight="700" fill="#424242">POLISHED</text>
+  <text x="123" y="563" font-family="sans-serif" font-size="14" fill="#757575">Nur lesen</text>
+  <path d="M665 557l-8 8-8-8" fill="none" stroke="#616161" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="24" y="584" width="672" height="1" fill="#D6D6D6"/>
+
+  <rect x="24" y="585" width="672" height="96" fill="#FFFFFF"/>
+  <text x="48" y="625" font-family="sans-serif" font-size="17" fill="#9E9E9E">Noch kein polierter Text</text>
+  <text x="48" y="653" font-family="sans-serif" font-size="14" fill="#9E9E9E">Mit „Polieren“ wird der Raw-Text sprachlich überarbeitet.</text>
+  <rect x="0" y="681" width="720" height="1" fill="#D6D6D6"/>
+
+  <rect x="0" y="682" width="720" height="67" fill="#FAFAFA"/>
+  <path d="M40 704h18M44 700h10M45 710v18h8v-18" fill="none" stroke="#616161" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="75" y="723" font-family="sans-serif" font-size="15" fill="#424242">Löschen</text>
+  <path d="M212 728v-20M203 717l9-9 9 9M203 705h18" fill="none" stroke="#616161" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="245" y="723" font-family="sans-serif" font-size="15" fill="#424242">Übernehmen</text>
+  <path d="M448 709h18v18h-18zM452 705h18v18" fill="none" stroke="#616161" stroke-width="2"/>
+  <text x="482" y="723" font-family="sans-serif" font-size="15" fill="#424242">Kopieren</text>
+  <path d="M650 709v20M641 718l9-9 9 9M641 732h18" fill="none" stroke="#616161" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="0" y="748" width="720" height="1" fill="#D6D6D6"/>
+
+  <rect x="24" y="786" width="672" height="1" fill="#E0E0E0"/>
+  <text x="32" y="822" font-family="sans-serif" font-size="13" font-weight="700" fill="#757575">DIKTIEREN IN JEDER APP</text>
+  <text x="32" y="851" font-family="sans-serif" font-size="16" fill="#424242">Voice Keyboard aktiv</text>
+  <text x="32" y="877" font-family="sans-serif" font-size="14" fill="#757575">Deutsch · Tippe auf das Mikrofon auf deiner Tastatur</text>
+  <path d="M649 837v18M641 846l8-8 8 8M641 860h16" fill="none" stroke="#616161" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="24" y="904" width="672" height="1" fill="#E0E0E0"/>
+
+  <rect x="0" y="1496" width="720" height="104" fill="#F5F5F5"/>
+  <rect x="0" y="1496" width="720" height="1" fill="#D6D6D6"/>
+  <circle cx="360" cy="1530" r="24" fill="#D50000"/>
+  <rect x="353" y="1514" width="14" height="25" rx="7" fill="#FFFFFF"/>
+  <path d="M346 1528v3a14 14 0 0 0 28 0v-3M360 1545v10M351 1555h18" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="360" y="1582" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#D50000">AUFNAHME STOPPEN</text>
+  <text x="36" y="1536" font-family="sans-serif" font-size="14" fill="#616161">Seite 4</text>
+  <text x="625" y="1536" text-anchor="end" font-family="sans-serif" font-size="14" fill="#616161">00:18</text>
+</svg>

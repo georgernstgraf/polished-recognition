@@ -4,7 +4,7 @@
   "startedAt": "2026-12-11T22:33:00Z",
   "budgetCapEur": 5.0,
   "openrouterUsageStartUsd": 50.511618684,
-  "cortecsSpendEur": 0.224651,
+  "cortecsSpendEur": 1.28144,
   "eurPerUsd": 1.1
  },
  "probes": [
@@ -1088,6 +1088,494 @@
    "cumulativeEur": 3.3121,
    "status": "ok",
    "notes": "recraft-v4.1-vector accepts at most 1 input reference (provider error: input_references must have between 0 and 1 items); the row uses the part's main screenshot. Output is a real SVG; generate_image keeps a .png filename, the artifact is committed as .svg"
+  },
+  {
+   "id": "ime-S1-terra",
+   "part": "ime",
+   "style": "S1",
+   "family": "terra",
+   "model": "gpt-5.6-terra (cortecs)",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:f0b7cce70e134bd7306f6751e9d823d532221e403ffcd3e9974c80e1114e5d24",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S1-terra.svg",
+   "committed": "docs/img/design-matrix/ime-S1-terra.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.05882,
+   "cumulativeEur": 4.018,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "ime-S2-terra",
+   "part": "ime",
+   "style": "S2",
+   "family": "terra",
+   "model": "gpt-5.6-terra (cortecs)",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:59439ba4e067ed69fdf9a13d9318866599407f8e475dd205c2b760dd2d0dfe21",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S2-terra.svg",
+   "committed": "docs/img/design-matrix/ime-S2-terra.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.05882,
+   "cumulativeEur": 4.018,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "ime-S3-terra",
+   "part": "ime",
+   "style": "S3",
+   "family": "terra",
+   "model": "gpt-5.6-terra (cortecs)",
+   "mode": "night",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:0d119d0a1e719d1b42e693064b8bf95b111d5fa771e775459dc8c0bf1c040adf",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S3-terra.svg",
+   "committed": "docs/img/design-matrix/ime-S3-terra.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.05882,
+   "cumulativeEur": 4.018,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "ime-S4-terra",
+   "part": "ime",
+   "style": "S4",
+   "family": "terra",
+   "model": "gpt-5.6-terra (cortecs)",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:890d2f4fb9a678acaa5023f0515ac4125709cad96417538f273fe1118f193e57",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S4-terra.svg",
+   "committed": "docs/img/design-matrix/ime-S4-terra.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.05882,
+   "cumulativeEur": 4.018,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "settings-S1-terra",
+   "part": "settings",
+   "style": "S1",
+   "family": "terra",
+   "model": "gpt-5.6-terra (cortecs)",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:cdb2398ca8fe219662ea619173feae405adf641898b97cad9fc57ea64fef2711",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S1-terra.svg",
+   "committed": "docs/img/design-matrix/settings-S1-terra.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.05882,
+   "cumulativeEur": 4.018,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "settings-S2-terra",
+   "part": "settings",
+   "style": "S2",
+   "family": "terra",
+   "model": "gpt-5.6-terra (cortecs)",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:cb9786b13d79a64797a7d380ffe4971c1eeda176261b4a33f816a76248563ade",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S2-terra.svg",
+   "committed": "docs/img/design-matrix/settings-S2-terra.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.05882,
+   "cumulativeEur": 4.018,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "settings-S3-terra",
+   "part": "settings",
+   "style": "S3",
+   "family": "terra",
+   "model": "gpt-5.6-terra (cortecs)",
+   "mode": "night",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:a99e398b726c79bf02f724dedec93263e060f8d6fbee2869144f59a489688c22",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S3-terra.svg",
+   "committed": "docs/img/design-matrix/settings-S3-terra.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.05882,
+   "cumulativeEur": 4.018,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "settings-S4-terra",
+   "part": "settings",
+   "style": "S4",
+   "family": "terra",
+   "model": "gpt-5.6-terra (cortecs)",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:f3fc236fe37e2f0a704c9819f33bec7ad6fb3439a5cdcf039912b896cf0171da",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S4-terra.svg",
+   "committed": "docs/img/design-matrix/settings-S4-terra.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.05882,
+   "cumulativeEur": 4.018,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "workbench-S1-terra",
+   "part": "workbench",
+   "style": "S1",
+   "family": "terra",
+   "model": "gpt-5.6-terra (cortecs)",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png",
+    "workbench-new-keyboard.png"
+   ],
+   "promptHash": "sha256:20c1e6ead623ed5a76b667e2a5caad95aff68fc4df4876b5ab0ae402414939e6",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S1-terra.svg",
+   "committed": "docs/img/design-matrix/workbench-S1-terra.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.05882,
+   "cumulativeEur": 4.018,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "workbench-S2-terra",
+   "part": "workbench",
+   "style": "S2",
+   "family": "terra",
+   "model": "gpt-5.6-terra (cortecs)",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png",
+    "workbench-new-keyboard.png"
+   ],
+   "promptHash": "sha256:61425a3ab695cef226e58b3a146ebbe8ea4d6067b7049f0183f5f6ee6cac6987",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S2-terra.svg",
+   "committed": "docs/img/design-matrix/workbench-S2-terra.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.05882,
+   "cumulativeEur": 4.018,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "workbench-S3-terra",
+   "part": "workbench",
+   "style": "S3",
+   "family": "terra",
+   "model": "gpt-5.6-terra (cortecs)",
+   "mode": "night",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png",
+    "workbench-new-keyboard.png"
+   ],
+   "promptHash": "sha256:a4ff08070cc0b78f22c2d3bce9f39517de317daa47c75ea3af5ea2c2aa7e1233",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S3-terra.svg",
+   "committed": "docs/img/design-matrix/workbench-S3-terra.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.05882,
+   "cumulativeEur": 4.018,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "workbench-S4-terra",
+   "part": "workbench",
+   "style": "S4",
+   "family": "terra",
+   "model": "gpt-5.6-terra (cortecs)",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png",
+    "workbench-new-keyboard.png"
+   ],
+   "promptHash": "sha256:310ee4fb5c1b8e617291260d3ff5256485f27026a9387e0147ed5349e947c17c",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S4-terra.svg",
+   "committed": "docs/img/design-matrix/workbench-S4-terra.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.05882,
+   "cumulativeEur": 4.018,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "ime-S1-sonnet",
+   "part": "ime",
+   "style": "S1",
+   "family": "sonnet",
+   "model": "claude-sonnet-5.5 (cortecs)",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:f0b7cce70e134bd7306f6751e9d823d532221e403ffcd3e9974c80e1114e5d24",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S1-sonnet.svg",
+   "committed": "docs/img/design-matrix/ime-S1-sonnet.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.02925,
+   "cumulativeEur": 4.3689,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "ime-S2-sonnet",
+   "part": "ime",
+   "style": "S2",
+   "family": "sonnet",
+   "model": "claude-sonnet-5.5 (cortecs)",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:59439ba4e067ed69fdf9a13d9318866599407f8e475dd205c2b760dd2d0dfe21",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S2-sonnet.svg",
+   "committed": "docs/img/design-matrix/ime-S2-sonnet.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.02925,
+   "cumulativeEur": 4.3689,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "ime-S3-sonnet",
+   "part": "ime",
+   "style": "S3",
+   "family": "sonnet",
+   "model": "claude-sonnet-5.5 (cortecs)",
+   "mode": "night",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:0d119d0a1e719d1b42e693064b8bf95b111d5fa771e775459dc8c0bf1c040adf",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S3-sonnet.svg",
+   "committed": "docs/img/design-matrix/ime-S3-sonnet.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.02925,
+   "cumulativeEur": 4.3689,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "ime-S4-sonnet",
+   "part": "ime",
+   "style": "S4",
+   "family": "sonnet",
+   "model": "claude-sonnet-5.5 (cortecs)",
+   "mode": "day",
+   "refs": [
+    "ime-recording.png",
+    "ime-paused.png"
+   ],
+   "promptHash": "sha256:890d2f4fb9a678acaa5023f0515ac4125709cad96417538f273fe1118f193e57",
+   "file": "/tmp/opencode-georg/p237/originals/ime-S4-sonnet.svg",
+   "committed": "docs/img/design-matrix/ime-S4-sonnet.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.02925,
+   "cumulativeEur": 4.3689,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "settings-S1-sonnet",
+   "part": "settings",
+   "style": "S1",
+   "family": "sonnet",
+   "model": "claude-sonnet-5.5 (cortecs)",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:cdb2398ca8fe219662ea619173feae405adf641898b97cad9fc57ea64fef2711",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S1-sonnet.svg",
+   "committed": "docs/img/design-matrix/settings-S1-sonnet.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.02925,
+   "cumulativeEur": 4.3689,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "settings-S2-sonnet",
+   "part": "settings",
+   "style": "S2",
+   "family": "sonnet",
+   "model": "claude-sonnet-5.5 (cortecs)",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:cb9786b13d79a64797a7d380ffe4971c1eeda176261b4a33f816a76248563ade",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S2-sonnet.svg",
+   "committed": "docs/img/design-matrix/settings-S2-sonnet.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.02925,
+   "cumulativeEur": 4.3689,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "settings-S3-sonnet",
+   "part": "settings",
+   "style": "S3",
+   "family": "sonnet",
+   "model": "claude-sonnet-5.5 (cortecs)",
+   "mode": "night",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:a99e398b726c79bf02f724dedec93263e060f8d6fbee2869144f59a489688c22",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S3-sonnet.svg",
+   "committed": "docs/img/design-matrix/settings-S3-sonnet.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.02925,
+   "cumulativeEur": 4.3689,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "settings-S4-sonnet",
+   "part": "settings",
+   "style": "S4",
+   "family": "sonnet",
+   "model": "claude-sonnet-5.5 (cortecs)",
+   "mode": "day",
+   "refs": [
+    "settings-main.png"
+   ],
+   "promptHash": "sha256:f3fc236fe37e2f0a704c9819f33bec7ad6fb3439a5cdcf039912b896cf0171da",
+   "file": "/tmp/opencode-georg/p237/originals/settings-S4-sonnet.svg",
+   "committed": "docs/img/design-matrix/settings-S4-sonnet.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.02925,
+   "cumulativeEur": 4.3689,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "workbench-S1-sonnet",
+   "part": "workbench",
+   "style": "S1",
+   "family": "sonnet",
+   "model": "claude-sonnet-5.5 (cortecs)",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png",
+    "workbench-new-keyboard.png"
+   ],
+   "promptHash": "sha256:20c1e6ead623ed5a76b667e2a5caad95aff68fc4df4876b5ab0ae402414939e6",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S1-sonnet.svg",
+   "committed": "docs/img/design-matrix/workbench-S1-sonnet.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.02925,
+   "cumulativeEur": 4.3689,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "workbench-S2-sonnet",
+   "part": "workbench",
+   "style": "S2",
+   "family": "sonnet",
+   "model": "claude-sonnet-5.5 (cortecs)",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png",
+    "workbench-new-keyboard.png"
+   ],
+   "promptHash": "sha256:61425a3ab695cef226e58b3a146ebbe8ea4d6067b7049f0183f5f6ee6cac6987",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S2-sonnet.svg",
+   "committed": "docs/img/design-matrix/workbench-S2-sonnet.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.02925,
+   "cumulativeEur": 4.3689,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "workbench-S3-sonnet",
+   "part": "workbench",
+   "style": "S3",
+   "family": "sonnet",
+   "model": "claude-sonnet-5.5 (cortecs)",
+   "mode": "night",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png",
+    "workbench-new-keyboard.png"
+   ],
+   "promptHash": "sha256:a4ff08070cc0b78f22c2d3bce9f39517de317daa47c75ea3af5ea2c2aa7e1233",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S3-sonnet.svg",
+   "committed": "docs/img/design-matrix/workbench-S3-sonnet.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.02925,
+   "cumulativeEur": 4.3689,
+   "status": "ok",
+   "notes": ""
+  },
+  {
+   "id": "workbench-S4-sonnet",
+   "part": "workbench",
+   "style": "S4",
+   "family": "sonnet",
+   "model": "claude-sonnet-5.5 (cortecs)",
+   "mode": "day",
+   "refs": [
+    "workbench-new.png",
+    "workbench-raw-collapsed.png",
+    "workbench-raw-text.png",
+    "workbench-new-keyboard.png"
+   ],
+   "promptHash": "sha256:310ee4fb5c1b8e617291260d3ff5256485f27026a9387e0147ed5349e947c17c",
+   "file": "/tmp/opencode-georg/p237/originals/workbench-S4-sonnet.svg",
+   "committed": "docs/img/design-matrix/workbench-S4-sonnet.svg",
+   "priceBasis": "usage-cost",
+   "costEur": 0.02925,
+   "cumulativeEur": 4.3689,
+   "status": "ok",
+   "notes": ""
   }
  ]
 }

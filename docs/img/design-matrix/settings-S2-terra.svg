@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1600" viewBox="0 0 720 1600">
+  <rect x="0" y="0" width="720" height="1600" fill="#F4EBDD"/>
+  <rect x="0" y="0" width="720" height="48" fill="#E8DCCB"/>
+  <text x="32" y="32" fill="#3C3935" font-family="sans-serif" font-size="23" font-weight="700">21:22</text>
+  <path d="M510 23 C516 16 528 16 534 23 M514 27 C518 22 526 22 530 27 M520 31 L523 34 L526 31" fill="none" stroke="#3C3935" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M550 31 L550 23 M556 31 L556 19 M562 31 L562 15 M568 31 L568 11" stroke="#3C3935" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="586" y="33" fill="#3C3935" font-family="sans-serif" font-size="22" font-weight="700">100%</text>
+  <rect x="660" y="16" width="16" height="20" rx="3" fill="#3C3935"/>
+  <rect x="677" y="22" width="3" height="8" rx="1" fill="#3C3935"/>
+
+  <rect x="0" y="48" width="720" height="104" fill="#FBF5EC"/>
+  <path d="M39 100 L57 82 M39 100 L57 118 M40 100 L75 100" fill="none" stroke="#3C3935" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="96" y="101" fill="#2D2A27" font-family="sans-serif" font-size="21" font-weight="700">VOICE TYPE</text>
+  <circle cx="610" cy="93" r="7" fill="#D50000"/>
+  <text x="629" y="99" fill="#6B635A" font-family="sans-serif" font-size="14" font-weight="700">AKTIV</text>
+  <rect x="24" y="151" width="672" height="1" fill="#D8CBB9"/>
+
+  <text x="32" y="208" fill="#6B635A" font-family="sans-serif" font-size="14" font-weight="700" letter-spacing="1.4">EINSTELLUNGEN</text>
+  <text x="32" y="258" fill="#292622" font-family="sans-serif" font-size="36" font-weight="700">Diktat, das zu dir passt.</text>
+  <text x="32" y="292" fill="#6B635A" font-family="sans-serif" font-size="18">Stimme in jeder App und im eigenen Diktatfenster.</text>
+
+  <rect x="24" y="330" width="672" height="176" rx="12" fill="#FBF5EC"/>
+  <text x="48" y="369" fill="#6B635A" font-family="sans-serif" font-size="14" font-weight="700" letter-spacing="1.2">SPRACHE</text>
+  <text x="48" y="415" fill="#292622" font-family="sans-serif" font-size="25" font-weight="700">English</text>
+  <path d="M649 397 L658 406 L667 397" fill="none" stroke="#5C554D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="48" y="433" width="624" height="1" fill="#DED2C1"/>
+  <text x="48" y="465" fill="#6B635A" font-family="sans-serif" font-size="16">Sprache für die Erkennung und das Polieren auswählen.</text>
+  <text x="48" y="489" fill="#6B635A" font-family="sans-serif" font-size="16">Namen bitte auf Englisch eingeben, z. B. German.</text>
+
+  <text x="32" y="553" fill="#6B635A" font-family="sans-serif" font-size="14" font-weight="700" letter-spacing="1.2">KONFIGURATION</text>
+
+  <rect x="24" y="575" width="672" height="111" rx="12" fill="#E8DCCB"/>
+  <text x="48" y="617" fill="#292622" font-family="sans-serif" font-size="22" font-weight="700">Providers &amp; Tokens</text>
+  <text x="48" y="651" fill="#625B53" font-family="sans-serif" font-size="17">Endpunkte, API-Tokens und Modellauswahl</text>
+  <path d="M659 620 L668 629 L659 638" fill="none" stroke="#625B53" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <rect x="24" y="701" width="672" height="111" rx="12" fill="#FBF5EC"/>
+  <text x="48" y="743" fill="#292622" font-family="sans-serif" font-size="22" font-weight="700">Manage Prompts</text>
+  <text x="48" y="777" fill="#625B53" font-family="sans-serif" font-size="17">System-Prompt, Sprachregeln und Standardwerte</text>
+  <path d="M659 746 L668 755 L659 764" fill="none" stroke="#625B53" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <rect x="24" y="827" width="672" height="111" rx="12" fill="#E8DCCB"/>
+  <text x="48" y="869" fill="#292622" font-family="sans-serif" font-size="22" font-weight="700">Output Control</text>
+  <text x="48" y="903" fill="#625B53" font-family="sans-serif" font-size="17">Zeilenumbruch und Ausgabe pro App steuern</text>
+  <path d="M659 872 L668 881 L659 890" fill="none" stroke="#625B53" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <rect x="24" y="953" width="672" height="111" rx="12" fill="#FBF5EC"/>
+  <text x="48" y="995" fill="#292622" font-family="sans-serif" font-size="22" font-weight="700">Advanced / Debugging</text>
+  <text x="48" y="1029" fill="#625B53" font-family="sans-serif" font-size="17">Audio, Warteschlange und Diagnoseprotokolle</text>
+  <path d="M659 998 L668 1007 L659 1016" fill="none" stroke="#625B53" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <rect x="24" y="1105" width="672" height="1" fill="#D5C7B6"/>
+  <text x="32" y="1147" fill="#6B635A" font-family="sans-serif" font-size="14" font-weight="700" letter-spacing="1.2">TASTATUR</text>
+  <rect x="32" y="1170" width="656" height="68" rx="10" fill="none" stroke="#514B44" stroke-width="2"/>
+  <path d="M61 1191 L61 1217 M70 1185 L70 1223 M79 1194 L79 1214" fill="none" stroke="#514B44" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="103" y="1213" fill="#292622" font-family="sans-serif" font-size="21" font-weight="700">Enable Voice Keyboard (IME)</text>
+
+  <rect x="24" y="1282" width="672" height="1" fill="#D5C7B6"/>
+  <text x="32" y="1332" fill="#6B635A" font-family="sans-serif" font-size="14" font-weight="700" letter-spacing="1.2">ABOUT</text>
+  <text x="32" y="1375" fill="#292622" font-family="sans-serif" font-size="25" font-weight="700">Voice Type</text>
+  <text x="32" y="1405" fill="#6B635A" font-family="sans-serif" font-size="17">Version 1.6.0  ·  Polished Recognition</text>
+  <rect x="578" y="1344" width="110" height="48" rx="24" fill="#E8DCCB"/>
+  <text x="610" y="1375" fill="#292622" font-family="sans-serif" font-size="18" font-weight="700">Help</text>
+
+  <rect x="0" y="1512" width="720" height="88" fill="#FBF5EC"/>
+  <rect x="0" y="1512" width="720" height="1" fill="#D8CBB9"/>
+  <path d="M325 1556 L345 1537 L364 1556" fill="none" stroke="#6B635A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="382" y="1558" fill="#6B635A" font-family="sans-serif" font-size="16">Diktatfenster öffnen</text>
+  <rect x="300" y="1580" width="120" height="5" rx="2.5" fill="#292622"/>
+</svg>

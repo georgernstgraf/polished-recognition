@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1600" viewBox="0 0 720 1600">
+  <rect width="720" height="1600" fill="#FAFAF7"/>
+  <rect x="0" y="0" width="720" height="32" fill="#1B1B1A"/>
+  <text x="38" y="22" fill="#FAFAF7" font-family="sans-serif" font-size="16" font-weight="700" letter-spacing="1">09:41</text>
+  <text x="604" y="22" fill="#FAFAF7" font-family="sans-serif" font-size="15" font-weight="700">100%</text>
+  <rect x="668" y="9" width="18" height="13" fill="#FAFAF7"/>
+  <rect x="687" y="12" width="3" height="7" fill="#FAFAF7"/>
+  <path d="M566 19h5v-5h4v5h5v-9h4v9h5v-14h4v14h5V7" fill="none" stroke="#FAFAF7" stroke-width="2"/>
+  <line x1="48" y1="104" x2="672" y2="104" stroke="#1B1B1A" stroke-width="1"/>
+  <text x="48" y="71" fill="#1B1B1A" font-family="serif" font-size="17" font-weight="700" letter-spacing="2">DICTAT</text>
+  <text x="48" y="92" fill="#686864" font-family="sans-serif" font-size="11" font-weight="700" letter-spacing="1.7">SCHREIBEN MIT STIMME</text>
+  <text x="308" y="75" fill="#1B1B1A" font-family="sans-serif" font-size="16" font-weight="700" text-anchor="middle">4 / 5</text>
+  <path d="M255 67l10-10v20z" fill="#1B1B1A"/>
+  <path d="M365 67l-10-10v20z" fill="#1B1B1A"/>
+  <line x1="254" y1="87" x2="366" y2="87" stroke="#B8B8B1" stroke-width="1"/>
+  <text x="610" y="77" fill="#1B1B1A" font-family="sans-serif" font-size="30" text-anchor="middle">＋</text>
+  <path d="M661 56c-7-5-15-6-23-3l-5-5-7 7 5 5c-3 8-2 16 3 23l-3 7 9 4 3-7c8 2 16 1 22-4l7 3 4-9-7-3c2-7 2-13-1-19l4-7-8-5z" fill="#1B1B1A"/>
+  <circle cx="650" cy="69" r="7" fill="#FAFAF7"/>
+  
+  <text x="48" y="151" fill="#686864" font-family="sans-serif" font-size="11" font-weight="700" letter-spacing="2">SEITE VIER · NOTIZ</text>
+  <text x="48" y="206" fill="#1B1B1A" font-family="serif" font-size="43" font-weight="700">Designbasis</text>
+  <text x="50" y="235" fill="#686864" font-family="sans-serif" font-size="15">Diktat vom 03. Dezember 2026</text>
+  <line x1="48" y1="266" x2="672" y2="266" stroke="#1B1B1A" stroke-width="2"/>
+  
+  <text x="48" y="303" fill="#686864" font-family="sans-serif" font-size="11" font-weight="700" letter-spacing="2">ROHFASSUNG · BEARBEITBAR</text>
+  <text x="48" y="346" fill="#1B1B1A" font-family="sans-serif" font-size="28" font-weight="700">Raw</text>
+  <text x="112" y="346" fill="#686864" font-family="sans-serif" font-size="14">direktes Diktat</text>
+  <line x1="48" y1="365" x2="672" y2="365" stroke="#B8B8B1" stroke-width="1"/>
+  
+  <text x="48" y="401" fill="#1B1B1A" font-family="sans-serif" font-size="14" font-weight="700">Deutsch</text>
+  <path d="M109 395l6 6 6-6" fill="none" stroke="#1B1B1A" stroke-width="2"/>
+  <line x1="136" y1="387" x2="136" y2="410" stroke="#B8B8B1" stroke-width="1"/>
+  <path d="M158 391h22M158 398h15M158 405h22" fill="none" stroke="#1B1B1A" stroke-width="2"/>
+  <text x="190" y="401" fill="#1B1B1A" font-family="sans-serif" font-size="13">Umbruch</text>
+  <line x1="287" y1="387" x2="287" y2="410" stroke="#B8B8B1" stroke-width="1"/>
+  <text x="310" y="401" fill="#1B1B1A" font-family="sans-serif" font-size="18">✦</text>
+  <text x="336" y="401" fill="#1B1B1A" font-family="sans-serif" font-size="13" font-weight="700">POLIEREN</text>
+  <line x1="48" y1="428" x2="672" y2="428" stroke="#B8B8B1" stroke-width="1"/>
+  
+  <text x="48" y="476" fill="#1B1B1A" font-family="serif" font-size="27">
+    <tspan x="48" dy="0">„Dies ist ein Testdiktat für die</tspan>
+    <tspan x="48" dy="38">Designbasis der Workbench, mit vier</tspan>
+    <tspan x="48" dy="38">Stilen, drei App-Teilen und einem</tspan>
+    <tspan x="48" dy="38">roten Akzent."</tspan>
+  </text>
+  <line x1="48" y1="650" x2="672" y2="650" stroke="#B8B8B1" stroke-width="1"/>
+  <text x="48" y="686" fill="#686864" font-family="sans-serif" font-size="12">18 WÖRTER</text>
+  <text x="455" y="686" fill="#1B1B1A" font-family="sans-serif" font-size="14" font-weight="700">Kopieren</text>
+  <path d="M432 674h13v13h-13zM436 670h13v13h-4" fill="none" stroke="#1B1B1A" stroke-width="1.5"/>
+  <line x1="535" y1="670" x2="535" y2="693" stroke="#B8B8B1" stroke-width="1"/>
+  <path d="M557 678l13-7v14zM570 678h16M579 678v-12M579 678v12" fill="none" stroke="#1B1B1A" stroke-width="1.7"/>
+  <text x="599" y="686" fill="#1B1B1A" font-family="sans-serif" font-size="14" font-weight="700">Teilen</text>
+  <line x1="48" y1="719" x2="672" y2="719" stroke="#1B1B1A" stroke-width="2"/>
+  
+  <text x="48" y="763" fill="#686864" font-family="sans-serif" font-size="11" font-weight="700" letter-spacing="2">REDIGIERTE FASSUNG · NUR LESEN</text>
+  <text x="48" y="806" fill="#1B1B1A" font-family="sans-serif" font-size="28" font-weight="700">Polished</text>
+  <text x="173" y="806" fill="#686864" font-family="sans-serif" font-size="14">noch nicht erstellt</text>
+  <line x1="48" y1="826" x2="672" y2="826" stroke="#B8B8B1" stroke-width="1"/>
+  
+  <path d="M52 863l10 10 10-10" fill="none" stroke="#1B1B1A" stroke-width="2"/>
+  <text x="82" y="873" fill="#1B1B1A" font-family="sans-serif" font-size="15" font-weight="700">Fassung einklappen</text>
+  <line x1="48" y1="897" x2="672" y2="897" stroke="#B8B8B1" stroke-width="1"/>
+  <path d="M456 854h18l-2 25h-14zM460 850h10l3 4h-16z" fill="none" stroke="#1B1B1A" stroke-width="2"/>
+  <text x="489" y="872" fill="#1B1B1A" font-family="sans-serif" font-size="14" font-weight="700">Löschen</text>
+  <line x1="568" y1="854" x2="568" y2="879" stroke="#B8B8B1" stroke-width="1"/>
+  <path d="M590 870h20M600 878v-20M595 863l5-5 5 5" fill="none" stroke="#1B1B1A" stroke-width="2"/>
+  <text x="48" y="939" fill="#686864" font-family="serif" font-size="19">Die polierte Fassung erscheint nach dem Bearbeiten.</text>
+  <line x1="48" y1="972" x2="672" y2="972" stroke="#B8B8B1" stroke-width="1"/>
+  <text x="453" y="1008" fill="#1B1B1A" font-family="sans-serif" font-size="14" font-weight="700">Kopieren</text>
+  <path d="M430 996h13v13h-13zM434 992h13v13h-4" fill="none" stroke="#1B1B1A" stroke-width="1.5"/>
+  <line x1="533" y1="992" x2="533" y2="1015" stroke="#B8B8B1" stroke-width="1"/>
+  <path d="M555 1000l13-7v14zM568 1000h16M577 1000v-12M577 1000v12" fill="none" stroke="#1B1B1A" stroke-width="1.7"/>
+  <text x="598" y="1008" fill="#1B1B1A" font-family="sans-serif" font-size="14" font-weight="700">Teilen</text>
+  <line x1="48" y1="1041" x2="672" y2="1041" stroke="#1B1B1A" stroke-width="2"/>
+  
+  <text x="48" y="1131" fill="#686864" font-family="sans-serif" font-size="11" font-weight="700" letter-spacing="2">DIKTIEREN</text>
+  <text x="48" y="1173" fill="#1B1B1A" font-family="serif" font-size="28">Bereit für Ihre Stimme.</text>
+  <text x="48" y="1202" fill="#686864" font-family="sans-serif" font-size="15">Deutsch · Text wird in Raw eingefügt</text>
+  <line x1="48" y1="1234" x2="672" y2="1234" stroke="#B8B8B1" stroke-width="1"/>
+  
+  <circle cx="80" cy="1323" r="30" fill="#D50000"/>
+  <rect x="72" y="1307" width="16" height="25" rx="8" fill="#FAFAF7"/>
+  <path d="M66 1322v4c0 12 28 12 28 0v-4M80 1338v10M71 1348h18" fill="none" stroke="#FAFAF7" stroke-width="3" stroke-linecap="round"/>
+  <text x="128" y="1315" fill="#D50000" font-family="sans-serif" font-size="11" font-weight="700" letter-spacing="1.8">AUFNAHME LÄUFT</text>
+  <text x="128" y="1344" fill="#1B1B1A" font-family="sans-serif" font-size="20" font-weight="700">Diktat anhalten</text>
+  <path d="M535 1321v-16M547 1327v-28M559 1320v-14M571 1333v-40M583 1324v-22M595 1318v-10M607 1328v-30M619 1321v-16M631 1331v-36M643 1323v-20" fill="none" stroke="#D50000" stroke-width="5" stroke-linecap="square"/>
+  <line x1="48" y1="1390" x2="672" y2="1390" stroke="#1B1B1A" stroke-width="1"/>
+  <text x="48" y="1430" fill="#686864" font-family="sans-serif" font-size="12">VOICE KEYBOARD</text>
+  <text x="48" y="1455" fill="#1B1B1A" font-family="sans-serif" font-size="14">In jeder App verfügbar</text>
+  <path d="M639 1422h20M639 1429h20M639 1436h20M639 1443h20M644 1417v31M652 1417v31" fill="none" stroke="#1B1B1A" stroke-width="2"/>
+  <rect x="0" y="1551" width="720" height="49" fill="#1B1B1A"/>
+  <path d="M143 1575h6v17h-6zm13 0h6v17h-6zm13 0h6v17h-6z" fill="#FAFAF7"/>
+  <circle cx="360" cy="1583" r="13" fill="none" stroke="#FAFAF7" stroke-width="3"/>
+  <path d="M572 1571l-12 12 12 12" fill="none" stroke="#FAFAF7" stroke-width="3"/>
+</svg>

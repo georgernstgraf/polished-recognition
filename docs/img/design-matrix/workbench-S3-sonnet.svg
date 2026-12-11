@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1600" viewBox="0 0 720 1600">
+<rect width="720" height="1600" fill="#121212"/>
+<g font-family="sans-serif" fill="#ECECEC">
+<text x="32" y="34" font-size="22" fill="#9A9A9E">21:20</text>
+<text x="688" y="34" font-size="22" fill="#9A9A9E" text-anchor="end">100 %</text>
+<text x="32" y="130" font-size="34" font-weight="bold">Diktat</text>
+<text x="360" y="130" font-size="30" text-anchor="middle" fill="#B0B0B4">◀   4 / 5   ▶</text>
+<text x="600" y="132" font-size="38" fill="#B0B0B4">＋</text>
+<text x="660" y="132" font-size="36" fill="#B0B0B4">⚙</text>
+<rect x="0" y="172" width="720" height="1" fill="#FFFFFF" fill-opacity="0.15"/>
+<rect x="32" y="204" width="656" height="508" rx="16" fill="#1C1C1E"/>
+<text x="56" y="252" font-size="26" font-weight="bold">Raw</text>
+<text x="56" y="286" font-size="20" fill="#9A9A9E">Rohtext · bearbeitbar</text>
+<rect x="32" y="312" width="656" height="1" fill="#FFFFFF" fill-opacity="0.15"/>
+<text x="56" y="394" font-size="30">Dies ist ein Testdiktat für die Designbasis</text>
+<text x="56" y="440" font-size="30">der Workbench, mit vier Stilen, drei</text>
+<text x="56" y="486" font-size="30">App-Teilen und einem roten Akzent.</text>
+<rect x="32" y="540" width="656" height="1" fill="#FFFFFF" fill-opacity="0.15"/>
+<g font-size="22" fill="#B0B0B4">
+<text x="56" y="600">DE ▾</text>
+<text x="150" y="600">↵ Umbruch</text>
+<text x="290" y="600">✦ Polieren</text>
+<text x="440" y="600">Kopieren</text>
+<text x="560" y="600">Teilen ⤴</text>
+</g>
+<rect x="32" y="740" width="656" height="170" rx="16" fill="#1C1C1E"/>
+<text x="56" y="788" font-size="26" font-weight="bold">Polished</text>
+<text x="56" y="822" font-size="20" fill="#9A9A9E">Poliert · schreibgeschützt · eingeklappt</text>
+<rect x="32" y="840" width="656" height="1" fill="#FFFFFF" fill-opacity="0.15"/>
+<g font-size="22" fill="#B0B0B4">
+<text x="56" y="884">🗑 Löschen</text>
+<text x="210" y="884">⤒ Übernehmen</text>
+<text x="400" y="884">Kopieren</text>
+<text x="560" y="884">Teilen ⤴</text>
+</g>
+</g>
+<rect x="0" y="1380" width="720" height="220" fill="#1C1C1E"/>
+<rect x="0" y="1380" width="720" height="1" fill="#FFFFFF" fill-opacity="0.15"/>
+<circle cx="360" cy="1490" r="52" fill="#FF1744"/>
+<rect x="344" y="1462" width="32" height="48" rx="16" fill="#121212"/>
+<text x="360" y="1420" font-family="sans-serif" font-size="22" fill="#ECECEC" text-anchor="middle">Tippen zum Diktieren</text>
+</svg>

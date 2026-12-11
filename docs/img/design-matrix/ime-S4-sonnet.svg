@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1600" viewBox="0 0 720 1600">
+<rect width="720" height="1600" fill="#FAF8F3"/>
+<rect width="720" height="48" fill="#FAF8F3"/>
+<text x="40" y="34" font-family="sans-serif" font-size="24" fill="#1A1A1A">21:23</text>
+<text x="680" y="34" text-anchor="end" font-family="sans-serif" font-size="24" fill="#1A1A1A">100%</text>
+<text x="40" y="136" font-family="sans-serif" font-size="20" letter-spacing="3" fill="#6B6760">DIKTAT</text>
+<text x="680" y="136" text-anchor="end" font-family="sans-serif" font-size="26" fill="#1A1A1A">4 / 5</text>
+<text x="40" y="214" font-family="serif" font-size="64" font-weight="bold" fill="#1A1A1A">Diktat</text>
+<text x="40" y="256" font-family="sans-serif" font-size="22" fill="#6B6760">Heute, 21:22 · Deutsch</text>
+<rect x="40" y="284" width="640" height="3" fill="#1A1A1A"/>
+<text x="40" y="334" font-family="sans-serif" font-size="19" font-weight="bold" letter-spacing="3" fill="#1A1A1A">ROHTEXT</text>
+<text x="680" y="334" text-anchor="end" font-family="sans-serif" font-size="19" letter-spacing="2" fill="#6B6760">18 WÖRTER</text>
+<text x="40" y="392" font-family="serif" font-size="32" fill="#1A1A1A">Dies ist ein Testdiktat für die</text>
+<text x="40" y="436" font-family="serif" font-size="32" fill="#1A1A1A">Designbasis der Workflow-Oberfläche,</text>
+<text x="40" y="480" font-family="serif" font-size="32" fill="#1A1A1A">damit wir heute die Lesbarkeit der</text>
+<text x="40" y="524" font-family="serif" font-size="32" fill="#1A1A1A">Aufnahme prüfen können.</text>
+<rect x="40" y="568" width="640" height="1" fill="#B9B5AB"/>
+<text x="40" y="622" font-family="sans-serif" font-size="19" font-weight="bold" letter-spacing="3" fill="#1A1A1A">ÜBERARBEITET</text>
+<text x="40" y="684" font-family="serif" font-size="32" fill="#9A968C">Wartet auf das Ende der Aufnahme …</text>
+<rect x="40" y="728" width="640" height="1" fill="#B9B5AB"/>
+<text x="40" y="780" font-family="sans-serif" font-size="19" letter-spacing="3" fill="#6B6760">KOPIEREN · EINFÜGEN · LÖSCHEN</text>
+<rect x="0" y="1196" width="720" height="2" fill="#1A1A1A"/>
+<text x="40" y="1244" font-family="sans-serif" font-size="19" letter-spacing="3" fill="#6B6760">TRANSKRIPT</text>
+<text x="40" y="1294" font-family="serif" font-size="30" fill="#1A1A1A">Dies ist ein Testdiktat für die Designbasis …</text>
+<rect x="40" y="1330" width="640" height="1" fill="#B9B5AB"/>
+<g font-family="sans-serif" font-size="26" fill="#D50000">
+<text x="40" y="1390">⚙</text>
+<text x="100" y="1390">0:12</text>
+<text x="230" y="1390">English ▾</text>
+<text x="640" y="1390" text-anchor="end">LLM</text>
+<circle cx="668" cy="1380" r="12" fill="none" stroke="#D50000" stroke-width="3"/>
+</g>
+<rect x="40" y="1416" width="640" height="1" fill="#B9B5AB"/>
+<g font-family="sans-serif" font-size="44" fill="#D50000" text-anchor="middle">
+<text x="80" y="1500">⌨</text>
+<text x="215" y="1500">⌫</text>
+<text x="360" y="1500">🗑</text>
+<text x="500" y="1500">⏸</text>
+<text x="640" y="1500">➤</text>
+</g>
+<rect x="260" y="1572" width="200" height="6" fill="#1A1A1A"/>
+</svg>

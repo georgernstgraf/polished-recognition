@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1600" viewBox="0 0 720 1600">
+  <rect x="0" y="0" width="720" height="1600" fill="#121212"/>
+  <rect x="0" y="0" width="720" height="48" fill="#1C1C1E"/>
+  <text x="32" y="31" fill="#F4F4F5" font-family="sans-serif" font-size="22" font-weight="700">21:22</text>
+  <path d="M564 27h7v-9h5v9h7v-15h5v15h7V7h5v20" fill="none" stroke="#F4F4F5" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M617 18c8-8 21-8 29 0M622 23c5-5 15-5 20 0M630 29c2-2 5-2 7 0" fill="none" stroke="#F4F4F5" stroke-width="2.5" stroke-linecap="round"/>
+  <rect x="657" y="14" width="15" height="21" rx="3" fill="#F4F4F5"/>
+  <rect x="661" y="10" width="7" height="3" rx="1.5" fill="#F4F4F5"/>
+  <text x="583" y="32" fill="#F4F4F5" font-family="sans-serif" font-size="22" font-weight="700">100%</text>
+
+  <rect x="0" y="48" width="720" height="92" fill="#1C1C1E"/>
+  <path d="M39 93h24M39 93l11-11M39 93l11 11" fill="none" stroke="#F4F4F5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="88" y="100" fill="#F4F4F5" font-family="sans-serif" font-size="22" font-weight="700">Dictate</text>
+  <circle cx="621" cy="93" r="6" fill="#FF1744"/>
+  <text x="639" y="99" fill="#FF1744" font-family="sans-serif" font-size="15" font-weight="700">ACTIVE</text>
+  <rect x="0" y="139" width="720" height="1" fill="#FFFFFF" opacity="0.14"/>
+
+  <g transform="translate(32 177)">
+    <g>
+      <rect x="0" y="0" width="48" height="48" rx="24" fill="#FF1744"/>
+      <rect x="19" y="10" width="10" height="19" rx="5" fill="#FFFFFF"/>
+      <path d="M14 26c0 7 4.5 12 10 12s10-5 10-12M24 38v7M17 45h14" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <text x="64" y="21" fill="#A9A9AD" font-family="sans-serif" font-size="15" font-weight="700" letter-spacing="1.7">SETTINGS</text>
+    <text x="64" y="48" fill="#F4F4F5" font-family="sans-serif" font-size="30" font-weight="700">Recognition, refined.</text>
+    <text x="64" y="73" fill="#A9A9AD" font-family="sans-serif" font-size="17">Voice keyboard and dictation workspace</text>
+  </g>
+
+  <line x1="32" y1="285" x2="688" y2="285" stroke="#FFFFFF" stroke-opacity="0.15" stroke-width="1"/>
+
+  <g transform="translate(32 321)">
+    <text x="0" y="17" fill="#A9A9AD" font-family="sans-serif" font-size="14" font-weight="700" letter-spacing="1.5">LANGUAGE</text>
+    <text x="0" y="61" fill="#F4F4F5" font-family="sans-serif" font-size="25" font-weight="700">English</text>
+    <path d="M649 49l-7 7-7-7" fill="none" stroke="#A9A9AD" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="0" y1="82" x2="656" y2="82" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
+    <text x="0" y="112" fill="#A9A9AD" font-family="sans-serif" font-size="17">Dictation is transcribed and polished in this language.</text>
+  </g>
+
+  <g transform="translate(32 484)">
+    <text x="0" y="17" fill="#A9A9AD" font-family="sans-serif" font-size="14" font-weight="700" letter-spacing="1.5">CONFIGURATION</text>
+
+    <g transform="translate(0 39)">
+      <rect x="0" y="0" width="656" height="107" rx="10" fill="#1C1C1E"/>
+      <text x="24" y="38" fill="#F4F4F5" font-family="sans-serif" font-size="22" font-weight="700">Providers &amp; Tokens</text>
+      <text x="24" y="69" fill="#A9A9AD" font-family="sans-serif" font-size="17">Endpoints, API tokens and model selection</text>
+      <path d="M619 47h12M625 41l6 6-6 6" fill="none" stroke="#A9A9AD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <g transform="translate(0 158)">
+      <rect x="0" y="0" width="656" height="107" rx="10" fill="#1C1C1E"/>
+      <text x="24" y="38" fill="#F4F4F5" font-family="sans-serif" font-size="22" font-weight="700">Manage Prompts</text>
+      <text x="24" y="69" fill="#A9A9AD" font-family="sans-serif" font-size="17">System prompt, language clauses and defaults</text>
+      <path d="M619 47h12M625 41l6 6-6 6" fill="none" stroke="#A9A9AD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <g transform="translate(0 277)">
+      <rect x="0" y="0" width="656" height="107" rx="10" fill="#1C1C1E"/>
+      <text x="24" y="38" fill="#F4F4F5" font-family="sans-serif" font-size="22" font-weight="700">Output Control</text>
+      <text x="24" y="69" fill="#A9A9AD" font-family="sans-serif" font-size="17">Text insertion, line wrapping and per-app rules</text>
+      <path d="M619 47h12M625 41l6 6-6 6" fill="none" stroke="#A9A9AD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <g transform="translate(0 396)">
+      <rect x="0" y="0" width="656" height="107" rx="10" fill="#1C1C1E"/>
+      <text x="24" y="38" fill="#F4F4F5" font-family="sans-serif" font-size="22" font-weight="700">Advanced / Debugging</text>
+      <text x="24" y="69" fill="#A9A9AD" font-family="sans-serif" font-size="17">Audio evidence, queue depth and diagnostics</text>
+      <path d="M619 47h12M625 41l6 6-6 6" fill="none" stroke="#A9A9AD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+
+  <line x1="32" y1="1043" x2="688" y2="1043" stroke="#FFFFFF" stroke-opacity="0.15" stroke-width="1"/>
+
+  <g transform="translate(32 1080)">
+    <text x="0" y="17" fill="#A9A9AD" font-family="sans-serif" font-size="14" font-weight="700" letter-spacing="1.5">VOICE KEYBOARD</text>
+    <rect x="0" y="40" width="656" height="64" rx="8" fill="none" stroke="#E1E1E4" stroke-width="1.5"/>
+    <rect x="22" y="59" width="8" height="16" rx="4" fill="#F4F4F5"/>
+    <path d="M17 72c0 6 4 10 9 10s9-4 9-10M26 82v7M20 89h12" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round"/>
+    <text x="52" y="79" fill="#F4F4F5" font-family="sans-serif" font-size="20" font-weight="700">Enable Voice Keyboard (IME)</text>
+    <text x="0" y="137" fill="#A9A9AD" font-family="sans-serif" font-size="16">Use Dictate from any text field on your phone.</text>
+  </g>
+
+  <line x1="32" y1="1264" x2="688" y2="1264" stroke="#FFFFFF" stroke-opacity="0.15" stroke-width="1"/>
+
+  <g transform="translate(32 1302)">
+    <text x="0" y="18" fill="#A9A9AD" font-family="sans-serif" font-size="14" font-weight="700" letter-spacing="1.5">ABOUT</text>
+    <text x="0" y="61" fill="#F4F4F5" font-family="sans-serif" font-size="25" font-weight="700">Dictate</text>
+    <text x="0" y="90" fill="#A9A9AD" font-family="sans-serif" font-size="17">Fast, private speech-to-text for Android</text>
+    <rect x="567" y="35" width="89" height="43" rx="21.5" fill="#1C1C1E" stroke="#FFFFFF" stroke-opacity="0.26" stroke-width="1.5"/>
+    <text x="612" y="62" text-anchor="middle" fill="#F4F4F5" font-family="sans-serif" font-size="17" font-weight="700">Help</text>
+    <line x1="0" y1="116" x2="656" y2="116" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="1"/>
+    <text x="0" y="148" fill="#A9A9AD" font-family="sans-serif" font-size="16">Version 1.6.0</text>
+    <text x="656" y="148" text-anchor="end" fill="#77777D" font-family="sans-serif" font-size="16">Commit 361778a</text>
+  </g>
+
+  <rect x="0" y="1528" width="720" height="72" fill="#1C1C1E"/>
+  <path d="M286 1564h-34M286 1564l13-13M286 1564l13 13" fill="none" stroke="#A9A9AD" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="360" cy="1564" r="15" fill="none" stroke="#A9A9AD" stroke-width="2.5"/>
+  <path d="M426 1551l-13 13 13 13" fill="none" stroke="#A9A9AD" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

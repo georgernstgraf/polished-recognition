@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1600" viewBox="0 0 720 1600"><rect width="720" height="1600" fill="#121212"/><g font-family="sans-serif"><text x="36" y="34" font-size="26" fill="#E6E6E6">21:23</text><text x="684" y="34" font-size="24" fill="#B0B0B0" text-anchor="end">100%</text>
+<text x="40" y="150" font-size="40" fill="#B8B8B8">←</text><text x="360" y="150" font-size="36" fill="#F2F2F2" text-anchor="middle">4 / 5</text><text x="620" y="150" font-size="40" fill="#B8B8B8">→</text><text x="480" y="150" font-size="44" fill="#F2F2F2">+</text>
+<text x="36" y="206" font-size="26" fill="#8E8E93">21:22</text>
+<rect x="0" y="240" width="720" height="500" fill="#1C1C1E"/>
+<text x="36" y="300" font-size="30" fill="#8E8E93">Raw</text><text x="36" y="360" font-size="32" fill="#F2F2F2" font-weight="bold">English</text>
+<rect x="36" y="378" width="648" height="1" fill="#FFFFFF" fill-opacity="0.15"/>
+<text x="36" y="436" font-size="28" fill="#E6E6E6">Heute Morgen habe ich auf dem Markt frisches</text><text x="36" y="476" font-size="28" fill="#E6E6E6">Obst, süßes Brot und kühle Getränke für die</text><text x="36" y="516" font-size="28" fill="#E6E6E6">ganze Familie gekauft.</text>
+<rect x="0" y="560" width="720" height="1" fill="#FFFFFF" fill-opacity="0.12"/>
+<text x="36" y="620" font-size="30" fill="#8E8E93">Polished</text><text x="36" y="680" font-size="28" fill="#6E6E73">Wird nach der Aufnahme erstellt …</text>
+<rect x="0" y="1010" width="720" height="1" fill="#FFFFFF" fill-opacity="0.15"/>
+<rect x="0" y="1011" width="720" height="589" fill="#1C1C1E"/>
+<text x="36" y="1080" font-size="30" fill="#E6E6E6">Heute Morgen habe ich auf dem Markt …</text>
+<rect x="0" y="1130" width="720" height="1" fill="#FFFFFF" fill-opacity="0.12"/>
+<text x="36" y="1218" font-size="34" fill="#FF1744">⚙</text><text x="110" y="1216" font-size="30" fill="#FF1744">0:12</text><text x="260" y="1216" font-size="30" fill="#FF1744">English ▾</text><text x="560" y="1216" font-size="28" fill="#FF1744">LLM</text><rect x="640" y="1190" width="44" height="40" rx="20" fill="#FF1744"/><circle cx="662" cy="1210" r="14" fill="#1C1C1E"/>
+<rect x="0" y="1250" width="720" height="1" fill="#FFFFFF" fill-opacity="0.12"/>
+<g fill="#FF1744" font-size="44" text-anchor="middle"><text x="72" y="1360">⌨</text><text x="216" y="1360">⌫</text><text x="360" y="1360">🗑</text><rect x="468" y="1318" width="14" height="48"/><rect x="494" y="1318" width="14" height="48"/><text x="648" y="1360">➤</text></g></g></svg>
