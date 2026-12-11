@@ -493,6 +493,28 @@ class DictationStoreTest {
         assertThat(reloaded.summaryLanguage).isEqualTo("English")
     }
 
+    /**
+     * Review N2 (#271): `applyPolish` needs no separate no-op guard — it runs
+     * through `update()`, whose value comparison is the guard. Writing the SAME
+     * (polished, summary, language) triple again must neither bump the stamp
+     * nor reorder the ring (#173), exactly like `updatePolished`.
+     */
+    @Test
+    fun `an unchanged applyPolish is a strict no-op - no stamp bump, no reorder`() {
+        val store = store(cap = 10)
+        store.append("a")
+        clock += 1_000
+        store.append("b")
+        val a = store.loadAll().first { it.raw == "a" }
+        store.applyPolish(a.id, "polished a", "headline a", "English")
+        val before = store.loadAll()
+
+        val applied = store.applyPolish(a.id, "polished a", "headline a", "English")
+
+        assertThat(applied).isEqualTo(before.last())
+        assertThat(store.loadAll()).isEqualTo(before)
+    }
+
     @Test
     fun `a file written before the summary fields existed parses with nulls`() {
         val id = "20261119-1200-nosummary"

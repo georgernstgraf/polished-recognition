@@ -2292,6 +2292,28 @@ class WorkbenchActivity : Activity() {
         if (raw != current.raw) {
             val updated = store.updateRaw(id, raw)
             showPolished(updated?.polished.orEmpty())
+            // Review B1 (#271): the store just dropped the derived summary with
+            // the polished slot, and the #271 readers (`summaryOf` /
+            // `summaryOfShownPage`, `storedSummaryFor`) read THIS cache — and
+            // this commit runs directly before a ✦ or a share. Without the
+            // swap an edit inside the 500 ms draft debounce would reuse the
+            // headline of the text it just replaced: the ✦ run would skip its
+            // summary request and write the old headline over the new text, and
+            // the share would send it as the title.
+            //
+            // The in-place swap (never a re-merge) follows `persistRawDraft`:
+            // the page under the user must not jump while typing (#173), and
+            // the when-line follows the edit at once.
+            if (updated != null) {
+                pages = pages.map { page ->
+                    if (page is WorkbenchPage.Stored && page.dictation.id == id) {
+                        WorkbenchPage.Stored(updated)
+                    } else {
+                        page
+                    }
+                }
+            }
+            updateChrome()
         }
         shownRaw = raw
     }

@@ -780,6 +780,27 @@ class WorkbenchShareTest {
         val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
         assertThat(send?.hasExtra(Intent.EXTRA_SUBJECT)).isFalse()
     }
+
+    /**
+     * Review B1 (#271): the share readers must not send a headline that belongs
+     * to the text the edit just replaced — even when the edit is still inside
+     * the 500 ms draft debounce and the field was never left.
+     */
+    @Test
+    fun `a raw edit right before sharing sends no stale subject`() {
+        seedWithSummary()
+        val activity = launch()
+        activity.showNewest()
+        activity.findViewById<android.widget.EditText>(R.id.workbench_raw)
+            .setText("raw text, edited")
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
+
+        val chooser = Shadows.shadowOf(activity).nextStartedActivity
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text, edited")
+        assertThat(send?.hasExtra(Intent.EXTRA_SUBJECT)).isFalse()
+    }
 }
 
 /**

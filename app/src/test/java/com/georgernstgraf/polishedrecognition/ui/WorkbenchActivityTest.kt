@@ -1177,6 +1177,39 @@ class WorkbenchActivityTest {
     }
 
     /**
+     * Review B1 (#271): an edit followed IMMEDIATELY by the ✦ — inside the
+     * 500 ms draft debounce, without leaving the field — must not reuse the
+     * headline of the text it just replaced. `commitEdits` writes the raw text
+     * (and drops the summary in the store), so the readers of the page cache
+     * have to see that same dictation, or the run skips the summary request and
+     * writes the stale headline over the new text.
+     */
+    @Test
+    fun `a raw edit right before polish does not reuse the stale headline`() {
+        val store = seed("filler", "raw text")
+        store.applyPolish(store.loadAll().last().id, "old polish", "old headline", null)
+        val activity = launch()
+        activity.showNewest()
+        var summaryCalls = 0
+        activity.polishRunner = { _, _ -> Result.success("polished text") }
+        activity.summaryRunner = {
+            summaryCalls++
+            Result.success("fresh headline")
+        }
+
+        activity.raw().setText("raw text, edited")
+        // No focus-leave and no typing pause — straight to the ✦.
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
+        idle()
+
+        assertThat(summaryCalls).isEqualTo(1)
+        val saved = store.loadAll().last()
+        assertThat(saved.raw).isEqualTo("raw text, edited")
+        assertThat(saved.polished).isEqualTo("polished text")
+        assertThat(saved.summary).isEqualTo("fresh headline")
+    }
+
+    /**
      * #256: the caption row's copy button is gone — the Raw bars carry the
      * affordance (`raw_bar_copy`), the visible raw text is what they deliver.
      */
