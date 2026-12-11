@@ -44,6 +44,7 @@ import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.config.LanguageOptions
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
 import com.georgernstgraf.polishedrecognition.network.LocalNetworkPermission
+import com.georgernstgraf.polishedrecognition.network.LocalNetworkRequestPolicy
 import com.georgernstgraf.polishedrecognition.pipeline.SttFailure
 import com.georgernstgraf.polishedrecognition.pipeline.SttRequestRunner
 import com.georgernstgraf.polishedrecognition.pipeline.TranscriptionPipeline
@@ -1205,11 +1206,9 @@ open class PolishedVoiceInputIME : InputMethodService() {
                     // #246: a dictation blocked by the local-network gate
                     // opens the SYSTEM dialog instead of leaving the user with
                     // a Toast only (the service may not ask itself).
-                    if ((result.exceptionOrNull() as? SttRequestRunner.SttRequestException)?.failure ==
-                        SttFailure.LOCAL_NETWORK
-                    ) {
-                        requestLocalNetworkPermission()
-                    }
+                    requestLocalNetworkPermission(
+                        (result.exceptionOrNull() as? SttRequestRunner.SttRequestException)?.failure
+                    )
                 }
                 applyUiState()
             }
@@ -1283,6 +1282,11 @@ open class PolishedVoiceInputIME : InputMethodService() {
         // missing. Insert what was recovered (an EMPTY rescue inserts nothing
         // at all), always say why plus where the rest is. ONE Toast.
         if (partial != null) messages += rescueText(partial)
+        // #246: a LAN-blocked dictation often arrives as a RESCUE (raw mode
+        // keeps the empty partial), so the failure class travels on the
+        // partial — the system dialog must start from this path too. The
+        // plain failure path above covers the non-rescue shape.
+        requestLocalNetworkPermission(partial?.failure)
         if (messages.isNotEmpty()) {
             Toasts.show(this, messages.joinToString("\n"))
         }
@@ -1910,11 +1914,15 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * `ACCESS_LOCAL_NETWORK` — after a dictation failed at the LAN gate, the
      * user sees the system dialog right away. The primary site is the
      * Providers screen; below API 37 the permission does not exist and nothing
-     * happens.
+     * happens. The DECISION is the pure [LocalNetworkRequestPolicy].
      */
-    private fun requestLocalNetworkPermission() {
-        if (Build.VERSION.SDK_INT < 37) return
-        if (hasLocalNetworkPermission()) return
+    private fun requestLocalNetworkPermission(failure: SttFailure?) {
+        if (!LocalNetworkRequestPolicy.shouldRequest(
+                Build.VERSION.SDK_INT, failure?.name, hasLocalNetworkPermission()
+            )
+        ) {
+            return
+        }
         startActivity(
             PermissionTrampolineActivity.intent(
                 this, LocalNetworkPermission.ACCESS_LOCAL_NETWORK

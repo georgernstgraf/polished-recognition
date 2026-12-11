@@ -17,6 +17,26 @@ object LocalNetworkPermission {
 }
 
 /**
+ * #246: when does a failed dictation warrant the local-network permission
+ * dialog? Pure, so the SDK gate (the permission exists only from API 37) and
+ * the two failure shapes (plain failure and raw-mode rescue) are pinned in a
+ * test instead of only on a device.
+ */
+object LocalNetworkRequestPolicy {
+
+    /**
+     * @param sdkInt `Build.VERSION.SDK_INT` of the runtime
+     * @param failure the recorded failure class of the dictation, if any
+     * @param granted whether `ACCESS_LOCAL_NETWORK` is already granted
+     */
+    fun shouldRequest(sdkInt: Int, failure: String?, granted: Boolean): Boolean =
+        sdkInt >= 37 && failure == LOCAL_NETWORK_FAILURE && !granted
+
+    /** The recorded enum name (`SttFailure.LOCAL_NETWORK.name`) — kept literal to stay pure. */
+    const val LOCAL_NETWORK_FAILURE = "LOCAL_NETWORK"
+}
+
+/**
  * #246: the ONE rule that decides whether a target counts as "local network"
  * for Android 17's `ACCESS_LOCAL_NETWORK` gate — and therefore whether a
  * missing grant may block a request.

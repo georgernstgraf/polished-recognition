@@ -89,4 +89,21 @@ class LocalNetworkGateTest {
         assertThat(LocalNetworkGate.blocked("api.example.com", granted = false)).isFalse()
         assertThat(LocalNetworkGate.blocked(null, granted = false)).isFalse()
     }
+
+    @Test
+    fun `the permission is requested only from API 37 for a blocked LAN failure`() {
+        // #246: the permission does not exist below 37 — never ask there
+        assertThat(LocalNetworkRequestPolicy.shouldRequest(36, "LOCAL_NETWORK", granted = false))
+            .isFalse()
+        assertThat(LocalNetworkRequestPolicy.shouldRequest(37, "LOCAL_NETWORK", granted = false))
+            .isTrue()
+        // an already granted permission needs no dialog
+        assertThat(LocalNetworkRequestPolicy.shouldRequest(37, "LOCAL_NETWORK", granted = true))
+            .isFalse()
+        // every other failure class keeps its own path (offline, auth, …)
+        assertThat(LocalNetworkRequestPolicy.shouldRequest(37, "OFFLINE", granted = false))
+            .isFalse()
+        assertThat(LocalNetworkRequestPolicy.shouldRequest(37, null, granted = false))
+            .isFalse()
+    }
 }
