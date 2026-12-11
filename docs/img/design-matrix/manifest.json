@@ -4,8 +4,15 @@
   "startedAt": "2026-12-11T22:33:00Z",
   "budgetCapEur": 5.0,
   "openrouterUsageStartUsd": 50.511618684,
-  "cortecsSpendEur": 1.28144,
-  "eurPerUsd": 1.1
+  "cortecsSpendEur": 1.51094,
+  "eurPerUsd": 1.1,
+  "openrouterUsageEndUsd": 53.907848684,
+  "spendEur": {
+   "openrouter": 3.0875,
+   "cortecs": 1.51094,
+   "total": 4.5984
+  },
+  "refinement": "skipped-budget"
  },
  "probes": [
   {
