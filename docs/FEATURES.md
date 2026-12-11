@@ -65,3 +65,7 @@ ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
   3 s of audio is still secured like before. (2026-12-01, #233)
 - Entering another app while a take is paused no longer stalls the keyboard — the take
   is secured in the Workbench and a fresh recording starts immediately. (2026-11-27, #217)
+- A dictation to a self-hosted provider on the local network keeps working on
+  Android 17: the app asks for the system's local-network permission and, if it
+  is missing, saves the audio and says so instead of failing silently.
+  (2026-12-11, #246)

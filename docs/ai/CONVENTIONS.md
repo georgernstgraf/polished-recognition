@@ -290,7 +290,7 @@ The transcription pipeline resolves the following template variables at runtime.
 - **The app is NOT on-device ML.** It uses user-configured OpenAI-compatible cloud APIs (Groq, OpenAI, OpenRouter, etc.) for STT + optional LLM refinement. The `INTERNET` permission is for these user-initiated API calls — no analytics/tracking. Testers on headless emulators see no app traffic because no API key is configured; be explicit about this in review responses.
 
 ## Documentation
-- When editing `docs/privacy-policy.md`, always update the "Last updated" date to today's date.
+- When editing `PRIVACY-POLICY.md` (the policy lives in the repository root; the old `docs/privacy-policy.md` path no longer exists), always update the "Last updated" date to today's date.
 
 ## Documentation
 - README.md is **IME-first** (since #58): the voice keyboard is the headline mode, the RecognitionService/overlay is secondary. Keep that positioning when editing.

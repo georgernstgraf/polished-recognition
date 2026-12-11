@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated:** September 28, 2026
+**Last updated:** December 11, 2026
 
 ## Overview
 
@@ -44,6 +44,8 @@ it is used, and what control you have over it.
 |-----------|---------|
 | `RECORD_AUDIO` | Required to capture microphone input for speech recognition |
 | `INTERNET` | Required to send audio to your configured STT endpoint and text to your configured LLM endpoint |
+| `ACCESS_NETWORK_STATE` | Used to check whether the device currently has a working network connection before a request is attempted |
+| `ACCESS_LOCAL_NETWORK` | Required on Android 17+ to reach self-hosted STT/LLM endpoints on your local network (private addresses such as `192.168.x.x`). Loopback endpoints (`localhost`, `127.0.0.1`) never need it |
 | `FOREGROUND_SERVICE` | Required to maintain audio capture while the keyboard is in use |
 | `FOREGROUND_SERVICE_MICROPHONE` | Required by Android 14+ for microphone foreground services |
 | `POST_NOTIFICATIONS` | Required to show a persistent notification during audio capture (Android 13+) |
