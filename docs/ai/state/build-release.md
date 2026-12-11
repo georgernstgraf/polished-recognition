@@ -11,7 +11,7 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
-## #273 — CI läuft auf dem Self-hosted Runner auf claw (2026-12-11)
+## #273 — CI lief auf dem Self-hosted Runner auf claw (Vorgeschichte, abgelöst am 2026-12-11)
 
 - **Runner:** repo-scoped `claw-polished` auf claw, Systemnutzer **`ghrunner`**, Runner v2.339.0, systemd-Unit `actions.runner.georgernstgraf-polished-recognition.claw-polished.service` (`active`, `enabled`); Labels `self-hosted, Linux, X64, claw` (`config.sh --labels claw` ergänzt die drei Default-Labels, ersetzt sie nicht). Der bestehende catchlogx-Runner blieb unangetastet (eigener Nutzer, PID 1428, kein systemd-Eingriff).
 - **SDK für den Runner-Nutzer:** `/home/ghrunner/android-sdk` — `platform-tools` 37.0.3, `platforms;android-36`, `platforms;android-37.0` (Minor-Name, kein `android-37`; kein Duplikat `-2`), `build-tools;36.0.0`; `licenses/android-sdk-license` als `ghrunner` akzeptiert. `gh` 2.46.0, `jq` 1.8.1, `git`, `bash`, `curl` liegen für alle Nutzer in `/usr/bin`; `git ls-remote` auf das öffentliche Repo funktioniert anonym.

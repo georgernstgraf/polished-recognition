@@ -13,9 +13,9 @@ permissions:
 jobs:
   build:
     # O1 (#273): pull_request runs stay on the disposable GitHub-hosted runner,
-    # main pushes run on the self-hosted runner on claw. build.yml is the only
+    # main pushes run on the self-hosted runner on think. build.yml is the only
     # workflow with a pull_request trigger.
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","X64","claw"]') }}
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","X64","think"]') }}
     timeout-minutes: 180
     # One self-hosted runner is serial: a superseded push must not queue behind.
     concurrency:
@@ -44,7 +44,7 @@ jobs:
         run: chmod +x gradlew
 
       # No job-level ANDROID_HOME: it would shadow the hosted image's SDK
-      # (/usr/local/lib/android/sdk) on pull_request runs. Only the claw runs
+      # (/usr/local/lib/android/sdk) on pull_request runs. Only the think runs
       # get the path, and only from here on.
       - name: Point AGP at the runner's Android SDK
         if: github.event_name != 'pull_request'

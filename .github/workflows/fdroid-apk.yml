@@ -20,7 +20,7 @@ jobs:
   apk:
     # #273: tag workflow (tags v* + workflow_dispatch(tag)), never pull_request —
     # static labels, no conditional.
-    runs-on: [self-hosted, Linux, X64, claw]
+    runs-on: [self-hosted, Linux, X64, think]
     timeout-minutes: 120
     env:
       ANDROID_HOME: /home/ghrunner/android-sdk

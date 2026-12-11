@@ -34,7 +34,7 @@ body.
 
 ## Newest decisions
 
-* 2026-12-11: #273 — CI läuft auf dem Self-hosted Runner auf claw: dedizierter Nutzer `ghrunner` + Label `claw`, SDK vorinstalliert, `ANDROID_HOME` nur für die claw-Läufe (bedingter `$GITHUB_ENV`-Schritt), `setup-android` entfernt; **PR-Läufe bleiben GitHub-hosted** → [build-release](decisions/build-release.md)
+* 2026-12-11: #273 — CI läuft auf dem Self-hosted Runner auf **think** (löst die claw-Stufe vom selben Tag ab): dedizierter Nutzer `ghrunner` + Label `think`, SDK vorinstalliert unter `/home/ghrunner/android-sdk`, `ANDROID_HOME` nur für die think-Läufe (bedingter `$GITHUB_ENV`-Schritt), `setup-android` entfernt, Härtungs-Drop-in (`ProtectHome=tmpfs`+`BindPaths`, `CPUWeight=50`/`MemoryHigh=16G`); **PR-Läufe bleiben GitHub-hosted** → [build-release](decisions/build-release.md)
 * 2026-12-11: #246 — targetSdk 37 als eigener Patch: AGP 9.1.1 reicht (Suppress-Flag), `ACCESS_LOCAL_NETWORK`-Gate (Private Ranges = LAN, Loopback ausgenommen, fail-open), Anfrage über Providers + Trampolin, `OldTargetApi` eingelöst → [build-release](decisions/build-release.md)
 * 2026-12-11: #245 — minSdk 29 als eigener Patch: FGS-Typ-Guard an beiden startForeground-Stellen, Lint-Inventar zwei InlinedApi-Funde, OGG-Evidenz von echter Android-10-Hardware (S5/LOS 17.1), Emulator-Matrix 13 Punkte → [build-release](decisions/build-release.md)
 * 2026-12-10: #270 Befund 12 — das Band-Clipping fliegt GANZ raus: die opaken Pillen sind die EINE Maske (Owner-Entscheid B, `setContentBand`/`topBand`/`bottomBand` gelöscht) → [workbench](decisions/workbench.md)

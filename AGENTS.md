@@ -117,8 +117,8 @@ a JDK 21 must be installed and is auto-detected. This keeps MockK/ASM working
 even when the host's default `java` is newer (e.g. JDK 25). CI uses Temurin 21.
 The Android SDK is read from `ANDROID_HOME` or `local.properties`.
 
-CI builds on the **self-hosted runner on claw** (`runs-on: [self-hosted, Linux,
-X64, claw]`, user `ghrunner`, SDK preinstalled at `/home/ghrunner/android-sdk`);
+CI builds on the **self-hosted runner on think** (`runs-on: [self-hosted, Linux,
+X64, think]`, user `ghrunner`, SDK preinstalled at `/home/ghrunner/android-sdk`);
 `pull_request` runs deliberately stay on the GitHub-hosted `ubuntu-latest`
 runner (#273). `release.yml` and `fdroid-apk.yml` only take effect from the
 **next** `v*` tag, because a tag-triggered run executes the workflow file from
