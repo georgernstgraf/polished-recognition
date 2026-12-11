@@ -1,5 +1,8 @@
 # Persistence Log
 
+## 2026-12-11, 01:40 (#272 — Owner-Entscheid: kein HeliBoard auf dem S5)
+- **Update** [pitfalls/device-lab.md](pitfalls/device-lab.md) + [STATE.md](STATE.md) — der „HeliBoard neu installieren"-Hinweis ist erledigt: Owner-Entscheid 2026-12-11, das Stock-AOSP-Latin-IME genügt für die IME-Switch-Tests auf dem S5; keine Neuinstallation.
+
 ## 2026-12-11, 01:12 (#272 — S5-Testgerät auf Android 10 herabgesetzt)
 - **Gerät (`d890cc9e`, klte):** Clean Flash LineageOS 17.1 `20210418` (letzter offizieller klte-Nightly) + MindTheGapps 10.0.0 **arm** (msm8974 ist 32-bit) über das Lineage-Recovery; Factory Reset data+cache+system; Stock-Baseband `G900FXXU1CQK3`/Bootloader `CRA2` unangetastet. App v1.6.0/10600 (minSdk 29, Working-Tree-Build der #245-Welle) installiert, Polished-IME enabled+set, SharedPreferences (Groq-Provider, Prompts, known_apps) via adb root restored.
 - **Update** [pitfalls/device-lab.md](pitfalls/device-lab.md) — vier neue Fallstricke (klte-Flash-Mechanik: kein TWRP, Sideload-Cutout bei ~47 % kosmetisch, MTG-Signatur-Accept-Dialog, kein `sendevent`-Injection; MTP-only-Enumeration nach Fresh Flash) + S5-Eintrag auf Android-10-Stand (Shell-Befugnisse re-verifiziert, `query-services`-Baseline = nur Googles Service wie auf 11); die 18.1-Angabe und der „HeliBoard IS installed"-Eintrag korrigiert (HeliBoard wurde mit /data gewischt).
