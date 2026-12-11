@@ -166,6 +166,21 @@ pro Part fix (§1), damit alle 8 Zellen eines Parts **denselben** Input sehen.
 | 5 | SVG-Code | terra | `gpt-5.6-terra` via Cortecs | OpenAI (US) |
 | 6 | SVG-Code | sonnet | `claude-sonnet-5.5` via Cortecs | Anthropic (US) |
 
+**Gemessene Lane-Abweichungen (Probe 2026-12-11, im `manifest.json` belegt):**
+
+- `recraft/recraft-v4.1-vector` liefert über `generate_image` **echtes SVG** —
+  mit einem Schönheitsfehler der Toolbox: die Datei behält die Endung `.png`,
+  der Inhalt ist SVG (c2pa-Metadaten inklusive). Die Recraft-Zeile wird deshalb
+  als **Vektor-Zeile** geführt: das Artefakt ist die `.svg`, dazu ein
+  headless gerenderter `.png`-Beleg. Der Fallback `recraft-v4.1-pro-vector`
+  (existiert, 3,75× Token-Preis) wurde nicht gebraucht.
+- `claude-sonnet-5.5` verbrauchte mit `max_tokens: 8000` **alle** Tokens für
+  Reasoning und lieferte ein leeres Dokument (finish_reason `length`). Die
+  SVG-Code-Zeile setzt deshalb zusätzlich `reasoning_effort: "low"` (ein Retry
+  mit höherem Cap ist die Alternative; gemessen: 0 Reasoning-Tokens, 1811
+  Text-Tokens, valides SVG). `gpt-5.6-terra` braucht die Bremse nicht (195
+  von 3145 Tokens).
+
 **Ausschlüsse mit Grund** (bewusst nicht in der Matrix):
 
 - **Flux 3.1** — keine Benchmarks; die Flux.2-Linie lag bei 68 % Checks und

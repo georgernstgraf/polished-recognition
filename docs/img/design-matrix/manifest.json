@@ -1,0 +1,136 @@
+{
+ "run": {
+  "issue": 237,
+  "startedAt": "2026-12-11T22:33:00Z",
+  "budgetCapEur": 5.0,
+  "openrouterUsageStartUsd": 50.511618684,
+  "cortecsSpendEur": 0.224651,
+  "eurPerUsd": 1.1
+ },
+ "probes": [
+  {
+   "step": "A-price",
+   "family": "qwen",
+   "model": "qwen/qwen-image-3-pro",
+   "price": {
+    "image": "0.003",
+    "image_output": "0.00000958083832335329"
+   },
+   "source": "GET /api/v1/models/qwen/qwen-image-3-pro/endpoints",
+   "measured": "2026-12-11"
+  },
+  {
+   "step": "A-price",
+   "family": "seedream",
+   "model": "bytedance-seed/seedream-5-5",
+   "price": {
+    "image": "0.008",
+    "image_output": "0.00000479041916167665"
+   },
+   "source": "GET /api/v1/models/bytedance-seed/seedream-5-5/endpoints",
+   "measured": "2026-12-11"
+  },
+  {
+   "step": "A-price",
+   "family": "gptimage",
+   "model": "openai/gpt-image-2.5-sunburst",
+   "price": {
+    "prompt": "0.000008",
+    "completion": "0.000008",
+    "image_output": "0.00003"
+   },
+   "source": "GET /api/v1/models/openai/gpt-image-2.5-sunburst/endpoints",
+   "measured": "2026-12-11"
+  },
+  {
+   "step": "A-price",
+   "family": "recraft",
+   "model": "recraft/recraft-v4.1-vector",
+   "price": {
+    "image_output": "0.0000191616766467066"
+   },
+   "source": "GET /api/v1/models/recraft/recraft-v4.1-vector/endpoints",
+   "measured": "2026-12-11"
+  },
+  {
+   "step": "A-price-fallback",
+   "family": "recraft",
+   "model": "recraft/recraft-v4.1-pro-vector",
+   "price": {
+    "image_output": "0.0000718562874251497"
+   },
+   "note": "fallback model exists; not used because v4.1-vector delivered real SVG"
+  },
+  {
+   "step": "B-refs",
+   "family": "qwen",
+   "refs": "accepted",
+   "format": "png",
+   "file": "/tmp/opencode-georg/p237/probes/qwen.png",
+   "size": "1232x2752",
+   "note": "one baseline PNG as images:[...]; file produced, no rejection"
+  },
+  {
+   "step": "B-refs",
+   "family": "seedream",
+   "refs": "accepted",
+   "format": "png",
+   "file": "/tmp/opencode-georg/p237/probes/seedream.png",
+   "size": "2048x2048",
+   "note": "square output despite portrait prompt: note, no abort"
+  },
+  {
+   "step": "B-refs",
+   "family": "gptimage",
+   "refs": "accepted",
+   "format": "png",
+   "file": "/tmp/opencode-georg/p237/probes/gptimage.png",
+   "size": "841x1870"
+  },
+  {
+   "step": "B-refs",
+   "family": "recraft",
+   "refs": "accepted",
+   "format": "svg",
+   "file": "/tmp/opencode-georg/p237/probes/recraft.svg",
+   "size": "720x1600",
+   "note": "generate_image wrote SVG markup but kept the .png filename (tool only substitutes png/jpg/webp/gif); content is a real SVG with c2pa metadata"
+  },
+  {
+   "step": "C-format-recraft",
+   "family": "recraft",
+   "result": "svg",
+   "render": "ok",
+   "dark_pixels": 1108319,
+   "note": "file(1) on the probe output: 'SVG Scalable Vector Graphics image'; committed as .svg + .png render preview"
+  },
+  {
+   "step": "D-cortecs-terra",
+   "family": "terra",
+   "model": "gpt-5.6-terra",
+   "file": "/tmp/opencode-georg/p237/probes/gpt-5.6-terra.svg",
+   "max_tokens": 8000,
+   "completion_tokens": 3145,
+   "reasoning_tokens": 195,
+   "costEurInclTax": 0.063642,
+   "svg_ok": true,
+   "render": "ok",
+   "dark_pixels": 186260
+  },
+  {
+   "step": "D-cortecs-sonnet",
+   "family": "sonnet",
+   "model": "claude-sonnet-5.5",
+   "file": "/tmp/opencode-georg/p237/probes/claude-sonnet-5.5.svg",
+   "max_tokens": 8000,
+   "completion_tokens": 1811,
+   "reasoning_tokens": 0,
+   "costEurInclTax": 0.041027,
+   "svg_ok": true,
+   "render": "ok",
+   "dark_pixels": 26054,
+   "note": "first probe without reasoning control burned all 8000 tokens on reasoning and returned empty content (finish_reason length, cost 0.119492 EUR); retried once with reasoning_effort=low -> 1811 text tokens, valid SVG. All 12 sonnet cells use reasoning_effort=low"
+  }
+ ],
+ "artifacts": []
+}
