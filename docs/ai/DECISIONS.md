@@ -34,6 +34,7 @@ body.
 
 ## Newest decisions
 
+* 2026-12-11: #237 — die Design-Matrix läuft mit Owner-Freigabe und 5-EUR-Kappe über eine budgetierte US-Bildmodell-Lane (gpt-image-2.5-sunburst, gpt-5.6-terra/claude-sonnet-5.5 via Cortecs); die #235-US-Regel bleibt sonst in Kraft → [workbench](decisions/workbench.md)
 * 2026-12-11: #273 — CI läuft auf dem Self-hosted Runner auf **think** (löst die claw-Stufe vom selben Tag ab): dedizierter Nutzer `ghrunner` + Label `think`, SDK vorinstalliert unter `/home/ghrunner/android-sdk`, `ANDROID_HOME` nur für die think-Läufe (bedingter `$GITHUB_ENV`-Schritt), `setup-android` entfernt, Härtungs-Drop-in (`ProtectHome=tmpfs`+`BindPaths`, `CPUWeight=50`/`MemoryHigh=16G`); **PR-Läufe bleiben GitHub-hosted** → [build-release](decisions/build-release.md)
 * 2026-12-11: #246 — targetSdk 37 als eigener Patch: AGP 9.1.1 reicht (Suppress-Flag), `ACCESS_LOCAL_NETWORK`-Gate (Private Ranges = LAN, Loopback ausgenommen, fail-open), Anfrage über Providers + Trampolin, `OldTargetApi` eingelöst → [build-release](decisions/build-release.md)
 * 2026-12-11: #245 — minSdk 29 als eigener Patch: FGS-Typ-Guard an beiden startForeground-Stellen, Lint-Inventar zwei InlinedApi-Funde, OGG-Evidenz von echter Android-10-Hardware (S5/LOS 17.1), Emulator-Matrix 13 Punkte → [build-release](decisions/build-release.md)

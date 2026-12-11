@@ -11,6 +11,30 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-11: #237 — die Design-Matrix bekommt eine budgetierte US-Modell-Lane (Owner-Freigabe)
+
+Die Owner-Regel vom 2026-12-03 („keine Modelle amerikanischer Firmen") bleibt
+für jede Agent-Arbeit in Kraft. Für **diesen einen Lauf** hat der Owner am
+2026-12-11 eine budgetlimitierte Ausnahme freigegeben: die Design-Matrix #237
+darf zwei US-Bildfamilien einsetzen, weil die Matrix sonst nur CN/UK-Familien
+und keine US-Sicht hätte.
+
+- **Umfang der Ausnahme:** ausschließlich der #237-Lauf (6 Familien × 4 Stile ×
+  3 App-Teile = 72 Artefakte), Raster-Lane `openai/gpt-image-2.5-sunburst`,
+  SVG-Code-Lane `gpt-5.6-terra` + `claude-sonnet-5.5` (beide via Cortecs).
+  Keine andere Agent-Arbeit, kein Produktionscode, keine Verallgemeinerung.
+- **Die Ausnahme ist befristet und gedeckelt:** harte Kappe 5 EUR kumuliert
+  (OpenRouter `data.usage` in USD + Cortecs `usage.cost` in EUR), gemessen vor
+  und nach jeder Zeile; bei Überschreitung bricht der Lauf ab und eskaliert.
+- **Die Preis-Grundlage ist gemessen, nicht geschätzt:** die Planungsnotizen
+  („Kosten 0", 0,041/0,035/0,012/0,080 $/Bild) sind überholt. Live am
+  2026-12-11 über `GET /api/v1/models/<id>/endpoints`: qwen 0,003 $/Bild,
+  Seedream 0,008 $/Bild, gpt-image token-bepreist (0,00003 $/Token),
+  Recraft token-bepreist (0,00001916… $/Token). Details in `CONVENTIONS.md`.
+- **Die Wahl bleibt beim Owner:** der Lauf produziert Anschauungsmaterial,
+  die Matrix ersetzt keine Produktentscheidung; erst die Owner-Wahl eröffnet
+  die Palette-Schicht (#238).
+
 ## 2026-12-10: Feedback-Runde #270, Befund 13 — der On-Eintrag RUHT: beide Sektionen zugeklappt, keine Tastatur; die Tastatur kommt nur auf Owner-Aktion
 
 Der Owner am Gerät: der Eintritt (App-Start UND Re-Entry nach Back) zeigte beide Felder

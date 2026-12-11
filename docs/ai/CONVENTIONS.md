@@ -261,18 +261,31 @@ The transcription pipeline resolves the following template variables at runtime.
 - **App-op queries use `AppOpsManager.checkOpNoThrow`** (public since API 29,
   `minSdk` 29); `unsafeCheckOpNoThrow` is deprecated — no `@Suppress`.
 
-## Agent Tooling & Modell-Regel (owner, 2026-12-03)
+## Agent Tooling & Modell-Regel (owner, 2026-12-03; ergänzt 2026-12-11)
 
 - **Keine Modelle amerikanischer Firmen** für JEDE Agent-Arbeit in diesem Repo
   (Subagenten, Recherche, Bildgenerierung): kein OpenAI, Google, Anthropic,
   xAI, Microsoft. Verfügbar und bevorzugt: GLM (Zhipu) via `opencode-go`/Cortecs,
   Seedream (ByteDance), Qwen-Image (Alibaba), Flux (Black Forest Labs, Stuttgart).
+  **Ausnahme (Owner, 2026-12-11):** die Design-Matrix #237 läuft mit
+  Owner-Freigabe und einer harten 5-EUR-Kappe über zwei US-Bildfamilien
+  (`openai/gpt-image-2.5-sunburst` und `gpt-5.6-terra` / `claude-sonnet-5.5`
+  via Cortecs). Die Freigabe gilt dem Lauf, nicht der Regel — Herleitung in
+  `decisions/workbench.md`, Routing in `DECISIONS.md`.
 - **Flash für dumme Arbeit:** Subagenten, deren Aufgabe wohl-spezifiziert und
   mechanisch ist (Recherche-Sammlung, Bild-Lesen, Implementierungs-Wellen nach
   Spec), laufen auf `glm-5.3-flash` — Owner-Entscheidung aus Token-Sparsamkeit;
   das Hauptmodell orchestriert und reviewt.
-- **Bildgenerierung läuft über die OpenRouter-Subscription des Owners**
-  (Seedream/Qwen/Flux zeigen dort Kosten 0); generierte Mockups sind
+- **Bildgenerierung läuft über die OpenRouter-Subscription des Owners — nicht
+  kostenlos.** Gemessen am 2026-12-11 über
+  `GET https://openrouter.ai/api/v1/models/<id>/endpoints` (Listenpreise in USD):
+  `qwen/qwen-image-3-pro` **0,003** $/Bild (flat `pricing.image`),
+  `bytedance-seed/seedream-5-5` **0,008** $/Bild (flat `pricing.image`),
+  `openai/gpt-image-2.5-sunburst` token-bepreist (`image_output` **0,00003** $/Token),
+  `recraft/recraft-v4.1-vector` token-bepreist (`image_output`
+  **0,00001916…** $/Token). Der echte Verbrauch wird über
+  `GET https://openrouter.ai/api/v1/key` → `data.usage` (USD) gemessen; die
+  Kappe des #237-Laufs beträgt **5 EUR**. Generierte Mockups sind
   Wegwerf-Entwürfe und landen nur auf ausdrücklichen Wunsch im Repo
   (Recherche-Artefakte: `docs/img/design-proposals/`).
 
