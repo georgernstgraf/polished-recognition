@@ -1,5 +1,17 @@
 # Persistence Log
 
+## 2026-12-11, 16:13 (#247 — Welle C: SDK-Aufräumen, targetSdk 37 überall, FEATURES-Reihenfolge, N16)
+- **Update** [STATE.md](STATE.md) — Statuszeile/Focus/Pending auf „#247 abgeschlossen" (die drei Wellen #245/#246/#247 sind durch); Pending trägt `[x] #246` + `[x] #247`, die F-Droid-Kette 1.6.1→1.6.2, die Device-Notes belegen 1.6.2 auf Pixel 10a (`lastUpdateTime=2026-12-11 10:27:38`) und S5 (`lastUpdateTime=2026-12-11 10:27:46`), OnePlus/A03 als „nicht angeschlossen, kein 1.6.2-Beleg".
+- **Update** [HANDOFF.md](HANDOFF.md) — neuer Kopfblock: #247 durch, alle drei Wellen aus #243 abgeschlossen; „Was bleibt" auf Watch #248 zusammengezogen.
+- **Update** [CONVENTIONS.md](CONVENTIONS.md)/[AGENTS.md](AGENTS.md) — `compileSdk`/`targetSdk` 37 überall (CONVENTIONS mit Suppress-Flag-Halbsatz, AGENTS Tech-Stack-Zeile).
+- **Update** [DECISIONS.md](DECISIONS.md) — #245-Bullet unter „Newest decisions" (direkt unter #246), nur Router-Pointer.
+- **Update** [FEATURES.md](FEATURES.md) (Reihenfolge) — der #246-Satz wörtlich unverändert an die Spitze über den #245-Satz (Regel „neuestes oben"); kein Satz umformuliert.
+- **Update** [pitfalls/foundations.md](pitfalls/foundations.md) (B3-Lehre) — ein SDK-gegateter Settings-Getter korrumpiert den gespeicherten Wert über `SettingsValidation.apply()`; Raw- vs. Effective-Wert trennen plus SDK-Roundtrip-Test.
+- **Update** [pitfalls/build-release.md](pitfalls/build-release.md) — #234-Eintrag als „Eingelöst am 2026-12-11 (#246)" markiert (Ignore + Kommentar in `cf77813` entfernt).
+- **Update** [index.md](index.md) — Slug-Satz präzisiert (`settings` nur in `state/`), Entry-Zahlen unangetastet.
+- **Nachtrag:** die #246-Doku-Runde vom 2026-12-11 10:13 hatte KEINEN log-Eintrag; er wird mit diesem Run nachgetragen (Bump `979b3db`, OldTargetApi-Einlösung `cf77813`, FEATURES-Satz am Dateiende).
+- **N16:** der #243-Plan-Kommentar 7530707901 trägt den korrigierten N3-Bullet („Verstoß gegen Vorbedingung 4 (PCM-Ausbeute)" statt „kein Vorbedingungs-Verstoß").
+
 ## 2026-12-11, 02:35 (#245 — minSdk 29 als 1.6.1/10601 ausgeliefert)
 - **Release:** `minSdk` 29, Bump `bc0b0c5` (10601/1.6.1, Whatsnew 193 Zeichen), Pin `465cdf1`, Tag `v1.6.1` separat gepusht; Alpha-Upload + F-Droid-APK über die Workflows.
 - **Guard:** FGS-Mikrofon-Typ ist API 30 → `SDK_INT >= 30`-Weiche (Typ) / `0` darunter an IME + RecognitionService; Lint-Inventar genau zwei `InlinedApi`, keine Baseline.

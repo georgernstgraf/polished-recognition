@@ -9,7 +9,9 @@ status: stable
 
 # Hand Off
 
-**NÄCHSTE SESSION — #246 ist durch; #247 (Aufräumen) und Watch #248 sind der nächste Schritt.** Die Welle B ist als **1.6.2/10602** umgesetzt und auf dem neuen API-37-Emulator verifiziert:
+**NÄCHSTE SESSION — #247 (SDK-Aufräumen, Welle C) ist durch; alle drei Wellen aus #243 sind abgeschlossen.** Es bleibt Watch #248 (Play Large-Screen Stufe 3 ab April 2027), die älteren `owner-verdict`-Warteschlangen (Verdict-Queue in `STATE.md`) und der F-Droid-Pickup von 1.6.1/1.6.2 (Tags 2026-12-11, erwartet ~2026-12-15 / ~2026-12-16). Was Welle C nachtrug: `targetSdk` 37 in `AGENTS.md`/`CONVENTIONS.md`, den #245-Bullet im DECISIONS-Router, den `STATE`-Nachzug (Pending, F-Droid-Kette, Device-Notes 1.6.2 auf Pixel 10a + S5), die FEATURES-Reihenfolge (1.6.2 über 1.6.1), die B3-Getter-Lehre in `pitfalls/foundations.md`, die #234-Einlösung im build-release-Fallstrick, den `index.md`-Slug-Satz und den N16-Nachtrag im #243-Plan-Kommentar. Kein Code, kein Release.
+
+**Vorher — #246 ist durch; Watch #248 war der nächste Schritt.** Die Welle B ist als **1.6.2/10602** umgesetzt und auf dem neuen API-37-Emulator verifiziert:
 
 1. **SDK-Bump:** `compileSdk`/`targetSdk` 37 + `suppressUnsupportedCompileSdk=37`; **AGP 9.1.1 reicht** (F3 nicht gebraucht). Side-finding: `SHOW_IMPLICIT` ist API-37-deprecated, lint `WrongConstant` verlangt sie weiter → `@Suppress("DEPRECATION")` an zwei Stellen.
 2. **Local Network (Kernposten):** `LocalNetworkGate` (Private Ranges inkl. VPN = LAN, Loopback ausgenommen, fail-open), `SttFailure.LOCAL_NETWORK` mit Latch + Hint + Recovery-Kind, `canReach`-Gate in Runner und Pipeline (null Requests, null Evidence), Anfrage über **Providers** (primär) + `PermissionTrampolineActivity` (IME-Fallback; aus `MicrophonePermissionActivity` hervorgegangen, Mikrofon-Pfad byte-gleich). Der Rescue-Pfad trug die Fehlerklasse auf `PartialInfo.failure` — die Lücke fand der Emulator, Fix `2c1d622`.
@@ -75,8 +77,8 @@ Verweis auf das #270-Schlussverdict).
 
 **Was bleibt:**
 
-- Die SDK-Wellen **#245/#246/#247** + Watch **#248** — die nächste Session kann dort
-  anfangen, es wartet nichts mehr hinter einer Abnahme.
+- Watch **#248** — Play Large-Screen Stufe 3 ab April 2027; die SDK-Wellen **#245/#246/#247**
+  sind abgeschlossen, es wartet nichts mehr hinter einer Abnahme.
 - Die älteren, davon unabhängigen Verdikt- und Watch-Punkte (verdict queue in `STATE.md`,
   #129, F-Droid-Pickup, Palette-Ausbreitung) bleiben, wie sie sind.
 - Geräte-Randnotiz (nicht blockierend): das Pixel startet die App nicht per USB

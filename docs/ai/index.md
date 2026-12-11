@@ -22,10 +22,10 @@ directories here — this bundle describes one project, not a fleet.
 * [pitfalls/](pitfalls/index.md) - What does not work and why, in ten theme concepts (297 entries)
 * [state/](state/index.md) - Per-issue shipped work, in eight theme concepts (93 sections)
 
-The three bundles share their slugs, so one theme is one look: `foundations`,
+The three bundles share their slugs where a theme exists, so one theme is one look: `foundations`,
 `build-release`, `ime-field`, `session-lifecycle`, `audio-pipeline`,
-`stt-providers`, `workbench`, `settings`, `recognition-service`. `pitfalls/` adds
-`testing` and `device-lab`.
+`stt-providers`, `workbench`, `recognition-service`. `settings` currently lives in
+`state/` only; `pitfalls/` adds `testing` and `device-lab`.
 
 ## Reference
 * [HISTORY.md](HISTORY.md) - Superseded entries archive (append-only, one file)
