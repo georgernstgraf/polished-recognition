@@ -1,5 +1,10 @@
 # Persistence Log
 
+## 2026-12-11, 01:12 (#272 — S5-Testgerät auf Android 10 herabgesetzt)
+- **Gerät (`d890cc9e`, klte):** Clean Flash LineageOS 17.1 `20210418` (letzter offizieller klte-Nightly) + MindTheGapps 10.0.0 **arm** (msm8974 ist 32-bit) über das Lineage-Recovery; Factory Reset data+cache+system; Stock-Baseband `G900FXXU1CQK3`/Bootloader `CRA2` unangetastet. App v1.6.0/10600 (minSdk 29, Working-Tree-Build der #245-Welle) installiert, Polished-IME enabled+set, SharedPreferences (Groq-Provider, Prompts, known_apps) via adb root restored.
+- **Update** [pitfalls/device-lab.md](pitfalls/device-lab.md) — vier neue Fallstricke (klte-Flash-Mechanik: kein TWRP, Sideload-Cutout bei ~47 % kosmetisch, MTG-Signatur-Accept-Dialog, kein `sendevent`-Injection; MTP-only-Enumeration nach Fresh Flash) + S5-Eintrag auf Android-10-Stand (Shell-Befugnisse re-verifiziert, `query-services`-Baseline = nur Googles Service wie auf 11); die 18.1-Angabe und der „HeliBoard IS installed"-Eintrag korrigiert (HeliBoard wurde mit /data gewischt).
+- **Update** [STATE.md](STATE.md) — Device Notes: S5-Bullet (Android-10-Floor-Gerät für die #245-Welle, HeliBoard-Neuinstall-Hinweis).
+
 ## 2026-12-10, 22:35 (#270 — Session-Übergang: 12 Befunde drin, Owner-Zwischensignal gut, 2 neue kommen)
 - **Update** [HANDOFF.md](HANDOFF.md) — Session-Übergang an die Spitze: der Owner bringt ZWEI neue Befunde in die nächste Session (Empfangs-Prozedur: Duplicate-Check gegen #270 und die Befunde 1–12, als Befund 13/14 oder eigenes Ticket); Owner-Zwischensignal „wow das passt jetzt sehr super" (nach dem Befund-12-Install `c8440fc` auf allen drei Geräten) als positives Zwischenurteil festgehalten — `owner-verdict` bleibt; Befund-Zählung korrigiert (12, nicht 11).
 - **Update** [STATE.md](STATE.md) — Statuszeile/Focus/Pending auf den 12-Befunde-Stand + Zwischensignal + die zwei angekündigten Befunde.
