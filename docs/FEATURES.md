@@ -3,6 +3,15 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- Sharing a dictation now carries a headline: the ✦ run also writes a one-line
+  summary, and a target app that reads a title (the GitHub app, for an issue)
+  gets it as the title while the text stays the body. The same summary leads the
+  line under the header — `Fix the dns flush (21:48 · 18 words)` — and it is
+  written in the language you picked for that run, renewed when you change the
+  language or the text. A dictation you never polished simply has no headline,
+  and the summary prompt is editable in Manage Prompts (empty turns it off).
+  (2026-12-12, #271)
+
 - A dictation to a self-hosted provider on the local network keeps working on
   Android 17: the app asks for the system's local-network permission and, if it
   is missing, saves the audio and says so instead of failing silently.

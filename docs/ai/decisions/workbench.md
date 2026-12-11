@@ -11,6 +11,66 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-12: #271 — die Kurzfassung (KF) ist ein POLISH-Artefakt: ein Slot an die Sprache gebunden, `EXTRA_SUBJECT` beim Teilen, KF in der Overview-Zeile, editierbarer Prompt
+
+Der Owner hat den Erzeugungszeitpunkt verbindlich entschieden: **„1 × pro Sprache.
+KF wird immer zugleich mit polish angefordert, wenn sich entweder der raw text
+geändert oder die Einstellung im Sprach-Spinner geändert haben."** Dazu die
+Überstimmung des Frage-Siebs: der Summary-Prompt **muss** in Manage Prompts
+editierbar sein, mit Reset-to-default wie die bestehenden Prompts.
+
+- **Kein neuer Trigger.** Es gibt weiterhin genau einen Einstieg: `polishCurrent`
+  (das ✦ in der Raw-Leiste). Kein Auto-Polish (#176 bleibt), kein Aufruf aus
+  `render`/`updateChrome`/Watcher. Ein ✦-Tritt kostet jetzt **zwei** Requests,
+  **nacheinander** — die KF wird über das Polish-ERGEBNIS gebildet (der Text, der
+  geteilt würde), das ist nur sequenziell möglich. `polishing` bleibt über beide
+  Requests stehen; die gedimmte ✦-Alpha ist die ehrliche In-flight-Anzeige.
+- **Ein Slot, an die Sprache gebunden.** `Dictation.summary` +
+  `Dictation.summaryLanguage`; `null` als Sprache ist der legitime
+  „keep language"-Wert. Ein ✦ bei gleicher Sprache und vorhandener KF
+  **überspringt** den zweiten Call und schreibt den gespeicherten Wert wieder
+  („1× pro Sprache"). Text- oder Sprachwechsel erzeugt neu.
+- **Ein Schreibvorgang.** `DictationStore.applyPolish(id, polished, summary,
+  summaryLanguage)` schreibt beides in EINEM `update()` — ein `updatedAtMs`-Bump,
+  kein MRU-Sprung durch einen zweiten Schreibpfad (Risiko R3). Eine leere KF wird
+  als `null` gespeichert, nie als `""`; mit ihr fällt auch die Sprache weg.
+- **Invalidierung.** `updateRaw`, `updatePolished` und `clearPolished` löschen die
+  KF mit dem Polish-Slot (eine KF über Text, den es nicht mehr gibt, ist eine
+  Lüge). **Promote behält sie** — der Text ist unverändert, und Promote ist ein
+  Zug, kein neues Diktat (#208).
+- **Anzeige.** `WorkbenchStamp.overview(summary, parts)` ist rein: ohne KF
+  byte-gleich zu #188/#262, mit KF `"<KF> (21:48 · 570 words)"`. `summaryOf(page)`
+  zeigt sie nur auf einer `Stored`-Seite und nur, solange
+  `summaryLanguage == polishLanguage`; ein Sprachwechsel im Spinner blendet die
+  alte KF sofort aus (die Zeile repaintet in `chooseLanguage`). Das Layout bleibt
+  unverändert, eine lange KF bricht um.
+- **Teilen.** `ShareTarget.send(text, subject)` ist der EINE Intent-Bauer für
+  Chooser UND Direktversand (vorher baute `shareVisibleText` seinen Intent
+  selbst — Risiko R5); `directIntent`/`fallbackIntent` tragen das Subject
+  ebenfalls. `EXTRA_SUBJECT` nur, wenn eine nicht-leere KF existiert — kein
+  leerer Extra. Alle vier Aufrufstellen (Raw/Polished × Picker/Direkt) übergeben
+  `summaryOfShownPage()`; Leftover- und Clipboard-Pfad bekommen keins.
+- **Der Prompt.** `assets/prompts.json` bekommt `summary` (eine Zeile, ≤ 60
+  Zeichen, kein Markdown), `PromptStore.KEY_SUMMARY`/`summaryPrompt`; editierbar
+  über `SettingsDraft.summaryPrompt` → `SettingsValidation.apply`, mit eigenem
+  Reset-Knopf (sofortiger Store-Reset + gelöschter Draft-Eintrag, #212-Muster).
+  **Ein leerer Prompt ist der Aus-Schalter**: die Pipeline sendet dann nicht
+  (`TranscriptionPipeline.summarize` → Failure), es gibt keine KF und kein
+  Subject. `ConfigTransfer` braucht keine Änderung — die Prompt-Prefs reisen als
+  Ganzes.
+- **Bewusste Lücke (Risiko R1, dokumentiert statt kaschiert):** ohne ✦ gibt es
+  weder KF noch Titel. Wer das schließen will, braucht die Ablösung von #176
+  (automatisches Polieren) — eigenes Issue, nicht #271.
+- **Tests:** `WorkbenchStampTest` (Overview-Format), `DictationStoreTest`
+  (`applyPolish`, Invalidierung, Promote behält, Legacy-`null`),
+  `TranscriptionPipelineTest` (`summarize`: Prompt, Carrier, leer/offline/LAN/
+  kein Provider/leerer Prompt), `PromptsActivityTest`/`SettingsValidationTest`/
+  `PromptStoreTest`/`ConfigTransferTest` (dritter Prompt + Reset + Transfer),
+  `ShareTargetTest`/`WorkbenchShareTest` (Subject in Chooser **und** Direkt, kein
+  Extra ohne KF, Sprachbindung), `WorkbenchActivityTest` (ein KF-Request pro
+  Sprache, Polish-Fehler ⇒ kein KF-Request, KF-Fehler ⇒ still).
+- **NO version bump (owner policy).**
+
 ## 2026-12-11: #237 — die Design-Matrix bekommt eine budgetierte US-Modell-Lane (Owner-Freigabe)
 
 Die Owner-Regel vom 2026-12-03 („keine Modelle amerikanischer Firmen") bleibt

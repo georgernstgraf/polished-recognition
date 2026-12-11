@@ -13,6 +13,35 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
+## #271 — Kurzfassung als Polish-Artefakt, `EXTRA_SUBJECT` beim Teilen, dritter Prompt (2026-12-12, implementiert — Geräte-Check offen)
+
+- **Was:** ein ✦-Lauf besteht aus zwei Requests NACHEINANDER — `polish()` und
+  danach `summarize(<Polish-Ergebnis>)` über den neuen Seam `summaryRunner`.
+  Beide landen in EINEM `store.applyPolish(id, polished, summary, polishLanguage)`
+  (ein `updatedAtMs`-Bump). Eine gespeicherte KF derselben Sprache wird
+  wiederverwendet („1× pro Sprache"), ein Sprachwechsel im Spinner macht sie
+  ungültig (Repaint in `chooseLanguage`). Polish-Fehler ⇒ kein KF-Request, kein
+  Schreibvorgang (die alte KF bleibt gültig, Plan-N1); KF-Fehler ⇒ Polished
+  gespeichert, KF `null`, kein Toast.
+- **Modell:** `Dictation.summary`/`summaryLanguage` (beide `String?`); Legacy-Dateien
+  parsen mit `null`. `updateRaw`/`updatePolished`/`clearPolished` löschen beides,
+  `replaceRawWithPolished` (Promote) behält es.
+- **Anzeige:** `WorkbenchStamp.overview(summary, parts)` (rein) →
+  `KF (21:48 · 570 words)`; ohne KF byte-gleich zu #262. Sichtbar nur auf
+  `Stored`-Seiten mit `summaryLanguage == polishLanguage`.
+- **Teilen:** `ShareTarget.send(text, subject)` als der EINE Intent-Bauer
+  (Chooser + Direkt teilen ihn jetzt); `EXTRA_SUBJECT` nur bei nicht-leerer KF;
+  alle vier Aufrufstellen über `summaryOfShownPage()`, Leftover/Clipboard ohne.
+- **Prompt:** `assets/prompts.json` → `summary`; `PromptStore.KEY_SUMMARY`,
+  `SettingsDraft.summaryPrompt`, `SettingsValidation.apply`, drittes Feld +
+  eigener Reset in `PromptsActivity`/`activity_prompts.xml`, `strings.summary_prompt`.
+  Leerer Prompt = aus (kein Request). `ConfigTransfer` braucht keine Änderung.
+- **Verifikation:** gezielte Klassen grün, volle Suite **1470 Tests / 0 Fehler**
+  (app 1091 + core 324 + analyzer 55), `lintDebug` grün, `assembleRelease`
+  warnungsfrei (0 Zeilen `^w:`/`^e:`). Owner-Check: Summary-Feld + Reset, ✦ ⇒
+  Zeile mit KF, Teilen an die GitHub-App ⇒ Titel = KF, Sprachwechsel + ✦ ⇒ neue KF,
+  nie poliertes Diktat ⇒ kein Titel.
+
 ## #270 — die Feedback-Runde: eine grüne Pille für alle vier Leisten, Teilen-Dummy, ✦ auf 180° (2026-12-10, abgeschlossen — Owner-Verdikt vollständig)
 
 - **Was:** die ersten sechs Befunde der Owner-Abnahme in einem Commit (`64cec85`, 23 Dateien,
