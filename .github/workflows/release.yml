@@ -17,7 +17,12 @@ env:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    # #273: tag workflow (tags v* + workflow_dispatch), never pull_request —
+    # static labels, no conditional.
+    runs-on: [self-hosted, Linux, X64, claw]
+    timeout-minutes: 120
+    env:
+      ANDROID_HOME: /home/ghrunner/android-sdk
     permissions:
       contents: write
       actions: write
@@ -29,13 +34,6 @@ jobs:
       with:
         java-version: '21'
         distribution: 'temurin'
-
-    - name: Setup Android SDK
-      uses: android-actions/setup-android@v3
-      # packages 'tools' removed from the SDK repo (setup-android#537) — AGP
-      # installs the platform/build-tools it needs once licenses are accepted.
-      with:
-        packages: platform-tools
 
     - name: Setup Gradle cache
       # validate-wrappers off: this workflow checks out the tag, and older

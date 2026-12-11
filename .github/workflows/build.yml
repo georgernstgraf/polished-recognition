@@ -12,7 +12,15 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # O1 (#273): pull_request runs stay on the disposable GitHub-hosted runner,
+    # main pushes run on the self-hosted runner on claw. build.yml is the only
+    # workflow with a pull_request trigger.
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","X64","claw"]') }}
+    timeout-minutes: 180
+    # One self-hosted runner is serial: a superseded push must not queue behind.
+    concurrency:
+      group: build-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
 
@@ -34,6 +42,13 @@ jobs:
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
+
+      # No job-level ANDROID_HOME: it would shadow the hosted image's SDK
+      # (/usr/local/lib/android/sdk) on pull_request runs. Only the claw runs
+      # get the path, and only from here on.
+      - name: Point AGP at the runner's Android SDK
+        if: github.event_name != 'pull_request'
+        run: echo "ANDROID_HOME=/home/ghrunner/android-sdk" >> "$GITHUB_ENV"
 
       - name: Decode release keystore
         run: echo "${{ secrets.RELEASE_KEYSTORE }}" | base64 -d > app/release.keystore
