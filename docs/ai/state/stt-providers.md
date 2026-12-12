@@ -12,7 +12,7 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
-## #224 — the wire identity fields are dropped; Groq works again (2026-11-29, shipped — `owner-verdict`)
+## #224 — the wire identity fields are dropped; Groq works again (2026-11-29, shipped — GESCHLOSSEN 2026-12-12 im Sammel-Verdikt, Feld-Abwesenheit grep-belegt)
 
 - **Incident:** switching STT to Groq Whisper broke every dictation with
   `HTTP 400 — unknown param 'session_id'` (OnePlus screenshot 2026-11-29 09:25). The two takes

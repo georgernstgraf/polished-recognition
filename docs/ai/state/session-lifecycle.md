@@ -38,7 +38,7 @@ status: stable
   Verdacht: die Ziel-App (Telegram) schließt die Tastatur nach dem Senden. `ime-lifecycle.log`
   vom OnePlus beim nächsten USB-Besuch ziehen — die Regel steht unabhängig davon.
 
-## #230 (Welle 2b) — der stille Park: PAUSED hält kein FGS mehr (2026-11-29, `ca635d9` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
+## #230 (Welle 2b) — der stille Park: PAUSED hält kein FGS mehr (2026-11-29, `ca635d9` — GESCHLOSSEN 2026-12-12 im Sammel-Verdikt)
 
 - **Verhalten:** FGS-Landkarte (Owner-Beschluss): RECORDING → mic FGS „Listening…" bleibt; PROCESSING → FGS bleibt (Upload in flight); **PAUSED → FGS AUS, Statusleiste schweigt, immer** (auch bei sichtbarer Tastatur); IDLE → aus. Beide `StateChanged`-Handler (IME + `PolishedRecognitionService`) mappen PAUSED auf `stopMicForeground()`/`stopServiceForeground()`; der IME-`onDestroy`-PAUSED-Zweig ruft `stopMicForeground()` neben `snapshot()` + `detach()`. Die #218-Pausen-Notification (`paused_notification`, `ic_notification_pause`) ist gelöscht; Rebind in PAUSED mit gleichem Ziel startet RESUME → RECORDING → FGS wieder an; `AutoStartPolicy`/`ImeStartDecision` (#192) unverändert.
 - **Der eingekaufte Vertrag (im Handler-Kommentar dokumentiert):** ohne FGS kann der Prozess mid-pause gereapt werden — der Snapshot (`pause()` schreibt synchron auf Platte), das Fragment-Journal und `restore()` sind der ganze Vertrag. Die #83-FGS-Retention gilt nur noch für RECORDING/PROCESSING.
@@ -47,7 +47,7 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
-## #226 — Leftovers never announce themselves (2026-11-29, implemented `bd63136` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
+## #226 — Leftovers never announce themselves (2026-11-29, implemented `bd63136` — GESCHLOSSEN 2026-12-12 im Sammel-Verdikt, Banner-Abwesenheit statisch belegt)
 
 - **Der Banner (#188/#191) ist gelöscht** — View, Bind, Tap, Strings, Drawable,
   `WorkbenchRecoveryBannerTest`, `newestLeftoverIndex` (nur sein Sprungziel);
@@ -72,7 +72,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   Pixel-Leftover-Seiten benennen ihren echten Grund; eine heilbare Session
   verschwindet lautlos nach einem Prozess-Neustart.
 
-## #225 — Auto-Retry als Ausschlussliste: eine behobene Ursache heilt ihren eigenen Rückstand (2026-11-29, implemented `525779c` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
+## #225 — Auto-Retry als Ausschlussliste: eine behobene Ursache heilt ihren eigenen Rückstand (2026-11-29, implemented `525779c` — GESCHLOSSEN 2026-12-12 im Sammel-Verdikt; unsichtbar by design, testgepinnt)
 
 - **`RecoveryReason.autoRetryable` ist jetzt eine Ausschlussliste**: nur `AUTH`,
   `BUDGET` und `COMPLETED` bleiben draußen — neu auto-attempted werden

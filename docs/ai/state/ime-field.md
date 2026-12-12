@@ -26,7 +26,7 @@ status: stable
 - **Tests:** Suite forced grün (1160 Tests, `--rerun-tasks`, 0 Failures), `lintDebug` 0; `grep livePreview` in `src/main` → NO MATCHES. `ImeHeldDeliveryTest`'s brittler 3-Toast-Count (Reshow-Chain-Timing-Artefakt der alten Maschinerie, HEAD-probiert nichtmal deterministisch) wurde auf die Substanz reduziert (Clipboard + neuester Toast-Text).
 - **Owner-Check (offen):** Release `320694f` bei nächstem USB-Besuch installieren (kein Gerät war angeschlossen). Diktat in Markor → Feld bleibt LEER, nur die Leiste wächst; Send → sofort final im Feld; ⌫/Mistkübel löschen sofort.
 
-## #230 (Welle 2a) — Send ist der einzige Commit: `ime_live_preview` Default OFF, Mitschrift am eigenen Gate (2026-11-29, `ca635d9` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
+## #230 (Welle 2a) — Send ist der einzige Commit: `ime_live_preview` Default OFF, Mitschrift am eigenen Gate (2026-11-29, `ca635d9` — GESCHLOSSEN 2026-12-12 im Sammel-Verdikt)
 
 - **Verhalten:** eine frische Installation schreibt NIE in das Zielfeld — die Composing-Region (#205) bleibt zu, Send commitet GENAU den polierten Text einmalig über den heutigen Fallback-Pfad (`before == null` → `commitWithSpacing` → `InsertionSpacingPolicy` → `commitText`). Die #229-Mitschrift wächst unverändert in der Leiste: der neue Controller-Flag `transcriptEnabled` (`!shared && imeTranscript`, einmal pro Session am `beginRecording`-Seam) trägt ihr Gate, entkoppelt von `livePreview.enabled`. Der Advanced-Checkbox-Eintrag für die Feld-Vorschau ist GELÖSCHT; der Pref-Key `ime_live_preview` bleibt inert (#175). Die #205-Clear-/Reconcile-Maschinerie blieb im Code (inaktiv) und wurde in Welle 3 (#231, `320694f`) gelöscht.
 - **Tests:** `SettingsStoreTest` (Default-OFF-Pin), `ImeTranscriptTest` +`the transcript survives the live-preview default off` (`composingWrites == 0`, Mitschrift sichtbar), `VoiceSessionControllerSecondaryTest` +`the IME's own session opens the transcript gate with the preview off`; die #205-Kill-Switch-Suite bleibt unverändert grün. Suite forced grün, `lintDebug` 0.
@@ -35,7 +35,7 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
-## #229 — Welle 1: die Mitschrift in der Tastaturleiste (2026-11-29, `57a8484` — offen bis Owner-Gerätecheck)
+## #229 — Welle 1: die Mitschrift in der Tastaturleiste (2026-11-29, `57a8484` — GESCHLOSSEN 2026-12-12 im Sammel-Verdikt)
 
 - **Was:** Epic #227 („IME-Vertrag C — nur Send committet"), Welle 1. Die
   **Mitschrift** ist der wachsende Diktattext in der Tastaturleiste — sie
@@ -100,7 +100,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   während ein Fragment krankt; Kill-Switch OFF → nur Timer; Rotation →
   Mitschrift bleibt stehen.
 
-## #228 — der Mistkübel zeigt sofort 0:00 (2026-11-29, `52aba27` — offen bis Owner-Gerätecheck)
+## #228 — der Mistkübel zeigt sofort 0:00 (2026-11-29, `52aba27` — GESCHLOSSEN 2026-12-12 im Sammel-Verdikt)
 
 - **Befund:** nach dem Flush (Mistkübel) zeigte der Timer die weggeworfene Dauer
   weiter an — im PAUSED zusätzlich eingefroren, weil dort kein Tick läuft.
@@ -143,7 +143,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   Rand; ohne sichtbare Tastatur (z. B. Toast nach dem Feldwechsel) kommt der
   Plattform-Toast am gewohnten Ort.
 
-## #213 — Recording-Rot KORRIGIERT: rote SCHRIFT nur im Diktat, Hintergrund nie (2026-11-26, `63e2a52` — offen bis Owner-Gerätecheck; **der Alpha-Puls der Farbe ist seit #232 ein Farbverlauf zwischen deckenden Rots — die Palette oben ist ersetzt**)
+## #213 — Recording-Rot KORRIGIERT: rote SCHRIFT nur im Diktat, Hintergrund nie (2026-11-26, `63e2a52` — #213 geschlossen, Owner-Verdikt lag vor; **der Alpha-Puls der Farbe ist seit #232 ein Farbverlauf zwischen deckenden Rots — die Palette oben ist ersetzt**)
 
 - **Owner-Befund zur ersten Welle:** der statisch rote `recording_overlay`
   auf dem Layout-Root blieb in JEDDEM Zustand an — auch pausiert („sehr

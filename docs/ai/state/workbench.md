@@ -647,7 +647,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   KEINEN Bild-Input — Bildinhalte nie als beobachtet behaupten; visuelle
   Verifikation = Script-Messung (Contrast-Audit) oder Owner-Blick.
 
-## #226 — Der Banner ist gelöscht; Leftovers verkünden sich nie (2026-11-29, implemented `bd63136` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
+## #226 — Der Banner ist gelöscht; Leftovers verkünden sich nie (2026-11-29, implemented `bd63136` — GESCHLOSSEN 2026-12-12 im Sammel-Verdikt)
 
 - **Die Banner-Views/Strings/Tests sind WEG** (`workbench_recovery`, `recovery_banner`,
   `recovery_banner_tap_to_open`, `recovery_started`, das Drawable, `WorkbenchRecoveryBannerTest`,
@@ -724,7 +724,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   (4) der Header verteilt gleichmäßig, (5) laufender Polish dimmt das
   Sternchen.
 
-## #213 — Polished-Zone: Aktionen in der Summary-Zeile, unten nur Copy (2026-11-26, implementiert — offen bis Owner-Gerätecheck; KORREKTUR-Welle `63e2a52`)
+## #213 — Polished-Zone: Aktionen in der Summary-Zeile, unten nur Copy (2026-11-26, implementiert — #213 geschlossen; KORREKTUR-Welle `63e2a52`)
 
 - **Was:** Owner-Wunsch: eine Zeile weniger im Workbench-UI. Die
   Polished-Summary-Zeile trägt jetzt **chevron · „Polished" · Mistkübel ·

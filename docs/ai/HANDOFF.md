@@ -9,6 +9,8 @@ status: stable
 
 # Hand Off
 
+**2026-12-12 — Sammel-Schluss der älteren Owner-Verdikte: #222, #224, #225, #226, #228, #229, #230 zu, Epic #227 mit ihnen.** Auf Owner-Anordnung („close group A"), ohne Einzel-Gerätetest; der Beleg steht je Issue im Schlusskommentar: #226/#222 über Absenz bzw. den einen Toast-Pfad, #224 über die grep-belegte Entfernung der drei Multipart-Felder, #225 über die testgepinnte Klassifikation (unsichtbar by design), #228/#229/#230 über neun Tage tägliche Nutzung des `1.6.x`-Builds auf dem 7T. **Rest-Queue mit echtem Gerätetest: #153, #210, #214, #217/#219 — ein gemeinsamer 15-Minuten-Durchgang; #233 bleibt bis #277 zu.**
+
 **2026-12-12 — #238, #239 und #240 sind GESCHLOSSEN (Owner-Verdikt am OnePlus 7T).** Der Owner bestätigte alle drei auf dem Release-Build `15ee569` in einem Rutsch („they all pass") und verwies den Rest des Redesigns ausdrücklich ins offene #235 („the rest will be done in the open redesign ticket"). #238 (warme Palette) ist damit abgenommen; #239/#240 (RAW-Vertrag, Scroll-Stabilität) sind im Sandwich #249/#270 aufgegangen — die alten Mechanismen (`WorkbenchRawHeights`, der Deckel beim offenen Feld, „die Seite bewegt sich nicht") waren längst von #244/#249 abgelöst, das Owner-Verdikt bestätigt den Nachfolge-Vertrag. FEATURES-Sätze drin, `owner-verdict`-Label entfernt. **Offen bleibt #235 als Redesign-Sammelticket** — Palette-Ausbreitung auf Settings/Providers/Prompts/Output/Advanced, #215/#216, #156.
 
 **2026-12-12 — #237 (Design-Matrix) ist MATERIALFERTIG und wartet auf die Owner-Wahl.** 72/72 Zellen (`ok`, manifest.json), 6 Reader-Durchgänge, Galerie + Dossier auf `origin/main` (`docs/img/design-matrix/`: `index.html`, `Dossier.md`, `SPEC.md`, `manifest.json`). Kosten gemessen **4,60 € von 5-€-Kappe** (OpenRouter-Delta 3,3962 USD + cortecs 1,5109 €; Live-Spot-Check 53,9078 USD bestätigt); Verfeinerungsrunde U6 übersprungen (Rest 0,40 € < 1,00-€-Gate). Bekannt und im Dossier protokolliert: **P-ime-Template-Defekt** — „the 18-word German sentence above" verweist aufs Workbench-Template, der Satz fehlt im eigenständigen IME-Prompt, deshalb scheitert `eighteen_words` bei den meisten IME-Zellen (Zellen mit Defekt-Flag bei der Wahl abwerten; SPEC.md trägt seit `b8ff489` die Protokollnotiz für einen künftigen Re-Run). Reader-Divergenz „drei IME-Streifen" (A ja / B nein, fast alle IME-Zellen) ist Signal, nicht Fehler — vor einer IME-Shortlist ansehen. Owner-Wahl ⇒ **Re-Palette-Entscheidung für #238** (#238 ist implementiert, `owner-verdict`-Queue; die Wahl ersetzt/ergänzt die Palette, kein Unblocking nötig) ⇒ danach Umbrella #235 schließen. Die Lockerung der US-Modell-Regel (budgetlimitiert, 5 €) ist in CONVENTIONS/DECISIONS/decisions/workbench dokumentiert (U0, `2e88d52`).
@@ -73,9 +75,7 @@ Schluss-Doku erledigt: die FEATURES-Sätze der Runde stehen in `docs/FEATURES.md
 `CONVENTIONS.md` → „Owner Workflow". **Das Issue #270 ist GESCHLOSSEN (2026-12-10, spät):
 der Owner erklärte „Epic 270 ist hiermit ABGENOMMEN!" — mit diesem ausdrücklichen Wort hob
 er die Konvention „der Agent schließt nie" selbst auf; der Abschluss-Kommentar ist
-7603322829.** Die älteren Verdikt-Warteschlangen (#222, #224–#226, #228–#229, #233) bleiben als
-bestehende offene Issues stehen — sie gehören NICHT zum Sandwich-Epic und warten auf ihr
-eigenes Gerät-Verdikt. Die Sandwich-Familie selbst (#249 Epic, #242, #251–#268) ist am
+7603322829.** Die damals verbliebenen Verdikt-Warteschlangen (#222, #224–#226, #228–#229, #233) wurden am 2026-12-12 im Sammel-Schluss erledigt — #222/#224–#226/#228–#229 geschlossen, #233 wartet auf #277. Die Sandwich-Familie selbst (#249 Epic, #242, #251–#268) ist am
 2026-12-10 auf das Owner-Abnahme-Wort hin geschlossen (reason completed, je Ticket ein
 Verweis auf das #270-Schlussverdict).
 
