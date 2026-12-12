@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  #282: the IME top-row button opens the Workbench. The glyph is variant A of
-  docs/design/ime-workbench-icon/ (a stack of dictation pages — the Workbench
-  is the MRU stack), one fill colour, 24 dp / 24 viewport, tinted at the usage
-  site exactly like the ic_settings it replaces. The other variants (B–E) live
-  in that folder; switching is a documented `cp` (README there).
+  #282: the IME top-row button opens the Workbench. Active glyph since
+  2026-12-12 (owner's choice in #283): variant C of
+  docs/design/ime-workbench-icon/ — the filing tray (an open tray holding one
+  ruled page), one fill colour, 24 dp / 24 viewport, tinted at the usage site
+  exactly like the ic_settings it replaces. The other variants (A, B, D, E,
+  F1–H3) live in that folder; switching is a documented `cp` (README there).
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
@@ -15,5 +16,5 @@
     <path
         android:fillColor="#FF000000"
         android:fillType="evenOdd"
-        android:pathData="M8,3H16A1.5,1.5 0 0 1 17.5,4.5V9A1.5,1.5 0 0 1 16,10.5H8A1.5,1.5 0 0 1 6.5,9V4.5A1.5,1.5 0 0 1 8,3ZM8.7,4.8H15.3V6.3H8.7ZM8.7,7.5H13.7V9H8.7ZM6.5,12H17.5A1.5,1.5 0 0 1 19,13.5A1.5,1.5 0 0 1 17.5,15H6.5A1.5,1.5 0 0 1 5,13.5A1.5,1.5 0 0 1 6.5,12ZM5.25,16.5H18.75A1.75,1.75 0 0 1 20.5,18.25A1.75,1.75 0 0 1 18.75,20H5.25A1.75,1.75 0 0 1 3.5,18.25A1.75,1.75 0 0 1 5.25,16.5Z" />
+        android:pathData="M6.5,11H17.5A3.5,3.5 0 0 1 21,14.5V17A3.5,3.5 0 0 1 17.5,20.5H6.5A3.5,3.5 0 0 1 3,17V14.5A3.5,3.5 0 0 1 6.5,11ZM7.2,11H16.8A2,2 0 0 1 18.8,13V16.3A2,2 0 0 1 16.8,18.3H7.2A2,2 0 0 1 5.2,16.3V13A2,2 0 0 1 7.2,11ZM8.3,2.5H15.7A1.2,1.2 0 0 1 16.9,3.7V14H7.1V3.7A1.2,1.2 0 0 1 8.3,2.5ZM8.9,5H15.1V6.5H8.9ZM8.9,8H13.4V9.5H8.9Z" />
 </vector>

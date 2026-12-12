@@ -6,7 +6,9 @@ long-press still opens the Help screen (#107).
 
 ## Where the icon is used
 
-- Active drawable: `app/src/main/res/drawable/ic_workbench.xml` (**variant A**)
+- Active drawable: `app/src/main/res/drawable/ic_workbench.xml` (**variant C**,
+  the filing tray — the owner's pick on 2026-12-12, #283; before that A was
+  active, see "The choice" below for the criteria that first selected A)
 - Wired in: `app/src/main/res/layout/ime_voice_input.xml`
   (`ime_workbench_button`, 36 dp, `scaleType="centerInside"`, tinted by
   `@color/recording_icon_tint`)
@@ -149,13 +151,14 @@ stays a single `cp` for the owner's own device comparison.
 
 ## Switching a variant
 
-Variant A is the one that is active today (`app/src/main/res/drawable/ic_workbench.xml`
-= variant A); the copy step below is optional and only needed to switch to a
-different variant — the example activates variant C instead of A. One copy step,
-no build flag, no runtime switching. From the repository root:
+Variant **C** is the one that is active today (`app/src/main/res/drawable/ic_workbench.xml`
+= variant C, the owner's pick on 2026-12-12); the copy step below is optional
+and only needed to switch to a different variant — the example activates the
+note stack (A) that was active before. One copy step, no build flag, no runtime
+switching. From the repository root:
 
 ```bash
-cp docs/design/ime-workbench-icon/ic_workbench-variant-c.xml \
+cp docs/design/ime-workbench-icon/ic_workbench-variant-a.xml \
    app/src/main/res/drawable/ic_workbench.xml
 ./gradlew installRelease   # or assembleRelease
 ```

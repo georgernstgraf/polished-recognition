@@ -11,7 +11,7 @@ status: stable
 
 # Project State — IME and the Target Field
 
-## #283 — Icon-Runde 2: neun Werkstatt-Varianten, A bleibt aktiv (2026-12-12, umgesetzt, Owner-Sicht offen)
+## #283 — Icon-Runde 2: neun Werkstatt-Varianten, der Owner wählt C (Ablage) (2026-12-12, umgesetzt, C aktiv)
 
 - **Was:** neun neue Varianten in drei Familien, je drei **Konstruktionen**
   (nicht drei Strichstärken): **F** gekreuzte Werkzeuge (`f1` Hammer +
@@ -27,11 +27,16 @@ status: stable
   Verwechslungsreihe. Der CSS-Fehler der Runde 1 (Android-`#AARRGGBB`-Literal
   wird im Browser als *transparent* gelesen) ist behoben; das alte
   `comparison.png` bleibt unverändert.
-- **Wahl:** A bleibt aktiv. Kriterium 4 entscheidet — die Workbench *ist* der
-  MRU-Stapel der Diktatseiten; Werkzeuge und Möbel sagen „Werkstatt", nicht
-  „deine Diktate". Stärkste Neulinge sind `f1` und `h1`; bei 24 dp lesbar
-  bleiben aus Runde 2 `f1`, `f3`, `h1`, `h3`, während `f2` und die ganze
-  G-Familie ihre Details verlieren (`g2` wird ohne sichtbare Naht zum Block).
+- **Wahl:** Kriterium 4 hatte A gewählt — die Workbench *ist* der MRU-Stapel
+  der Diktatseiten; Werkzeuge und Möbel sagen „Werkstatt", nicht „deine
+  Diktate". **Der Owner hat nach der Galerie C (Ablage) vorgezogen
+  (2026-12-12)** — „Ablage der Diktate" statt „Stapel" — und
+  `app/src/main/res/drawable/ic_workbench.xml` getauscht (Pfad identisch zu
+  `ic_workbench-variant-c.xml`, `android:tint` ergänzt; `assembleRelease` und
+  `:app:testDebugUnitTest --rerun-tasks` 1147/0). Stärkste Neulinge bleiben
+  `f1` und `h1`; bei 24 dp lesbar aus Runde 2: `f1`, `f3`, `h1`, `h3`,
+  während `f2` und die ganze G-Familie ihre Details verlieren (`g2` wird ohne
+  sichtbare Naht zum Block).
 - **Checks:** 18 neue Dateien wohlgeformt, 24/24 viewport, genau **ein**
   `<path>` je Drawable, eine Füllfarbe, kein `<rect>`/`<ellipse>`, kein Feature
   unter 1,5 Einheiten nach Fit-Skalierung; Tausch-Probe 4× `assembleRelease`
@@ -58,7 +63,7 @@ status: stable
   Knopfpfad (Settings nur Workbench-Kopf), `ic_settings` bleibt als Datei
   (unreferenziert im IME), `ime_settings_desc` entfernt.
 - **Icons:** `docs/design/ime-workbench-icon/` — fünf Varianten (SVG +
-  VectorDrawable), A gewählt, README mit Kriterien und `cp`-Tausch; aktives
+  VectorDrawable), zuerst A gewählt und am 2026-12-12 durch C ersetzt, README mit Kriterien und `cp`-Tausch; aktives
   `res/drawable/ic_workbench.xml` (24 dp, eine Füllfarbe, Tint am Nutzungsort).
 - **Tests:** `ImeWorkbenchHandoverTest` (6), `WorkbenchHandoverTest` (8),
   `VoiceSessionControllerTest` +2, Id-Umstellungen in `ImeBlinkScopeTest` /
