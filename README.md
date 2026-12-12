@@ -118,7 +118,8 @@ device) never need that permission.
 ### Voice keyboard (IME)
 
 - **Instant recording** — switching to the keyboard starts the mic right away
-- **Two-line control surface** — settings gear, target language, LLM toggle on top; keyboard switch (the X), delete-word, discard, pause and send below
+- **Two-line control surface** — workbench button, target language, LLM toggle on top; keyboard switch (the X), delete-word, discard, pause and send below
+- **Workbench jump from the keyboard** — the top-row button opens the Workbench and takes a running dictation with it: the take keeps recording in the Workbench's Raw field and ends as one entry there; a paused take continues where it stopped. A long-press opens Help
 - **One-tap keyboard switch** — the X in the bottom row pauses the dictation and hands the field straight back to the keyboard you came from; if no typing keyboard is available it opens the keyboard settings so you can enable one. It is the *only* thing that changes your keyboard: a successful send closes the voice keyboard (it hides, it never switches), so the next field you tap opens it again
 - **Send never migrates your keyboard** — the text goes in and the voice keyboard closes, out of your way; the next field you tap opens it again and records right away (or continues a take you paused in that app), unless you left with the X
 - **Discard is its own button** — the trash icon clears the audio and timer without leaving the keyboard, so throwing a take away never costs you the way back

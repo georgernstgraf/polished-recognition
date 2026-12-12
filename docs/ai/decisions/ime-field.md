@@ -13,6 +13,38 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-12: #282 — der Workbench-Knopf ersetzt das Zahnrad; ein Take wechselt die App per Pause-Ziel
+
+- **Entscheidung (Owner, Q1 = A):** Der obere IME-Knopf (der alte Zahnrad-Slot)
+  öffnet die Workbench, nicht Settings. Läuft ein Take, wird er **übernommen**,
+  nicht gesichert und neu gestartet: der IME pausiert ihn (`workbench-handover`),
+  `VoiceSessionController.retargetPause(packageName)` hängt das **Pause-Ziel**
+  auf die eigene App um (meta-only, kein zweiter Spool-Copy, kein Event), und
+  der nächste Bind auf das Workbench-Raw-Feld setzt über `AutoStartPolicy`
+  (`PAUSED` + gleiches Ziel ⇒ `RESUME`) fort. Ein Take, ein Eintrag.
+- **Bedeutungswandel von `pausePackage`:** Aus „die App, in die diktiert wurde"
+  wird im Hand-over-Fall „die App, in die der Take jetzt diktiert" — ehrlich,
+  denn das Raw-Feld der Workbench ist das neue Ziel. Folge (bewusst, im Plan
+  als Risiko geführt): ein so geparkter Take würde in JEDEM Feld der eigenen
+  App fortgesetzt, weil `AutoStartPolicy` nur auf das Paket schaut; das Fenster
+  ist klein, weil der Hand-over sofort fortsetzt.
+- **`EXTRA_RESUME_NOW` nur im eigenen Feld:** Ist der IME bereits auf unser
+  Feld gebunden, kommt kein Bind mehr — dann resümiert die Workbench selbst.
+  Im Fremdfeld-Fall setzt der **Bind** fort; ein vorschnelles `resume()` träfe
+  `ImeStartDecision.CANCEL` (`RECORDING/PROCESSING` auf anderem Feld).
+- **IDLE öffnet ruhend (Q9), Long-Press bleibt Hilfe (Q3), PROCESSING disabled
+  (Q8).** Die Workbench konsumiert das Extra ZUERST und prüft dann den
+  Live-Zustand (B1) — ein zwischen Tap und `onResume` beendeter Take lässt die
+  Seite ruhen. Kein `markTouched()` (Z11): der Hand-over beendet den Take
+  nicht, er verlegt ihn.
+- **Settings-Zugang:** nur noch Workbench-Kopf (und Settings → About → Hilfe);
+  `SettingsActivity` bleibt `exported="false"`. Der Übergabe-Pfad erreicht
+  `ImeLeftoverPolicy` nie — auch ein < 7-s-Take wird nicht verworfen (#281).
+- **Icon:** vier Füllvarianten einer Familie + eine Kontur-Variante, vom Agenten
+  gewählt (variante A, Notizstapel — die Workbench IST der MRU-Stapel); alle in
+  `docs/design/ime-workbench-icon/`, Tausch per dokumentiertem `cp`. Kein
+  Bildmodell-Lauf (Q6, Kosten abgelehnt).
+
 ## 2026-12-12: #277 — Send schließt die Tastatur (Hide, kein IME-Wechsel); der #177-Park fällt
 
 - **Entscheidung (Owner):** nach einem erfolgreichen Send **schließt sich die

@@ -3,6 +3,13 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The keyboard's top-row gear is gone: the button there now opens the
+  Workbench — and a dictation in progress comes along. The take keeps
+  recording in the Workbench's Raw field and ends as one entry there (a take
+  you had paused continues where it stopped); nothing typed in the foreign
+  field, nothing lost. Settings still lives in the Workbench header, Help on
+  a long-press of the button. (2026-12-12, #282)
+
 - Very short dictations you leave by switching apps now disappear without a
   word — no toast, no Workbench entry; from seven seconds on everything stays
   as before, and the hint under the checkbox names that limit. (2026-12-12, #281)

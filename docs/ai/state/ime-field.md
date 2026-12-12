@@ -11,6 +11,33 @@ status: stable
 
 # Project State — IME and the Target Field
 
+## #282 — Workbench-Knopf statt Zahnrad; der Take wandert mit (2026-12-12, umgesetzt, Gerätecheck offen)
+
+- **Was:** `ime_settings_button` → `ime_workbench_button` (Layout
+  `ime_voice_input.xml`, 36 dp, `ic_workbench`, `ime_workbench_desc`); der
+  Klick pausiert bei RECORDING (`workbench-handover`) und startet
+  `WorkbenchActivity` mit `EXTRA_CONTINUE_TAKE` (bei IDLE ohne Extra, ruhend).
+  `VoiceSessionController.retargetPause(pkg)` (nur PAUSED, meta-only, no-op im
+  eigenen Paket) + `WorkbenchActivity.continueTakeIfPending()` (Extra zuerst
+  konsumieren, dann Zustand: PAUSED/RECORDING ⇒ retarget + `newEntry()` +
+  optional Direkt-Resume; IDLE/PROCESSING ⇒ ruhend). `singleTop` +
+  `onNewIntent` (`setIntent`), `scheduleMicGuard()` zusätzlich im
+  `StateChanged(RECORDING)`-Zweig (N1). Kein `markTouched()` (Z11).
+- **Gelöscht/verschoben:** `switchInputMethod`/`SettingsActivity` aus dem
+  Knopfpfad (Settings nur Workbench-Kopf), `ic_settings` bleibt als Datei
+  (unreferenziert im IME), `ime_settings_desc` entfernt.
+- **Icons:** `docs/design/ime-workbench-icon/` — fünf Varianten (SVG +
+  VectorDrawable), A gewählt, README mit Kriterien und `cp`-Tausch; aktives
+  `res/drawable/ic_workbench.xml` (24 dp, eine Füllfarbe, Tint am Nutzungsort).
+- **Tests:** `ImeWorkbenchHandoverTest` (6), `WorkbenchHandoverTest` (8),
+  `VoiceSessionControllerTest` +2, Id-Umstellungen in `ImeBlinkScopeTest` /
+  `ImeHintPolicyTest`; erzwungene Klassen 200/0, volle Suite 1146 + 324 + 55/0,
+  Lint „No issues found", Release warnungsfrei, Tausch-Probe (V12) grün.
+- **Offen:** Owner-Gerätecheck (Checkliste im Plan: ruhender Einstieg, Take
+  mit ~4 s im Fremdfeld, Send ⇒ ein Eintrag, pausierter Take, Z10 im eigenen
+  Feld, Long-Press-Hilfe, Icon im dunklen Balken). Checkpoint 6 (< 7 s) erst
+  nach #281 verbindlich. `state/session-lifecycle.md` unberührt.
+
 ## #277 — Send schließt die Tastatur; der #177-Park ist gelöscht (2026-12-12, `44390ec` — GESCHLOSSEN, Owner-Verdikt am Gerät: „es funktioniert eigentlich alles sehr sehr gut")
 
 - **Was:** `handleCompletedSuccess` hidet nach einem sauberen Insert per
