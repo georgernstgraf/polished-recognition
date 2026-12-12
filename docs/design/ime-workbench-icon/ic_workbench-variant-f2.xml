@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #283 variant F2 - wrench over an open pair of pliers (the wrench lies over an open pair of pliers, crossed at 55 degrees, solid).
+     Source: docs/design/ime-workbench-icon/variant-f2.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M7.06,7.41L6.37,7.89A0.545554,0.545554 0 0 1 5.61,7.76L4.7,6.46A0.843128,0.843128 0 0 1 4.9,5.28L5.35,4.97A0.297575,0.297575 0 0 1 5.77,5.04L6.51,6.1A0.297575,0.297575 0 0 0 6.92,6.17L7.9,5.49A0.297575,0.297575 0 0 0 7.97,5.07L7.23,4.02A0.297575,0.297575 0 0 1 7.3,3.6L7.75,3.29A0.843128,0.843128 0 0 1 8.92,3.5L9.83,4.8A0.545554,0.545554 0 0 1 9.7,5.56L9.01,6.04L17.77,18.55A1.1903,1.1903 0 0 1 17.48,20.21L17.48,20.21A1.1903,1.1903 0 0 1 15.82,19.92ZM10.18,4.79A0.758993,0.758993 0 0 0 9.21,5.24L8.94,5.95L17.44,18.08L19.44,17.67A0.94232,0.94232 0 0 0 20.18,16.56L20.18,16.56A0.94232,0.94232 0 0 0 19.06,15.83L16.26,16.4L10.25,7.82L10.91,6.07A0.94232,0.94232 0 0 0 10.36,4.85ZM7.93,8.65L3.82,19.66A0.793533,0.793533 0 0 0 4.73,20.71L14.9,18.61L13.73,16.93L7.12,18.29A0.47612,0.47612 0 0 1 6.58,17.66L9.24,10.53Z" />
+</vector>

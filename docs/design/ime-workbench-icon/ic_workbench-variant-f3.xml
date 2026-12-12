@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #283 variant F3 - hammer and wrench as a contour (the same two tools as one 1.6-unit line drawing (contour)).
+     Source: docs/design/ime-workbench-icon/variant-f3.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M19.7,8.77A0.549978,0.549978 0 0 1 19.7,9.55L18.07,11.19A0.549978,0.549978 0 0 1 17.29,11.19L13.68,7.58A0.49498,0.49498 0 0 1 13.55,7.1L13.93,5.65A0.329987,0.329987 0 0 1 14.17,5.42L15.61,5.04A0.49498,0.49498 0 0 1 16.09,5.16ZM15.23,9.12L8.07,16.28M6.17,7.92L15.34,17.1M8.03,6.05L8.5,8.85L7.1,10.25L4.3,9.79M19.14,18.96A1.92492,1.92492 0 0 1 15.29,18.96A1.92492,1.92492 0 0 1 19.14,18.96Z" />
+</vector>

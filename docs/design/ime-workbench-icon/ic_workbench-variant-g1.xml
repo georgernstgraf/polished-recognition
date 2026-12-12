@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #283 variant G1 - bench vise, front view, jaws open (front view: two jaw blocks with an open mouth over the body, spindle and tommy bar below).
+     Source: docs/design/ime-workbench-icon/variant-g1.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M3.31,5.53A0.909184,0.909184 0 0 1 4.22,4.63L7.71,4.63A0.252551,0.252551 0 0 1 7.96,4.88L7.96,12.86A0.252551,0.252551 0 0 1 7.71,13.11L3.31,13.11ZM16.04,4.88A0.252551,0.252551 0 0 1 16.29,4.63L19.78,4.63A0.909184,0.909184 0 0 1 20.69,5.53L20.69,13.11L16.29,13.11A0.252551,0.252551 0 0 1 16.04,12.86ZM7.96,10.28L16.04,10.28L16.04,13.72A0.606122,0.606122 0 0 1 15.43,14.32L8.57,14.32A0.606122,0.606122 0 0 1 7.96,13.72ZM10.79,14.32L13.21,14.32L13.21,16.95L10.79,16.95ZM6.75,19.37L17.25,19.37A1.21224,1.21224 0 0 0 17.25,16.95L6.75,16.95A1.21224,1.21224 0 0 0 6.75,19.37Z" />
+</vector>

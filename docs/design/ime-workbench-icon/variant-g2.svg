@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <!-- #283 variant G2 - bench vise, front view, jaws closed: front view with closed jaws: one compact block, vertical jaw seam, tommy bar below.
+       One colour, 24 dp / 24 viewport. The .xml next to it is this path in a <vector>. -->
+  <path fill="#000000" fill-rule="evenodd"
+        d="M3.88,7.25A0.99,0.99 0 0 1 4.87,6.26L19.13,6.26A0.99,0.99 0 0 1 20.12,7.25L20.12,14.67A0.495,0.495 0 0 1 19.62,15.17L4.38,15.17A0.495,0.495 0 0 1 3.88,14.67ZM11.21,7.54A0.297,0.297 0 0 1 11.5,7.25L12.5,7.25A0.297,0.297 0 0 1 12.79,7.54L12.79,12.69A0.297,0.297 0 0 1 12.5,12.99L11.5,12.99A0.297,0.297 0 0 1 11.21,12.69ZM3.29,17.74L20.71,17.74A1.287,1.287 0 0 0 20.71,15.17L3.29,15.17A1.287,1.287 0 0 0 3.29,17.74Z"/>
+</svg>
