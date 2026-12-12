@@ -452,11 +452,12 @@
                   #270 (owner's preview contract, finding 11 — replacing the
                   #189/#260 three-line stand-in): the collapsed Polished
                   section shows the greyed preview inside its OWN capped
-                  scroller — the SAME mechanism and the SAME rule as Raw:
-                  capped at seven wrapped layout lines
-                  (WorkbenchPreviewPolicy.PREVIEW_MAX_LINES, applied in
-                  applyPreviewHeights), scrolling INSIDE when the text exceeds
-                  the cap, no ellipsis any more. The persistent thumb is the
+                  scroller — the SAME mechanism as Raw, capped by
+                  WorkbenchPreviewPolicy, scrolling INSIDE when the text
+                  exceeds the cap, no ellipsis any more. #279: while BOTH
+                  fields are collapsed the cap is the free space down to the
+                  bottom pill (floor two lines, only this state); every other
+                  state keeps Raw's seven lines. The persistent thumb is the
                   affordance: fadeScrollbars="false" — a shorter text has no
                   scroll range, so the platform never draws a thumb there.
                   The host carries the two TextViews because a ScrollView

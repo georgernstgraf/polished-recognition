@@ -108,6 +108,26 @@ class WorkbenchRawContractTest {
     private fun WorkbenchActivity.polished() =
         findViewById<android.widget.TextView>(R.id.workbench_polished)
 
+    private fun WorkbenchActivity.content() =
+        findViewById<View>(R.id.workbench_content)
+
+    private fun WorkbenchActivity.polishedSection() =
+        findViewById<View>(R.id.workbench_polished_section)
+
+    private fun WorkbenchActivity.polishedBottomBar() =
+        findViewById<View>(R.id.polished_bar_bottom)
+
+    /** The layout pass a real window would run after a structural change. */
+    private fun WorkbenchActivity.relayout() {
+        val root = findViewById<View>(R.id.workbench_root)
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(root.width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(root.height, View.MeasureSpec.EXACTLY),
+        )
+        root.layout(root.left, root.top, root.right, root.bottom)
+        idle()
+    }
+
     /** ◀/▶ enter the ring at the newest dictation (one stored entry is enough). */
     private fun WorkbenchActivity.showNewest() {
         click(R.id.workbench_next)
@@ -188,43 +208,178 @@ class WorkbenchRawContractTest {
     }
 
     /**
-     * #270 (finding 11): ONE rule means the cap does not know the other
-     * field — the Raw and the Polished preview get the SAME formula result
-     * whether or not Polished carries text (the #244 half/full-remaining
-     * split is buried with it).
+     * #279 — the #270 preview contract, amended: the TOP (Raw) preview keeps
+     * the seven-line cap; the BOTTOM (Polished) preview ends at the bottom pill
+     * while both fields are collapsed, and takes MORE than seven lines on a
+     * tall window (that dead strip above the pill is half of the owner's
+     * symptom).
+     *
+     * The expectation is recomputed here INDEPENDENTLY from the real geometry
+     * — the test's own `pageTop` chain (page coordinates, never the
+     * section-relative `top`), the scroller's window, the pill's height and
+     * the page's bottom inset — never from the production policy.
      */
     @Test
-    fun `the cap is one shared rule - the other field cannot move it`() {
+    fun `the raw preview keeps the seven-line cap and the bottom preview ends at the pill`() {
         val store = seed("filler", longText(30))
         val activity = launch()
         activity.showNewest()
         idle()
+        activity.relayout()
+
+        val scroll = activity.scroll()
+        val content = activity.content()
         val rawScroll = activity.rawPreviewScroll()
         val polishedScroll = activity.polishedPreviewScroll()
+        val preview = activity.polishedPreview()
+        val bottomBar = activity.polishedBottomBar()
+
         fun TextView.previewCap(): Int =
             7 * lineHeight + paddingTop + paddingBottom
-        val rawExpected = activity.rawPreview().previewCap()
-        val polishedExpected = activity.polishedPreview().previewCap()
-        assertThat(rawScroll.maxHeightPx).isEqualTo(rawExpected)
-        assertThat(polishedScroll.maxHeightPx).isEqualTo(polishedExpected)
 
-        // The same page with a polished text: identical caps.
+        fun bottomCap(): Int {
+            val floor = 2 * preview.lineHeight + preview.paddingTop + preview.paddingBottom
+            val free = scroll.height - pageTop(polishedScroll) - bottomBar.height -
+                content.paddingBottom
+            return maxOf(free, floor)
+        }
+
+        // The top field: unchanged #270 promise.
+        assertThat(rawScroll.maxHeightPx).isEqualTo(activity.rawPreview().previewCap())
+        // The bottom field: the free space down to the pill, not seven lines.
+        assertThat(polishedScroll.maxHeightPx).isEqualTo(bottomCap())
+        assertThat(polishedScroll.maxHeightPx).isGreaterThan(preview.previewCap())
+
+        // A polished text on the page moves the Raw cap NOT AT ALL (the #270
+        // promise for the top field survives), and the bottom cap stays the
+        // free space.
         store.updatePolished(store.loadAll().last().id, longText(50))
         activity.syncPositionsForTest()
-        idle()
-        assertThat(rawScroll.maxHeightPx).isEqualTo(rawExpected)
-        assertThat(polishedScroll.maxHeightPx).isEqualTo(polishedExpected)
+        activity.relayout()
+        assertThat(rawScroll.maxHeightPx).isEqualTo(activity.rawPreview().previewCap())
+        assertThat(polishedScroll.maxHeightPx).isEqualTo(bottomCap())
     }
 
     /**
-     * #270 (finding 11): the cap is window-independent — a keyboard that
-     * shrinks the visible window changes NOTHING about it (the #244
-     * re-plan-against-the-shrunk-window behaviour is buried). The test drives
-     * the layout pass the real window would get (Robolectric performs no
-     * traversal on its own after a dispatch).
+     * #279: both texts long, both fields collapsed — the page FITS the window
+     * (nothing is cut off behind the pinned pill, no dead strip either) and the
+     * bottom pill rests at the page's bottom inset. On the fitting page the
+     * sticky rule pins nothing (`bottomTranslation` is 0 — `pinned.coerceAtMost(0)`
+     * never pushes down), so the pill is simply where the layout put it.
      */
     @Test
-    fun `an ime switch does not move the preview cap`() {
+    fun `both previews long and collapsed - the page fits and the pill stays in the window`() {
+        val store = seed("filler", longText(60))
+        store.updatePolished(store.loadAll().last().id, longText(120))
+        val activity = launch()
+        activity.showNewest()
+        idle()
+        // #270 finding 13: the entry rests collapsed — that IS the state under
+        // test; one explicit pass applies the geometry-dependent cap.
+        activity.relayout()
+
+        val scroll = activity.scroll()
+        val content = activity.content()
+        val section = activity.polishedSection()
+        val bar = activity.polishedBottomBar()
+        val previewScroll = activity.polishedPreviewScroll()
+
+        // The preview really hit its ceiling — otherwise the assertions below
+        // would hold vacuously.
+        assertThat(previewScroll.measuredHeight).isEqualTo(previewScroll.maxHeightPx)
+
+        assertThat(content.height).isAtMost(scroll.height)
+        assertThat(scroll.canScrollVertically(1)).isFalse()
+        assertThat(bar.translationY).isEqualTo(0f)
+        // The pill's bottom edge is the window minus the 16dp content inset
+        // (the page's own bottom padding) — fully inside the window.
+        assertThat(section.top + bar.top + bar.height + bar.translationY.toInt())
+            .isEqualTo(scroll.height - content.paddingBottom)
+    }
+
+    /**
+     * #279: the floor. A landscape window (header + four bars eat the height)
+     * leaves less than two lines — the preview keeps the two-line floor instead
+     * of collapsing to a null strip, and the page scrolls again exactly as it
+     * did before the fix.
+     */
+    @Test
+    @Config(qualifiers = "w892dp-h420dp")
+    fun `on a window too small for the free space the two-line floor holds`() {
+        val store = seed("filler", longText(60))
+        store.updatePolished(store.loadAll().last().id, longText(120))
+        val activity = launch()
+        activity.showNewest()
+        idle()
+        activity.relayout()
+
+        val preview = activity.polishedPreview()
+        val scroller = activity.polishedPreviewScroll()
+        val floor = 2 * preview.lineHeight + preview.paddingTop + preview.paddingBottom
+        assertThat(scroller.maxHeightPx).isEqualTo(floor)
+        // NEVER 0 — the scroller reads 0 as UNCUAPPED.
+        assertThat(scroller.maxHeightPx).isGreaterThan(0)
+        // The page no longer fits, which is the documented fallback: it
+        // scrolls and the pill pins to the window's bottom edge.
+        assertThat(activity.content().height).isGreaterThan(activity.scroll().height)
+    }
+
+    /**
+     * #279: the rule is gated on "BOTH fields collapsed". Opening the Raw field
+     * puts the bottom preview back on the seven-line cap — the state is
+     * byte-identical to before the fix (#267: the page then scrolls anyway).
+     */
+    @Test
+    fun `an open raw field switches the bottom preview back to the seven-line cap`() {
+        val store = seed("filler", longText(60))
+        store.updatePolished(store.loadAll().last().id, longText(120))
+        val activity = launch()
+        activity.showNewest()
+        idle()
+        activity.relayout()
+
+        val preview = activity.polishedPreview()
+        val scroller = activity.polishedPreviewScroll()
+        val sevenLines = 7 * preview.lineHeight + preview.paddingTop + preview.paddingBottom
+        assertThat(scroller.maxHeightPx).isGreaterThan(sevenLines)
+
+        activity.toggleRaw()
+        activity.relayout()
+        assertThat(scroller.maxHeightPx).isEqualTo(sevenLines)
+    }
+
+    /**
+     * #279: the cap follows the window and is a FIXED POINT — a second layout
+     * pass writes nothing (the formula reads the preview's top edge, never its
+     * own height), so nothing zitters.
+     */
+    @Test
+    fun `a second layout pass reproduces the same cap`() {
+        val store = seed("filler", longText(60))
+        store.updatePolished(store.loadAll().last().id, longText(120))
+        val activity = launch()
+        activity.showNewest()
+        idle()
+        activity.relayout()
+
+        val scroller = activity.polishedPreviewScroll()
+        val first = scroller.maxHeightPx
+        activity.relayout()
+        assertThat(scroller.maxHeightPx).isEqualTo(first)
+        assertThat(activity.content().height).isAtMost(activity.scroll().height)
+    }
+
+    /**
+     * #270 (finding 11), #279: the TOP preview's cap is window-independent — a
+     * keyboard that shrinks the visible window changes NOTHING about it (the
+     * #244 re-plan-against-the-shrunk-window behaviour is buried). Since #279
+     * that promise covers the TOP field only: the bottom preview follows the
+     * window while both fields are collapsed. The test drives the layout pass
+     * the real window would get (Robolectric performs no traversal on its own
+     * after a dispatch).
+     */
+    @Test
+    fun `an ime switch does not move the raw preview cap`() {
         seed("filler", longText(60))
         val activity = launch()
         activity.showNewest()

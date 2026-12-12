@@ -146,10 +146,19 @@ class WorkbenchActivity : Activity() {
      * #266: the page's scroll and the scrolled content. The scroll is the
      * root's ONLY child (the bottom bar moved into its section), and its
      * MEASURED height — never a display-metrics estimate — is the window the
-     * sticky arithmetic plans against. (The preview caps stopped planning
-     * against the window with #270's shared seven-line rule.)
+     * sticky arithmetic plans against. (The TOP preview's cap stopped
+     * planning against the window with #270's seven-line rule; the #279
+     * bottom-preview cap plans against it again — but on its TOP edge only,
+     * so the formula is a fixed point.)
      */
     private lateinit var scrollRoot: StableScrollView
+
+    /**
+     * #279: the scrolled content — the page's one inset carrier
+     * (`padding=16dp`). [applyPreviewHeights] reads its `paddingBottom`:
+     * a page that fits ends its bottom pill at `window − paddingBottom`.
+     */
+    private lateinit var content: LinearLayout
 
     /**
      * #266: the two field sections — one container per field, holding that
@@ -273,8 +282,9 @@ class WorkbenchActivity : Activity() {
 
     /**
      * #270 (finding 11): the Polished collapsed preview carries the SAME
-     * capped scroller as Raw — one mechanism, one rule
-     * ([WorkbenchPreviewPolicy]).
+     * capped scroller as Raw — one mechanism ([WorkbenchPreviewPolicy]).
+     * #279: its cap is the free space down to the bottom pill while BOTH
+     * fields are collapsed (Raw keeps its seven lines).
      */
     private lateinit var polishedPreviewScroll: MaxHeightScrollView
 
@@ -456,6 +466,7 @@ class WorkbenchActivity : Activity() {
         setContentView(R.layout.activity_workbench)
         root = findViewById(R.id.workbench_root)
         scrollRoot = findViewById(R.id.workbench_scroll)
+        content = findViewById(R.id.workbench_content)
         rawSection = findViewById(R.id.workbench_raw_section)
         polishedSection = findViewById(R.id.workbench_polished_section)
         rawField = findViewById(R.id.workbench_raw)
@@ -907,8 +918,16 @@ class WorkbenchActivity : Activity() {
             applyPreviewHeights()
             applyStickyBars()
         }
+        // #279: the bottom preview's cap hangs on the PAGE position of the
+        // preview, so a pure child growth (a section collapsing, a preview
+        // appearing) must re-run it — the scroll root's own bounds do not
+        // change then. The cap is idempotent (`if (… != cap)`), so the extra
+        // pass writes nothing.
         for (section in listOf(rawSection, polishedSection)) {
-            section.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyStickyBars() }
+            section.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                applyPreviewHeights()
+                applyStickyBars()
+            }
         }
         for (bar in listOf(rawTop.view, rawBottom.view, polishedTop.view, polishedBottom.view)) {
             liftOverField(bar)
@@ -1112,30 +1131,81 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #270 (owner's preview contract, finding 11, 2026-12-10): the collapsed
-     * previews of BOTH fields get ONE cap —
-     * [WorkbenchPreviewPolicy.PREVIEW_MAX_LINES] wrapped layout lines of each
-     * preview TextView, applied to its own capped scroller
+     * The collapsed previews' height caps ([WorkbenchPreviewPolicy]).
+     *
+     * #270 (owner's preview contract, finding 11, 2026-12-10): the TOP (Raw)
+     * preview is capped at seven wrapped layout lines
+     * ([WorkbenchPreviewPolicy.capPx]) — applied to its own capped scroller
      * (`MaxHeightScrollView`, the #232 pattern). A text within the cap takes
      * its natural height; beyond it the preview scrolls INSIDE, and the
      * persistent scrollbar thumb is the "there is more" affordance (a shorter
-     * text has no scroll range, so no thumb draws).
+     * text has no scroll range, so no thumb draws). The #244 half/full-
+     * remaining window arithmetic is buried with that contract
+     * (`WorkbenchRawHeights` deleted): Raw's cap plans against nothing — not
+     * the window, not a keyboard, not the other field.
      *
-     * The #244 half/full-remaining window arithmetic is buried with the
-     * contract (`WorkbenchRawHeights` deleted): the cap no longer plans
-     * against the window, a keyboard, or the other field — layout churn moves
-     * nothing. The OPEN fields stay uncapped as of #267: they are as tall as
-     * their text and the page scrolls.
+     * #279: the BOTTOM (Polished) preview, while BOTH fields are collapsed, is
+     * capped at the free space between its own top edge and the bottom edge of
+     * the bottom pill ([WorkbenchPreviewPolicy.bottomPreviewCapPx], floor two
+     * lines): on a tall window it grows past seven lines (the dead strip above
+     * the pill is gone), on a short one it shrinks and the page still fits (the
+     * preview is not cut off behind the pinned pill). Every other field state —
+     * and always the open fields (#267: as tall as their text, the page
+     * scrolls) — keeps the seven-line cap, byte-identical to before.
+     *
+     * The coordinates are PAGE coordinates ([pageTopOf]): the preview's `top`
+     * is SECTION-relative, and the cap must be the real distance to the pill.
+     * The top edge is the only geometry input, so an extra layout pass
+     * reproduces the same cap.
      */
     private fun applyPreviewHeights() {
-        rawPreviewScroll.maxHeightPx = WorkbenchPreviewPolicy.capPx(
-            rawPreview.lineHeight,
-            rawPreview.paddingTop + rawPreview.paddingBottom,
+        setPreviewCap(
+            rawPreviewScroll,
+            WorkbenchPreviewPolicy.capPx(
+                rawPreview.lineHeight,
+                rawPreview.paddingTop + rawPreview.paddingBottom,
+            ),
         )
-        polishedPreviewScroll.maxHeightPx = WorkbenchPreviewPolicy.capPx(
-            polishedPreview.lineHeight,
-            polishedPreview.paddingTop + polishedPreview.paddingBottom,
-        )
+        val lineHeightPx = polishedPreview.lineHeight
+        val verticalPaddingPx = polishedPreview.paddingTop + polishedPreview.paddingBottom
+        val bottomBarPx = polishedBottom.view.height
+        // The gate is the owner's condition ("both fields collapsed"); the
+        // guards keep the pre-layout state on the seven-line cap — never on 0
+        // (0 reads as UNCAPPED in `MaxHeightScrollView`, and an unmeasured bar
+        // would make the arithmetic a lie).
+        val cap = if (
+            !rawExpanded && !polishedExpanded && scrollRoot.height > 0 && bottomBarPx > 0
+        ) {
+            WorkbenchPreviewPolicy.bottomPreviewCapPx(
+                windowHeightPx = scrollRoot.height,
+                // PAGE coordinate (section top + preview top), NEVER the
+                // section-relative `top` of the preview — with the short one
+                // the cap would be too large by everything above the preview
+                // and the pill would fly out of the window.
+                previewTopPx = pageTopOf(polishedPreviewScroll),
+                bottomBarHeightPx = bottomBarPx,
+                contentPaddingBottomPx = content.paddingBottom,
+                lineHeightPx = lineHeightPx,
+                verticalPaddingPx = verticalPaddingPx,
+            )
+        } else {
+            WorkbenchPreviewPolicy.capPx(lineHeightPx, verticalPaddingPx)
+        }
+        setPreviewCap(polishedPreviewScroll, cap)
+    }
+
+    /**
+     * #279: a cap is only NEWS when it changes — the listeners above run on
+     * every layout pass, and an unconditional write would re-measure the page
+     * forever. A CHANGE needs the re-measure it implies: the scroller reads
+     * [MaxHeightScrollView.maxHeightPx] in `onMeasure` only, so the fresh cap
+     * reaches the page on the next pass (this is the one deliberate extra
+     * traversal; the idempotent guard stops it there).
+     */
+    private fun setPreviewCap(scroller: MaxHeightScrollView, capPx: Int) {
+        if (scroller.maxHeightPx == capPx) return
+        scroller.maxHeightPx = capPx
+        scroller.requestLayout()
     }
 
     /**
