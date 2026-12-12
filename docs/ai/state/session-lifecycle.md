@@ -11,7 +11,7 @@ status: stable
 
 # Project State — Session Lifecycle
 
-## #284 — Back aus der Workbench startet kein Diktat: ein Ein-Schuss-Bind-Gate (2026-12-12, `24871c9` — Owner-Gerätecheck offen, `owner-verdict`)
+## #284 — Back aus der Workbench startet kein Diktat: ein Ein-Schuss-Bind-Gate (2026-12-12, `24871c9` — GESCHLOSSEN, Owner-Verdikt „ist abgenommen, funktioniert")
 
 - **Was:** `WorkbenchActivity.onBackPressed()` schaltet als erste Anweisung den
   app-scopen Merker `PolishedRecognitionApp.workbenchExitMs` scharf; der nächste
@@ -40,10 +40,12 @@ status: stable
 - **Verifikation:** V1 gezielte Klassen erzwungen (161 Tests, 0 Fehler), V2 volle
   Suite erzwungen (1535 Tests: app 1156, core 324, analyzer 55; 0 Fehler, 12
   übersprungen), V3 `lintDebug` „No issues found", V4 `assembleRelease` ohne
-  `w:`-Zeile. **Offen: der Geräte-Check** (Markor → Diktat → Workbench → Send →
-  Back → Leiste leer/`0:00`/`Send` aus/`↺` live; Einfügen; `↺`; Gegenprobe
-  normaler Fokus startet weiter; Back ohne Send = normaler App-Wechsel) —
-  `owner-verdict`.
+  `w:`-Zeile.
+- **Geräte-Check (2026-12-12, bestanden):** Markor → Diktat → Workbench → Send →
+  Back → Leiste leer/`0:00`/`Send` aus/`↺` live; Einfügen funktioniert; `↺`
+  startet bewusst; Gegenprobe normaler Fokus startet weiter; Back ohne Send =
+  normaler App-Wechsel. Owner: „ist abgenommen, funktioniert." Issue
+  geschlossen.
 
 ## #281 — die flache 7-Sekunden-Regel: jeder Sub-7-s-Take stirbt still beim App-Wechsel (2026-12-12, `61d3c72` — Owner-Gerätecheck offen, `owner-verdict`)
 
