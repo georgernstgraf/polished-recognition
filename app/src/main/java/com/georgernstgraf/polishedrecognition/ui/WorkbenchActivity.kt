@@ -674,6 +674,53 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
+     * #284: Back must not carry the keyboard into the destination. The raw
+     * field holds focus on the owner paths that asked for the keyboard (＋,
+     * the preview tap, a carried-in take) and `windowSoftInputMode=
+     * "adjustNothing"` overlays the IME, so nothing in the layout reacts when
+     * the window goes away — the unhandled Back left the keyboard standing
+     * over the launcher or the app underneath.
+     *
+     * The classic route is the LIVE one in this app (no
+     * `android:enableOnBackInvokedCallback` in the manifest, minSdk 29), so no
+     * predictive-back callback is registered here — the same reasoning as
+     * [SettingsActivity.onBackPressed]. Nothing of the #282 hand-over is
+     * touched: the take keeps its state (a carried-in take is paused on the
+     * IME side and stays paused — Back neither stops nor cancels it) and the
+     * fields keep their content, because [onPause] materialises the compose
+     * slot exactly as before.
+     *
+     * `super.onBackPressed()` stays: the default also collapses an action bar,
+     * pops a fragment back stack and chooses `finish()` vs
+     * `finishAfterTransition()` (non-root task) — re-implementing that here
+     * would change behaviour for no gain. The call is deprecated at API 33 and
+     * silenced at this one seam, the same trade as `SHOW_IMPLICIT` below
+     * (#187: the release compile stays warning-free).
+     */
+    @Deprecated("Overrides the classic back path, the live one in this app (#284)")
+    @Suppress("DEPRECATION", "GestureBackNavigation")
+    override fun onBackPressed() {
+        dropKeyboard()
+        super.onBackPressed()
+    }
+
+    /**
+     * #284: focus first (a focused field may re-request the IME), then both
+     * hide seams — the mirror of [requestKeyboard]: the `InputMethodManager`
+     * call is the one the ROM honours, the compat insets controller is the one
+     * the window obeys. Idempotent: a Back without a keyboard is a no-op.
+     */
+    private fun dropKeyboard() {
+        val focused = currentFocus
+        focused?.clearFocus()
+        val anchor = focused ?: window.decorView
+        getSystemService(InputMethodManager::class.java)
+            ?.hideSoftInputFromWindow(anchor.windowToken, 0)
+        WindowCompat.getInsetsController(window, anchor)
+            ?.hide(WindowInsetsCompat.Type.ime())
+    }
+
+    /**
      * #222: the current strip text — the test window into the owned toasts
      * (the ShadowToast shadow never sees a strip message).
      */

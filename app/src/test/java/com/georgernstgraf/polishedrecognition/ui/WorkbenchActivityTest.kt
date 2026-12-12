@@ -3,6 +3,7 @@ package com.georgernstgraf.polishedrecognition.ui
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.AutoCompleteTextView
 import android.widget.EditText
 import android.widget.ImageButton
@@ -2097,6 +2098,34 @@ class WorkbenchActivityTest {
         // #255: every field carries both of its bars in every state.
         assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
         assertThat(activity.visible(R.id.polished_bar_top)).isTrue()
+    }
+
+    /**
+     * #284: Back leaves no keyboard behind. The owner's state is the ＋ path:
+     * Raw is open, the field holds focus and the IME is up — and because the
+     * window uses `adjustNothing`, nothing in the layout reacts when the window
+     * goes away. Pinned through Robolectric's `InputMethodManager` shadow: the
+     * keyboard is reported visible before Back, gone after it, and the activity
+     * is finishing. Without the override the first half still holds and the
+     * second fails — Back falls straight through to `finish()`.
+     */
+    @Test
+    fun `back drops the keyboard before the workbench leaves`() {
+        val activity = launch()
+        val imm = context.getSystemService(InputMethodManager::class.java)
+        val ime = org.robolectric.Shadows.shadowOf(imm)
+
+        // The owner's situation: ＋ opens Raw, focuses it and asks for the IME
+        // through the production seam (the shadow IME reports it as visible).
+        activity.click(R.id.workbench_new)
+        idle()
+        assertThat(activity.raw().hasFocus()).isTrue()
+        assertThat(ime.isSoftInputVisible).isTrue()
+
+        activity.onBackPressed()
+
+        assertThat(activity.isFinishing).isTrue()
+        assertThat(ime.isSoftInputVisible).isFalse()
     }
 
     /**
