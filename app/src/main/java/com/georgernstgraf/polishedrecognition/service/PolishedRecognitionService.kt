@@ -347,6 +347,10 @@ class PolishedRecognitionService : RecognitionService() {
     private fun stopServiceForeground() {
         try {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            // #280: same reason as the IME — a text posted by a plain
+            // `notify()` or an FGS demoted while the window was hidden is not
+            // removed by the release alone; the id is this service's own 1003.
+            getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
         } catch (_: Exception) {
         }
     }

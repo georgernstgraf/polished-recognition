@@ -169,6 +169,72 @@ class ImeRebindChurnTest {
     }
 
     /**
+     * #280: a dismissal drops the per-instance foreground claim. A hide is the
+     * moment AMS may strip the microphone types from the running FGS (#165,
+     * measured at #277's `requestHideSelf`); without the drop the next take
+     * would only re-post its text while the mic records WITHOUT a real FGS —
+     * #165's "silent recording".
+     *
+     * The window the drop closes is the one between the hide and the
+     * PAUSED/IDLE event: a hide during PROCESSING is followed by no state
+     * event at all until the result lands, and PAUSED/IDLE reset the flag only
+     * through `stopMicForeground()`. Hence the hide is placed here after the
+     * PROCESSING text — the plan review (N1) warned that a dismissal while
+     * IDLE would reset the flag anyway and the test would be green either way.
+     */
+    @Test
+    fun `a dismissal drops the foreground flag so the next take re-asserts`() {
+        val recording = VoiceSessionController.Event.StateChanged(
+            VoiceSessionController.State.RECORDING
+        )
+        val processing = VoiceSessionController.Event.StateChanged(
+            VoiceSessionController.State.PROCESSING
+        )
+
+        service.handleEvent(recording)
+        assertThat(service.foregroundAssertions).isEqualTo(1)
+        service.handleEvent(processing)
+        assertThat(service.notificationPosts).isEqualTo(1)
+
+        // The user hides the keyboard mid-processing — a real dismissal, no
+        // rotation mark. No state event follows it.
+        service.onWindowHidden()
+
+        // The next take must assert the FGS again (not only re-post the text).
+        service.handleEvent(recording)
+        assertThat(service.foregroundAssertions).isEqualTo(2)
+    }
+
+    /**
+     * #280: the contract of every take end — once the session is IDLE, neither
+     * a foreground notification nor a posted one is left in the bar. Under
+     * Robolectric the shadow cancels on `stopForeground` itself, so this is
+     * the regression net for the contract (the device measurement is the proof
+     * of the fix); it fails the moment the PROCESSING text becomes a
+     * `startForeground` the IDLE branch does not release, or the release loses
+     * its explicit cancel.
+     */
+    @Test
+    fun `processing then idle leaves no notification behind`() {
+        val nm = RuntimeEnvironment.getApplication()
+            .getSystemService(NotificationManager::class.java)
+
+        service.handleEvent(
+            VoiceSessionController.Event.StateChanged(VoiceSessionController.State.RECORDING)
+        )
+        service.handleEvent(
+            VoiceSessionController.Event.StateChanged(VoiceSessionController.State.PROCESSING)
+        )
+        assertThat(shadowOf(nm).getAllNotifications()).isNotEmpty()
+
+        service.handleEvent(
+            VoiceSessionController.Event.StateChanged(VoiceSessionController.State.IDLE)
+        )
+        assertThat(shadowOf(nm).getAllNotifications()).isEmpty()
+        assertThat(shadowOf(service).lastForegroundNotification).isNull()
+    }
+
+    /**
      * #230: a rotation storm mid-RECORDING must not touch the FGS — the rebind
      * cycle re-asserts nothing (churn `fgs:0`) and the service stays up. The
      * FREEZE branch keeps the take alive; only PAUSED drops the FGS. The

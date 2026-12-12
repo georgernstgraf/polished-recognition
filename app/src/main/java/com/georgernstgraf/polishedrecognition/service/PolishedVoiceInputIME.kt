@@ -574,7 +574,19 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 "state=${controller.state} dismiss=$dismisses"
             )
         }
-        if (dismisses) onKeyboardDismissed()
+        if (dismisses) {
+            // #280: a genuine dismissal is the moment AMS may strip the
+            // microphone types from the running FGS (#165, seen at #277's
+            // `requestHideSelf`) — this instance then no longer holds what the
+            // flag claims, and the next take would only re-post its text while
+            // the mic records without a real FGS (#165 "silent recording").
+            // Dropped here, in the window between the hide and the PAUSED/IDLE
+            // event that releases the FGS anyway; the rotation storm never gets
+            // here (`dismisses` is false) and the FREEZE branch keeps its own
+            // `fgs:0` contract (#118 Phase C).
+            foregroundAsserted = false
+            onKeyboardDismissed()
+        }
     }
 
     /**
@@ -2046,6 +2058,17 @@ open class PolishedVoiceInputIME : InputMethodService() {
 
     private fun stopMicForeground() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        // #280: `stopForeground` only removes the notification while the
+        // service OWNS it as its foreground notification. The text may have
+        // been posted by a plain `notify()` (#118 Phase C) or its FGS may have
+        // lost the while-in-use type when the window was hidden (#165/#277) —
+        // then the message survives the release and the status bar keeps
+        // claiming a running take. Cancel it explicitly, idempotently, AFTER
+        // the release.
+        try {
+            getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+        } catch (_: Exception) {
+        }
         // #118 Phase C: the next assert is a genuinely new one — the FGS and
         // its notification are gone, so neither the flag nor the text survive.
         foregroundAsserted = false
