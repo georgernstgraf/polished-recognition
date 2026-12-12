@@ -13,6 +13,26 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-12: #283 — die Werkstatt-Familien entstehen, das Icon bleibt der Notizstapel
+
+- **Entscheidung (Agent nach den #282-Kriterien, Anlass = Owner-Wunsch nach
+  echter Wahl):** Der Owner wollte je Idee **drei Konstruktionen** statt drei
+  Strichstärken derselben Form — die Runde-1-Varianten A–E waren ihm zu
+  gleichförmig (fünf Papier-Metaphern). Geliefert sind neun Varianten in drei
+  Familien: F gekreuzte Werkzeuge, G Schraubstock, H Werkbank von der Seite.
+  **Aktiv bleibt A** (Notizstapel), weil keine der neun Kriterium 4 erfüllt:
+  die Workbench *ist* der MRU-Stapel der Diktatseiten, Werkzeuge und Möbel
+  benennen die Werkstatt, nicht den Inhalt.
+- **Schwelle für einen Wechsel, dauerhaft:** eine Variante muss bei 24 dp eine
+  saubere Ein-Farb-Silhouette mit höchstens einem Hauch Innenzeichnung sein,
+  darf mit Send, Pause, Papierkorb, Backspace, Tastatur-X, altem Zahnrad und
+  Teilen nicht verwechselbar sein **und** die Workbench-Metapher so direkt
+  tragen wie der Stapel. Ein hübscheres Glyph allein genügt nicht.
+- **Konsequenz:** Der Satz lebt als Galerie (`preview.html`, pro Familie eine
+  Vergleichsleiste), nicht als Debatte — jede künftige Variante wird dort bei
+  24 dp gegen die Verwechslungsreihe gestellt, und der Owner tauscht per
+  `cp`-Zeile statt per Diskussion.
+
 ## 2026-12-12: #282 — der Workbench-Knopf ersetzt das Zahnrad; ein Take wechselt die App per Pause-Ziel
 
 - **Entscheidung (Owner, Q1 = A):** Der obere IME-Knopf (der alte Zahnrad-Slot)

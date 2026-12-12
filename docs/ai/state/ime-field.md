@@ -11,6 +11,37 @@ status: stable
 
 # Project State — IME and the Target Field
 
+## #283 — Icon-Runde 2: neun Werkstatt-Varianten, A bleibt aktiv (2026-12-12, umgesetzt, Owner-Sicht offen)
+
+- **Was:** neun neue Varianten in drei Familien, je drei **Konstruktionen**
+  (nicht drei Strichstärken): **F** gekreuzte Werkzeuge (`f1` Hammer +
+  Schraubenschlüssel 90°, `f2` Schraubenschlüssel + Zange 55°, `f3` Kontur
+  1,6), **G** Schraubstock (`g1` offen von vorn, `g2` geschlossen, `g3`
+  seitlich), **H** Werkbank von der Seite (`h1` breit mit Querstrebe, `h2`
+  schmal mit liegendem Hammer, `h3` mit zwei Schubladenfronten). Je
+  `variant-*.svg` (Quelle, eigenständig im Browser) und
+  `ic_workbench-variant-*.xml` (Drawable) unter
+  `docs/design/ime-workbench-icon/`.
+- **Galerie:** `preview.html` nach Familien gruppiert (Runde 1 A–E, Runde 2
+  F/G/H), `comparison-f/-g/-h.png` bei 24 dp und 36 dp, hell und dunkel, mit
+  Verwechslungsreihe. Der CSS-Fehler der Runde 1 (Android-`#AARRGGBB`-Literal
+  wird im Browser als *transparent* gelesen) ist behoben; das alte
+  `comparison.png` bleibt unverändert.
+- **Wahl:** A bleibt aktiv. Kriterium 4 entscheidet — die Workbench *ist* der
+  MRU-Stapel der Diktatseiten; Werkzeuge und Möbel sagen „Werkstatt", nicht
+  „deine Diktate". Stärkste Neulinge sind `f1` und `h1`; bei 24 dp lesbar
+  bleiben aus Runde 2 `f1`, `f3`, `h1`, `h3`, während `f2` und die ganze
+  G-Familie ihre Details verlieren (`g2` wird ohne sichtbare Naht zum Block).
+- **Checks:** 18 neue Dateien wohlgeformt, 24/24 viewport, genau **ein**
+  `<path>` je Drawable, eine Füllfarbe, kein `<rect>`/`<ellipse>`, kein Feature
+  unter 1,5 Einheiten nach Fit-Skalierung; Tausch-Probe 4× `assembleRelease`
+  grün; `:app:testDebugUnitTest --rerun-tasks` 1147/0 (7 skipped). Kein
+  Produktcode angefasst. Render-Werkzeug: `cairosvg` nach `/tmp` installiert
+  (kein `rsvg-convert`, kein `inkscape`, kein `xmllint` auf claw; `pip --user`
+  scheitert an PEP 668).
+- **Offen:** die Owner-Sicht der Galerie. Der Tausch bleibt eine `cp`-Zeile
+  (README, Abschnitt „Switching a variant").
+
 ## #282 — Workbench-Knopf statt Zahnrad; der Take wandert mit (2026-12-12, umgesetzt, Gerätecheck offen)
 
 - **Was:** `ime_settings_button` → `ime_workbench_button` (Layout
