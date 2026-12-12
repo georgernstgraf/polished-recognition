@@ -2098,6 +2098,76 @@ class VoiceSessionControllerTest {
         assertThat(a).isNotEqualTo(b)
     }
 
+    // ---- #282: retargeting a paused take ------------------------------------
+
+    /**
+     * #282: the Workbench hand-over moves a PAUSED take into our app by
+     * retargeting the pause package. The meta rewrite must be meta-only: the
+     * PCM spool was already copied by `pause()`, a second disk copy would be
+     * wasted I/O. No state change, no event, and a process death afterwards
+     * restores the NEW target.
+     */
+    @Test
+    fun `retargetPause persists the new target without copying the spool again`() {
+        val controller = newController()
+        try {
+            try {
+                controller.start { }
+            } catch (_: Throwable) {
+            }
+            assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+            controller.pause("com.example.chat")
+            assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
+            val pcm = File(RuntimeEnvironment.getApplication().cacheDir, "session.pcm")
+            // A mtime far in the past: a second snapshotToFile would move it.
+            assertThat(pcm.setLastModified(1000L)).isTrue()
+
+            val events = mutableListOf<VoiceSessionController.Event>()
+            controller.attach { events += it }
+            controller.retargetPause("com.example.own")
+
+            assertThat(controller.pausedPackage()).isEqualTo("com.example.own")
+            assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
+            assertThat(events).isEmpty()
+            assertThat(pcm.lastModified()).isEqualTo(1000L)
+
+            // The persisted meta carries the new target for a dead process.
+            val reborn = newController()
+            assertThat(reborn.restore()).isTrue()
+            assertThat(reborn.pausedPackage()).isEqualTo("com.example.own")
+            reborn.cancel()
+        } finally {
+            if (controller.state != VoiceSessionController.State.IDLE) controller.cancel()
+            clearSessionFiles()
+        }
+    }
+
+    /** #282: only a PAUSED take moves; the same package (and null) is a no-op. */
+    @Test
+    fun `retargetPause is a no-op outside PAUSED and for the same package`() {
+        val controller = newController()
+        try {
+            controller.retargetPause("com.example.own") // IDLE
+            assertThat(controller.pausedPackage()).isNull()
+
+            try {
+                controller.start { }
+            } catch (_: Throwable) {
+            }
+            controller.retargetPause("com.example.own") // RECORDING — no parked target
+            assertThat(controller.pausedPackage()).isNull()
+            assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+
+            controller.pause("com.example.chat")
+            controller.retargetPause("com.example.chat") // already ours
+            controller.retargetPause(null)
+            assertThat(controller.pausedPackage()).isEqualTo("com.example.chat")
+        } finally {
+            if (controller.state != VoiceSessionController.State.IDLE) controller.cancel()
+            clearSessionFiles()
+        }
+    }
+
     private fun clearSessionFiles() {
         val cacheDir = RuntimeEnvironment.getApplication().cacheDir
         File(cacheDir, "session.pcm").delete()

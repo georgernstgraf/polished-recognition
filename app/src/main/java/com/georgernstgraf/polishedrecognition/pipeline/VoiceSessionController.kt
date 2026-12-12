@@ -1088,26 +1088,10 @@ class VoiceSessionController(
     fun snapshot(force: Boolean = false) {
         if (!force && state != State.RECORDING && state != State.PAUSED) return
         try {
-            val total = accumulatedMs +
-                if (state == State.RECORDING) System.currentTimeMillis() - segStartMs else 0L
             // #136: a pure disk copy — the spool never materializes in RAM,
             // however long the dictation.
             recorder.snapshotToFile(File(appContext.cacheDir, SNAP_PCM))
-            // The session id ties the snapshot to its committed fragment dir
-            // (#115): after process death the restored session reuses the
-            // already-encoded fragments instead of re-encoding everything.
-            // #192: the pause target rides along, so an IME that dies
-            // mid-pause still knows which app an automatic return continues.
-            File(appContext.cacheDir, SNAP_META).writeText(
-                gson.toJson(
-                    SessionMeta(
-                        durationMs = total,
-                        sessionId = sessionId,
-                        pausePackage = pausePackage,
-                        touched = touched
-                    )
-                )
-            )
+            writeSnapshotMeta()
             lastSnapshotError = null
         } catch (e: Throwable) {
             // Best-effort: snapshotting must never break the live session.
@@ -1118,6 +1102,60 @@ class VoiceSessionController(
             lastSnapshotError = "${e.javaClass.simpleName}: ${e.message}"
             Log.w(TAG, "session snapshot failed (state=$state, sessionId=$sessionId)", e)
         }
+    }
+
+    /**
+     * #282: the take changes hands — the app it is dictated into becomes
+     * `callerPackage`. The Workbench calls this when the IME's workbench
+     * button moved a paused take into it: the next bind in OUR app then reads
+     * "same target" and resumes the take ([AutoStartPolicy]) instead of
+     * salvaging it. Only a PAUSED take can be retargeted (a live or idle
+     * session has no parked target), and the write is meta-only: the PCM
+     * spool was already copied when the take was paused — a second full copy
+     * would be wasted disk I/O, not a stronger snapshot. No state change, no
+     * event: nothing but the target moved.
+     */
+    fun retargetPause(callerPackage: String?) {
+        if (state != State.PAUSED) return
+        if (callerPackage == null || callerPackage == pausePackage) return
+        pausePackage = callerPackage
+        // Persist only when a snapshot pair exists: `restore()` consumes the
+        // pair, so a take parked from a previous process death has no files
+        // to update — a meta without its PCM would be a file restore() can
+        // never use. The in-memory target still moves (the next bind reads
+        // it) and the next pause writes the full pair again.
+        if (File(appContext.cacheDir, SNAP_PCM).exists()) {
+            try {
+                writeSnapshotMeta()
+                lastSnapshotError = null
+            } catch (e: Throwable) {
+                lastSnapshotError = "${e.javaClass.simpleName}: ${e.message}"
+                Log.w(TAG, "pause retarget failed (state=$state, sessionId=$sessionId)", e)
+            }
+        }
+    }
+
+    /**
+     * The process-death metadata of the current session ([snapshot] and
+     * [retargetPause]): duration, session id, pause target, touched flag.
+     * #115: the session id ties the snapshot to its committed fragment dir,
+     * so a restored session reuses the already-encoded fragments. #192: the
+     * pause target rides along, so an IME that dies mid-pause still knows
+     * which app an automatic return continues.
+     */
+    private fun writeSnapshotMeta() {
+        val total = accumulatedMs +
+            if (state == State.RECORDING) System.currentTimeMillis() - segStartMs else 0L
+        File(appContext.cacheDir, SNAP_META).writeText(
+            gson.toJson(
+                SessionMeta(
+                    durationMs = total,
+                    sessionId = sessionId,
+                    pausePackage = pausePackage,
+                    touched = touched
+                )
+            )
+        )
     }
 
     /** Last [snapshot] failure cause (#117 flake instrumentation), null when the last snapshot succeeded. */
