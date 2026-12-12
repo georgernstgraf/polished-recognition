@@ -776,7 +776,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   (nur in den beiden Polish-Buttons genutzt). Border-zu-Inhalt liest sich
   jetzt rundherum gleich.
 
-## #210 — Rotation erhält die gezeigte Seite; kein neues Diktat (2026-11-25, implementiert — offen bis Owner-Gerätecheck)
+## #210 — Rotation erhält die gezeigte Seite; kein neues Diktat (2026-11-25, implementiert — GESCHLOSSEN 2026-12-12, Owner-Verdikt am 7T: „das mit der rotation passt")
 
 - **Was:** Owner-Befund: Diktieren in einen Workbench-Edit, dann rotieren —
   der Resume/Rebind erzeugte ein NEUES Diktat statt den Edit fortzusetzen.

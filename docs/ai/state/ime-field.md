@@ -195,7 +195,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   Workbench-Diktat zurück in fremde App → globale Einstellung wieder sichtbar. Release war
   auf beiden Geräten installiert (OnePlus `f6de166c`, Samsung A032F); Owner schloss das Issue.
 
-## #210 — Landscape geht nie fullscreen (2026-11-25, implementiert — offen bis Owner-Gerätecheck)
+## #210 — Landscape geht nie fullscreen (2026-11-25, implementiert — GESCHLOSSEN 2026-12-12, Owner-Verdikt am 7T: „das mit der rotation passt")
 
 - **Was:** Owner-Befunde im Landscape: (1) „only the edit field with a stupid
   Done button", (2) das Raw-Feld wirkt **weiß** im Dark-Theme. Beides dieselbe
