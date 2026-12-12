@@ -128,6 +128,11 @@ pro Part fix (§1), damit alle 8 Zellen eines Parts **denselben** Input sehen.
 > carry the punchy red; the blink is a state idea, not a colour wave, and there is no glow. The bars
 > must read as the field's frame, not as cards. The timer `0:12` is a mockup value on purpose — the
 > reference screenshot shows `0:02`; this difference is expected and not a defect.
+>
+> Template note (run protocol): "the 18-word German sentence above" refers to the sentence defined
+> in the P-workbench template; it is intentionally NOT repeated here. In the first run this made the
+> `eighteen_words` check fail for most IME cells — that is a template defect of this run, not a
+> defect of the generated cells. A future re-run must inline the sentence here.
 
 ### P-settings
 
