@@ -38,9 +38,9 @@ class ImeHintPolicyTest {
 
     @Test
     fun `top-row buttons map to their hints`() {
-        // The settings gear has no press-hold hint: its long-press opens the
-        // Help screen instead (#107).
-        assertThat(ImeHintPolicy.hintFor(R.id.ime_settings_button)).isNull()
+        // The workbench button (#282, the old gear slot) has no press-hold
+        // hint: its long-press opens the Help screen instead (#107).
+        assertThat(ImeHintPolicy.hintFor(R.id.ime_workbench_button)).isNull()
     }
 
     @Test

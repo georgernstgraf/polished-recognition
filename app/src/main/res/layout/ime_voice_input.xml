@@ -46,14 +46,18 @@
         android:gravity="center_vertical"
         android:layout_marginBottom="6dp">
 
+        <!-- #282: the slot that used to be the settings gear opens the
+             Workbench and carries a running take over; the long-press still
+             opens the Help screen (#107). Settings moved to the Workbench
+             header. -->
         <ImageButton
-            android:id="@+id/ime_settings_button"
+            android:id="@+id/ime_workbench_button"
             android:layout_width="36dp"
             android:layout_height="36dp"
-            android:src="@drawable/ic_settings"
+            android:src="@drawable/ic_workbench"
             android:tint="@color/recording_icon_tint"
             android:background="@null"
-            android:contentDescription="@string/ime_settings_desc"
+            android:contentDescription="@string/ime_workbench_desc"
             android:scaleType="centerInside" />
 
         <View

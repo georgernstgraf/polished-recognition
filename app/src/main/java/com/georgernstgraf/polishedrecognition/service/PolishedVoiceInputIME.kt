@@ -52,9 +52,9 @@ import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.georgernstgraf.polishedrecognition.ui.HelpActivity
 import com.georgernstgraf.polishedrecognition.ui.ImeToastStripHost
 import com.georgernstgraf.polishedrecognition.ui.PermissionTrampolineActivity
-import com.georgernstgraf.polishedrecognition.ui.SettingsActivity
 import com.georgernstgraf.polishedrecognition.ui.SettingsHintActivity
 import com.georgernstgraf.polishedrecognition.ui.Toasts
+import com.georgernstgraf.polishedrecognition.ui.WorkbenchActivity
 
 /**
  * Open for the Robolectric tests: they subclass the service to record what it
@@ -84,7 +84,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
     private var flushButton: ImageButton? = null
     private var languageSpinner: Spinner? = null
     private var llmCheckbox: CheckBox? = null
-    private var settingsGear: ImageButton? = null
+    private var workbenchButton: ImageButton? = null
     private var quickSettingsDivider: View? = null
     private var recTimer: TextView? = null
     private var stageText: TextView? = null
@@ -311,7 +311,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
         flushButton = view.findViewById(R.id.ime_flush_button)
         languageSpinner = view.findViewById(R.id.ime_language_spinner)
         llmCheckbox = view.findViewById(R.id.ime_llm)
-        settingsGear = view.findViewById(R.id.ime_settings_button)
+        workbenchButton = view.findViewById(R.id.ime_workbench_button)
         quickSettingsDivider = view.findViewById(R.id.ime_quick_settings_divider)
         recTimer = view.findViewById(R.id.ime_rec_timer)
         stageText = view.findViewById(R.id.ime_stage_text)
@@ -449,10 +449,10 @@ open class PolishedVoiceInputIME : InputMethodService() {
         ).forEach { (button, id) ->
             ImeHintPolicy.hintFor(id)?.let { hint -> attachPressHint(button, hint) }
         }
-        // Long-press the settings gear opens the Help screen (#107); it
-        // replaces the old press-hold hint, so the gear is not in the list
-        // above. A tap still opens Settings (#72/#51).
-        settingsGear?.setOnLongClickListener {
+        // Long-press the workbench button opens the Help screen (#107); it
+        // replaces the press-hold hint, so the button is not in the list
+        // above. A tap opens the Workbench and hands a live take over (#282).
+        workbenchButton?.setOnLongClickListener {
             if (controller.state == VoiceSessionController.State.RECORDING) {
                 pauseTake("gear-help")
             }
@@ -462,23 +462,36 @@ open class PolishedVoiceInputIME : InputMethodService() {
             )
             true
         }
-        settingsGear?.setOnClickListener {
+        // #282 (owner decision Q1/Q9): the tap OPENS the Workbench — it never
+        // switches the keyboard and never opens Settings (that lives in the
+        // Workbench header now). A running take is PAUSED and MOVED: the
+        // pause target is retargeted to our own app in the Workbench
+        // (`continueTake`), so the same take continues there as one entry —
+        // no salvage, no leftover path, no second take. Without a take the
+        // tap opens the Workbench at rest (no focus, no keyboard).
+        workbenchButton?.setOnClickListener {
+            val ownApp = currentCallerPackage() == packageName
             if (controller.state == VoiceSessionController.State.RECORDING) {
-                // #192: an in-app detour to Settings pauses the take; it
-                // continues on the return into this app.
-                pauseTake("gear-settings")
+                pauseTake("workbench-handover")
             }
-            val selfId = currentDefaultImeId() ?: return@setOnClickListener
-            val target = resolveKeyKeyboardTarget(selfId)
-            if (target == null) {
-                openKeyboardSettings()
-                return@setOnClickListener
+            // Z11 (#282): deliberately NO markTouched() — the hand-over does
+            // not END the take, it MOVES it; after #281 the floor is flat and
+            // ignores `touched` anyway, and an already touched take keeps its
+            // flag in the snapshot.
+            val takeActive = controller.state == VoiceSessionController.State.PAUSED ||
+                controller.state == VoiceSessionController.State.RECORDING
+            val intent = Intent(this, WorkbenchActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (takeActive) {
+                intent.putExtra(WorkbenchActivity.EXTRA_CONTINUE_TAKE, true)
+                // #282 (B1): a direct resume only when no bind will follow —
+                // the IME is already bound to OUR field (Z10). In a foreign
+                // app the next bind resumes through AutoStartPolicy; a
+                // premature resume() would meet `ImeStartDecision.CANCEL` on
+                // the foreign field.
+                if (ownApp) intent.putExtra(WorkbenchActivity.EXTRA_RESUME_NOW, true)
             }
-            startActivity(
-                Intent(this, SettingsActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            )
-            switchInputMethod(target)
+            startActivity(intent)
         }
         // #154: the checkbox says "LLM" — checked means the LLM polishes the
         // dictation, unchecked means raw transcription. The stored domain flag
@@ -1063,7 +1076,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
             // Learn the dictation target when the dictation starts, not only on
             // insertion (#102 amendment): the currently active app must be the
             // top/pre-selected entry of the per-app dropdown while dictating,
-            // e.g. when the gear is tapped mid-session and Settings opens.
+            // e.g. when the Workbench opens mid-session (#282).
             currentCallerPackage()?.let { settings.recordKnownApp(it) }
             startMicForeground()
             controller.start { handleEvent(it) }
@@ -1117,7 +1130,15 @@ open class PolishedVoiceInputIME : InputMethodService() {
             is VoiceSessionController.Event.StateChanged -> {
                 applyUiState()
                 when (event.state) {
-                    VoiceSessionController.State.RECORDING -> startMicForeground()
+                    VoiceSessionController.State.RECORDING -> {
+                        startMicForeground()
+                        // #282 (N1): a DIRECT resume coming from the Workbench
+                        // hand-over (`EXTRA_RESUME_NOW`) starts the capture
+                        // without an IME bind — the same verification a bind
+                        // resume gets. Idempotent via `micGuardPending`; the
+                        // existing calls stay, so no double work.
+                        scheduleMicGuard()
+                    }
                     VoiceSessionController.State.PROCESSING ->
                         updateNotification(getString(R.string.processing_notification))
                     VoiceSessionController.State.PAUSED ->
@@ -1424,7 +1445,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * #232: the growth cap — the preview may take up to HALF of the screen
      * space that remains after the fixed bar rows; beyond that it scrolls.
      * The fixed rows are MEASURED on demand (their heights are intrinsic —
-     * the gear row and the 72dp action row), so the cap is correct on the
+     * the config row and the 72dp action row), so the cap is correct on the
      * very first visibility flip: no completed layout pass of the bar is
      * needed (first show, restore and rotation all re-arm through
      * [applyUiState]). A rotation recreates the input view, so the fresh
@@ -1620,7 +1641,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
         val sw = switchButton ?: return
         val dw = deleteWordButton ?: return
         val fb = flushButton ?: return
-        val gear = settingsGear ?: return
+        val wb = workbenchButton ?: return
         val s = controller.state
         // #118 Phase C: everything below is a pure function of these two
         // inputs, so an identical signature would repaint identical pixels —
@@ -1648,7 +1669,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 pr.isEnabled = true
                 sw.isEnabled = true
                 fb.isEnabled = false
-                gear.isEnabled = true
+                wb.isEnabled = true
                 setQuickSettingsEnabled(true)
                 setQuickSettingsVisible(true)
             }
@@ -1661,7 +1682,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 pr.isEnabled = true
                 sw.isEnabled = true
                 fb.isEnabled = true
-                gear.isEnabled = true
+                wb.isEnabled = true
                 setQuickSettingsEnabled(true)
                 setQuickSettingsVisible(true)
             }
@@ -1674,7 +1695,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 pr.isEnabled = true
                 sw.isEnabled = true
                 fb.isEnabled = true
-                gear.isEnabled = true
+                wb.isEnabled = true
                 setQuickSettingsEnabled(true)
                 setQuickSettingsVisible(true)
             }
@@ -1687,7 +1708,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 pr.isEnabled = false
                 sw.isEnabled = false
                 fb.isEnabled = false
-                gear.isEnabled = false
+                wb.isEnabled = false
                 setQuickSettingsEnabled(false)
                 setQuickSettingsVisible(false)
             }
@@ -1859,10 +1880,11 @@ open class PolishedVoiceInputIME : InputMethodService() {
         val pulse = resources.getColor(R.color.recording_pulse_red, theme)
         val color = PulseColorPolicy.target(state, base, pulse)
         val tint = android.content.res.ColorStateList.valueOf(color)
-        // The calm rows: config row (gear, timer, language, checkbox) —
+        // The calm rows: config row (workbench button, timer, language,
+        // checkbox) —
         // full opacity, never blinking, static red while RECORDING.
         rowTop?.alpha = PulseAlphaPolicy.FULL
-        settingsGear?.imageTintList = tint
+        workbenchButton?.imageTintList = tint
         recTimer?.setTextColor(color)
         stageText?.setTextColor(color)
         transcriptView?.setTextColor(base)

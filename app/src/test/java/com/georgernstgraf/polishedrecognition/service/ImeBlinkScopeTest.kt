@@ -25,7 +25,7 @@ import java.io.File
  * #232: the blink scope. ONLY the action row blinks — and the blink is an
  * ALPHA pulse (owner design decision, 2026-12-01: alpha changes ONLY, the
  * colour stays static), so the row fades between the same static red at
- * 30 % and 100 % opacity. The config row (gear, timer, language, checkbox)
+ * 30 % and 100 % opacity. The config row (workbench button, timer, language, checkbox)
  * and the transcript stay CALM: full opacity, static red while RECORDING,
  * the neutral base in every other state — a pause in the trough leaves no
  * red anywhere (#213).
@@ -159,7 +159,7 @@ class ImeBlinkScopeTest {
         service.applyAlpha()
         assertThat(rootView.findViewById<View>(R.id.ime_row_top).alpha).isEqualTo(1f)
         assertThat(
-            rootView.findViewById<ImageButton>(R.id.ime_settings_button).imageTintList!!.defaultColor
+            rootView.findViewById<ImageButton>(R.id.ime_workbench_button).imageTintList!!.defaultColor
         ).isEqualTo(pulse)
         assertThat(
             rootView.findViewById<TextView>(R.id.ime_rec_timer).currentTextColor
@@ -180,7 +180,7 @@ class ImeBlinkScopeTest {
         service.breathAlpha = 1f
         service.applyAlpha()
         assertThat(
-            rootView.findViewById<ImageButton>(R.id.ime_settings_button).imageTintList!!.defaultColor
+            rootView.findViewById<ImageButton>(R.id.ime_workbench_button).imageTintList!!.defaultColor
         ).isEqualTo(pulse)
         assertThat(
             rootView.findViewById<TextView>(R.id.ime_rec_timer).currentTextColor
@@ -203,7 +203,7 @@ class ImeBlinkScopeTest {
         assertThat(rootView.findViewById<View>(R.id.ime_row_top).alpha).isEqualTo(1f)
         assertThat(rootView.findViewById<View>(R.id.ime_row_buttons).alpha).isEqualTo(1f)
         assertThat(
-            rootView.findViewById<ImageButton>(R.id.ime_settings_button).imageTintList!!.defaultColor
+            rootView.findViewById<ImageButton>(R.id.ime_workbench_button).imageTintList!!.defaultColor
         ).isEqualTo(base)
         assertThat(
             rootView.findViewById<ImageButton>(R.id.ime_send_button).imageTintList!!.defaultColor

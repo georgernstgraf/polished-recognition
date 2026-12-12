@@ -132,7 +132,8 @@
         <item quantity="one">%1$d word \u2192 LLM</item>
         <item quantity="other">%1$d words \u2192 LLM</item>
     </plurals>
-    <string name="ime_settings_desc">Settings</string>
+    <!-- #282: the top-row button opens the Workbench (Settings lives in its header). -->
+    <string name="ime_workbench_desc">Workbench</string>
     <string name="ime_switch_keyboard_desc">Switch keyboard</string>
     <string name="ime_pause_desc">Pause</string>
     <string name="ime_resume_desc">Resume</string>
