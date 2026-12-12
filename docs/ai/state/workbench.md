@@ -13,7 +13,7 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
-## #271 — Kurzfassung als Polish-Artefakt, `EXTRA_SUBJECT` beim Teilen, dritter Prompt (2026-12-12, implementiert — Geräte-Check offen)
+## #271 — Kurzfassung als Polish-Artefakt, `EXTRA_SUBJECT` beim Teilen, dritter Prompt (2026-12-12, abgeschlossen — Owner-Verdikt: „das klappt alles")
 
 - **Was:** ein ✦-Lauf besteht aus zwei Requests NACHEINANDER — `polish()` und
   danach `summarize(<Polish-Ergebnis>)` über den neuen Seam `summaryRunner`.
