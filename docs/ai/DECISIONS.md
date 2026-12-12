@@ -34,6 +34,7 @@ body.
 
 ## Newest decisions
 
+* 2026-12-12: #284 — Back aus der Workbench startet kein Diktat mehr: ein EIN-SCHUSS-Bind-Gate (app-scoper `workbenchExitMs`, `WORKBENCH_EXIT_WINDOW_MS = 2 s` inklusive, konsumiert vom nächsten Bind) macht aus `FRESH_START` im IDLE-Zweig ein `NONE` — die Tastatur darf zurückkommen, nur nicht aufnehmen; PAUSED/RECORDING/PROCESSING byte-gleich, ausdrücklich nicht der gelöschte #177-Park → [session-lifecycle](decisions/session-lifecycle.md)
 * 2026-12-12: #277 — Send schließt die Sprach-Tastatur per `requestHideSelf(0)` (kein IME-Wechsel, keine Einstellung); der #177-Post-Send-Park fällt ganz, der nächste Bind nimmt auf bzw. setzt einen pausierten Take derselben App fort (F6), Rescue/Hold behalten die Tastatur → [ime-field](decisions/ime-field.md)
 * 2026-12-12: #279 — der Deckel der UNTEREN Vorschau ist der freie Platz bis zur unteren Pille (Boden zwei Zeilen), nur wenn BEIDE Felder zugeklappt sind; Raw behält sieben Zeilen, die Formel hängt am Oberrand in PAGE-Koordinaten und ist ein Fixpunkt → [workbench](decisions/workbench.md)
 * 2026-12-12: #271 — die KF ist ein POLISH-Artefakt: ein Slot an die Sprache gebunden (`summary`/`summaryLanguage`), ein `applyPolish`-Schreibvorgang, `EXTRA_SUBJECT` über den EINEN Intent-Bauer, Overview-Zeile `KF (21:48 · 570 words)`, editierbarer Summary-Prompt (leer = aus) → [workbench](decisions/workbench.md)

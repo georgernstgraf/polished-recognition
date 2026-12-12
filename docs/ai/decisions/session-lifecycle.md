@@ -13,6 +13,44 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-12: #284 — der Workbench-Back ist ein EIN-SCHUSS-Bind-Gate auf den IDLE-Zweig (~2 s), kein Zustand
+
+Owner-Korrektur (2026-12-12, verbatim): „I DO correctly land in markor, but with an open
+soft-keyboard." Die Tastatur DARF also zurückkommen — sie darf nur nicht aufnehmen. Der Body
+des Issues („Back soll keine Tastatur hinterlassen") war damit überholt; `0c3b6ee` (Back räumt
+das IME-Fenster ab) bleibt richtig, löst das Issue aber nicht.
+
+- **Was:** `WorkbenchActivity.onBackPressed()` schaltet als ERSTE Anweisung
+  `PolishedRecognitionApp.workbenchExitMs = SystemClock.uptimeMillis()` scharf (app-scope, weil
+  die IME-Service-Instanz zwischen Workbench und Ziel-App sterben kann — dieselbe Begründung wie
+  `imeConfigChangeMs`); der NÄCHSTE Bind liest den Merker, prüft ihn mit
+  `AutoStartPolicy.workbenchExitFresh(armedAt, now)` (`WORKBENCH_EXIT_WINDOW_MS = 2_000L`,
+  inklusive Grenze, Sentinel `0` = nicht scharf — der Spiegel von `RotationGate.isFresh`) und
+  übergibt das Ergebnis als `suppressFreshStart` an `entryAction(...)`. Danach steht der Merker
+  auf `0L` — Ein-Schuss.
+- **Nur der IDLE-Zweig:** `suppressFreshStart` macht `FRESH_START` zu `NONE`; `PAUSED`
+  (#192/#281), `RECORDING`/`PROCESSING` und der Permission-Vorlauf bleiben byte-gleich. Back
+  OHNE Send ist damit ein normaler App-Wechsel — die Owner-Entscheidung im Re-Scoping.
+- **Zielzustand am Gerät:** die Leiste erscheint LEER (`Send` aus, `↺` live, Timer `0:00` — der
+  bestehende #192-Look, kein neues UI, kein neuer String), Einfügen funktioniert, `↺` startet
+  bewusst einen Take (`startIfPermitted`).
+- **Abgrenzung zu #177:** ausdrücklich NICHT der gelöschte Post-Send-Park. Der war ein ZUSTAND
+  mit eigenen Aufhebungsregeln; hier ist es ein Bind-Gate, das ohne Konsum durch das Fenster
+  selbst verfällt. Ein konsumierender `FREEZE`/`CANCEL`-Bind ist folgenlos (dort startet
+  ohnehin kein Take), und die F5-Mikrofonmeldung feuert bei unterdrücktem `NONE` nicht — sie
+  hängt an `!hasMicPermission()`.
+- **Trace:** die bestehende `onStartInputView`-Zeile trägt `workbenchExit=<bool>` (kein neuer
+  Stream); gelesen wird VOR dem Zurücksetzen, sonst meldete der Trace immer `false`.
+- **Tests:** `AutoStartPolicyTest` +4 (IDLE beide `sameTarget`, PAUSED unverändert in beide
+  Richtungen, RECORDING/PROCESSING/Permission unverändert, Fenstergrenzen 0/0 ms/1999/2000/2001);
+  neue `ImeWorkbenchExitTest` (4: der Owner-Weg durch die ECHTE `WorkbenchActivity` → `NONE` +
+  leerer Look + Merker verbraucht, Gegenprobe „nächster Bind entscheidet `FRESH_START` und
+  startet", abgelaufenes Fenster, PAUSED in eigener/fremder App unverändert);
+  `WorkbenchActivityTest` pinnt zusätzlich den scharfen Merker nach Back.
+- **Verifikation:** gezielte Klassen erzwungen grün (161 Tests), volle Suite erzwungen grün
+  (`:app` 1156, `:core` 324, `:analyzer` 55 — 0 Fehler), `lintDebug` „No issues found",
+  `assembleRelease` ohne `w:`. **Offen: der Gerätecheck des Owners** (`owner-verdict`).
+
 ## 2026-12-12: #281 — die FLACHE 7-Sekunden-Regel (ersetzt das #233-Kombikriterium; F8: der Hint nennt die Grenze)
 
 Owner-Entscheidung (2026-12-12, im Issue verbatim): **jeder begonnene Take unter 7 Sekunden

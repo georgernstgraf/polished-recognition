@@ -11,6 +11,40 @@ status: stable
 
 # Project State — Session Lifecycle
 
+## #284 — Back aus der Workbench startet kein Diktat: ein Ein-Schuss-Bind-Gate (2026-12-12, `24871c9` — Owner-Gerätecheck offen, `owner-verdict`)
+
+- **Was:** `WorkbenchActivity.onBackPressed()` schaltet als erste Anweisung den
+  app-scopen Merker `PolishedRecognitionApp.workbenchExitMs` scharf; der nächste
+  IME-Bind liest ihn, prüft `AutoStartPolicy.workbenchExitFresh`
+  (`WORKBENCH_EXIT_WINDOW_MS = 2_000L`, inklusive Grenze, Sentinel `0`) und
+  übergibt `suppressFreshStart` an `entryAction(...)` — danach `0L` (Ein-Schuss).
+  Nur der `IDLE`-Zweig wird zu `NONE`; `PAUSED`/`RECORDING`/`PROCESSING` und der
+  Permission-Vorlauf sind byte-gleich. Die `onStartInputView`-Trace-Zeile trägt
+  `workbenchExit=<bool>` (vor dem Zurücksetzen gelesen).
+- **Warum:** Der Owner landet mit Back korrekt in Markor, die Tastatur kommt mit
+  — und nahm einen frischen Take auf, obwohl er nur einfügen wollte. Der
+  Issue-Body („keine Tastatur") war überholt; `0c3b6ee` (Fenster-Hide) bleibt
+  richtig, reicht aber nicht.
+- **Nicht berührt:** `ImeLeftoverPolicy`/#281-Floor (Back ohne Send = normaler
+  App-Wechsel), `scheduleProvisionalResume` (nur PAUSED), die F5-Meldung
+  (hängt an `!hasMicPermission()`, ein unterdrückter `NONE` bei erteilter
+  Berechtigung bleibt still), `PolishedRecognitionService`, kein Manifest-, kein
+  Layout- und kein String-Eingriff.
+- **Tests:** `AutoStartPolicyTest` +4 (IDLE unterdrückt in beide `sameTarget`,
+  PAUSED unverändert, RECORDING/PROCESSING/Permission unverändert,
+  Fenstergrenzen 0/0/1999/2000/2001), neue `ImeWorkbenchExitTest` (4 — echter
+  Activity-Back → `NONE` + leerer Look + Merker verbraucht; Gegenprobe
+  `FRESH_START` + `startIfPermitted` läuft; abgelaufenes Fenster; PAUSED in
+  eigener/fremder App), `WorkbenchActivityTest` pinnt den scharfen Merker nach
+  Back zusätzlich zum Fenster-Hide.
+- **Verifikation:** V1 gezielte Klassen erzwungen (161 Tests, 0 Fehler), V2 volle
+  Suite erzwungen (1535 Tests: app 1156, core 324, analyzer 55; 0 Fehler, 12
+  übersprungen), V3 `lintDebug` „No issues found", V4 `assembleRelease` ohne
+  `w:`-Zeile. **Offen: der Geräte-Check** (Markor → Diktat → Workbench → Send →
+  Back → Leiste leer/`0:00`/`Send` aus/`↺` live; Einfügen; `↺`; Gegenprobe
+  normaler Fokus startet weiter; Back ohne Send = normaler App-Wechsel) —
+  `owner-verdict`.
+
 ## #281 — die flache 7-Sekunden-Regel: jeder Sub-7-s-Take stirbt still beim App-Wechsel (2026-12-12, `61d3c72` — Owner-Gerätecheck offen, `owner-verdict`)
 
 - **Was:** `ImeLeftoverPolicy` prüft jetzt **einen** Floor —

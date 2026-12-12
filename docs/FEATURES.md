@@ -3,6 +3,12 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- Leaving the Workbench with Back no longer starts a dictation: the keyboard
+  may stay or come back in the app you land in, but it arrives empty and idle
+  (nothing to send, ↺ live, `0:00`) — ready for pasting or typing; ↺ starts a
+  take deliberately. An ordinary focus anywhere still records as before.
+  (2026-12-12, #284)
+
 - The keyboard's top-row gear is gone: the button there now opens the
   Workbench — and a dictation in progress comes along. The take keeps
   recording in the Workbench's Raw field and ends as one entry there (a take
