@@ -46,6 +46,7 @@
         <activity
             android:name=".ui.WorkbenchActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.PolishedRecognition.Plain"
             android:windowSoftInputMode="adjustNothing">
             <intent-filter>

@@ -456,6 +456,11 @@ class WorkbenchActivity : Activity() {
         settings = app.settingsStore
         controller = app.voiceSessionController
         store = DictationStore(this, fifoSize = { settings.workbenchFifoSize })
+        // #282: the IME's workbench button may have launched us WITH a take to
+        // continue. Saved state means a recreation (rotation): the original
+        // intent is re-delivered there, and the extras were already consumed
+        // or are about to be — never run the hand-over twice.
+        if (savedInstanceState == null) readHandoverIntent(intent)
         // #210: the shown page must survive a rotation. The activity is
         // recreated on every rotation (no configChanges in the manifest), and
         // without this the fresh instance falls back to the compose slot —
@@ -613,6 +618,10 @@ class WorkbenchActivity : Activity() {
         seedWrapSpinner()
         reload(pendingReloadSelection ?: currentSelection())
         pendingReloadSelection = null
+        // #282: the take hand-over from the IME runs ONCE per intent, after
+        // reload() (it reads the ring through the compose slot). State-gated:
+        // an IDLE/ PROCESSING controller leaves the screen resting.
+        continueTakeIfPending()
         // #210: the IME may have auto-resumed the paused take BEFORE this fresh
         // instance attached its listener — the StateChanged→RECORDING event is
         // gone, and pendingTarget would stay NEW (a new dictation). If a take
@@ -1782,6 +1791,81 @@ class WorkbenchActivity : Activity() {
         revealSoftKeyboard()
     }
 
+    // ------------------------------------------- #282: the IME take hand-over
+
+    /** #282: did THIS window still owe the take hand-over of its intent? */
+    private var handoverPending = false
+
+    /** #282: the IME is already bound to our own field — resume without a bind. */
+    private var handoverResumeNow = false
+
+    /**
+     * #282: reads the hand-over extras of [intent] and clears them, so a
+     * re-delivered intent (rotation, `getIntent()` again) cannot run the
+     * hand-over a second time. Only `EXTRA_CONTINUE_TAKE` opens the path;
+     * without it the entry rests exactly as before (#270 finding 13).
+     */
+    private fun readHandoverIntent(intent: Intent?) {
+        if (intent == null) return
+        if (!intent.getBooleanExtra(EXTRA_CONTINUE_TAKE, false)) return
+        handoverPending = true
+        handoverResumeNow = intent.getBooleanExtra(EXTRA_RESUME_NOW, false)
+        intent.removeExtra(EXTRA_CONTINUE_TAKE)
+        intent.removeExtra(EXTRA_RESUME_NOW)
+    }
+
+    /**
+     * #282 (singleTop): a running Workbench stack receives the intent here.
+     * The extras follow the same path as [onCreate] → [onResume]; the window
+     * is already visible, so the hand-over can run at once.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readHandoverIntent(intent)
+        if (!visible) return // onResume still ahead — it consumes the flags
+        continueTakeIfPending()
+    }
+
+    /**
+     * #282 (owner decision Q1/Q9): the IME's workbench button moved a take
+     * here. Two defence lines keep a stale extra harmless (B1): the extra is
+     * consumed FIRST, then the CURRENT controller state decides.
+     *
+     *  - PAUSED / RECORDING: retarget the pause to OUR package (a no-op when
+     *    it already is), show the compose slot (＋ path: any content is
+     *    materialised first, so an existing draft becomes its own entry) and
+     *    focus Raw with the keyboard. With `EXTRA_RESUME_NOW` and a still
+     *    PAUSED take the screen resumes itself — no bind will follow, because
+     *    the IME is already bound to our field. In a foreign app the next
+     *    bind resumes through `AutoStartPolicy` instead; a premature resume()
+     *    there would meet `ImeStartDecision.CANCEL` on the foreign field.
+     *  - IDLE / PROCESSING: nothing. The entry rests (no focus, no keyboard,
+     *    no take) — this is also the shield against a take that ended between
+     *    the tap and this resume.
+     *
+     * Deliberately no `markTouched()` (Z11): the hand-over MOVES the take, it
+     * does not end it.
+     */
+    private fun continueTakeIfPending() {
+        if (!handoverPending) return
+        handoverPending = false
+        val resumeNow = handoverResumeNow
+        handoverResumeNow = false
+        when (controller.state) {
+            VoiceSessionController.State.PAUSED,
+            VoiceSessionController.State.RECORDING -> {
+                controller.retargetPause(packageName)
+                newEntry()
+                if (resumeNow && controller.state == VoiceSessionController.State.PAUSED) {
+                    controller.resume()
+                }
+            }
+            VoiceSessionController.State.IDLE,
+            VoiceSessionController.State.PROCESSING -> Unit
+        }
+    }
+
     // ------------------------------------------------------- compose slot
 
     /**
@@ -2548,6 +2632,16 @@ class WorkbenchActivity : Activity() {
         const val STATE_CURRENT_SESSION = "workbench.currentSession"
         const val STATE_COMPOSE_RAW = "workbench.composeRaw"
         const val STATE_COMPOSE_POLISHED = "workbench.composePolished"
+
+        /**
+         * #282: the IME's workbench button launches this screen with a take to
+         * continue. `EXTRA_CONTINUE_TAKE` opens the hand-over path (absent or
+         * false = the entry rests); `EXTRA_RESUME_NOW` asks for a direct
+         * resume, set only when no bind will follow (the IME is already bound
+         * to our own field). Both are one-shot: consumed by the activity.
+         */
+        const val EXTRA_CONTINUE_TAKE = "workbench.continueTake"
+        const val EXTRA_RESUME_NOW = "workbench.resumeNow"
 
         /**
          * #244: the per-visit language choice that survives a rotation —
