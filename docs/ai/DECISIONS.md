@@ -26,7 +26,7 @@ body.
 | [Foundations](decisions/foundations.md) | Stack, framework and platform choices the whole app rests on: manual DI, SharedPreferences storage, plain platform Views, the app shell and the test infrastructure. |
 | [Build, Release and Distribution](decisions/build-release.md) | Gradle and toolchain, signing, CI, lint gates, versioning, the Play and F-Droid channels, listing assets and the repo docs. |
 | [IME and the Target Field](decisions/ime-field.md) | The keyboard surface: its bar, icons and pulse, keyboard switching, the composing region, insertion, spacing and line wrap. |
-| [Session Lifecycle](decisions/session-lifecycle.md) | Recording state: pause, resume, cancel, auto-start, rotation, the post-send park, the journal and the recovery path. |
+| [Session Lifecycle](decisions/session-lifecycle.md) | Recording state: pause, resume, cancel, auto-start, rotation, the post-send handover, the journal and the recovery path. |
 | [Audio Pipeline](decisions/audio-pipeline.md) | Capture, spooling, slicing and seams, the silence-quality metric, compression, audio evidence and the forensic session bundle. |
 | [STT, LLM and Providers](decisions/stt-providers.md) | Endpoint configuration, model listing, prompts, failure classification, retries, uploads, language handling and latency. |
 | [Workbench](decisions/workbench.md) | The Workbench pages, the entry model, the polish sites, the unfinished-dictation ring and its actions. |
@@ -34,6 +34,7 @@ body.
 
 ## Newest decisions
 
+* 2026-12-12: #277 — Send schließt die Sprach-Tastatur per `requestHideSelf(0)` (kein IME-Wechsel, keine Einstellung); der #177-Post-Send-Park fällt ganz, der nächste Bind nimmt auf bzw. setzt einen pausierten Take derselben App fort (F6), Rescue/Hold behalten die Tastatur → [ime-field](decisions/ime-field.md)
 * 2026-12-12: #279 — der Deckel der UNTEREN Vorschau ist der freie Platz bis zur unteren Pille (Boden zwei Zeilen), nur wenn BEIDE Felder zugeklappt sind; Raw behält sieben Zeilen, die Formel hängt am Oberrand in PAGE-Koordinaten und ist ein Fixpunkt → [workbench](decisions/workbench.md)
 * 2026-12-12: #271 — die KF ist ein POLISH-Artefakt: ein Slot an die Sprache gebunden (`summary`/`summaryLanguage`), ein `applyPolish`-Schreibvorgang, `EXTRA_SUBJECT` über den EINEN Intent-Bauer, Overview-Zeile `KF (21:48 · 570 words)`, editierbarer Summary-Prompt (leer = aus) → [workbench](decisions/workbench.md)
 * 2026-12-11: #237 — die Design-Matrix läuft mit Owner-Freigabe und 5-EUR-Kappe über eine budgetierte US-Bildmodell-Lane (gpt-image-2.5-sunburst, gpt-5.6-terra/claude-sonnet-5.5 via Cortecs); die #235-US-Regel bleibt sonst in Kraft → [workbench](decisions/workbench.md)

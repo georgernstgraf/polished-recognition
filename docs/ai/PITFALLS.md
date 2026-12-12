@@ -26,7 +26,7 @@ one-line pointer under **Also stored elsewhere** in both files.
 | [Foundations and Language Contracts](pitfalls/foundations.md) | Lessons about the language, the libraries and the runtime that hold everywhere: Kotlin and Java gotchas, Gson/OkHttp/coroutine semantics, storage contracts. |
 | [Build, Release and Tooling](pitfalls/build-release.md) | Gradle and the toolchain, R8 and lint, CI workflows, signing, F-Droid and Play publishing, versioning and the release process. |
 | [IME and the Target Field](pitfalls/ime-field.md) | The keyboard surface: its bar, icons, pulse, theme colours, dropdowns, the composing region, insertion, spacing and keyboard switching. |
-| [Session Lifecycle](pitfalls/session-lifecycle.md) | Recording state machines: pause/resume/cancel, auto-start, rotation and rebind, the journal, the offline/recovery path and the post-send park. |
+| [Session Lifecycle](pitfalls/session-lifecycle.md) | Recording state machines: pause/resume/cancel, auto-start, rotation and rebind, the journal, the offline/recovery path and the post-send handover. |
 | [Audio Pipeline](pitfalls/audio-pipeline.md) | Capture, spooling, slicing, seams, pre-roll, compression, evidence retention and the forensic bundle contents. |
 | [STT, LLM and Providers](pitfalls/stt-providers.md) | HTTP shape, provider endpoints and models, uploads, language handling, Whisper behaviour and latency. |
 | [Workbench](pitfalls/workbench.md) | The Workbench store and its pages: instances, focus rules, and the dictation ring. |

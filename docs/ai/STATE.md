@@ -17,8 +17,8 @@ Open verdict queue (all `owner-verdict`, to verify against the installed builds)
 
 * [Foundations](state/foundations.md) — 1 section, newest first
 * [Build, Release and Distribution](state/build-release.md) — 10 sections
-* [IME and the Target Field](state/ime-field.md) — 16 sections
-* [Session Lifecycle](state/session-lifecycle.md) — 15 sections
+* [IME and the Target Field](state/ime-field.md) — 17 sections
+* [Session Lifecycle](state/session-lifecycle.md) — 16 sections
 * [Audio Pipeline](state/audio-pipeline.md) — 14 sections
 * [STT, LLM and Providers](state/stt-providers.md) — 5 sections
 * [Workbench](state/workbench.md) — 26 sections
@@ -39,6 +39,8 @@ file listed above.
 **#243 CLOSED (2026-12-08, Evaluation-only — die SDK-Wellen sind ausgerufen).** Evaluationstick: kein Code, Repo unverändert (`d295ba1`); Bericht = Issue-Kommentar, Plan-Kommentar 7530707901 = kanonischer Plan (Revision 4). Zentrale Korrekturen der Issue-Analyse: OGG-Muxer + Opus-Encoder seit API 29 (nicht 30), `String.isBlank()` seit 33 (Extension-Bindung, keine Rewrite-Welle), `ACCESS_LOCAL_NETWORK` als Welle-B-Kernposten, Play-Deklaration 25.08.2027. Owner-Entscheidungen + Wellenaufteilung: `decisions/build-release.md` (2026-12-08-Eintrag), Umsetzungsdetail: [state/build-release.md](state/build-release.md) (Abschnitt „#243").
 
 ## Pending
+
+- [ ] **#277 — Send schließt die Tastatur: umgesetzt, Owner-Gerätecheck offen** (`owner-verdict`): `requestHideSelf(0)` im Erfolgspfad (kein IME-Wechsel), der #177-Park samt Policy, Flag und Test gelöscht, F6-Wiedereintritt (aufnehmen bzw. einen pausierten Take derselben App fortsetzen), F5-Meldung bei fehlender Mikrofon-Berechtigung. Neun Geräte-Checkpoints im Issue; **#233 im selben Durchgang mitprüfen**. Detail: [state/ime-field.md](state/ime-field.md), [state/session-lifecycle.md](state/session-lifecycle.md).
 
 - [x] **#279 — unteres Textfeld nicht mehr abschneiden: umgesetzt, Geräteabnahme DURCH (Owner-Verdikt 2026-12-12), Issue geschlossen.** Zugeklappt und beide Texte lang, ist der Deckel der unteren (Polished-)Vorschau jetzt der freie Platz zwischen ihrem Oberrand (PAGE-Koordinaten) und der Unterkante der unteren Pille, Boden zwei Zeilen — Raw behält sieben Zeilen, jeder andere Zustand bleibt wie zuvor. Commit `de084b6`; vier Fokusklassen 45/0, volle Suite 1134/0, Lint sauber, Release warnungsfrei. Owner-Check: zwei lange Diktate zugeklappt (Feld füllt bis zur Pille, Pille sichtbar, kein Scrollen), Aufklappen ⇒ sieben Zeilen, kurze Texte unverändert, Drehen. Detail: [state/workbench.md](state/workbench.md).
 - [x] **#271 — Kurzfassung/Sharing: ABGESCHLOSSEN (2026-12-12)** — Geräte-Check durch den Owner bestanden („das klappt alles"), Issue geschlossen. Der ✦-Lauf fordert zwei Requests nacheinander an (Polish → KF über das Ergebnis), ein `applyPolish` schreibt beides, `EXTRA_SUBJECT` geht über den einen `ShareTarget.send` an Chooser und Direktversand, die Overview-Zeile zeigt `KF (21:48 · 570 words)`, der Summary-Prompt ist in Manage Prompts editierbar (leer = aus). Suite 1473 Tests grün, Lint grün, Release warnungsfrei. Detail: [state/workbench.md](state/workbench.md).

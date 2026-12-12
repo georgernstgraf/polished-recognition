@@ -22,17 +22,19 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowToast
 
 /**
- * #207: a send whose field was unreadable (`outcome=UNREADABLE`) parks with
- * its result HELD — the device defect (2026-11-25) was two such sends whose
- * resume taps cleared the park with no evidence the text ever arrived
- * anywhere. The lifecycle pinned here:
+ * #207: a send whose field was unreadable (`outcome=UNREADABLE`) HOLDS its
+ * result — the device defect (2026-11-25) was two such sends whose resume
+ * taps cleared the hold with no evidence the text ever arrived anywhere. The
+ * lifecycle pinned here:
  *
  * - the hold never drops the text silently — a readable moment delivers it
  *   (the resume tap, the next bind of the ORIGIN field) or salvages it to
  *   the clipboard with a toast naming where the text is;
  * - a bind of a DIFFERENT field salvages instead of blind-inserting (#192:
  *   a field the user has repurposed is not auto-written);
- * - an unreadable bind keeps the hold, and the teardown salvages it.
+ * - an unreadable bind keeps the hold, and the teardown salvages it;
+ * - #277: a held result never closes the keyboard — the next readable moment
+ *   must still come, and the hold's message lives in the IME strip.
  */
 @RunWith(RobolectricTestRunner::class)
 class ImeHeldDeliveryTest {
@@ -46,6 +48,7 @@ class ImeHeldDeliveryTest {
         val inserted = mutableListOf<String>()
         var readable = false
         var startCalls = 0
+        var hideCalls = 0
 
         /** Robolectric: `super.onDestroy()` may run exactly once (SoftInputWindow). */
         var destroyed = false
@@ -57,6 +60,10 @@ class ImeHeldDeliveryTest {
         }
 
         override fun fieldReadable(): Boolean = readable
+
+        override fun requestHideSelf(flags: Int) {
+            hideCalls++
+        }
 
         override fun insertResultText(text: String) {
             inserted += text
@@ -121,10 +128,13 @@ class ImeHeldDeliveryTest {
         assertThat(clipboardText()).isNull()
         assertThat(ShadowToast.getTextOfLatestToast())
             .isEqualTo(app.getString(R.string.ime_delivery_pending))
+        // #277: nothing was delivered, so nothing may close the keyboard —
+        // the next readable moment (a bind, the ↺ tap) has to come.
+        assertThat(service.hideCalls).isEqualTo(0)
     }
 
     @Test
-    fun `a held result is delivered when the user taps resume on the parked bar`() {
+    fun `a held result is delivered when the user taps resume on the no-take bar`() {
         holdViaUnreadableSend()
         val view = service.onCreateInputView()
         service.onStartInputView(field(1), false)
@@ -198,8 +208,9 @@ class ImeHeldDeliveryTest {
     }
 
     /**
-     * The unpark paths stay intact: a readable send (the regression #174
-     * pins) still inserts immediately, and the hold does not exist.
+     * A readable send still inserts immediately — the #174 regression pin —
+     * and holds nothing. #277: it is also the one case that CLOSES the
+     * keyboard, because there is no message to keep it up for.
      */
     @Test
     fun `a readable send inserts immediately and holds nothing`() {
@@ -209,5 +220,6 @@ class ImeHeldDeliveryTest {
 
         assertThat(service.inserted).containsExactly("Hallo.")
         assertThat(ShadowToast.shownToastCount()).isEqualTo(0)
+        assertThat(service.hideCalls).isEqualTo(1)
     }
 }

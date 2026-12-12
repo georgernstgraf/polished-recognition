@@ -168,21 +168,14 @@ open class PolishedVoiceInputIME : InputMethodService() {
     /** #165: a mic verification is already scheduled for this take. */
     private var micGuardPending = false
     /**
-     * #177: the bar is parked after a successful send — ↺ enabled, send and
-     * flush disabled, timer hidden — and no automatic start may fire until
-     * the user taps ↺/send or the field changes. Pure UI state: the controller
-     * is genuinely IDLE (see [PostSendParkingPolicy] for why it must not be
-     * PAUSED).
-     */
-    private var postSendParked = false
-    /**
      * #207: a polished result that could not be delivered at Send (the field
-     * was unreadable — the device case: two sends parked `outcome=UNREADABLE`
-     * and the resume tap cleared them with nothing delivered anywhere). The
-     * text is HELD here, not dropped: [attemptHeldDelivery] delivers it into
-     * the origin field at the next readable moment (the resume tap, the next
-     * bind) or [salvageHeldDelivery] salvages it to the clipboard with a
-     * toast naming where the text is — [HeldDeliveryPolicy] decides.
+     * was unreadable — the device case: two sends HELD their result
+     * `outcome=UNREADABLE` and the resume tap cleared them with nothing
+     * delivered anywhere). The text is HELD here, not dropped:
+     * [attemptHeldDelivery] delivers it into the origin field at the next
+     * readable moment (the resume tap, the next bind) or [salvageHeldDelivery]
+     * salvages it to the clipboard with a toast naming where the text is —
+     * [HeldDeliveryPolicy] decides.
      */
     private var heldDelivery: String? = null
     /** #207: the field the held result was dictated into ([HeldDeliveryPolicy]). */
@@ -340,12 +333,9 @@ open class PolishedVoiceInputIME : InputMethodService() {
         sendButton?.setOnClickListener {
             when (controller.state) {
                 VoiceSessionController.State.IDLE -> {
-                    // #177/#192: a send tap on the no-take bar ends the park
-                    // and starts a fresh take (both no-take bars render send
-                    // disabled, so this is the stale-callback path only).
-                    if (postSendParked) {
-                        applyParkingEvent(PostSendParkingPolicy.Event.USER_TAP_SEND)
-                    }
+                    // #192: with nothing buffered there is nothing to send; a
+                    // tap here is the stale-callback path only — it starts a
+                    // fresh take, exactly like ↺.
                     startIfPermitted()
                 }
                 VoiceSessionController.State.RECORDING,
@@ -373,21 +363,15 @@ open class PolishedVoiceInputIME : InputMethodService() {
                     controller.markTouched()
                     controller.resume()
                 }
-                // #177/#192: ↺ on the no-take bar starts a fresh take —
-                // nothing is buffered, so there is nothing to resume. The
-                // park flag only changes the stage line, but it is cleared
-                // here like the stale send tap does, so the bar cannot keep
-                // saying "Sent" over a take that was just started. This holds
-                // for BOTH no-take bars: fresh idle renders ↺ live, and a live
-                // control must have an effect (owner's rule).
+                // #192/#277: ↺ on the no-take bar starts a fresh take —
+                // nothing is buffered, so there is nothing to resume. Fresh
+                // idle renders ↺ live, and a live control must have an
+                // effect (owner's rule).
                 VoiceSessionController.State.IDLE -> {
                     // #207: the resume tap is a readable moment — an
                     // undeliverable UNREADABLE result is due NOW, before the
                     // fresh take takes the field over.
                     attemptHeldDelivery("resume-tap")
-                    if (postSendParked) {
-                        applyParkingEvent(PostSendParkingPolicy.Event.USER_TAP_RESUME)
-                    }
                     startIfPermitted()
                 }
                 else -> Unit
@@ -570,11 +554,12 @@ open class PolishedVoiceInputIME : InputMethodService() {
         val pending = pendingAutoStart
         val app = application as PolishedRecognitionApp
         val gateFresh = RotationGate.isFresh(app.imeConfigChangeMs, SystemClock.uptimeMillis())
-        // #192: the window going away ends the #177 post-send park — "close
-        // the IME with nav, then tap to edit text" starts a new dictation
-        // instead of showing a parked bar. The same dismissal stops a live
-        // capture (owner decision: hiding the keyboard while RECORDING pauses
-        // the take, exactly like a nav-bar close).
+        // #192: the window going away is a genuine dismissal — "close the IME
+        // with nav, then tap to edit text" is a fresh entry (the take was
+        // paused, so the next bind either continues it in its own app or
+        // starts a fresh one). The same dismissal stops a live capture (owner
+        // decision: hiding the keyboard while RECORDING pauses the take,
+        // exactly like a nav-bar close).
         val dismisses = !configChangeInProgress && !gateFresh
         if (pending != null) {
             pendingAutoStart = null
@@ -595,13 +580,11 @@ open class PolishedVoiceInputIME : InputMethodService() {
     /**
      * #192: the keyboard was dismissed (nav-bar down arrow, Back, the window
      * hiding, `onFinishInputView` without a rotation signal). One entry point
-     * for both effects, because they must agree: the post-send park ends
-     * (#177 park belongs to a keyboard that is still up) and a live take is
-     * paused — not killed, so a return into the same app continues it and
-     * another app salvages it ([AutoStartPolicy]).
+     * for the effect that matters: a live take is paused — not killed, so a
+     * return into the same app continues it and another app salvages it
+     * ([AutoStartPolicy]).
      */
     private fun onKeyboardDismissed() {
-        if (postSendParked) applyParkingEvent(PostSendParkingPolicy.Event.DISMISSED)
         if (controller.state == VoiceSessionController.State.RECORDING) {
             pauseTake("keyboard-dismissed")
         }
@@ -702,13 +685,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
         // salvaged when the user has since bound a different one (#192). The
         // attempt only fires for an IDLE controller; a live take keeps it.
         attemptHeldDelivery("bind")
-        // #177: a genuine field change ends the post-send park — the parked
-        // bar belongs to the field the dictation was sent into. Same-field
-        // rebinds (hide/show, rotation) keep it: the keyboard comes back
-        // parked instead of starting a new recording by itself.
-        if (!sameField && postSendParked) {
-            applyParkingEvent(PostSendParkingPolicy.Event.FIELD_CHANGED)
-        }
         if (outcome == ImeStartDecision.Outcome.CANCEL) {
             controller.cancel()
         }
@@ -735,6 +711,19 @@ open class PolishedVoiceInputIME : InputMethodService() {
             ImeStartDecision.Outcome.CANCEL,
             ImeStartDecision.Outcome.PROCEED -> Unit
         }
+        // #277 (F5): the only lasting empty bar is the one without the mic
+        // permission — nothing auto-starts there, and the bar cannot say why.
+        // The mic-guard abort already speaks (ime_mic_blocked,
+        // checkMicAccess); this is the same sentence for the refused bind. It
+        // sits AFTER the outcome switch so a rotation storm (FREEZE) never
+        // repeats it, and it names the permission as the reason: a NONE for a
+        // live session (RECORDING/PROCESSING) stays silent.
+        if (action == AutoStartPolicy.EntryAction.NONE &&
+            controller.state == VoiceSessionController.State.IDLE &&
+            !hasMicPermission()
+        ) {
+            Toasts.show(this, getString(R.string.ime_mic_blocked))
+        }
         if (action != AutoStartPolicy.EntryAction.NONE) requestAutoStart(action)
     }
 
@@ -746,16 +735,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * would otherwise be denied its while-in-use type and record silence.
      */
     private fun requestAutoStart(action: AutoStartPolicy.EntryAction) {
-        // #177: while the bar is parked after a send, no automatic start
-        // fires — the #165 draw gate below must not resurrect it either, so
-        // the park is checked before anything is armed.
-        if (postSendParked) {
-            ImeLifecycleTrace.log(
-                this, "autostart",
-                "suppressed action=$action reason=post-send-parked state=${controller.state}"
-            )
-            return
-        }
         if (AutoStartTiming.step(windowDrawn, timedOut = false) == AutoStartTiming.Step.RUN) {
             runAutoStart(action)
             return
@@ -797,23 +776,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
         pendingAutoStart = null
         recTickHandler.removeCallbacks(windowDrawTimeout)
         ImeLifecycleTrace.log(this, "autostart", "cancelled")
-    }
-
-    /**
-     * #177: one transition of the post-send park flag ([PostSendParkingPolicy]).
-     * Repaints when the decision asks for parked controls and whenever the
-     * flag itself changed — unparking must show the normal idle bar again
-     * (send re-enabled), not a stale parked one.
-     */
-    private fun applyParkingEvent(event: PostSendParkingPolicy.Event) {
-        val wasParked = postSendParked
-        val parking = PostSendParkingPolicy.decide(controller.state, postSendParked, event)
-        postSendParked = parking.parked
-        ImeLifecycleTrace.log(
-            this, "postSend",
-            "event=$event parked=$postSendParked render=${parking.render} state=${controller.state}"
-        )
-        if (parking.render || postSendParked != wasParked) applyUiState()
     }
 
     private fun runAutoStart(action: AutoStartPolicy.EntryAction) {
@@ -1011,8 +973,8 @@ open class PolishedVoiceInputIME : InputMethodService() {
         )
         if (configChangeInProgress) return
         if (gateFresh) return
-        // #192: a genuine dismissal — it ends the post-send park and pauses a
-        // live take with its reason (see onKeyboardDismissed).
+        // #192: a genuine dismissal — it pauses a live take with its reason
+        // (see onKeyboardDismissed).
         onKeyboardDismissed()
     }
 
@@ -1072,11 +1034,11 @@ open class PolishedVoiceInputIME : InputMethodService() {
     }
 
     /**
-     * Starts a take if the microphone is granted. `internal open` so the #177
-     * regression tests can count the request instead of executing it — a live
-     * capture under Robolectric fills the shadow buffer at CPU speed
-     * (`ImeCompletedHandoverTest`; `ImeAutoStartGateTest` covers the real
-     * start).
+     * Starts a take if the microphone is granted. `internal open` so the
+     * entry/auto-start tests (#277) can count the request instead of
+     * executing it — a live capture under Robolectric fills the shadow buffer
+     * at CPU speed (`ImeCompletedHandoverTest`; `ImeAutoStartGateTest` covers
+     * the real start).
      */
     internal open fun startIfPermitted() {
         // #165: an explicit start supersedes a parked auto-start.
@@ -1228,17 +1190,17 @@ open class PolishedVoiceInputIME : InputMethodService() {
     }
 
     /**
-     * #174: a successful send inserts the text and does **nothing else** to
-     * the keyboard's presence. The voice keyboard stays visible and stays the
-     * default IME — exactly like a typing keyboard, which holds its place
-     * until the user dismisses it with the platform gesture (navigation-bar
-     * down arrow / Back). The old #133 handover (`switchInputMethod` +
-     * `requestHideSelf`) is gone: leaving the voice keyboard is the X's job
-     * (#155, contract in #175).
+     * #277: a successful send inserts the text once and then CLOSES the voice
+     * keyboard (`requestHideSelf(0)`) — it gets out of the way instead of
+     * staying on screen. Only hiding, never switching: the default IME is
+     * untouched (#155), so the next field tap opens Polished again and starts
+     * recording right away — or continues a begun (paused) take of the same
+     * app ([AutoStartPolicy], owner decision F6 in #277). Leaving the voice
+     * keyboard for good stays the X's job (#155, contract in #175).
      *
-     * #177: it does change what the keyboard *shows* — the bar parks (see
-     * [PostSendParkingPolicy]) so the next automatic bind cannot silently
-     * start a new recording.
+     * This supersedes #174 ("inserts and nothing else") and removes the #177
+     * post-send park with it: there is no parked bar any more, because there
+     * is no keyboard on screen to show one.
      *
      * The controller has already stopped the recording when this runs and
      * emits `Completed` before `IDLE`, so this only ever fires on a finished,
@@ -1256,6 +1218,12 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * readable moment. The composing preview's classification (#205/#207
      * stream outcomes) is removed — this one commit is the field's whole
      * contract with a take.
+     *
+     * #277: the hide has two exceptions, both about a message the user must
+     * read. A HELD result (#207, the field was unreadable) and a RESCUE
+     * (#186, partial or empty) keep the keyboard up: their message lives in
+     * the IME window's toast strip (#222) and dies with the window, so hiding
+     * there would deliver the text (or the news about it) into nothing.
      */
     internal fun handleCompletedSuccess(
         text: String,
@@ -1266,16 +1234,21 @@ open class PolishedVoiceInputIME : InputMethodService() {
         // #186: an empty rescue inserts (and holds) nothing — its Toast below
         // explains where the audio waits.
         val insertable = partial == null || text.isNotBlank()
+        // #277: did the text really reach the field? Only that case closes the
+        // keyboard — a held delivery (unreadable field) has not delivered
+        // anything yet.
+        var inserted = false
         if (insertable && !fieldReadable()) {
             // #207: no connection — `commitWithSpacing` would silently no-op,
-            // exactly the device drop (two sends parked `outcome=UNREADABLE`
-            // and the resume tap cleared them with nothing delivered anywhere).
-            // HOLD the result instead: delivered into the origin field at the
-            // next readable moment, or salvaged to the clipboard. Never
-            // silently discarded.
+            // exactly the device drop (two sends HELD their result
+            // `outcome=UNREADABLE` and the resume tap cleared them with
+            // nothing delivered anywhere). HOLD the result instead: delivered
+            // into the origin field at the next readable moment, or salvaged
+            // to the clipboard. Never silently discarded.
             holdUnreadableDelivery(text)
         } else if (insertable) {
             insertResultText(text)
+            inserted = true
         }
         val messages = mutableListOf<String>()
         // #186: a raw-mode rescue is not a clean success — a fragment is
@@ -1294,12 +1267,24 @@ open class PolishedVoiceInputIME : InputMethodService() {
         // recorded the target at start (#102 amendment); this captures
         // the actual insertion target and is absorbed by the throttle.
         currentCallerPackage()?.let { settings.recordKnownApp(it) }
-        // #177: park the bar for the idle controller. The `Completed` event
-        // arrives before `StateChanged(IDLE)`, so the parked rendering shows
-        // up with that state change; a still-armed #165 auto-start is dropped
-        // so it cannot start a new take behind the parked bar.
+        // #277: a clean send has nothing left to do on screen — close the
+        // keyboard. `cancelPendingAutoStart` stays: an armed #165 auto-start
+        // must not fire into the hidden window. The exceptions (held result,
+        // rescue message) keep the keyboard, because their message lives in
+        // the IME strip and would die with it.
         cancelPendingAutoStart()
-        applyParkingEvent(PostSendParkingPolicy.Event.COMPLETED_SUCCESS)
+        if (inserted && messages.isEmpty()) {
+            ImeLifecycleTrace.log(
+                this, "postSend",
+                "hide chars=${text.length} partial=${partial != null}"
+            )
+            requestHideSelf(0)
+        } else {
+            ImeLifecycleTrace.log(
+                this, "postSend",
+                "keep inserted=$inserted messages=${messages.size}"
+            )
+        }
     }
 
     /**
@@ -1319,13 +1304,14 @@ open class PolishedVoiceInputIME : InputMethodService() {
 
     /**
      * #207: an UNREADABLE send's result is HELD, not dropped (the device
-     * defect: two sends parked `outcome=UNREADABLE`, the resume taps cleared
-     * the park and no text ever arrived anywhere). The origin field is the
-     * one the Send press recorded (#118); without one, [HeldDeliveryPolicy]
-     * later reads "foreign field" → clipboard, never a blind insertion
-     * (#192). A second hold supersedes the first — the older result is
-     * salvaged NOW so the two can never arrive out of order. One Toast says
-     * the text is waiting; the trace line makes the hold diagnosable.
+     * defect: two sends HELD their result `outcome=UNREADABLE`, the resume
+     * taps cleared them and no text ever arrived anywhere). The origin field
+     * is the one the Send press recorded (#118); without one,
+     * [HeldDeliveryPolicy] later reads "foreign field" → clipboard, never a
+     * blind insertion (#192). A second hold supersedes the first — the older
+     * result is salvaged NOW so the two can never arrive out of order. One
+     * Toast says the text is waiting; the trace line makes the hold
+     * diagnosable.
      */
     private fun holdUnreadableDelivery(text: String) {
         if (heldDelivery != null) salvageHeldDelivery("superseded")
@@ -1620,10 +1606,10 @@ open class PolishedVoiceInputIME : InputMethodService() {
         val fb = flushButton ?: return
         val gear = settingsGear ?: return
         val s = controller.state
-        // #118 Phase C: everything below is a pure function of these three
+        // #118 Phase C: everything below is a pure function of these two
         // inputs, so an identical signature would repaint identical pixels —
         // which is exactly what the rebind storm used to do every cycle.
-        val signature = RebindChurn.UiSignature(s, postSendParked, llmForcedOff)
+        val signature = RebindChurn.UiSignature(s, llmForcedOff)
         if (!RebindChurn.render(uiSignature, signature)) return
         uiSignature = signature
         renders++
@@ -1634,10 +1620,9 @@ open class PolishedVoiceInputIME : InputMethodService() {
             VoiceSessionController.State.IDLE -> {
                 ms.setImageResource(R.drawable.ic_send)
                 ms.contentDescription = getString(R.string.ime_send_desc)
-                // #177/#192: with nothing buffered there is exactly ONE bar,
-                // whether the take was just sent (the #177 park) or never
-                // started. Owner's call: "fresh idle should advance to a
-                // parked at 00:00". So the plane is always disabled here
+                // #192: with nothing buffered there is exactly ONE bar, and it
+                // is the empty look. Owner's call: "fresh idle should advance
+                // to a parked at 00:00". So the plane is always disabled here
                 // (nothing to send), the ↺ always starts a take, and the
                 // timer always reads 0:00 — no state in which a control is
                 // live without an effect, and no second no-take look.
@@ -1737,8 +1722,9 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 recTimer?.text = RecTimeFormatter.paused(controller.recordedDurationMs())
                 recTimer?.visibility = View.VISIBLE
             }
-            // #192: the no-take bar is "parked at 0:00" (owner's wording) —
-            // one look for "nothing buffered" instead of a hidden timer.
+            // #192: the no-take bar reads 0:00 (owner's wording: "a parked at
+            // 00:00") — one look for "nothing buffered" instead of a hidden
+            // timer.
             VoiceSessionController.State.IDLE -> {
                 recTickHandler.removeCallbacks(recTick)
                 recTimer?.text = RecTimeFormatter.paused(0L)

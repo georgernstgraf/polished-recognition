@@ -11,6 +11,26 @@ status: stable
 
 # Project State — Session Lifecycle
 
+## #277 — der Post-Send-Park ist weg: der nächste Bind nimmt auf (F6) (2026-12-12, implementiert — Owner-Gerätecheck offen)
+
+- **Was:** `service/PostSendParkingPolicy`, das IME-Flag `postSendParked`, der
+  Auto-Start-Gate in `requestAutoStart`, die `FIELD_CHANGED`/`DISMISSED`-
+  Aufhebung und `PostSendParkingPolicyTest` sind gelöscht. Ein erfolgreicher
+  Send schließt die Tastatur (`requestHideSelf(0)`, kein IME-Wechsel) — es gibt
+  also keine stehende Tastatur mehr, die eine geparkte Leiste zeigen könnte.
+- **F6 (Owner-Entscheid):** der Wiedereintritt IST die Aufnahme — `IDLE` +
+  Berechtigung ⇒ `FRESH_START` (kein ↺-Tipp), `PAUSED` **derselben** App ⇒
+  `RESUME` (Audio hängt an, keine Zeitgrenze), `PAUSED` einer **fremden** App ⇒
+  Leftover-Politik (#217/#233) und eine frische Aufnahme. `AutoStartPolicy`,
+  `ImeStartDecision` und `ImeLeftoverPolicy` sind unangetastet — #277 entfernt
+  nur den Gate davor; die Matrix ist jetzt wieder wirksam.
+- **#233:** unverändert (der untouched Take < 3 s wird weiter still gekillt) —
+  der Re-Show nach dem Hide erzeugt aber genau diese Konstellation (frischer
+  Take, sofort wieder gepaust), deshalb im selben Gerätedurchgang mitprüfen.
+- **Tests:** `ImePauseEntryTest` (Rebind ohne Dismissal nimmt auf, fremde App
+  bleibt `FRESH_START`), `ImeCompletedHandoverTest` (F6-Resume unmittelbar
+  hinter dem Send-Hide, `startCalls == 0`).
+
 ## #233 — der untouched Zombie wird still gekillt (2026-12-01, `db2e420` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
 
 - **Der Befund:** nach jedem Send parkt die Leiste (#177), der Auto-Start-Bind (#192) startet

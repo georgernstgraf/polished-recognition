@@ -10,6 +10,7 @@ import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.pipeline.SttFailure
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
+import com.georgernstgraf.polishedrecognition.service.AutoStartPolicy.EntryAction
 import com.georgernstgraf.polishedrecognition.testing.CaptureThreadGuard
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -21,18 +22,21 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowToast
+import java.io.File
 
 /**
- * #174: a successful send inserts the text and NOTHING else — the voice
- * keyboard stays visible and stays the default IME, like a typing keyboard
- * that keeps its place until the platform gesture dismisses it.
+ * #277: a successful send inserts the text once and then CLOSES the voice
+ * keyboard (`requestHideSelf(0)`) — without switching the IME, so the next
+ * field tap opens Polished again and records right away (owner decision F6:
+ * "we record again right away — resume if a begun take is there").
  *
- * The regression this pins down: the #133 hand-back switched the DEFAULT IME
- * to the typing keyboard (`switchInputMethod`) and hid the voice keyboard
- * (`requestHideSelf`) after every send.
+ * The #174 regression this pins down on the other side: the #133 hand-back
+ * switched the DEFAULT IME to the typing keyboard (`switchInputMethod`).
+ * Hiding never does that — only `switchInputMethod` changes the default
+ * (#155), so `switchedTo` stays empty.
  *
- * #177 adds the other half of "nothing else": the staying keyboard shows the
- * parked bar and never auto-starts a new recording on its own.
+ * #277 also removed the #177 post-send park: there is no parked bar any
+ * more, and a rebind after the send records instead of staying silent.
  */
 @RunWith(RobolectricTestRunner::class)
 class ImeCompletedHandoverTest {
@@ -81,9 +85,16 @@ class ImeCompletedHandoverTest {
     @Before
     fun setUp() {
         app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
-        // #177: without the mic permission there is no auto-start at all, and
-        // the park tests would pass for the wrong reason.
+        // #277: without the mic permission there is no auto-start at all, and
+        // the auto-start tests would pass for the wrong reason. The F5 test
+        // revokes it deliberately.
         shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        // Hermetic: a rotation mark, a field or a snapshot from another test
+        // class in the same sandbox would silently change every decision.
+        app.imeConfigChangeMs = 0L
+        app.imeLastField = null
+        sessionFile("session.pcm").delete()
+        sessionFile("session.meta").delete()
         service = Robolectric.buildService(RecordingIme::class.java).create().get()
     }
 
@@ -91,8 +102,30 @@ class ImeCompletedHandoverTest {
     fun tearDown() {
         if (controller.state != VoiceSessionController.State.IDLE) controller.cancel()
         service.onDestroy()
+        sessionFile("session.pcm").delete()
+        sessionFile("session.meta").delete()
         // #198/#269: the guard is installed fork-wide; a throwable it captured fails THIS test.
         CaptureThreadGuard.restoreAndFail()
+    }
+
+    private fun sessionFile(name: String) = File(app.cacheDir, name)
+
+    /**
+     * Puts the controller into PAUSED with a target, without a live capture —
+     * copied from `ImePauseEntryTest` (a real `pause()` fills the shadow
+     * recorder at CPU speed, PITFALLS): a hand-crafted process-death snapshot
+     * restored through the production path (the same one a killed IME uses on
+     * the device).
+     */
+    private fun pauseViaSnapshot(pkg: String, durationMs: Long = 4200) {
+        sessionFile("session.pcm").writeBytes(ByteArray(320))
+        sessionFile("session.meta").writeText(
+            "{\"durationMs\":$durationMs,\"sessionId\":\"s1\",\"pausePackage\":\"$pkg\"}"
+        )
+
+        assertThat(controller.restore()).isTrue()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
+        assertThat(controller.pausedPackage()).isEqualTo(pkg)
     }
 
     private fun completed(text: String) = VoiceSessionController.Event.Completed(
@@ -128,17 +161,18 @@ class ImeCompletedHandoverTest {
 
         assertThat(service.inserted).containsExactly("Hallo Welt")
         assertThat(service.switchedTo).isEmpty()
+        assertThat(service.hideCalls).isEqualTo(1)
     }
 
     @Test
-    fun `a successful send never hides the voice keyboard`() {
+    fun `a successful send hides the voice keyboard`() {
         service.handleCompletedSuccess("Hallo Welt", completed("Hallo Welt"))
 
-        assertThat(service.hideCalls).isEqualTo(0)
+        assertThat(service.hideCalls).isEqualTo(1)
     }
 
     @Test
-    fun `a redelivered result takes the same path - insert once, no handover`() {
+    fun `a redelivered result takes the same path - insert once and hide`() {
         val event = VoiceSessionController.Event.Completed(
             result = Result.success("nach der Rotation"),
             redelivered = true
@@ -148,16 +182,17 @@ class ImeCompletedHandoverTest {
 
         assertThat(service.inserted).containsExactly("nach der Rotation")
         assertThat(service.switchedTo).isEmpty()
-        assertThat(service.hideCalls).isEqualTo(0)
+        assertThat(service.hideCalls).isEqualTo(1)
     }
 
     /**
-     * #177: bind on the field, let the send land, then rebind the same field
-     * (hide/show) — the keyboard must come back parked and silent instead of
-     * starting a new take.
+     * #277 (F6, owner: "we record again right away"): after the send-hide the
+     * re-opened keyboard records on the same field without an ↺ tap — that is
+     * the #192 owner line ("tap to edit text, it should just start a new
+     * dictation") and the whole point of removing the park.
      */
     @Test
-    fun `after a send the same field does not auto-start a new take`() {
+    fun `the re-opened keyboard records again - no tap needed`() {
         service.onCreateInputView()
         service.onStartInputView(field(), false)
 
@@ -165,21 +200,89 @@ class ImeCompletedHandoverTest {
         service.onStartInputView(field(), false)
         service.onInputViewDrawn()
 
-        assertThat(service.startCalls).isEqualTo(0)
+        assertThat(service.startCalls).isEqualTo(1)
+        assertThat(service.lastEntryAction).isEqualTo(EntryAction.FRESH_START)
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
         assertThat(shadowOf(service).lastForegroundNotification).isNull()
     }
 
     /**
-     * #177/#192/#201: the post-send bar is the no-take bar — ↺ (`ic_resume`,
-     * "New take") live, send and flush inert, the timer parked at `0:00`, no
-     * stage line (a plain pause look). A tap on ↺ requests a fresh take and the
-     * bar stays identical: with nothing buffered the plane is dead, so there
-     * is no "normal idle" form with a live send any more (owner: a control is
-     * live only when pressing it has an effect).
+     * #277 (F6): a take that was begun (paused) in the SAME app before the
+     * keyboard closed is CONTINUED on the re-open — `RESUME`, no fresh take,
+     * the audio keeps hanging on. That is the "evtl. resume wenn noch
+     * begonnenes da ist" half of the owner decision.
      */
     @Test
-    fun `the parked bar shows resume and a tap on it asks for a fresh take`() {
+    fun `a paused take of the same app resumes when the keyboard re-opens after a send-hide`() {
+        service.onCreateInputView()
+        service.onStartInputView(field(), false)
+        pauseViaSnapshot("com.example.chat")
+
+        // The keyboard closed (the send-hide, or the user's nav-bar close).
+        service.onWindowHidden()
+
+        service.onStartInputView(field(), false)
+
+        assertThat(service.lastEntryAction).isEqualTo(EntryAction.RESUME)
+        assertThat(service.startCalls).isEqualTo(0)
+    }
+
+    /**
+     * #277 (F6, counter-check): a paused take of ANOTHER app is not revived —
+     * the entry decision still reads FRESH_START and the #217/#233 leftover
+     * chain decides what happens to the old audio (`ImePauseEntryTest` pins
+     * the whole release path).
+     */
+    @Test
+    fun `a paused take of ANOTHER app still yields a fresh take`() {
+        service.onCreateInputView()
+        service.onStartInputView(field(), false)
+        pauseViaSnapshot("com.example.mail")
+
+        service.onStartInputView(field(), false)
+
+        assertThat(service.lastEntryAction).isEqualTo(EntryAction.FRESH_START)
+    }
+
+    /**
+     * #277 (F5): the only lasting empty bar is the one without the mic
+     * permission — nothing can auto-start there, so the bar says why, with the
+     * same sentence the mic-guard abort uses.
+     */
+    @Test
+    fun `a bind without the microphone permission explains itself`() {
+        shadowOf(app as Application).denyPermissions(Manifest.permission.RECORD_AUDIO)
+        service.onCreateInputView()
+
+        service.onStartInputView(field(), false)
+
+        assertThat(service.lastEntryAction).isEqualTo(EntryAction.NONE)
+        assertThat(service.toastStripText().toString())
+            .contains(app.getString(R.string.ime_mic_blocked))
+    }
+
+    /** The counter-check: with the permission the same bind starts and stays silent. */
+    @Test
+    fun `a bind with the microphone permission stays silent`() {
+        service.onCreateInputView()
+
+        service.onStartInputView(field(), false)
+
+        assertThat(service.lastEntryAction).isEqualTo(EntryAction.FRESH_START)
+        assertThat(service.toastStripText()?.toString() ?: "")
+            .doesNotContain(app.getString(R.string.ime_mic_blocked))
+    }
+
+    /**
+     * #277: the empty bar is the no-take bar — ↺ (`ic_resume`, "New take")
+     * live, send and flush inert, the timer at `0:00`, no stage line (a plain
+     * pause look). A tap on ↺ requests a fresh take and the bar stays
+     * identical: with nothing buffered the plane is dead, so there is no
+     * "normal idle" form with a live send any more (owner: a control is live
+     * only when pressing it has an effect).
+     */
+    @Test
+    fun `the empty bar shows resume and a tap on it asks for a fresh take`() {
         val view = service.onCreateInputView()
         service.onStartInputView(field(), false)
         service.handleCompletedSuccess("Hallo Welt", completed("Hallo Welt"))
@@ -201,18 +304,18 @@ class ImeCompletedHandoverTest {
         resume.performClick()
 
         assertThat(service.startCalls).isEqualTo(1)
-        // The park is over, but the fresh take is not RUNNING in this test
-        // (the start is counted, not executed) — so the bar is the same
-        // no-take bar: still no plane, still ↺, still no stage line.
+        // The fresh take is not RUNNING in this test (the start is counted,
+        // not executed) — so the bar is the same empty bar: still no plane,
+        // still ↺, still no stage line.
         assertThat(send.isEnabled).isFalse()
         assertThat(resume.contentDescription)
             .isEqualTo(service.getString(R.string.ime_new_take_desc))
         assertThat(stage.visibility).isEqualTo(View.GONE)
     }
 
-    /** #177: a genuine field change ends the park and the normal auto-start runs. */
+    /** #277: a field change starts a fresh take too — no park left to end. */
     @Test
-    fun `a field change ends the park and the normal auto-start runs`() {
+    fun `a different field starts a fresh take after a send`() {
         service.onCreateInputView()
         service.onStartInputView(field(1), false)
         service.handleCompletedSuccess("Hallo Welt", completed("Hallo Welt"))
@@ -231,6 +334,8 @@ class ImeCompletedHandoverTest {
      *
      * An empty rescue inserts NOTHING and always tells the user why plus where
      * the recording waits — exactly one Toast, never a generic failure one.
+     * #277: the keyboard stays, because that message lives in the IME
+     * window's strip and would die with it.
      */
     @Test
     fun `an empty raw-mode rescue inserts nothing and tells the user where the audio is`() {
@@ -244,11 +349,14 @@ class ImeCompletedHandoverTest {
         assertThat(toast).contains(app.getString(R.string.ime_stt_offline))
         assertThat(toast).contains("No usable network — saved for later")
         assertThat(toast).contains(app.getString(R.string.ime_rescue_saved))
+        // #277: a rescue never closes the keyboard — its message is readable.
+        assertThat(service.hideCalls).isEqualTo(0)
     }
 
     /**
      * #186: a rescue that DID recover text inserts it — and shows the same one
-     * Toast, because the session is still incomplete.
+     * Toast, because the session is still incomplete. #277: it keeps the
+     * keyboard for the same reason (the message is what the user must read).
      */
     @Test
     fun `a non-blank raw-mode rescue inserts the recovered text and the same Toast`() {
@@ -260,5 +368,6 @@ class ImeCompletedHandoverTest {
         assertThat(ShadowToast.shownToastCount()).isEqualTo(1)
         assertThat(ShadowToast.getTextOfLatestToast())
             .contains(app.getString(R.string.ime_rescue_saved))
+        assertThat(service.hideCalls).isEqualTo(0)
     }
 }

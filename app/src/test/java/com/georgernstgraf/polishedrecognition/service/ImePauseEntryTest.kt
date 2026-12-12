@@ -39,10 +39,11 @@ import java.io.File
  *    only when the cancel can hand the audio over: a take with buffered audio
  *    and nothing transcribed yet is KEPT (a cancel there would delete the only
  *    copy and say nothing, #192 follow-up / #152);
- * 3. hiding the keyboard while RECORDING pauses the take; the post-send park
- *    ends with the keyboard; a rotation storm is neither a pause nor a
- *    dismissal; nothing is written for a paused take (no Workbench entry, no
- *    journal session, no state beyond the existing snapshot).
+ * 3. hiding the keyboard while RECORDING pauses the take; a rotation storm is
+ *    neither a pause nor a dismissal; nothing is written for a paused take (no
+ *    Workbench entry, no journal session, no state beyond the existing
+ *    snapshot). #277: after the send-hide the keyboard re-opens and records —
+ *    continuing a begun take of the same app, starting fresh otherwise.
  *
  * Two Robolectric constraints shape these tests:
  *
@@ -80,6 +81,11 @@ class ImePauseEntryTest {
 
         override fun startIfPermitted() {
             startCalls++
+        }
+
+        override fun requestHideSelf(flags: Int) {
+            // #277: the success path closes the keyboard; under Robolectric the
+            // platform IMM path is meaningless, so the call is swallowed here.
         }
 
         override fun kickRecovery(sessionId: String) {
@@ -481,8 +487,8 @@ class ImePauseEntryTest {
     /**
      * The storm's `onFinishInputView` carries `finishing=true` and the instance
      * has seen `onConfigurationChanged`; the rebind that follows sees a fresh
-     * rotation gate. None of them may pause the take or end the post-send park
-     * — pausing or cancelling a rotation destroyed dictations (#83/#113).
+     * rotation gate. None of them may pause the take — pausing or cancelling a
+     * rotation destroyed dictations (#83/#113).
      */
     @Test
     fun `a rotation storm never pauses the take`() {
@@ -526,7 +532,7 @@ class ImePauseEntryTest {
         controller.cancel()
     }
 
-    // --- the post-send park ends with the keyboard --------------------------
+    // --- the keyboard re-opens and records (F6) -----------------------------
 
     @Test
     fun `closing the keyboard after a send starts a new take on the next entry`() {
@@ -537,10 +543,10 @@ class ImePauseEntryTest {
             VoiceSessionController.Event.Completed(result = Result.success("Hallo Welt"))
         )
 
-        // Nav-bar close: the park must not survive the keyboard.
+        // Nav-bar close (or the send-hide itself): the keyboard is gone.
         service.onWindowHidden()
 
-        // Tap to edit again: the same field now starts a plain fresh take.
+        // Tap to edit again: the same field starts a plain fresh take.
         service.onStartInputView(field(), false)
         service.onInputViewDrawn()
 
@@ -548,8 +554,12 @@ class ImePauseEntryTest {
         assertThat(service.lastEntryAction).isEqualTo(EntryAction.FRESH_START)
     }
 
+    /**
+     * #277: there is no park any more — a rebind without any dismissal records
+     * too (owner decision F6: the re-opened keyboard records right away).
+     */
     @Test
-    fun `without a dismissal the same field still comes back parked (#177)`() {
+    fun `a rebind without a dismissal records again (#277)`() {
         service.onCreateInputView()
         service.onStartInputView(field(), false)
         service.handleCompletedSuccess(
@@ -560,21 +570,22 @@ class ImePauseEntryTest {
         service.onStartInputView(field(), false)
         service.onInputViewDrawn()
 
-        assertThat(service.startCalls).isEqualTo(0)
+        assertThat(service.startCalls).isEqualTo(1)
+        assertThat(service.lastEntryAction).isEqualTo(EntryAction.FRESH_START)
     }
 
-    // --- the parked bar is not a pause --------------------------------------
+    // --- the empty bar is not a pause ---------------------------------------
 
     /**
      * The no-take bar must not read as "a pause that is too deep". #192: it is
-     * the parked-0:00 shape — send disabled (nothing to send), ↺ live as "New
-     * take", the timer visible and pinned to `0:00`. #201/#204 (owner): the bar
+     * the empty look — send disabled (nothing to send), ↺ live as "New take",
+     * the timer visible and pinned to `0:00`. #201/#204 (owner): the bar
      * carries no stage line, exactly like a real pause. A real pause therefore
      * differs only where it matters: send is LIVE, ↺ says "Resume", and the
      * timer shows the BUFFERED time.
      */
     @Test
-    fun `the parked bar differs from a paused one in state only`() {
+    fun `the empty bar differs from a paused one in state only`() {
         val view = service.onCreateInputView()
         val resume = view.findViewById<ImageButton>(R.id.ime_pause_resume_button)
         val send = view.findViewById<ImageButton>(R.id.ime_send_button)

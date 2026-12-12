@@ -34,7 +34,6 @@ internal object RebindChurn {
      */
     data class UiSignature(
         val state: VoiceSessionController.State,
-        val postSendParked: Boolean,
         val llmForcedOff: Boolean
     )
 

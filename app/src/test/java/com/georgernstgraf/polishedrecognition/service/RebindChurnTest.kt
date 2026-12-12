@@ -15,7 +15,7 @@ import org.junit.Test
  */
 class RebindChurnTest {
 
-    private val idle = UiSignature(State.IDLE, postSendParked = false, llmForcedOff = false)
+    private val idle = UiSignature(State.IDLE, llmForcedOff = false)
 
     @Test
     fun `the first render always happens`() {
@@ -31,7 +31,6 @@ class RebindChurnTest {
     fun `every input the render reads repaints when it changes`() {
         listOf(
             idle.copy(state = State.RECORDING),
-            idle.copy(postSendParked = true),
             idle.copy(llmForcedOff = true)
         ).forEach { changed ->
             assertThat(RebindChurn.render(idle, changed)).isTrue()

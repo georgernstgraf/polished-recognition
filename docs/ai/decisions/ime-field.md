@@ -13,6 +13,49 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-12: #277 — Send schließt die Tastatur (Hide, kein IME-Wechsel); der #177-Park fällt
+
+- **Entscheidung (Owner):** nach einem erfolgreichen Send **schließt sich die
+  Sprach-Tastatur** — sie ist aus dem Weg, statt wie eine Tipp-Tastatur stehen
+  zu bleiben. Mechanismus ist der aus #133: **`requestHideSelf(0)`** am Ende
+  des Erfolgspfads, **kein** `switchInputMethod`, **kein** `hideWindow()`. Nur
+  das Verstecken, nie das Weiterschalten: die `default_input_method` bleibt
+  Polished (#155, `pitfalls/ime-field.md`), der nächste Feld-Tap öffnet sie
+  wieder. Das X bleibt der einzige Weg zur Tipp-Tastatur (#175 bleibt in
+  Kraft).
+- **Unbedingt, keine Einstellung (Owner):** eine Präferenz, die nur den
+  entschiedenen Vertrag rückgängig macht, ist die Falle, die #175 schon einmal
+  entsorgt hat.
+- **Der #177-Post-Send-Park fällt vollständig** — `PostSendParkingPolicy`, das
+  IME-Flag `postSendParked`, der `RebindChurn.UiSignature`-Eintrag, der
+  Auto-Start-Gate in `requestAutoStart`, die Feldwechsel-/Dismiss-Aufhebung
+  und `PostSendParkingPolicyTest`. Mit dem Hide hat der Park keinen Zweck
+  mehr: es gibt keine stehende Tastatur, die eine geparkte Leiste zeigen
+  könnte. Die leere Leiste (Send tot, ↺ „New take", Timer `0:00`, kein
+  Stage-Text) bleibt unverändert — sie ist jetzt einfach „kein Take".
+- **Wiedereintritt (F6, Owner: „wir nehmen gleich wieder auf (evtl. resume
+  wenn noch begonnenes da ist)")** — der nächste Bind nimmt auf:
+  `IDLE` + Berechtigung ⇒ `FRESH_START` (frische Aufnahme, kein ↺-Tipp);
+  `PAUSED` **derselben** App ⇒ `RESUME` (Audio hängt an, keine Zeitgrenze);
+  `PAUSED` einer **fremden** App ⇒ Leftover-Politik (#217/#233) und eine
+  frische Aufnahme. Das ist die unveränderte `AutoStartPolicy`; #277 entfernt
+  nur den Gate davor.
+- **Die zwei Ausnahmen (Rescue/Hold):** ein **gehaltenes** Ergebnis (#207,
+  Feld unlesbar) und ein **Rescue** (#186, partial oder leer) schließen die
+  Tastatur **nicht**. Deren Meldung lebt im `ImeToastStripHost` im
+  IME-Fenster und stirbt mit ihm — ein Hide würde Text bzw. Nachricht ins
+  Nichts liefern. Der Fehlerpfad hidet ebenfalls nie.
+- **F5 — die leere Leiste erklärt sich:** entscheidet `onStartInputView`
+  `NONE`, **weil** die Mikrofon-Berechtigung fehlt (`IDLE` +
+  `!hasMicPermission()`), zeigt die IME **eine** Meldung
+  (`R.string.ime_mic_blocked`) — dieselbe Zeile wie der Mikrofon-Abbruch. Bei
+  `NONE` aus anderem Grund (RECORDING/PROCESSING) bleibt es still. Keine neue
+  String-Ressource, kein Layout-Eingriff.
+- **Diagnose:** die neue Trace-Zeile `postSend hide chars=… partial=…` bzw.
+  `postSend keep inserted=… messages=…`; auf dem Gerät liest man danach
+  `onStartInputView … action=FRESH_START|RESUME`.
+- **NO version bump (Owner-Policy).**
+
 ## 2026-12-01: #232 — die Blink-Designentscheidung des Owners: ALPHA, ausschließlich — und das kräftige Rot bleibt
 
 - **Choice**: (`8835a6f`) der Owner stellte die Designentscheidung explizit: „Bis dato wurde das Blinken ausschließlich durch die Veränderung von Alpha-Werten erzeugt. Das ist eine Designentscheidung, die muss festgehalten und befolgt werden." Der #232-Farbwellen-Exkurs (zwei deckende Rots gemischt) ist REVOKDIERT — `PulseAlphaPolicy` (mit `target()`: RECORDING → Breath-Alpha, sonst FULL) und der Alpha-Puls 0,3↔1,0 sind 1:1 zurück, gescoped auf die Aktionsleiste; `PulseColorPolicy` ist wieder die reine Zustands-Schaltentscheidung (statisch rot im RECORDING); die Wellen-Farben (`recording_pulse_red_bright`/`_dark`) sind gelöscht, die Palette trägt wieder EIN `recording_pulse_red` — hell `#D50000`, nacht `#FF1744` (Owner: „Solange das kräftige Rot bleibt, bin ich glücklich"). Die Regel steht in CONVENTIONS.md („The blink rule").
@@ -206,6 +249,10 @@ Option C. Sechs Punkte (Q1–Q6) hat der Owner am 2026-11-23 einzeln entschieden
 
 ## 2026-11-19: #175 — the exit decides the keyboard; `switchBackAfterSend` is gone; the Workbench/IME boundary clarified
 
+**[abgelöst durch #277 — nur die SEND-Hälfte: Send schließt die Tastatur
+jetzt per `requestHideSelf(0)`. Der X-/Gear-Vertrag und die Begründung gegen
+das Setting bleiben in Kraft.]**
+
 - **The contract (owner decision):** **Send** ⇒ Polished stays the default IME
   (#174 delivers the mechanism). **X** ⇒ the previous typing keyboard comes
   back, exactly as before (#155): pause a running take, resolve the last-used
@@ -246,6 +293,10 @@ Option C. Sechs Punkte (Q1–Q6) hat der Owner am 2026-11-23 einzeln entschieden
 - **NO version bump (owner policy).**
 
 ## 2026-11-19: #174 — Send behaves like a normal keyboard: the voice keyboard stays, nothing switches, nothing hides
+
+**[abgelöst durch #277: Send schließt die Tastatur (`requestHideSelf(0)`),
+ohne den IME zu wechseln. „Nothing hides" gilt nicht mehr; „nothing switches"
+bleibt.]**
 
 Owner report: "eine normale Tastatur wird ausgeblendet, wenn ich im
 Navigationsmenü die Pfeiltaste nach unten drücke … unsere Tastatur sollte

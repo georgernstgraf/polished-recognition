@@ -2,7 +2,7 @@ package com.georgernstgraf.polishedrecognition.ui
 
 /**
  * #185: which recovery actions a row may offer — the ONE place the enablement
- * rule lives (house pattern: [WorkbenchActions], `PostSendParkingPolicy`).
+ * rule lives (house pattern: [WorkbenchActions], `HeldDeliveryPolicy`).
  *
  * The asymmetry is deliberate:
  *

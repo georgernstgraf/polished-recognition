@@ -1,7 +1,7 @@
 ---
 type: Decisions
 title: Decisions — Session Lifecycle
-description: Recording state: pause, resume, cancel, auto-start, rotation, the post-send park, the journal and the recovery path.
+description: Recording state: pause, resume, cancel, auto-start, rotation, the post-send handover, the journal and the recovery path.
 tags: [knowledge, decisions, session-lifecycle]
 generated: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
@@ -559,6 +559,11 @@ Store unter `filesDir/journal/<sessionId>/`, kein Anhängsel des Evidence-Stores
   als Regressionsbeweis grün.
 
 ## 2026-11-20: #174/#177 — Post-Send ist ein UI-Parkzustand, kein Controller-State
+
+**[abgelöst durch #277: der Park ist GELÖSCHT (`PostSendParkingPolicy`,
+`postSendParked`, der Auto-Start-Gate). Ein erfolgreicher Send schließt die
+Tastatur per `requestHideSelf(0)`; der nächste Bind nimmt auf (F6). Der
+Controller-State-Teil unten („warum kein PAUSED") bleibt gültig.]**
 
 Nach dem erfolgreichen Senden bleibt die Tastatur stehen (#174) — aber der
 nächste Bind startete sofort eine frische Aufnahme, weil der Auto-Start (#165)

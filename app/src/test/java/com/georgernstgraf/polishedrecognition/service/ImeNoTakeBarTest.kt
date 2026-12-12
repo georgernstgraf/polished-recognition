@@ -25,15 +25,15 @@ import org.robolectric.Shadows.shadowOf
  * #201/#204 (owner): the bar must look like a plain PAUSE at 0:00 — the timer
  * is its only text, no sentence explains the ↺.
  *
- * There is exactly ONE no-take bar: with nothing buffered there is nothing to
- * send, a live ↺ that starts a take, and the timer at `0:00`. The post-send
- * park (#177) is the same bar, identically drawn — the flag now only
- * suppresses the auto-start, it changes no visible pixel.
+ * There is exactly ONE bar with nothing buffered: the EMPTY look — nothing to
+ * send, a live ↺ that starts a take, and the timer at `0:00`. #277 removed the
+ * #177 post-send park (the keyboard closes after a send instead), so this bar
+ * is simply "no take", with no flag and no auto-start suppression behind it.
  *
  * Why one bar and not two: a control may only be live when pressing it has an
  * effect. Before #192, fresh idle had a live-looking plane (disabled) and a
- * pause glyph that did nothing, while the park had ↺ — two looks for the same
- * "nothing buffered" state, one of which read as a deep pause.
+ * pause glyph that did nothing, while the parked bar had ↺ — two looks for the
+ * same "nothing buffered" state, one of which read as a deep pause.
  */
 @RunWith(RobolectricTestRunner::class)
 class ImeNoTakeBarTest {
@@ -48,6 +48,11 @@ class ImeNoTakeBarTest {
 
         override fun startIfPermitted() {
             startCalls++
+        }
+
+        // #277: a readable send closes the keyboard; the platform IMM path is
+        // meaningless under Robolectric, so the call is swallowed here.
+        override fun requestHideSelf(flags: Int) {
         }
 
         override fun insertResultText(text: String) {
@@ -84,7 +89,7 @@ class ImeNoTakeBarTest {
 
     /**
      * A fresh keyboard: nothing was dictated, nothing was sent — and the bar
-     * is already the parked-0:00 shape, not a third "empty" look.
+     * IS the empty look: nothing buffered, ↺ live, `0:00`.
      */
     @Test
     fun `a fresh idle bar looks like a plain pause at 0 00`() {
@@ -128,10 +133,8 @@ class ImeNoTakeBarTest {
     }
 
     /**
-     * After a send the SAME bar comes back, identically drawn (#201/#204): same
-     * enabled/disabled set, same `0:00`, no stage line. The park keeps its
-     * effect — it suppresses the auto-start (#177) — but has no look of its
-     * own any more.
+     * After a send the bar is the same empty bar — one look, no park, no
+     * suppression; the next bind records (F6 in #277).
      */
     @Test
     fun `after a send the same bar comes back unchanged`() {

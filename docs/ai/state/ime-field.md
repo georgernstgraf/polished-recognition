@@ -11,6 +11,38 @@ status: stable
 
 # Project State — IME and the Target Field
 
+## #277 — Send schließt die Tastatur; der #177-Park ist gelöscht (2026-12-12, implementiert — Owner-Gerätecheck offen)
+
+- **Was:** `handleCompletedSuccess` hidet nach einem sauberen Insert per
+  `requestHideSelf(0)` — kein `switchInputMethod`, kein `windowHide` —, wenn
+  `inserted && messages.isEmpty()`. Ein gehaltenes Ergebnis (#207) und jeder
+  Rescue (#186) behalten die Tastatur, weil ihre Meldung im
+  `ImeToastStripHost` im IME-Fenster lebt und mit ihm stirbt. Neue Trace-Zeile:
+  `postSend hide chars=… partial=…` bzw. `postSend keep inserted=… messages=…`.
+- **Gelöscht:** `service/PostSendParkingPolicy` + `PostSendParkingPolicyTest`,
+  das IME-Flag `postSendParked`, der Auto-Start-Gate in `requestAutoStart`, die
+  `FIELD_CHANGED`/`DISMISSED`-Aufhebung, `applyParkingEvent` und der
+  `RebindChurn.UiSignature`-Eintrag (die Signatur hat wieder zwei Felder:
+  `state` + `llmForcedOff`).
+- **F5:** entscheidet `onStartInputView` `NONE`, weil die Mikrofon-Berechtigung
+  fehlt (`IDLE` + `!hasMicPermission()`), zeigt die IME genau eine Meldung
+  (`R.string.ime_mic_blocked`) — dieselbe Zeile wie der Mikrofon-Abbruch. Sie
+  sitzt NACH dem Outcome-Switch, damit ein Rotations-FREEZE sie nicht
+  wiederholt; `NONE` aus anderem Grund (RECORDING/PROCESSING) bleibt still.
+  Keine neue String-Ressource, kein Layout-Eingriff.
+- **Tests:** `ImeCompletedHandoverTest` 8→12 (Hide-Pins inkl. Redelivered,
+  F6-Resume hinter dem Send-Hide, F6-Gegenprobe fremde App, F5-Meldung +
+  Gegenprobe mit Berechtigung, Rescue-Keep), `ImeHeldDeliveryTest` 7 (der Hold
+  hidet nie, der lesbare Send hidet), `ImePauseEntryTest` 17 (Rebind ohne
+  Dismissal nimmt auf), `ImeNoTakeBarTest` 3, `RebindChurnTest` 11. Suite grün,
+  Lint sauber, Release warnungsfrei.
+- **Owner-Check (offen, neun Punkte im Issue):** Send ⇒ Tastatur weg; Feld-Tap
+  ⇒ nimmt sofort auf; pausierter Take derselben App ⇒ `RESUME`; fremde App ⇒
+  frische Aufnahme; offline/Rescue ⇒ Tastatur bleibt + eine Meldung;
+  Workbench-Raw-Feld ruhig; Drehen nach dem Send fügt genau einmal ein;
+  akzeptierter Re-Show (`postSend hide …` + `action=FRESH_START|RESUME` im
+  `ime-lifecycle.log`); Mikrofon verweigert ⇒ leere Leiste + Meldung.
+
 ## #232 — IME-Redesign: die Vorschau ganz oben (wachsen + scrollen), nur die Aktionsleiste blinkt, Farbverlauf statt Alpha (2026-12-01, `d9b10e7` — #232 geschlossen; der Blink-/Palette-Vertrag ist seither mehrfach weitergebaut, siehe #238 und #270)
 
 - **Was:** drei Einheiten in einem Commit. **(a) Layout:** die Mitschrift sitzt GANZ OBEN (über `ime_row_top`, die über `ime_row_buttons` bleibt; Toast-Strip #222 bleibt temporäres erstes Kind). **(b) Wachsen + scrollen:** der TextView (keine `maxLines` mehr) liegt in `service/MaxHeightScrollView` — die Plattform-`ScrollView` hat kein `setMaxHeight` (das gehört `ProgressBar`); Cap = halb des restlichen Platzes (`ImeTranscriptHeightPolicy`, rein; fixe Zeilen on demand gemessen — kein Layout-Rennen bei First-Show/Restore/Rotation); `fadeScrollbars=false` + permanenter Daumen (`ime_scrollbar_thumb`); Auto-Scroll zum neuesten Ende über einen Layout-Change-Listener (Parameter 5 = das NEUE Bottom — ein `post` liest veraltete Höhen, `scrollTo` clampt). **(c) Blink:** nur die Aktionsleiste blinkt; Config-Leiste + Mitschrift statisch rot im RECORDING, PAUSED pinnt alles neutral; das Nacht-„Rosa" `#FF8A80` gelöscht, Palette `#D50000` hell / `#FF1744` nacht. **Der Blink ist SEIT DEM OWNER-EINSPRUCH (2026-12-01, `8835a6f`) wieder ein Alpha-Puls (0,3↔1,0, sine #87) — die Farbe bleibt statisch; der #232-Farbwellen-Exkurs (`PulseColorPolicy.blink`/`PulseLevelPolicy`) ist revoked, die Regel steht in CONVENTIONS.md („The blink rule").**

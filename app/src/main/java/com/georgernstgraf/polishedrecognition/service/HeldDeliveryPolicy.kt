@@ -3,10 +3,10 @@ package com.georgernstgraf.polishedrecognition.service
 /**
  * #207: what happens to a polished result that could not be delivered at
  * Send because the field was unreadable — the device case (2026-11-25): two
- * sends parked `outcome=UNREADABLE` and were cleared by the resume tap with
- * no evidence the text ever arrived anywhere. The hold is IME-instance
- * state; this decision runs at every readable moment afterwards (the resume
- * tap, the next bind) and the teardown forces the salvage.
+ * sends HELD their result `outcome=UNREADABLE` and were cleared by the resume
+ * tap with no evidence the text ever arrived anywhere. The hold is IME-
+ * instance state; this decision runs at every readable moment afterwards (the
+ * resume tap, the next bind) and the teardown forces the salvage.
  *
  * #192 target rule: the ORIGIN identity decides — a hold without one is
  * never inserted into "whatever field is bound now", it is salvaged to the

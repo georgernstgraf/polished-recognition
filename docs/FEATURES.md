@@ -3,6 +3,11 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- After you send, the voice keyboard closes so it is out of your way — it only
+  hides, so the next text field you tap brings it back and starts recording
+  right away; a take you had paused in the same app is continued instead.
+  (2026-12-12, #277)
+
 - A collapsed Workbench now uses the room it has: with both fields folded, the
   lower (polished) reading area fills the space down to its bottom bar — no text
   cut off behind the bar, no empty strip in front of it — while the upper field
