@@ -620,15 +620,16 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
 - **Issues:** Epic #235 mit Sub-Issues #236 (CLOSED — 7 Baseline-Screenshots
   vom A03, `535b6ef`), #237 (CLOSED — Matrix + Dossier + Owner-Wahl „warm";
   mit Transparenz-Korrektur: das Dossier stammte von einem Modell OHNE
-  Bild-Input — die Wahl trägt, weil der Owner selbst sah), #238 (IMPLEMENTIERT
-  `a57a8cd`, `owner-verdict` — zentrale Palette-Rollen
+  Bild-Input — die Wahl trägt, weil der Owner selbst sah), #238 (GESCHLOSSEN
+  2026-12-12 nach Owner-Verdikt am OnePlus 7T; implementiert `a57a8cd` — zentrale Palette-Rollen
   `surface`/`surface_card`/`card_outline`/`accent_red`/`accent_on_red`,
   Workbench-Karten als gestapelte ShapeDrawables ohne Wrapper-ViewGroup (die
   #239-Höhenarithmetik bleibt intakt), rote Sprach-Pillen, Nacht-Zwilling mit
   #D32F2F statt Pulse-Rot #FF1744 — Weiß-auf-#FF1744 = 3.85:1 < 4.5-Gate;
   Contrast-Audit worst 4.92/4.98, `SurfacePaletteContrastTest` pinnt),
   #242 (OFFEN — als nächstes: Wrap-Spinner + ✦-Raumschiff 90° CW). Dazu:
-  #239/#240 (IMPLEMENTIERT `2632ccc`, `owner-verdict`): zugeklappt ~5
+  #239/#240 (GESCHLOSSEN 2026-12-12 nach Owner-Verdikt am 7T; implementiert
+  `2632ccc`, ihr Vertrag lebte im Sandwich #249/#270 weiter): zugeklappt ~5
   scrollbare, nicht editierbare Zeilen (`WorkbenchRawHeights.collapsedCapPx`,
   einzeilige Preview GELÖSCHT), ausgeklappt #232-Cap über
   `fixedRowsPx` (schließt Raw-Scroller UND Polished aus — ein langer
@@ -637,9 +638,11 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   Nutzer-Touch; Caret-Follow innen via #232-Layout-Change-Hook);
   `WorkbenchRawContractTest` pinnt den Vertrag). #241 (CLOSED —
   `docs/IDEAS.md`, `d43e49d`).
-- **Beide Builds sind in-place auf dem A03** (2632ccc 22:04, a57a8cd vom
-  Subagenten; Tastatur-Default + uimode zurückgesetzt). Die Owner-Checks
-  (4 Punkte je Issue) stehen in den Issue-Kommentaren von #238/#239/#240.
+- **Beide Builds waren in-place auf dem A03** (2632ccc 22:04, a57a8cd vom
+  Subagenten; Tastatur-Default + uimode zurückgesetzt). **Owner-Check
+  2026-12-12 auf dem OnePlus 7T (Release `15ee569`): alle drei bestanden**
+  („they all pass") — die 4-Punkte-Checklisten stehen in den Issue-Kommentaren
+  von #238/#239/#240; das Rest-Redesign läuft über #235.
 - **Bildlese-Regel (aus der #237-Korrektur):** GLM-Flash-Instanzen haben
   KEINEN Bild-Input — Bildinhalte nie als beobachtet behaupten; visuelle
   Verifikation = Script-Messung (Contrast-Audit) oder Owner-Blick.

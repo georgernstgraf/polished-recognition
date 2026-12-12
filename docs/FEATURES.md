@@ -3,6 +3,13 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The Workbench wears a warm, central color world: paper ground, cream cards
+  separated by a hairline instead of shadows, and the language and polish rows
+  as strong red pills — with a night twin, while the keyboard bar keeps its
+  calm red. (2026-12-12, #238)
+- Nothing you do while dictating can shift the Workbench page: the text grows
+  inside its field, the bars stay where they are, and scrolling is always your
+  own move. (2026-12-12, #239, #240)
 - Sharing a dictation now carries a headline: the ✦ run also writes a one-line
   summary, and a target app that reads a title (the GitHub app, for an issue)
   gets it as the title while the text stays the body. The same summary leads the
