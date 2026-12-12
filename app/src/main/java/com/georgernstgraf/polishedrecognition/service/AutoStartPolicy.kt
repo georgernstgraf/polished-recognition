@@ -4,6 +4,15 @@ import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 
 object AutoStartPolicy {
 
+    /**
+     * #284: how long after a Workbench Back the next bind still counts as
+     * "the owner just left the Workbench". Mirrors [RotationGate.FRESH_WINDOW_MS]
+     * — inclusive upper bound, sentinel `0` = not armed. Owner's call: a short
+     * window (~2 s), no longer; a slow rebind defeats the gate and the
+     * `workbenchExit=` trace proves it.
+     */
+    const val WORKBENCH_EXIT_WINDOW_MS = 2_000L
+
     enum class EntryAction {
         /** Continue the paused dictation: foreground + `resume()` (appends to the old audio). */
         RESUME,
@@ -53,21 +62,54 @@ object AutoStartPolicy {
      * call): a take paused on an earlier day still belongs to its app, so it can
      * join a much later dictation in that same app.
      *
+     * ## The Workbench exit (#284)
+     *
+     * Back out of the Workbench hands focus back to the destination app, the
+     * system re-shows the IME, and a plain IDLE bind used to start a fresh
+     * take the owner never asked for — he left to paste what he had just
+     * produced. One-shot gate: `WorkbenchActivity.onBackPressed` arms an
+     * app-scoped mark, the next bind consumes it and suppresses the IDLE
+     * auto-start (`suppressFreshStart`). The keyboard is allowed back; only
+     * the recording is not. Still no reason and no time input on the paused
+     * side — the window belongs to the exit mark alone ([workbenchExitFresh]).
+     *
      * @param sameTarget the app bound now is the one the paused take belongs to
      *   ([VoiceSessionController.pausedPackage] against the bound package; a
      *   snapshot without one falls back to the last served field).
+     * @param suppressFreshStart #284: the previous bind was a Back out of the
+     *   Workbench, inside [WORKBENCH_EXIT_WINDOW_MS]. It turns the IDLE
+     *   auto-start into [EntryAction.NONE] — the keyboard may come back into
+     *   the destination app, but it must not record; the owner returns to
+     *   paste or type, and ↺ starts a take deliberately. Deliberately a
+     *   ONE-SHOT bind gate, not a state: the IME marks it armed, the next
+     *   bind consumes it, and a stale mark can never leak into a later field.
+     *   This is NOT the deleted #177 post-send park (a state that needed its
+     *   own release rules). Only the IDLE branch is affected: a PAUSED take
+     *   keeps today's app-switch behaviour exactly (#192/#281), and
+     *   RECORDING/PROCESSING stay untouched.
      */
     fun entryAction(
         state: VoiceSessionController.State,
         sameTarget: Boolean,
-        hasMicPermission: Boolean
+        hasMicPermission: Boolean,
+        suppressFreshStart: Boolean = false
     ): EntryAction {
         if (!hasMicPermission) return EntryAction.NONE
         return when (state) {
-            VoiceSessionController.State.IDLE -> EntryAction.FRESH_START
+            VoiceSessionController.State.IDLE ->
+                if (suppressFreshStart) EntryAction.NONE else EntryAction.FRESH_START
             VoiceSessionController.State.PAUSED ->
                 if (sameTarget) EntryAction.RESUME else EntryAction.FRESH_START
             else -> EntryAction.NONE
         }
     }
+
+    /**
+     * #284: is a Workbench-exit mark still fresh? Mirrors
+     * [RotationGate.isFresh]: the sentinel `0` means "not armed", and the
+     * window bound is inclusive ([WORKBENCH_EXIT_WINDOW_MS] ms after the Back
+     * still suppresses; one ms later the gate is open again).
+     */
+    fun workbenchExitFresh(armedAtMs: Long, nowMs: Long): Boolean =
+        armedAtMs > 0L && nowMs - armedAtMs <= WORKBENCH_EXIT_WINDOW_MS
 }

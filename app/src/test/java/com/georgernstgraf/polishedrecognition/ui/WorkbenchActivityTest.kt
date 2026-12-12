@@ -2126,6 +2126,10 @@ class WorkbenchActivityTest {
 
         assertThat(activity.isFinishing).isTrue()
         assertThat(ime.isSoftInputVisible).isFalse()
+        // #284: the second half — hiding the window alone cannot stop the
+        // destination's bind from starting a fresh take. Back arms the
+        // one-shot gate BEFORE it leaves; the IME consumes it on the next bind.
+        assertThat(context.workbenchExitMs).isGreaterThan(0L)
     }
 
     /**

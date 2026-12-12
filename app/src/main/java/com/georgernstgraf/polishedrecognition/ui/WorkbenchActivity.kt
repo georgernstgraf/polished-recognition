@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.text.Editable
@@ -700,6 +701,12 @@ class WorkbenchActivity : Activity() {
     @Deprecated("Overrides the classic back path, the live one in this app (#284)")
     @Suppress("DEPRECATION", "GestureBackNavigation")
     override fun onBackPressed() {
+        // #284: FIRST arm the one-shot auto-start gate — the destination app
+        // regains focus and its IME bind must not start a fresh take. Only the
+        // mark is written here: the window and the state condition live in
+        // `AutoStartPolicy`, never in the activity (Back without a take and
+        // Back with a paused take then differ exactly as the policy says).
+        app.workbenchExitMs = SystemClock.uptimeMillis()
         dropKeyboard()
         super.onBackPressed()
     }

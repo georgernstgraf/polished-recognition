@@ -16,14 +16,20 @@ import org.junit.Test
  * There is deliberately no reason and no time dimension: every pause continues
  * in its own app, however long ago ("always continue, no exceptions"), and
  * nothing else continues anywhere.
+ *
+ * #284 adds exactly one time input, and it does not decide about a pause: the
+ * Workbench-exit mark suppresses the IDLE auto-start for a short window after
+ * a Back out of the Workbench (the owner left to paste or type, and ↺ starts a
+ * take deliberately). One-shot, consumed by the next bind.
  */
 class AutoStartPolicyTest {
 
     private fun action(
         state: State,
         sameTarget: Boolean = true,
-        permission: Boolean = true
-    ) = AutoStartPolicy.entryAction(state, sameTarget, permission)
+        permission: Boolean = true,
+        suppress: Boolean = false
+    ) = AutoStartPolicy.entryAction(state, sameTarget, permission, suppressFreshStart = suppress)
 
     @Test
     fun `IDLE with permission fresh-starts`() {
@@ -79,5 +85,56 @@ class AutoStartPolicyTest {
             assertThat("${row.state}/sameTarget=${row.sameTarget}" to action(row.state, row.sameTarget))
                 .isEqualTo("${row.state}/sameTarget=${row.sameTarget}" to row.expected)
         }
+    }
+
+    // --- #284: the Workbench-exit gate -------------------------------------
+
+    /**
+     * The owner's flow: Back out of the Workbench, land in Markor, the IME
+     * binds — and the band must be empty, not recording. Only the IDLE branch
+     * changes; everything else is the matrix above, byte for byte.
+     */
+    @Test
+    fun `a Workbench exit suppresses the IDLE auto-start in either app`() {
+        assertThat(action(State.IDLE, sameTarget = true, suppress = true))
+            .isEqualTo(EntryAction.NONE)
+        assertThat(action(State.IDLE, sameTarget = false, suppress = true))
+            .isEqualTo(EntryAction.NONE)
+    }
+
+    /** A paused take keeps today's app-switch rules — Back without Send is no special case. */
+    @Test
+    fun `a Workbench exit leaves the PAUSED branch untouched`() {
+        assertThat(action(State.PAUSED, sameTarget = true, suppress = true))
+            .isEqualTo(EntryAction.RESUME)
+        assertThat(action(State.PAUSED, sameTarget = false, suppress = true))
+            .isEqualTo(EntryAction.FRESH_START)
+    }
+
+    @Test
+    fun `a Workbench exit touches neither live sessions nor a missing permission`() {
+        listOf(State.RECORDING, State.PROCESSING).forEach { state ->
+            listOf(false, true).forEach { sameTarget ->
+                assertThat(action(state, sameTarget, suppress = true)).isEqualTo(EntryAction.NONE)
+            }
+        }
+        State.entries.forEach { state ->
+            assertThat(action(state, sameTarget = true, permission = false, suppress = true))
+                .isEqualTo(EntryAction.NONE)
+        }
+    }
+
+    /**
+     * The window mirrors [RotationGate.isFresh]: `0` = not armed, the bound is
+     * inclusive, and one millisecond past it the gate is open again.
+     */
+    @Test
+    fun `the exit window is two seconds, inclusive, with zero as the unarmed sentinel`() {
+        val now = 1_000_000L
+        assertThat(AutoStartPolicy.workbenchExitFresh(0L, now)).isFalse()
+        assertThat(AutoStartPolicy.workbenchExitFresh(now, now)).isTrue()
+        assertThat(AutoStartPolicy.workbenchExitFresh(now - 1_999L, now)).isTrue()
+        assertThat(AutoStartPolicy.workbenchExitFresh(now - 2_000L, now)).isTrue()
+        assertThat(AutoStartPolicy.workbenchExitFresh(now - 2_001L, now)).isFalse()
     }
 }

@@ -685,10 +685,21 @@ open class PolishedVoiceInputIME : InputMethodService() {
         // TARGET app. Computed here (before the outcome switch) so the trace,
         // the tests and the provisional (rotation-deferred) resume all read
         // the SAME value.
+        //
+        // #284: the Workbench-exit mark is consumed HERE, once — the first bind
+        // after a Back out of the Workbench is the only one that may see it. A
+        // FREEZE/CANCEL bind burns it too, which is harmless: no take would
+        // have started there anyway. Read the value BEFORE clearing it, so the
+        // trace carries what was decided (a post-clear read would always say
+        // false).
+        val workbenchExitArmed = app.workbenchExitMs
+        val workbenchExit = AutoStartPolicy.workbenchExitFresh(workbenchExitArmed, now)
+        app.workbenchExitMs = 0L
         val action = AutoStartPolicy.entryAction(
             state = controller.state,
             sameTarget = sameTarget,
-            hasMicPermission = hasMicPermission()
+            hasMicPermission = hasMicPermission(),
+            suppressFreshStart = workbenchExit
         )
         lastEntryAction = action
         configChangeInProgress = false
@@ -696,7 +707,8 @@ open class PolishedVoiceInputIME : InputMethodService() {
         ImeLifecycleTrace.log(
             this, "onStartInputView",
             "restarting=$restarting state=${controller.state} outcome=$outcome " +
-                "action=$action pausedPkg=${controller.pausedPackage()} " +
+                "action=$action workbenchExit=$workbenchExit " +
+                "pausedPkg=${controller.pausedPackage()} " +
                 "sameTarget=$sameTarget restored=$restoredSnapshot " +
                 "sameField=$sameField gateFresh=$gateFresh " +
                 RebindChurn.churnLine(
@@ -742,7 +754,10 @@ open class PolishedVoiceInputIME : InputMethodService() {
         // checkMicAccess); this is the same sentence for the refused bind. It
         // sits AFTER the outcome switch so a rotation storm (FREEZE) never
         // repeats it, and it names the permission as the reason: a NONE for a
-        // live session (RECORDING/PROCESSING) stays silent.
+        // live session (RECORDING/PROCESSING) stays silent. #284: the
+        // Workbench-exit suppression produces the same NONE with the
+        // permission GRANTED, so this branch stays quiet there too — the empty
+        // bar tells the owner everything, no sentence needed.
         if (action == AutoStartPolicy.EntryAction.NONE &&
             controller.state == VoiceSessionController.State.IDLE &&
             !hasMicPermission()

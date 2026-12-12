@@ -406,6 +406,19 @@ class PolishedRecognitionApp : Application() {
     var imeLastField: com.georgernstgraf.polishedrecognition.service.RotationGate.FieldId? = null
 
     /**
+     * #284: uptime ms of the last Back out of the Workbench, or `0` when no
+     * exit is pending. Armed by `WorkbenchActivity.onBackPressed`, consumed by
+     * the NEXT IME bind (`AutoStartPolicy.workbenchExitFresh` decides whether
+     * it is still within the window, then the bind clears it), and a stale
+     * mark self-cleans through that same window. App-scoped for the same
+     * reason as [imeConfigChangeMs]: the IME service instance can die between
+     * the Workbench and the destination app (Oplus), and an instance flag
+     * would never reach the instance that sees the destination's bind.
+     */
+    @Volatile
+    var workbenchExitMs: Long = 0L
+
+    /**
      * The field the current dictation was SENT from (#118), captured by
      * `PolishedVoiceInputIME` at send time. The insertion breadcrumb compares
      * it against the field at delivery: a pendingResult re-delivery across a
