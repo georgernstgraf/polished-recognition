@@ -65,7 +65,9 @@ status: stable
   `startMicForeground()` übersprang den echten Assert und postete nur den Text
   (#165 „silent recording"). Der Fix ist gegen alle drei gerüstet: explizites,
   idempotentes Cancel **nach** der Freigabe und ein Flag, das nach einem echten
-  Dismissal nicht mehr lügt.
+  Dismissal nicht mehr lügt. **Keiner dieser Pfade ist auf unseren Geräten
+  reproduziert** — die Messung unten fiel auf beiden Geräten negativ aus; der
+  Fix ist damit defensiv, nicht bewiesen.
 - **Nicht geändert (F1, Plan-Review N1):** kein Umbau des PROCESSING-Zweigs auf
   `startForeground`, kein Eingriff in `RebindChurn`/`UiSignature` — der
   Churn-Pin (`ImeRebindChurnTest` „an identical notification and foreground
@@ -75,18 +77,28 @@ status: stable
   so the next take re-asserts" (fällt ohne den Reset: erwartet 2 Asserts, ist
   1 — geprüft durch temporäres Entfernen der Zeile) und „processing then idle
   leaves no notification behind" (Regressionsnetz; Robolectric cancelt in
-  `stopForeground` selbst, der Fixbeweis ist die Gerätemessung).
+  `stopForeground` selbst — und die Gerätemessung hat den Mechanismus NICHT
+  bestätigt, siehe unten).
 - **Verifikation:** V1 gezielt grün (30 Tests), V2 volle Suite erzwungen grün,
-  `lintDebug` sauber, `assembleRelease` ohne `w:`. **Offen: die Gerätemessung**
-  (V-A) — beide Diagnosegeräte waren bei der Umsetzung PIN-gesperrt (Pixel 10a
-  `68251JEA307489`, S5 `d890cc9e`), sie wird im Owner-Durchgang nachgeholt.
-  **Der 10a-Anlauf ist gefahren und NEGATIV (2026-12-12):** dort war
-  `POST_NOTIFICATIONS` nie erteilt (die Meldung war unsichtbar, nicht abwesend)
-  und der Provider antwortet in ~1,8 s auch für 2:40 Audio — der Dienst besitzt
-  die Meldung zum Freigabe-Zeitpunkt also noch, in 7 Sends kein Reproduktionsfall
-  (`numPostedByApp=7`, `numRemovedByApp=7`). Die Vorher/Nachher-Messung gehört
-  auf das 7T (`f6de166c`, Pre-Fix-Build), nicht auf den 10a; die zwei Fallen
-  stehen in [pitfalls/device-lab.md](../pitfalls/device-lab.md).
+  `lintDebug` sauber, `assembleRelease` ohne `w:`.
+- **Die Gerätemessung ist NICHT mehr offen — sie wurde auf BEIDEN Geräten
+  gefahren und fiel NEGATIV aus (2026-12-12):** der Zustand ist auf Pre-Fix-Code
+  nirgends reproduziert, der Fix ist damit **defensiv, nicht bewiesen**.
+  Pixel 10a (`68251JEA307489`): `POST_NOTIFICATIONS` nie erteilt (Meldung
+  unsichtbar) und ein Provider, der in ~1,8 s auch für 2:40 Audio antwortet —
+  in 7 Sends kein Fall (`numPostedByApp=7`, `numRemovedByApp=7`). OnePlus 7T
+  (`f6de166c`, Pre-Fix-`1.6.2` per `dexdump` als gemessener Build bewiesen):
+  Flugmodus-Send → Meldung ≤ 1 s weg, Netz-Send mit Einfügung → 0,2 s nach dem
+  FGS-Step-down; `dumpsys notification` zeigt, dass eine same-id-`notify()` auf
+  Android 12/ColorOS die FGS-Ownership behält, `stopForeground(REMOVE)` sie also
+  korrekt entfernt. Auch der `foregroundAsserted`-Reset ist über den normalen
+  Dismissal-Pfad unerreichbar (das Dismissal pausiert den Take und
+  `stopMicForeground()` hatte das Flag schon fallen lassen). Der 15:10-Screenshot
+  des Owners bleibt der einzige Beleg, dass der Zustand existiert. **Der Fix ist
+  auf dem 7T in-place installiert (`lastUpdateTime` 2026-12-12 18:22:40,
+  `firstInstallTime` unverändert); das Issue bleibt offen für ein
+  Wiederauftreten.** Messverfahren, Lauf-Tabelle und die zwei widerlegten
+  Annahmen: [pitfalls/device-lab.md](../pitfalls/device-lab.md).
 
 ## #277 — der Post-Send-Park ist weg: der nächste Bind nimmt auf (F6) (2026-12-12, `44390ec` — GESCHLOSSEN, Owner-Verdikt am Gerät: „es funktioniert eigentlich alles sehr sehr gut")
 

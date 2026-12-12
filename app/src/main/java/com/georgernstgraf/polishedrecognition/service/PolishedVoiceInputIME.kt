@@ -2084,13 +2084,16 @@ open class PolishedVoiceInputIME : InputMethodService() {
 
     private fun stopMicForeground() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        // #280: `stopForeground` only removes the notification while the
-        // service OWNS it as its foreground notification. The text may have
-        // been posted by a plain `notify()` (#118 Phase C) or its FGS may have
-        // lost the while-in-use type when the window was hidden (#165/#277) —
-        // then the message survives the release and the status bar keeps
-        // claiming a running take. Cancel it explicitly, idempotently, AFTER
-        // the release.
+        // #280: defensive. `stopForeground` only removes the notification while
+        // the service OWNS it as its foreground notification, so a message that
+        // in principle outlives the release — a plain `notify()` (#118 Phase C)
+        // after the FGS lost its while-in-use type at hide time (#165/#277) —
+        // would stay in the bar and keep claiming a running take. That
+        // mechanism is NOT reproduced on our devices (Android 12/ColorOS keeps
+        // FGS ownership across a same-id notify(), so the release does remove
+        // it; see docs/ai/pitfalls/device-lab.md); the explicit, idempotent
+        // cancel after the release costs nothing and covers the owner-reported
+        // state regardless.
         try {
             getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
         } catch (_: Exception) {
