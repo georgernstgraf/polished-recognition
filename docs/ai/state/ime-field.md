@@ -11,7 +11,7 @@ status: stable
 
 # Project State — IME and the Target Field
 
-## #277 — Send schließt die Tastatur; der #177-Park ist gelöscht (2026-12-12, implementiert — Owner-Gerätecheck offen)
+## #277 — Send schließt die Tastatur; der #177-Park ist gelöscht (2026-12-12, `44390ec` — GESCHLOSSEN, Owner-Verdikt am Gerät: „es funktioniert eigentlich alles sehr sehr gut")
 
 - **Was:** `handleCompletedSuccess` hidet nach einem sauberen Insert per
   `requestHideSelf(0)` — kein `switchInputMethod`, kein `windowHide` —, wenn
@@ -24,6 +24,11 @@ status: stable
   `FIELD_CHANGED`/`DISMISSED`-Aufhebung, `applyParkingEvent` und der
   `RebindChurn.UiSignature`-Eintrag (die Signatur hat wieder zwei Felder:
   `state` + `llmForcedOff`).
+- **Gerätebefund (2026-12-12, OnePlus 7T, `owner-verdict`):** alle Checkpoints
+  gut — Send versteckt die Tastatur sofort, der Wiedereintritt nimmt frisch auf
+  bzw. setzt fort, und im **Flugmodus** bleibt das IME zu und **kein Text geht
+  verloren**, auch ohne die Rescue-in-Workbench-Checkbox. Neue Beobachtung: die
+  FGS-Meldung „Processing voice input…" überlebt den Send — als #280 aufgelöst.
 - **F5:** entscheidet `onStartInputView` `NONE`, weil die Mikrofon-Berechtigung
   fehlt (`IDLE` + `!hasMicPermission()`), zeigt die IME genau eine Meldung
   (`R.string.ime_mic_blocked`) — dieselbe Zeile wie der Mikrofon-Abbruch. Sie

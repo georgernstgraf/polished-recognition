@@ -11,7 +11,7 @@ status: stable
 
 # Project State — Session Lifecycle
 
-## #277 — der Post-Send-Park ist weg: der nächste Bind nimmt auf (F6) (2026-12-12, implementiert — Owner-Gerätecheck offen)
+## #277 — der Post-Send-Park ist weg: der nächste Bind nimmt auf (F6) (2026-12-12, `44390ec` — GESCHLOSSEN, Owner-Verdikt am Gerät: „es funktioniert eigentlich alles sehr sehr gut")
 
 - **Was:** `service/PostSendParkingPolicy`, das IME-Flag `postSendParked`, der
   Auto-Start-Gate in `requestAutoStart`, die `FIELD_CHANGED`/`DISMISSED`-
@@ -25,8 +25,9 @@ status: stable
   `ImeStartDecision` und `ImeLeftoverPolicy` sind unangetastet — #277 entfernt
   nur den Gate davor; die Matrix ist jetzt wieder wirksam.
 - **#233:** unverändert (der untouched Take < 3 s wird weiter still gekillt) —
-  der Re-Show nach dem Hide erzeugt aber genau diese Konstellation (frischer
-  Take, sofort wieder gepaust), deshalb im selben Gerätedurchgang mitprüfen.
+  der Re-Show nach dem Hide erzeugt aber genau diese Konstellation. Der
+  Owner-Verdikt-Durchgang zu #277 hat den 0-s-Fall nicht ausdrücklich
+  angesprochen; #233 bleibt mit `owner-verdict` in der Verdikt-Queue.
 - **Tests:** `ImePauseEntryTest` (Rebind ohne Dismissal nimmt auf, fremde App
   bleibt `FRESH_START`), `ImeCompletedHandoverTest` (F6-Resume unmittelbar
   hinter dem Send-Hide, `startCalls == 0`).
