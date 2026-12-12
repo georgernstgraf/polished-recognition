@@ -360,3 +360,8 @@ The transcription pipeline resolves the following template variables at runtime.
   (cron Mo 09:00 Europe/Vienna, Agent `issue-janitor` in opencode-helpers, Model gepinnt)
   schließt `owner-verdict`-Issues nach 30 Tagen ohne Owner-Beschwerde als „tested / no
   longer a problem"; Reopen ist jederzeit möglich. Kein Telegram-Intake (Owner: nein).
+- **`docs/design/ui/` sind editierbare Abbilder, keine zweite Design-Wahrheit
+  (2026-12-12, #285):** `workbench.html` und `ime.html` zeigen das Layout als
+  Pseudo-HTML mit Blocknummern; der Owner editiert sie und zeigt auf einen Block —
+  das ist die Absicht, die Wahrheit bleibt `res/layout/`, und jedes `data-id` muss
+  dort als `android:id` existieren (`scripts/check-ui-mockup.py`, läuft im pre-push).

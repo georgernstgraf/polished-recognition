@@ -3,3 +3,4 @@ set -euo pipefail
 
 echo "=== pre-push: running all tests and lint ==="
 ./gradlew test lintDebug
+python3 scripts/check-ui-mockup.py
