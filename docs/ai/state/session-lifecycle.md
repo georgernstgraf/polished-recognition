@@ -80,6 +80,13 @@ status: stable
   `lintDebug` sauber, `assembleRelease` ohne `w:`. **Offen: die Gerätemessung**
   (V-A) — beide Diagnosegeräte waren bei der Umsetzung PIN-gesperrt (Pixel 10a
   `68251JEA307489`, S5 `d890cc9e`), sie wird im Owner-Durchgang nachgeholt.
+  **Der 10a-Anlauf ist gefahren und NEGATIV (2026-12-12):** dort war
+  `POST_NOTIFICATIONS` nie erteilt (die Meldung war unsichtbar, nicht abwesend)
+  und der Provider antwortet in ~1,8 s auch für 2:40 Audio — der Dienst besitzt
+  die Meldung zum Freigabe-Zeitpunkt also noch, in 7 Sends kein Reproduktionsfall
+  (`numPostedByApp=7`, `numRemovedByApp=7`). Die Vorher/Nachher-Messung gehört
+  auf das 7T (`f6de166c`, Pre-Fix-Build), nicht auf den 10a; die zwei Fallen
+  stehen in [pitfalls/device-lab.md](../pitfalls/device-lab.md).
 
 ## #277 — der Post-Send-Park ist weg: der nächste Bind nimmt auf (F6) (2026-12-12, `44390ec` — GESCHLOSSEN, Owner-Verdikt am Gerät: „es funktioniert eigentlich alles sehr sehr gut")
 
