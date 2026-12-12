@@ -1198,9 +1198,9 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * app ([AutoStartPolicy], owner decision F6 in #277). Leaving the voice
      * keyboard for good stays the X's job (#155, contract in #175).
      *
-     * This supersedes #174 ("inserts and nothing else") and removes the #177
-     * post-send park with it: there is no parked bar any more, because there
-     * is no keyboard on screen to show one.
+     * This supersedes #174 (Send used to leave the keyboard untouched) and
+     * removes the #177 post-send park with it: there is no parked bar any
+     * more, because there is no keyboard on screen to show one.
      *
      * The controller has already stopped the recording when this runs and
      * emits `Completed` before `IDLE`, so this only ever fires on a finished,
