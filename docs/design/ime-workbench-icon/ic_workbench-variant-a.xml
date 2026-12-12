@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- #282 variant A — note stack (three sheets, the top one ruled).
+     Source: docs/design/ime-workbench-icon/variant-a.svg. Shape does not
+     carry a tint or a departure colour; the usage site tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M8,3H16A1.5,1.5 0 0 1 17.5,4.5V9A1.5,1.5 0 0 1 16,10.5H8A1.5,1.5 0 0 1 6.5,9V4.5A1.5,1.5 0 0 1 8,3ZM8.7,4.8H15.3V6.3H8.7ZM8.7,7.5H13.7V9H8.7ZM6.5,12H17.5A1.5,1.5 0 0 1 19,13.5A1.5,1.5 0 0 1 17.5,15H6.5A1.5,1.5 0 0 1 5,13.5A1.5,1.5 0 0 1 6.5,12ZM5.25,16.5H18.75A1.75,1.75 0 0 1 20.5,18.25A1.75,1.75 0 0 1 18.75,20H5.25A1.75,1.75 0 0 1 3.5,18.25A1.75,1.75 0 0 1 5.25,16.5Z" />
+</vector>

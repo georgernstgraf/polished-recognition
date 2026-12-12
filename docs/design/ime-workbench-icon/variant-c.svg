@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <!-- Variant C — filing tray: an open U tray holding one ruled page.
+       Silhouette, one fill colour; tray cavity and ruled lines are holes (evenOdd). -->
+  <path fill="#000000" fill-rule="evenodd" d="M6.5,11 H17.5 A3.5,3.5 0 0 1 21,14.5 V17 A3.5,3.5 0 0 1 17.5,20.5 H6.5 A3.5,3.5 0 0 1 3,17 V14.5 A3.5,3.5 0 0 1 6.5,11 Z M7.2,11 H16.8 A2,2 0 0 1 18.8,13 V16.3 A2,2 0 0 1 16.8,18.3 H7.2 A2,2 0 0 1 5.2,16.3 V13 A2,2 0 0 1 7.2,11 Z M8.3,2.5 H15.7 A1.2,1.2 0 0 1 16.9,3.7 V14 H7.1 V3.7 A1.2,1.2 0 0 1 8.3,2.5 Z M8.9,5 H15.1 V6.5 H8.9 Z M8.9,8 H13.4 V9.5 H8.9 Z"/>
+</svg>

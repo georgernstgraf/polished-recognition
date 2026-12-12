@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <!-- Variant B — workbench: a page with two ruled lines on a desk with two legs.
+       Silhouette, one fill colour; the lines are holes (evenOdd). -->
+  <path fill="#000000" fill-rule="evenodd" d="M8.7,2.5 H15.3 A1.2,1.2 0 0 1 16.5,3.7 V8.3 A1.2,1.2 0 0 1 15.3,9.5 H8.7 A1.2,1.2 0 0 1 7.5,8.3 V3.7 A1.2,1.2 0 0 1 8.7,2.5 Z M9.4,4.2 H14.6 V5.6 H9.4 Z M9.4,6.4 H13.2 V7.8 H9.4 Z M3.7,11 H20.3 A1.2,1.2 0 0 1 21.5,12.2 A1.2,1.2 0 0 1 20.3,13.4 H3.7 A1.2,1.2 0 0 1 2.5,12.2 A1.2,1.2 0 0 1 3.7,11 Z M5.6,13.4 H6.2 A1,1 0 0 1 7.2,14.4 V19.6 A1,1 0 0 1 6.2,20.6 H5.6 A1,1 0 0 1 4.6,19.6 V14.4 A1,1 0 0 1 5.6,13.4 Z M17.8,13.4 H18.4 A1,1 0 0 1 19.4,14.4 V19.6 A1,1 0 0 1 18.4,20.6 H17.8 A1,1 0 0 1 16.8,19.6 V14.4 A1,1 0 0 1 17.8,13.4 Z"/>
+</svg>
