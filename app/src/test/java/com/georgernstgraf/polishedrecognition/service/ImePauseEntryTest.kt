@@ -2,6 +2,7 @@ package com.georgernstgraf.polishedrecognition.service
 
 import android.Manifest
 import android.app.Application
+import android.app.NotificationManager
 import android.content.res.Configuration
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -142,7 +143,10 @@ class ImePauseEntryTest {
      */
     private fun pauseViaSnapshot(
         pkg: String?,
-        durationMs: Long = 4200,
+        // #281: a "real" take must sit ABOVE the flat seven-second floor —
+        // below it every take is discarded silently, so a 4.2-s default would
+        // make the securing cases below assert the opposite of their names.
+        durationMs: Long = 7200,
         /** #233: `null` writes NO touched field (the pre-#233 shape, default `true` on restore). */
         touched: Boolean? = null
     ) {
@@ -246,7 +250,7 @@ class ImePauseEntryTest {
         val released = traceFile().readLines()
             .filter { it.contains("released-to-recovery") }
         assertThat(released).hasSize(1)
-        assertThat(released.single()).contains("pausedMs=4200 session=$sid")
+        assertThat(released.single()).contains("pausedMs=7200 session=$sid")
 
         // #219: the confirmation toast names the app the take was dictated
         // into — the raw package name here (the shadow PM knows no label).
@@ -270,6 +274,8 @@ class ImePauseEntryTest {
      */
     @Test
     fun `a paused take with no audio is ended when another app opens`() {
+        // #281: 0 ms is below the flat floor, so this runs through
+        // CANCEL_BELOW_FLOOR — silent either way (nothing was buffered).
         service.onCreateInputView()
         service.onStartInputView(field(), false)
         pauseViaSnapshot("com.example.chat", durationMs = 0)
@@ -296,7 +302,7 @@ class ImePauseEntryTest {
         try {
             service.onCreateInputView()
             service.onStartInputView(field(), false)
-            pauseViaSnapshot("com.example.chat", durationMs = 4200)
+            pauseViaSnapshot("com.example.chat", durationMs = 7200)
 
             service.onStartInputView(field(pkg = "com.example.mail"), false)
             service.onInputViewDrawn()
@@ -317,15 +323,13 @@ class ImePauseEntryTest {
     }
 
     /**
-     * #233 (owner ruling): the post-send zombie — a fresh auto-start take
-     * that pauses instantly through `keyboard-dismissed` (0–2.3 s of room
-     * noise, no fragments, no transcripts) — is NOT rescued at the
+     * #233, now the flat #281 rule: the post-send zombie — a fresh auto-start
+     * take that pauses instantly through `keyboard-dismissed` (0–2.3 s of
+     * room noise, no fragments, no transcripts) — is NOT rescued at the
      * foreign-app bind. The cancel is SILENT in BOTH keep configurations: no
-     * leftover toast, no journal write, no recovery kick, no Workbench
-     * entry; the fresh recording starts like in every other branch. The
-     * measured A03 zombie held 2320 ms, so this pins the 3 s floor BELOW the
-     * observed value's opposite: at 2 s floor this take would have gone to
-     * the recovery again.
+     * leftover toast, no journal write, no recovery kick, no Workbench entry,
+     * no notification; the fresh recording starts like in every other branch.
+     * The measured A03 zombie held 2320 ms — far below the seven-second floor.
      */
     @Test
     fun `the untouched room-noise zombie is cancelled silently at the foreign-app bind`() {
@@ -353,12 +357,17 @@ class ImePauseEntryTest {
         assertThat(sessionFile("session.pcm").exists()).isFalse()
 
         // The trace names the reason (the device log must stay diagnosable).
-        assertThat(traceFile().readLines().filter { it.contains("cancelled-untouched") })
+        assertThat(traceFile().readLines().filter { it.contains("cancelled-below-floor") })
             .hasSize(1)
+
+        // #280/#281: a silent take end leaves no notification behind either.
+        val nm = RuntimeEnvironment.getApplication()
+            .getSystemService(NotificationManager::class.java)
+        assertThat(shadowOf(nm).getAllNotifications()).isEmpty()
     }
 
     /**
-     * #233: silent in the keep-OFF configuration too — the untouched cancel
+     * #233/#281: silent in the keep-OFF configuration too — the floor check
      * runs BEFORE the #219 short-circuit, so the discard toast (which quotes
      * the checkbox) must not fire for the zombie either.
      */
@@ -383,13 +392,14 @@ class ImePauseEntryTest {
     }
 
     /**
-     * #233: the button is the deliberate keep-will — a touched take bypasses
-     * the floor entirely. A real "Ja." (1 s) parked via ⏸ (touched in the
-     * snapshot the pause() writes) is still RELEASED to the recovery at the
-     * foreign-app bind, byte-identical to the #217 contract.
+     * #281 (owner decision 2026-12-12): the flat seven-second floor REPLACED
+     * the #233 combination — the pause button is no longer a keep-will. A real
+     * "Ja." (1 s) parked via ⏸ (`touched = true` in the snapshot the pause()
+     * writes) is discarded silently at the foreign-app bind: no toast, no
+     * recovery kick, no Workbench entry, `touched` inert.
      */
     @Test
-    fun `a touched sub-floor take is still secured at the foreign-app bind`() {
+    fun `a touched sub-floor take is discarded silently at the foreign-app bind`() {
         traceFile().delete()
         service.onCreateInputView()
         service.onStartInputView(field(), false)
@@ -398,22 +408,21 @@ class ImePauseEntryTest {
         service.onStartInputView(field(pkg = "com.example.mail"), false)
         service.onInputViewDrawn()
 
-        // The #217 contract, unchanged: release + kick + fresh take + toast.
+        // SILENT: no release, no kick, no toast, but the fresh take starts.
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
         assertThat(service.startCalls).isEqualTo(1)
-        val sid = service.kickedRecovery.single()
-        assertThat(service.toastStripText().toString()).contains("com.example.chat")
-        assertThat(traceFile().readLines().filter { it.contains("released-to-recovery") })
+        assertThat(service.kickedRecovery).isEmpty()
+        assertThat(service.toastStripText()?.toString() ?: "").isEmpty()
+        assertThat(traceFile().readLines().filter { it.contains("cancelled-below-floor") })
             .hasSize(1)
-
-        app.fragmentJournal.sessionDir(sid).deleteRecursively()
     }
 
     /**
-     * #233: the untouched-cancel must not swallow the #219 keep-OFF discard
-     * for REAL untouched takes — an untouched take at or beyond the floor
-     * (an app-gesture abandonment of a real dictation) still follows the old
-     * matrix, discard toast included.
+     * #233/#281: the floor must not swallow the #219 keep-OFF discard for
+     * REAL takes — a take at or beyond seven seconds (an app-gesture
+     * abandonment of a real dictation) still follows the old matrix, discard
+     * toast included. The 7200 ms is the point: the same take below the floor
+     * would be silent.
      */
     @Test
     fun `an untouched take at the floor is still discarded with its toast when the keep is off`() {
@@ -421,7 +430,7 @@ class ImePauseEntryTest {
         try {
             service.onCreateInputView()
             service.onStartInputView(field(), false)
-            pauseViaSnapshot("com.example.chat", durationMs = 4200, touched = false)
+            pauseViaSnapshot("com.example.chat", durationMs = 7200, touched = false)
 
             service.onStartInputView(field(pkg = "com.example.mail"), false)
             service.onInputViewDrawn()
@@ -606,7 +615,9 @@ class ImePauseEntryTest {
         assertThat(stage.visibility).isEqualTo(View.GONE)
 
         // A real pause: send enabled, buffered time visible, "Resume" wording.
-        pauseViaSnapshot("com.example.chat")
+        // (4200 ms explicitly: this test pins the TIMER, not the #281 floor —
+        // the default is a ≥ 7 s take since the flat rule.)
+        pauseViaSnapshot("com.example.chat", durationMs = 4200)
 
         assertThat(send.isEnabled).isTrue()
         assertThat(resume.contentDescription)

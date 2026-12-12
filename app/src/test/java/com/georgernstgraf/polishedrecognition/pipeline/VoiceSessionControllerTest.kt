@@ -1109,6 +1109,49 @@ class VoiceSessionControllerTest {
     }
 
     /**
+     * #281: the flat seven-second discard must be silent BY CONSTRUCTION, not
+     * merely by the geometry of the current slice (a sub-7-s take has no
+     * committed fragment today — that is a coincidence, not a contract). The
+     * same transcript-bearing session that salvages above emits NOTHING with
+     * `cancel(silent = true)`: no clipboard event, no toast. The evidence log
+     * line still happens (the work was paid for), and the take still dies.
+     */
+    @Test
+    fun `a silent cancel keeps the salvage event off the screen`() {
+        clearSessionFiles()
+        settings.compressAudio = true
+        every { transcoder.transcode(any(), any()) } answers {
+            secondArg<File>().apply { writeBytes(firstArg()) }
+        }
+        val cacheDir = RuntimeEnvironment.getApplication().cacheDir
+        File(cacheDir, "session.pcm").writeBytes(ByteArray(40_000) { i -> (i % 97).toByte() })
+        File(cacheDir, "session.meta").writeText("""{"durationMs":1250,"sessionId":"testsess"}""")
+
+        var callIndex = 0
+        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } answers {
+            callIndex++
+            mockSttCall(Response.success(SttResponse(text = "part $callIndex", language = null)))
+        }
+        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns
+            Result.failure(Exception("LLM post-processing failed: HTTP 500"))
+
+        val controller = newController(fragmentBytes = 10_000)
+        controller.restore()
+        controller.stopAndTranscribe()
+        controller.awaitState(VoiceSessionController.State.PAUSED)
+        assertThat(callIndex).isEqualTo(4)
+
+        val events = mutableListOf<VoiceSessionController.Event>()
+        controller.attach { events.add(it) }
+        controller.cancel(silent = true)
+
+        assertThat(events.filterIsInstance<VoiceSessionController.Event.CancelledWithTranscripts>())
+            .isEmpty()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
+        clearSessionFiles()
+    }
+
+    /**
      * #192/#152: the IME asks before an automatic cancel. `salvageableText()`
      * must report exactly what `cancel()` would hand over, and reading it must
      * consume nothing — a destructive read would make the guard discard the

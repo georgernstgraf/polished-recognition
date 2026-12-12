@@ -19,9 +19,13 @@
     <string name="compress_audio">Slow connection: upload OGG/Opus</string>
     <string name="ime_transcript">Show the dictation transcript in the keyboard</string>
     <string name="ime_transcript_hint">While you dictate, the transcript grows in the keyboard bar itself. It is display only — nothing is written into the text field until Send. Off: the bar shows the timer only.</string>
-    <!-- #219: keep cross-app leftover takes in the Workbench (default ON). -->
+    <!-- #219: keep cross-app leftover takes in the Workbench (default ON).
+         #281/F8 (owner decision 2026-12-12): the hint names the flat
+         seven-second floor — with the keep ON a shorter take is discarded
+         silently all the same, and the old sentence promised otherwise. The
+         LABEL stays unchanged (owner). -->
     <string name="cross_app_keep">Keep dictations discarded by an app switch in the Workbench</string>
-    <string name="cross_app_keep_hint">When you switch apps while a dictation is paused, the take is secured in the Workbench and transcribed there. Off: the take is discarded.</string>
+    <string name="cross_app_keep_hint">When you switch apps while a dictation is paused, takes of seven seconds or longer are secured in the Workbench and transcribed there. Off: they are discarded. Takes under seven seconds are always discarded silently.</string>
     <!-- #212: retired with the old monolithic screen — the Advanced
          sub-screen and its overview row use `settings_category_advanced`. -->
     <string name="slice_auto">Fragment cut: auto</string>

@@ -24,24 +24,28 @@ package com.georgernstgraf.polishedrecognition.service
  * The IME then says so with ONE toast naming the app the take was dictated
  * into; the policy itself stays pure and UI-free.
  *
- * #233 (owner ruling + owner decision 2026-12-01): an UNTOUCHED take is per
- * se not worth securing — silently, in BOTH keep configurations, never.
- * The zombie (auto-start bind → instant keyboard-switch pause → sub-3 s of
- * open-mic room noise) was rescued as a "Thank you." garbage entry at every
- * foreign-app bind. The criterion is COMBINED on purpose: the bar buttons
- * (⏸/↺/X) are the deliberate keep-signal ([touched]), the duration floor is
- * the safety net for everything not button-driven — a real take abandoned
- * by an app gesture at ≥ floor is still secured like before, and a real
- * "Ja." parked via ⏸ stays secured through its button contact. The floor is
- * **3 s** (owner decision): the observed A03 zombie held 2320 ms of room
- * noise, so the issue's 2-s proposal would have let exactly that zombie
- * through. The check runs BEFORE the keep short-circuit — the untouched
- * cancel must stay silent when `cross_app_keep` is OFF as well.
+ * #281 (owner decision 2026-12-12) — the FLAT SEVEN-SECOND RULE replaces the
+ * #233 combination: EVERY started take below [SHORT_TAKE_FLOOR_MS] of recorded
+ * audio is discarded SILENTLY when the user leaves it for another app — no
+ * toast in BOTH keep configurations, no journal write, no Workbench append,
+ * and the take's `touched` record is irrelevant (a "Ja." parked by the pause
+ * button is worth no more than an app-gesture abandonment; the owner saw the
+ * discard toast on a ~4 s take he left by gesture, and the 3-s/untouched
+ * criterion was too narrow). Takes of seven seconds or more keep the
+ * #217/#219 contract byte for byte (keep OFF → the discard toast, keep ON →
+ * the release into the recovery). The data loss below the floor is deliberate
+ * and accepted by the owner; the hint under the checkbox names the limit
+ * (`R.string.cross_app_keep_hint`, F8). The check runs BEFORE the keep
+ * short-circuit — the silent branch must stay silent when `cross_app_keep` is
+ * OFF as well.
+ *
+ * `VoiceSessionController.touched` stays as the take record (`markTouched()`,
+ * the `session.meta` field) — since #281 it is INERT for this decision.
  */
 object ImeLeftoverPolicy {
 
-    /** #233: the untouched-cancel floor, in milliseconds of recorded audio. */
-    const val UNTOUCHED_FLOOR_MS = 3000L
+    /** #281: the flat silent-discard floor, in milliseconds of recorded audio. */
+    const val SHORT_TAKE_FLOOR_MS = 7000L
 
     enum class Action {
         /** Append the raw transcripts to the Workbench, then the #113 cancel (journal deleted). */
@@ -54,11 +58,12 @@ object ImeLeftoverPolicy {
         CANCEL_ONLY,
 
         /**
-         * #233: an untouched sub-floor take (no bar button, less than
-         * [UNTOUCHED_FLOOR_MS] of audio) — silent cancel, no toast, no
-         * journal write, no Workbench append, in BOTH keep configurations.
+         * #281: a take below [SHORT_TAKE_FLOOR_MS] of audio — silent cancel,
+         * no toast, no journal write, no Workbench append, in BOTH keep
+         * configurations. The IME calls `cancel(silent = true)` so even the
+         * #113 salvage (clipboard + toast) stays off.
          */
-        CANCEL_UNTOUCHED
+        CANCEL_BELOW_FLOOR
     }
 
     fun decide(
@@ -66,17 +71,14 @@ object ImeLeftoverPolicy {
         untranscribedAudio: Boolean,
         hasBufferedAudio: Boolean,
         keepInWorkbench: Boolean = true,
-        /** #233: a deliberate bar button (⏸/↺/X) saw the take. */
-        touched: Boolean = true,
-        /** #233: the recorded audio the take holds ([recordedDurationMs]). */
+        /** #281: the recorded audio the take holds ([recordedDurationMs]). */
         pausedDurationMs: Long = 0L
     ): Action {
-        // #233: the untouched take is never worth securing — silently, in
-        // BOTH keep configurations (BEFORE the keep short-circuit: the #219
-        // discard toast must not fire for it either). Floor 3 s: catches the
-        // observed 2.32 s room-noise zombie; a touched take bypasses the
-        // floor entirely — the button is the keep-will.
-        if (!touched && pausedDurationMs < UNTOUCHED_FLOOR_MS) return Action.CANCEL_UNTOUCHED
+        // #281: the flat floor — a sub-seven-second take is never worth
+        // securing: silently, in BOTH keep configurations (BEFORE the keep
+        // short-circuit: the #219 discard toast must not fire for it either)
+        // and no matter whether a bar button saw the take.
+        if (pausedDurationMs < SHORT_TAKE_FLOOR_MS) return Action.CANCEL_BELOW_FLOOR
         // #219: the keep-checkbox is OFF — no securing at all, the pre-#217
         // discard (lossless to cancel when nothing is buffered; with audio
         // the IME's discard toast tells the user where to re-enable it).

@@ -312,12 +312,13 @@ class VoiceSessionController(
      * #233: the take saw a deliberate bar button (⏸/↺/X). `false` at every
      * fresh take — an auto-start bind is the keyboard's own doing, not the
      * user's — and set by the IME's button handlers BEFORE the action, so a
-     * pause button press is inside the snapshot the pause() writes. A
-     * touched take is securing-worthy at a cross-app bind REGARDLESS of its
-     * duration; an untouched one is only worth securing once it holds
-     * enough audio (the floor lives in [ImeLeftoverPolicy]). Persists in the
-     * process-death snapshot; a pre-#233 snapshot (field absent) defaults
-     * to `true` — old parked takes keep their pre-existing securing.
+     * pause button press is inside the snapshot the pause() writes. Persists in
+     * the process-death snapshot; a pre-#233 snapshot (field absent) defaults
+     * to `true`. **Since #281 this flag is INERT for the cross-app leftover
+     * decision** — the flat seven-second floor in [ImeLeftoverPolicy] decides
+     * (a touched sub-floor take is discarded silently like any other); the
+     * flag stays as the take record (`markTouched()`), pinned by
+     * `VoiceSessionControllerTest`.
      */
     @Volatile var touched: Boolean = false
         private set
@@ -678,10 +679,11 @@ class VoiceSessionController(
     fun pausedPackage(): String? = pausePackage
 
     /**
-     * #233: a deliberate bar button (⏸/↺/X) saw the take — it becomes
-     * securing-worthy regardless of duration. Called by the IME's button
-     * handlers BEFORE the pause/resume, so a pause button press rides in the
-     * snapshot the pause() writes.
+     * #233: a deliberate bar button (⏸/↺/X) saw the take — it becomes part of
+     * the take record. Called by the IME's button handlers BEFORE the
+     * pause/resume, so a pause button press rides in the snapshot the pause()
+     * writes. Inert for the cross-app leftover decision since #281 (the flat
+     * seven-second floor decides), kept as the record.
      */
     fun markTouched() {
         touched = true
@@ -883,7 +885,14 @@ class VoiceSessionController(
         return j.recoverableSessions().any { it.sessionId == sid && it.unfinishedCount > 0 }
     }
 
-    fun cancel() {
+    /**
+     * #281: [silent] = true suppresses the #113 salvage EVENT (and with it the
+     * IME's clipboard copy + `cancelled_dictation_saved` toast) — the flat
+     * sub-seven-second discard must not speak. The `stt-text` evidence line
+     * stays: what was paid for is still recorded. Every other caller keeps the
+     * default `false` (trash button, `onDestroy`, the error paths).
+     */
+    fun cancel(silent: Boolean = false) {
         transcribeJob?.cancel()
         transcribeJob = null
         // #113 salvage: fragments already uploaded + transcribed are paid-for
@@ -913,7 +922,9 @@ class VoiceSessionController(
                     )
                 )
             )
-            emit(Event.CancelledWithTranscripts(d.text))
+            // #281: a silent discard must not speak — no clipboard event, no
+            // toast; the evidence line above still records what was paid for.
+            if (!silent) emit(Event.CancelledWithTranscripts(d.text))
         }
         preparer = null
         sessionId = null

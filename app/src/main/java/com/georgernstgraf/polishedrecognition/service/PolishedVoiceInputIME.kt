@@ -802,9 +802,11 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 // auto-resumed. #217: it is SECURED, not stalled — what the take
                 // holds decides how ([ImeLeftoverPolicy]): the raw text when it
                 // is the only value, the audio via the journal + the #185
-                // recovery while untranscribed fragments are in the chain. The
-                // fresh recording starts in every case, so the keyboard never
-                // comes up stuck in the pause look (`kept=…`, >1 min on device).
+                // recovery while untranscribed fragments are in the chain. #281:
+                // below the flat seven-second floor nothing is secured at all —
+                // the take is discarded silently. The fresh recording starts in
+                // every case, so the keyboard never comes up stuck in the pause
+                // look (`kept=…`, >1 min on device).
                 if (controller.state == VoiceSessionController.State.PAUSED) {
                     val pausedMs = controller.recordedDurationMs()
                     // #219: read BEFORE the cancel — it dies with the take.
@@ -821,21 +823,23 @@ open class PolishedVoiceInputIME : InputMethodService() {
                             untranscribedAudio = controller.untranscribedAudioPending(),
                             hasBufferedAudio = pausedMs > 0L,
                             keepInWorkbench = keepInWorkbench,
-                            touched = controller.touched,
                             pausedDurationMs = pausedMs
                         )
                     ) {
-                        // #233: the untouched sub-floor take (the post-send
-                        // zombie) dies SILENTLY — no toast, no journal write,
-                        // no Workbench append, in BOTH keep configurations.
-                        // cancel() deletes the journal with the take; the
-                        // fresh recording starts like in every other branch.
-                        ImeLeftoverPolicy.Action.CANCEL_UNTOUCHED -> {
-                            controller.cancel()
+                        // #281: the FLAT seven-second rule — every take below
+                        // the floor dies SILENTLY: no toast (both keep
+                        // settings), no journal write, no Workbench append,
+                        // `touched` irrelevant. `cancel(silent = true)` also
+                        // keeps the #113 salvage (clipboard + toast) off, so
+                        // the branch is silent by construction; the cancel
+                        // deletes the journal with the take, and the fresh
+                        // recording starts like in every other branch.
+                        ImeLeftoverPolicy.Action.CANCEL_BELOW_FLOOR -> {
+                            controller.cancel(silent = true)
                             ImeLifecycleTrace.log(
                                 this, "pause",
-                                "cause=foreign-app cancelled-untouched " +
-                                    "pausedMs=$pausedMs touched=false"
+                                "cause=foreign-app cancelled-below-floor " +
+                                    "pausedMs=$pausedMs"
                             )
                             startIfPermitted()
                             return
