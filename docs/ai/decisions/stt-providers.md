@@ -5,13 +5,36 @@ description: Endpoint configuration, model listing, prompts, failure classificat
 tags: [knowledge, decisions, stt-providers]
 generated: { by: opencode/knowledge-persistence, at: 2026-11-29T09:55:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-11-29T09:55:00Z }
-sources: ["#206", "#214", "#224"]
+sources: ["#206", "#214", "#224", "#278"]
 status: stable
 ---
 
 # Decisions — STT, LLM and Providers
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-12: #278 — eine Rückrollung verifiziert sich selbst und prüft ihren Vorgänger
+
+- **Der Rückgabewert ist ein Beweis, keine Absicht.** `rollbackSttToken`/`rollbackLlmToken` schreiben
+  in EINEM `@Synchronized`-Block und lesen danach über `readProvider` zurück; `RollbackResult`
+  (APPLIED/SUPERSEDED/FAILED) sagt, was der Store JETZT auflöst. Die Meldung hängt am verifizierten
+  Endzustand — der ausgelieferte Build `8ded45c` behauptete „the previous token is kept", weil er
+  den Rückgabewert eines Setters als Erfolg las, während der abgelehnte Token weiter wirksam war.
+- **Bewusste Abweichung von der #214-Tresorregel in `writeProvider`.** Die Rückrollung schreibt den
+  Tresor UNBEDINGT — auch bei leerem Vorgänger und geteiltem Endpunkt. Genau der
+  `canonical != otherCanonical`-Skipp ließ den abgelehnten Token als Tresoreintrag überleben, den
+  `readProvider` dann wieder auflöste. Die Umschalt-Erinnerung des anderen Typs ist verzichtbar
+  (sein AKTIVER Token gewinnt beim Lesen, der nächste Apply legt sie neu an); ein abgelehnter Token
+  ist es nirgends.
+- **Der Vorgänger wird geprüft, nicht geglaubt (Owner-Entscheidung F4).** Genau EIN Follow-up-Probe
+  entscheidet: 2xx hält ihn, 401/403 löscht ihn (Secret und Tresor, read-back-geprüft) und fordert
+  einen gültigen Token an, alles andere hält ihn als ausdrücklich „nicht verifiziert". Bei
+  geändertem Endpunkt ist der Vorgänger der Tresoreintrag der NEUEN URL, nie der aktive Token des
+  alten Providers (#214).
+- **LLM per Mini-Chat (F5), STT beim Listing.** Ein `/models`-2xx beweist für den LLM-Token nichts
+  (bei OpenRouter unauthentifiziert) und liest deshalb als „nicht verifiziert", nie als VERIFIED;
+  der Ping (`max_tokens=1`) läuft auf dem Chat-Client, damit der Go-Endpunkt seinen
+  `x-opencode-session`-Header bekommt (#153).
 
 ## 2026-11-29: #224 — Die Request↔Fragment-Kopplung ist LOKAL; die Leitung trägt keine Identität
 
