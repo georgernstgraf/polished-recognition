@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tastatur (IME) — Abbild des Layouts</title>
+<style>
+/* ============================================================
+   Farben: die Rollen aus res/values/colors.xml und values-night.
+   Die Tastatur ist ein eigener Streifen: hell fast weiß, dunkel
+   schwarz — die Schrift wird beim Aufnehmen rot (Alpha-Puls).
+   ============================================================ */
+:root{
+  --surface:#F2EDE3;      /* der Papiergrund dieser Seite, nicht die IME */
+  --line:#E0D5BF;
+  --ink:#212121;
+  --ink-2:#5C5C5C;
+  --ime-bg:#FFFFFF;       /* recording_overlay hell */
+  --ime-ink:#000000;      /* recording_text_primary hell */
+  --ime-icon:#000000;     /* recording_icon_tint hell */
+  --ime-divider:#4D000000;/* recording_divider hell */
+  --ime-red:#D50000;      /* recording_pulse_red hell */
+  --mark:#8A5A2B;
+  --mark-ink:#FFF8EE;
+  --width:360px;
+}
+html:has(#dark:checked){
+  --surface:#26221D; --line:#4E463C;
+  --ink:#FFFFFF; --ink-2:#B8B2A8;
+  --ime-bg:#000000;       /* recording_overlay dunkel */
+  --ime-ink:#FFFFFF;
+  --ime-icon:#FFFFFF;
+  --ime-divider:#4DFFFFFF;
+  --ime-red:#FF1744;      /* recording_pulse_red dunkel */
+  --mark:#D9A05B; --mark-ink:#2A2018;
+}
+/* ---------- die Seite um die Abbilder herum ---------- */
+html{background:var(--surface);}
+body{margin:0;padding:24px;background:var(--surface);color:var(--ink);
+  font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
+h1{font-size:20px;margin:0 0 6px;}
+p.lede{margin:0 0 10px;max-width:72ch;color:var(--ink-2);}
+p.lede b{color:var(--ink);}
+label.switch{display:inline-flex;align-items:center;gap:6px;margin:8px 16px 0 0;
+  font-size:13px;color:var(--ink-2);cursor:pointer;}
+a.back{font-size:13px;color:var(--ink-2);}
+main{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start;margin-top:20px;}
+
+/* ---------- die Tastatur als Streifen ---------- */
+screen{display:block;position:relative;box-sizing:border-box;width:var(--width);
+  color:var(--ink);font-size:15px;line-height:1.35;}
+/* der Streifen selbst: 12 dp seitlich, 8 dp oben/unten */
+screen.ime{background:var(--ime-bg);color:var(--ime-ink);
+  padding:8px 12px;border-radius:8px;}
+/* Kopfzeile: Ablage-Knopf, Timer, Sprache, LLM, Stufen-Text.
+   (Das Element „head" ist in HTML der Dokumentkopf und wird im Body
+   geschluckt — darum ist die Zeile eine „pill" mit der Klasse .head.) */
+pill.head{display:flex;align-items:center;color:var(--ime-ink);font-size:13px;}
+icon{display:inline-block;font-size:24px;line-height:1;text-align:center;
+  color:var(--ime-icon);}
+/* im Diktat ist die ganze Konfig- und Tastenreihe rot — nur das
+   Transkript bleibt neutral (so macht es die App, #232). */
+.rec icon, .rec pos, .rec field, .rec pill.check{color:var(--ime-red);}
+/* beim Verarbeiten: alles in der neutralen Farbe */
+.proc icon, .proc pos, .proc field, .proc pill.check, .proc note.stage{color:var(--ime-ink);}
+
+/* ---------- I1: das wachsende Transkript über der Leiste ---------- */
+preview{display:block;font-size:13px;line-height:1.4;color:var(--ime-ink);}
+preview.transcript{margin-bottom:4px;max-height:96px;overflow:hidden;}
+/* in der Nummern-Ansicht braucht der I1-Chip Platz über der ersten Zeile */
+screen.outline preview.transcript{padding-top:12px;}
+preview.transcript preview{padding:0;font-size:13px;}
+
+/* ---------- I2: die obere Zeile (Ablage, Timer, Sprache, LLM, Stufe) ---------- */
+icon.wb{flex:0 0 36px;width:36px;height:36px;font-size:22px;}
+bar.divider{display:inline-block;flex:0 0 1px;width:1px;height:20px;margin:0 8px;
+  padding:0;border-radius:0;background:var(--ime-divider);}
+pos.timer{flex:0 0 auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:13px;line-height:20px;}
+field{display:block;}
+field.lang{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;
+  text-overflow:ellipsis;font-size:13px;}
+pill.check{display:inline-flex;align-items:center;gap:4px;font-size:13px;
+  white-space:nowrap;color:var(--ime-icon);}
+note.stage{display:block;flex:1 1 auto;margin-left:8px;font-size:15px;
+  color:var(--ime-ink);}
+
+/* ---------- I3: die Tastenreihe, fünf gleiche Spalten, 72 dp hoch ---------- */
+foot{display:flex;align-items:center;justify-content:center;}
+foot icon{flex:1 1 0;height:72px;display:inline-flex;align-items:center;
+  justify-content:center;font-size:30px;}
+
+/* ---------- Rahmen der Seite ---------- */
+note.caption{display:block;max-width:var(--width);margin-bottom:8px;
+  font-size:12px;line-height:1.4;color:var(--ink-2);}
+pill.cell{display:flex;flex-direction:column;gap:0;background:none;color:inherit;}
+
+/* ============================================================
+   Blocknummern nur unter <screen class="outline"> — Klasse
+   wegnehmen, Nummern weg. In der Tastatur gibt es sie nicht.
+   ============================================================ */
+screen.outline [data-block]{position:relative;}
+screen.outline [data-block]::before{content:attr(data-block);
+  position:absolute;top:-9px;left:-2px;z-index:4;
+  padding:2px 4px;border-radius:4px;background:var(--mark);color:var(--mark-ink);
+  font:10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;}
+</style>
+</head>
+<body>
+
+<h1>Tastatur (IME) — Abbild des Layouts</h1>
+<p class="lede">Der Streifen, den die App über jeder Tastatur einblendet. Drei
+Blöcke: das Transkript oben (I1), die Kopfzeile (I2), die Tastenreihe (I3).
+<b>Du darfst hier alles ändern</b> — Zahl, Text, Reihenfolge — und dann sagen,
+welchen Block du meinst. Das HTML ist die Absicht, der Code ist die Wahrheit.</p>
+<label class="switch"><input type="checkbox" id="dark"> dunkel</label>
+<a class="back" href="index.html">← Galerie</a>
+
+<main>
+
+<!-- ============================================================
+     Zustand 1: es wird DIKTIERT.
+     I1 wächst mit dem Diktat, der Timer läuft (0:07), die ganze
+     Leiste ist rot, der Pause-Knopf zeigt ❚❚ (Pause anbieten).
+     ============================================================ -->
+<pill class="cell">
+  <note class="caption">Beim <b>Diktieren</b>: oben wächst das Transkript (I1),
+  Timer läuft, die Leiste ist rot, in der Tastenreihe steht ❚❚ (Pause). Die
+  Sprache und der LLM-Haken stehen nur, solange die Tastatur aufnimmt.</note>
+  <screen class="outline ime rec">
+
+    <!-- I1: nur beim Diktieren (und beim Pausieren) sichtbar. Der Text
+         wächst mit — hier absichtlich schon mehrere Zeilen. -->
+    <preview class="transcript" data-block="I1" data-id="dictation_transcript_scroll">
+      <preview data-id="dictation_transcript">Ich wollte nur kurz ausprobieren, ob das Diktat hier oben mitwächst, während ich spreche — und ob der Timer weiterläuft, auch wenn der Text länger wird.</preview>
+    </preview>
+
+    <!-- I2: Ablage-Knopf (öffnet die Workbench) · Timer · Sprache · LLM -->
+    <pill class="head" data-block="I2" data-id="ime_row_top">
+      <icon class="wb" data-id="ime_workbench_button">▤</icon>
+      <bar class="divider"></bar>
+      <pos class="timer" data-id="ime_rec_timer">0:07</pos>
+      <bar class="divider" data-id="ime_quick_settings_divider"></bar>
+      <field class="lang" data-id="ime_language_spinner">LLM, keep language</field>
+      <pill class="check" data-id="ime_llm">☑ LLM</pill>
+      <!-- kein Stufen-Text beim Diktieren: den zeigt nur die Verarbeitung -->
+    </pill>
+
+    <!-- I3: Wechseln · letztes Wort löschen · verwerfen · Pause · Senden -->
+    <foot data-block="I3" data-id="ime_row_buttons">
+      <icon data-id="ime_switch_button">⌨</icon>
+      <icon data-id="ime_delete_word_button">⌫</icon>
+      <icon data-id="ime_flush_button">⊘</icon>
+      <icon data-id="ime_pause_resume_button">❚❚</icon>
+      <icon data-id="ime_send_button">➤</icon>
+    </foot>
+  </screen>
+</pill>
+
+<!-- ============================================================
+     Zustand 2: die Aufnahme wird VERARBEITET.
+     I1 ist weg (die App leert und versteckt das Transkript), der
+     Timer ist weg, Sprache und LLM sind weg — dafür steht der
+     Stufen-Text in der Kopfzeile. Die Tasten reagieren nicht mehr.
+     Grau malt die App sie dabei NICHT: sie sehen gleich aus,
+     nur der Klick bleibt aus (applyUiState setzt nur isEnabled).
+     ============================================================ -->
+<pill class="cell">
+  <note class="caption">Beim <b>Verarbeiten</b>: I1 ist verschwunden, ebenso
+  Timer, Sprache und LLM-Haken. In der Kopfzeile steht der Stufen-Text („Transcribing
+  (STT)…"), die Tasten sind abgeschaltet — sie sehen aber nicht grau aus, sie
+  reagieren nur nicht.</note>
+  <screen class="outline ime proc">
+
+    <!-- I2: nur noch Ablage-Knopf, ein Trenner und der Stufen-Text -->
+    <pill class="head" data-block="I2" data-id="ime_row_top">
+      <icon class="wb" data-id="ime_workbench_button">▤</icon>
+      <bar class="divider"></bar>
+      <!-- Timer, Sprache, LLM und ihr Trenner sind hier GONE -->
+      <note class="stage" data-id="ime_stage_text">Transcribing (STT)…</note>
+    </pill>
+
+    <!-- I3: gleiche Tasten, alle außer ⌫ abgeschaltet -->
+    <foot data-block="I3" data-id="ime_row_buttons">
+      <icon data-id="ime_switch_button">⌨</icon>
+      <icon data-id="ime_delete_word_button">⌫</icon>
+      <icon data-id="ime_flush_button">⊘</icon>
+      <icon data-id="ime_pause_resume_button">❚❚</icon>
+      <icon data-id="ime_send_button">➤</icon>
+    </foot>
+  </screen>
+</pill>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UI-Abbilder — Galerie</title>
+<style>
+/* ============================================================
+   Die Galerie selbst. Dieselben Rollen wie die Abbilder
+   (surface, surface_card, card_outline, textColorSecondary).
+   ============================================================ */
+:root{
+  --surface:#F2EDE3; --card:#FBF7ED; --line:#E0D5BF;
+  --ink:#212121; --ink-2:#5C5C5C; --pill:#B1C2A8; --pill-ink:#404040;
+  --mark:#8A5A2B;
+}
+html:has(#dark:checked){
+  --surface:#26221D; --card:#2F2B26; --line:#4E463C;
+  --ink:#FFFFFF; --ink-2:#B8B2A8; --pill:#23341E; --pill-ink:#C0C0C0;
+  --mark:#D9A05B;
+}
+html{background:var(--surface);}
+body{margin:0;padding:28px;background:var(--surface);color:var(--ink);
+  font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
+h1{font-size:22px;margin:0 0 6px;}
+h2{font-size:16px;margin:0 0 4px;}
+p{max-width:74ch;margin:0 0 12px;}
+p.lede{color:var(--ink-2);}
+ol{max-width:74ch;margin:0 0 20px;padding-left:22px;}
+li{margin:0 0 4px;}
+label.switch{display:inline-flex;align-items:center;gap:6px;margin:0 0 20px;
+  font-size:13px;color:var(--ink-2);cursor:pointer;}
+
+/* die zwei Kacheln als Links auf die Abbilder */
+.tiles{display:flex;flex-wrap:wrap;gap:20px;margin:0 0 28px;}
+.tiles a{display:block;box-sizing:border-box;width:300px;padding:16px;
+  border:1px solid var(--line);border-radius:14px;background:var(--card);
+  color:var(--ink);text-decoration:none;}
+.tiles a:hover{border-color:var(--mark);}
+.tiles p{margin:0;font-size:13px;color:var(--ink-2);}
+pill.num{display:inline-block;margin-bottom:8px;padding:2px 6px;border-radius:4px;
+  background:var(--pill);color:var(--pill-ink);font-size:11px;
+  letter-spacing:.04em;}
+
+/* die Legende: je Block eine Zeile */
+table{border-collapse:collapse;width:100%;max-width:920px;font-size:13px;}
+th,td{text-align:left;vertical-align:top;padding:6px 10px 6px 0;
+  border-bottom:1px solid var(--line);}
+th{font-size:12px;letter-spacing:.04em;color:var(--ink-2);font-weight:600;}
+td b{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mark);}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;
+  color:var(--ink-2);}
+p.foot{margin-top:20px;font-size:12px;color:var(--ink-2);}
+</style>
+</head>
+<body>
+
+<h1>UI-Abbilder — Workbench und Tastatur</h1>
+<p class="lede">Zwei Bilder der App, die du selbst ändern kannst: kein Screenshot,
+kein XML, sondern eine gewöhnliche HTML-Datei mit allen Texten und Zahlen darin.
+Sie ist dafür da, dass du auf einen Block zeigen kannst, statt ihn zu beschreiben.</p>
+
+<label class="switch"><input type="checkbox" id="dark"> dunkel</label>
+
+<ol>
+  <li>Datei im Browser öffnen (Doppelklick genügt — kein Server, kein Build).</li>
+  <li>Die Zahl oder den Text im HTML ändern und mir sagen, <em>welcher Block</em>
+  gemeint ist (die Nummer steht im braunen Chip am Block).</li>
+  <li>Merken: das HTML ist die <b>Absicht</b>, der Code ist die <b>Wahrheit</b> —
+  ich übersetze deinen Wunsch ins Layout und sage dir, wenn die App das (noch)
+  nicht kann.</li>
+</ol>
+
+<nav class="tiles">
+  <a href="workbench.html">
+    <pill class="num">W1 – W9</pill>
+    <h2>Workbench</h2>
+    <p>Kopfzeile, Stempel, die grüne Raw-Leiste mit Lesekopie und Feld, die
+    Polished-Karte, Leftover-Aktionen, Leer-Hinweis.</p>
+  </a>
+  <a href="ime.html">
+    <pill class="num">I1 – I3</pill>
+    <h2>Tastatur (IME)</h2>
+    <p>Das Transkript über der Leiste, die Kopfzeile mit Timer und Sprache,
+    die Tastenreihe — beim Diktieren und beim Verarbeiten.</p>
+  </a>
+</nav>
+
+<h2>Legende</h2>
+<table>
+  <tr><th>Block</th><th>Aufgabe</th><th>Name im Code (<code>android:id</code>)</th></tr>
+  <tr><td><b>W1</b></td><td>Kopfzeile in fünf gleichen Fächern: ‹ · Position · ⚙ · ＋ · ›</td><td><code>workbench_position</code> (+ <code>workbench_prev/settings/new/next</code>)</td></tr>
+  <tr><td><b>W2</b></td><td>Stempel-Zeile unter dem Kopf: Zusammenfassung, Uhrzeit, Wortzahl</td><td><code>workbench_stamp</code></td></tr>
+  <tr><td><b>W3</b></td><td>die ganze Raw-Karte (Sektion): Leiste, Text, Leiste</td><td><code>workbench_raw_section</code></td></tr>
+  <tr><td><b>W3a</b></td><td>die obere Zeile der grünen Leiste: Klapp-Schalter, Sprache, Umbruchbreite</td><td><code>raw_bar_head</code></td></tr>
+  <tr><td><b>W4</b></td><td>die gedimmte Lesekopie — nur solange die Karte eingeklappt ist</td><td><code>workbench_raw_preview</code></td></tr>
+  <tr><td><b>W5</b></td><td>das echte Editierfeld mit Cursor — nur solange die Karte aufgeklappt ist</td><td><code>workbench_raw</code></td></tr>
+  <tr><td><b>W6</b></td><td>die Knopfreihe der grünen Leiste: ✦ polieren · Kopieren · Teilen-Paar</td><td><code>raw_bar_actions</code></td></tr>
+  <tr><td><b>W7</b></td><td>die Polished-Karte: ✕ leeren · ⇧ zum Raw machen · Kopieren · Teilen</td><td><code>workbench_polished_section</code></td></tr>
+  <tr><td><b>W8</b></td><td>die Rettungs-Aktionen einer liegengebliebenen Aufnahme (nur Sonderfall)</td><td><code>workbench_leftover_actions</code></td></tr>
+  <tr><td><b>W9</b></td><td>der Hinweis auf der leeren bzw. der Leftover-Seite</td><td><code>workbench_empty_hint</code></td></tr>
+  <tr><td><b>I1</b></td><td>das mitwachsende Transkript über der Tastatur (nur beim Diktieren)</td><td><code>dictation_transcript</code></td></tr>
+  <tr><td><b>I2</b></td><td>die Kopfzeile: Workbench-Knopf, Timer, Sprache, LLM, Stufen-Text</td><td><code>ime_row_top</code></td></tr>
+  <tr><td><b>I3</b></td><td>die Tastenreihe: Wechseln · Wort löschen · Verwerfen · Pause · Senden</td><td><code>ime_row_buttons</code></td></tr>
+</table>
+
+<p class="foot">„<b>W3a-b</b>" und „<b>W6-b</b>" sind die <em>zweite Kopie</em>
+derselben Leiste unter dem Text („Sandwich": jede Karte trägt ihre Leiste oben
+und unten). Die Symbole (✦ ❐ ↗ ⇧ ⌫ ❚❚ …) sind Platzhalter-Zeichen für die
+Vektor-Dateien <code>ic_*</code> in <code>res/drawable/</code> — im Zweifel ist
+die Datei die Wahrheit. Die Blocknummern erscheinen nur, weil jede Fläche die
+Klasse <code>outline</code> trägt; nimm sie weg, und das Bild ist nackt.</p>
+
+</body>
+</html>
