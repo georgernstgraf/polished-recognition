@@ -3,6 +3,10 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- Very short dictations you leave by switching apps now disappear without a
+  word — no toast, no Workbench entry; from seven seconds on everything stays
+  as before, and the hint under the checkbox names that limit. (2026-12-12, #281)
+
 - After you send, the status bar goes quiet as well: the voice notification
   disappears with the take instead of claiming a dictation that is no longer
   running — whichever way a take ends, not only after a send. (2026-12-12, #280)

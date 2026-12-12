@@ -11,6 +11,42 @@ status: stable
 
 # Project State — Session Lifecycle
 
+## #281 — die flache 7-Sekunden-Regel: jeder Sub-7-s-Take stirbt still beim App-Wechsel (2026-12-12, `61d3c72` — Owner-Gerätecheck offen, `owner-verdict`)
+
+- **Was:** `ImeLeftoverPolicy` prüft jetzt **einen** Floor —
+  `pausedDurationMs < SHORT_TAKE_FLOOR_MS (7000)` → `CANCEL_BELOW_FLOOR`, **vor**
+  dem #219-Keep-Short-Circuit und ohne `touched` (der Parameter ist aus
+  `decide(...)` entfernt). Der IME-Zweig ruft `controller.cancel(silent = true)`
+  und loggt `cause=foreign-app cancelled-below-floor pausedMs=…`. Ab 7000 ms
+  ist die #217/#219-Matrix byte-gleich (Keep AUS → Verwerfungs-Toast, Keep AN →
+  Text-Append bzw. Release in die Recovery).
+- **Warum:** der Owner verließ einen ~4-s-Take per App-Geste und sah noch den
+  Verwerfungs-Toast — die #233-Regel („unberührt **und** < 3 s") war zu eng.
+  Die Owner-Anordnung: jeder begonnene Take unter 7 s wird beim App-Wechsel
+  still verworfen, in beiden Keep-Stellungen, Datenverlust bewusst akzeptiert.
+- **Stille ist Konstruktion (F5):** `cancel(silent = true)` überspringt
+  `Event.CancelledWithTranscripts` (Clipboard + `cancelled_dictation_saved`),
+  die `stt-text`-Zeile bleibt; `cancel()` ohne Flag ist byte-gleich
+  (Papierkorb, `onDestroy`, Fehlerpfade).
+- **Inert, nicht entfernt (F4):** `VoiceSessionController.markTouched()` /
+  `touched` / `SessionMeta.touched` bleiben der Take-Record
+  (`VoiceSessionControllerTest` pinnt sie), KDoc sagt „inert seit #281".
+- **F8 (Owner):** `cross_app_keep_hint` nennt die Grenze und die Stille
+  darunter; das Label `cross_app_keep` ist unverändert. Im Release-Artefakt
+  geprüft (V-C: `aapt2 dump strings` enthält „seven seconds", das Label
+  unverändert).
+- **Tests:** `ImeLeftoverPolicyTest` (6999 still / 7000 alte Matrix, beide
+  Keep-Stellungen, 0 ms und der 2320-ms-Zombie still), `ImePauseEntryTest`
+  (Default 7200, touched-1-s-Take **umgedreht** zum stillen Verwerfen,
+  Zombie-Token + Notification-Leere), `VoiceSessionControllerTest` +1
+  (silent-Cancel ohne Salvage-Event).
+- **Verifikation:** V5 gezielt grün (89 Tests), V6 volle Suite erzwungen grün,
+  `lintDebug` sauber, `assembleRelease` ohne `w:` und ohne AAPT-Hinweis zu
+  `cross_app_keep_hint`. **Offen: die Geräte-Checkpoints** (a) 4-s-Take still,
+  (b) ≥ 7 s Keep AUS → Toast, (c) ≥ 7 s Keep AN → Workbench, (d) Zombie still,
+  (h) der Hint in Settings → Advanced — alle im Owner-Durchgang, weil beide
+  Diagnosegeräte PIN-gesperrt waren.
+
 ## #280 — die FGS-Meldung stirbt mit dem Take: explizites Cancel + Flag-Reset beim Dismissal (2026-12-12, `30d016c` — Owner-Gerätecheck offen, `owner-verdict`)
 
 - **Was:** `PolishedVoiceInputIME.stopMicForeground()` und
@@ -66,7 +102,7 @@ status: stable
   bleibt `FRESH_START`), `ImeCompletedHandoverTest` (F6-Resume unmittelbar
   hinter dem Send-Hide, `startCalls == 0`).
 
-## #233 — der untouched Zombie wird still gekillt (2026-12-01, `db2e420` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
+## #233 — der untouched Zombie wird still gekillt (2026-12-01, `db2e420` — ÜBERHOLT 2026-12-12 durch die flache 7-Sekunden-Regel #281)
 
 - **Der Befund:** nach jedem Send parkt die Leiste (#177), der Auto-Start-Bind (#192) startet
   einen frischen Take, der SOFORT pausiert (`keyboard-switch`/`keyboard-dismissed` — 0–2,3 s

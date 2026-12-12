@@ -13,7 +13,49 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
-## 2026-12-01: #233 — der untouched Take wird NIE gesichert (Kombikriterium: Button ist das Keep-Signal, 3-s-Floor als Netz)
+## 2026-12-12: #281 — die FLACHE 7-Sekunden-Regel (ersetzt das #233-Kombikriterium; F8: der Hint nennt die Grenze)
+
+Owner-Entscheidung (2026-12-12, im Issue verbatim): **jeder begonnene Take unter 7 Sekunden
+aufgenommener Dauer wird beim App-Wechsel STILL verworfen** — kein Toast in **beiden**
+`cross_app_keep`-Stellungen, kein Journal-Write, kein Workbench-Append, `touched` egal. Echte
+Takes ab 7 s behalten den #217/#219-Vertrag byte-gleich (Keep AUS → Verwerfungs-Toast, Keep AN →
+Release in die Recovery).
+
+- **Anlass:** der Owner verließ einen ~4-s-Take per App-Geste und sah noch den Verwerfungs-Toast
+  (Screenshot im Issue). Die #233-Regel („unberührt **und** < 3 s") war zu eng: sie kannte den
+  Unterschied zwischen „nichts diktiert" und „kurz diktiert" nur über den Button-Kontakt, und der
+  Button ist im Geste-Fall nie berührt.
+- **Das Kriterium ist entkoppelt:** `!touched && pausedDurationMs < 3 s` → `pausedDurationMs <
+  SHORT_TAKE_FLOOR_MS (7000)`. `touched` ist KEIN Eingabeparameter mehr (`decide(...)` hat ihn
+  verloren, der Parameter, der nichts entscheidet, darf nicht existieren); `markTouched()` /
+  `touched` / `SessionMeta.touched` bleiben als Take-Record (von
+  `VoiceSessionControllerTest` gepinnt) und sind seit #281 für die Leftover-Entscheidung inert.
+- **Umbenannt, weil der alte Name lügen würde:** `UNTOUCHED_FLOOR_MS` → `SHORT_TAKE_FLOOR_MS`,
+  `Action.CANCEL_UNTOUCHED` → `CANCEL_BELOW_FLOOR`, Trace-Token `cancelled-untouched` →
+  `cancelled-below-floor` (Code + `ImePauseEntryTest` synchron).
+- **„Still" ist absolut (F5):** der Zweig ruft `VoiceSessionController.cancel(silent = true)` —
+  das überspringt `Event.CancelledWithTranscripts` (Clipboard + `cancelled_dictation_saved`-Toast
+  der #113-Salvage), die `stt-text`-Evidenzzeile bleibt. Ein Sub-7-s-Take füllt heute geometrisch
+  keine 21-s-Slice, also gäbe es nichts zu retten — die Stille ist damit aber Konstruktion, nicht
+  Zufall. `cancel()` ohne Flag bleibt byte-gleich (Papierkorb, `onDestroy`, Fehlerpfade).
+- **Datenverlust bewusst akzeptiert (Owner):** jeder Take < 7 s ist auf dem App-Wechsel-Pfad
+  verloren. Die Regel gilt in beiden Keep-Stellungen; die Checkbox verspricht mit Keep AN nicht
+  mehr, als die Regel hält, weil F8 den Hint nachzieht.
+- **F8 (Owner-Entscheidung, nachträglich):** `cross_app_keep_hint` nennt die Grenze („takes of
+  seven seconds or longer are secured … Takes under seven seconds are always discarded
+  silently."); das **Label** `cross_app_keep` bleibt unverändert. Das **amended #281s Zeile „No
+  new strings needed"** — jene Zeile meinte die **Toasts** (`ime_leftover_discarded`,
+  `ime_leftover_saved`, `ime_leftover_unknown_app` bleiben unverändert); der Hint ist eine
+  owner-autorisierte Ergänzung, **keine Scope-Drift**. `docs/help.html` wiederholt die
+  Checkbox-Regel nicht (per grep geprüft).
+- **Tests:** `ImeLeftoverPolicyTest` neu geschnitten (Grenze 6999/7000 in beiden
+  Keep-Stellungen, 0 ms und der 2320-ms-Zombie still, ≥ 7000 unveränderte Matrix);
+  `ImePauseEntryTest` (Default-Dauer 7200, der touched-1-s-Take **umgedreht** zum stillen
+  Verwerfen, Zombie-Trace-Token nachgezogen, Zombie zusätzlich ohne Notification);
+  `VoiceSessionControllerTest` +1 (`cancel(silent = true)` emittiert kein Salvage-Event, das
+  flag-lose `cancel()` weiterhin schon). Suite forced grün, Lint sauber, Release warnungsfrei.
+
+## 2026-12-01: #233 — der untouched Take wird NIE gesichert (Kombikriterium: Button ist das Keep-Signal, 3-s-Floor als Netz) — ÜBERHOLT 2026-12-12 durch die flache 7-Sekunden-Regel (#281)
 
 Owner-Designentscheidung (2026-12-01, zweistufig): (a) **Grundsatz** — ein Take, in den quasi
 nichts diktiert wurde, ist per se NICHT securing-worthy: *„weil sie quasi untouched ist, kann
