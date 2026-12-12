@@ -11,6 +11,40 @@ status: stable
 
 # Project State — Session Lifecycle
 
+## #280 — die FGS-Meldung stirbt mit dem Take: explizites Cancel + Flag-Reset beim Dismissal (2026-12-12, `30d016c` — Owner-Gerätecheck offen, `owner-verdict`)
+
+- **Was:** `PolishedVoiceInputIME.stopMicForeground()` und
+  `PolishedRecognitionService.stopServiceForeground()` canceln ihre
+  Notification-Id (1002 bzw. 1003) **explizit** über den `NotificationManager`,
+  nach dem `ServiceCompat.stopForeground(REMOVE)`; `onWindowHidden` setzt im
+  `dismisses`-Zweig zusätzlich `foregroundAsserted = false`.
+- **Warum:** der Owner sah nach dem Send (Tastatur versteckt, kein Take mehr)
+  „Processing voice input…" in der Leiste stehen. Drei Mechanismen sind mit dem
+  Code vereinbar und enden alle gleich: (a) der PROCESSING-Text geht als
+  einfaches `notify()` raus (#118 Phase C) und `stopForeground` entfernt nur,
+  was der Dienst als **FGS-Meldung** hält; (b) `requestHideSelf` (#277) nimmt
+  dem Dienst die While-in-use-Typen (#165: `FGS logic changed: [WIU changed] …
+  New WIU:DENIED`), er ist danach faktisch kein Mikrofon-FGS mehr; (c)
+  `foregroundAsserted` blieb nach dem Hide `true`, der nächste
+  `startMicForeground()` übersprang den echten Assert und postete nur den Text
+  (#165 „silent recording"). Der Fix ist gegen alle drei gerüstet: explizites,
+  idempotentes Cancel **nach** der Freigabe und ein Flag, das nach einem echten
+  Dismissal nicht mehr lügt.
+- **Nicht geändert (F1, Plan-Review N1):** kein Umbau des PROCESSING-Zweigs auf
+  `startForeground`, kein Eingriff in `RebindChurn`/`UiSignature` — der
+  Churn-Pin (`ImeRebindChurnTest` „an identical notification and foreground
+  assert are skipped") bleibt unverändert; der FREEZE-Zweig behält `fgs:0`
+  (#118 Phase C), der Rotationssturm erreicht den Reset nie.
+- **Tests:** `ImeRebindChurnTest` +2 — „a dismissal drops the foreground flag
+  so the next take re-asserts" (fällt ohne den Reset: erwartet 2 Asserts, ist
+  1 — geprüft durch temporäres Entfernen der Zeile) und „processing then idle
+  leaves no notification behind" (Regressionsnetz; Robolectric cancelt in
+  `stopForeground` selbst, der Fixbeweis ist die Gerätemessung).
+- **Verifikation:** V1 gezielt grün (30 Tests), V2 volle Suite erzwungen grün,
+  `lintDebug` sauber, `assembleRelease` ohne `w:`. **Offen: die Gerätemessung**
+  (V-A) — beide Diagnosegeräte waren bei der Umsetzung PIN-gesperrt (Pixel 10a
+  `68251JEA307489`, S5 `d890cc9e`), sie wird im Owner-Durchgang nachgeholt.
+
 ## #277 — der Post-Send-Park ist weg: der nächste Bind nimmt auf (F6) (2026-12-12, `44390ec` — GESCHLOSSEN, Owner-Verdikt am Gerät: „es funktioniert eigentlich alles sehr sehr gut")
 
 - **Was:** `service/PostSendParkingPolicy`, das IME-Flag `postSendParked`, der

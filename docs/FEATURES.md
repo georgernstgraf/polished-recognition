@@ -3,6 +3,10 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- After you send, the status bar goes quiet as well: the voice notification
+  disappears with the take instead of claiming a dictation that is no longer
+  running — whichever way a take ends, not only after a send. (2026-12-12, #280)
+
 - After you send, the voice keyboard closes so it is out of your way — it only
   hides, so the next text field you tap brings it back and starts recording
   right away; a take you had paused in the same app is continued instead.
