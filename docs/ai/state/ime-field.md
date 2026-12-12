@@ -31,8 +31,10 @@ status: stable
   `res/drawable/ic_workbench.xml` (24 dp, eine Füllfarbe, Tint am Nutzungsort).
 - **Tests:** `ImeWorkbenchHandoverTest` (6), `WorkbenchHandoverTest` (8),
   `VoiceSessionControllerTest` +2, Id-Umstellungen in `ImeBlinkScopeTest` /
-  `ImeHintPolicyTest`; erzwungene Klassen 200/0, volle Suite 1146 + 324 + 55/0,
-  Lint „No issues found", Release warnungsfrei, Tausch-Probe (V12) grün.
+  `ImeHintPolicyTest`; gezielte Klassen erzwungen grün, voller Lauf gemessen am
+  erzwungenen Lauf vom 2026-12-12: 1526 Tests, 0 Fehler (app 1147, davon 7
+  übersprungen; core 324; analyzer 55), Lint „No issues found", Release
+  warnungsfrei, Tausch-Probe (V12) grün.
 - **Offen:** Owner-Gerätecheck (Checkliste im Plan: ruhender Einstieg, Take
   mit ~4 s im Fremdfeld, Send ⇒ ein Eintrag, pausierter Take, Z10 im eigenen
   Feld, Long-Press-Hilfe, Icon im dunklen Balken). Checkpoint 6 (< 7 s) erst

@@ -80,7 +80,10 @@ Criteria in the planner's order, applied to the rendered gallery:
 
 ## Switching a variant
 
-One copy step, no build flag, no runtime switching. From the repository root:
+Variant A is the one that is active today (`app/src/main/res/drawable/ic_workbench.xml`
+= variant A); the copy step below is optional and only needed to switch to a
+different variant — the example activates variant C instead of A. One copy step,
+no build flag, no runtime switching. From the repository root:
 
 ```bash
 cp docs/design/ime-workbench-icon/ic_workbench-variant-c.xml \
