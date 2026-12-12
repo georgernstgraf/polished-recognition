@@ -79,6 +79,14 @@
          Save buttons themselves — leaving Settings saves via the draft. -->
     <string name="saved">Settings saved</string>
     <string name="settings_save_blocked">Not saved — fix the highlighted field (%1$s). It may be further down the screen.</string>
+    <!-- #278: the save left without blocking (owner decision 2026-12-12), so
+         the token verdict arrives afterwards. A rejected token is rolled
+         back; an unverified one (offline) stays and says so. -->
+    <string name="settings_token_stt_label">Transcription</string>
+    <string name="settings_token_llm_label">Polish</string>
+    <string name="settings_token_rejected_reverted">%1$s token rejected by the provider — the previous token is kept.</string>
+    <string name="settings_token_rejected_kept">%1$s token rejected by the provider.</string>
+    <string name="settings_token_unverified">%1$s token not verified (offline) — saved as entered.</string>
     <string name="token_valid">Token valid</string>
     <string name="token_invalid">Invalid token or no access</string>
     <plurals name="models_fetched">

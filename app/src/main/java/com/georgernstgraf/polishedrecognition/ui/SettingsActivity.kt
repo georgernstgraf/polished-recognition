@@ -107,6 +107,11 @@ class SettingsActivity : Activity() {
         backExitHandled = true
         val draft = SettingsDraft
         val failed = if (draft.isEmpty) emptyList() else SettingsValidation.failedChecks(draft, settings)
+        // #278: capture the token intent BEFORE apply writes it — the guard
+        // probes afterwards and rolls a provider-rejected token back to the
+        // value this save replaced. A provider whose write a model check
+        // blocked never reaches the probe.
+        val tokenAttempts = SavedTokenGuard.attempts(draft, settings, failed)
 
         if (failed.isNotEmpty()) {
             // A save attempt that stops at a validation check must never look
@@ -122,6 +127,12 @@ class SettingsActivity : Activity() {
         SettingsValidation.apply(this, draft, settings, promptStore, failed.toSet())
         draft.clear()
         finish()
+        // #278: the save never waits on the network (owner decision) — the
+        // token verdict follows the closed screen as a toast, and a rejected
+        // token is rolled back on the store, not on this activity.
+        (application as? PolishedRecognitionApp)?.let { app ->
+            SavedTokenGuard.launch(app, tokenAttempts, settings)
+        }
     }
 
     /**

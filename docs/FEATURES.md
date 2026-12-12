@@ -3,6 +3,11 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- A mistyped provider token no longer slips into Settings unnoticed: if the
+  provider rejects it, the app puts your previous token back and tells you so
+  right after the screen closes; if it simply cannot be checked (offline, LAN
+  server away), the token is kept and the message says it was not verified.
+  (2026-12-12, #278)
 - The Workbench wears a warm, central color world: paper ground, cream cards
   separated by a hairline instead of shadows, and the language and polish rows
   as strong red pills — with a night twin, while the keyboard bar keeps its
