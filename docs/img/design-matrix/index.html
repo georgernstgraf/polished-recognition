@@ -17,6 +17,11 @@
  figcaption span { color: #666; }
  nav a { margin-right: 1rem; }
  footer { margin: 3rem 0 1rem; font-size: .8rem; color: #666; }
+ figure img { cursor: zoom-in; }
+ #lb { position: fixed; inset: 0; background: rgba(0,0,0,.88); display: none; align-items: center; justify-content: center; z-index: 9; cursor: zoom-out; padding: 16px; box-sizing: border-box; flex-direction: column; gap: 10px; }
+ #lb img { max-width: 96vw; max-height: 92vh; width: auto; height: auto; object-fit: contain; border-radius: 6px; box-shadow: 0 8px 40px rgba(0,0,0,.5); background: #111; }
+ #lb .cap { color: #ddd; font-size: .82rem; text-align: center; max-width: 90vw; }
+ #lb .hint { color: #999; font-size: .72rem; }
 </style>
 </head>
 <body>
@@ -32,6 +37,27 @@ Kein Gewinner, keine Filterung — <strong>du wählst</strong>. Das Vergleichs-D
 <footer>Budget: 4.5984 EUR von 5 EUR verbraucht
 (OpenRouter 3.0875 EUR + Cortecs 1.51094 EUR).
 Raster-Zellen sind JPEG-Previews (540 × 1200, q80); SVG-Zellen sind das Vektor-Artefakt plus
-Render-Preview. Klick auf ein Bild öffnet die Datei.</footer>
+Render-Preview. Klick auf ein Bild zeigt es zentriert und vollständig im Browser
+(mittelere Maustaste öffnet weiterhin die Datei selbst).</footer>
+<script>
+(function () {
+  var lb = document.createElement('div');
+  lb.id = 'lb';
+  lb.innerHTML = '<img alt=""><div class="cap"></div><div class="hint">Klick oder Esc schließt</div>';
+  document.body.appendChild(lb);
+  function open(img) {
+    lb.querySelector('img').src = img.currentSrc || img.src;
+    var fig = img.closest('figure'), cap = fig && fig.querySelector('figcaption');
+    lb.querySelector('.cap').textContent = cap ? cap.textContent.replace(/\s+/g, ' ').trim() : img.alt;
+    lb.style.display = 'flex';
+  }
+  function close() { lb.style.display = 'none'; lb.querySelector('img').src = ''; }
+  document.querySelectorAll('figure img').forEach(function (img) {
+    img.closest('figure').addEventListener('click', function (e) { e.preventDefault(); open(img); });
+  });
+  lb.addEventListener('click', close);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+})();
+</script>
 </body>
 </html>
