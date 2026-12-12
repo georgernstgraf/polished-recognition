@@ -13,7 +13,7 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
-## #279 — der Deckel der unteren Vorschau ist der freie Platz bis zur Pille (2026-12-12, offen bis zur Geräteabnahme)
+## #279 — der Deckel der unteren Vorschau ist der freie Platz bis zur Pille (2026-12-12, GESCHLOSSEN — Owner-Verdikt am Gerät durch)
 
 - **Was:** zugeklappt hatte jede Vorschau denselben festen Sieben-Zeilen-Deckel (#270).
   Bei zwei langen Texten war das untere Feld damit entweder hinter der unteren Pille
