@@ -428,6 +428,20 @@ class PolishedRecognitionApp : Application() {
                 .create(OpenAiSttApiService::class.java)
         }
 
+    /**
+     * #278: the token probe's client — the CHAT client (it carries the
+     * OpenCode session header, which the Go endpoint refuses to answer
+     * without, #153) with the short probe timeouts instead of the 600-s
+     * dictation ones. `chatOkHttpClient` stays private, so the long timeouts
+     * never leak into the probe and the probe's short ones never into a
+     * dictation.
+     */
+    fun tokenProbeClient(): OkHttpClient = chatOkHttpClient.newBuilder()
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(5, TimeUnit.SECONDS)
+        .callTimeout(6, TimeUnit.SECONDS)
+        .build()
+
     fun getChatApi(baseUrl: String): OpenAiChatApiService =
         chatApiCache.getOrPut(baseUrl) {
             Retrofit.Builder()

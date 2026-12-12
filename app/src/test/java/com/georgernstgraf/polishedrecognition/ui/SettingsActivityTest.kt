@@ -6,6 +6,7 @@ import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
+import com.georgernstgraf.polishedrecognition.config.SttProviderConfig
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Before
@@ -193,6 +194,71 @@ class SettingsActivityTest {
         // the seed config's model is still there (its token may have migrated
         // into the secrets file on the first read — the #101 behavior).
         assertThat(prefs().getString("stt_provider", null)).contains("seed-model")
+    }
+
+    @Test
+    fun `leaving Settings with a rejected token ends on the previous token`() {
+        // #278: the wiring guard, not a red-on-8ded45c proof (the order
+        // attempts → apply → launch was already right there). It fails if the
+        // guard loses the attempt, the probe seam, or the read-back.
+        seedProviders()
+        // A fresh config, not copy(): the seeded JSON is a legacy shape
+        // without an `id`, and Gson leaves that null (#101/#4.6).
+        store.sttProvider = SttProviderConfig(
+            displayName = "seed",
+            baseUrl = "https://seed.example/v1",
+            apiToken = "good-token",
+            model = "seed-model"
+        )
+        SettingsDraft.sttToken = "typo-token"
+        SavedTokenGuard.testOverride = { attempt ->
+            if (attempt.token == "good-token") {
+                SavedTokenGuard.Outcome.VERIFIED
+            } else {
+                SavedTokenGuard.Outcome.AUTH_REJECTED
+            }
+        }
+        try {
+            ShadowToast.reset()
+            val overview = launch()
+            overview.handleBackExit()
+
+            // The guard runs on its own scope after finish() — wait for its
+            // toast (the evidence line is written just before it).
+            awaitGuardToast()
+
+            assertThat(store.sttProvider!!.apiToken).isEqualTo("good-token")
+            val log = logFile().readText()
+            assertThat(log).contains("\"event\":\"token-probe\"")
+            assertThat(log).contains("\"kind\":\"stt\"")
+            assertThat(log).contains("\"outcome\":\"AUTH_REJECTED\"")
+            assertThat(log).contains("\"rollback\":\"APPLIED\"")
+            assertThat(log).contains("\"previousOutcome\":\"VERIFIED\"")
+            // The evidence line never carries token material, only its length.
+            assertThat(log).doesNotContain("typo-token")
+            assertThat(log).contains("\"tokenLen\":10")
+            assertThat(ShadowToast.getTextOfLatestToast())
+                .isEqualTo(
+                    RuntimeEnvironment.getApplication()
+                        .getString(R.string.settings_token_rejected_reverted, "Transcription")
+                )
+        } finally {
+            SavedTokenGuard.testOverride = null
+        }
+    }
+
+    /** Waits for the guard's background coroutine to deliver its verdict. */
+    private fun awaitGuardToast(timeoutMs: Long = 5_000) {
+        val expected = RuntimeEnvironment.getApplication()
+            .getString(R.string.settings_token_rejected_reverted, "Transcription")
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            // Dispatchers.Main is the (paused) main looper under Robolectric.
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            if (ShadowToast.getTextOfLatestToast() == expected) return
+            Thread.sleep(10)
+        }
+        error("the token verdict toast never arrived; log: ${logFile().absolutePath}")
     }
 
     @Test

@@ -208,9 +208,59 @@ class SettingsStoreSecretsTest {
         assertThat(store.vaultTokenFor("https://shared.example/v1")).isNotNull()
     }
 
+    // ---- #278: the verified token rollback -------------------------------------
+
     @Test
-    fun `canonical provider urls collapse trailing slashes and case`() {
-        assertThat(SettingsStore.canonicalProviderUrl(" https://Api.Example.ORG/v1/ "))
+    fun `a rollback to an empty token clears the shared vault entry`() {
+        // Owner-observed defect (#278, cause 4.3): with an empty predecessor
+        // and a shared endpoint, writeProvider skips the vault write, so the
+        // REJECTED token survives in the vault and readProvider keeps
+        // resolving it. The rollback writes both slots unconditionally.
+        val store = freshStore()
+        store.sttProvider = sttAt("https://shared.example/v1", "good-token")
+        store.llmProvider = llm("sk-llm-secret").copy(baseUrl = "https://shared.example/v1")
+        // apply() wrote the rejected token into both slots
+        store.sttProvider = sttAt("https://shared.example/v1", "bad-token")
+
+        val result = store.rollbackSttToken("bad-token", "")
+
+        assertThat(result).isEqualTo(SettingsStore.RollbackResult.APPLIED)
+        assertThat(store.sttProvider!!.apiToken).isEmpty()
+        assertThat(store.vaultTokenFor("https://shared.example/v1")).isNull()
+        // The other type's ACTIVE token still wins on read — #214 is intact.
+        assertThat(store.llmProvider!!.apiToken).isEqualTo("sk-llm-secret")
+    }
+
+    @Test
+    fun `a rollback that lost the compare-and-swap writes nothing`() {
+        val store = freshStore()
+        store.sttProvider = sttAt("https://stt.example/v1", "newer-token")
+
+        val result = store.rollbackSttToken("bad-token", "good-token")
+
+        assertThat(result).isEqualTo(SettingsStore.RollbackResult.SUPERSEDED)
+        assertThat(store.sttProvider!!.apiToken).isEqualTo("newer-token")
+    }
+
+    @Test
+    fun `a rollback restores a non-empty predecessor into both slots`() {
+        val store = freshStore()
+        store.sttProvider = sttAt("https://stt.example/v1", "good-token")
+        store.sttProvider = sttAt("https://stt.example/v1", "bad-token")
+        // the vault entry of the rejected token is what a lazy rollback would leave
+        secretsPrefs().edit()
+            .putString("token_vault", """{"https://stt.example/v1":"bad-token"}""")
+            .commit()
+
+        val result = store.rollbackSttToken("bad-token", "good-token")
+
+        assertThat(result).isEqualTo(SettingsStore.RollbackResult.APPLIED)
+        assertThat(store.sttProvider!!.apiToken).isEqualTo("good-token")
+        assertThat(store.vaultTokenFor("https://stt.example/v1")).isEqualTo("good-token")
+    }
+
+    @Test
+    fun `canonical provider urls collapse trailing slashes and case`() {        assertThat(SettingsStore.canonicalProviderUrl(" https://Api.Example.ORG/v1/ "))
             .isEqualTo("https://api.example.org/v1")
         assertThat(SettingsStore.canonicalProviderUrl("https://api.example/v1"))
             .isEqualTo(SettingsStore.canonicalProviderUrl("https://api.example/v1/"))

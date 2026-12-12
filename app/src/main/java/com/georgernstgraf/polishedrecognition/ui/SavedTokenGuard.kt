@@ -31,27 +31,85 @@ import kotlinx.coroutines.withContext
  *    the owner ruled out.
  *  - `VERIFIED` (2xx) — nothing to do, "Settings saved" already said it.
  *
- * Revert is a compare-and-swap: only a token that is STILL the one this save
- * wrote is rolled back. If the owner re-entered Settings and typed a new
- * token while the probe was in flight, that newer value wins.
+ * Two properties this file must keep (both are regression fixes, #278):
+ *
+ *  1. **Every claim is read back.** [Verdict.resolvedToken] is what the store
+ *     resolves NOW; the sentence "the previous token is kept" is only
+ *     rendered when the rollback was `APPLIED` AND that read-back equals
+ *     [Attempt.previous]. The shipped build claimed "kept" from the mere
+ *     return of a setter while the rejected token stayed effective.
+ *  2. **A rejected predecessor is removed, not kept** (owner decision
+ *     F4, 2026-12-12): the stored predecessor may be arbitrarily old (an
+ *     earlier bad save, a config import, a rotated key). One follow-up probe
+ *     decides — 2xx keeps it, 401/403 clears it and asks for a valid token,
+ *     anything else keeps it as explicitly unverified.
+ *
+ * Rollback is a compare-and-swap inside [SettingsStore.rollbackSttToken]:
+ * only a token that is STILL the one this save wrote is rolled back. If the
+ * owner re-entered Settings and typed a new token while the probe was in
+ * flight, that newer value wins and the guard stays silent.
+ *
+ * A third writer is deliberately accepted (plan review N3): `ConfigTransfer`
+ * replaces the three preferences files wholesale, so a config import inside
+ * the probe window (≲ 6 s after leaving) overwrites a rollback that already
+ * landed. That is correct — the import is an explicit user instruction and
+ * must win. It is not reachable in the device check: the import happens in
+ * `AdvancedActivity`, i.e. *inside* Settings, while the guard only starts
+ * when Settings is left.
  */
 object SavedTokenGuard {
+
+    private const val TAG = "SavedTokenGuard"
 
     enum class Kind { STT, LLM }
 
     enum class Outcome { VERIFIED, AUTH_REJECTED, UNREACHABLE }
 
-    /** One token this save wrote, with the value it replaced. */
+    /**
+     * One token this save wrote, with the value it replaced.
+     *
+     * @param previous the credential the store resolved for this endpoint
+     *   before the save — the active token when the endpoint is unchanged,
+     *   the vault entry of the NEW endpoint when it changed (#214).
+     * @param model the effective LLM model, LLM attempts only: the probe
+     *   pings `chat/completions` with it (owner decision F5) instead of
+     *   trusting an unauthenticated `/models` listing.
+     */
     data class Attempt(
         val kind: Kind,
         val baseUrl: String,
         val token: String,
-        val previous: String
+        val previous: String,
+        val model: String? = null
+    )
+
+    /**
+     * #278: the verified end state of one attempt — everything
+     * [messageFor] needs to render a sentence that is TRUE about the store.
+     *
+     * @param rollback `null` when no rollback was due (verified/unreachable).
+     * @param previousOutcome the single follow-up probe on the predecessor,
+     *   `null` when none ran.
+     * @param cleared the predecessor was proven rejected and removed (F4).
+     * @param resolvedToken what the store resolves for this provider NOW.
+     */
+    data class Verdict(
+        val outcome: Outcome,
+        val rollback: SettingsStore.RollbackResult? = null,
+        val previousOutcome: Outcome? = null,
+        val cleared: Boolean = false,
+        val resolvedToken: String = ""
     )
 
     /**
      * Pure mapping of an HTTP status to the outcome. Decided here, once, so
      * the probe and its tests cannot drift apart.
+     *
+     * HTTP 400 maps to `UNREACHABLE` on purpose: the OpenCode Go endpoint
+     * answers 400 when the session header is missing (#153) — that is "we
+     * learned nothing about the token", never "the token is wrong". The
+     * probe avoids the situation altogether by riding on the chat client
+     * (`PolishedRecognitionApp.tokenProbeClient`).
      */
     fun classifyStatus(code: Int): Outcome = when (code) {
         in 200..299 -> Outcome.VERIFIED
@@ -81,82 +139,185 @@ object SavedTokenGuard {
         if (sttWritten) {
             draft.sttToken?.takeIf { it.isNotBlank() }?.let { token ->
                 val baseUrl = SettingsValidation.sttUrl(draft, store).trim()
-                if (baseUrl.isNotEmpty() && token != store.sttProvider?.apiToken.orEmpty()) {
-                    add(Attempt(Kind.STT, baseUrl, token, store.sttProvider?.apiToken.orEmpty()))
+                val previous = previousTokenFor(Kind.STT, baseUrl, store)
+                if (baseUrl.isNotEmpty() && token != previous) {
+                    add(Attempt(Kind.STT, baseUrl, token, previous))
                 }
             }
         }
         if (llmWritten) {
             draft.llmToken?.takeIf { it.isNotBlank() }?.let { token ->
                 val baseUrl = SettingsValidation.llmUrl(draft, store).trim()
-                if (baseUrl.isNotEmpty() && token != store.llmProvider?.apiToken.orEmpty()) {
-                    add(Attempt(Kind.LLM, baseUrl, token, store.llmProvider?.apiToken.orEmpty()))
+                val previous = previousTokenFor(Kind.LLM, baseUrl, store)
+                if (baseUrl.isNotEmpty() && token != previous) {
+                    add(
+                        Attempt(
+                            Kind.LLM,
+                            baseUrl,
+                            token,
+                            previous,
+                            model = SettingsValidation.llmModel(draft, store)
+                        )
+                    )
                 }
             }
         }
     }
 
     /**
-     * Probes every attempt in order and applies the matrix. [onResult] runs
-     * for EVERY attempt with its outcome and whether a rollback happened —
-     * the caller decides what to say, so the wording stays out of the policy.
+     * #278: the credential a save to [baseUrl] replaces. Same endpoint (in
+     * the canonical sense — `/v1` ≡ `/v1/`) ⇒ the active token. Changed
+     * endpoint ⇒ the vault entry of the NEW url, or empty: the old active
+     * token belongs to a different provider and must not be filed under the
+     * new one (#214).
+     */
+    private fun previousTokenFor(kind: Kind, baseUrl: String, store: SettingsStore): String {
+        val activeUrl = when (kind) {
+            Kind.STT -> store.sttProvider?.baseUrl.orEmpty()
+            Kind.LLM -> store.llmProvider?.baseUrl.orEmpty()
+        }
+        return if (SettingsStore.canonicalProviderUrl(activeUrl) ==
+            SettingsStore.canonicalProviderUrl(baseUrl)
+        ) {
+            resolvedToken(kind, store)
+        } else {
+            store.rememberedTokenFor(baseUrl)
+        }
+    }
+
+    /**
+     * Probes every attempt in order and reports its verified end state.
+     * [onResult] runs for EVERY attempt — the caller decides what to say, so
+     * the wording stays out of the policy.
      */
     suspend fun run(
         attempts: List<Attempt>,
         probe: suspend (Attempt) -> Outcome,
         store: SettingsStore,
-        onResult: suspend (Attempt, Outcome, Boolean) -> Unit
+        onResult: suspend (Attempt, Verdict) -> Unit
     ) {
         for (attempt in attempts) {
             val outcome = runCatching { probe(attempt) }.getOrDefault(Outcome.UNREACHABLE)
-            val reverted = outcome == Outcome.AUTH_REJECTED && revert(attempt, store)
-            onResult(attempt, outcome, reverted)
+            onResult(attempt, verdict(attempt, outcome, probe, store))
         }
     }
 
     /**
-     * Rolls the token back to the value this save replaced, but only while
-     * the stored token is still the rejected one (compare-and-swap).
+     * The matrix of §4.2a: probe, roll back on rejection, then probe the
+     * restored predecessor exactly once (F3) and act on ITS outcome (F4).
      */
-    internal fun revert(attempt: Attempt, store: SettingsStore): Boolean = when (attempt.kind) {
-        Kind.STT -> {
-            val current = store.sttProvider
-            if (current == null || current.apiToken != attempt.token) {
-                false
-            } else {
-                store.sttProvider = current.copy(apiToken = attempt.previous)
-                true
-            }
+    internal suspend fun verdict(
+        attempt: Attempt,
+        outcome: Outcome,
+        probe: suspend (Attempt) -> Outcome,
+        store: SettingsStore
+    ): Verdict {
+        if (outcome != Outcome.AUTH_REJECTED) {
+            return Verdict(outcome, resolvedToken = resolvedToken(attempt.kind, store))
         }
-        Kind.LLM -> {
-            val current = store.llmProvider
-            if (current == null || current.apiToken != attempt.token) {
-                false
-            } else {
-                store.llmProvider = current.copy(apiToken = attempt.previous)
-                true
+        return when (val rollback = rollback(attempt, store)) {
+            SettingsStore.RollbackResult.SUPERSEDED,
+            SettingsStore.RollbackResult.FAILED ->
+                Verdict(outcome, rollback, resolvedToken = resolvedToken(attempt.kind, store))
+
+            SettingsStore.RollbackResult.APPLIED -> {
+                if (attempt.previous.isBlank()) {
+                    // Nothing was there before — the field is empty now, the
+                    // owner has to enter a token (F4's message, no probe).
+                    Verdict(outcome, rollback, resolvedToken = resolvedToken(attempt.kind, store))
+                } else {
+                    // The predecessor becomes the "rejected" token of its own
+                    // rollback; its previous value is empty — F4 CLEARS it.
+                    val predecessor = attempt.copy(token = attempt.previous, previous = "")
+                    val previousOutcome = runCatching { probe(predecessor) }
+                        .getOrDefault(Outcome.UNREACHABLE)
+                    val cleared = previousOutcome == Outcome.AUTH_REJECTED &&
+                        rollback(predecessor, store) == SettingsStore.RollbackResult.APPLIED
+                    Verdict(
+                        outcome = outcome,
+                        rollback = rollback,
+                        previousOutcome = previousOutcome,
+                        cleared = cleared,
+                        resolvedToken = resolvedToken(attempt.kind, store)
+                    )
+                }
             }
         }
     }
 
-    /** The user-facing sentence for an outcome, or `null` for silence. */
-    fun messageFor(context: android.content.Context, attempt: Attempt, outcome: Outcome, reverted: Boolean): String? {
+    /**
+     * Rolls the token back to the value this save replaced — and verifies it.
+     * The store owns the compare-and-swap and the read-back, so a `SUPERSEDED`
+     * here means a newer token is in place and nothing was written.
+     */
+    internal fun rollback(attempt: Attempt, store: SettingsStore): SettingsStore.RollbackResult =
+        when (attempt.kind) {
+            Kind.STT -> store.rollbackSttToken(attempt.token, attempt.previous)
+            Kind.LLM -> store.rollbackLlmToken(attempt.token, attempt.previous)
+        }
+
+    /** What the store resolves for this provider right now. */
+    internal fun resolvedToken(kind: Kind, store: SettingsStore): String = when (kind) {
+        Kind.STT -> store.sttProvider?.apiToken.orEmpty()
+        Kind.LLM -> store.llmProvider?.apiToken.orEmpty()
+    }
+
+    /**
+     * The user-facing sentence for a verdict, or `null` for silence. A pure
+     * function of the VERIFIED end state: no branch may claim "kept" or
+     * "restored" without the read-back in [Verdict.resolvedToken] backing it.
+     */
+    fun messageFor(context: android.content.Context, attempt: Attempt, verdict: Verdict): String? {
         val label = context.getString(
             when (attempt.kind) {
                 Kind.STT -> R.string.settings_token_stt_label
                 Kind.LLM -> R.string.settings_token_llm_label
             }
         )
-        return when (outcome) {
+        val rollbackFailed = { context.getString(R.string.settings_token_rollback_failed, label) }
+        return when (verdict.outcome) {
             Outcome.VERIFIED -> null
-            Outcome.AUTH_REJECTED -> context.getString(
-                if (reverted) R.string.settings_token_rejected_reverted
-                else R.string.settings_token_rejected_kept,
-                label
-            )
             Outcome.UNREACHABLE -> context.getString(R.string.settings_token_unverified, label)
+            Outcome.AUTH_REJECTED -> when (verdict.rollback) {
+                // A newer token typed during the probe wins; saying anything
+                // would be a statement about a value the owner just chose.
+                SettingsStore.RollbackResult.SUPERSEDED -> null
+                SettingsStore.RollbackResult.FAILED, null -> rollbackFailed()
+                SettingsStore.RollbackResult.APPLIED -> when {
+                    attempt.previous.isBlank() ->
+                        context.getString(R.string.settings_token_no_previous, label)
+
+                    verdict.previousOutcome == Outcome.VERIFIED ->
+                        if (verdict.resolvedToken == attempt.previous) {
+                            context.getString(R.string.settings_token_rejected_reverted, label)
+                        } else {
+                            rollbackFailed()
+                        }
+
+                    verdict.previousOutcome == Outcome.AUTH_REJECTED ->
+                        if (verdict.cleared && verdict.resolvedToken.isEmpty()) {
+                            context.getString(R.string.settings_token_previous_dead, label)
+                        } else {
+                            rollbackFailed()
+                        }
+
+                    else ->
+                        if (verdict.resolvedToken == attempt.previous) {
+                            context.getString(R.string.settings_token_previous_unverified, label)
+                        } else {
+                            rollbackFailed()
+                        }
+                }
+            }
         }
     }
+
+    /**
+     * Test seam: replaces the network probe so the wiring path
+     * (`SettingsActivity.handleBackExit` → [launch]) can be driven without a
+     * provider. Production leaves it `null`; tests reset it in `@After`.
+     */
+    internal var testOverride: (suspend (Attempt) -> Outcome)? = null
 
     /**
      * Fire-and-forget entry point for the leaving-Settings moment. Runs on
@@ -164,17 +325,56 @@ object SavedTokenGuard {
      * and the guard only touches the application context, the store and the
      * probe, so no activity is kept alive by it.
      */
-    fun launch(app: PolishedRecognitionApp, attempts: List<Attempt>, store: SettingsStore) {
+    fun launch(
+        app: PolishedRecognitionApp,
+        attempts: List<Attempt>,
+        store: SettingsStore,
+        probe: (suspend (Attempt) -> Outcome)? = testOverride
+    ) {
         if (attempts.isEmpty()) return
+        val effective: suspend (Attempt) -> Outcome
+        if (probe != null) {
+            effective = probe
+        } else {
+            val httpProbe = HttpTokenProbe(app)
+            effective = { attempt -> httpProbe.probe(attempt) }
+        }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        val probe = HttpTokenProbe(app)
         val job = scope.launch {
-            run(attempts, { attempt -> probe.probe(attempt) }, store) { attempt, outcome, reverted ->
-                messageFor(app, attempt, outcome, reverted)?.let { text ->
+            run(attempts, effective, store) { attempt, verdict ->
+                logVerdict(app, attempt, verdict)
+                messageFor(app, attempt, verdict)?.let { text ->
                     withContext(Dispatchers.Main) { Toasts.show(app, text) }
                 }
             }
         }
         job.invokeOnCompletion { scope.cancel() }
+    }
+
+    /**
+     * #278: one line per attempt into the rotating `settings` log — the
+     * evidence the failed device test lacked (was the predecessor still the
+     * bad value?). NEVER token material: the length is enough to tell
+     * "empty" from "a value", and `LogRedaction` rules forbid more
+     * (CONVENTIONS).
+     */
+    private fun logVerdict(app: PolishedRecognitionApp, attempt: Attempt, verdict: Verdict) {
+        runCatching {
+            val line = buildString {
+                append("""{"ts":${System.currentTimeMillis()},"pid":${android.os.Process.myPid()}""")
+                append(""","event":"token-probe","kind":"${attempt.kind.name.lowercase()}"""")
+                append(""","outcome":"${verdict.outcome.name}"""")
+                verdict.rollback?.let { append(""","rollback":"${it.name}"""") }
+                verdict.previousOutcome?.let { append(""","previousOutcome":"${it.name}"""") }
+                append(""","cleared":${verdict.cleared},"tokenLen":${attempt.token.length}}""")
+            }
+            app.jsonLogger.log("settings", line)
+        }.onFailure { android.util.Log.w(TAG, "token-probe log failed", it) }
+        android.util.Log.i(
+            TAG,
+            "token-probe kind=${attempt.kind} outcome=${verdict.outcome} " +
+                "rollback=${verdict.rollback} previousOutcome=${verdict.previousOutcome} " +
+                "cleared=${verdict.cleared} tokenLen=${attempt.token.length}"
+        )
     }
 }

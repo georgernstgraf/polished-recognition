@@ -85,7 +85,13 @@
     <string name="settings_token_stt_label">Transcription</string>
     <string name="settings_token_llm_label">Polish</string>
     <string name="settings_token_rejected_reverted">%1$s token rejected by the provider — the previous token is kept.</string>
-    <string name="settings_token_rejected_kept">%1$s token rejected by the provider.</string>
+    <!-- #278 (F4): a predecessor that is itself rejected is REMOVED, and the
+         two rollback-failure cases say so instead of pretending. No sentence
+         here may claim "kept"/"restored" without a read-back proving it. -->
+    <string name="settings_token_previous_dead">%1$s token rejected by the provider — the previous token does not work either, it was removed. Enter a valid token.</string>
+    <string name="settings_token_previous_unverified">%1$s token rejected by the provider — previous token restored, but not verified.</string>
+    <string name="settings_token_no_previous">%1$s token rejected by the provider — there was no previous token, enter a valid token.</string>
+    <string name="settings_token_rollback_failed">%1$s token rejected by the provider — the rollback failed, check the token.</string>
     <string name="settings_token_unverified">%1$s token not verified (offline) — saved as entered.</string>
     <string name="token_valid">Token valid</string>
     <string name="token_invalid">Invalid token or no access</string>

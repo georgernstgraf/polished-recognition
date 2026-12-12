@@ -132,6 +132,93 @@ class SettingsStore(
         set(value) = writeProvider(LLM_PROVIDER_KEY, LLM_TOKEN_KEY, value)
 
     /**
+     * #278: what a token rollback really did — the guard's message is derived
+     * from THIS, never from the write call that produced it.
+     */
+    enum class RollbackResult {
+        /** The store now resolves the previous token — read back and compared. */
+        APPLIED,
+
+        /** A newer token is stored; nothing was written (the compare-and-swap lost). */
+        SUPERSEDED,
+
+        /** The write was attempted but the store does not resolve the previous token. */
+        FAILED
+    }
+
+    /**
+     * #278: rolls a provider-REJECTED STT token back to [previous] (`""` =
+     * clear it) and VERIFIES the result by reading the store back.
+     *
+     * Deliberately NOT routed through [writeProvider], because that method
+     * carries the #214 rule "a clear keeps the credential memory of the other
+     * provider type on a shared endpoint". That rule is right for a
+     * user-initiated clear and wrong for a rollback: with an empty [previous]
+     * and a shared endpoint, `writeProvider` skips the vault write
+     * (`canonical != otherCanonical`), the vault keeps the REJECTED token,
+     * [readProvider] falls back to it — and the rejected token stays
+     * effective while the guard reports success (the owner-observed defect).
+     * A rejected token must not survive anywhere, so both slots are written
+     * unconditionally. The other type's switch reminder is expendable: its
+     * ACTIVE token still wins on read ([readProvider] reads the secret
+     * first), and the next apply re-seeds the vault.
+     *
+     * No `copy()` either: a legacy provider JSON without an `id` member
+     * deserializes to a null id (Gson bypasses the Kotlin default) and
+     * `copy()` would throw on the non-null parameter check.
+     */
+    @Synchronized
+    fun rollbackSttToken(rejected: String, previous: String): RollbackResult =
+        rollbackToken(STT_PROVIDER_KEY, STT_TOKEN_KEY, SttProviderConfig::class.java, rejected, previous) { it.apiToken }
+
+    /** #278: [rollbackSttToken] for the LLM (Polish) token. */
+    @Synchronized
+    fun rollbackLlmToken(rejected: String, previous: String): RollbackResult =
+        rollbackToken(LLM_PROVIDER_KEY, LLM_TOKEN_KEY, LlmProviderConfig::class.java, rejected, previous) { it.apiToken }
+
+    /**
+     * #278: the credential this store resolves for [baseUrl] — the vault entry,
+     * i.e. what a save to that endpoint would replace. The guard uses it as
+     * the "previous" value when the endpoint itself changed (#214: the old
+     * active token belongs to a DIFFERENT endpoint; carrying it over would
+     * poison the switch reminder).
+     */
+    fun rememberedTokenFor(baseUrl: String): String = vaultTokenFor(baseUrl).orEmpty()
+
+    /**
+     * #278: the one place a rollback happens. Compare-and-swap against the
+     * REJECTED token, write both slots, then read back — the return value is
+     * a proof about the store's state, not an intention.
+     *
+     * [previous] is neither trimmed nor normalized: the read-back compares
+     * exactly the value [readProvider] must resolve.
+     */
+    private fun <T> rollbackToken(
+        key: String,
+        secretKey: String,
+        clazz: Class<T>,
+        rejected: String,
+        previous: String,
+        tokenOf: (T) -> String
+    ): RollbackResult {
+        // A token typed while the probe was in flight wins; the caller stays
+        // silent about it (there is nothing to report on someone else's value).
+        val current = readProvider(key, secretKey, clazz) ?: return RollbackResult.SUPERSEDED
+        if (tokenOf(current) != rejected) return RollbackResult.SUPERSEDED
+
+        val canonical = canonicalProviderUrl(storedBaseUrlOf(key).orEmpty())
+        storeToken(secretKey, previous)
+        if (canonical.isNotEmpty()) seedVaultToken(canonical, previous)
+
+        val resolved = readProvider(key, secretKey, clazz)
+        return if (resolved != null && tokenOf(resolved) == previous) {
+            RollbackResult.APPLIED
+        } else {
+            RollbackResult.FAILED
+        }
+    }
+
+    /**
      * #153: a stable per-install session id, sent as `x-opencode-session` —
      * exclusively on requests to the OpenCode GO endpoint
      * (`opencode.ai/inference/go/…`), which answers HTTP 400 without it
