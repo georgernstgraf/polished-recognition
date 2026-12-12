@@ -1,5 +1,18 @@
 # Persistence Log
 
+## 2026-12-12 (#279 — der untere Vorschau-Deckel ist der freie Platz bis zur Pille)
+- **Neu** [decisions/workbench.md](decisions/workbench.md) — Eintrag #279 oben (eine Formel für beide Symptome: freier Platz bis zur Pille, Boden zwei Zeilen, nur beide-zugeklappt, Oberrand in PAGE-Koordinaten = Fixpunkt, nie 0) + Inline-Amendments im #270-Befund-11-Entscheid (Kopfvermerk, „eine Regel", „Innen scrollbar", die Fenster-Klausel) und in Sandwich-Regel 7.
+- **Update** [DECISIONS.md](DECISIONS.md) — #279-Bullet über #271 unter „Newest decisions".
+- **Update** [CONVENTIONS.md](CONVENTIONS.md) — der Vorschau-Bullet: Deckel gilt für die OBERE Vorschau, die untere plant im zugeklappten Zustand gegen den freien Platz (`bottomPreviewCapPx`, `MIN_PREVIEW_LINES`, `pageTopOf`, nie 0).
+- **Update** [ARCHITECTURE.md](ARCHITECTURE.md) — `WorkbenchActivity`-Zelle: „ONE rule for BOTH fields" → Raw sieben Zeilen, unten der freie Platz bis zur Pille (#279).
+- **Neu** [state/workbench.md](state/workbench.md) — Abschnitt „#279" mit Arithmetik, Gate, Tests, Verifikation und der offenen Geräteabnahme; `sources` um #271/#279 ergänzt.
+- **Update** [STATE.md](STATE.md) — Statuszeile, Current Focus und Pending (#279, `owner-verdict`).
+- **Neu** [pitfalls/workbench.md](pitfalls/workbench.md) — Fixpunkt-Lehre (Oberrand statt eigener Höhe), der section-relative `top` einer Vorschau (PAGE-Koordinaten!) und `MaxHeightScrollView` liest 0 als UNGEDECKELT; dazu die Zuweisungsregel mit `requestLayout`.
+- **Update** [HISTORY.md](HISTORY.md) — Superseded-Eintrag für die #270-Klausel „der Cap kennt kein Fenster" (nur diese Klausel; „beide gleich, sieben Zeilen" bleibt für Raw).
+- **Update** [FEATURES.md](FEATURES.md) — ein nutzersichtbarer Satz an der Spitze.
+- **Code:** `WorkbenchPreviewPolicy` (+ `MIN_PREVIEW_LINES`, `availableHeightPx`, `bottomPreviewCapPx`, `minPreviewPx`), `WorkbenchActivity.applyPreviewHeights` + `setPreviewCap` + `content`, Sektions-Listener, Layout-Kommentar; Tests `WorkbenchPreviewPolicyTest` (5) und `WorkbenchRawContractTest` (umgeschrieben + 4 neu). Commit `de084b6`.
+- **Verifikation:** Fokusklassen 45/0; volle app-Suite `--no-build-cache` 1134/0; `lintDebug` „No issues found"; `assembleRelease` warnungsfrei.
+
 ## 2026-12-11, 16:13 (#247 — Welle C: SDK-Aufräumen, targetSdk 37 überall, FEATURES-Reihenfolge, N16)
 - **Update** [STATE.md](STATE.md) — Statuszeile/Focus/Pending auf „#247 abgeschlossen" (die drei Wellen #245/#246/#247 sind durch); Pending trägt `[x] #246` + `[x] #247`, die F-Droid-Kette 1.6.1→1.6.2, die Device-Notes belegen 1.6.2 auf Pixel 10a (`lastUpdateTime=2026-12-11 10:27:38`) und S5 (`lastUpdateTime=2026-12-11 10:27:46`), OnePlus/A03 als „nicht angeschlossen, kein 1.6.2-Beleg".
 - **Update** [HANDOFF.md](HANDOFF.md) — neuer Kopfblock: #247 durch, alle drei Wellen aus #243 abgeschlossen; „Was bleibt" auf Watch #248 zusammengezogen.

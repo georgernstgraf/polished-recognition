@@ -11,7 +11,7 @@ import org.junit.Test
  * #270 (owner's preview contract, finding 11): the TOP field's seven-line cap.
  * #279: the BOTTOM field's ceiling — the free space down to the bottom pill,
  * floored at two lines, and never 0 (`MaxHeightScrollView` reads 0 as
- * UNCUAPPED).
+ * UNCAPPED).
  */
 class WorkbenchPreviewPolicyTest {
 

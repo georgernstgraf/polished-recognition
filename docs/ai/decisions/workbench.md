@@ -11,6 +11,44 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-12: #279 — der Deckel der UNTEREN Vorschau ist der freie Platz bis zur Pille (Boden zwei Zeilen), nur wenn BEIDE Felder zugeklappt sind
+
+Owner-Befund: zugeklappt und beide Texte lang stand das untere Feld entweder
+abgeschnitten hinter der unteren Pille oder ließ einen toten Streifen bis zur
+Pille stehen — beides Folge des fensterblinden Sieben-Zeilen-Deckels von #270.
+Der Auftrag: „das untere Feld nimmt so viel Platz, wie zwischen seinem Oberrand
+und der Pille frei ist — nicht mehr (die Pille darf nicht rausgedrängt werden),
+nicht weniger (kein Abschneiden)."
+
+- **Eine Formel, beide Symptome.** `WorkbenchPreviewPolicy.bottomPreviewCapPx`
+  = freier Platz zwischen dem **Oberrand** der Polished-Vorschau (in
+  PAGE-Koordinaten, `pageTopOf`) und der Unterkante der unteren Pille
+  (Fensterhöhe − Oberrand − Pillenhöhe − Content-Rand), mindestens
+  `MIN_PREVIEW_LINES` (2) Zeilen. Auf hohem Fenster wächst die Vorschau damit
+  über sieben Zeilen (der tote Streifen schließt sich), auf kleinem schrumpft sie
+  (nichts verschwindet hinter der Pille); darunter greift der Boden, die Seite
+  scrollt wie zuvor und die Pille klebt am Fensterrand.
+- **Nur im Zustand „beide zugeklappt".** Das Gate sitzt im Activity-Code
+  (`!rawExpanded && !polishedExpanded` plus Guards `scrollRoot.height > 0` und
+  `polishedBottom.view.height > 0`), die Arithmetik in der Policy. Jeder andere
+  Zustand — und immer die obere (Raw-)Vorschau — bleibt beim Sieben-Zeilen-Deckel,
+  byte-gleich zu #270.
+- **Der Oberrand, nie die eigene Höhe.** Die Formel liest nur den Oberrand der
+  Vorschau, damit ist sie ein FIXPUNKT: ein zweiter Layout-Pass ändert den Wert
+  nicht. Der Oberrand ist die PAGE-Koordinate (Sektions-Top + Preview-Top) —
+  der section-relative `top` ist um alles oberhalb der Vorschau zu KLEIN, der
+  Deckel wäre entsprechend zu groß und würde die Pille genau rausdrängen. Der
+  Deckel folgt dem Fenster (Drehung, Tastatur zu), was die #270-Klausel „der Cap
+  kennt kein Fenster" für die untere Vorschau ausdrücklich zurücknimmt; für Raw
+  gilt sie weiter.
+- **Kein Nullwert.** `MaxHeightScrollView` liest 0 als UNGEDECKELT; die Policy
+  liefert deshalb nie 0 (Boden), und ein geänderter Deckel wird nur bei echter
+  Änderung geschrieben — plus das `requestLayout`, das er braucht, weil der
+  Scroller ihn erst im `onMeasure` liest.
+- **Trigger:** die Sektions-Layout-Listener rufen jetzt auch `applyPreviewHeights`
+  — sonst bliebe der Deckel nach einem Collapse/Expand bis zum nächsten Scroll
+  stehen (der Scroll-Root-Listener feuert bei reinem Kind-Wachstum nicht).
+
 ## 2026-12-12: #271 — die Kurzfassung (KF) ist ein POLISH-Artefakt: ein Slot an die Sprache gebunden, `EXTRA_SUBJECT` beim Teilen, KF in der Overview-Zeile, editierbarer Prompt
 
 Der Owner hat den Erzeugungszeitpunkt verbindlich entschieden: **„1 × pro Sprache.
@@ -123,6 +161,12 @@ unten. Neu:
 
 ## 2026-12-10: Feedback-Runde #270, Befunde 9+11 — der Vorschau-Vertrag: BEIDE Felder EINE Regel, sieben Zeilen, der Daumen ist die Aufforderung, die Position lebt EINEN Seitenbesuch
 
+**[AMENDIERT 2026-12-12, #279 — für die UNTERE (Polished-)Vorschau und NUR im Zustand „beide
+zugeklappt": ihr Deckel ist der freie Platz zwischen ihrem Oberrand und der unteren Pille
+(Boden zwei Zeilen), sie wächst also über sieben Zeilen und folgt dem Fenster. Die obere
+(Raw-)Vorschau behält alles hier Geschriebene unverändert; der neue Eintrag oben trägt die
+Begründung.]**
+
 Die zweite Befunde-Runde am selben Abnahmetag. Befund 9 (Black Screen auf ◀) war ein BUG,
 keine Entscheidung: der Band-Clip wurde im FALSCHEN Koordinatenraum gezeichnet (lokaler
 Space statt Content-Space — der Canvas eines Kindes ist vom Elternteil schon um −scrollY
@@ -140,12 +184,15 @@ revidiert Sandwich-Regel 7 (dort inline markiert):
   keine harten Newlines), kürzerer Text natürliche Höhe, leer „None Yet". EIN Konstanten-Ort
   (`WorkbenchPreviewPolicy.PREVIEW_MAX_LINES`, die Arithmetik `capPx`), EIN Test-Pin
   (`WorkbenchPreviewPolicyTest`, rein arithmetisch — `pitfalls/testing.md` verbietet die
-  Textmessung) — KEIN zweiter Knopf pro Feld.
+  Textmessung) — KEIN zweiter Knopf pro Feld. **(*#279: gilt für die OBERE Vorschau; die
+  untere bekommt im Zustand „beide zugeklappt" den freien Platz bis zur Pille — siehe der
+  Eintrag oben und `bottomPreviewCapPx`.*)**
 - **Innen scrollbar.** Der Raw-Vorschau-Mechanismus (#232 `MaxHeightScrollView`) ist jetzt
   der für BEIDE: `workbench_polished_preview_scroll` hostet die Polished-Vorschau und ihren
   Platzhalter (ein ScrollView trägt genau ein Kind), die Cap-Zuweisung läuft über die EINE
   Funktion `WorkbenchActivity.applyPreviewHeights` (7 × Zeilenhöhe + das vertikale Padding
-  der Vorschau).
+  der Vorschau — *#279: für die untere Vorschau im zugeklappten Zustand stattdessen der freie
+  Platz bis zur Pille, Boden zwei Zeilen*).
 - **Der Daumen ist die Aufforderung.** `scrollbarFadingEnabled=false` (XML
   `fadeScrollbars="false"`) an beiden Scrollern: solange gescrollt werden kann, bleibt der
   Platform-Daumen sichtbar — seine Existenz sagt „da ist mehr". Kurzer Text hat keine
@@ -159,9 +206,13 @@ revidiert Sandwich-Regel 7 (dort inline markiert):
   über Besuche.
 - **Die halbe/Fenster-Geometrie von #244 ist begraben** (`WorkbenchRawHeights` mit
   `previewCapPx`/`fixedRowsPx` gelöscht): der Cap kennt kein Fenster, keine Tastatur, kein
-  anderes Feld — ein IME-Wechsel verschiebt ihn nicht (getestet). Die offenen Felder bleiben
-  unangetastet (#267: so hoch wie ihr Text, die Seite scrollt — der #257-Inset sitzt seit
-  #270 auf dem Polished-Scroller, wie immer schon auf dem Raw-Scroller).
+  anderes Feld — ein IME-Wechsel verschiebt ihn nicht (getestet). **(*#279: diese Klausel
+  gilt nur noch für die OBERE Vorschau; die untere plant im zugeklappten Zustand gegen den
+  freien Platz bis zur Pille und folgt damit dem Fenster — bewusste Rücknahme, nicht
+  Rückfall in #244: die Formel hängt am Oberrand, nicht an der eigenen Höhe.*)** Die offenen
+  Felder bleiben unangetastet (#267: so hoch wie ihr Text, die Seite scrollt — der
+  #257-Inset sitzt seit #270 auf dem Polished-Scroller, wie immer schon auf dem
+  Raw-Scroller).
 
 ## 2026-12-10: Feedback-Runde #270 — EINE blassgrüne Pille für alle vier Leisten, der Teilen-Dummy, ✦ auf 180°, dezente Glyphen
 
@@ -260,9 +311,14 @@ Die 14 Regeln (Owner-Entscheidungen, Epik #249):
    BEIDE Felder EINE Regel, gedeckelt auf **7 umbrochene Zeilen**, innen scrollbar, der
    bleibende Daumen als Aufforderung, die Position lebt einen Seitenbesuch; die halbe/
    ganze-Rest-Geometrie und die drei Auslassungszeilen sind begraben — der verbatim-Text
-   in `HISTORY.md`): Raw zeigt die graue, nur lesbare Vorschau, gedeckelt auf sieben
-   umbrochene Zeilen, innen scrollbar. Polished zeigt dieselbe Vorschau mit derselben
-   Regel. leer zeigt „None Yet". Tippen auf die Vorschau oder den Platzhalter
+   in `HISTORY.md`; **für die untere Vorschau amendiert 2026-12-12, #279 — siehe unten**):
+   Raw zeigt die graue, nur lesbare Vorschau, gedeckelt auf sieben
+   umbrochene Zeilen, innen scrollbar. Polished zeigt dieselbe Vorschau; sind BEIDE Felder
+   zugeklappt, ist ihr Deckel der freie Platz zwischen ihrem Oberrand und der Unterkante
+   der unteren Leiste, mit einem Boden von zwei Zeilen (nicht mehr abgeschnitten hinter der
+   Leiste, kein toter Streifen davor — der Eintrag #279 oben trägt die Formel), in jedem
+   anderen Zustand sieben Zeilen wie zuvor. leer zeigt „None Yet". Tippen auf die Vorschau
+   oder den Platzhalter
    öffnet das Feld, bei Raw zusätzlich im Editiermodus mit Tastatur. Die Stufe „Collapse
    Preview" entfällt.
 8. **Inhalt ausgeklappt:** Raw ist editierbar, ohne Deckel und ohne eigenen Rahmen, so hoch

@@ -34,6 +34,7 @@ body.
 
 ## Newest decisions
 
+* 2026-12-12: #279 — der Deckel der UNTEREN Vorschau ist der freie Platz bis zur unteren Pille (Boden zwei Zeilen), nur wenn BEIDE Felder zugeklappt sind; Raw behält sieben Zeilen, die Formel hängt am Oberrand in PAGE-Koordinaten und ist ein Fixpunkt → [workbench](decisions/workbench.md)
 * 2026-12-12: #271 — die KF ist ein POLISH-Artefakt: ein Slot an die Sprache gebunden (`summary`/`summaryLanguage`), ein `applyPolish`-Schreibvorgang, `EXTRA_SUBJECT` über den EINEN Intent-Bauer, Overview-Zeile `KF (21:48 · 570 words)`, editierbarer Summary-Prompt (leer = aus) → [workbench](decisions/workbench.md)
 * 2026-12-11: #237 — die Design-Matrix läuft mit Owner-Freigabe und 5-EUR-Kappe über eine budgetierte US-Bildmodell-Lane (gpt-image-2.5-sunburst, gpt-5.6-terra/claude-sonnet-5.5 via Cortecs); die #235-US-Regel bleibt sonst in Kraft → [workbench](decisions/workbench.md)
 * 2026-12-11: #273 — CI läuft auf dem Self-hosted Runner auf **think** (löst die claw-Stufe vom selben Tag ab): dedizierter Nutzer `ghrunner` + Label `think`, SDK vorinstalliert unter `/home/ghrunner/android-sdk`, `ANDROID_HOME` nur für die think-Läufe (bedingter `$GITHUB_ENV`-Schritt), `setup-android` entfernt, Härtungs-Drop-in (`ProtectHome=tmpfs`+`BindPaths`, `CPUWeight=50`/`MemoryHigh=16G`); **PR-Läufe bleiben GitHub-hosted** → [build-release](decisions/build-release.md)

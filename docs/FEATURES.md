@@ -3,6 +3,10 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- A collapsed Workbench now uses the room it has: with both fields folded, the
+  lower (polished) reading area fills the space down to its bottom bar — no text
+  cut off behind the bar, no empty strip in front of it — while the upper field
+  keeps its seven lines. (2026-12-12, #279)
 - A mistyped provider token no longer slips into Settings unnoticed: if the
   provider rejects it, the app puts your previous token back — and says so only
   after checking that the app really holds it again; if that previous token is

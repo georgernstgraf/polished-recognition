@@ -317,7 +317,7 @@ class WorkbenchRawContractTest {
         val scroller = activity.polishedPreviewScroll()
         val floor = 2 * preview.lineHeight + preview.paddingTop + preview.paddingBottom
         assertThat(scroller.maxHeightPx).isEqualTo(floor)
-        // NEVER 0 — the scroller reads 0 as UNCUAPPED.
+        // NEVER 0 — the scroller reads 0 as UNCAPPED.
         assertThat(scroller.maxHeightPx).isGreaterThan(0)
         // The page no longer fits, which is the documented fallback: it
         // scrolls and the pill pins to the window's bottom edge.

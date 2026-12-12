@@ -11,6 +11,19 @@ status: stable
 
 Chronological archive of superseded decisions and pruned entries.
 
+## 2026-12-10 (SUPERSEDED 2026-12-12, origin: decisions/workbench.md, reason: #279 — der Owner will das untere Feld NICHT abgeschnitten: der Deckel der unteren Vorschau ist im Zustand „beide zugeklappt" der freie Platz bis zur unteren Pille, Boden zwei Zeilen. NUR die Klausel „der Cap plant gegen NICHTS — kein Fenster" ist damit Geschichte; „beide gleich, sieben Zeilen" bleibt für die OBERE (Raw-)Vorschau in Kraft): die Fenster-Klausel des #270-Vorschau-Vertrags („der Cap kennt kein Fenster, keine Tastatur, kein anderes Feld")
+
+Der verbatim-Text der begrabenen Klausel (aus dem #270-Entscheid „Befunde 9+11"):
+
+- **„Die halbe/Fenster-Geometrie von #244 ist begraben** (`WorkbenchRawHeights` mit
+  `previewCapPx`/`fixedRowsPx` gelöscht): der Cap kennt kein Fenster, keine Tastatur, kein
+  anderes Feld — ein IME-Wechsel verschiebt ihn nicht (getestet)."
+- **Was davon bleibt:** die Begründung der Klausel (#244's halbe/ganze-Rest-Arithmetik ist
+  tot), die Fensterunabhängigkeit der OBEREN Vorschau und der Sieben-Zeilen-Deckel als
+  deren Regel. Was fällt: die Aussage, dass KEIN Vorschau-Deckel das Fenster kennt — die
+  untere Vorschau plant seit #279 gegen den freien Platz bis zur Pille und folgt damit der
+  Fenstergröße (bewusst, im selben zugeklappten Zustand, in dem keine Tastatur offen ist).
+
 ## 2026-12-10 (SUPERSEDED 2026-12-10, origin: decisions/workbench.md, reason: #270 Befund 11 — der Owner-Vorschau-Vertrag begräbt die halbe/Fenster-Geometrie von #244 und die drei Auslassungszeilen von #260: BEIDE Felder EINE Regel, 7 umbrochene Zeilen, innen scrollbar, bleibender Daumen, Position einen Seitenbesuch lang; der Ersatz steht im decisions-Eintrag „Befunde 9+11" und inline in Sandwich-Regel 7): Die Vorschau-Caps von #244/#260 — Raw halbe/gesamte Resthöhe, Polished drei Auslassungszeilen
 
 Der verbatim-Text der begraben Regeln:

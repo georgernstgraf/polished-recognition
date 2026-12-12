@@ -5,13 +5,42 @@ description: The Workbench pages, the entry model, the polish sites and the reco
 tags: [knowledge, state, workbench]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:52Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:56Z }
-sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270"]
+sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270", "#271", "#279"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #279 — der Deckel der unteren Vorschau ist der freie Platz bis zur Pille (2026-12-12, offen bis zur Geräteabnahme)
+
+- **Was:** zugeklappt hatte jede Vorschau denselben festen Sieben-Zeilen-Deckel (#270).
+  Bei zwei langen Texten war das untere Feld damit entweder hinter der unteren Pille
+  abgeschnitten oder ließ einen toten Streifen bis zur Pille stehen. Neu: der Deckel der
+  **unteren (Polished-)Vorschau** ist im Zustand „beide zugeklappt" der freie Platz zwischen
+  ihrem Oberrand und der Unterkante der unteren Pille, Boden **zwei Zeilen**
+  (`WorkbenchPreviewPolicy.bottomPreviewCapPx`). Die obere (Raw-)Vorschau bleibt bei sieben
+  Zeilen und kennt das Fenster weiterhin nicht.
+- **Arithmetik:** `availableHeightPx(window, previewTop, bottomBarHeight, contentPaddingBottom)`
+  = Fenster − Oberrand − Pillenhöhe − Content-Rand (jeder Wert ≥ 0); `bottomPreviewCapPx`
+  = `max(verfügbar, minPreviewPx)`. `previewTop` ist die PAGE-Koordinate
+  (`pageTopOf(polishedPreviewScroll)`), NIE der section-relative `top`; die eigene Höhe ist
+  kein Eingang, also Fixpunkt. Nie 0 (`MaxHeightScrollView` liest 0 als UNGEDECKELT).
+- **Anwendung:** `WorkbenchActivity.applyPreviewHeights` gatet auf
+  `!rawExpanded && !polishedExpanded` plus `scrollRoot.height > 0`/`polishedBottom.view.height > 0`,
+  schreibt nur bei Änderung (`setPreviewCap`) und stößt das eine nötige `requestLayout` an; die
+  Sektions-Layout-Listener rufen `applyPreviewHeights` jetzt mit, sonst bliebe der Deckel nach
+  Collapse/Expand stehen. `content` (`workbench_content`) liefert den 16-dp-Rand.
+- **Tests:** `WorkbenchPreviewPolicyTest` (fünf reine Formel-Pins: wachsen, schrumpfen, Boden,
+  nie 0), `WorkbenchRawContractTest` umgeschrieben/erweitert (Seite passt, Unterkante der Pille
+  = `window − paddingBottom` bei `translationY == 0`, Boden im
+  `w892dp-h420dp`-Fenster, Gate bei offenem Raw, zweiter Pass = gleicher Deckel, Raw-Cap
+  fensterunabhängig). Sticky-/Layout-Tests unverändert grün.
+- **Verifikation:** gezielte vier Klassen 45/0, volle app-Suite **1134 Tests / 0 Fehler**,
+  `lintDebug` „No issues found", `assembleRelease` warnungsfrei. Commit `de084b6`.
+- **Offen:** Geräteabnahme (zwei lange Diktate, beide zugeklappt; Auf-/Zuklappen;
+  kurze Texte; Drehen) — `owner-verdict`.
 
 ## #271 — Kurzfassung als Polish-Artefakt, `EXTRA_SUBJECT` beim Teilen, dritter Prompt (2026-12-12, abgeschlossen — Owner-Verdikt: „das klappt alles")
 
