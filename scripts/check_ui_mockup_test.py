@@ -137,8 +137,8 @@ class CheckUiMockupTest(unittest.TestCase):
             code = checker.main([])
 
         self.assertEqual(code, 0, err.getvalue())
-        # workbench-georg.html gelöscht, workbench-overview trägt .sketch:
-        # nichts im Ordner bleibt außerhalb der Galerie zurück.
+        # Die Owner-Skizzen tragen .sketch (workbench.html.sketch,
+        # workbench.css.sketch): nichts im Ordner bleibt außerhalb der Galerie.
         self.assertNotIn("ohne Galerie-Eintrag", out.getvalue())
 
 

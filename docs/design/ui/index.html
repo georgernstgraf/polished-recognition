@@ -11,12 +11,12 @@
    ============================================================ */
 :root{
   --surface:#F2EDE3; --card:#FBF7ED; --line:#E0D5BF;
-  --ink:#212121; --ink-2:#5C5C5C; --pill:#B1C2A8; --pill-ink:#404040;
+  --ink:#212121; --ink-2:#4A4A4A; --pill:#B1C2A8; --pill-ink:#404040;
   --mark:#8A5A2B;
 }
 html:has(#dark:checked){
   --surface:#26221D; --card:#2F2B26; --line:#4E463C;
-  --ink:#FFFFFF; --ink-2:#B8B2A8; --pill:#23341E; --pill-ink:#C0C0C0;
+  --ink:#FFFFFF; --ink-2:#C0C0C0; --pill:#23341E; --pill-ink:#C0C0C0;
   --mark:#D9A05B;
 }
 html{background:var(--surface);}
@@ -64,8 +64,10 @@ Sie ist dafür da, dass du auf einen Block zeigen kannst, statt ihn zu beschreib
 
 <ol>
   <li>Datei im Browser öffnen (Doppelklick genügt — kein Server, kein Build).</li>
-  <li>Die Zahl oder den Text im HTML ändern und mir sagen, <em>welcher Block</em>
-  gemeint ist (die Nummer steht im braunen Chip am Block).</li>
+  <li>Im Workbench den Block in einer Skizze ändern (<code>workbench.html.sketch</code>,
+  <code>workbench.css.sketch</code>) und mir sagen, <em>welcher Block</em> gemeint ist;
+  bei der Tastatur die Zahl oder den Text im HTML ändern (die Nummer steht im braunen
+  Chip am Block).</li>
   <li>Merken: das HTML ist die <b>Absicht</b>, der Code ist die <b>Wahrheit</b> —
   ich übersetze deinen Wunsch ins Layout und sage dir, wenn die App das (noch)
   nicht kann.</li>
@@ -73,7 +75,7 @@ Sie ist dafür da, dass du auf einen Block zeigen kannst, statt ihn zu beschreib
 
 <nav class="tiles">
   <a href="workbench.html">
-    <pill class="num">W1 – W9</pill>
+    <pill class="num">3 Leisten</pill>
     <h2>Workbench</h2>
     <p>Kopfzeile, Stempel, die drei grünen Leisten mit Lesekopie und Feld,
     Leftover-Aktionen, Leer-Hinweis.</p>
@@ -89,38 +91,28 @@ Sie ist dafür da, dass du auf einen Block zeigen kannst, statt ihn zu beschreib
 <h2>Legende</h2>
 <table>
   <tr><th>Block</th><th>Aufgabe</th><th>Name im Code (<code>android:id</code>)</th></tr>
-  <tr><td><b>W1</b></td><td>Kopfzeile in fünf gleichen Fächern: ‹ · Position · ⚙ · ＋ · ›</td><td><code>workbench_position</code> (+ <code>workbench_prev/settings/new/next</code>)</td></tr>
-  <tr><td><b>W2</b></td><td>Stempel-Zeile unter dem Kopf: Zusammenfassung, Uhrzeit, Wortzahl</td><td><code>workbench_stamp</code></td></tr>
-  <tr><td><b>W3a</b></td><td>die obere Zeile einer grünen Raw-Leiste: Klapp-Schalter, Sprache, Umbruchbreite</td><td><code>raw_bar_head</code></td></tr>
-  <tr><td><b>W4</b></td><td>die gedimmte Lesekopie — nur solange das Feld eingeklappt ist</td><td><code>workbench_raw_preview</code></td></tr>
-  <tr><td><b>W5</b></td><td>das echte Editierfeld mit Cursor — nur solange das Feld aufgeklappt ist</td><td><code>workbench_raw</code></td></tr>
-  <tr><td><b>W6</b></td><td>die Knopfreihe einer Raw-Leiste: ✦ polieren · Kopieren · Teilen-Paar</td><td><code>raw_bar_actions</code></td></tr>
-  <tr><td><b>W7</b></td><td>die untere Polished-Leiste: ✕ leeren · ⇧ zum Raw machen · Kopieren · Teilen — <b>kein</b> Schalter</td><td><code>polished_bar_bottom</code></td></tr>
-  <tr><td><b>W8</b></td><td>die Rettungs-Aktionen einer liegengebliebenen Aufnahme (nur Sonderfall)</td><td><code>workbench_leftover_actions</code></td></tr>
-  <tr><td><b>W9</b></td><td>der Hinweis auf der leeren bzw. der Leftover-Seite</td><td><code>workbench_empty_hint</code></td></tr>
   <tr><td><b>I1</b></td><td>das mitwachsende Transkript über der Tastatur (nur beim Diktieren)</td><td><code>dictation_transcript</code></td></tr>
   <tr><td><b>I2</b></td><td>die Kopfzeile: Workbench-Knopf, Timer, Sprache, LLM, Stufen-Text</td><td><code>ime_row_top</code></td></tr>
   <tr><td><b>I3</b></td><td>die Tastenreihe: Wechseln · Wort löschen · Verwerfen · Pause · Senden</td><td><code>ime_row_buttons</code></td></tr>
 </table>
 
-<p class="foot">„<b>W3a-m</b>" und „<b>W6-m</b>" sind die <em>mittlere</em>
-Leiste — die eine grüne Leiste an der Naht zwischen Raw und Polished. Sie trägt
-die Raw-Kopfzeile und die Raw-Aktionen <em>plus</em> die zwei Polished-Aktionen
-✕/⇧, deshalb brauchen die beiden Felder keine eigene Leiste mehr: die Seite hat
-<b>drei</b> Leisten, in jedem Zustand. Die Polished-Leiste hat keinen
+<p class="foot">Die Workbench-Seite ist aus zwei Skizzen <em>abgeleitet</em>: dem
+<b>Struktur-Sketch</b> <code>workbench.html.sketch</code> und dem <b>CSS-Sketch</b>
+<code>workbench.css.sketch</code>. Sie trägt deshalb keine Blocknummern — du zeigst auf einen
+Block, indem du ihn dort änderst (Konvention: <code>README.md</code>). Die Seite hat
+<b>drei</b> Leisten, in jedem Zustand; die mittlere trägt die Raw-Kopfzeile und die
+Raw-Aktionen <em>plus</em> die zwei Polished-Aktionen ✕/⇧. Die Polished-Leiste hat keinen
 Klapp-Schalter — das Polished-Feld klappt per Tipp auf seinen Text (Raw klappt
 nur auf, zuklappen über den Schalter). Die Symbole (✦ ❐ ↗ ⇧ ⌫ ❚❚ …) sind
 Platzhalter-Zeichen für die Vektor-Dateien <code>ic_*</code> in
 <code>res/drawable/</code> — im Zweifel ist die Datei die Wahrheit. Die
-Blocknummern erscheinen nur, weil jede Fläche die Klasse <code>outline</code>
+Blocknummern der Tastatur erscheinen nur, weil jede Fläche die Klasse <code>outline</code>
 trägt; nimm sie weg, und das Bild ist nackt.</p>
 
-<p class="foot">Das <b>Strukturdokument</b> des Owners
-<code>workbench-overview.sketch</code> steht bewusst NICHT in dieser Galerie:
-es ist seine editierbare Struktur-Skizze (ohne CSS, keine Kommentare), kein
-Abbild — die frühere Skizze <code>workbench-georg.html</code> ist am
-2026-12-13 gelöscht (Git: <code>c32e1b5</code>). Geprüft wird, was hier als
-Kachel steht — ein neues Abbild wird eingetragen, eine Skizze nicht.</p>
+<p class="foot">Die Skizzen stehen bewusst NICHT in dieser Galerie: sie sind deine
+Arbeitsfläche, keine Abbilder, und der Checker liest sie nicht (nur <code>*.html</code>).
+Geprüft wird, was hier als Kachel steht — ein neues Abbild wird eingetragen, eine Skizze
+nie.</p>
 
 </body>
 </html>

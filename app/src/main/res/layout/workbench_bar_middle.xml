@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   #288 — THE SEAM BAR: the ONE green bar between Raw and Polished. The owner
-  flattened the Workbench in `docs/design/ui/workbench-overview.sketch`: instead of two bars (Raw's bottom + Polished's
+  flattened the Workbench in `docs/design/ui/workbench.html.sketch` +
+  `workbench.css.sketch`: instead of two bars (Raw's bottom + Polished's
   top) the page carries ONE bar at the seam, and the page shows THREE bars in
   total (raw_bar_top · this one · polished_bar_bottom).
 

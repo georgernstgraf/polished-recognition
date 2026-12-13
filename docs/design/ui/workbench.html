@@ -3,558 +3,136 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Workbench — Abbild des Layouts</title>
+<title>Workbench — Abbild der Skizzen</title>
 <style>
-/* ============================================================
-   Farben: die Rollen aus app/src/main/res/values/colors.xml
-   und values-night/colors.xml. Kein Wert ist hier erfunden —
-   die Datei in res/ ist die Wahrheit, diese Kopie nur das Bild.
-   ============================================================ */
-:root{
-  --surface:#F2EDE3;      /* surface        — das Papier der Seite */
-  --card:#FBF7ED;         /* surface_card   — Karte auf dem Papier */
-  --line:#E0D5BF;         /* card_outline   — die feine Kante */
-  --pill:#B1C2A8;         /* pill_accent    — das Grün der drei Leisten */
-  --pill-ink:#404040;     /* pill_content   — Schrift/Icon auf dem Grün */
-  --ink:#212121;          /* textColorPrimary */
-  --ink-2:#5C5C5C;        /* textColorSecondary — Stempel und Lesekopie */
-  --ink-3:#666666;        /* textColorTertiary  — der Leer-Hinweis */
-  --divider:#4D000000;    /* recording_divider (die Trennstriche) */
-  --mark:#8A5A2B;         /* nur für die Blocknummern, nicht in der App */
-  --mark-ink:#FFF8EE;
-  --width:360px;
+/* Abgeleitet aus workbench.html.sketch (Struktur) und workbench.css.sketch
+   (Layout und Farbe). Nicht von Hand pflegen. */
+
+/* Browser-Grundlagen: Pseudo-Elemente sind dort inline. */
+screen, bar, pill, stamp, leftover, note, field, preview, scroll, spacer, icon { display: block; }
+body { margin: 0; display: flex; justify-content: center;
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+screen { width: 360px; outline: 1px solid var(--theme-linie); }
+icon { font-size: 20px; line-height: 48px; text-align: center; }
+
+:root {
+    --theme-background: #F2EDE3;   /* surface — das Papier der Seite */
+    --theme-linie: #E0D5BF;        /* card_outline — der Haarstrich am Rand der Pille */
+    --launcher-gruen: #B1C2A8;     /* pill_accent — das blassgrüne Icon-Grün der drei Leisten */
+    --pill-text: #404040;          /* pill_content — Schrift und Icons auf dem Grün */
+    --theme-text: #212121;         /* textColorPrimary */
+    --theme-text-dezent: #4A4A4A;  /* textColorSecondary — Stempel, Lesekopie */
+    --theme-text-grau: #666666;    /* textColorTertiary — der Leer-Hinweis */
+    --trennstrich: #4D000000;      /* recording_divider — der Strich zwischen zwei Nachbarn */
 }
-/* dunkel: gleiche Rollen, Nachtwerte. Der Umschalter ist das
-   Kästchen oben — reines CSS, kein Skript, kein Flackern. */
-html:has(#dark:checked){
-  --surface:#26221D; --card:#2F2B26; --line:#4E463C;
-  --pill:#23341E; --pill-ink:#C0C0C0;
-  --ink:#FFFFFF; --ink-2:#B8B2A8; --ink-3:#A0A0A0;
-  --divider:#4DFFFFFF;
-  --mark:#D9A05B; --mark-ink:#2A2018;
+
+leftover { display: none; }
+scroll { max-height: calc(7lh + 16px); font-size: 14px; }
+spacer { flex: 1 1 0; }
+
+pill:not(.head) > * + *,
+bar#polished_bar_bottom > * + * { border-left: 1px solid var(--trennstrich); }
+
+screen.leftover leftover { display: flex; }
+
+screen.leer stamp,
+screen:not(.leer):not(.leftover) note { display: none; }
+
+screen:not(.raw-offen) field#workbench_raw,
+screen.raw-offen scroll#workbench_raw_preview_scroll { display: none; }
+
+screen:not(.polished-offen) field#workbench_polished,
+screen.polished-offen scroll#workbench_polished_preview_scroll { display: none; }
+
+screen:is(.roh-text, .leftover) preview#workbench_none_yet_raw,
+screen:not(.roh-text) preview#workbench_raw_preview { display: none; }
+
+screen:is(.poliert-text, .leftover) preview#workbench_none_yet_polished,
+screen:not(.poliert-text) preview#workbench_polished_preview { display: none; }
+
+screen:not(.raw-offen):not(.polished-offen) scroll#workbench_polished_preview_scroll {
+    flex: 1 1 auto;
+    min-height: calc(2lh + 16px);
+    max-height: none;
 }
-/* ---------- die Seite um die Abbilder herum ---------- */
-html{background:var(--surface);}
-body{margin:0;padding:24px;background:var(--surface);color:var(--ink);
-  font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
-h1{font-size:20px;margin:0 0 6px;}
-p.lede{margin:0 0 10px;max-width:72ch;color:var(--ink-2);}
-p.lede b{color:var(--ink);}
-label.switch{display:inline-flex;align-items:center;gap:6px;margin:8px 16px 0 0;
-  font-size:13px;color:var(--ink-2);cursor:pointer;}
-a.back{font-size:13px;color:var(--ink-2);}
-main{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start;margin-top:20px;}
 
-/* ---------- das Gerät: eine Fläche, wie sie die App malt ---------- */
-screen{display:block;position:relative;box-sizing:border-box;width:var(--width);
-  padding:16px;border:1px solid var(--line);border-radius:20px;
-  background:var(--surface);color:var(--ink);font-size:15px;line-height:1.35;
-  overflow:hidden;}
-/* Kopfzeile: fünf gleich breite Fächer. (Das Element „head" gibt es in
-   HTML schon als Dokumentkopf — der Browser schluckt es im Body. Darum ist
-   die Kopfzeile hier eine „pill"-Zeile mit der Klasse .head.) */
-pill.head{display:flex;align-items:center;color:var(--ink);font-size:15px;}
-pill.head > icon{flex:1 1 0;}
-pos{display:flex;flex:1 1 0;align-items:center;justify-content:center;
-  min-height:48px;font-size:16px;}
-icon{display:inline-block;font-size:20px;line-height:1;text-align:center;
-  color:var(--ink-2);}
-icon.primary{color:var(--ink);}
-icon.off{opacity:.35;}          /* abgeschaltet: ‹ › auf der leeren Seite */
-stamp{display:block;margin-top:4px;text-align:center;font-size:14px;color:var(--ink-2);}
+screen:not(.raw-offen):not(.polished-offen) spacer { flex-grow: 0; }
 
-/* ---------- die grüne Leiste: „bar" ist das Grün, „pill" eine Zeile ---------- */
-bar{display:block;margin-top:8px;background:var(--pill);color:var(--pill-ink);
-  border-radius:22px;padding:2px 4px;}
-bar icon{color:var(--pill-ink);}
-pill{display:flex;align-items:center;gap:2px;font-size:13px;color:var(--pill-ink);}
-bar > pill + pill{border-top:1px solid var(--divider);}
-pill.share{justify-content:space-around;flex:2 1 0;}
-
-/* der eine Schalter der Raw-Leisten: Chevron + Feld-Icon in einem Ziel */
-icon.toggle{display:inline-flex;flex:0 0 48px;align-items:center;justify-content:center;
-  gap:2px;width:48px;height:48px;font-size:13px;}
-icon.toggle icon{font-size:13px;}
-/* die Sprachwahl und der Umbruch-Spinner sitzen in derselben Zeile */
-field{display:block;}
-field.inline{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;
-  text-overflow:ellipsis;font-size:13px;color:var(--pill-ink);}
-field.wrap{flex:0 0 44px;text-align:center;font-size:13px;color:var(--pill-ink);}
-/* die Aktionsreihe: fünf gleich breite Spalten (✦ · Kopieren · Teilen-Paar) */
-pill[data-id="raw_bar_actions"] > icon{flex:1 1 0;}
-/* #288: die Naht-Leiste. Zeile 2 ist selbst eine Zeile: die Raw-Aktionen
-   (vier Spalten: ✦ · Kopieren · Teilen-Paar) plus ✕ und ⇧ (je eine) —
-   zusammen sechs gleiche Ziele. */
-pill[data-id="middle_bar_actions"] > icon{flex:1 1 0;}
-pill[data-id="middle_bar_actions"] > pill[data-id="raw_bar_actions"]{flex:4 1 0;}
-
-/* ---------- die Textflächen (#257: ohne eigenen Rahmen) ---------- */
-/* W4: die gedimmte Lesekopie — 14 sp, textColorSecondary, NIE das Feld */
-preview{display:block;padding:8px;font-size:14px;line-height:1.45;color:var(--ink-2);}
-/* W5: das echte Feld — 15 sp, wächst mit dem Text */
-field.big{display:block;padding:8px;font-size:15px;line-height:1.45;
-  white-space:pre-wrap;color:var(--ink);}
-/* der Cursor: in der App blinkt er, hier steht er fest (Screenshot) */
-caret{display:inline-block;width:1.5px;height:1.15em;margin-left:1px;
-  vertical-align:text-bottom;background:currentColor;}
-/* der Pflicht-Platzhalter einer leeren, eingeklappten Fläche */
-preview.none{padding:8px;font-size:14px;color:var(--ink-3);}
-
-/* ---------- W8: die vier Leftover-Knöpfe ---------- */
-leftover{display:flex;gap:8px;margin-top:8px;}
-pill.button{flex:1 1 0;justify-content:center;padding:6px 2px;font-size:12px;
-  color:var(--ink);background:none;border:1px solid var(--pill);border-radius:8px;
-  text-align:center;}
-
-/* ---------- W9: der Hinweis auf der leeren bzw. Leftover-Seite ---------- */
-note.hint{display:block;margin-top:4px;font-size:12px;color:var(--ink-3);}
-/* in der Nummern-Ansicht braucht der W9-Chip Platz über der ersten Zeile */
-screen.outline note.hint{padding-top:12px;}
-/* Beschriftung ÜBER jedem Abbild (nicht Teil der App) */
-note.caption{display:block;max-width:var(--width);margin-bottom:8px;
-  font-size:12px;line-height:1.4;color:var(--ink-2);}
-/* die Spalte: Beschriftung + Abbild */
-pill.cell{display:flex;flex-direction:column;align-items:stretch;gap:0;
-  background:none;color:inherit;}
-
-/* ============================================================
-   Die Blocknummern. Sie erscheinen NUR unter einer
-   <screen class="outline"> — Klasse wegnehmen, Nummern weg.
-   In der App gibt es sie nicht; sie sind dein Zeigestock.
-   ============================================================ */
-screen.outline [data-block]{position:relative;}
-screen.outline [data-block]::before{content:attr(data-block);
-  position:absolute;top:-9px;left:-2px;z-index:4;
-  padding:2px 4px;border-radius:4px;background:var(--mark);color:var(--mark-ink);
-  font:10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;}
+/* Der Trennstrich der App ist 1 dp breit und 20 dp hoch, mittig (ui/DividedRow). */
+pill:not(.head) > * + *,
+bar#polished_bar_bottom > * + * {
+  border-left: 0;
+  background: linear-gradient(var(--trennstrich), var(--trennstrich)) left center / 1px 20px no-repeat;
+}
 </style>
 </head>
 <body>
 
-<h1>Workbench — Abbild des Layouts</h1>
-<p class="lede">Das ist die Workbench, Block für Block. Jeder Block trägt eine
-Nummer (W1, W2, …) und darunter den Namen aus dem Code. <b>Du darfst hier alles
-ändern:</b> eine Zahl, einen Text, eine Reihenfolge — und dann sagen, welchen
-Block du meinst. Das HTML ist die Absicht, der Code ist die Wahrheit.</p>
-<label class="switch"><input type="checkbox" id="dark"> dunkel</label>
-<a class="back" href="index.html">← Galerie</a>
-
-<main>
-
-<!-- ============================================================
-     Seite A: ein gespeichertes Diktat, Raw EINGEKLAPPT.
-     DREI Leisten (#288): die Raw-Leiste oben, EINE Naht-Leiste
-     zwischen den Feldern, die Polished-Leiste unten. Die zwei
-     Felder teilen sich die Leiste an der Naht — vorher trug jedes
-     Feld seine eigene, und die Seite hatte vier.
-     ============================================================ -->
-<pill class="cell">
-  <note class="caption">Ein gespeichertes Diktat, Raw <b>eingeklappt</b>: unter
-  der Leiste steht die gedimmte Lesekopie (W4), das Editierfeld (W5) ist nicht da.
-  Zwischen Raw und Polished steht <b>eine</b> grüne Leiste (W3a-m · W6-m) —
-  drei Leisten auf der Seite, in jedem Zustand.</note>
-  <screen class="outline">
-
-    <!-- Kopfzeile: fünf gleich breite Fächer (‹ · Position · ⚙ · ＋ · ›) -->
-    <pill class="head" data-block="W1">
-      <icon data-id="workbench_prev">‹</icon>
-      <pos data-id="workbench_position">3 / 12</pos>
-      <icon data-id="workbench_settings">⚙</icon>
-      <icon class="primary" data-id="workbench_new">+</icon>
-      <icon data-id="workbench_next">›</icon>
+<screen class="roh-text poliert-text" data-id="workbench_root" id="workbench_root" style="display: flex; flex-direction: column; height: 100vh; overflow-y: auto; padding: 16px; box-sizing: border-box; background: var(--theme-background);">
+    <pill class="head" style="display: flex; flex-direction: row;">
+        <icon data-id="workbench_prev" id="workbench_prev" style="flex: 1 1 0; height: 48px; text-align: center; line-height: 48px; color: var(--theme-text-dezent);">‹</icon>
+        <pos data-id="workbench_position" id="workbench_position" style="flex: 1 1 0; height: 48px; text-align: center; line-height: 48px; font-size: 16px; color: var(--theme-text);">3 / 12</pos>
+        <icon data-id="workbench_settings" id="workbench_settings" style="flex: 1 1 0; height: 48px; text-align: center; line-height: 48px; color: var(--theme-text-dezent);">⚙</icon>
+        <icon data-id="workbench_new" id="workbench_new" style="flex: 1 1 0; height: 48px; text-align: center; line-height: 48px; color: var(--theme-text);">＋</icon>
+        <icon data-id="workbench_next" id="workbench_next" style="flex: 1 1 0; height: 48px; text-align: center; line-height: 48px; color: var(--theme-text-dezent);">›</icon>
     </pill>
-
-    <!-- die Stempel-Zeile: Zusammenfassung (21:48 · 570 words) -->
-    <stamp data-block="W2" data-id="workbench_stamp">KF (21:48 · 570 words)</stamp>
-
-    <!-- Leiste 1: die Raw-Leiste über dem Feld. „bar" ist das grüne Band,
-         „pill" eine Zeile: oben der Schalter + Sprache + Umbruch, darunter
-         die Knöpfe. -->
-    <bar data-id="raw_bar_top">
-      <pill data-block="W3a" data-id="raw_bar_head">
-        <icon class="toggle" data-id="raw_bar_toggle"><icon>▾</icon><icon>▤</icon></icon>
-        <field class="inline" data-id="raw_bar_language">German</field>
-        <field class="wrap" data-id="raw_bar_wrap">80</field>
-      </pill>
-      <pill data-block="W6" data-id="raw_bar_actions">
-        <icon data-id="raw_bar_polish">✦</icon>
-        <icon data-id="raw_bar_copy">❐</icon>
-        <pill class="share" data-id="raw_bar_share">
-          <icon data-id="bar_share_pick">↗</icon>
-          <!-- das Platzhalter-Ziel, solange keine App gewählt wurde -->
-          <icon data-id="bar_share_direct">▣</icon>
-        </pill>
-      </pill>
-    </bar>
-
-    <!-- W4: hier steht dein Diktat — gedimmt und nur zum Lesen.
-         Es ist NICHT das Feld und wächst nicht mit; das gibt es nur in
-         der Tastatur. -->
-    <preview data-block="W4" data-id="workbench_raw_preview">Ich hab heute früh das neue Diktat ausprobiert: Die Tastatur nimmt auf, und hier in der Workbench bleibt der ganze Text liegen — nichts geht verloren, auch wenn ich die Tastatur zumache.</preview>
-
-    <!-- Leiste 2: DIE NAHT. Sie trägt die Raw-Kopfzeile und die Raw-Aktionen
-         UND die zwei Polished-Aktionen ✕ (leeren) · ⇧ (hochstufen) — deshalb
-         brauchen die beiden Felder nur noch eine gemeinsame Leiste. -->
-    <bar data-id="raw_bar_middle">
-      <pill data-block="W3a-m" data-id="raw_bar_head">
-        <icon class="toggle" data-id="raw_bar_toggle"><icon>▾</icon><icon>▤</icon></icon>
-        <field class="inline" data-id="raw_bar_language">German</field>
-        <field class="wrap" data-id="raw_bar_wrap">80</field>
-      </pill>
-      <pill data-block="W6-m" data-id="middle_bar_actions">
-        <pill data-id="raw_bar_actions">
-          <icon data-id="raw_bar_polish">✦</icon>
-          <icon data-id="raw_bar_copy">❐</icon>
-          <pill class="share" data-id="raw_bar_share">
-            <icon data-id="bar_share_pick">↗</icon>
-            <icon data-id="bar_share_direct">▣</icon>
-          </pill>
-        </pill>
-        <icon data-id="middle_bar_trash">✕</icon>
-        <icon data-id="middle_bar_promote">⇧</icon>
-      </pill>
-    </bar>
-
-    <preview data-id="workbench_polished_preview">Heute früh habe ich das neue Diktat ausprobiert: Die Tastatur nimmt auf, und in der Workbench bleibt der ganze Text liegen — nichts geht verloren, auch wenn ich die Tastatur schließe.</preview>
-
-    <!-- Leiste 3: die Polished-Leiste unten — ✕ · ⇧ · Kopieren · Teilen-Paar.
-         Sie hat KEINEN Klapp-Schalter mehr (Owner-Entscheid #288): das
-         Polished-Feld klappt per Tipp auf seinen Text. -->
-    <bar data-id="polished_bar_bottom">
-      <pill data-block="W7">
-        <icon data-id="polished_bar_trash">✕</icon>
-        <icon data-id="polished_bar_promote">⇧</icon>
-        <icon data-id="polished_bar_copy">❐</icon>
-        <pill class="share" data-id="polished_bar_share">
-          <icon data-id="bar_share_pick">↗</icon>
-          <icon data-id="bar_share_direct">▣</icon>
-        </pill>
-      </pill>
-    </bar>
-
-  </screen>
-</pill>
-
-<!-- ============================================================
-     Seite B: dasselbe Diktat, Raw AUFGEKLAPPT.
-     Jetzt steht das echte Feld (W5) zwischen den Leisten, mit Cursor
-     am Ende; die Lesekopie (W4) ist weg. Das ist der eine echte
-     Umschalter: showPreview = !rawExpanded. Polished bleibt zu.
-     ============================================================ -->
-<pill class="cell">
-  <note class="caption">Dasselbe Diktat, Raw <b>aufgeklappt</b>: jetzt steht das
-  Editierfeld (W5) zwischen den Leisten, der Cursor am Textende. Die Lesekopie
-  (W4) ist weg — genau einer von beiden ist je sichtbar.<br>
-  <b>So klappt man:</b> ein Tipp auf den <b>Polished-Text</b> klappt ihn zu
-  (und wieder auf); Raw klappt nur AUF (ein Tipp ins offene Feld setzt den
-  Cursor) — zuklappen über den Schalter links in der oberen oder der mittleren
-  Leiste.</note>
-  <screen class="outline">
-
-    <pill class="head" data-block="W1">
-      <icon data-id="workbench_prev">‹</icon>
-      <pos data-id="workbench_position">3 / 12</pos>
-      <icon data-id="workbench_settings">⚙</icon>
-      <icon class="primary" data-id="workbench_new">+</icon>
-      <icon data-id="workbench_next">›</icon>
-    </pill>
-
-    <stamp data-block="W2" data-id="workbench_stamp">KF (21:48 · 570 words)</stamp>
-
-    <bar data-id="raw_bar_top">
-      <pill data-block="W3a" data-id="raw_bar_head">
-        <icon class="toggle" data-id="raw_bar_toggle"><icon>▾</icon><icon>▤</icon></icon>
-        <field class="inline" data-id="raw_bar_language">German</field>
-        <field class="wrap" data-id="raw_bar_wrap">80</field>
-      </pill>
-      <pill data-block="W6" data-id="raw_bar_actions">
-        <icon data-id="raw_bar_polish">✦</icon>
-        <icon data-id="raw_bar_copy">❐</icon>
-        <pill class="share" data-id="raw_bar_share">
-          <icon data-id="bar_share_pick">↗</icon>
-          <icon data-id="bar_share_direct">▣</icon>
-        </pill>
-      </pill>
-    </bar>
-
-    <!-- W5: das echte Feld. Kein Rahmen, kein eigener Scroller —
-         es wächst mit dem Text, die Seite scrollt. -->
-    <field class="big" data-block="W5" data-id="workbench_raw">Ich hab heute früh das neue Diktat ausprobiert: Die Tastatur nimmt auf, und hier in der Workbench bleibt der ganze Text liegen — nichts geht verloren, auch wenn ich die Tastatur zumache. Nach dem Aufklappen steht hier das echte Feld, der Cursor sitzt am Ende.<caret></caret></field>
-
-    <bar data-id="raw_bar_middle">
-      <pill data-block="W3a-m" data-id="raw_bar_head">
-        <icon class="toggle" data-id="raw_bar_toggle"><icon>▾</icon><icon>▤</icon></icon>
-        <field class="inline" data-id="raw_bar_language">German</field>
-        <field class="wrap" data-id="raw_bar_wrap">80</field>
-      </pill>
-      <pill data-block="W6-m" data-id="middle_bar_actions">
-        <pill data-id="raw_bar_actions">
-          <icon data-id="raw_bar_polish">✦</icon>
-          <icon data-id="raw_bar_copy">❐</icon>
-          <pill class="share" data-id="raw_bar_share">
-            <icon data-id="bar_share_pick">↗</icon>
-            <icon data-id="bar_share_direct">▣</icon>
-          </pill>
-        </pill>
-        <icon data-id="middle_bar_trash">✕</icon>
-        <icon data-id="middle_bar_promote">⇧</icon>
-      </pill>
-    </bar>
-
-    <preview data-id="workbench_polished_preview">Heute früh habe ich das neue Diktat ausprobiert: Die Tastatur nimmt auf, und in der Workbench bleibt der ganze Text liegen — nichts geht verloren, auch wenn ich die Tastatur schließe.</preview>
-
-    <bar data-id="polished_bar_bottom">
-      <pill data-block="W7">
-        <icon data-id="polished_bar_trash">✕</icon>
-        <icon data-id="polished_bar_promote">⇧</icon>
-        <icon data-id="polished_bar_copy">❐</icon>
-        <pill class="share" data-id="polished_bar_share">
-          <icon data-id="bar_share_pick">↗</icon>
-          <icon data-id="bar_share_direct">▣</icon>
-        </pill>
-      </pill>
-    </bar>
-  </screen>
-</pill>
-
-<!-- ============================================================
-     Seite C: die leere „new"-Seite (der Einstieg in die Workbench).
-     Kein Stempel (es gibt noch keinen Zeitpunkt), der Leer-Hinweis
-     (W9) steht da, beide Felder zeigen „None Yet".
-     ============================================================ -->
-<pill class="cell">
-  <note class="caption">Die leere Seite beim Öffnen: Position „new", beide
-  Pfeile abgeschaltet, kein Stempel, der Leer-Hinweis (W9) und in beiden
-  Flächen der Pflicht-Platzhalter „None Yet".</note>
-  <screen class="outline">
-
-    <pill class="head" data-block="W1">
-      <icon class="off" data-id="workbench_prev">‹</icon>
-      <pos data-id="workbench_position">new</pos>
-      <icon data-id="workbench_settings">⚙</icon>
-      <icon class="primary" data-id="workbench_new">+</icon>
-      <icon class="off" data-id="workbench_next">›</icon>
-    </pill>
-
-    <!-- W2 fehlt hier bewusst: ohne Inhalt gibt es keinen Zeitpunkt,
-         die Zeile wird ganz ausgeblendet (GONE), nicht leer gemalt. -->
-
-    <note class="hint" data-block="W9" data-id="workbench_empty_hint">Nothing stored yet — dictate into the field and the first transcript becomes a new dictation</note>
-
-    <bar data-id="raw_bar_top">
-      <pill data-block="W3a" data-id="raw_bar_head">
-        <icon class="toggle" data-id="raw_bar_toggle"><icon>▸</icon><icon>▤</icon></icon>
-        <field class="inline" data-id="raw_bar_language">Target language</field>
-        <field class="wrap" data-id="raw_bar_wrap">80</field>
-      </pill>
-      <pill data-block="W6" data-id="raw_bar_actions">
-        <icon data-id="raw_bar_polish">✦</icon>
-        <icon data-id="raw_bar_copy">❐</icon>
-        <pill class="share" data-id="raw_bar_share">
-          <icon data-id="bar_share_pick">↗</icon>
-          <icon data-id="bar_share_direct">▣</icon>
-        </pill>
-      </pill>
-    </bar>
-
-    <preview class="none" data-id="workbench_none_yet_raw">None Yet</preview>
-
-    <bar data-id="raw_bar_middle">
-      <pill data-block="W3a-m" data-id="raw_bar_head">
-        <icon class="toggle" data-id="raw_bar_toggle"><icon>▸</icon><icon>▤</icon></icon>
-        <field class="inline" data-id="raw_bar_language">Target language</field>
-        <field class="wrap" data-id="raw_bar_wrap">80</field>
-      </pill>
-      <pill data-block="W6-m" data-id="middle_bar_actions">
-        <pill data-id="raw_bar_actions">
-          <icon data-id="raw_bar_polish">✦</icon>
-          <icon data-id="raw_bar_copy">❐</icon>
-          <pill class="share" data-id="raw_bar_share">
-            <icon data-id="bar_share_pick">↗</icon>
-            <icon data-id="bar_share_direct">▣</icon>
-          </pill>
-        </pill>
-        <icon data-id="middle_bar_trash">✕</icon>
-        <icon data-id="middle_bar_promote">⇧</icon>
-      </pill>
-    </bar>
-
-    <preview class="none" data-id="workbench_none_yet_polished">None Yet</preview>
-
-    <bar data-id="polished_bar_bottom">
-      <pill data-block="W7">
-        <icon data-id="polished_bar_trash">✕</icon>
-        <icon data-id="polished_bar_promote">⇧</icon>
-        <icon data-id="polished_bar_copy">❐</icon>
-        <pill class="share" data-id="polished_bar_share">
-          <icon data-id="bar_share_pick">↗</icon>
-          <icon data-id="bar_share_direct">▣</icon>
-        </pill>
-      </pill>
-    </bar>
-  </screen>
-</pill>
-
-<!-- ============================================================
-     Seite D: eine Leftover-Seite (nicht fertig transkribiert).
-     Nur hier gibt es die vier Aktionen (W8). „Restore text" ist
-     ausgeblendet, weil es noch keinen Text gibt; stattdessen steht
-     „Retry STT" da. Der Raw-Bereich bleibt LEER — ein Leftover hat
-     keinen Text, und genau deshalb keinen „None Yet"-Platzhalter.
-     ============================================================ -->
-<pill class="cell">
-  <note class="caption">Ein liegengebliebenes Diktat (Leftover): Stempel mit
-  Grund, darunter die Rettungs-Aktionen (W8) — hier „Retry STT", weil noch kein
-  Text da ist. Der Raw-Bereich bleibt leer; das ist so gewollt.</note>
-  <screen class="outline">
-
-    <pill class="head" data-block="W1">
-      <icon data-id="workbench_prev">‹</icon>
-      <pos data-id="workbench_position">2 / 3</pos>
-      <icon data-id="workbench_settings">⚙</icon>
-      <icon class="primary" data-id="workbench_new">+</icon>
-      <icon data-id="workbench_next">›</icon>
-    </pill>
-
-    <stamp data-block="W2" data-id="workbench_stamp">12 s · 1 fragment · STT token rejected</stamp>
-
-    <leftover data-block="W8" data-id="workbench_leftover_actions">
-      <pill class="button" data-id="workbench_retry_stt">Retry STT</pill>
-      <pill class="button" data-id="workbench_share_audio">Share audio</pill>
-      <pill class="button" data-id="workbench_dismiss_leftover">Dismiss</pill>
+    <stamp data-id="workbench_stamp" id="workbench_stamp" style="margin-top: 4px; text-align: center; font-size: 14px; color: var(--theme-text-dezent);">21:48 · 570 Wörter</stamp>
+    <leftover data-id="workbench_leftover_actions" id="workbench_leftover_actions" style="flex-direction: row; gap: 8px; margin-top: 8px;">
+        <pill data-id="workbench_retry_stt" class="button" id="workbench_retry_stt" style="flex: 1 1 0; text-align: center; color: var(--theme-text);">STT erneut</pill>
+        <pill data-id="workbench_restore_text" class="button" id="workbench_restore_text" style="flex: 1 1 0; text-align: center; color: var(--theme-text);">Text zurück</pill>
+        <pill data-id="workbench_share_audio" class="button" id="workbench_share_audio" style="flex: 1 1 0; text-align: center; color: var(--theme-text);">Audio teilen</pill>
+        <pill data-id="workbench_dismiss_leftover" class="button" id="workbench_dismiss_leftover" style="flex: 1 1 0; text-align: center; color: var(--theme-text);">Verwerfen</pill>
     </leftover>
-
-    <note class="hint" data-id="workbench_empty_hint">Not transcribed yet — Retry STT or start a new dictation</note>
-
-    <bar data-id="raw_bar_top">
-      <pill data-block="W3a" data-id="raw_bar_head">
-        <icon class="toggle" data-id="raw_bar_toggle"><icon>▸</icon><icon>▤</icon></icon>
-        <field class="inline" data-id="raw_bar_language">German</field>
-        <field class="wrap" data-id="raw_bar_wrap">80</field>
-      </pill>
-      <pill data-block="W6" data-id="raw_bar_actions">
-        <icon data-id="raw_bar_polish">✦</icon>
-        <icon data-id="raw_bar_copy">❐</icon>
-        <pill class="share" data-id="raw_bar_share">
-          <icon data-id="bar_share_pick">↗</icon>
-          <icon data-id="bar_share_direct">▣</icon>
+    <note data-id="workbench_empty_hint" id="workbench_empty_hint" style="margin-top: 4px; font-size: 12px; color: var(--theme-text-grau);">…</note>
+    <bar data-id="raw_bar_top" id="raw_bar_top" style="position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; margin-top: 8px; padding: 0 4px 0 8px; background: var(--launcher-gruen); border: 1px solid var(--theme-linie); border-radius: 24px;">
+        <pill data-id="raw_bar_head" class="raw_bar_head" style="display: flex; align-items: center; flex: 999 1 148px;">
+            <icon data-id="raw_bar_toggle" class="raw_bar_toggle" style="flex: 0 0 48px; height: 48px; color: var(--pill-text);">▾ ▤</icon>
+            <field data-id="raw_bar_language" class="raw_bar_language" style="flex: 1 1 auto; min-width: 56px; color: var(--pill-text);">German</field>
+            <field data-id="raw_bar_wrap" class="raw_bar_wrap" style="flex: 0 0 44px; height: 48px; text-align: center; color: var(--pill-text);">80</field>
         </pill>
-      </pill>
-    </bar>
-
-    <bar data-id="raw_bar_middle">
-      <pill data-block="W3a-m" data-id="raw_bar_head">
-        <icon class="toggle" data-id="raw_bar_toggle"><icon>▸</icon><icon>▤</icon></icon>
-        <field class="inline" data-id="raw_bar_language">German</field>
-        <field class="wrap" data-id="raw_bar_wrap">80</field>
-      </pill>
-      <pill data-block="W6-m" data-id="middle_bar_actions">
-        <pill data-id="raw_bar_actions">
-          <icon data-id="raw_bar_polish">✦</icon>
-          <icon data-id="raw_bar_copy">❐</icon>
-          <pill class="share" data-id="raw_bar_share">
-            <icon data-id="bar_share_pick">↗</icon>
-            <icon data-id="bar_share_direct">▣</icon>
-          </pill>
+        <pill data-id="raw_bar_actions" class="raw_bar_actions" style="display: flex; align-items: center; flex: 1 1 0; min-width: 192px;">
+            <icon data-id="raw_bar_polish" class="raw_bar_polish" style="flex: 1 1 0; min-width: 48px; height: 48px; color: var(--pill-text);">✦</icon>
+            <icon data-id="raw_bar_copy" class="raw_bar_copy" style="flex: 1 1 0; min-width: 48px; height: 48px; color: var(--pill-text);">❐</icon>
+            <icon data-id="bar_share_pick" class="bar_share_pick" style="flex: 1 1 0; min-width: 48px; height: 48px; color: var(--pill-text);">↗</icon>
+            <icon data-id="bar_share_direct" class="bar_share_direct" style="flex: 1 1 0; min-width: 48px; height: 48px;">▣</icon>
         </pill>
-        <icon data-id="middle_bar_trash">✕</icon>
-        <icon data-id="middle_bar_promote">⇧</icon>
-      </pill>
     </bar>
-
-    <bar data-id="polished_bar_bottom">
-      <pill data-block="W7">
-        <icon data-id="polished_bar_trash">✕</icon>
-        <icon data-id="polished_bar_promote">⇧</icon>
-        <icon data-id="polished_bar_copy">❐</icon>
-        <pill class="share" data-id="polished_bar_share">
-          <icon data-id="bar_share_pick">↗</icon>
-          <icon data-id="bar_share_direct">▣</icon>
+    <scroll data-id="workbench_raw_preview_scroll" id="workbench_raw_preview_scroll" style="padding: 0 8px; overflow-y: auto;">
+        <preview data-id="workbench_raw_preview" id="workbench_raw_preview" style="padding: 8px 0; font-size: 14px; color: var(--theme-text-dezent);">Ich hab heute früh das neue Diktat ausprobiert: Die Tastatur nimmt auf, und hier in der Workbench bleibt der ganze Text liegen — nichts geht verloren, auch wenn ich die Tastatur zumache.</preview>
+        <preview data-id="workbench_none_yet_raw" class="none" id="workbench_none_yet_raw" style="padding: 8px 0; font-size: 14px; color: var(--theme-text-grau);">None Yet</preview>
+    </scroll>
+    <field data-id="workbench_raw" id="workbench_raw" style="flex-shrink: 0; min-height: 2lh; padding: 8px; background: none; font-weight: normal; color: var(--theme-text);"></field>
+    <bar data-id="raw_bar_middle" id="raw_bar_middle" style="position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; padding: 0 4px 0 8px; background: var(--launcher-gruen); border: 1px solid var(--theme-linie); border-radius: 24px;">
+        <pill data-id="raw_bar_head" class="raw_bar_head" style="display: flex; align-items: center; flex: 999 1 148px;">
+            <icon data-id="raw_bar_toggle" class="raw_bar_toggle" style="flex: 0 0 48px; height: 48px; color: var(--pill-text);">▾ ▤</icon>
+            <field data-id="raw_bar_language" class="raw_bar_language" style="flex: 1 1 auto; min-width: 56px; color: var(--pill-text);">German</field>
+            <field data-id="raw_bar_wrap" class="raw_bar_wrap" style="flex: 0 0 44px; height: 48px; text-align: center; color: var(--pill-text);">80</field>
         </pill>
-      </pill>
-    </bar>
-  </screen>
-</pill>
-
-<!-- ============================================================
-     Seite E: eine FERTIG transkribierte Leftover-Seite.
-     Jetzt steht „Restore text" statt „Retry STT" (der Code blendet
-     genau eines der beiden ein), und der Hinweis sagt es auch.
-     ============================================================ -->
-<pill class="cell">
-  <note class="caption">Dasselbe Leftover, aber schon transkribiert: statt
-  „Retry STT" steht „Restore text" (W8) — der Code zeigt immer genau einen der
-  beiden Knöpfe. Der Hinweis (W9) nennt die drei Wege.</note>
-  <screen class="outline">
-
-    <pill class="head" data-block="W1">
-      <icon data-id="workbench_prev">‹</icon>
-      <pos data-id="workbench_position">2 / 3</pos>
-      <icon data-id="workbench_settings">⚙</icon>
-      <icon class="primary" data-id="workbench_new">+</icon>
-      <icon data-id="workbench_next">›</icon>
-    </pill>
-
-    <stamp data-block="W2" data-id="workbench_stamp">12 s · 1 fragment · transcribed — text available</stamp>
-
-    <leftover data-block="W8" data-id="workbench_leftover_actions">
-      <pill class="button" data-id="workbench_restore_text">Restore text</pill>
-      <pill class="button" data-id="workbench_share_audio">Share audio</pill>
-      <pill class="button" data-id="workbench_dismiss_leftover">Dismiss</pill>
-    </leftover>
-
-    <note class="hint" data-id="workbench_empty_hint">Transcribed — restore the text, share the audio, or dismiss.</note>
-
-    <bar data-id="raw_bar_top">
-      <pill data-block="W3a" data-id="raw_bar_head">
-        <icon class="toggle" data-id="raw_bar_toggle"><icon>▸</icon><icon>▤</icon></icon>
-        <field class="inline" data-id="raw_bar_language">German</field>
-        <field class="wrap" data-id="raw_bar_wrap">80</field>
-      </pill>
-      <pill data-block="W6" data-id="raw_bar_actions">
-        <icon data-id="raw_bar_polish">✦</icon>
-        <icon data-id="raw_bar_copy">❐</icon>
-        <pill class="share" data-id="raw_bar_share">
-          <icon data-id="bar_share_pick">↗</icon>
-          <icon data-id="bar_share_direct">▣</icon>
+        <pill data-id="middle_bar_actions" id="middle_bar_actions" style="display: flex; align-items: center; flex: 1 1 0; min-width: 288px;">
+            <pill data-id="raw_bar_actions" class="raw_bar_actions" style="display: flex; align-items: center; flex: 4 1 0; min-width: 192px;">
+                <icon data-id="raw_bar_polish" class="raw_bar_polish" style="flex: 1 1 0; min-width: 48px; height: 48px; color: var(--pill-text);">✦</icon>
+                <icon data-id="raw_bar_copy" class="raw_bar_copy" style="flex: 1 1 0; min-width: 48px; height: 48px; color: var(--pill-text);">❐</icon>
+                <icon data-id="bar_share_pick" class="bar_share_pick" style="flex: 1 1 0; min-width: 48px; height: 48px; color: var(--pill-text);">↗</icon>
+                <icon data-id="bar_share_direct" class="bar_share_direct" style="flex: 1 1 0; min-width: 48px; height: 48px;">▣</icon>
+            </pill>
+            <icon data-id="middle_bar_trash" id="middle_bar_trash" style="flex: 1 1 0; min-width: 48px; height: 48px; color: var(--pill-text);">✕</icon>
+            <icon data-id="middle_bar_promote" id="middle_bar_promote" style="flex: 1 1 0; min-width: 48px; height: 48px; color: var(--pill-text);">⇧</icon>
         </pill>
-      </pill>
     </bar>
-
-    <bar data-id="raw_bar_middle">
-      <pill data-block="W3a-m" data-id="raw_bar_head">
-        <icon class="toggle" data-id="raw_bar_toggle"><icon>▸</icon><icon>▤</icon></icon>
-        <field class="inline" data-id="raw_bar_language">German</field>
-        <field class="wrap" data-id="raw_bar_wrap">80</field>
-      </pill>
-      <pill data-block="W6-m" data-id="middle_bar_actions">
-        <pill data-id="raw_bar_actions">
-          <icon data-id="raw_bar_polish">✦</icon>
-          <icon data-id="raw_bar_copy">❐</icon>
-          <pill class="share" data-id="raw_bar_share">
-            <icon data-id="bar_share_pick">↗</icon>
-            <icon data-id="bar_share_direct">▣</icon>
-          </pill>
-        </pill>
-        <icon data-id="middle_bar_trash">✕</icon>
-        <icon data-id="middle_bar_promote">⇧</icon>
-      </pill>
+    <scroll data-id="workbench_polished_preview_scroll" id="workbench_polished_preview_scroll" style="padding: 0 8px; overflow-y: auto;">
+        <preview data-id="workbench_polished_preview" id="workbench_polished_preview" style="padding: 8px 0; font-size: 14px; color: var(--theme-text-dezent);">Heute früh habe ich das neue Diktat ausprobiert: Die Tastatur nimmt auf, und in der Workbench bleibt der ganze Text liegen — nichts geht verloren, auch wenn ich die Tastatur schließe. Ich habe bewusst lange weitergesprochen, um zu sehen, wie sich die untere Lesekopie verhält: Sie wächst bis an die untere Leiste, erst dahinter beginnt die Seite zu scrollen. Die drei grünen Leisten bleiben dabei, wo sie hingehören — oben, an der Naht und unten.</preview>
+        <preview data-id="workbench_none_yet_polished" class="none" id="workbench_none_yet_polished" style="padding: 8px 0; font-size: 14px; color: var(--theme-text-grau);">None Yet</preview>
+    </scroll>
+    <field data-id="workbench_polished" id="workbench_polished" style="flex-shrink: 0; min-height: 2lh; padding: 8px; font-size: 16px; color: var(--theme-text);"></field>
+    <spacer data-id="workbench_bottom_spacer" id="workbench_bottom_spacer" style="min-height: 0;"></spacer>
+    <bar data-id="polished_bar_bottom" id="polished_bar_bottom" style="position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; padding: 0 4px; background: var(--launcher-gruen); border: 1px solid var(--theme-linie); border-radius: 24px;">
+        <icon data-id="polished_bar_trash" id="polished_bar_trash" style="flex: 1 1 0; height: 48px; color: var(--pill-text);">✕</icon>
+        <icon data-id="polished_bar_promote" id="polished_bar_promote" style="flex: 1 1 0; height: 48px; color: var(--pill-text);">⇧</icon>
+        <icon data-id="polished_bar_copy" id="polished_bar_copy" style="flex: 1 1 0; height: 48px; color: var(--pill-text);">❐</icon>
+        <icon data-id="bar_share_pick" class="bar_share_pick" style="flex: 1 1 0; height: 48px; color: var(--pill-text);">↗</icon>
+        <icon data-id="bar_share_direct" class="bar_share_direct" style="flex: 1 1 0; height: 48px;">▣</icon>
     </bar>
+</screen>
 
-    <bar data-id="polished_bar_bottom">
-      <pill data-block="W7">
-        <icon data-id="polished_bar_trash">✕</icon>
-        <icon data-id="polished_bar_promote">⇧</icon>
-        <icon data-id="polished_bar_copy">❐</icon>
-        <pill class="share" data-id="polished_bar_share">
-          <icon data-id="bar_share_pick">↗</icon>
-          <icon data-id="bar_share_direct">▣</icon>
-        </pill>
-      </pill>
-    </bar>
-  </screen>
-</pill>
-
-</main>
 </body>
 </html>

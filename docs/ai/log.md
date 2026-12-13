@@ -1,5 +1,13 @@
 # Persistence Log
 
+## 2026-12-13, 22:06 (#288 — zwei Owner-Skizzen + abgeleitetes Abbild: workbench.html.sketch · workbench.css.sketch · workbench.html)
+- **Update** [CONVENTIONS.md](CONVENTIONS.md) — der Design-Dateien-Bullet in endgültiger Form: dreiteilig (Struktur-Sketch, CSS-Sketch, abgeleitetes Abbild), Konventionen allein im design-ui-README; zwei Lehren festgehalten (wirksame Wahrheit = XML + Kotlin; Zustandsabhängiges nie inline).
+- **Update** [decisions/workbench.md](decisions/workbench.md) — der #288-Herkunftssatz nennt das Skizzen-Paar und das abgeleitete Abbild.
+- **Update** [STATE.md](STATE.md) — Statuszeile auf den Dreiklang.
+- **Beobachtete Drift, korrigiert:** `index.html` und `ime.html` trugen für `textColorSecondary` die Werte `#5C5C5C`/`#B8B2A8`; die Rolle ist `text_secondary_enabled` `#4A4A4A` (hell) / `#C0C0C0` (`values-night/`). Vier Werte an Ort und Stelle berichtigt.
+- **Update (nicht Wissen)** — `workbench.css.sketch` (Layout/Farbe: `:root`, Zustandsregeln, `style` je Element), `workbench.html` (aus den Skizzen abgeleitet, `data-id` je Block, `var(--…)`), design-ui-`README.md` (Tabellen Farbe ↔ Rolle, CSS ↔ Android), `index.html` (Legende ohne W-Nummern, Fußnoten), Layout-Kommentare + Checker-Docstring + Test-Kommentar auf die neuen Dateinamen.
+- **Verifikation:** `workbench.html` im Headless-Chrome gerendert (Normalseite plus vier Zustands-Varianten nur zur Ansicht in `/tmp`); `check-ui-mockup.py` 55 data-ids, 0 Fehler; `check_ui_mockup_test.py` 6/6.
+
 ## 2026-12-13, 21:16 (#288 — workbench-overview.sketch: sprechende Tags, Georg-Skizze gelöscht)
 - **Update** [CONVENTIONS.md](CONVENTIONS.md) — Strukturdokument-Bullet auf `.sketch` amendiert: sprechende Tags wie im kanonischen Abbild, KEIN CSS, KEINE Kommentare (KISS); die Konvention lebt allein in `docs/design/ui/README.md`; `workbench-georg.html` gelöscht.
 - **Update** [decisions/workbench.md](decisions/workbench.md) — der #288-Herkunftssatz vermerkt Löschen/Ersetzen der beiden Skizzen-Dateien (2026-12-13, `workbench-overview.sketch`).

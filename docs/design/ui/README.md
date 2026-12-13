@@ -1,31 +1,77 @@
 # UI-Abbilder
 
 Das HTML hier ist die **Absicht**, der Code in `app/src/main/res/layout/` ist die **Wahrheit**.
-`workbench.html` zeigt die Workbench, `ime.html` die Tastatur, `index.html` ist die Galerie mit der Legende.
-Der Owner editiert die Dateien und zeigt auf einen Block; der Agent übersetzt daraus ins Layout.
-Jedes `data-id` muss als `android:id` existieren (Prüfung: `scripts/check-ui-mockup.py` im pre-push); die Nummern erscheinen nur unter `<screen class="outline">`.
+`index.html` ist die Galerie mit der Legende und verlinkt die geprüften Abbilder.
+Der Owner editiert die Dateien und zeigt auf einen Block; der Agent übersetzt ihn ins Layout.
 
-Seit #288 steht die Workbench auf **drei** Leisten (Raw oben, eine Naht-Leiste, Polished unten),
-und das Polished-Feld klappt per **Tipp auf seinen Text** statt über einen Schalter.
+## Die Workbench-Dateien
+
+| Datei | Rolle |
+|---|---|
+| `workbench.html.sketch` | **Struktur** — der Elementbaum, nur `id`/`class` |
+| `workbench.css.sketch` | **Layout und Farbe** — derselbe Baum mit `style` je Element, dazu `:root` und die Zustandsregeln |
+| `workbench.html` | das **Abbild** — aus den beiden Skizzen abgeleitet, im Browser sichtbar, in der Galerie |
+| `ime.html` | Tastatur-Abbild (Pseudo-HTML mit Blocknummern I1–I3) |
+
+## Skizzen-Konvention
+
+- Vokabular: `screen · bar · pill · icon · pos · field · preview · note · stamp · leftover · scroll · spacer`.
+- **`id`** = das `android:id`, das auf der Seite EINMAL existiert.
+- **`class`** = das `android:id` einer Include-Kopie, die MEHRFACH existiert (Modul-Regel #250/#251:
+  `raw_bar_head`/`raw_bar_actions` 2×, das Teilen-Paar 3×) — oder eine Anmerkung des Owners.
+- **Farben sind nackte sprechende Namen** (`background: launcher-gruen`), definiert im `:root` der
+  css.sketch. Eine im Code noch fehlende id/class ist erlaubt: Der Agent schlägt den Namen vor.
+- **Zustände sind Klassen auf `screen`:** `leer` · `leftover` · `roh-text` · `poliert-text` ·
+  `raw-offen` · `poliert-offen`.
+- **Was vom Zustand abhängt, steht im Kopf der css.sketch, nie inline** — ein Inline-Style
+  überstimmt jede Regel (diese Lehre kam aus dem ersten Rendern des Abbilds).
+- Keine Kommentare im Baum, kein CSS in der html.sketch. `.sketch` liegt außerhalb von Galerie und
+  Checker (`check-ui-mockup.py` liest nur `*.html`).
+
+## Farben: Name ↔ Rolle
+
+| Name | Rolle in `colors.xml` | hell | dunkel (`values-night/`) |
+|---|---|---|---|
+| `theme-background` | `surface` | `#F2EDE3` | `#26221D` |
+| `theme-linie` | `card_outline` | `#E0D5BF` | `#4E463C` |
+| `launcher-gruen` | `pill_accent` | `#B1C2A8` | `#23341E` |
+| `pill-text` | `pill_content` | `#404040` | `#C0C0C0` |
+| `theme-text` | `textColorPrimary` | `#212121` | `#FFFFFF` |
+| `theme-text-dezent` | `textColorSecondary` | `#4A4A4A` | `#C0C0C0` |
+| `theme-text-grau` | `textColorTertiary` | `#666666` | `#A0A0A0` |
+| `trennstrich` | `recording_divider` | `#4D000000` | `#4DFFFFFF` |
+
+Das Abbild zeigt die Palette hell; ein dunkler Block gehört in das `:root` der css.sketch.
+
+## CSS ↔ Android
+
+Die css.sketch beschreibt die **wirksame** Wahrheit: die XML-Layouts UND das, was Kotlin
+zur Laufzeit entscheidet.
+
+| Skizze | Android |
+|---|---|
+| `display: flex; flex-direction: row/column` | `LinearLayout` horizontal/vertikal |
+| `flex-wrap: wrap` an den Raw-Leisten | `ui/RawBar` + `WorkbenchBarPolicy.twoRows` — zwei Zeilen sind der Default, eine, wenn es passt |
+| `flex: 999 1 148px` am Leisten-Kopf | der Kopf nimmt den Rest; 148 px = 48 Zugang + 56 Sprach-Boden + 44 Umbruch |
+| `flex: 1 1 0; min-width: 48px` | `0dp` + `layout_weight`, 48-dp-Ziel (`WorkbenchIconButton`) |
+| `position: sticky; top/bottom: 0` | `ui/StickyBars` (`translationY`, nur innerhalb des Feldbereichs) |
+| `max-height: calc(7lh + 16px)` | `WorkbenchPreviewPolicy.capPx` — sieben Zeilen plus Padding |
+| `flex: 1 1 auto; min-height: calc(2lh + 16px)` | `WorkbenchPreviewPolicy.bottomPreviewCapPx` (#279), nur beide zugeklappt |
+| `flex: 1 1 0` am Spacer | `0dp` + `weight=1` (#266) |
+| `border-left: 1px solid trennstrich` | `ui/DividedRow` — 1 dp breit, 20 dp hoch, mittig; das Abbild zeichnet den Strich so |
+| `height: 100vh; overflow-y: auto; padding: 16px` | `StableScrollView` + `fillViewport` + `workbench_content` 16 dp |
+| `background: none` am Raw-Feld | `android:background="@null"` (#268) |
+
+## Das Abbild ableiten
+
+`workbench.html` wird nicht von Hand gepflegt. Bei einer Änderung an einer Skizze wird es neu
+abgeleitet: derselbe Baum, `data-id` je Block (die `id`, sonst die `class`) für den Checker, nackte
+Farbnamen als `var(--name)`. Dazu kommen nur Browser-Grundlagen (Pseudo-Elemente sind dort inline:
+`display: block`, 20-px-Glyphen, ein 360-px-Rahmen) und die exakte Form des Trennstrichs.
+
+## Galerie und Prüfung
 
 Geprüft wird die **Menge der Galerie** (`<nav class="tiles">` in `index.html`), nicht das
-Verzeichnis: was hier als Kachel steht, muss als Datei existieren und id-geprüft werden;
-eine Skizze wird nie eingetragen.
-
-**`workbench-overview.sketch` ist das Strukturdokument des Owners** (seit 2026-12-13;
-die alte Skizze `workbench-georg.html` ist an dem Tag gelöscht — Git `c32e1b5` bewahrt
-sie): die Datei, in der der Owner seine Struktur-Ideen an die Agents kommuniziert. Kein
-CSS, keine Kommentare — nur der Elementbaum der Workbench-Seite (Basislinie = der
-IST-Zustand von `activity_workbench.xml`; eine Idee ist als Unterschied dazu lesbar).
-Sprechende Tags wie im kanonischen Abbild: `screen · bar · pill · icon · pos · field ·
-preview · note · stamp · leftover · scroll · spacer`. Attribut-Konvention statt
-`data-id`:
-- **`id`** = das `android:id`, das auf der Seite EINMAL existiert;
-- **`class`** = das `android:id` einer Include-Kopie, die MEHRFACH existiert
-  (Modul-Regel #250/#251: `raw_bar_head`/`raw_bar_actions` 2×, das Share-Paar 3×) —
-  oder eine Owner-Anmerkung.
-
-Eine hier neu erfundene id/class darf im Code noch fehlen: der Agent schlägt den
-echten Namen vor oder legt ihn an. Die Endung `.sketch` hält die Datei außerhalb der
-Galerie UND des Checkers (der prüft ohnehin nur `*.html`); das Aussehen abbildet
-weiterhin `workbench.html`.
+Verzeichnis: jedes `data-id` einer verlinkten Seite muss als `android:id` existieren
+(`scripts/check-ui-mockup.py`, läuft im pre-push). Ein neues kanonisches Abbild wird dort
+eingetragen, eine Skizze nie.

@@ -3,7 +3,7 @@ type: Conventions
 title: Conventions
 description: Coding patterns, naming rules, and file-layout rules for this project.
 tags: [knowledge, conventions]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-13T21:16:54Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-13T22:06:03Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
 status: stable
 ---
@@ -366,14 +366,23 @@ The transcription pipeline resolves the following template variables at runtime.
   Pseudo-HTML mit Blocknummern; der Owner editiert sie und zeigt auf einen Block —
   das ist die Absicht, die Wahrheit bleibt `res/layout/`, und jedes `data-id` muss
   dort als `android:id` existieren (`scripts/check-ui-mockup.py`, läuft im pre-push).
-- **`docs/design/ui/workbench-overview.sketch` ist das STRUKTURDOKUMENT des
-  Owners (2026-12-13, #288):** seine editierbare Kommunikationsfläche für
-  Struktur-Ideen — reiner Elementbaum in sprechenden Tags wie im kanonischen
-  Abbild (`screen · bar · pill · icon · pos · field · preview · note · stamp
-  · leftover · scroll · spacer`), KEIN CSS, KEINE Kommentare (KISS); die
-  Konvention (`id` = einmalige android:id, `class` = Include-Kopie nach
-  Modul-Regel #250/#251 oder Owner-Anmerkung) dokumentiert ALLEIN
-  `docs/design/ui/README.md`. Die Endung hält die Datei außerhalb der Galerie
-  UND des Checkers (der prüft ohnehin nur `*.html`); `workbench.html` bleibt
-  das id-geprüfte Aussehen. Die alte Skizze `workbench-georg.html` ist am
-  selben Tag gelöscht (Git `c32e1b5` bewahrt sie).
+- **Die Workbench-Design-Dateien sind dreiteilig (2026-12-13, #288): zwei
+  Owner-Skizzen und ein abgeleitetes Abbild.** `docs/design/ui/workbench.html
+  .sketch` trägt die STRUKTUR (reiner Elementbaum in sprechenden Tags, nur
+  `id`/`class`), `workbench.css.sketch` trägt LAYOUT und FARBE (derselbe Baum
+  mit `style` je Element, `:root` mit sprechenden Farbnamen, die
+  Zustandsregeln im Kopf), und `workbench.html` ist das ABBILD — aus den
+  beiden Skizzen abgeleitet, in der Galerie, `data-id`-geprüft. Es wird nie
+  von Hand gepflegt: eine Skizzen-Änderung leitet es neu ab. Die Konventionen
+  (Vokabular, `id` = einmalige android:id, `class` = Include-Kopie nach
+  Modul-Regel #250/#251 oder Owner-Anmerkung, Zustands-Klassen auf `screen`,
+  die Tabellen Farbe ↔ Rolle und CSS ↔ Android) dokumentiert ALLEIN
+  `docs/design/ui/README.md`. Zwei Regeln daraus, weil beide im ersten
+  Rendern falsch lagen: die css.sketch beschreibt die WIRKSAME Wahrheit —
+  die XML-Layouts PLUS das, was Kotlin zur Laufzeit entscheidet (`flex-wrap`
+  = `ui/RawBar`, `position: sticky` = `ui/StickyBars`, `max-height` =
+  `WorkbenchPreviewPolicy`); und was vom Zustand abhängt steht im Kopf, nie
+  inline (ein Inline-Style überstimmt jede Regel — die Leftover-Reihe war
+  deshalb sichtbar). `.sketch` liegt außerhalb von Galerie und Checker (der
+  prüft nur `*.html`); die alte Skizze `workbench-georg.html` ist am selben
+  Tag gelöscht (Git `c32e1b5` bewahrt sie).

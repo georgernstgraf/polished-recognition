@@ -37,7 +37,8 @@
       between the two fields, and `polished_bar_bottom` below the Polished
       field. Nothing appears or disappears on expand/collapse: only the
       chevrons and the content change.
-    - #288 (owner's flattened sketch, `docs/design/ui/workbench-overview.sketch`):
+    - #288 (owner's flattened sketch, `docs/design/ui/workbench.html.sketch`
+      + `workbench.css.sketch`):
       the two fields SHARE the seam bar instead of each carrying its own —
       that is where the fourth bar went. The seam bar is the Raw bar's head
       and action row plus the two Polished actions ✕/⇧
