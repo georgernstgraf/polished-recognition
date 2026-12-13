@@ -22,7 +22,7 @@ Der Owner editiert die Dateien und zeigt auf einen Block; der Agent übersetzt i
 - **Farben sind nackte sprechende Namen** (`background: launcher-gruen`), definiert im `:root` der
   css.sketch. Eine im Code noch fehlende id/class ist erlaubt: Der Agent schlägt den Namen vor.
 - **Zustände sind Klassen auf `screen`:** `leer` · `leftover` · `roh-text` · `poliert-text` ·
-  `raw-offen` · `poliert-offen`.
+  `roh-offen` · `poliert-offen`.
 - **Was vom Zustand abhängt, steht im Kopf der css.sketch, nie inline** — ein Inline-Style
   überstimmt jede Regel (diese Lehre kam aus dem ersten Rendern des Abbilds).
 - Keine Kommentare im Baum, kein CSS in der html.sketch. `.sketch` liegt außerhalb von Galerie und

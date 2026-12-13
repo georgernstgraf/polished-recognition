@@ -27,7 +27,7 @@ icon { font-size: 20px; line-height: 48px; text-align: center; }
 }
 
 leftover { display: none; }
-scroll { max-height: calc(7lh + 16px); font-size: 14px; }
+scroll { max-height: calc(7lh + 16px); font-size: 14px; flex-shrink: 0; }
 spacer { flex: 1 1 0; }
 
 pill:not(.head) > * + *,
@@ -38,11 +38,11 @@ screen.leftover leftover { display: flex; }
 screen.leer stamp,
 screen:not(.leer):not(.leftover) note { display: none; }
 
-screen:not(.raw-offen) field#workbench_raw,
-screen.raw-offen scroll#workbench_raw_preview_scroll { display: none; }
+screen:not(.roh-offen) field#workbench_raw,
+screen.roh-offen scroll#workbench_raw_preview_scroll { display: none; }
 
-screen:not(.polished-offen) field#workbench_polished,
-screen.polished-offen scroll#workbench_polished_preview_scroll { display: none; }
+screen:not(.poliert-offen) field#workbench_polished,
+screen.poliert-offen scroll#workbench_polished_preview_scroll { display: none; }
 
 screen:is(.roh-text, .leftover) preview#workbench_none_yet_raw,
 screen:not(.roh-text) preview#workbench_raw_preview { display: none; }
@@ -50,13 +50,13 @@ screen:not(.roh-text) preview#workbench_raw_preview { display: none; }
 screen:is(.poliert-text, .leftover) preview#workbench_none_yet_polished,
 screen:not(.poliert-text) preview#workbench_polished_preview { display: none; }
 
-screen:not(.raw-offen):not(.polished-offen) scroll#workbench_polished_preview_scroll {
+screen:not(.roh-offen):not(.poliert-offen) scroll#workbench_polished_preview_scroll {
     flex: 1 1 auto;
     min-height: calc(2lh + 16px);
     max-height: none;
 }
 
-screen:not(.raw-offen):not(.polished-offen) spacer { flex-grow: 0; }
+screen:not(.roh-offen):not(.poliert-offen) spacer { flex-grow: 0; }
 
 /* Der Trennstrich der App ist 1 dp breit und 20 dp hoch, mittig (ui/DividedRow). */
 pill:not(.head) > * + *,
