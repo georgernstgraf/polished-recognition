@@ -4,17 +4,18 @@
   ONE 48-dp target (epic #249, rule 5: "Chevron zuerst, dann Feld-Icon" — the
   `[> SPR]`/`[> DIA]` legend of the owner's sketch).
 
-  Included as the FIRST child of both bar modules (workbench_bar_raw.xml /
-  workbench_bar_polished.xml), so the child ids exist TWICE per bar type —
-  resolve them via ui/FieldToggle, never from an activity root.
+  Included as the FIRST child of the Raw bar's HEAD row
+  (workbench_bar_raw_head.xml), i.e. of `raw_bar_top` and of the seam bar
+  `raw_bar_middle` — TWICE on the page since #288 — so the child ids exist
+  twice; resolve them via ui/FieldToggle, never from an activity root.
 
-  Nothing copy-specific lives here: the icon (`ic_field_raw`/`ic_field_polished`)
-  and the content description come from the bar class (ui/RawBar/ui/PolishedBar),
-  the chevron rotation from the ONE rule in FieldToggle.rotation(). The tint is
-  deliberately NOT declared here — the two bars tint differently (accent on the
-  red pill, textColorSecondary on the neutral one) and the colour must stay in
-  the layouts: FieldToggle adopts the imageTintList of an action button of its
-  own bar (#253, task 3).
+  Nothing copy-specific lives here: the icon (`ic_field_raw`; the Polished twin
+  is gone with its access button in #288) and the content description come from
+  the bar class (ui/RawBar), the chevron rotation from the ONE rule in
+  FieldToggle.rotation(). The tint is deliberately NOT declared here — every
+  bar pins `pill_content` since #270, and the colour must stay in the layouts:
+  FieldToggle adopts the imageTintList of an action button of its own bar
+  (#253, task 3).
 
   `tools:ignore="Overdraw"` is a lint FALSE POSITIVE, suppressed HERE and not
   in `app/lint.xml`: lint only GUESSES which activity a layout belongs to (its

@@ -27,7 +27,8 @@ internal class PolishedActions(root: View) {
     private val promote: ImageButton = root.findViewById(R.id.middle_bar_promote)
 
     /** Binds the two Polished handlers of the seam bar. */
-    fun bind(onTrash: () -> Unit, onPromote: () -> Unit) {        trash.setOnClickListener { onTrash() }
+    fun bind(onTrash: () -> Unit, onPromote: () -> Unit) {
+        trash.setOnClickListener { onTrash() }
         promote.setOnClickListener { onPromote() }
     }
 

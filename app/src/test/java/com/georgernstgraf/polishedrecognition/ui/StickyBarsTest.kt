@@ -158,7 +158,8 @@ class StickyBarsTest {
     }
 
     @Test
-    fun `a bar that has not been laid out yet moves nothing`() {        assertThat(top(5000, height = sectionHeight)).isEqualTo(sectionHeight - bar)
+    fun `a bar that has not been laid out yet moves nothing`() {
+        assertThat(top(5000, height = sectionHeight)).isEqualTo(sectionHeight - bar)
         assertThat(
             StickyBars.topTranslation(
                 scrollY = 5000,
