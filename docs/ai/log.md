@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-13, 21:05 (#288 — workbench-overview.html als Strukturdokument)
+- **Neu** [CONVENTIONS.md](CONVENTIONS.md) — neuer Bullet in der design-ui-Regel: `workbench-overview.html` ist das STRUKTURDOKUMENT des Owners (kein CSS, Baum = `activity_workbench.xml`, `id` = einmalige android:id, `class` = Include-Kopie nach Modul-Regel #250/#251 oder Owner-Anmerkung; nicht in der Galerie, `workbench.html` bleibt das id-geprüfte Aussehen).
+- **Update** [STATE.md](STATE.md) — Statuszeile: die Skizze ist am 2026-12-13 als Strukturdokument neu geschrieben (`70e3d81`); `owner-verdict`-Stand von #288/#287/#286 unangetastet.
+- **Code:** `docs/design/ui/workbench-overview.html` neu geschrieben (Commit `70e3d81`): reines Markup, 40 id/class-Werte, alle gegen `res/layout/` verifiziert (0 fehlend); Skizzenstatus laut design-ui-README unverändert.
+- **Keine Änderung:** HANDOFF.md (keine offenen Tasks aus dieser Session), decisions/ (Konvention lebt in CONVENTIONS.md, keine Duplizierung), state/workbench.md (Dok-Änderung, kein Shipped-Work-Absatz).
+
 ## 2026-12-12 (#279 — der untere Vorschau-Deckel ist der freie Platz bis zur Pille)
 - **Neu** [decisions/workbench.md](decisions/workbench.md) — Eintrag #279 oben (eine Formel für beide Symptome: freier Platz bis zur Pille, Boden zwei Zeilen, nur beide-zugeklappt, Oberrand in PAGE-Koordinaten = Fixpunkt, nie 0) + Inline-Amendments im #270-Befund-11-Entscheid (Kopfvermerk, „eine Regel", „Innen scrollbar", die Fenster-Klausel) und in Sandwich-Regel 7.
 - **Update** [DECISIONS.md](DECISIONS.md) — #279-Bullet über #271 unter „Newest decisions".
@@ -9,16 +15,16 @@
 - **Update** [STATE.md](STATE.md) — Statuszeile, Current Focus und Pending (#279, `owner-verdict`).
 - **Neu** [pitfalls/workbench.md](pitfalls/workbench.md) — Fixpunkt-Lehre (Oberrand statt eigener Höhe), der section-relative `top` einer Vorschau (PAGE-Koordinaten!) und `MaxHeightScrollView` liest 0 als UNGEDECKELT; dazu die Zuweisungsregel mit `requestLayout`.
 - **Update** [HISTORY.md](HISTORY.md) — Superseded-Eintrag für die #270-Klausel „der Cap kennt kein Fenster" (nur diese Klausel; „beide gleich, sieben Zeilen" bleibt für Raw).
-- **Update** [FEATURES.md](FEATURES.md) — ein nutzersichtbarer Satz an der Spitze.
+- **Update** [FEATURES.md](../FEATURES.md) — ein nutzersichtbarer Satz an der Spitze.
 - **Code:** `WorkbenchPreviewPolicy` (+ `MIN_PREVIEW_LINES`, `availableHeightPx`, `bottomPreviewCapPx`, `minPreviewPx`), `WorkbenchActivity.applyPreviewHeights` + `setPreviewCap` + `content`, Sektions-Listener, Layout-Kommentar; Tests `WorkbenchPreviewPolicyTest` (5) und `WorkbenchRawContractTest` (umgeschrieben + 4 neu). Commit `de084b6`.
 - **Verifikation:** Fokusklassen 45/0; volle app-Suite `--no-build-cache` 1134/0; `lintDebug` „No issues found"; `assembleRelease` warnungsfrei.
 
 ## 2026-12-11, 16:13 (#247 — Welle C: SDK-Aufräumen, targetSdk 37 überall, FEATURES-Reihenfolge, N16)
 - **Update** [STATE.md](STATE.md) — Statuszeile/Focus/Pending auf „#247 abgeschlossen" (die drei Wellen #245/#246/#247 sind durch); Pending trägt `[x] #246` + `[x] #247`, die F-Droid-Kette 1.6.1→1.6.2, die Device-Notes belegen 1.6.2 auf Pixel 10a (`lastUpdateTime=2026-12-11 10:27:38`) und S5 (`lastUpdateTime=2026-12-11 10:27:46`), OnePlus/A03 als „nicht angeschlossen, kein 1.6.2-Beleg".
 - **Update** [HANDOFF.md](HANDOFF.md) — neuer Kopfblock: #247 durch, alle drei Wellen aus #243 abgeschlossen; „Was bleibt" auf Watch #248 zusammengezogen.
-- **Update** [CONVENTIONS.md](CONVENTIONS.md)/[AGENTS.md](AGENTS.md) — `compileSdk`/`targetSdk` 37 überall (CONVENTIONS mit Suppress-Flag-Halbsatz, AGENTS Tech-Stack-Zeile).
+- **Update** [CONVENTIONS.md](CONVENTIONS.md)/[AGENTS.md](../../AGENTS.md) — `compileSdk`/`targetSdk` 37 überall (CONVENTIONS mit Suppress-Flag-Halbsatz, AGENTS Tech-Stack-Zeile).
 - **Update** [DECISIONS.md](DECISIONS.md) — #245-Bullet unter „Newest decisions" (direkt unter #246), nur Router-Pointer.
-- **Update** [FEATURES.md](FEATURES.md) (Reihenfolge) — der #246-Satz wörtlich unverändert an die Spitze über den #245-Satz (Regel „neuestes oben"); kein Satz umformuliert.
+- **Update** [FEATURES.md](../FEATURES.md) (Reihenfolge) — der #246-Satz wörtlich unverändert an die Spitze über den #245-Satz (Regel „neuestes oben"); kein Satz umformuliert.
 - **Update** [pitfalls/foundations.md](pitfalls/foundations.md) (B3-Lehre) — ein SDK-gegateter Settings-Getter korrumpiert den gespeicherten Wert über `SettingsValidation.apply()`; Raw- vs. Effective-Wert trennen plus SDK-Roundtrip-Test.
 - **Update** [pitfalls/build-release.md](pitfalls/build-release.md) — #234-Eintrag als „Eingelöst am 2026-12-11 (#246)" markiert (Ignore + Kommentar in `cf77813` entfernt).
 - **Update** [index.md](index.md) — Slug-Satz präzisiert (`settings` nur in `state/`), Entry-Zahlen unangetastet.
@@ -29,7 +35,7 @@
 - **Release:** `minSdk` 29, Bump `bc0b0c5` (10601/1.6.1, Whatsnew 193 Zeichen), Pin `465cdf1`, Tag `v1.6.1` separat gepusht; Alpha-Upload + F-Droid-APK über die Workflows.
 - **Guard:** FGS-Mikrofon-Typ ist API 30 → `SDK_INT >= 30`-Weiche (Typ) / `0` darunter an IME + RecognitionService; Lint-Inventar genau zwei `InlinedApi`, keine Baseline.
 - **Evidenz:** Emulator-Matrix 13 Punkte ohne Regressionsbefund; OGG-Produktion **nicht** auf dem Emulator (Goldfish ohne registrierten Opus-Encoder → WAV-Fallback trotz vier Vorbedingungen), **ja** auf dem S5 (klte/LOS 17.1): vier Fragmente `mode:"ogg"`, `mediaType:"audio/ogg"`, `OggS`. Owner-Entscheid „erst echte API-29-Hardware" damit eingelöst.
-- **Update** [decisions/build-release.md](decisions/build-release.md) (2026-12-11), [state/build-release.md](state/build-release.md) („#245"), [pitfalls/ime-field.md](pitfalls/ime-field.md) (FGS-Typ-Guard-Lehre), [STATE.md](STATE.md), [HANDOFF.md](HANDOFF.md), [FEATURES.md](FEATURES.md).
+- **Update** [decisions/build-release.md](decisions/build-release.md) (2026-12-11), [state/build-release.md](state/build-release.md) („#245"), [pitfalls/ime-field.md](pitfalls/ime-field.md) (FGS-Typ-Guard-Lehre), [STATE.md](STATE.md), [HANDOFF.md](HANDOFF.md), [FEATURES.md](../FEATURES.md).
 
 ## 2026-12-11, 01:40 (#272 — Owner-Entscheid: kein HeliBoard auf dem S5)
 - **Update** [pitfalls/device-lab.md](pitfalls/device-lab.md) + [STATE.md](STATE.md) — der „HeliBoard neu installieren"-Hinweis ist erledigt: Owner-Entscheid 2026-12-11, das Stock-AOSP-Latin-IME genügt für die IME-Switch-Tests auf dem S5; keine Neuinstallation.

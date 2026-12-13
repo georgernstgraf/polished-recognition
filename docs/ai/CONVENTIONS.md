@@ -3,7 +3,7 @@ type: Conventions
 title: Conventions
 description: Coding patterns, naming rules, and file-layout rules for this project.
 tags: [knowledge, conventions]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:52Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-13T21:05:26Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-11-29T18:00:00Z }
 status: stable
 ---
@@ -366,3 +366,15 @@ The transcription pipeline resolves the following template variables at runtime.
   Pseudo-HTML mit Blocknummern; der Owner editiert sie und zeigt auf einen Block —
   das ist die Absicht, die Wahrheit bleibt `res/layout/`, und jedes `data-id` muss
   dort als `android:id` existieren (`scripts/check-ui-mockup.py`, läuft im pre-push).
+- **`workbench-overview.html` ist das STRUKTURDOKUMENT des Owners (2026-12-13,
+  #288, `70e3d81`):** die Owner-Skizze für Struktur-Ideen — ohne CSS (keine
+  Farben, keine Größen), der Elementbaum spiegelt `activity_workbench.xml` als
+  Basislinie, eine neue Idee ist als Unterschied dazu lesbar; der Owner editiert
+  einen Block, der Agent übersetzt ihn ins Layout. Attribut-Konvention statt
+  `data-id`: **`id`** = das `android:id`, das auf der Seite EINMAL existiert;
+  **`class`** = das `android:id` einer Include-Kopie, die MEHRFACH existiert
+  (Modul-Regel #250/#251: `raw_bar_head`/`raw_bar_actions` 2×, das Share-Paar
+  3×) — oder eine Owner-Anmerkung. Eine neu erfundene id/class darf im Code
+  noch fehlen (der Agent schlägt den echten Namen vor oder legt ihn an). Die
+  Datei steht bewusst NICHT in der Galerie (keine id-Prüfung durch
+  `check-ui-mockup.py`); das Aussehen abbildet weiterhin `workbench.html`.
