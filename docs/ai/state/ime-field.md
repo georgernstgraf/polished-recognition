@@ -11,6 +11,36 @@ status: stable
 
 # Project State — IME and the Target Field
 
+## #286 — der Long-Press des Workbench-Knopfs zeigt den Hint, nicht die Hilfe (2026-12-13, umgesetzt; Gerätecheck offen)
+
+- **Was:** `ImeHintPolicy.hintFor` bekam den fünften Zweig
+  `ime_workbench_button -> ime_workbench_hint`; der Knopf steht jetzt in der
+  `attachPressHint`-Liste des IME wie die vier unteren. Der
+  `setOnLongClickListener`-Block (HelpActivity-Start + `pauseTake("gear-help")`)
+  ist gelöscht, der `HelpActivity`-Import mit ihm. Neuer String
+  `ime_workbench_hint` = „Workbench — open your dictations" (Familie
+  `ime_*_hint`, kein `%`); `ime_workbench_desc` bleibt die
+  contentDescription. Layout-Kommentar nachgezogen, keine Attributänderung.
+- **Wirkung:** Long-Press zeigt den #88-Overlay-Toast am oberen Rand und
+  konsumiert; der `OnTouchListener` blendet ihn beim Abheben aus, der
+  Einzel-Tap öffnet weiter die Workbench. Kein Pausieren, keine
+  Zustandsänderung — ein laufender Take läuft durch. Hilfe ist nur noch über
+  Settings → About erreichbar (`HelpActivity` unverändert, `exported="false"`).
+- **Tests:** `ImeHintPolicyTest` 4/4 (Mapping + Wortlaut-Pin für den fünften
+  Hint, der `isNull()`-Pin des #107-Vertrags ist ersetzt), `ImeWorkbenchHandoverTest`
+  7/7 (der alte Help-Fall ist ersetzt durch „zeigt den Toast, startet nichts"
+  plus „Long-Press während eines Takes pausiert nicht": `state == RECORDING`,
+  `started` leer, keine `cause=`-Zeile). Beide Klassen mit `--rerun-tasks`
+  erzwungen.
+- **Doku:** `CONVENTIONS.md` (Zeile „IME top-row button"), `DOMAIN.md`
+  („In-app help"), `decisions/ime-field.md` (#286-Eintrag),
+  `decisions/foundations.md` (Superseded-Notiz am #107-Eintrag),
+  `README.md`, `docs/help.html` (Satz + Demo-Knopf jetzt Workbench),
+  `docs/FEATURES.md`, `docs/design/ime-workbench-icon/README.md`.
+- **Offen:** Owner-Gerätecheck (Long-Press ohne Take ⇒ nur Toast; während
+  einer Aufnahme ⇒ Timer läuft weiter, kein „Paused", kein Help; Settings →
+  About → Help öffnet die Hilfe).
+
 ## #283 — Icon-Runde 2: neun Werkstatt-Varianten, der Owner wählt C (Ablage) (2026-12-12, umgesetzt, C aktiv)
 
 - **Was:** neun neue Varianten in drei Familien, je drei **Konstruktionen**

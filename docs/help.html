@@ -298,9 +298,9 @@
     <div class="demo">
         <div class="ime" id="ime">
             <div class="ime-row top">
-                <button class="key top" data-btn="settings" aria-label="Settings">
-                    <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.24-1.12.55-1.62.94l-2.39-.96a.5.5 0 0 0-.61.22L2.74 8.87a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.61.22l2.39-.96c.5.39 1.04.7 1.62.94l.36 2.54c.05.24.25.42.5.42h3.84c.25 0 .45-.18.5-.42l.36-2.54c.58-.24 1.12-.55 1.62-.94l2.39.96c.22.08.48 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
-                    <span class="lab">Settings</span>
+                <button class="key top" data-btn="workbench" aria-label="Workbench">
+                    <svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6.5,11H17.5A3.5,3.5 0 0 1 21,14.5V17A3.5,3.5 0 0 1 17.5,20.5H6.5A3.5,3.5 0 0 1 3,17V14.5A3.5,3.5 0 0 1 6.5,11ZM7.2,11H16.8A2,2 0 0 1 18.8,13V16.3A2,2 0 0 1 16.8,18.3H7.2A2,2 0 0 1 5.2,16.3V13A2,2 0 0 1 7.2,11ZM8.3,2.5H15.7A1.2,1.2 0 0 1 16.9,3.7V14H7.1V3.7A1.2,1.2 0 0 1 8.3,2.5ZM8.9,5H15.1V6.5H8.9ZM8.9,8H13.4V9.5H8.9Z"/></svg>
+                    <span class="lab">Workbench</span>
                 </button>
                 <span class="divider"></span>
                 <span class="timer">0:04</span>
@@ -364,7 +364,7 @@
     <p>Need a moment to think, or an interruption? Tap <strong>Pause</strong>. Everything you have recorded so far is kept; tap again to resume and keep going. You can even switch to your normal typing keyboard and back — tap the <strong>X</strong> in the bottom row and the field returns to the keyboard you came from, with the dictation paused; it continues when you come back. The X is the only control that changes your keyboard.</p>
 
     <h3>Send and the keyboard</h3>
-    <p><strong>Send</strong> inserts the finished text and closes the voice keyboard, so it is out of your way. Only hiding — your keyboard stays Polished: the next field you tap opens it again and starts recording right away, and a dictation you paused in the same app is continued instead. The top-row button (the old gear slot) opens the <strong>Workbench</strong> — and takes a running dictation along: the take keeps recording in the Workbench's Raw field and ends there as one entry, nothing goes into the foreign field. A take you had paused continues where it stopped. A long-press of that button opens the Help screen.</p>
+    <p><strong>Send</strong> inserts the finished text and closes the voice keyboard, so it is out of your way. Only hiding — your keyboard stays Polished: the next field you tap opens it again and starts recording right away, and a dictation you paused in the same app is continued instead. The top-row button (the old gear slot) opens the <strong>Workbench</strong> — and takes a running dictation along: the take keeps recording in the Workbench's Raw field and ends there as one entry, nothing goes into the foreign field. A take you had paused continues where it stopped. A long-press of that button only shows its hint at the top of the screen; the Help screen lives in Settings → About.</p>
 
     <h3>Discarding a take</h3>
     <p>The <strong>Discard</strong> (trash) button throws the recorded audio and timer away and keeps you in the keyboard, ready for a fresh take. The X never discards — it only hands the field back to your typing keyboard.</p>
@@ -430,14 +430,14 @@ adb pull /sdcard/Android/data/com.georgernstgraf.polishedrecognition/files/logs/
 <script>
 (function () {
     var ACTIONS = {
-        settings: { tap: "Open Settings — providers, language and prompts.", long: "Open this Help." },
+        workbench: { tap: "Open the Workbench — a running take comes along.", long: "Show the on-screen hint." },
         switch:   { tap: "Go back to your text keyboard (if none is available, the keyboard settings open).", long: "Show the on-screen hint." },
         delete:   { tap: "Delete the last word from the field.", long: "Clear the whole field." },
         flush:    { tap: "Discard the audio and reset the timer, but stay recording.", long: "Show the on-screen hint." },
         pause:    { tap: "Pause or resume — the recorded audio is kept.", long: "Show the on-screen hint." },
         send:     { tap: "Transcribe, polish and insert the text.", long: "Show the on-screen hint." }
     };
-    var LABELS = { settings:"Settings", switch:"Keyboard", delete:"Delete", flush:"Discard", pause:"Pause", send:"Send" };
+    var LABELS = { workbench:"Workbench", switch:"Keyboard", delete:"Delete", flush:"Discard", pause:"Pause", send:"Send" };
 
     var keys = Array.prototype.slice.call(document.querySelectorAll('.key'));
     var title = document.getElementById('explain-title');
@@ -509,10 +509,10 @@ adb pull /sdcard/Android/data/com.georgernstgraf.polishedrecognition/files/logs/
             [1400, function () { show('delete', 'tap'); }],
             [2600, function () { clearActive(); title.textContent = 'Now press and hold…'; }],
             [3200, function () { show('delete', 'long'); }],
-            [5200, function () { clearActive(); title.textContent = 'Watching: Settings'; }],
-            [5600, function () { show('settings', 'tap'); }],
-            [7000, function () { clearActive(); title.textContent = '…hold it to open Help:'; }],
-            [7600, function () { show('settings', 'long'); }],
+            [5200, function () { clearActive(); title.textContent = 'Watching: Workbench'; }],
+            [5600, function () { show('workbench', 'tap'); }],
+            [7000, function () { clearActive(); title.textContent = '…hold it for the hint:'; }],
+            [7600, function () { show('workbench', 'long'); }],
             [9600, function () { clearActive(); title.textContent = 'Tap or press-and-hold a button above.'; tapAction.textContent = '—'; longAction.textContent = '—'; }]
         ];
         steps.forEach(function (s) { playTimers.push(setTimeout(s[1], s[0])); });

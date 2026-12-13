@@ -2,7 +2,9 @@
 
 Design reference for the icon of the IME top-row button that replaced the
 settings gear. A tap opens the Workbench (and moves a running take there); the
-long-press still opens the Help screen (#107).
+long-press shows the #88 hint toast (`ime_workbench_hint`, #286) like the
+bottom row — the #107 Help route is dissolved for this button; Help lives in
+Settings → About.
 
 ## Where the icon is used
 

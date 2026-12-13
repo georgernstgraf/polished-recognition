@@ -3,6 +3,11 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The keyboard's top-row button now answers a long-press with a short hint
+  at the top of the screen — the same overlay the other buttons show — instead
+  of opening the Help screen and interrupting a running dictation. Help stays
+  one tap away in Settings → About. (2026-12-13, #286)
+
 - A reasoning model's thinking levels are pickable: when the provider advertises
   effort levels for the selected model, a spinner appears below the model dropdown
   with exactly the provider's own vocabulary — pick one and every polish run sends

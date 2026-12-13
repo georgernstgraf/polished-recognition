@@ -13,6 +13,33 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-13: #286 — der Long-Press des Workbench-Knopfs zeigt den Hint; der #107-Vertrag ist für diesen Knopf aufgelöst
+
+- **Entscheidung (Owner, Geräte-Verdikt zu #282):** Der obere IME-Knopf
+  (`ime_workbench_button`) zeigt auf Long-Press **nur** den #88-Hint-Toast
+  (`ime_workbench_hint` = „Workbench — open your dictations") — genau wie der
+  Tastatur-Button und die drei anderen unteren Knöpfe. Das ist die
+  Owner-Korrektur am einzigen abgelehnten Punkt des #282-Verdikts (10/11
+  grün): der Long-Press öffnete die volle Hilfe (`HelpActivity`) und pausierte
+  dabei einen laufenden Take (`pauseTake("gear-help")`); beides fällt weg.
+- **Mechanik:** `ImeHintPolicy.hintFor` bekam den fünften Zweig
+  (`ime_workbench_button -> ime_workbench_hint`), der Knopf steht in der
+  `attachPressHint`-Liste (Long-Click zeigt den Toast und konsumiert, der
+  `OnTouchListener` blendet ihn beim Abheben aus, Einzel-Tap bleibt
+  byte-gleich). Kein `markTouched()`, keine Zustandsänderung — der Take läuft
+  durch den Long-Press unverändert weiter.
+- **Der #107-Vertrag ist damit für diesen Knopf aufgehoben, nicht für die
+  Hilfe:** `HelpActivity` bleibt unangetastet und `exported="false"`; der
+  einzige verbleibende Einstieg ist der Help-Chip in Settings → About
+  (`SettingsActivity.setupAboutSection`). Siehe die Superseded-Notiz in
+  [foundations.md](foundations.md). Nicht neu verhandeln: der Owner hat den
+  IME-Einstieg ausdrücklich verworfen („do not re-open").
+- **Pins:** `ImeHintPolicyTest` pinnt Mapping **und** Wortlaut des neuen Hints
+  (der `isNull()`-Pin des #107-Vertrags ist ersetzt, nicht gelöscht);
+  `ImeWorkbenchHandoverTest` pinnt „Long-Press zeigt den Toast und startet
+  nichts" sowie „Long-Press während eines Takes pausiert nicht"
+  (`state == RECORDING`, keine `cause=`-Zeile, `started` leer).
+
 ## 2026-12-12: #283 — die Werkstatt-Familien entstehen, der Owner wählt C (Ablage)
 
 - **Entscheidung (Agent nach den #282-Kriterien, Anlass = Owner-Wunsch nach
