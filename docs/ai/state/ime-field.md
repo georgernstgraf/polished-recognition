@@ -47,7 +47,7 @@ status: stable
 - **Offen:** die Owner-Sicht der Galerie. Der Tausch bleibt eine `cp`-Zeile
   (README, Abschnitt „Switching a variant").
 
-## #282 — Workbench-Knopf statt Zahnrad; der Take wandert mit (2026-12-12, umgesetzt, Gerätecheck offen)
+## #282 — Workbench-Knopf statt Zahnrad; der Take wandert mit (2026-12-12, umgesetzt; Geräte-Verdikt 2026-12-13 — 10/11 grün, geschlossen; Long-Press-Änderung folgt als #286)
 
 - **Was:** `ime_settings_button` → `ime_workbench_button` (Layout
   `ime_voice_input.xml`, 36 dp, `ic_workbench`, `ime_workbench_desc`); der
