@@ -85,9 +85,12 @@ class WorkbenchStickyBarsTest {
     private fun WorkbenchActivity.toggleRaw() =
         findViewById<View>(R.id.raw_bar_top).findViewById<View>(R.id.raw_bar_toggle).performClick()
 
+    /**
+     * #288 (owner decision Q1): the Polished field has no access button — it
+     * opens on a tap on its preview and closes on a tap on its own text.
+     */
     private fun WorkbenchActivity.togglePolished() =
-        findViewById<View>(R.id.polished_bar_top).findViewById<View>(R.id.polished_bar_toggle)
-            .performClick()
+        findViewById<View>(R.id.workbench_polished_preview).performClick()
 
     private fun WorkbenchActivity.scroll() = findViewById<ScrollView>(R.id.workbench_scroll)
 
@@ -98,9 +101,7 @@ class WorkbenchStickyBarsTest {
 
     private fun WorkbenchActivity.rawTopBar() = findViewById<View>(R.id.raw_bar_top)
 
-    private fun WorkbenchActivity.rawBottomBar() = findViewById<View>(R.id.raw_bar_bottom)
-
-    private fun WorkbenchActivity.polishedTopBar() = findViewById<View>(R.id.polished_bar_top)
+    private fun WorkbenchActivity.rawMiddleBar() = findViewById<View>(R.id.raw_bar_middle)
 
     private fun WorkbenchActivity.polishedBottomBar() =
         findViewById<View>(R.id.polished_bar_bottom)
@@ -120,23 +121,22 @@ class WorkbenchStickyBarsTest {
 
     @Test
     fun `inside a tall field both of its bars pin to the window's edges`() {
-        val store = seed(longText(60))
+        val store = seed(longText(120))
         store.updatePolished(store.loadAll().last().id, longText(120))
         val activity = launch()
         activity.showNewest()
         // #270 finding 13: the entry rests collapsed — the tall field the
         // bars pin on is opened by an owner action first.
-        activity.togglePolished()
+        activity.toggleRaw()
         activity.relayout()
         idle()
 
         val scroll = activity.scroll()
-        // The Polished field is uncapped (a read-only TextView), so its
-        // section is the one that can be taller than the window — only there
-        // do BOTH of its bars stick at the same time.
-        val section = activity.polishedSection()
-        val top = activity.polishedTopBar()
-        val bottom = activity.polishedBottomBar()
+        // #288: the Raw field is the one with TWO bars (its top bar and the
+        // seam bar), so only its section can pin both at the same time.
+        val section = activity.rawSection()
+        val top = activity.rawTopBar()
+        val bottom = activity.rawMiddleBar()
         assertThat(top.isVisible).isTrue()
         assertThat(bottom.isVisible).isTrue()
         assertThat(section.height).isGreaterThan(scroll.height)
@@ -166,7 +166,7 @@ class WorkbenchStickyBarsTest {
         val scroll = activity.scroll()
         val section = activity.rawSection()
         val top = activity.rawTopBar()
-        val bottom = activity.rawBottomBar()
+        val bottom = activity.rawMiddleBar()
 
         val sectionEnd = section.top + section.height
         scroll.scrollTo(0, sectionEnd)
@@ -202,7 +202,7 @@ class WorkbenchStickyBarsTest {
         // exactly where the page put it (the `min(…, 0)` of the rule — a short
         // field is never pushed downwards).
         val rawSection = activity.rawSection()
-        val rawBottom = activity.rawBottomBar()
+        val rawBottom = activity.rawMiddleBar()
         assertThat(rawSection.top + rawSection.height).isLessThan(scroll.height)
         assertThat(rawBottom.translationY).isEqualTo(0f)
 
@@ -225,8 +225,7 @@ class WorkbenchStickyBarsTest {
         idle()
 
         // Everything collapsed: the page becomes shorter than the window.
-        activity.rawTopBar().findViewById<View>(R.id.raw_bar_toggle).performClick()
-        activity.polishedTopBar().findViewById<View>(R.id.polished_bar_toggle).performClick()
+        // (#288: that IS the entry state — nothing to click.)
         activity.relayout()
 
         val scroll = activity.scroll()

@@ -7,12 +7,16 @@ import com.georgernstgraf.polishedrecognition.R
 
 /**
  * #253: the access button of a field bar — `layout/workbench_field_toggle.xml`,
- * included as the FIRST child of `workbench_bar_raw.xml` and
- * `workbench_bar_polished.xml`, i.e. FOUR times on the page (two per field).
- * Because both includes inflate the same file, `field_toggle_icon` and
- * `field_toggle_chevron` exist four times in the document: this wrapper
- * resolves them from its OWN root — one instance per copy, created and owned by
- * [RawBar]/[PolishedBar] (the module pattern of #250/#251).
+ * included as the FIRST child of the Raw bar's head row
+ * (`workbench_bar_raw_head.xml`), i.e. TWICE on the page since #288 (the top
+ * bar and the seam bar). Because both includes inflate the same file,
+ * `field_toggle_icon` and `field_toggle_chevron` exist twice in the document:
+ * this wrapper resolves them from its OWN root — one instance per copy,
+ * created and owned by [RawBar] (the module pattern of #250/#251).
+ *
+ * #288 (owner decision Q1): the POLISHED field lost its access button — a tap
+ * on its own text toggles it — so only Raw keeps this button, in both of its
+ * bars (the explicit toggle-close the owner asked for).
  *
  * A tap expands or collapses the field WITHOUT the keyboard (the tap target is
  * the toggle, never the field). The chevron points at the content: collapsed it
@@ -20,10 +24,10 @@ import com.georgernstgraf.polishedrecognition.R
  * one BELOW reads `^` (epic #249, rule 6) — the pure [rotation] rule, unit
  * tested without a view.
  *
- * The tint is the bar's, not this file's: the layout declares no colour (all
- * four bars pin the SAME `pill_content` on their action buttons since #270),
- * the constructor copies the `imageTintList` of an action button of the bar
- * that owns the toggle.
+ * The tint is the bar's, not this file's: the layout declares no colour (every
+ * bar pins the SAME `pill_content` on its action buttons since #270), the
+ * constructor copies the `imageTintList` of an action button of the bar that
+ * owns the toggle.
  */
 internal class FieldToggle(root: View, tintSource: ImageView) {
 
@@ -45,7 +49,7 @@ internal class FieldToggle(root: View, tintSource: ImageView) {
         chevron.imageTintList = tint
     }
 
-    /** The field's own glyph — `ic_field_raw` / `ic_field_polished` (#252). */
+    /** The field's own glyph — `ic_field_raw` (#252; the Polished twin is gone since #288). */
     fun setIcon(@DrawableRes resId: Int) {
         icon.setImageResource(resId)
     }

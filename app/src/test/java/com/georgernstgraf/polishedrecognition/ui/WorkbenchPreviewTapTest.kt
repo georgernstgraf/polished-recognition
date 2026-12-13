@@ -114,6 +114,50 @@ class WorkbenchPreviewTapTest {
     }
 
     @Test
+    fun `a tap on the open polished text collapses it`() {
+        val store = seed("filler", "raw text")
+        store.updatePolished(store.loadAll().last().id, "polished text")
+        val activity = launch()
+        activity.showNewest()
+        val requests = mutableListOf<View>()
+        activity.requestKeyboard = { requests += it }
+
+        // Open through the preview, then close through the TEXT (#288 Q1).
+        activity.findViewById<View>(R.id.workbench_polished_preview).performClick()
+        assertThat(activity.visible(R.id.workbench_polished)).isTrue()
+
+        activity.findViewById<View>(R.id.workbench_polished).performClick()
+
+        assertThat(activity.visible(R.id.workbench_polished)).isFalse()
+        assertThat(activity.visible(R.id.workbench_polished_preview)).isTrue()
+        // The tap toggles the state and nothing else: no keyboard, no focus,
+        // and Raw is left exactly as it was.
+        assertThat(requests).isEmpty()
+        assertThat(activity.raw().hasFocus()).isFalse()
+        assertThat(activity.visible(R.id.workbench_raw)).isFalse()
+    }
+
+    /**
+     * The counter-proof to the owner's decision (#288 Q1): Raw opens on a tap
+     * and closes ONLY through the chevron — a tap into the open field is the
+     * caret, never a collapse.
+     */
+    @Test
+    fun `a tap on the open raw field does not collapse it`() {
+        seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+
+        activity.rawPreviewScroll().performClick()
+        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
+
+        activity.raw().performClick()
+
+        assertThat(activity.visible(R.id.workbench_raw)).isTrue()
+        assertThat(activity.raw().isEnabled).isTrue()
+    }
+
+    @Test
     fun `a tap on the raw None-Yet placeholder opens the field too`() {
         val activity = launch()
         val requests = mutableListOf<View>()

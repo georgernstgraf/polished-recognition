@@ -200,15 +200,18 @@
       and every icon button's contentDescription doubles as its tooltipText.
       #189: the two label rows are summary toggles again — their content
       descriptions say what a tap does, since the chevron carries no text.
-      #256: the label rows are GONE; `workbench_raw_toggle_desc` /
-      `workbench_polished_toggle_desc` now name the access button that heads
-      every field bar (#253), and `workbench_polished` (the row label) is
-      deleted — only `workbench_raw` survives, as the field's hint text.
+      #256: the label rows are GONE; `workbench_raw_toggle_desc` names the
+      access button that heads every Raw bar (#253), and `workbench_polished`
+      (the row label) is deleted — only `workbench_raw` survives, as the
+      field's hint text.
+      #288 (owner decision Q6): `workbench_polished_toggle_desc` is deleted
+      with the Polished access button — the Polished field toggles on a tap on
+      its own text, so there is no button left to name (the precedent is
+      `ic_keyboard.xml` in #155).
     -->
     <string name="workbench_title">Workbench</string>
     <string name="workbench_raw">Raw</string>
     <string name="workbench_raw_toggle_desc">Collapse or expand the raw text</string>
-    <string name="workbench_polished_toggle_desc">Collapse or expand the polished text</string>
     <string name="workbench_copy_raw_desc">Copy the raw text to the clipboard</string>
     <string name="workbench_copy_polished_desc">Copy the polished text to the clipboard</string>
     <string name="workbench_settings">Settings</string>

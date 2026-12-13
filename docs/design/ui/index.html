@@ -75,8 +75,8 @@ Sie ist dafür da, dass du auf einen Block zeigen kannst, statt ihn zu beschreib
   <a href="workbench.html">
     <pill class="num">W1 – W9</pill>
     <h2>Workbench</h2>
-    <p>Kopfzeile, Stempel, die grüne Raw-Leiste mit Lesekopie und Feld, die
-    Polished-Karte, Leftover-Aktionen, Leer-Hinweis.</p>
+    <p>Kopfzeile, Stempel, die drei grünen Leisten mit Lesekopie und Feld,
+    Leftover-Aktionen, Leer-Hinweis.</p>
   </a>
   <a href="ime.html">
     <pill class="num">I1 – I3</pill>
@@ -91,12 +91,11 @@ Sie ist dafür da, dass du auf einen Block zeigen kannst, statt ihn zu beschreib
   <tr><th>Block</th><th>Aufgabe</th><th>Name im Code (<code>android:id</code>)</th></tr>
   <tr><td><b>W1</b></td><td>Kopfzeile in fünf gleichen Fächern: ‹ · Position · ⚙ · ＋ · ›</td><td><code>workbench_position</code> (+ <code>workbench_prev/settings/new/next</code>)</td></tr>
   <tr><td><b>W2</b></td><td>Stempel-Zeile unter dem Kopf: Zusammenfassung, Uhrzeit, Wortzahl</td><td><code>workbench_stamp</code></td></tr>
-  <tr><td><b>W3</b></td><td>die ganze Raw-Karte (Sektion): Leiste, Text, Leiste</td><td><code>workbench_raw_section</code></td></tr>
-  <tr><td><b>W3a</b></td><td>die obere Zeile der grünen Leiste: Klapp-Schalter, Sprache, Umbruchbreite</td><td><code>raw_bar_head</code></td></tr>
-  <tr><td><b>W4</b></td><td>die gedimmte Lesekopie — nur solange die Karte eingeklappt ist</td><td><code>workbench_raw_preview</code></td></tr>
-  <tr><td><b>W5</b></td><td>das echte Editierfeld mit Cursor — nur solange die Karte aufgeklappt ist</td><td><code>workbench_raw</code></td></tr>
-  <tr><td><b>W6</b></td><td>die Knopfreihe der grünen Leiste: ✦ polieren · Kopieren · Teilen-Paar</td><td><code>raw_bar_actions</code></td></tr>
-  <tr><td><b>W7</b></td><td>die Polished-Karte: ✕ leeren · ⇧ zum Raw machen · Kopieren · Teilen</td><td><code>workbench_polished_section</code></td></tr>
+  <tr><td><b>W3a</b></td><td>die obere Zeile einer grünen Raw-Leiste: Klapp-Schalter, Sprache, Umbruchbreite</td><td><code>raw_bar_head</code></td></tr>
+  <tr><td><b>W4</b></td><td>die gedimmte Lesekopie — nur solange das Feld eingeklappt ist</td><td><code>workbench_raw_preview</code></td></tr>
+  <tr><td><b>W5</b></td><td>das echte Editierfeld mit Cursor — nur solange das Feld aufgeklappt ist</td><td><code>workbench_raw</code></td></tr>
+  <tr><td><b>W6</b></td><td>die Knopfreihe einer Raw-Leiste: ✦ polieren · Kopieren · Teilen-Paar</td><td><code>raw_bar_actions</code></td></tr>
+  <tr><td><b>W7</b></td><td>die untere Polished-Leiste: ✕ leeren · ⇧ zum Raw machen · Kopieren · Teilen — <b>kein</b> Schalter</td><td><code>polished_bar_bottom</code></td></tr>
   <tr><td><b>W8</b></td><td>die Rettungs-Aktionen einer liegengebliebenen Aufnahme (nur Sonderfall)</td><td><code>workbench_leftover_actions</code></td></tr>
   <tr><td><b>W9</b></td><td>der Hinweis auf der leeren bzw. der Leftover-Seite</td><td><code>workbench_empty_hint</code></td></tr>
   <tr><td><b>I1</b></td><td>das mitwachsende Transkript über der Tastatur (nur beim Diktieren)</td><td><code>dictation_transcript</code></td></tr>
@@ -104,12 +103,23 @@ Sie ist dafür da, dass du auf einen Block zeigen kannst, statt ihn zu beschreib
   <tr><td><b>I3</b></td><td>die Tastenreihe: Wechseln · Wort löschen · Verwerfen · Pause · Senden</td><td><code>ime_row_buttons</code></td></tr>
 </table>
 
-<p class="foot">„<b>W3a-b</b>" und „<b>W6-b</b>" sind die <em>zweite Kopie</em>
-derselben Leiste unter dem Text („Sandwich": jede Karte trägt ihre Leiste oben
-und unten). Die Symbole (✦ ❐ ↗ ⇧ ⌫ ❚❚ …) sind Platzhalter-Zeichen für die
-Vektor-Dateien <code>ic_*</code> in <code>res/drawable/</code> — im Zweifel ist
-die Datei die Wahrheit. Die Blocknummern erscheinen nur, weil jede Fläche die
-Klasse <code>outline</code> trägt; nimm sie weg, und das Bild ist nackt.</p>
+<p class="foot">„<b>W3a-m</b>" und „<b>W6-m</b>" sind die <em>mittlere</em>
+Leiste — die eine grüne Leiste an der Naht zwischen Raw und Polished. Sie trägt
+die Raw-Kopfzeile und die Raw-Aktionen <em>plus</em> die zwei Polished-Aktionen
+✕/⇧, deshalb brauchen die beiden Felder keine eigene Leiste mehr: die Seite hat
+<b>drei</b> Leisten, in jedem Zustand. Die Polished-Leiste hat keinen
+Klapp-Schalter — das Polished-Feld klappt per Tipp auf seinen Text (Raw klappt
+nur auf, zuklappen über den Schalter). Die Symbole (✦ ❐ ↗ ⇧ ⌫ ❚❚ …) sind
+Platzhalter-Zeichen für die Vektor-Dateien <code>ic_*</code> in
+<code>res/drawable/</code> — im Zweifel ist die Datei die Wahrheit. Die
+Blocknummern erscheinen nur, weil jede Fläche die Klasse <code>outline</code>
+trägt; nimm sie weg, und das Bild ist nackt.</p>
+
+<p class="foot">Die zwei <b>Owner-Skizzen</b> <code>workbench-georg.html</code>
+und <code>workbench-overview.html</code> stehen bewusst NICHT in dieser Galerie:
+sie sind Entwürfe des Owners (versioniert seit <code>c32e1b5</code>), keine
+Abbilder. Geprüft wird, was hier als Kachel steht — ein neues Abbild wird
+eingetragen, eine Skizze nicht.</p>
 
 </body>
 </html>

@@ -4,18 +4,18 @@
   the Android app chooser, the app logo beside it sends the same text straight
   to the app the user picked last time.
 
-  Included by BOTH bar modules (workbench_bar_raw.xml / workbench_bar_polished.xml),
-  so `bar_share_pick` and `bar_share_direct` exist FOUR times on the page (raw
-  top/bottom, polished top/bottom) — resolve them via ui/SharePair, never from
-  an activity root (the #250/#251 module rule).
+  Included by the Raw ACTION row (workbench_bar_raw_actions.xml) and by the
+  Polished bar, so `bar_share_pick` and `bar_share_direct` exist THREE times on
+  the page since #288 (raw top, the seam bar, polished bottom) — resolve them
+  via ui/SharePair, never from an activity root (the #250/#251 module rule).
 
   Nothing copy-specific lives here: the glyph is `ic_share` and takes the
   BAR's tint (ui/SharePair adopts the `imageTintList` of an action button of
-  its own bar, like FieldToggle (#253); all four bars pin `pill_content` since
+  its own bar, like FieldToggle (#253); every bar pins `pill_content` since
   #270). #270, owner decision: the direct button NEVER disappears — before the
   first pick it wears the DUMMY (`ic_share_target_placeholder`, the darkened
-  app silhouette), so the "share to the last app" slot is visible on all four
-  bars from the start. SharePair paints the remembered app's logo (never
+  app silhouette), so the "share to the last app" slot is visible on every bar
+  from the start. SharePair paints the remembered app's logo (never
   tinted — R2/N2) directly onto the pill green on the first pick and falls back to the dummy
   when the target is forgotten or fails to load.
 

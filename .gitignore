@@ -33,3 +33,8 @@ SCRATCH.md
 /tools/testcaller/build/
 /tools/testcaller/app/build/
 /tools/seam-study/quality_results.csv
+
+# Python bytecode from the stdlib-only scripts (#288: check_ui_mockup_test.py
+# imports check-ui-mockup.py, which writes a __pycache__ next to it)
+__pycache__/
+*.pyc

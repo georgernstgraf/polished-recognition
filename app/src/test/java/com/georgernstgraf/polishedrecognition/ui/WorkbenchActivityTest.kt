@@ -221,11 +221,11 @@ class WorkbenchActivityTest {
         assertThat(activity.enabled(R.id.workbench_next)).isFalse()
         assertThat(activity.enabled(R.id.workbench_new)).isTrue()
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isFalse()
-        assertThat(activity.enabledInBar(R.id.raw_bar_bottom, R.id.raw_bar_polish)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_middle, R.id.raw_bar_polish)).isFalse()
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_copy)).isFalse()
-        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.polished_bar_copy)).isFalse()
-        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.polished_bar_promote)).isFalse()
-        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.polished_bar_trash)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_trash)).isFalse()
         assertThat(activity.findViewById<TextView>(R.id.workbench_empty_hint).visibility)
             .isEqualTo(View.VISIBLE)
         assertThat(activity.raw().text()).isEmpty()
@@ -504,7 +504,7 @@ class WorkbenchActivityTest {
         assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_trash)).isFalse()
         // Raw and its actions are untouched by emptying Polished.
         assertThat(activity.raw().text()).isEqualTo("raw text")
-        assertThat(activity.enabledInBar(R.id.raw_bar_bottom, R.id.raw_bar_copy)).isTrue()
+        assertThat(activity.enabledInBar(R.id.raw_bar_middle, R.id.raw_bar_copy)).isTrue()
     }
 
     @Test
@@ -547,14 +547,19 @@ class WorkbenchActivityTest {
         assertThat(activity.raw().isFocusable).isTrue()
     }
 
+    /**
+     * #288 (owner decision Q1): the Polished field's ONE switch is a tap on its
+     * own text — the bar's access button is gone. Raw is untouched by it.
+     */
     @Test
-    fun `the polished access button collapses the polished field while raw stays open`() {
+    fun `a tap on the open polished text collapses it while raw stays as it was`() {
         val store = seed("filler", "raw text")
         store.updatePolished(store.loadAll().last().id, "polished text")
         val activity = launch()
         activity.showNewest()
 
-        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
+        // Open through the preview (the #258 door, unchanged).
+        activity.findViewById<View>(R.id.workbench_polished_preview).performClick()
 
         // The two sections are independent: opening Polished leaves Raw as it
         // rests (#270 finding 13: collapsed and untouched).
@@ -562,11 +567,13 @@ class WorkbenchActivityTest {
         assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
         assertThat(activity.visible(R.id.workbench_raw)).isFalse()
 
-        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
+        // ... and the open text closes it again — the tap-toggle of #288.
+        activity.findViewById<View>(R.id.workbench_polished).performClick()
 
         assertThat(activity.visible(R.id.workbench_polished)).isFalse()
         assertThat(activity.visible(R.id.workbench_polished_preview)).isTrue()
         assertThat(activity.previewText(R.id.workbench_polished_preview)).isEqualTo("polished text")
+        assertThat(activity.visible(R.id.workbench_raw)).isFalse()
     }
 
     /**
@@ -644,10 +651,10 @@ class WorkbenchActivityTest {
         activity.raw().setText("typing")
 
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isTrue()
-        assertThat(activity.enabledInBar(R.id.raw_bar_bottom, R.id.raw_bar_polish)).isTrue()
+        assertThat(activity.enabledInBar(R.id.raw_bar_middle, R.id.raw_bar_polish)).isTrue()
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_copy)).isTrue()
         // Typed but not stored yet: nothing to promote or navigate.
-        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.polished_bar_promote)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)).isFalse()
         assertThat(activity.enabled(R.id.workbench_prev)).isFalse()
     }
 
@@ -716,8 +723,8 @@ class WorkbenchActivityTest {
         assertThat(saved.raw).isEqualTo("raw text")
         assertThat(saved.polished).isEqualTo("polished text")
         assertThat(clipboardText()).isEqualTo("polished text")
-        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.polished_bar_promote)).isTrue()
-        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.polished_bar_copy)).isTrue()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)).isTrue()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)).isTrue()
     }
 
     /**
@@ -786,7 +793,7 @@ class WorkbenchActivityTest {
         SettingsStore(context).targetLanguage = "English"
         val activity = launch()
 
-        for (barId in listOf(R.id.raw_bar_top, R.id.raw_bar_bottom)) {
+        for (barId in listOf(R.id.raw_bar_top, R.id.raw_bar_middle)) {
             val dropdown = activity.languageInBar(barId)
             assertThat(dropdown.text.toString()).isEqualTo("English")
         }
@@ -805,16 +812,16 @@ class WorkbenchActivityTest {
 
         // The row-label click of the shared adapter is the picker: a pick in
         // site B must land in site A as well (and vice versa).
-        activity.clickLanguageRowIn(R.id.raw_bar_bottom, languagePosition("English"))
+        activity.clickLanguageRowIn(R.id.raw_bar_middle, languagePosition("English"))
 
         assertThat(
             activity.languageInBar(R.id.raw_bar_top).text.toString()
         ).isEqualTo("English")
         assertThat(
-            activity.languageInBar(R.id.raw_bar_bottom).text.toString()
+            activity.languageInBar(R.id.raw_bar_middle).text.toString()
         ).isEqualTo("English")
 
-        activity.clickInBar(R.id.raw_bar_bottom, R.id.raw_bar_polish)
+        activity.clickInBar(R.id.raw_bar_middle, R.id.raw_bar_polish)
         idle()
 
         assertThat(seenLanguage).isEqualTo("English")
@@ -837,7 +844,7 @@ class WorkbenchActivityTest {
         assertThat(activity.polishLanguage).isEqualTo("German")
         assertThat(activity.languageInBar(R.id.raw_bar_top).text.toString())
             .isEqualTo("German")
-        assertThat(activity.languageInBar(R.id.raw_bar_bottom).text.toString())
+        assertThat(activity.languageInBar(R.id.raw_bar_middle).text.toString())
             .isEqualTo("German")
     }
 
@@ -852,7 +859,7 @@ class WorkbenchActivityTest {
         val activity = launch()
 
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_language)).isTrue()
-        assertThat(activity.enabledInBar(R.id.raw_bar_bottom, R.id.raw_bar_language)).isTrue()
+        assertThat(activity.enabledInBar(R.id.raw_bar_middle, R.id.raw_bar_language)).isTrue()
         // ...while the polish button stays coupled to the raw text.
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isFalse()
     }
@@ -865,7 +872,7 @@ class WorkbenchActivityTest {
         activity.showNewest()
 
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_language)).isFalse()
-        assertThat(activity.enabledInBar(R.id.raw_bar_bottom, R.id.raw_bar_language)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_middle, R.id.raw_bar_language)).isFalse()
     }
 
     /**
@@ -894,7 +901,7 @@ class WorkbenchActivityTest {
 
         assertThat(recreated.languageInBar(R.id.raw_bar_top).text.toString())
             .isEqualTo("German")
-        assertThat(recreated.languageInBar(R.id.raw_bar_bottom).text.toString())
+        assertThat(recreated.languageInBar(R.id.raw_bar_middle).text.toString())
             .isEqualTo("German")
         assertThat(recreated.polishLanguage).isEqualTo("German")
         // The pick is per-visit — the global setting was never written.
@@ -995,11 +1002,11 @@ class WorkbenchActivityTest {
         idle()
 
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isFalse()
-        assertThat(activity.enabledInBar(R.id.raw_bar_bottom, R.id.raw_bar_polish)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_middle, R.id.raw_bar_polish)).isFalse()
         // #213 icon wave: the in-flight state reads on the icon — dimmed while
         // the polish runs, full alpha once it settles (the text swap is gone
         // with the button's text).
-        assertThat(activity.inBar<ImageButton>(R.id.raw_bar_bottom, R.id.raw_bar_polish).alpha)
+        assertThat(activity.inBar<ImageButton>(R.id.raw_bar_middle, R.id.raw_bar_polish).alpha)
             .isEqualTo(polishInFlightAlpha)
 
         gate.complete(Result.success("done"))
@@ -1731,7 +1738,7 @@ class WorkbenchActivityTest {
 
     /**
      * #255: the SANDWICH rule, dynamic. EVERY field carries BOTH of its bars
-     * in EVERY state — four bars on the page, always. Expanding or
+     * in EVERY state — THREE bars on the page since #288, always. Expanding or
      * collapsing switches no bar: only the chevrons and the content change.
      * (This replaces #244's one-bar rule.)
      */
@@ -1741,35 +1748,34 @@ class WorkbenchActivityTest {
         val activity = launch()
         activity.showNewest()
 
-        fun assertFourBars(state: String) {
+        fun assertThreeBars(state: String) {
             for (bar in listOf(
                 R.id.raw_bar_top,
-                R.id.raw_bar_bottom,
-                R.id.polished_bar_top,
+                R.id.raw_bar_middle,
                 R.id.polished_bar_bottom,
             )) {
-                assertWithMessage("$state: bar $bar must stay visible (#255)")
+                assertWithMessage("$state: bar $bar must stay visible (#255/#288)")
                     .that(activity.visible(bar)).isTrue()
             }
         }
 
         // Both collapsed — the entry state rests (#270 finding 13).
-        assertFourBars("raw collapsed, polished collapsed")
+        assertThreeBars("raw collapsed, polished collapsed")
 
         // Raw expanded — its content switches, its bars do not.
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         assertThat(activity.visible(R.id.workbench_raw)).isTrue()
-        assertFourBars("raw expanded, polished collapsed")
+        assertThreeBars("raw expanded, polished collapsed")
 
-        // Polished expanded too — still four bars.
-        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
+        // Polished expanded too (a tap on its preview, #288) — still three bars.
+        activity.findViewById<View>(R.id.workbench_polished_preview).performClick()
         assertThat(activity.visible(R.id.workbench_polished)).isTrue()
-        assertFourBars("raw expanded, polished expanded")
+        assertThreeBars("raw expanded, polished expanded")
 
-        // Raw collapsed again, polished still expanded — still four bars.
+        // Raw collapsed again, polished still expanded — still three bars.
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         assertThat(activity.visible(R.id.workbench_raw)).isFalse()
-        assertFourBars("raw collapsed, polished expanded")
+        assertThreeBars("raw collapsed, polished expanded")
     }
 
     /**
@@ -1821,20 +1827,17 @@ class WorkbenchActivityTest {
             R.id.bar_share_direct,
         )) {
             assertThat(activity.enabledInBar(R.id.raw_bar_top, child))
-                .isEqualTo(activity.enabledInBar(R.id.raw_bar_bottom, child))
+                .isEqualTo(activity.enabledInBar(R.id.raw_bar_middle, child))
         }
-        // #251: the Polished bar is ONE layout included twice as well — the
-        // Polished pairs are compared SCOPED per copy for the same reason.
-        // #259: the bar has no polish button.
-        for (child in listOf(
-            R.id.polished_bar_trash,
-            R.id.polished_bar_promote,
-            R.id.polished_bar_copy,
-            R.id.bar_share_pick,
-            R.id.bar_share_direct,
+        // #288: the Polished bar exists ONCE — the state it shares is the one
+        // of the two actions the SEAM bar took over (✕/⇧). #259: the bar has
+        // no polish button.
+        for ((seamId, barId) in listOf(
+            R.id.middle_bar_trash to R.id.polished_bar_trash,
+            R.id.middle_bar_promote to R.id.polished_bar_promote,
         )) {
-            assertThat(activity.enabledInBar(R.id.polished_bar_top, child))
-                .isEqualTo(activity.enabledInBar(R.id.polished_bar_bottom, child))
+            assertThat(activity.enabledInBar(R.id.raw_bar_middle, seamId))
+                .isEqualTo(activity.enabledInBar(R.id.polished_bar_bottom, barId))
         }
     }
 
@@ -1848,7 +1851,7 @@ class WorkbenchActivityTest {
         val activity = launch()
 
         val top = activity.findViewById<View>(R.id.raw_bar_top)
-        val bottom = activity.findViewById<View>(R.id.raw_bar_bottom)
+        val bottom = activity.findViewById<View>(R.id.raw_bar_middle)
         assertThat(top).isNotSameInstanceAs(bottom)
         for (child in listOf(
             R.id.raw_bar_language,
@@ -1880,69 +1883,64 @@ class WorkbenchActivityTest {
         assertThat(clipboardText()).isEqualTo("copy me twice")
 
         clipboard.clearPrimaryClip()
-        activity.clickInBar(R.id.raw_bar_bottom, R.id.raw_bar_copy)
+        activity.clickInBar(R.id.raw_bar_middle, R.id.raw_bar_copy)
         assertThat(clipboardText()).isEqualTo("copy me twice")
     }
 
     /**
-     * #251: the two Polished bars are DISTINCT view objects, each owning its
-     * own children — the same pin #250 needed for the Raw bar (an unscoped
-     * findViewById from the activity root always returns copy 1).
+     * #288: the Polished bar exists ONCE, so there is no second copy to compare
+     * — but its two actions live in TWO places (the seam bar and the bottom
+     * bar), and those are distinct views of two DIFFERENT bar roots. An
+     * unscoped lookup would always return the first one.
      */
     @Test
-    fun `the two polished bar copies are distinct views and own their children`() {
+    fun `the polished actions of the seam bar are distinct from the bottom bar's`() {
         val activity = launch()
 
-        val top = activity.findViewById<View>(R.id.polished_bar_top)
+        val seam = activity.findViewById<View>(R.id.raw_bar_middle)
         val bottom = activity.findViewById<View>(R.id.polished_bar_bottom)
-        assertThat(top).isNotSameInstanceAs(bottom)
-        for (child in listOf(
-            R.id.polished_bar_trash,
-            R.id.polished_bar_promote,
-            R.id.polished_bar_copy,
-            R.id.bar_share_pick,
-            R.id.bar_share_direct,
+        for ((seamId, barId) in listOf(
+            R.id.middle_bar_trash to R.id.polished_bar_trash,
+            R.id.middle_bar_promote to R.id.polished_bar_promote,
         )) {
-            assertThat(top.findViewById<View>(child))
-                .isNotSameInstanceAs(bottom.findViewById<View>(child))
+            assertThat(seam.findViewById<View>(seamId))
+                .isNotSameInstanceAs(bottom.findViewById<View>(barId))
         }
     }
 
     /**
-     * #251: BOTH Polished bar copies copy the polished text — the ONE
-     * deliver() path behind the two bindings, proven per copy (before this
-     * ticket no test clicked the top copy's copy button at all).
+     * #288: the Polished COPY button exists once and runs the one deliver()
+     * path.
      */
     @Test
-    fun `both polished bar copies copy the polished text`() {
+    fun `the polished bar copies the polished text`() {
         val store = seed("filler", "raw text")
         store.updatePolished(store.loadAll().last().id, "copy me twice")
         val activity = launch()
         activity.showNewest()
-        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
 
-        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_copy)
-        assertThat(clipboardText()).isEqualTo("copy me twice")
-
-        clipboard.clearPrimaryClip()
         activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)
+
         assertThat(clipboardText()).isEqualTo("copy me twice")
     }
 
     /**
-     * #251: the trash acts in BOTH copies — each copy runs the one store
-     * operation (before this ticket no test clicked the top copy's trash).
+     * #288: the bin exists TWICE — in the bottom bar and (as ✕) in the seam
+     * bar — and both run the ONE store operation.
      */
     @Test
-    fun `both polished bar copies empty the polished slot`() {
-        for (barId in listOf(R.id.polished_bar_top, R.id.polished_bar_bottom)) {
+    fun `both polished bins empty the polished slot`() {
+        for ((barId, childId) in listOf(
+            R.id.polished_bar_bottom to R.id.polished_bar_trash,
+            R.id.raw_bar_middle to R.id.middle_bar_trash,
+        )) {
             File(context.filesDir, DictationStore.DIR_NAME).deleteRecursively()
             val store = seed("filler", "raw text")
             store.updatePolished(store.loadAll().last().id, "polished text")
             val activity = launch()
             activity.showNewest()
 
-            activity.clickInBar(barId, R.id.polished_bar_trash)
+            activity.clickInBar(barId, childId)
 
             assertThat(store.loadAll().last().polished).isNull()
             assertThat(activity.polished().text.toString()).isEmpty()
@@ -1950,19 +1948,22 @@ class WorkbenchActivityTest {
     }
 
     /**
-     * #251: promote acts in BOTH copies — the polished text becomes the new
-     * raw and the slot clears, per copy.
+     * #288: promote exists TWICE too — bottom bar ⇧ and seam bar ⇧ — and both
+     * make the polished text the new raw, clearing the slot.
      */
     @Test
-    fun `both polished bar copies promote the polished text`() {
-        for (barId in listOf(R.id.polished_bar_top, R.id.polished_bar_bottom)) {
+    fun `both polished promote buttons promote the polished text`() {
+        for ((barId, childId) in listOf(
+            R.id.polished_bar_bottom to R.id.polished_bar_promote,
+            R.id.raw_bar_middle to R.id.middle_bar_promote,
+        )) {
             File(context.filesDir, DictationStore.DIR_NAME).deleteRecursively()
             val store = seed("filler", "raw text")
             store.updatePolished(store.loadAll().last().id, "polished text")
             val activity = launch()
             activity.showNewest()
 
-            activity.clickInBar(barId, R.id.polished_bar_promote)
+            activity.clickInBar(barId, childId)
 
             val saved = store.loadAll().last()
             assertThat(saved.raw).isEqualTo("polished text")
@@ -1974,14 +1975,14 @@ class WorkbenchActivityTest {
     // ------------------------------------------- #253: the access button
 
     /**
-     * #253: the four access buttons (`raw_bar_toggle` × 2, `polished_bar_toggle`
-     * × 2) are DISTINCT views, each owning its own chevron and icon — the
-     * #250/#251 pin, repeated for the toggle: an unscoped lookup from the
-     * activity root always returns copy 1, and every "all four" assertion
+     * #253: the access buttons (`raw_bar_toggle` × 2 since #288: the top bar
+     * and the seam bar) are DISTINCT views, each owning its own chevron and
+     * icon — the #250/#251 pin, repeated for the toggle: an unscoped lookup
+     * from the activity root always returns copy 1, and every "both" assertion
      * below would then compare copy 1 with itself.
      */
     @Test
-    fun `the four access buttons are distinct views with their own chevron`() {
+    fun `the raw access buttons are distinct views with their own chevron`() {
         val activity = launch()
         val buttons = ACCESS_BUTTONS.map { (barId, toggleId) ->
             activity.inBar<View>(barId, toggleId)
@@ -2002,21 +2003,20 @@ class WorkbenchActivityTest {
     }
 
     /**
-     * #253: a tap on the access button switches its OWN field — every one of
-     * the four copies, and without the keyboard: the collapse disables the
-     * Raw field, so nothing can take focus and raise the IME.
+     * #253: a tap on the access button switches its OWN field — both Raw
+     * copies, and without the keyboard: the collapse disables the Raw field,
+     * so nothing can take focus and raise the IME. #288: the Polished field
+     * has no access button (a tap on its text toggles it).
      */
     @Test
-    fun `each of the four access buttons toggles its own field`() {
+    fun `each raw access button toggles the raw field`() {
         // Both sections START COLLAPSED (the entry rests, #270 finding 13), so
         // every copy is in the state it is actually reachable in.
         // The open marker is the FIELD's own area (#255: the bars never
         // switch, so bar visibility can no longer mark the state).
         val cases = listOf(
             Triple(R.id.raw_bar_top, R.id.raw_bar_toggle, R.id.workbench_raw),
-            Triple(R.id.raw_bar_bottom, R.id.raw_bar_toggle, R.id.workbench_raw),
-            Triple(R.id.polished_bar_top, R.id.polished_bar_toggle, R.id.workbench_polished),
-            Triple(R.id.polished_bar_bottom, R.id.polished_bar_toggle, R.id.workbench_polished),
+            Triple(R.id.raw_bar_middle, R.id.raw_bar_toggle, R.id.workbench_raw),
         )
         for ((barId, toggleId, openMarker) in cases) {
             val activity = launch()
@@ -2040,39 +2040,36 @@ class WorkbenchActivityTest {
         settle()
         assertThat(activity.visible(R.id.workbench_raw)).isTrue()
         // #255: the bars themselves never move.
-        assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
+        assertThat(activity.visible(R.id.raw_bar_middle)).isTrue()
         assertThat(activity.raw().isEnabled).isTrue()
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         settle()
         assertThat(activity.visible(R.id.workbench_raw)).isFalse()
-        assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
+        assertThat(activity.visible(R.id.raw_bar_middle)).isTrue()
         assertThat(activity.raw().isEnabled).isFalse() // no focus, no keyboard
     }
 
     /**
-     * #253: the chevron rule in ALL four field states and on ALL four copies
+     * #253: the chevron rule in BOTH field states and on both Raw copies
      * (the pure rule itself is pinned in `FieldToggleTest`): collapsed `>`
-     * everywhere, expanded `v` above the field and `^` below it.
+     * everywhere, expanded `v` above the field and `^` below it. #288: the
+     * Polished field has no chevron left.
      */
     @Test
-    fun `all four chevrons point at the content in every state`() {
+    fun `both raw chevrons point at the content in every state`() {
         val activity = launch()
 
         // #270 finding 13: the entry rests COLLAPSED in both sections.
-        assertAccessChevrons(activity, rawExpanded = false, polishedExpanded = false)
+        assertAccessChevrons(activity, rawExpanded = false)
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         settle()
-        assertAccessChevrons(activity, rawExpanded = true, polishedExpanded = false)
-
-        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
-        settle()
-        assertAccessChevrons(activity, rawExpanded = true, polishedExpanded = true)
+        assertAccessChevrons(activity, rawExpanded = true)
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         settle()
-        assertAccessChevrons(activity, rawExpanded = false, polishedExpanded = true)
+        assertAccessChevrons(activity, rawExpanded = false)
     }
 
     /**
@@ -2095,9 +2092,9 @@ class WorkbenchActivityTest {
         assertThat(activity.raw().hasFocus()).isFalse()
         assertThat(activity.visible(R.id.workbench_raw)).isFalse()
         assertThat(activity.visible(R.id.workbench_polished)).isFalse()
-        // #255: every field carries both of its bars in every state.
-        assertThat(activity.visible(R.id.raw_bar_bottom)).isTrue()
-        assertThat(activity.visible(R.id.polished_bar_top)).isTrue()
+        // #255/#288: every field's bar is on the page in every state.
+        assertThat(activity.visible(R.id.raw_bar_middle)).isTrue()
+        assertThat(activity.visible(R.id.polished_bar_bottom)).isTrue()
     }
 
     /**
@@ -2135,7 +2132,7 @@ class WorkbenchActivityTest {
     /**
      * #253: the tint comes from the bar's LAYOUT, not from code — the access
      * button wears exactly the ColorStateList of an action button of its own
-     * bar (`pill_content` on all four bars since #270), on the chevron and on
+     * bar (`pill_content` on every bar since #270), on the chevron and on
      * the field icon.
      */
     @Test
@@ -2144,11 +2141,7 @@ class WorkbenchActivityTest {
 
         for ((barId, toggleId, actionId) in listOf(
             Triple(R.id.raw_bar_top, R.id.raw_bar_toggle, R.id.raw_bar_polish),
-            Triple(R.id.raw_bar_bottom, R.id.raw_bar_toggle, R.id.raw_bar_polish),
-            // #259: the Polished bar has no polish button — its action
-            // buttons all carry the same `textColorSecondary` tint.
-            Triple(R.id.polished_bar_top, R.id.polished_bar_toggle, R.id.polished_bar_trash),
-            Triple(R.id.polished_bar_bottom, R.id.polished_bar_toggle, R.id.polished_bar_trash),
+            Triple(R.id.raw_bar_middle, R.id.raw_bar_toggle, R.id.raw_bar_polish),
         )) {
             val expected = activity.inBar<ImageView>(barId, actionId).imageTintList
             assertWithMessage("bar $barId: the action button carries no tint — the pin is vacuous")
@@ -2161,8 +2154,9 @@ class WorkbenchActivityTest {
     }
 
     /**
-     * #253: the two bar types carry their OWN field icon (#252) and their own
-     * accessible name; the four copies share the description of their field.
+     * #253: the Raw bar's access button carries the Raw field icon (#252) and
+     * the Raw accessible name; both copies share the description (#288: the
+     * Polished twin is gone with its button).
      */
     @Test
     fun `the access buttons carry the field icon and name of their bar`() {
@@ -2173,15 +2167,7 @@ class WorkbenchActivityTest {
                 R.id.raw_bar_top, R.id.raw_bar_toggle, R.drawable.ic_field_raw, "Collapse or expand the raw text"
             ),
             AccessButton(
-                R.id.raw_bar_bottom, R.id.raw_bar_toggle, R.drawable.ic_field_raw, "Collapse or expand the raw text"
-            ),
-            AccessButton(
-                R.id.polished_bar_top, R.id.polished_bar_toggle, R.drawable.ic_field_polished,
-                "Collapse or expand the polished text"
-            ),
-            AccessButton(
-                R.id.polished_bar_bottom, R.id.polished_bar_toggle, R.drawable.ic_field_polished,
-                "Collapse or expand the polished text"
+                R.id.raw_bar_middle, R.id.raw_bar_toggle, R.drawable.ic_field_raw, "Collapse or expand the raw text"
             ),
         )) {
             val button = activity.inBar<View>(barId, toggleId)
@@ -2205,33 +2191,27 @@ class WorkbenchActivityTest {
     private fun assertAccessChevrons(
         activity: WorkbenchActivity,
         rawExpanded: Boolean,
-        polishedExpanded: Boolean,
     ) {
-        for ((barId, belowField, expanded) in listOf(
-            Triple(R.id.raw_bar_top, false, rawExpanded),
-            Triple(R.id.raw_bar_bottom, true, rawExpanded),
-            Triple(R.id.polished_bar_top, false, polishedExpanded),
-            Triple(R.id.polished_bar_bottom, true, polishedExpanded),
+        for ((barId, belowField) in listOf(
+            R.id.raw_bar_top to false,
+            R.id.raw_bar_middle to true,
         )) {
             val expected = when {
-                !expanded -> -90f
+                !rawExpanded -> -90f
                 belowField -> 180f
                 else -> 0f
             }
             val chevron = activity.inBar<ImageView>(barId, R.id.field_toggle_chevron)
             assertWithMessage(
-                "bar $barId: chevron rotation with rawExpanded=$rawExpanded " +
-                    "polishedExpanded=$polishedExpanded"
+                "bar $barId: chevron rotation with rawExpanded=$rawExpanded"
             ).that(chevron.rotation).isEqualTo(expected)
         }
     }
 
-    /** #253: the four access buttons, as (bar root, toggle root) pairs. */
+    /** #253: the access buttons, as (bar root, toggle root) pairs — both Raw bars. */
     private val ACCESS_BUTTONS = listOf(
         R.id.raw_bar_top to R.id.raw_bar_toggle,
-        R.id.raw_bar_bottom to R.id.raw_bar_toggle,
-        R.id.polished_bar_top to R.id.polished_bar_toggle,
-        R.id.polished_bar_bottom to R.id.polished_bar_toggle,
+        R.id.raw_bar_middle to R.id.raw_bar_toggle,
     )
 
     private data class AccessButton(
@@ -2268,7 +2248,7 @@ class WorkbenchActivityTest {
         assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
 
         // Expand Polished: the placeholder leaves with it.
-        activity.clickInBar(R.id.polished_bar_top, R.id.polished_bar_toggle)
+        activity.findViewById<View>(R.id.workbench_none_yet_polished).performClick()
         assertThat(activity.visible(R.id.workbench_none_yet_polished)).isFalse()
     }
 

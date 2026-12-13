@@ -92,9 +92,12 @@ class WorkbenchRawContractTest {
     private fun WorkbenchActivity.toggleRaw() =
         findViewById<View>(R.id.raw_bar_top).findViewById<View>(R.id.raw_bar_toggle).performClick()
 
+    /**
+     * #288 (owner decision Q1): the Polished field has no access button — it
+     * opens on a tap on its preview and closes on a tap on its own text.
+     */
     private fun WorkbenchActivity.togglePolished() =
-        findViewById<View>(R.id.polished_bar_top).findViewById<View>(R.id.polished_bar_toggle)
-            .performClick()
+        findViewById<View>(R.id.workbench_polished_preview).performClick()
 
     private fun WorkbenchActivity.rawPreview() =
         findViewById<android.widget.TextView>(R.id.workbench_raw_preview)
@@ -435,18 +438,18 @@ class WorkbenchRawContractTest {
         // the window, so the page is the one that scrolls.
         val content = activity.findViewById<View>(R.id.workbench_content)
         assertThat(content.height).isGreaterThan(activity.scroll().height)
-        // The action bars (Raw copy 1 above, copy 2 below, Polished bar 1)
-        // are laid out on the page — no fullscreen editor. #266: they live in
-        // the sections and PIN there while their field is on screen (see
+        // The three bars (Raw top, the seam bar, the Polished bottom bar) are
+        // laid out on the page — no fullscreen editor. #266: they live in the
+        // sections and PIN there while their field is on screen (see
         // WorkbenchStickyBarsTest), so a positive measured height is the
         // contract, not a document position under the root.
         assertThat(
             activity.findViewById<View>(R.id.raw_bar_top)
                 .findViewById<View>(R.id.raw_bar_polish).isVisible
         ).isTrue()
-        assertThat(activity.findViewById<View>(R.id.raw_bar_bottom).isVisible).isTrue()
-        assertThat(activity.findViewById<View>(R.id.polished_bar_top).isVisible).isTrue()
-        for (barId in listOf(R.id.raw_bar_top, R.id.raw_bar_bottom, R.id.polished_bar_top)) {
+        assertThat(activity.findViewById<View>(R.id.raw_bar_middle).isVisible).isTrue()
+        assertThat(activity.findViewById<View>(R.id.polished_bar_bottom).isVisible).isTrue()
+        for (barId in listOf(R.id.raw_bar_top, R.id.raw_bar_middle, R.id.polished_bar_bottom)) {
             assertThat(activity.findViewById<View>(barId).height).isGreaterThan(0)
         }
     }

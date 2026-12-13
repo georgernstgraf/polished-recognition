@@ -11,6 +11,60 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-13: #288 — DREI Leisten statt vier: die Felder TEILEN die Leiste an der Naht, und Polished klappt per Tipp auf seinen Text
+
+Der Owner hat die Workbench in `docs/design/ui/workbench-georg.html` und
+`workbench-overview.html` „flattened und de-tangled" (beide seit `c32e1b5`
+versioniert) und dazu entschieden: **„follow mock-up: no toggle for polished.
+New behavior of the polished text field: a tap into textfield toggles. For the
+raw textfield: A tap toggles-open. Hence we need an icon to toggle-close for
+raw."** Drei Entscheidungen tragen das:
+
+- **Eine Naht-Leiste, drei Leisten pro Seite.** Statt vier Leisten (Raw oben +
+  unten, Polished oben + unten, #255) trägt die Naht EINE Leiste
+  (`raw_bar_middle`, `layout/workbench_bar_middle.xml`): die Raw-Kopfzeile
+  (Zugriff · Sprache · Umbruch), die Raw-Aktionen (✦ · Kopieren ·
+  Teilen-PAAR — es ist das Raw-Paar) **plus** die zwei Polished-Aktionen ✕ und
+  ⇧ (`middle_bar_trash`/`middle_bar_promote`, `ui/PolishedActions`). Das
+  Raw-Pill ist dafür in zwei Zeilen-Module zerlegt
+  (`workbench_bar_raw_head.xml` / `workbench_bar_raw_actions.xml`), weil die
+  Naht-Leiste BEIDE wiederverwendet — eine Definition je Zeile, eingebunden
+  statt kopiert. Sechs gleiche Spalten auf Zeile 2: die Aktions-Zeile trägt
+  Gewicht 4, ✕ und ⇧ je 1; `ui/RawBar(extraColumns = …)` zählt sie in
+  `fixedPx`, damit neun Slots nie in EINE Zeile gequetscht werden.
+- **Polished hat keinen Schalter mehr — der Tipp ist der Schalter.** Der
+  `polished_bar_toggle` fällt überall weg (Layout, `ui/PolishedBar`, Mockup,
+  Tests); `ic_field_polished.xml` und `workbench_polished_toggle_desc` werden
+  gelöscht (Präzedenz `ic_keyboard.xml` in #155). Das offene Polished-`TextView`
+  bekommt einen Klick-Listener (`togglePolishedFromField` →
+  `toggleSection(isRaw = false)`); die zugeklappte Vorschau bleibt der Weg hinein
+  (#258). **Raw klappt nur AUF:** `openFromPreview(isRaw = true)` bleibt
+  unverändert, und `workbench_raw` bekommt bewusst KEINEN Listener — ein Tipp
+  ins offene Feld ist der Cursor. Raw behält darum seinen Zuklapp-Knopf
+  (`raw_bar_toggle`) in der oberen UND in der Naht-Leiste.
+- **Eine Sektion, hergeleitete Klebe-Grenzen (Q8 = M1, eigener zweiter Commit).**
+  Die zwei Container `workbench_raw_section`/`workbench_polished_section`
+  entfallen; `ui/StickyBars` bekommt seine Grenzen pro Feld aus den
+  Leistenpositionen (`rangeTop = pageTopOf(bar)`,
+  `rangeHeight = pageTopOf(unten) + höhe − rangeTop`), und `heldBars` sagt der
+  Arithmetik, wie viele Leisten ein Bereich hält (Raw zwei, Polished eine).
+  `pinBars` nimmt einen optionalen oberen Balken (`null` für Polished). Die
+  Zahlen sind identisch (vier Gleichungen im Plan §4.2); der sichtbare Gewinn
+  ist null, der Nutzen ist Modellhygiene — deshalb als eigener, einzeln
+  revertierbarer Commit.
+
+**Unberührt:** Kopf und Stempel (Q7: die `<bar>`/`<summary>`-Form der
+overview-Datei ist Struktur, keine Pille), der #279-Vorschau-Deckel, die
+Chevron-Regel, das IME, `app/lint.xml`.
+
+**Owner-Skizzen sind keine Abbilder.** `scripts/check-ui-mockup.py` prüft seit
+#288 die MENGE DER GALERIE (`<nav class="tiles">` in `docs/design/ui/index.html`)
+statt `Path.glob('*.html')`: die zwei Owner-Skizzen bleiben versioniert und
+werden nicht id-geprüft, WIP-Dateien machen den Gate nicht mehr rot (#289), und
+eine Skizzen-Zeile meldet jede HTML-Datei ohne Galerie-Eintrag (Exit 2 bei
+fehlender/leerer Galerie). Der Testfall dazu steht in
+`scripts/check_ui_mockup_test.py` und läuft im pre-push.
+
 ## 2026-12-12: #279 — der Deckel der UNTEREN Vorschau ist der freie Platz bis zur Pille (Boden zwei Zeilen), nur wenn BEIDE Felder zugeklappt sind
 
 Owner-Befund: zugeklappt und beide Texte lang stand das untere Feld entweder
@@ -297,6 +351,9 @@ Die 14 Regeln (Owner-Entscheidungen, Epik #249):
 2. **Sandwich:** Jedes Feld trägt IMMER zwei gleiche Leisten, oben und unten, in jedem
    Zustand — auch zugeklappt. Die Seite hat immer vier Leisten. Beim Auf- und Zuklappen
    wandert nichts; es wechseln nur die Chevrons und der Inhalt.
+   **ABGELÖST 2026-12-13 (#288):** die Seite hat DREI Leisten — die Felder teilen sich
+   die Leiste an der Naht, und die Polished-Leiste trägt keinen Zugriffs-Knopf mehr
+   (Tipp auf den Polished-Text). Siehe den #288-Eintrag oben.
 3. **Raw-Leiste (grüne Pille seit #270, davor rot):** Zugriffs-Knopf · Sprachwahl ·
    Zeilenumbruch-Spinner · Polieren ✦ · Kopieren · Teilen · App-Logo-Slot.
 4. **Polished-Leiste (dieselbe grüne Pille seit #270, davor neutral):** Zugriffs-Knopf ·
@@ -612,6 +669,11 @@ Zeilen waren bis dahin der Kopf der Felder und verdoppelten drei bis vier Leiste
   Polished-Leiste (bis #259), `app/lint.xml`.
 
 ## 2026-12-10: #255 — JEDES Feld trägt seine Leiste oben UND unten, in JEDEM Zustand — die #244-Ein-Leisten-Regel ist abgelöst
+
+> **Abgelöst 2026-12-13 (#288):** die Seite hat DREI Leisten; die Felder teilen die
+> Leiste an der Naht (`raw_bar_middle`), und die Polished-Leiste trägt keinen
+> Zugriffs-Knopf mehr. Der Eintrag bleibt als Geschichte stehen; gültig ist der
+> #288-Eintrag oben.
 
 Der Owner (korrigiertes Wireframe A) zugeklappt: BEIDE Raw-Pillen und BEIDE Polished-Leisten
 bleiben stehen. Die Seite zeigt immer vier Leisten; beim Auf- und Zuklappen wandert nichts,

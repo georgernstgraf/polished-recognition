@@ -9,16 +9,21 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 /**
- * #252 — the two FIELD icons of the sandwich editor.
+ * #252 — the FIELD icon of the sandwich editor.
  *
- * The icons are handed to the layouts only by #253, so this test is what keeps
- * them alive until then: an unparsable or mistyped vector would otherwise sit
- * unnoticed in `res/drawable` (aapt2 validates the XML, but not that the
- * resource LOADS as the drawable type the bars expect).
+ * The icon is handed to the layout only by #253, so this test is what keeps it
+ * alive: an unparsable or mistyped vector would otherwise sit unnoticed in
+ * `res/drawable` (aapt2 validates the XML, but not that the resource LOADS as
+ * the drawable type the bars expect).
  *
- * Both are checked the way the UI consumes them — through the application
- * context, i.e. the same resource table and the same runtime parser the
- * activities see.
+ * It is checked the way the UI consumes it — through the application context,
+ * i.e. the same resource table and the same runtime parser the activities see.
+ *
+ * #288 (owner decision Q6): the POLISHED half is gone with its access button.
+ * `ic_field_polished.xml` is deleted — the Polished field toggles on a tap on
+ * its own text now, so no bar heads it with a chevron-plus-icon target. The
+ * precedent for deleting a drawable whose only caller died is `ic_keyboard.xml`
+ * in #155.
  */
 @RunWith(RobolectricTestRunner::class)
 class FieldIconsTest {
@@ -28,11 +33,6 @@ class FieldIconsTest {
     @Test
     fun `the Raw field icon loads as a vector drawable`() {
         assertVector(R.drawable.ic_field_raw, "Raw")
-    }
-
-    @Test
-    fun `the Polished field icon loads as a vector drawable`() {
-        assertVector(R.drawable.ic_field_polished, "Polished")
     }
 
     private fun assertVector(resId: Int, field: String) {

@@ -117,8 +117,48 @@ class StickyBarsTest {
     }
 
     @Test
-    fun `a bar that has not been laid out yet moves nothing`() {
-        assertThat(top(5000, height = sectionHeight)).isEqualTo(sectionHeight - bar)
+    fun `a range that holds ONE bar sticks once it is taller than that bar`() {
+        // #288: the Polished field holds ONE bar (its bottom one) — the guard
+        // must not demand room for a pair that is not there. A range of one
+        // bar height has nowhere to travel; one pixel more does.
+        val single = bar + 1
+        // A window of zero height puts the range entirely below the fold, so
+        // the bar is pulled up to its range's top — the lower bound.
+        assertThat(
+            StickyBars.bottomTranslation(
+                scrollY = 0,
+                windowHeight = 0,
+                sectionTop = 0,
+                sectionHeight = bar,
+                barHeight = bar,
+                heldBars = 1,
+            )
+        ).isEqualTo(0)
+        assertThat(
+            StickyBars.bottomTranslation(
+                scrollY = 0,
+                windowHeight = 0,
+                sectionTop = 0,
+                sectionHeight = single,
+                barHeight = bar,
+                heldBars = 1,
+            )
+        ).isEqualTo(-(single - bar))
+        // The default stays the Sandwich pair (#255): the same range moves
+        // nothing there, because two bars do not fit.
+        assertThat(
+            StickyBars.bottomTranslation(
+                scrollY = 0,
+                windowHeight = 0,
+                sectionTop = 0,
+                sectionHeight = single,
+                barHeight = bar,
+            )
+        ).isEqualTo(0)
+    }
+
+    @Test
+    fun `a bar that has not been laid out yet moves nothing`() {        assertThat(top(5000, height = sectionHeight)).isEqualTo(sectionHeight - bar)
         assertThat(
             StickyBars.topTranslation(
                 scrollY = 5000,

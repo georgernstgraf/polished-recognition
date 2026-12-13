@@ -31,14 +31,20 @@ object StickyBars {
      * top reaches the window's top ([scrollY] − [sectionTop], never negative —
      * above that the bar is simply where the layout put it), and it stops once
      * it would leave the section (`sectionHeight − barHeight`).
+     *
+     * [heldBars] is how many bars the field's range holds (#288: the Raw field
+     * two — its top bar and the seam bar —, the Polished field ONE, its bottom
+     * bar). The room-to-travel guard needs that count: a range with a single
+     * bar has no "between the bars" to travel through.
      */
     fun topTranslation(
         scrollY: Int,
         sectionTop: Int,
         sectionHeight: Int,
         barHeight: Int,
+        heldBars: Int = 2,
     ): Int {
-        if (tooShortForSticking(sectionHeight, barHeight)) return 0
+        if (tooShortForSticking(sectionHeight, barHeight, heldBars)) return 0
         return (scrollY - sectionTop).coerceIn(0, sectionHeight - barHeight)
     }
 
@@ -56,17 +62,22 @@ object StickyBars {
         sectionTop: Int,
         sectionHeight: Int,
         barHeight: Int,
+        heldBars: Int = 2,
     ): Int {
-        if (tooShortForSticking(sectionHeight, barHeight)) return 0
+        if (tooShortForSticking(sectionHeight, barHeight, heldBars)) return 0
         val pinned = windowHeight + scrollY - (sectionTop + sectionHeight)
         return pinned.coerceAtMost(0).coerceAtLeast(-(sectionHeight - barHeight))
     }
 
     /**
-     * A section that is not taller than its two bars has no room to travel
+     * A range that is not taller than the bars it holds has no room to travel
      * between: pinning would only shove the bars over each other, so nothing
-     * moves at all.
+     * moves at all. [heldBars] defaults to the Sandwich pair (#255); the
+     * Polished field holds ONE bar since #288 and passes 1.
      */
-    private fun tooShortForSticking(sectionHeight: Int, barHeight: Int): Boolean =
-        barHeight <= 0 || sectionHeight <= 2 * barHeight
+    private fun tooShortForSticking(
+        sectionHeight: Int,
+        barHeight: Int,
+        heldBars: Int,
+    ): Boolean = barHeight <= 0 || sectionHeight <= heldBars * barHeight
 }

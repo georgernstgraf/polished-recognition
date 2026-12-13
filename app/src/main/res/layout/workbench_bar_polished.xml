@@ -1,24 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  #251 — THE Polished bar: one definition, included twice (top + bottom);
-  the child ids are therefore duplicated, resolve them via ui/PolishedBar.
+  #251 — THE Polished bar: ONE definition, included ONCE since #288
+  (`polished_bar_bottom`, the sticky bottom bar); the ids are unique in the
+  document, but they are still resolved through ui/PolishedBar (the module
+  rule of #250/#251, kept for symmetry with the Raw bar).
 
-  The copy-specific attributes live at the <include> sites in
-  activity_workbench.xml: the id (polished_bar_top/polished_bar_bottom) and
-  the sticky bottom copy's 16dp margins. Everything here is shared: the
-  ACCENT pill (#270: all four bars wear the SAME pale green, `accent_pill` —
-  `neutral_pill` is deleted) and its four actions — Trash · Promote · Copy ·
-  Share (#244/#213). #259: this bar carries no polish button; polishing again
-  runs from the Raw bar's ✦ (the one pipeline). Both copies are visible in
-  every field state (#255).
+  #288 (owner decision Q1): the bar carries NO access button any more. The
+  owner flattened the page to three bars and the Polished field lost its
+  collapse chevron entirely — a TAP on the Polished text toggles it
+  (`WorkbenchActivity`, `togglePolishedFromField`). The seam bar above the
+  field carries the two Polished actions ✕/⇧ (see workbench_bar_middle.xml),
+  so this bottom bar keeps the remaining four slots.
+
+  The sticky bottom copy's 16dp margins live at the <include> site in
+  activity_workbench.xml. Everything here is shared: the ACCENT pill (#270:
+  every bar wears the SAME pale green, `accent_pill` — `neutral_pill` is
+  deleted) and its four actions — Trash · Promote · Copy · Share (#244/#213).
+  #259: this bar carries no polish button; polishing again runs from the Raw
+  bar's ✦ (the one pipeline). The bar is visible in every field state (#255).
 
   #265 (epic #249, rule 10) — EVENLY DISTRIBUTED: the bar never wraps, it
-  spreads its buttons over the full width as equal columns (`0dp` + weight;
-  the access button is the first column). The share include carries weight 2
-  (#270: the pair always shows both slots — the dummy before the first pick,
-  the logo afterwards), so six equal columns share the row (wireframe C).
-  The root is a `ui/DividedRow` and draws its own strokes between visible
-  neighbours (1 dp, `@color/recording_divider`).
+  spreads its buttons over the full width as equal columns (`0dp` + weight).
+  The share include carries weight 2 (#270: the pair always shows both slots —
+  the dummy before the first pick, the logo afterwards), so FIVE equal columns
+  share the row (four slots, one of them double — #288: the access button that
+  used to be the first column is gone). The root is a `ui/DividedRow` and draws
+  its own strokes between visible neighbours (1 dp,
+  `@color/recording_divider`).
 -->
 <com.georgernstgraf.polishedrecognition.ui.DividedRow xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -28,21 +36,6 @@
     android:orientation="horizontal"
     android:paddingStart="4dp"
     android:paddingEnd="4dp">
-
-    <!-- #253: the access button (chevron + field icon) heads the bar — one
-         48-dp target that expands or collapses the Polished field without the
-         keyboard. Shared shape in workbench_field_toggle.xml; the icon, the
-         description and the tint come from ui/PolishedBar. #265: at its
-         include it becomes the FIRST COLUMN (0dp + weight), its chevron and
-         icon stay centred in it. #270: all four bars pin the SAME content
-         colour — an explicit role, never a selector (the disabled dimming
-         must not fade a label into the pale green). -->
-    <include
-        android:id="@+id/polished_bar_toggle"
-        layout="@layout/workbench_field_toggle"
-        android:layout_width="0dp"
-        android:layout_height="48dp"
-        android:layout_weight="1" />
 
     <ImageButton
         android:id="@+id/polished_bar_trash"

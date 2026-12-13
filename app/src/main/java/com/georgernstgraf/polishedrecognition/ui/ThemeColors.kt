@@ -42,7 +42,7 @@ internal fun Context.themeColorStateList(attr: Int): ColorStateList {
  *    that keeps the pill edges clear, and the card tone (the #238 section cards are
  *    gone since #257, and #270 put the hairline INTO the one pill drawable);
  *  - `pill_accent` / `pill_content` — #270: the pale green of the app icon
- *    (#1B5E20 at 30 % alpha) as the ONE accent surface of ALL FOUR field bars,
+ *    (#1B5E20 at 30 % alpha) as the ONE accent surface of EVERY field bar (three since #288),
  *    plus the explicitly pinned text/icon colour on it (the `accent_red` /
  *    `accent_on_red` pair is retired — the owner traded the red for the green);
  *  - `text_primary_enabled` / `text_secondary_enabled` / `text_tertiary_enabled` /

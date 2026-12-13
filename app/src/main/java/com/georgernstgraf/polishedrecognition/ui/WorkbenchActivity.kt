@@ -200,39 +200,47 @@ class WorkbenchActivity : Activity() {
     private lateinit var settingsButton: ImageButton
 
     /**
-     * #244/#250/#255: the field bars. EVERY field carries its bar TWICE —
-     * above and below the field — in EVERY state ("Sandwich"). #266: both
-     * copies live in their field's SECTION ([rawSection]/[polishedSection])
-     * and stick to the window's edges there; only the ROOT lost its bar.
+     * #244/#250/#255: the field bars. EVERY field's bar is on the page in
+     * EVERY state — since #288 that is THREE bars, not four: the Raw field
+     * carries `raw_bar_top` and the SEAM bar `raw_bar_middle` (Raw head +
+     * Raw actions + the two Polished actions), the Polished field carries
+     * `polished_bar_bottom` alone. #266: they live in their field's SECTION
+     * ([rawSection]/[polishedSection]) and stick to the window's edges there.
      * No code switches a bar's visibility (#255).
      *
      * #250: the Raw bar is ONE layout (`workbench_bar_raw.xml`), included
      * twice — its child ids exist TWICE, so they are NEVER resolved from
      * this activity's root (that always hits copy 1); every access to a Raw
-     * bar child goes through [rawTop]/[rawBottom] ([RawBar]).
+     * bar child goes through [rawTop]/[rawMiddle] ([RawBar]).
      *
-     * #251: the same for the Polished bar (`workbench_bar_polished.xml`) —
-     * every access to its children goes through [polishedTop]/[polishedBottom]
-     * ([PolishedBar]).
+     * #251/#288: the Polished bar (`workbench_bar_polished.xml`) is included
+     * once — every access to its children goes through [polishedBottom]
+     * ([PolishedBar]). Its two remaining actions ✕/⇧ sit in the seam bar and
+     * are owned by [middleActions].
      */
     private lateinit var rawTop: RawBar
-    private lateinit var rawBottom: RawBar
-    private lateinit var polishedTop: PolishedBar
+    private lateinit var rawMiddle: RawBar
     private lateinit var polishedBottom: PolishedBar
 
     /**
-     * #264: the four share PAIRS (one per bar copy) — `sharePairs` is only the
-     * render funnel: the glyph always opens the picker, the app logo beside it
-     * sends straight to the remembered app. The per-instance tint bookkeeping
-     * of #244/#250 (`shareTints`, an IdentityHashMap) is GONE: nothing tints a
-     * foreign logo any more, and the glyph's tint never changes — the pair
-     * adopts it from its own bar ([SharePair]).
+     * #288: the two Polished actions of the SEAM bar (✕ clear, ⇧ promote).
+     * A view wrapper like the bar classes: the activity binds handlers and
+     * applies the page's enable state, never a rule of its own.
+     */
+    private lateinit var middleActions: PolishedActions
+
+    /**
+     * #264: the three share PAIRS (one per bar since #288) — `sharePairs` is
+     * only the render funnel: the glyph always opens the picker, the app logo
+     * beside it sends straight to the remembered app. The per-instance tint
+     * bookkeeping of #244/#250 (`shareTints`, an IdentityHashMap) is GONE:
+     * nothing tints a foreign logo any more, and the glyph's tint never
+     * changes — the pair adopts it from its own bar ([SharePair]).
      */
     private val sharePairs: List<SharePair>
         get() = listOf(
             rawTop.share,
-            rawBottom.share,
-            polishedTop.share,
+            rawMiddle.share,
             polishedBottom.share,
         )
 
@@ -490,9 +498,18 @@ class WorkbenchActivity : Activity() {
         newButton = findViewById(R.id.workbench_new)
         settingsButton = findViewById(R.id.workbench_settings)
         rawTop = RawBar(findViewById(R.id.raw_bar_top))
-        rawBottom = RawBar(findViewById(R.id.raw_bar_bottom))
-        polishedTop = PolishedBar(findViewById(R.id.polished_bar_top))
+        // #288: the seam bar is the third copy of the Raw bar — and it carries
+        // the two Polished actions as two extra fixed columns, so the wrap rule
+        // counts nine slots instead of seven.
+        rawMiddle = RawBar(
+            findViewById(R.id.raw_bar_middle),
+            extraColumns = listOf(
+                findViewById(R.id.middle_bar_trash),
+                findViewById(R.id.middle_bar_promote),
+            ),
+        )
         polishedBottom = PolishedBar(findViewById(R.id.polished_bar_bottom))
+        middleActions = PolishedActions(findViewById(R.id.raw_bar_middle))
         rawPreviewScroll = findViewById(R.id.workbench_raw_preview_scroll)
         polishedPreviewScroll = findViewById(R.id.workbench_polished_preview_scroll)
         rawPreview = findViewById(R.id.workbench_raw_preview)
@@ -509,7 +526,7 @@ class WorkbenchActivity : Activity() {
             onShareDirect = ::shareRawDirect,
             onWrapWidth = ::chooseWrapWidth,
         )
-        rawBottom.bind(
+        rawMiddle.bind(
             onToggle = { toggleSection(isRaw = true) },
             onPolish = ::polishCurrent,
             onCopy = ::copyRaw,
@@ -517,21 +534,22 @@ class WorkbenchActivity : Activity() {
             onShareDirect = ::shareRawDirect,
             onWrapWidth = ::chooseWrapWidth,
         )
-        // #251: the Polished bar exists twice when Polished is expanded —
-        // both copies are bound together here, identical handlers. #253: the
-        // access button of each copy toggles the Polished section, on either
-        // copy (no keyboard either way). #259: no polish handler — polishing
-        // again is the Raw bar's ✦ (the one pipeline).
-        for (bar in listOf(polishedTop, polishedBottom)) {
-            bar.bind(
-                onToggle = { toggleSection(isRaw = false) },
-                onTrash = ::emptyPolished,
-                onPromote = ::promotePolished,
-                onCopy = { deliver(polishedField.text.toString(), notify = true) },
-                onShare = ::sharePolished,
-                onShareDirect = ::sharePolishedDirect,
-            )
-        }
+        // #288: the Polished bar exists ONCE now and carries the four actions;
+        // its access button is gone (owner decision Q1: a tap on the Polished
+        // text toggles the field). The two actions it lost sit in the seam bar
+        // and are bound here, to the SAME handlers. #259: no polish handler —
+        // polishing again is the Raw bar's ✦ (the one pipeline).
+        polishedBottom.bind(
+            onTrash = ::emptyPolished,
+            onPromote = ::promotePolished,
+            onCopy = { deliver(polishedField.text.toString(), notify = true) },
+            onShare = ::sharePolished,
+            onShareDirect = ::sharePolishedDirect,
+        )
+        middleActions.bind(
+            onTrash = ::emptyPolished,
+            onPromote = ::promotePolished,
+        )
         ContextCompat.registerReceiver(
             this,
             lastShareReceiver,
@@ -992,7 +1010,7 @@ class WorkbenchActivity : Activity() {
                 applyStickyBars()
             }
         }
-        for (bar in listOf(rawTop.view, rawBottom.view, polishedTop.view, polishedBottom.view)) {
+        for (bar in listOf(rawTop.view, rawMiddle.view, polishedBottom.view)) {
             liftOverField(bar)
         }
         // #258: the collapsed preview (its scroll surface, its greyed text
@@ -1004,6 +1022,15 @@ class WorkbenchActivity : Activity() {
         for (view in listOf(polishedPreviewScroll, polishedPreview, noneYetPolished)) {
             view.setOnClickListener { openFromPreview(isRaw = false) }
         }
+        // #288 (owner decision Q1): the OPEN Polished field toggles on a tap
+        // on its own text — that is what replaced the bar's access button.
+        // Only the OPEN state gets the listener: while the field is collapsed
+        // it is GONE and the preview above carries the tap, so the two
+        // surfaces are never clickable at the same time.
+        polishedField.setOnClickListener { togglePolishedFromField() }
+        // The OPEN Raw field deliberately gets NO listener: a tap into it is
+        // the caret (and the keyboard), never a collapse. Raw closes through
+        // the chevron of its bars only (owner decision Q1).
         // D11b: a CHANGED raw field losing focus delivers itself; an unchanged
         // field left delivers nothing (the content is already the visible
         // dictation, not news for the clipboard).
@@ -1091,6 +1118,21 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
+     * #288 (owner decision Q1) — the Polished field's ONE switch is a tap on
+     * its own text: the open, read-only `TextView` collapses, and the
+     * collapsed preview (or "None Yet") opens it again. This replaces the
+     * bar's access button, which the owner's flattened sketch took away.
+     *
+     * Nothing else changes: no focus, no keyboard (`workbench_polished` is a
+     * `TextView`, `focusable=false`), no `commitEdits` detour — the state
+     * lives in [polishedExpanded] alone and [applyPolishedSection] is still
+     * the one bind point.
+     */
+    private fun togglePolishedFromField() {
+        toggleSection(isRaw = false)
+    }
+
+    /**
      * #258: a tap on the COLLAPSED preview is a door into the field it stands
      * for (the preview area, the Raw preview, or either "None Yet"
      * placeholder). Raw opens in EDIT mode — focused, keyboard requested;
@@ -1148,11 +1190,11 @@ class WorkbenchActivity : Activity() {
     private fun applyRawSection() {
         val leftover = pages.getOrNull(index) is WorkbenchPage.Leftover
         setRawEditable(!leftover && rawExpanded)
-        // #253/#256: the two access buttons of this field are the ONE
-        // chevron language — the top copy sits above the field, the bottom
-        // one below it. The caption row's own chevron died with the row.
+        // #253/#256/#288: the two access buttons of this field are the ONE
+        // chevron language — the top copy sits above the field, the seam copy
+        // below it (owner decision Q1: Raw keeps its explicit toggle-close).
         rawTop.setExpanded(rawExpanded, belowField = false)
-        rawBottom.setExpanded(rawExpanded, belowField = true)
+        rawMiddle.setExpanded(rawExpanded, belowField = true)
         val rawText = rawField.text.toString()
         val showPreview = !rawExpanded
         rawPreview.text = rawText
@@ -1179,10 +1221,10 @@ class WorkbenchActivity : Activity() {
         val leftover = pages.getOrNull(index) is WorkbenchPage.Leftover
         val text = polishedField.text.toString()
         polishedField.isVisible = polishedExpanded
-        // #253/#256: the access buttons of the Polished field point their
-        // chevrons at the content — the caption row's own chevron is gone.
-        polishedTop.setExpanded(polishedExpanded, belowField = false)
-        polishedBottom.setExpanded(polishedExpanded, belowField = true)
+        // #288 (owner decision Q1): the Polished field has NO access button
+        // any more — neither in the seam bar nor in the bottom bar. The open
+        // text itself is the switch ([togglePolishedFromField]), so there is
+        // no chevron to point at the content here.
         polishedPreview.text = text
         polishedPreview.isVisible = !polishedExpanded && text.isNotBlank()
         noneYetPolished.isVisible = !polishedExpanded && text.isBlank() && !leftover
@@ -1272,8 +1314,8 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #266: re-applies the four bars' sticky translations from the REAL
-     * layout — the ScrollView's `scrollY` and measured height, each section's
+     * #266: re-applies the bars' sticky translations from the REAL layout —
+     * the ScrollView's `scrollY` and measured height, each section's
      * laid-out top and height, each bar's laid-out height. Never estimated,
      * never measured here: the numbers come from the last layout pass.
      *
@@ -1281,35 +1323,47 @@ class WorkbenchActivity : Activity() {
      * (`workbench_content`), which is the ScrollView's only child at y = 0 —
      * so a section's `top` is exactly its scroll position in the ScrollView's
      * coordinate space.
+     *
+     * #288: three bars, and the Polished field pins only its BOTTOM one — the
+     * seam bar above it belongs to the Raw section and pins there.
      */
     private fun applyStickyBars() {
         val windowHeight = scrollRoot.height
         if (windowHeight <= 0) return
         val scrollY = scrollRoot.scrollY
-        pinBars(rawSection, rawTop.view, rawBottom.view, scrollY, windowHeight)
-        pinBars(polishedSection, polishedTop.view, polishedBottom.view, scrollY, windowHeight)
+        pinBars(rawSection, rawTop.view, rawMiddle.view, scrollY, windowHeight)
+        pinBars(polishedSection, null, polishedBottom.view, scrollY, windowHeight)
     }
 
     /** The sticky rule of one section ([StickyBars]) — see [applyStickyBars]. */
     private fun pinBars(
         section: View,
-        topBar: View,
+        topBar: View?,
         bottomBar: View,
         scrollY: Int,
         windowHeight: Int,
     ) {
-        topBar.translationY = StickyBars.topTranslation(
-            scrollY = scrollY,
-            sectionTop = section.top,
-            sectionHeight = section.height,
-            barHeight = topBar.height,
-        ).toFloat()
+        // #288: a field without a top bar of its own (Polished) only pins the
+        // bottom one — the null is the honest absence, not a hidden bar. The
+        // same absence is the bar COUNT the room-to-travel guard needs: two
+        // bars in the Raw range, one in the Polished range.
+        val heldBars = if (topBar == null) 1 else 2
+        if (topBar != null) {
+            topBar.translationY = StickyBars.topTranslation(
+                scrollY = scrollY,
+                sectionTop = section.top,
+                sectionHeight = section.height,
+                barHeight = topBar.height,
+                heldBars = heldBars,
+            ).toFloat()
+        }
         bottomBar.translationY = StickyBars.bottomTranslation(
             scrollY = scrollY,
             windowHeight = windowHeight,
             sectionTop = section.top,
             sectionHeight = section.height,
             barHeight = bottomBar.height,
+            heldBars = heldBars,
         ).toFloat()
     }
 
@@ -1366,14 +1420,16 @@ class WorkbenchActivity : Activity() {
         // The bars' occupancy is read from the CURRENT pinning: while the
         // caret is inside the Raw section both of its bars are at the window's
         // edges, so the band does not change under the single scrollTo.
+        // #288: the field's LOWER edge is the seam bar (raw_bar_middle), not
+        // the Polished bar that used to sit there.
         val topOccupied = WorkbenchCaretPolicy.topEdgeOccupiedPx(
             barViewportTop = rawSection.top - scrollY + rawTop.view.translationY.toInt(),
             barHeight = rawTop.view.height,
         )
         val bottomOccupied = WorkbenchCaretPolicy.bottomEdgeOccupiedPx(
             barViewportTop = rawSection.top - scrollY + rawSection.height -
-                rawBottom.view.height + rawBottom.view.translationY.toInt(),
-            barHeight = rawBottom.view.height,
+                rawMiddle.view.height + rawMiddle.view.translationY.toInt(),
+            barHeight = rawMiddle.view.height,
             windowHeight = windowHeight,
         )
         val target = WorkbenchCaretPolicy.targetScrollY(
@@ -1759,21 +1815,23 @@ class WorkbenchActivity : Activity() {
         // running, full alpha once it settles. The enabled/disabled pair is
         // unchanged.
         val polishAlpha = if (polishing) POLISHING_ALPHA else 1f
-        // #250: BOTH Raw copies receive the same enable state and the
-        // in-flight polish alpha in one call — the per-control rules (the
-        // language spinner's own flag, the separate share flags, the
-        // #213 alpha) live in [RawBar.apply].
-        for (bar in listOf(rawTop, rawBottom)) bar.apply(actions, polishAlpha)
-        // #251/#259: the same one call for BOTH Polished copies — the
-        // per-control rules (trash, promote, copy, the field's own share flag)
-        // live in [PolishedBar.apply]; the #213 in-flight alpha belongs to the
-        // Raw bar's ✦ alone.
-        for (bar in listOf(polishedTop, polishedBottom)) bar.apply(actions)
-        // #255: NO bar visibility is switched any more — every field carries
-        // both of its bars in EVERY state (all four bars always on the page),
-        // so expanding and collapsing moves nothing but the chevrons and the
-        // content. The old #244 one-bar rule is gone; the layout's includes
-        // no longer start `gone`.
+        // #250: BOTH Raw bars receive the same enable state and the in-flight
+        // polish alpha in one call — the per-control rules (the language
+        // spinner's own flag, the separate share flags, the #213 alpha) live
+        // in [RawBar.apply]. #288: the two copies are raw_bar_top and the seam
+        // bar raw_bar_middle.
+        for (bar in listOf(rawTop, rawMiddle)) bar.apply(actions, polishAlpha)
+        // #251/#259/#288: the Polished bar exists ONCE now; its per-control
+        // rules (trash, promote, copy, the field's own share flag) live in
+        // [PolishedBar.apply], and the two actions the seam bar took over get
+        // the SAME state from [PolishedActions.apply] — one rule, one call.
+        polishedBottom.apply(actions)
+        middleActions.apply(actions)
+        // #255: NO bar visibility is switched any more — every field's bar is
+        // on the page in EVERY state (three bars since #288), so expanding and
+        // collapsing moves nothing but the chevrons and the content. The old
+        // #244 one-bar rule is gone; the layout's includes no longer start
+        // `gone`.
         // #189/#239/#244: chevron, preview, placeholders and cap follow the
         // CONTENT, never the open/closed state — a polish result or a freshly
         // loaded page shows up while the user keeps the section collapsed.
@@ -2047,7 +2105,7 @@ class WorkbenchActivity : Activity() {
      * the picker, so the tap is never a dead end. If Android no longer
      * resolves the app (`ActivityNotFoundException`: uninstalled, disabled,
      * updated away), the target is FORGOTTEN, the #270 dummy returns to all
-     * four bars and the picker opens instead (owner rule: "ist die App weg,
+     * bars and the picker opens instead (owner rule: "ist die App weg,
      * fällt der Tipp auf den Picker zurück").
      *
      * #271: [subject] is the page's summary — both branches (direct and the
@@ -2249,7 +2307,7 @@ class WorkbenchActivity : Activity() {
 
     /** D9: seed from the global setting; the selection is per-visit only. */
     private fun seedLanguageSpinner() {
-        for (dropdown in listOf(rawTop.language, rawBottom.language)) {
+        for (dropdown in listOf(rawTop.language, rawMiddle.language)) {
             if (dropdown.adapter == null) {
                 // #244 (bugfix 1b): the shared LanguageDropdownAdapter (BaseAdapter
                 // + Filterable with the full-list-on-exact-match filter) replaces
@@ -2281,14 +2339,14 @@ class WorkbenchActivity : Activity() {
             // keep-language entry) survives the visit — the seed holds.
             val shown = polishLanguage ?: LanguageOptions.NONE_TARGET_LANGUAGE
             rawTop.language.setText(shown, false)
-            rawBottom.language.setText(shown, false)
+            rawMiddle.language.setText(shown, false)
             return
         }
         val current = settings.targetLanguage ?: LanguageOptions.NONE_TARGET_LANGUAGE
         polishLanguage = if (current == LanguageOptions.NONE_TARGET_LANGUAGE) null else current
         // `filter = false`: seeding must not open the dropdown or filter it.
         rawTop.language.setText(current, false)
-        rawBottom.language.setText(current, false)
+        rawMiddle.language.setText(current, false)
     }
 
     /**
@@ -2305,7 +2363,7 @@ class WorkbenchActivity : Activity() {
         languageChosen = true
         polishLanguage = if (item == LanguageOptions.NONE_TARGET_LANGUAGE) null else item
         rawTop.language.setText(item, false)
-        rawBottom.language.setText(item, false)
+        rawMiddle.language.setText(item, false)
         // #271: the summary is bound to this pick — a language change makes the
         // stored headline stale, so the when-line repaints at once instead of
         // on the next text change.
@@ -2321,7 +2379,7 @@ class WorkbenchActivity : Activity() {
     private fun seedWrapSpinner() {
         val stored = settings.wrapWidth
         rawTop.showWrapWidth(stored)
-        rawBottom.showWrapWidth(stored)
+        rawMiddle.showWrapWidth(stored)
     }
 
     /**

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  #288 — THE SEAM BAR: the ONE green bar between Raw and Polished. The owner
+  flattened the Workbench in `docs/design/ui/workbench-georg.html` /
+  `workbench-overview.html`: instead of two bars (Raw's bottom + Polished's
+  top) the page carries ONE bar at the seam, and the page shows THREE bars in
+  total (raw_bar_top · this one · polished_bar_bottom).
+
+  What it carries, and why (owner ids, read left to right):
+
+    row 1  raw_bar_head      access button · target language · wrap spinner
+                             — the Raw head, the SAME module as the top bar
+    row 2  middle_bar_actions raw_bar_actions (✦ · Copy · Raw share pair)
+                             + ✕ middle_bar_trash (clear Polished)
+                             + ⇧ middle_bar_promote (promote Polished)
+
+  The middle bar is therefore the RAW bar (head + actions) with the two
+  POLISHED actions appended — the owner's ids say exactly that: `raw_bar_copy`
+  and the share pair stand BEFORE `middle_bar_trash`, and the share pair of
+  the seam is the RAW pair (the Polished pair stays in the bottom bar).
+
+  `middle_bar_language`/`middle_bar_wrap` from the owner sketch are normalised
+  to `raw_bar_language`/`raw_bar_wrap`: this bar is the third copy of the Raw
+  bar, and `ui/RawBar` resolves its children by exactly those ids — two id
+  sets would mean writing the arrangement logic twice (plan §4.3).
+
+  #265 (epic #249, rule 10) — six equal columns on row 2: the action row keeps
+  its four column weights (✦ 1 · Copy 1 · share pair 2) and the two Polished
+  actions take one column each (`0dp` + weight 1). ui/RawBar's wrap rule counts
+  them as two extra fixed columns, so the pill breaks into two rows even on a
+  400-dp window where nine slots would otherwise be squeezed into one line.
+  Every row is a `ui/DividedRow` and draws its own strokes (#265) — the
+  vertical root draws nothing.
+-->
+<com.georgernstgraf.polishedrecognition.ui.DividedRow xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/accent_pill"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:paddingStart="8dp"
+    android:paddingEnd="4dp">
+
+    <!-- ROW 1: the Raw head, unchanged — access button · language · wrap. -->
+    <include
+        layout="@layout/workbench_bar_raw_head"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <!-- ROW 2: the Raw actions plus the two Polished actions. -->
+    <com.georgernstgraf.polishedrecognition.ui.DividedRow
+        android:id="@+id/middle_bar_actions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <!-- The Raw action row as ONE weighted column: its own four column
+             weights (✦ · Copy · pair 2) split this column, so the whole line
+             reads as six equal 48-dp targets. -->
+        <include
+            layout="@layout/workbench_bar_raw_actions"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="4" />
+
+        <!-- ✕ leeren: the Polished clear, same asset and string as the bottom
+             bar's bin (ic_delete_outline is shared with the Settings language
+             rows — no new asset, #288 A3). -->
+        <ImageButton
+            android:id="@+id/middle_bar_trash"
+            style="@style/WorkbenchIconButton"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:contentDescription="@string/workbench_clear_polished"
+            android:src="@drawable/ic_delete_outline"
+            android:tooltipText="@string/workbench_clear_polished"
+            android:tint="@color/pill_content" />
+
+        <!-- ⇧ hochstufen: the Polished promote, same asset and string as the
+             bottom bar's up arrow. -->
+        <ImageButton
+            android:id="@+id/middle_bar_promote"
+            style="@style/WorkbenchIconButton"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:contentDescription="@string/workbench_promote"
+            android:src="@drawable/ic_promote"
+            android:tooltipText="@string/workbench_promote"
+            android:tint="@color/pill_content" />
+    </com.georgernstgraf.polishedrecognition.ui.DividedRow>
+</com.georgernstgraf.polishedrecognition.ui.DividedRow>

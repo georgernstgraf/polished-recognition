@@ -31,12 +31,18 @@
                lines when filled, the "None Yet" placeholder when empty;
                expanded: the read-only field with the full text.
 
-  THE BAR RULES (#255, replaces the #244 one-bar rule):
-    - EVERY field carries its action bar TWICE — above and below the field,
-      in EVERY state, expanded or collapsed ("Sandwich"; the page always
-      shows four bars). Nothing appears or disappears on expand/collapse:
-      only the chevrons and the content change.
-    - #266 — THE SECTIONS: every field's two bars and its content live in ONE
+  THE BAR RULES (#255, amended by #288 — three bars, not four):
+    - The page shows THREE bars in EVERY state, expanded or collapsed:
+      `raw_bar_top` above the Raw field, ONE seam bar (`raw_bar_middle`)
+      between the two fields, and `polished_bar_bottom` below the Polished
+      field. Nothing appears or disappears on expand/collapse: only the
+      chevrons and the content change.
+    - #288 (owner's flattened sketch, `docs/design/ui/workbench-georg.html`):
+      the two fields SHARE the seam bar instead of each carrying its own —
+      that is where the fourth bar went. The seam bar is the Raw bar's head
+      and action row plus the two Polished actions ✕/⇧
+      (`layout/workbench_bar_middle.xml`).
+    - #266 — THE SECTIONS: every field's bars and its content live in ONE
       container (`workbench_raw_section` / `workbench_polished_section`), and
       the Polished field's bottom copy is the LAST child of its section — not
       a sibling of the scroll any more. The section is the boundary the
@@ -52,27 +58,29 @@
 
   #256 — THE BAR IS THE FIELD'S HEAD: the two caption rows ("Raw" · copy and
   "Polished" · trash · promote · copy) are gone. The access button (#253) that
-  heads every bar is the ONE switch; each field's content sits directly
-  between its two bars, stacked tight (epic #249, wireframes A/B):
+  heads the bar is the ONE switch; each field's content sits directly
+  between its bars, stacked tight (epic #249, wireframes A/B; #288: three bars):
     header · stamp · leftover actions · empty hint
-    raw_bar_top · raw preview · raw field · raw_bar_bottom
-    polished_bar_top · polished preview/placeholder · polished field
+    raw_bar_top · raw preview · raw field · raw_bar_middle
+    polished preview/placeholder · polished field
     (0dp spacer) · polished_bar_bottom
 
-  Bar contents (both copies of a bar are identical):
-    Raw bar:      access · target language · wrap spinner · Polish · Copy · Share pair
-    Polished bar: access · Trash · Promote · Copy · Share pair
+  Bar contents (#288 — the seam bar is shared, the Polished bar lost its
+  access button to the tap-toggle of Q1):
+    Raw bar:        access · target language · wrap spinner · Polish · Copy · Share pair
+    Seam bar:       the Raw bar's head and actions + ✕ clear · ⇧ promote (Polished)
+    Polished bar:   Trash · Promote · Copy · Share pair — no access button
   (the Polished bar carries no ✦ since #259 — polishing again is the Raw ✦.)
 
   #250: the Raw bar is ONE layout (layout/workbench_bar_raw.xml), included
-  twice (raw_bar_top/raw_bar_bottom); its child ids therefore exist TWICE —
+  twice (raw_bar_top/raw_bar_middle); its child ids therefore exist TWICE —
   resolve them via ui/RawBar, never from this layout's root.
 
   #251: the Polished bar is ONE layout too (layout/workbench_bar_polished.xml),
-  included twice (polished_bar_top/polished_bar_bottom); its child ids
-  (polished_bar_*) therefore exist TWICE — resolve them via ui/PolishedBar.
-  Both copies wear the SAME accent pill as the Raw bars (#270: one pale green
-  drawable, `@drawable/accent_pill`, for all four bars).
+  included ONCE since #288 (`polished_bar_bottom`); its child ids
+  (polished_bar_*) therefore exist once — resolved via ui/PolishedBar, the
+  module rule of #251 kept. Every bar wears the SAME accent pill (#270: one
+  pale green drawable, `@drawable/accent_pill`).
 
   #244 share: the Share button opens the Android app chooser (ACTION_SEND,
   text/plain) — WhatsApp, Telegram, the GitHub app, Outlook are receivers
@@ -97,7 +105,9 @@
   #266: the bars' insets did not move with them — the content's 16dp padding
   is the page inset, so the bottom bar needs no own margins inside the
   section (it sat at 16dp beside the root's edge before, it sits at 16dp
-  inside the padded content now).
+  inside the padded content now). #288: the seam bar needs no margin of its
+  own either — it sits between the two fields' content, exactly as the
+  owner's sketch draws it.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -392,16 +402,19 @@
                     android:textStyle="normal" />
 
                 <!-- ========================================================
-                     RAW FIELD BAR, COPY 2 (below the field). #250: the SAME
-                     workbench_bar_raw.xml definition, included a second time;
+                     RAW FIELD BAR, COPY 2 — THE SEAM BAR (#288: it used to be
+                     the second copy of workbench_bar_raw.xml). It is the Raw
+                     bar's head and action row PLUS the two Polished actions
+                     ✕/⇧, so the two fields share ONE bar at the seam instead
+                     of carrying one each — three bars on the page, not four.
                      #255: visible in EVERY field state — the page never
                      switches a bar, expand/collapse only changes the field and
                      the chevrons. #266: this is the bar that sticks to the
                      window's BOTTOM while the page is inside the Raw section.
                      ======================================================== -->
                 <include
-                    android:id="@+id/raw_bar_bottom"
-                    layout="@layout/workbench_bar_raw"
+                    android:id="@+id/raw_bar_middle"
+                    layout="@layout/workbench_bar_middle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content" />
             </LinearLayout>
@@ -431,22 +444,12 @@
                 android:orientation="vertical"
                 tools:ignore="InefficientWeight">
 
-                <!-- ========================================================
-                     POLISHED FIELD BAR, COPY 1 (above the field). #251: ONE
-                     definition (workbench_bar_polished.xml), included here and
-                     below; #255: visible in EVERY field state (it used to start
-                     `gone` for the one-bar rule of #244).
-                     ======================================================== -->
-                <include
-                    android:id="@+id/polished_bar_top"
-                    layout="@layout/workbench_bar_polished"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content" />
-
                 <!--
-                  #213/#256: the Polished CAPTION ROW (chevron · "Polished" ·
-                  trash · promote · copy) is deleted — the access button in the
-                  bar above and the three actions of that bar carry it now.
+                  #288 (owner decision Q1): the Polished bar no longer heads
+                  this field — `polished_bar_top` is GONE. The seam bar above
+                  carries the Polished actions ✕/⇧, and a TAP on the Polished
+                  text itself toggles the field (no chevron, no keyboard).
+                  The Polished CAPTION ROW died with #256.
                 -->
                 <!--
                   #270 (owner's preview contract, finding 11 — replacing the

@@ -6,17 +6,20 @@ import com.georgernstgraf.polishedrecognition.R
 
 /**
  * #251: the ONE Polished bar — `layout/workbench_bar_polished.xml`, included
- * TWICE (polished_bar_top above the field, polished_bar_bottom below it, the
- * sticky bar). Because both includes inflate the same file, every child id
- * (`polished_bar_trash`, `polished_bar_promote`, `polished_bar_copy`,
- * `polished_bar_share`) exists TWICE in the document: a
- * `findViewById(R.id.polished_bar_*)` from the activity root would always
- * return copy 1. This wrapper therefore resolves all children from its OWN
- * root — one instance per copy — and is the only handle the activity uses on
- * a Polished bar's children (the [RawBar] pattern of #250).
+ * ONCE since #288 (`polished_bar_bottom`, the sticky bottom bar). The ids are
+ * unique in the document now, but this wrapper stays the module boundary (the
+ * [RawBar] pattern of #250): the activity never reaches into a bar's children
+ * directly, so a second copy would not need a second access rule.
  *
  * #259: the bar carries no polish button any more — "polish again" is the Raw
  * bar's ✦ (the one pipeline).
+ *
+ * #288 (owner decision Q1): the bar carries no ACCESS BUTTON either. The
+ * owner's flattened page has three bars, and the Polished field lost its
+ * collapse chevron entirely — a TAP on the Polished text toggles it
+ * ([WorkbenchActivity]). Its two actions ✕/⇧ moved up into the seam bar
+ * (`middle_bar_trash`/`middle_bar_promote`, owned by [PolishedActions]); this
+ * bar keeps the remaining four slots.
  *
  * It stays a thin view wrapper (no rules of its own): which controls are
  * enabled comes from [WorkbenchActions.enabled], the share ICON rule lives in
@@ -34,28 +37,19 @@ internal class PolishedBar(private val root: View) {
     /**
      * #264: the share pair of this copy — the glyph (chooser) and the
      * remembered app's logo (direct send). Public because the activity paints
-     * the target on all four pairs. Its tint is adopted from [trash], so the
+     * the target on all three pairs. Its tint is adopted from [trash], so the
      * colour stays where it is declared (the layout's `textColorSecondary`).
      */
     val share = SharePair(root.findViewById(R.id.polished_bar_share), tintSource = trash)
 
-    /**
-     * #253: the access button that heads this copy — chevron + Polished field
-     * icon in ONE 48-dp target. It adopts its tint from [trash], so the colour
-     * stays where it is declared (the layout's `textColorSecondary`).
-     */
-    private val toggle =
-        FieldToggle(root.findViewById(R.id.polished_bar_toggle), tintSource = trash)
-
     init {
-        toggle.setIcon(R.drawable.ic_field_polished)
-        toggle.setContent(root.context.getString(R.string.workbench_polished_toggle_desc))
         // #265 (epic #249, rule 10): this bar never wraps — its buttons are
         // equal columns over the full width (declared as `0dp` + weight in the
-        // layout, the access button as the first column). Only the share pair's
-        // column weight is dynamic: one column per VISIBLE button (glyph, or
-        // glyph + remembered logo), so the six slots of wireframe C stay equal
-        // and the five of wireframe E stay equal too.
+        // layout). Only the share pair's column weight is dynamic: one column
+        // per VISIBLE button (glyph, or glyph + remembered logo), so the six
+        // slots of wireframe C stay equal and the five of wireframe E stay
+        // equal too. #288: the access button that used to be the first column
+        // is gone — the bar has four slots, one of them a double.
         share.distributeAsColumns(true)
     }
 
@@ -68,18 +62,17 @@ internal class PolishedBar(private val root: View) {
     val view: View get() = root
 
     /**
-     * Binds the access button and the four actions of this copy
-     * (Trash, Promote, Copy, Share — the last one a PAIR since #264).
+     * Binds the four actions of this copy (Trash, Promote, Copy, Share — the
+     * last one a PAIR since #264). #288: no access button to bind — the
+     * Polished field toggles on a tap on its own text.
      */
     fun bind(
-        onToggle: () -> Unit,
         onTrash: () -> Unit,
         onPromote: () -> Unit,
         onCopy: () -> Unit,
         onShare: () -> Unit,
         onShareDirect: () -> Unit,
     ) {
-        toggle.setOnClickListener(onToggle)
         trash.setOnClickListener { onTrash() }
         promote.setOnClickListener { onPromote() }
         copy.setOnClickListener { onCopy() }
@@ -90,15 +83,6 @@ internal class PolishedBar(private val root: View) {
             pick = onShare,
             direct = onShareDirect,
         )
-    }
-
-    /**
-     * #253: points this copy's chevron at the Polished field — [belowField] is
-     * false for the top copy, true for the sticky bottom one. Called from the
-     * section's apply, exactly where the caption row's chevron turns.
-     */
-    fun setExpanded(expanded: Boolean, belowField: Boolean) {
-        toggle.setExpanded(expanded, belowField)
     }
 
     /**

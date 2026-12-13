@@ -34,6 +34,7 @@ body.
 
 ## Newest decisions
 
+* 2026-12-13: #288 — DREI Leisten statt vier: die Felder teilen die Leiste an der Naht (`raw_bar_middle` = Raw-Kopf + Raw-Aktionen + ✕/⇧), die Polished-Leiste verliert ihren Zugriffs-Knopf (Tipp auf den Polished-Text schaltet um, Raw klappt nur auf und behält seinen Zuklapp-Knopf), die zwei Sektionen fallen als eigener zweiter Commit und die Klebe-Grenzen werden aus den Leisten hergeleitet; der Mockup-Check prüft die Galerie-Menge statt des Verzeichnisses (#289) → [workbench](decisions/workbench.md)
 * 2026-12-13: #287 — ist die Tastatur auf das Raw-Feld der eigenen Workbench gebunden (`packageName` + `fieldId == R.id.workbench_raw`), tut der Short-Tap auf den Workbench-Knopf NICHTS (keine Pause, kein Segment-Schnitt, kein `newEntry()`, kein Resume, kein Intent, keine Rückmeldung — nur eine Trace-Zeile); der Selbst-Resume-Extra der Workbench ist gelöscht, der Hand-over bleibt für jedes andere Feld und der folgende Bind setzt fort (`AutoStartPolicy`) → [ime-field](decisions/ime-field.md)
 * 2026-12-13: #286 — der Long-Press auf dem Workbench-Knopf zeigt NUR den Overlay-Hint-Toast (`ImeHintPolicy`, Muster des Tastatur-Knopfs); kein `HelpActivity`-Start, kein Pausieren — der #107-Vertrag ist für den neuen Knopf aufgelöst, die Hilfe bleibt über Settings → About erreichbar → [ime-field](decisions/ime-field.md)
 * 2026-12-12: #284 — Back aus der Workbench startet kein Diktat mehr: ein EIN-SCHUSS-Bind-Gate (app-scoper `workbenchExitMs`, `WORKBENCH_EXIT_WINDOW_MS = 2 s` inklusive, konsumiert vom nächsten Bind) macht aus `FRESH_START` im IDLE-Zweig ein `NONE` — die Tastatur darf zurückkommen, nur nicht aufnehmen; PAUSED/RECORDING/PROCESSING byte-gleich, ausdrücklich nicht der gelöschte #177-Park → [session-lifecycle](decisions/session-lifecycle.md)
@@ -53,7 +54,7 @@ body.
 * 2026-12-10: #264 — das Teilen-PAAR: Glyph = Picker, App-Logo = Direktversand auf einem dezenten Disc (`logo_chip`) → [workbench](decisions/workbench.md)
 * 2026-12-10: #257 — Inhalte tragen keinen eigenen Rahmen: die Leisten sind der Rahmen, EIN Texteinzug von 8 dp → [workbench](decisions/workbench.md)
 * 2026-12-10: #256 — die Leiste IST der Kopf des Feldes; beide Beschriftungszeilen sind gelöscht, der Zugriffs-Knopf ist der einzige Schalter → [workbench](decisions/workbench.md)
-* 2026-12-10: #255 — JEDES Feld trägt seine Leiste oben UND unten, in JEDEM Zustand (vier Leisten pro Seite) → [workbench](decisions/workbench.md)
+* 2026-12-10: #255 — JEDES Feld trägt seine Leiste oben UND unten, in JEDEM Zustand (vier Leisten pro Seite) — **abgelöst 2026-12-13 durch #288 (drei Leisten, Naht geteilt, Polished per Tipp)** → [workbench](decisions/workbench.md)
 * 2026-12-10: #253 — der Zugriffs-Knopf ist ein Modul (Chevron zuerst, Feld-Icon, 48 dp), die Chevron-Regel ist rein → [workbench](decisions/workbench.md)
 * 2026-12-10: #251 — die Polished-Leiste ist ein Modul (neutrale Pille), zweimal eingebunden → [workbench](decisions/workbench.md)
 * 2026-12-09: #249 — **das Sandwich**: zwei GLEICHE Leisten je Feld in jedem Zustand, die 14 Owner-Regeln; löst den #239-RAW-Vertrag, die #244-Leisten-Regel samt Deckel und #240 „die Seite bewegt sich nicht" ab → [workbench](decisions/workbench.md)

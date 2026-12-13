@@ -157,22 +157,27 @@ object ContrastMatrix {
     /**
      * #244/#256: the collapsed-EMPTY state — both fields collapsed on the
      * empty compose slot, so BOTH "None Yet" placeholders (tertiary tone) are
-     * on the page and get measured; the sticky bar is visible too. #256: the
-     * fields are folded with the access button that heads each field's bar.
+     * on the page and get measured; the bars are visible too.
+     *
+     * #288 (V8, an honest correction): the two clicks of the old version
+     * pressed each field's access button, which OPENED both fields — the screen
+     * called "collapsed empty" measured the open state, and the placeholders it
+     * was named after were `gone`. Since #270 finding 13 the entry page already
+     * IS both-collapsed, so the state needs no click at all.
      */
     private fun workbenchCollapsedEmpty(themeRes: Int): Screen {
         val activity = launch(WorkbenchActivity::class.java, themeRes)
-        activity.findViewById<View>(R.id.raw_bar_top)
-            .findViewById<View>(R.id.raw_bar_toggle).performClick()
-        activity.findViewById<View>(R.id.polished_bar_top)
-            .findViewById<View>(R.id.polished_bar_toggle).performClick()
         return Screen(SCREEN_WORKBENCH_COLLAPSED_EMPTY, activity.findViewById(android.R.id.content))
     }
 
     /**
-     * #244: the collapsed-PREVIEW state — a stored dictation carries raw
-     * text; Raw collapsed shows the greyed preview area (secondary tone),
-     * Polished stays expanded. #256: folded via the bar's access button.
+     * #244: the collapsed-PREVIEW state — a stored dictation carries raw text;
+     * Raw collapsed shows the greyed preview area (secondary tone).
+     *
+     * #288 (V8): the old version clicked the Raw bar's access button, which
+     * OPENED the field — this screen measured the editable field under the
+     * name "raw preview". With no click, the preview it is named after is what
+     * shows (the entry rests collapsed, #270 finding 13).
      */
     private fun workbenchPreview(themeRes: Int): Screen {
         val store = com.georgernstgraf.polishedrecognition.dictation.DictationStore(
@@ -181,8 +186,6 @@ object ContrastMatrix {
         store.append("Vorschautext des diktierten Rohstands")
         val activity = launch(WorkbenchActivity::class.java, themeRes)
         activity.findViewById<View>(R.id.workbench_next).performClick()
-        activity.findViewById<View>(R.id.raw_bar_top)
-            .findViewById<View>(R.id.raw_bar_toggle).performClick()
         return Screen(SCREEN_WORKBENCH_PREVIEW, activity.findViewById(android.R.id.content))
     }
 

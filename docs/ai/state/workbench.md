@@ -5,13 +5,47 @@ description: The Workbench pages, the entry model, the polish sites and the reco
 tags: [knowledge, state, workbench]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:52Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:56Z }
-sources: ["#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270", "#271", "#279"]
+sources: ["#288", "#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270", "#271", "#279"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #288 — drei Leisten, Naht geteilt, Polished klappt per Tipp (2026-12-13, umgesetzt — Gerätecheck offen)
+
+- **Was:** die Seite zeigt DREI Leisten statt vier. Die Felder teilen sich die Leiste an der
+  Naht (`raw_bar_middle`, `layout/workbench_bar_middle.xml`): Raw-Kopfzeile
+  (Zugriff · Sprache · Umbruch) + Raw-Aktionen (✦ · Kopieren · Teilen-PAAR) **plus** die zwei
+  Polished-Aktionen ✕/⇧ (`middle_bar_trash`/`middle_bar_promote`, `ui/PolishedActions`).
+  Das Raw-Pill ist dafür in zwei Zeilen-Module zerlegt (`workbench_bar_raw_head.xml`,
+  `workbench_bar_raw_actions.xml`), weil die Naht-Leiste beide wiederverwendet.
+- **Interaktion (Owner Q1):** die Polished-Leiste trägt keinen Zugriffs-Knopf mehr;
+  `ic_field_polished.xml` und `workbench_polished_toggle_desc` sind gelöscht (Q6). Das offene
+  `workbench_polished` schaltet per Tipp um (`togglePolishedFromField`), die Vorschau bleibt
+  der Weg hinein (#258). Raw klappt nur AUF (`workbench_raw` hat bewusst keinen Listener) und
+  behält `raw_bar_toggle` in der oberen und in der Naht-Leiste.
+- **Umbruch:** `ui/RawBar(extraColumns = …)` zählt ✕/⇧ in `fixedPx` (48·7 + 44 = 380) — auf
+  400 dp bricht die Naht-Leiste um, während das Raw-Pill dort noch in eine Zeile passt
+  (`WorkbenchBarArrangementTest` pinnt beide).
+- **Kleben:** `pinBars` nimmt einen optionalen oberen Balken (`null` für Polished), und
+  `StickyBars.heldBars` sagt der Arithmetik, wie viele Leisten ein Bereich hält (Raw 2,
+  Polished 1) — der Ein-Leisten-Fall ist ein eigener Tabellentest.
+- **Mockup-Check (#289):** `scripts/check-ui-mockup.py` prüft die MENGE DER GALERIE
+  (`<nav class="tiles">` in `docs/design/ui/index.html`) statt `Path.glob('*.html')`; Exit 2
+  bei fehlender/leerer Galerie, eine Skizzen-Zeile für Dateien ohne Galerie-Eintrag (die
+  Galerie selbst ausgenommen). Die zwei Owner-Skizzen bleiben versioniert und ungeprüft.
+  Testfall: `scripts/check_ui_mockup_test.py`, im pre-push verdrahtet.
+- **Kontrast (V8, Nebenbefund):** die zwei Workbench-Screens von `ContrastMatrix` hießen
+  „collapsed empty" und „raw preview", klickten aber die Zugriffs-Knöpfe und maßen damit den
+  OFFENEN Zustand. Sie bauen jetzt den Zustand, den ihr Name nennt; die Report-Zeilen ändern
+  sich entsprechend (app-Theme weiter bei null Verletzungen).
+- **Verifikation:** `python3 scripts/check-ui-mockup.py` → 0 Fehler + zwei Skizzen;
+  `./gradlew test lintDebug --rerun-tasks` grün (Zahlen im Abschlussbericht); `assembleRelease`
+  grün.
+- **Owner-Check (offen, Liste im Issue):** eine Leiste an der Naht; Polished per Tipp zu;
+  Raw per Chevron zu; Kleben oben/mitte/unten; kurze Seite; schmales Gerät.
 
 ## #279 — der Deckel der unteren Vorschau ist der freie Platz bis zur Pille (2026-12-12, GESCHLOSSEN — Owner-Verdikt am Gerät durch)
 

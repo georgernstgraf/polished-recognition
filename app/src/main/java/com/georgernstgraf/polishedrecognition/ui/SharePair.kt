@@ -12,11 +12,11 @@ import kotlin.math.roundToInt
 
 /**
  * #264: the share PAIR of a field bar — `layout/workbench_bar_share.xml`,
- * included by BOTH bar modules, i.e. FOUR times on the page (Raw top/bottom,
- * Polished top/bottom). Because both bars inflate the same file, `bar_share_pick`
- * and `bar_share_direct` exist twice per bar type: this wrapper resolves them
- * from its OWN root — one instance per copy, created and owned by
- * [RawBar]/[PolishedBar] (the #250/#251/#253 module pattern).
+ * included by the Raw action row and the Polished bar, i.e. THREE times on the
+ * page since #288 (Raw top, the seam bar, Polished bottom). Because they inflate
+ * the same file, `bar_share_pick` and `bar_share_direct` exist once per bar:
+ * this wrapper resolves them from its OWN root — one instance per bar, created
+ * and owned by [RawBar]/[PolishedBar] (the #250/#251/#253 module pattern).
  *
  * Two buttons, two meanings (epic #249, rule 12):
  *  - the GLYPH always opens the app chooser — the share path of #244, unchanged;
@@ -28,7 +28,7 @@ import kotlin.math.roundToInt
  *    re-renders (the dummy returns, the picker stays one tap away).
  *
  * The tint is the bar's, not this file's: the layout declares no colour (all
- * four bars pin `pill_content` since #270), the constructor copies the
+ * every bar pins `pill_content` since #270), the constructor copies the
  * `imageTintList` of an action button of the bar that owns this copy (the
  * [FieldToggle] rule of #253). Only the glyph is ever tinted: a foreign app's
  * logo — and its placeholder — keep their own colours (rule R2/N2).
@@ -116,7 +116,7 @@ internal class SharePair(private val root: View, tintSource: ImageView) {
      * shared yet, no target, or no icon for the remembered package), the
      * #270 DUMMY (`ic_share_target_placeholder`). #270: the slot NEVER
      * hides — the owner wants the "share to the last app" place visible on
-     * all four bars from the first start, and a placeholder only needs to
+     * every bar from the first start, and a placeholder only needs to
      * say "an app logo will sit here", so it stays untinted like the logo
      * (its colour lives in the drawable). The glyph is untouched either way:
      * the picker is the fallback, and it is never the logo.

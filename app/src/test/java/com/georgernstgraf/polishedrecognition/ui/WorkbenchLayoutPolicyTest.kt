@@ -51,12 +51,29 @@ class WorkbenchLayoutPolicyTest {
      * #250: the Raw bar is ONE definition, included twice from [layout] — the
      * assertions that used to scan the whole page must read BOTH files, or
      * they silently lose exactly the views this ticket moved.
+     *
+     * #288: the definition is a SHELL of two row modules — the head
+     * (`raw_bar_head`) and the action row (`raw_bar_actions`) — because the
+     * seam bar reuses both. A scan that reads only the shell sees two
+     * `<include>`s and nothing else.
      */
     private val rawBarLayout: File = File(moduleDir(), "src/main/res/layout/workbench_bar_raw.xml")
+    private val rawHeadLayout: File =
+        File(moduleDir(), "src/main/res/layout/workbench_bar_raw_head.xml")
+    private val rawActionsLayout: File =
+        File(moduleDir(), "src/main/res/layout/workbench_bar_raw_actions.xml")
 
     /**
-     * #251: the Polished bar is its own definition too — a THIRD file every
-     * whole-page scan must read, or the five Polished buttons drop out of the
+     * #288: the SEAM bar — the third bar of the page, the Raw head and action
+     * row plus the two Polished actions. Its own file, so every whole-page
+     * scan must read it too.
+     */
+    private val middleBarLayout: File =
+        File(moduleDir(), "src/main/res/layout/workbench_bar_middle.xml")
+
+    /**
+     * #251: the Polished bar is its own definition too — a file every
+     * whole-page scan must read, or the Polished buttons drop out of the
      * rules silently (the #250 round-1 blocker, repeated).
      */
     private val polishedBarLayout: File =
@@ -80,8 +97,9 @@ class WorkbenchLayoutPolicyTest {
 
     /** Every layout file of the Workbench screen (page + all bar modules). */
     private fun allWorkbenchLayouts(): List<Element> =
-        parse(layout) + parse(rawBarLayout) + parse(polishedBarLayout) +
-            parse(toggleLayout) + parse(shareLayout)
+        parse(layout) + parse(rawBarLayout) + parse(rawHeadLayout) +
+            parse(rawActionsLayout) + parse(middleBarLayout) +
+            parse(polishedBarLayout) + parse(toggleLayout) + parse(shareLayout)
 
     /** #213 icon wave: the WorkbenchIconButton style lives next to AppButton. */
     private val themes: File = File(moduleDir(), "src/main/res/values/themes.xml")
@@ -201,12 +219,14 @@ class WorkbenchLayoutPolicyTest {
         // section — an <include> of the ONE Polished-bar definition, without
         // height weight and without own side margins (the content's 16dp
         // padding is the page inset, exactly where the bar sat beside the
-        // root's edge before).
+        // root's edge before). #288: the Polished section starts with the
+        // PREVIEW now — its top bar is gone, the seam bar above the field
+        // belongs to the Raw section.
         val polishedChildren = childrenOf("workbench_polished_section")
         assertWithMessage(
-            "the Polished section must end with the bottom bar (#266):\n$polishedChildren"
+            "the Polished section must open with its preview and end with the bottom bar " +
+                "(#266/#288):\n$polishedChildren"
         ).that(polishedChildren).containsExactly(
-            "polished_bar_top",
             "workbench_polished_preview_scroll",
             "workbench_polished",
             "workbench_polished_spacer",
@@ -250,12 +270,12 @@ class WorkbenchLayoutPolicyTest {
             .that(parse(layout).first { it.attributes["android:id"] == "@+id/raw_bar_top" }
                 .attributes["android:layout_marginTop"]).isNull()
 
-        assertWithMessage("the Raw section must read bar · preview · field · bar (#266/#267)")
+        assertWithMessage("the Raw section must read bar · preview · field · seam bar (#266/#267/#288)")
             .that(childrenOf("workbench_raw_section")).containsExactly(
                 "raw_bar_top",
                 "workbench_raw_preview_scroll",
                 "workbench_raw",
-                "raw_bar_bottom",
+                "raw_bar_middle",
             ).inOrder()
 
         // The Polished section absorbs the leftover height of a SHORT page
@@ -284,8 +304,9 @@ class WorkbenchLayoutPolicyTest {
      * leftover actions → empty hint → Raw section → Polished section. #266
      * nested each field's bars AND content into its own section, so the
      * content's direct children are exactly that list (the whole detail lives
-     * in the section test and in `childrenOf`). The bottom Polished bar is
-     * the scroll's sibling no longer — it is its section's last child.
+     * in the section test and in `childrenOf`). #288: the page carries THREE
+     * bars — the Raw section ends with the SEAM bar, the Polished section
+     * starts with its preview.
      */
     @Test
     fun `the field bars frame their field in document order`() {
@@ -297,8 +318,7 @@ class WorkbenchLayoutPolicyTest {
             "raw_bar_top",
             "workbench_raw_preview_scroll",
             "workbench_raw",
-            "raw_bar_bottom",
-            "polished_bar_top",
+            "raw_bar_middle",
             "workbench_polished_preview_scroll",
             "workbench_polished",
         )
@@ -316,28 +336,27 @@ class WorkbenchLayoutPolicyTest {
             }
         }
         // #256: Raw bar 1 above the Raw content; the preview and the field
-        // between the bars; bar 2 below the field — and nothing between the
-        // bar and its content any more (the caption row is gone).
+        // between the bars; the SEAM bar below the field — and nothing between
+        // the bar and its content any more (the caption row is gone).
         for (id in listOf("workbench_raw_preview_scroll", "workbench_raw")) {
             if (at(id) < at("raw_bar_top")) {
                 violations += "$id must follow the Raw bar copy 1 (#244)"
             }
-            if (at(id) > at("raw_bar_bottom")) {
-                violations += "$id must precede the Raw bar copy 2 (#244)"
+            if (at(id) > at("raw_bar_middle")) {
+                violations += "$id must precede the seam bar (#244/#288)"
             }
         }
         if (at("workbench_raw_preview_scroll") > at("workbench_raw")) {
             violations += "the preview area must precede the editable field (#267)"
         }
-        // #256: Polished bar 1 above the Polished content; the preview
-        // scroller (its two TextViews inside) and the field below it and
-        // above the sticky bar.
+        // #288: the Polished field sits BELOW the seam bar — that bar is the
+        // one it shares with Raw now, so it must not precede the seam.
         for (id in listOf(
             "workbench_polished_preview_scroll",
             "workbench_polished",
         )) {
-            if (at(id) < at("polished_bar_top")) {
-                violations += "$id must follow the Polished bar copy 1 (#244)"
+            if (at(id) < at("raw_bar_middle")) {
+                violations += "$id must follow the seam bar (#288)"
             }
         }
 
@@ -362,8 +381,9 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #244: both copies of a bar carry IDENTICAL children — the
-     * duplication the owner asked for is honest duplication.
+     * #244: the bar copies carry IDENTICAL children — the duplication the
+     * owner asked for is honest duplication. #288: three bars, one seam, and
+     * the Raw definition is a shell of two row modules the seam bar reuses.
      */
     @Test
     fun `both copies of a field bar carry identical children`() {
@@ -374,28 +394,45 @@ class WorkbenchLayoutPolicyTest {
             it.name == "include" && it.attributes["layout"] == "@layout/workbench_bar_raw"
         }
         assertWithMessage(
-            "both Raw bars must include the same definition:\n" +
+            "the Raw bars must include the same definition:\n" +
                 includes.map { it.attributes["android:id"] }
         ).that(includes.map { it.attributes["android:id"] }).containsExactly(
             "@+id/raw_bar_top",
-            "@+id/raw_bar_bottom",
         ).inOrder()
 
-        // The shared definition's root carries no id on purpose (the three
+        // #288: the SEAM bar is the Raw bar plus the two Polished actions —
+        // its own module, included once.
+        val middleIncludes = parse(layout).filter {
+            it.name == "include" && it.attributes["layout"] == "@layout/workbench_bar_middle"
+        }
+        assertWithMessage(
+            "the seam bar must be the ONE middle definition:\n" +
+                middleIncludes.map { it.attributes["android:id"] }
+        ).that(middleIncludes.map { it.attributes["android:id"] }).containsExactly(
+            "@+id/raw_bar_middle",
+        ).inOrder()
+
+        // The shared definition's root carries no id on purpose (the
         // copy-specific attributes live at the includes) — hence childrenOfRoot.
-        // #265: the pill is TWO rows of its own (`raw_bar_head` = access button
-        // + language, `raw_bar_actions` = the action buttons); the one-row
-        // arrangement is the same tree with the root's orientation switched, so
-        // the modules stay one definition.
+        // #265/#288: the shell is TWO row modules; the rows themselves are
+        // their own files because the seam bar includes both.
         val rawBar = childrenOfRoot(rawBarLayout)
         assertWithMessage(
-            "the Raw bar definition must read head row · action row:\n$rawBar"
+            "the Raw bar definition must read head module · action module:\n$rawBar"
         ).that(rawBar).containsExactly(
-            "raw_bar_head",
-            "raw_bar_actions",
+            "<include>",
+            "<include>",
         ).inOrder()
+        assertWithMessage("the Raw bar's two rows must be the shared modules")
+            .that(
+                parse(rawBarLayout).filter { it.parent == 0 }
+                    .map { it.attributes["layout"] }
+            ).containsExactly(
+                "@layout/workbench_bar_raw_head",
+                "@layout/workbench_bar_raw_actions",
+            ).inOrder()
 
-        val rawHead = childrenOf("raw_bar_head", rawBarLayout)
+        val rawHead = childrenOfRoot(rawHeadLayout)
         assertWithMessage(
             "row 1 must read access button · language · wrap spinner (#242):\n$rawHead"
         ).that(rawHead).containsExactly(
@@ -404,7 +441,7 @@ class WorkbenchLayoutPolicyTest {
             "raw_bar_wrap",
         ).inOrder()
 
-        val rawActions = childrenOf("raw_bar_actions", rawBarLayout)
+        val rawActions = childrenOfRoot(rawActionsLayout)
         assertWithMessage(
             "row 2 must read polish · copy · share pair:\n$rawActions"
         ).that(rawActions).containsExactly(
@@ -413,37 +450,60 @@ class WorkbenchLayoutPolicyTest {
             "raw_bar_share",
         ).inOrder()
 
-        // #251: the Polished bar is ONE definition too — both copies include
-        // `workbench_bar_polished.xml`, so "identical children" is a property
-        // of the includes, not of two hand-copied blocks.
+        // #288: the seam bar = the same head, and a row that carries the same
+        // action module plus the two Polished actions (six equal columns).
+        val middleBar = childrenOfRoot(middleBarLayout)
+        assertWithMessage(
+            "the seam bar must read head module · the six-column action row:\n$middleBar"
+        ).that(middleBar).containsExactly(
+            "<include>",
+            "middle_bar_actions",
+        ).inOrder()
+        assertWithMessage("the seam bar's head must be the SHARED head module")
+            .that(
+                parse(middleBarLayout).filter { it.parent == 0 }
+                    .map { it.attributes["layout"] }
+            ).containsExactly(
+                "@layout/workbench_bar_raw_head",
+                null,
+            ).inOrder()
+        assertWithMessage(
+            "the seam bar's row 2 must read the Raw actions · ✕ · ⇧:\n" +
+                childrenOf("middle_bar_actions", middleBarLayout)
+        ).that(childrenOf("middle_bar_actions", middleBarLayout)).containsExactly(
+            "<include>",
+            "middle_bar_trash",
+            "middle_bar_promote",
+        ).inOrder()
+
+        // #251: the Polished bar is ONE definition — included ONCE since #288.
         val polishedIncludes = parse(layout).filter {
             it.name == "include" && it.attributes["layout"] == "@layout/workbench_bar_polished"
         }
         assertWithMessage(
-            "both Polished bars must include the same definition:\n" +
+            "the Polished bar must be included exactly once (#288):\n" +
                 polishedIncludes.map { it.attributes["android:id"] }
         ).that(polishedIncludes.map { it.attributes["android:id"] }).containsExactly(
-            "@+id/polished_bar_top",
             "@+id/polished_bar_bottom",
         ).inOrder()
 
         // The shared definition's root carries no id on purpose (the
         // copy-specific attributes live at the includes) — hence childrenOfRoot.
-        // #259: no polish button — polish again is the Raw bar's ✦.
+        // #259/#288: no polish button (polish again is the Raw ✦) and no access
+        // button (a tap on the text toggles the field).
         val polishedBar = childrenOfRoot(polishedBarLayout)
         assertWithMessage(
-            "the Polished bar definition must read access button · trash · promote · copy · share:\n$polishedBar"
+            "the Polished bar definition must read trash · promote · copy · share:\n$polishedBar"
         ).that(polishedBar).containsExactly(
-            "polished_bar_toggle",
             "polished_bar_trash",
             "polished_bar_promote",
             "polished_bar_copy",
             "polished_bar_share",
         ).inOrder()
 
-        // #264: the share entry of both bars is the SAME module — the pair
+        // #264: the share entry of every bar is the SAME module — the pair
         // (glyph + app logo) exists once, not as two hand-copies.
-        for (barFile in listOf(rawBarLayout, polishedBarLayout)) {
+        for (barFile in listOf(rawActionsLayout, polishedBarLayout)) {
             val shareIncludes = parse(barFile).filter {
                 it.name == "include" &&
                     it.attributes["layout"] == "@layout/workbench_bar_share"
@@ -793,10 +853,10 @@ class WorkbenchLayoutPolicyTest {
      */
     @Test
     fun `the polish sparkle stands at 180 degrees`() {
-        val rawButtons = parse(rawBarLayout).filter { it.name == "ImageButton" }
+        val rawButtons = parse(rawActionsLayout).filter { it.name == "ImageButton" }
         val polish = rawButtons.firstOrNull {
             it.attributes["android:id"] == "@+id/raw_bar_polish"
-        } ?: throw AssertionError("workbench_bar_raw.xml declares no raw_bar_polish")
+        } ?: throw AssertionError("workbench_bar_raw_actions.xml declares no raw_bar_polish")
 
         assertWithMessage(
             "line ${polish.line}: raw_bar_polish must carry android:rotation=\"180\" (#270)"
@@ -919,14 +979,15 @@ class WorkbenchLayoutPolicyTest {
      */
     @Test
     fun `every field bar carries the share pair`() {
-        // The two includes are the four slots on the page (two per bar type).
+        // The includes are the three slots on the page (one per bar).
         val shareIds = listOf(
             "@+id/raw_bar_share",
             "@+id/polished_bar_share",
         )
-        val includes = (parse(rawBarLayout) + parse(polishedBarLayout)).filter {
-            it.attributes["android:id"] in shareIds
-        }
+        val includes =
+            (parse(rawActionsLayout) + parse(polishedBarLayout)).filter {
+                it.attributes["android:id"] in shareIds
+            }
         assertWithMessage(
             "the share includes declare fewer than their two slots — the scan is vacuous"
         ).that(includes.map { it.attributes["android:id"] }).hasSize(2)
@@ -1033,32 +1094,47 @@ class WorkbenchLayoutPolicyTest {
 
     /**
      * #253: the access button is ONE module (`workbench_field_toggle.xml`),
-     * included as the FIRST child of both bar definitions — epic #249 rule 5,
+     * included as the FIRST child of the Raw bar's head row — epic #249 rule 5,
      * "Chevron zuerst, dann Feld-Icon" (the `[> SPR]` / `[> DIA]` legend of the
      * owner's sketch): a 48-dp clickable target, the 16-dp chevron and the
      * 26-dp field icon 2 dp apart, and NO colour of its own — the tint is
-     * adopted per bar in `ui/FieldToggle` (all four bars pin the same
+     * adopted per bar in `ui/FieldToggle` (every bar pins the same
      * `pill_content` since #270, but the adoption rule is what keeps this
      * file colour-free).
+     *
+     * #288 (owner decision Q1): only the RAW field still has this button —
+     * the Polished field toggles on a tap on its own text, so
+     * `polished_bar_toggle` and `ic_field_polished` are gone.
      */
     @Test
-    fun `the access button heads both field bars as one 48dp target`() {
-        for ((barFile, toggleId) in listOf(
-            rawBarLayout to "raw_bar_toggle",
-            polishedBarLayout to "polished_bar_toggle",
-        )) {
-            val includes = parse(barFile).filter {
-                it.name == "include" &&
-                    it.attributes["layout"] == "@layout/workbench_field_toggle"
-            }
-            assertWithMessage("${barFile.name} must include the access button exactly once")
-                .that(includes.map { it.attributes["android:id"] })
-                .containsExactly("@+id/$toggleId")
+    fun `the access button heads the raw bar as one 48dp target`() {
+        val includes = parse(rawHeadLayout).filter {
+            it.name == "include" &&
+                it.attributes["layout"] == "@layout/workbench_field_toggle"
         }
-        assertWithMessage("${rawBarLayout.name}: the access button must HEAD row 1 (#265)")
-            .that(childrenOf("raw_bar_head", rawBarLayout).first()).isEqualTo("raw_bar_toggle")
-        assertWithMessage("${polishedBarLayout.name}: the access button must HEAD the bar")
-            .that(childrenOfRoot(polishedBarLayout).first()).isEqualTo("polished_bar_toggle")
+        assertWithMessage("the Raw head must include the access button exactly once")
+            .that(includes.map { it.attributes["android:id"] })
+            .containsExactly("@+id/raw_bar_toggle")
+        assertWithMessage("the access button must HEAD row 1 (#265)")
+            .that(childrenOfRoot(rawHeadLayout).first()).isEqualTo("raw_bar_toggle")
+
+        // #288: the seam bar reuses that head module, so its row 1 carries the
+        // same button — the toggle-close the owner asked for.
+        assertWithMessage("the seam bar's row 1 must be the shared head module")
+            .that(
+                parse(middleBarLayout).filter { it.parent == 0 }
+                    .map { it.attributes["layout"] }.first()
+            ).isEqualTo("@layout/workbench_bar_raw_head")
+
+        // #288 (Q6): the Polished bar carries no access button at all.
+        val polishedToggles = parse(polishedBarLayout).filter {
+            it.name == "include" &&
+                it.attributes["layout"] == "@layout/workbench_field_toggle"
+        }
+        assertWithMessage(
+            "the Polished bar must carry NO access button (#288 Q1):\n" +
+                polishedToggles.map { it.attributes["android:id"] }
+        ).that(polishedToggles).isEmpty()
 
         val elements = parse(toggleLayout)
         val root = elements.first()
@@ -1139,7 +1215,8 @@ class WorkbenchLayoutPolicyTest {
             .that(root.attributes["android:background"]).isEqualTo("@drawable/accent_pill")
 
         // Row 1 — access button + language, horizontal in BOTH arrangements.
-        val head = parse(rawBarLayout).first { it.attributes["android:id"] == "@+id/raw_bar_head" }
+        // #288: the row is its own module (the seam bar includes it too).
+        val head = parse(rawHeadLayout).first { it.attributes["android:id"] == "@+id/raw_bar_head" }
         assertWithMessage("row 1 must be a DividedRow")
             .that(head.name).isEqualTo(DIVIDED_ROW)
         assertWithMessage("row 1 must be horizontal — it never stacks")
@@ -1147,9 +1224,9 @@ class WorkbenchLayoutPolicyTest {
         assertWithMessage("row 1 spans the pill")
             .that(head.attributes["android:layout_width"]).isEqualTo("match_parent")
 
-        // Row 2 — the action buttons as equal columns.
+        // Row 2 — the action buttons as equal columns (its own module, #288).
         val actions =
-            parse(rawBarLayout).first { it.attributes["android:id"] == "@+id/raw_bar_actions" }
+            parse(rawActionsLayout).first { it.attributes["android:id"] == "@+id/raw_bar_actions" }
         assertWithMessage("row 2 must be a DividedRow")
             .that(actions.name).isEqualTo(DIVIDED_ROW)
         assertWithMessage("row 2 must be horizontal")
@@ -1157,7 +1234,7 @@ class WorkbenchLayoutPolicyTest {
         assertWithMessage("row 2 spans the pill")
             .that(actions.attributes["android:layout_width"]).isEqualTo("match_parent")
 
-        val elements = parse(rawBarLayout)
+        val elements = parse(rawActionsLayout)
         val actionColumnIds = listOf(
             "@+id/raw_bar_polish",
             "@+id/raw_bar_copy",
@@ -1166,7 +1243,7 @@ class WorkbenchLayoutPolicyTest {
         val violations = mutableListOf<String>()
         for (id in actionColumnIds) {
             val column = elements.firstOrNull { it.attributes["android:id"] == id }
-                ?: throw AssertionError("workbench_bar_raw.xml declares no $id")
+                ?: throw AssertionError("workbench_bar_raw_actions.xml declares no $id")
             if (column.attributes["android:layout_width"] != "0dp") {
                 violations += "line ${column.line} $id: layout_width=" +
                     "${column.attributes["android:layout_width"]} — an equal column is 0dp"
@@ -1182,7 +1259,8 @@ class WorkbenchLayoutPolicyTest {
         ).that(violations).isEmpty()
 
         // The language takes the rest of row 1 in the one-row arrangement.
-        val language = elements.first { it.attributes["android:id"] == "@+id/raw_bar_language" }
+        val language = parse(rawHeadLayout)
+            .first { it.attributes["android:id"] == "@+id/raw_bar_language" }
         assertWithMessage("the language choice must take the remaining width (weight 1)")
             .that(language.attributes["android:layout_width"]).isEqualTo("0dp")
         assertWithMessage("the language choice must take the remaining width (weight 1)")
@@ -1209,9 +1287,9 @@ class WorkbenchLayoutPolicyTest {
      */
     @Test
     fun `the wrap spinner is a compact row-1 slot of the pill`() {
-        val spinner = parse(rawBarLayout)
+        val spinner = parse(rawHeadLayout)
             .firstOrNull { it.attributes["android:id"] == "@+id/raw_bar_wrap" }
-            ?: throw AssertionError("workbench_bar_raw.xml declares no raw_bar_wrap")
+            ?: throw AssertionError("workbench_bar_raw_head.xml declares no raw_bar_wrap")
         assertWithMessage("the spinner is a Spinner")
             .that(spinner.name).isEqualTo("Spinner")
         assertWithMessage("the spinner is a fixed 44-dp slot (ui/RawBar counts this width)")
@@ -1223,7 +1301,7 @@ class WorkbenchLayoutPolicyTest {
         assertWithMessage("the spinner is a dropdown (epic #249's pill, not a dialog)")
             .that(spinner.attributes["android:spinnerMode"]).isEqualTo("dropdown")
         assertWithMessage("the spinner belongs to row 1 (#249 rule 3)")
-            .that(childrenOf("raw_bar_head", rawBarLayout)).contains("raw_bar_wrap")
+            .that(childrenOfRoot(rawHeadLayout)).contains("raw_bar_wrap")
 
         val item = parse(File(moduleDir(), "src/main/res/layout/workbench_wrap_spinner_item.xml"))
         val label = item.first()
@@ -1256,7 +1334,6 @@ class WorkbenchLayoutPolicyTest {
             .that(root.attributes["android:orientation"]).isEqualTo("horizontal")
 
         val columns = listOf(
-            "@+id/polished_bar_toggle",
             "@+id/polished_bar_trash",
             "@+id/polished_bar_promote",
             "@+id/polished_bar_copy",
@@ -1285,8 +1362,8 @@ class WorkbenchLayoutPolicyTest {
         val share = elements.first { it.attributes["android:id"] == "@+id/polished_bar_share" }
         assertWithMessage("the share pair spans two columns while its logo exists (#264/#265)")
             .that(share.attributes["android:layout_weight"]).isEqualTo("2")
-        assertWithMessage("the access button is the FIRST column (rule 5)")
-            .that(childrenOfRoot(polishedBarLayout).first()).isEqualTo("polished_bar_toggle")
+        assertWithMessage("the bin is the FIRST column since the access button is gone (#288)")
+            .that(childrenOfRoot(polishedBarLayout).first()).isEqualTo("polished_bar_trash")
     }
 
     /**
@@ -1297,15 +1374,18 @@ class WorkbenchLayoutPolicyTest {
      */
     @Test
     fun `every bar row draws its own dividers in the keyboard bar's colour`() {
-        val rows = (parse(rawBarLayout) + parse(polishedBarLayout) + parse(shareLayout))
+        val rows = (parse(rawBarLayout) + parse(rawHeadLayout) + parse(rawActionsLayout) +
+            parse(middleBarLayout) + parse(polishedBarLayout) + parse(shareLayout))
             .filter { it.name == DIVIDED_ROW }
         assertWithMessage(
-            "both pills' outer rows, the pill's two rows and the share pair's row must all " +
-                "be DividedRows:\n${rows.map { it.attributes["android:id"] }}"
+            "every bar row of the three bars and the share pair must be a DividedRow " +
+                "(#288: the seam bar brings two more):\n${rows.map { it.attributes["android:id"] }}"
         ).that(rows.map { it.attributes["android:id"] }).containsExactly(
             null,
             "@+id/raw_bar_head",
             "@+id/raw_bar_actions",
+            null,
+            "@+id/middle_bar_actions",
             null,
             null,
         ).inOrder()

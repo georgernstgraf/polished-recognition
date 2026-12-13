@@ -133,33 +133,55 @@ class WorkbenchBarArrangementTest {
 
     @Test
     @Config(qualifiers = "w412dp-h892dp")
-    fun `the polished bar spreads its buttons as columns in both copies`() {
+    fun `the polished bar spreads its buttons as columns`() {
         val activity = launch()
 
-        for (barId in listOf(R.id.polished_bar_top, R.id.polished_bar_bottom)) {
-            val bar = activity.findViewById<View>(barId)
-            for (childId in listOf(
-                R.id.polished_bar_toggle,
-                R.id.polished_bar_trash,
-                R.id.polished_bar_promote,
-                R.id.polished_bar_copy,
-            )) {
-                val column = bar.findViewById<View>(childId)
-                assertThat(column.width()).isEqualTo(0)
-                assertThat(column.weight()).isEqualTo(1f)
-            }
-            // #270: the pair ALWAYS spans two columns — the dummy keeps the
-            // second slot alive before the first pick (#264).
-            assertThat(bar.findViewById<View>(R.id.polished_bar_share).weight()).isEqualTo(2f)
+        // #288: ONE Polished bar, and no access button — four slots, one of
+        // them double, so five equal columns.
+        val bar = activity.findViewById<View>(R.id.polished_bar_bottom)
+        for (childId in listOf(
+            R.id.polished_bar_trash,
+            R.id.polished_bar_promote,
+            R.id.polished_bar_copy,
+        )) {
+            val column = bar.findViewById<View>(childId)
+            assertThat(column.width()).isEqualTo(0)
+            assertThat(column.weight()).isEqualTo(1f)
         }
+        // #270: the pair ALWAYS spans two columns — the dummy keeps the
+        // second slot alive before the first pick (#264).
+        assertThat(bar.findViewById<View>(R.id.polished_bar_share).weight()).isEqualTo(2f)
 
         // The logo swaps in without moving the count (#270).
         activity.showShareLogo()
-        for (barId in listOf(R.id.polished_bar_top, R.id.polished_bar_bottom)) {
-            assertThat(
-                activity.findViewById<View>(barId)
-                    .findViewById<View>(R.id.polished_bar_share).weight()
-            ).isEqualTo(2f)
+        assertThat(bar.findViewById<View>(R.id.polished_bar_share).weight()).isEqualTo(2f)
+    }
+
+    /**
+     * #288: the SEAM bar carries NINE slots (the Raw head and actions plus ✕/⇧),
+     * so it must wrap into two rows even on a window where the Raw bar itself
+     * still fits on one line — the two extra fixed columns are what the wrap
+     * rule counts. 400 dp is exactly that window: the Raw pill needs
+     * 48·5 + 44 + 56 = 340 px inside 356, the seam bar 48·7 + 44 + 56 = 436.
+     */
+    @Test
+    @Config(qualifiers = "w400dp-h892dp")
+    fun `the seam bar wraps where the raw bar still fits one row`() {
+        val activity = launch()
+
+        val top = activity.findViewById<View>(R.id.raw_bar_top) as LinearLayout
+        val seam = activity.findViewById<View>(R.id.raw_bar_middle) as LinearLayout
+
+        assertThat(top.orientation).isEqualTo(LinearLayout.HORIZONTAL)
+        assertThat(seam.orientation).isEqualTo(LinearLayout.VERTICAL)
+        // Two rows: the action line spans the pill and its six targets are
+        // equal columns — the action module takes four of them.
+        val actionsRow = seam.findViewById<View>(R.id.middle_bar_actions)
+        assertThat(actionsRow.width()).isEqualTo(ViewGroup.LayoutParams.MATCH_PARENT)
+        assertThat(seam.findViewById<View>(R.id.raw_bar_actions).weight()).isEqualTo(4f)
+        for (childId in listOf(R.id.middle_bar_trash, R.id.middle_bar_promote)) {
+            assertThat(seam.findViewById<View>(childId).width()).isEqualTo(0)
+            assertThat(seam.findViewById<View>(childId).weight()).isEqualTo(1f)
         }
     }
 }

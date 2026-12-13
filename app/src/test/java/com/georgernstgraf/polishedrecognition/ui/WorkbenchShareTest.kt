@@ -151,7 +151,7 @@ class WorkbenchShareTest {
         val activity = launch()
         activity.showNewest()
 
-        activity.clickInBar(R.id.raw_bar_bottom, R.id.bar_share_pick)
+        activity.clickInBar(R.id.raw_bar_middle, R.id.bar_share_pick)
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
         assertThat(chooser.action).isEqualTo(Intent.ACTION_CHOOSER)
@@ -168,7 +168,7 @@ class WorkbenchShareTest {
         val activity = launch()
         activity.showNewest()
 
-        activity.clickInBar(R.id.polished_bar_top, R.id.bar_share_pick)
+        activity.clickInBar(R.id.polished_bar_bottom, R.id.bar_share_pick)
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
         val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
@@ -223,7 +223,7 @@ class WorkbenchShareTest {
         val activity = launch()
 
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.bar_share_pick)).isFalse()
-        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.bar_share_pick)).isFalse()
+        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.bar_share_pick)).isFalse()
         activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
         assertThat(Shadows.shadowOf(activity).nextStartedActivity).isNull()
     }
@@ -239,8 +239,10 @@ class WorkbenchShareTest {
         activity.showNewest()
 
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.bar_share_pick)).isTrue()
-        assertThat(activity.enabledInBar(R.id.polished_bar_top, R.id.bar_share_pick)).isFalse()
         assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.bar_share_pick)).isFalse()
+        // #288: the seam bar's pair IS the Raw pair — it follows Raw, not the
+        // Polished slot.
+        assertThat(activity.enabledInBar(R.id.raw_bar_middle, R.id.bar_share_pick)).isTrue()
     }
 
     // ---------------------------------------------------- the direct button
@@ -322,8 +324,7 @@ class WorkbenchShareTest {
 
         for (bar in listOf(
             R.id.raw_bar_top,
-            R.id.raw_bar_bottom,
-            R.id.polished_bar_top,
+            R.id.raw_bar_middle,
             R.id.polished_bar_bottom,
         )) {
             val direct = activity.inBar(bar, R.id.bar_share_direct)
@@ -443,8 +444,7 @@ class WorkbenchShareTest {
         // … and the picker never shows it: the glyph stays the share glyph.
         for (bar in listOf(
             R.id.raw_bar_top,
-            R.id.raw_bar_bottom,
-            R.id.polished_bar_top,
+            R.id.raw_bar_middle,
             R.id.polished_bar_bottom,
         )) {
             val pick = activity.buttonInBar(bar, R.id.bar_share_pick)
@@ -577,8 +577,7 @@ class WorkbenchShareTest {
         activity.renderShareTarget()
         val bars = listOf(
             R.id.raw_bar_top,
-            R.id.raw_bar_bottom,
-            R.id.polished_bar_top,
+            R.id.raw_bar_middle,
             R.id.polished_bar_bottom,
         )
         for (barId in bars) {
@@ -596,7 +595,7 @@ class WorkbenchShareTest {
             .isSameInstanceAs(logo)
 
         // The idempotent repaint: a PAGE CHANGE runs render() — the logo
-        // must survive it on all four bars (the ordering guard of #270).
+        // must survive it on all three bars (the ordering guard of #270).
         activity.showNewest()
         for (barId in bars) {
             assertThat(activity.buttonInBar(barId, R.id.bar_share_direct).drawable)
@@ -617,8 +616,14 @@ class WorkbenchShareTest {
     }
 
     /**
-     * #270 (finding 14): the pinned logo never paints past the button — the
-     * bounds are clamped to the 32-dp icon area (48-dp button, 8-dp padding).
+     * #270 (finding 14): the pinned logo never paints past the button.
+     *
+     * `SharePair.showTarget` clamps the bounds to the 32-dp icon area, and the
+     * `ImageView` re-bounds the drawable to its OWN content rect when it is
+     * set — so the observable is that rect, and it must stay inside the button.
+     * #288: the Polished bar's share column grew from six columns to five (the
+     * access button is gone), so the icon area is read from the button instead
+     * of assuming a 48-dp column.
      */
     @Test
     fun `an oversized remembered logo is pinned to the icon area`() {
@@ -631,12 +636,20 @@ class WorkbenchShareTest {
         activity.appIconLoader = { pkg -> if (pkg == "com.example.app") oversized else null }
         activity.renderShareTarget()
 
-        val density = activity.resources.displayMetrics.density
-        val iconPx = (32 * density).toInt()
-        assertThat(oversized.bounds.width()).isAtMost(iconPx)
-        assertThat(oversized.bounds.height()).isAtMost(iconPx)
-        val direct = activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_direct)
+        // The pair that painted LAST owns the shared drawable's bounds — the
+        // Polished bottom bar is the last entry of `sharePairs`.
+        val direct = activity.buttonInBar(R.id.polished_bar_bottom, R.id.bar_share_direct)
         assertThat(direct.drawable).isSameInstanceAs(oversized)
+        val iconAreaPx = direct.width - direct.paddingLeft - direct.paddingRight
+        assertThat(iconAreaPx).isGreaterThan(0)
+        assertThat(oversized.bounds.width()).isAtMost(iconAreaPx)
+        assertThat(oversized.bounds.height()).isAtMost(iconAreaPx)
+        // … and never past the 48-dp button of the RAW bar either, whose
+        // content rect is the 32-dp icon area the clamp was written for.
+        val rawDirect = activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_direct)
+        assertThat(rawDirect.drawable).isSameInstanceAs(oversized)
+        assertThat(oversized.bounds.width())
+            .isAtMost(rawDirect.width - rawDirect.paddingLeft - rawDirect.paddingRight)
     }
 
     /**
@@ -731,7 +744,7 @@ class WorkbenchShareTest {
         val activity = launch()
         activity.showNewest()
 
-        activity.clickInBar(R.id.polished_bar_top, R.id.bar_share_direct)
+        activity.clickInBar(R.id.polished_bar_bottom, R.id.bar_share_direct)
 
         val sent = Shadows.shadowOf(activity).nextStartedActivity
         assertThat(sent.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("polished text")

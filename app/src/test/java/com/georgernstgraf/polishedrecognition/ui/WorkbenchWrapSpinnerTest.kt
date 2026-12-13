@@ -100,8 +100,8 @@ class WorkbenchWrapSpinnerTest {
         assertThat(activity.labels()).containsExactly("80", "120", "200", "off").inOrder()
         assertThat(activity.shown()).isEqualTo("80")
         // BOTH copies (#250): the pill is included twice, the spinner is mirrored.
-        assertThat(activity.labels(R.id.raw_bar_bottom)).containsExactly("80", "120", "200", "off").inOrder()
-        assertThat(activity.shown(R.id.raw_bar_bottom)).isEqualTo("80")
+        assertThat(activity.labels(R.id.raw_bar_middle)).containsExactly("80", "120", "200", "off").inOrder()
+        assertThat(activity.shown(R.id.raw_bar_middle)).isEqualTo("80")
     }
 
     @Test
@@ -111,7 +111,7 @@ class WorkbenchWrapSpinnerTest {
         val activity = launch()
 
         assertThat(activity.shown()).isEqualTo("off")
-        assertThat(activity.shown(R.id.raw_bar_bottom)).isEqualTo("off")
+        assertThat(activity.shown(R.id.raw_bar_middle)).isEqualTo("off")
     }
 
     @Test
@@ -142,10 +142,10 @@ class WorkbenchWrapSpinnerTest {
 
         assertThat(store().wrapWidth).isEqualTo(0)
         assertThat(activity.shown()).isEqualTo("off")
-        assertThat(activity.shown(R.id.raw_bar_bottom)).isEqualTo("off")
+        assertThat(activity.shown(R.id.raw_bar_middle)).isEqualTo("off")
 
         // And a number again, from the second copy — the two are one control.
-        activity.pick("120", copy = R.id.raw_bar_bottom)
+        activity.pick("120", copy = R.id.raw_bar_middle)
 
         assertThat(store().wrapWidth).isEqualTo(120)
         assertThat(activity.shown()).isEqualTo("120")
@@ -175,7 +175,7 @@ class WorkbenchWrapSpinnerTest {
         controller.resume()
 
         assertThat(activity.shown()).isEqualTo("200")
-        assertThat(activity.shown(R.id.raw_bar_bottom)).isEqualTo("200")
+        assertThat(activity.shown(R.id.raw_bar_middle)).isEqualTo("200")
     }
 
     // ------------------------------------------------- the open draft (task 3)

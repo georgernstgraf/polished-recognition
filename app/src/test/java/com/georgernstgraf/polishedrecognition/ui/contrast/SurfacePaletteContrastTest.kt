@@ -123,6 +123,9 @@ class SurfacePaletteContrastTest {
         val files = listOf(
             "layout/activity_workbench.xml" to "the page",
             "layout/workbench_bar_raw.xml" to "the Raw bar module (#250)",
+            "layout/workbench_bar_raw_head.xml" to "the Raw head row module (#288)",
+            "layout/workbench_bar_raw_actions.xml" to "the Raw action row module (#288)",
+            "layout/workbench_bar_middle.xml" to "the seam bar module (#288)",
             "layout/workbench_bar_polished.xml" to "the Polished bar module (#251)",
             "layout/workbench_bar_share.xml" to "the share pair module (#264)",
         ).map { (path, role) ->
@@ -147,7 +150,8 @@ class SurfacePaletteContrastTest {
         // Leisten gleich" broke.
         val rawBar = File(res, "layout/workbench_bar_raw.xml")
         val polishedBar = File(res, "layout/workbench_bar_polished.xml")
-        for (bar in listOf(rawBar to "Raw", polishedBar to "Polished")) {
+        val seamBar = File(res, "layout/workbench_bar_middle.xml")
+        for (bar in listOf(rawBar to "Raw", polishedBar to "Polished", seamBar to "seam")) {
             assertWithMessage("${bar.first.path}: the ${bar.second} bar must wear the ONE " +
                 "accent pill (#270)")
                 .that(bar.first.readText()).contains("@drawable/accent_pill")
