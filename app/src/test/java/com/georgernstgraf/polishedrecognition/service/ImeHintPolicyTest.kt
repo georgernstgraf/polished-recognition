@@ -26,6 +26,8 @@ class ImeHintPolicyTest {
     @Test
     fun `hints explain what the button ultimately does`() {
         val ctx = RuntimeEnvironment.getApplication()
+        assertThat(ctx.getString(ImeHintPolicy.hintFor(R.id.ime_workbench_button)!!))
+            .isEqualTo("Workbench — open your dictations")
         assertThat(ctx.getString(ImeHintPolicy.hintFor(R.id.ime_switch_button)!!))
             .isEqualTo("Keyboard — back to your text keyboard")
         assertThat(ctx.getString(ImeHintPolicy.hintFor(R.id.ime_flush_button)!!))
@@ -38,9 +40,12 @@ class ImeHintPolicyTest {
 
     @Test
     fun `top-row buttons map to their hints`() {
-        // The workbench button (#282, the old gear slot) has no press-hold
-        // hint: its long-press opens the Help screen instead (#107).
-        assertThat(ImeHintPolicy.hintFor(R.id.ime_workbench_button)).isNull()
+        // #286: the workbench button (the #282 successor of the gear) shows
+        // the #88 hint on long-press like the bottom row — the #107 contract
+        // ("long-press opens Help") is dissolved for this button; Help lives
+        // in Settings → About.
+        assertThat(ImeHintPolicy.hintFor(R.id.ime_workbench_button))
+            .isEqualTo(R.string.ime_workbench_hint)
     }
 
     @Test

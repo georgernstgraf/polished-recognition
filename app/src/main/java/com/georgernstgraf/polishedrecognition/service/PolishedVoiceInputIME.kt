@@ -49,7 +49,6 @@ import com.georgernstgraf.polishedrecognition.pipeline.SttFailure
 import com.georgernstgraf.polishedrecognition.pipeline.SttRequestRunner
 import com.georgernstgraf.polishedrecognition.pipeline.TranscriptionPipeline
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
-import com.georgernstgraf.polishedrecognition.ui.HelpActivity
 import com.georgernstgraf.polishedrecognition.ui.ImeToastStripHost
 import com.georgernstgraf.polishedrecognition.ui.PermissionTrampolineActivity
 import com.georgernstgraf.polishedrecognition.ui.SettingsHintActivity
@@ -440,27 +439,18 @@ open class PolishedVoiceInputIME : InputMethodService() {
         }
         // Press-hold hints (#88): show the fixed hint in the stage-text
         // area above the buttons while the finger is down. The listener
-        // returns false so the normal click still fires on release.
+        // returns false so the normal click still fires on release. The
+        // top-row Workbench button is in the list like the bottom row
+        // since #286 — its long-press no longer opens Help (#107 contract
+        // dissolved for this button; Help lives in Settings → About).
         listOf(
+            workbenchButton to R.id.ime_workbench_button,
             switchButton to R.id.ime_switch_button,
             flushButton to R.id.ime_flush_button,
             pauseResumeButton to R.id.ime_pause_resume_button,
             sendButton to R.id.ime_send_button
         ).forEach { (button, id) ->
             ImeHintPolicy.hintFor(id)?.let { hint -> attachPressHint(button, hint) }
-        }
-        // Long-press the workbench button opens the Help screen (#107); it
-        // replaces the press-hold hint, so the button is not in the list
-        // above. A tap opens the Workbench and hands a live take over (#282).
-        workbenchButton?.setOnLongClickListener {
-            if (controller.state == VoiceSessionController.State.RECORDING) {
-                pauseTake("gear-help")
-            }
-            startActivity(
-                Intent(this, HelpActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-            true
         }
         // #282 (owner decision Q1/Q9): the tap OPENS the Workbench — it never
         // switches the keyboard and never opens Settings (that lives in the

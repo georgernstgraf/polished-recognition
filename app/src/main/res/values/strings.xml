@@ -142,6 +142,8 @@
     <string name="ime_send_desc">Send</string>
     <string name="ime_send_hint">Send — transcribe, polish and insert the text</string>
     <string name="ime_switch_hint">Keyboard — back to your text keyboard</string>
+    <!-- #286: the top-row Workbench button carries a hint like the bottom row; its long-press no longer opens Help (Settings → About does). -->
+    <string name="ime_workbench_hint">Workbench — open your dictations</string>
     <!-- #217/#219: the cross-app leftover — securing is confirmed with a toast naming the app the take was dictated into. -->
     <string name="ime_leftover_saved">Dictation from %1$s saved to the Workbench</string>
     <!-- #219: the keep is OFF — the pre-#217 discard, said once with the app name. -->

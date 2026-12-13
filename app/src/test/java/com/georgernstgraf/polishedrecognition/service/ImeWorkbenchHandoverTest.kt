@@ -11,7 +11,6 @@ import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.georgernstgraf.polishedrecognition.testing.CaptureThreadGuard
-import com.georgernstgraf.polishedrecognition.ui.HelpActivity
 import com.georgernstgraf.polishedrecognition.ui.WorkbenchActivity
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -22,6 +21,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowToast
 import java.io.File
 
 /**
@@ -37,9 +37,11 @@ import java.io.File
  * 3. at IDLE the intent carries no take extra at all — the Workbench opens
  *    at rest (B1, IME side), and PROCESSING leaves the button disabled (Q8).
  *
- * The long-press still opens the Help screen (#107). The hand-over path must
- * never reach `ImeLeftoverPolicy`: a short foreign take stays PAUSED with its
- * audio, no salvage, no journal write, no toast (#281 interaction).
+ * Since #286 the long-press shows only the #88 hint toast, exactly like the
+ * bottom-row buttons: no `HelpActivity` start, no pause, no state change
+ * (Help lives in Settings → About). The hand-over path must never reach
+ * `ImeLeftoverPolicy`: a short foreign take stays PAUSED with its audio, no
+ * salvage, no journal write, no toast (#281 interaction).
  */
 @RunWith(RobolectricTestRunner::class)
 class ImeWorkbenchHandoverTest {
@@ -206,16 +208,38 @@ class ImeWorkbenchHandoverTest {
         assertThat(service.startCalls).isEqualTo(0)
     }
 
-    /** #107 stays: the long-press is the Help screen, not the Workbench. */
+    /** #286: the long-press shows the #88 hint — it starts nothing. */
     @Test
-    fun `the long-press still opens the Help screen`() {
+    fun `the long-press shows the hint toast and starts nothing`() {
+        ShadowToast.reset()
         inputView()
 
         assertThat(button.performLongClick()).isTrue()
 
-        assertThat(service.started.last().component?.className)
-            .isEqualTo(HelpActivity::class.java.name)
+        assertThat(ShadowToast.getTextOfLatestToast())
+            .isEqualTo(app.getString(R.string.ime_workbench_hint))
+        // No HelpActivity, no Workbench: the long-press consumed the gesture.
+        assertThat(service.started).isEmpty()
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
+    }
+
+    /**
+     * #286: held during a take the hint is the ONLY effect — the take keeps
+     * recording (no `pauseTake("gear-help")` any more, no HelpActivity).
+     */
+    @Test
+    fun `the long-press during a take neither pauses nor starts anything`() {
+        liveRecording()
+        traceFile().delete()
+
+        assertThat(button.performLongClick()).isTrue()
+
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+        assertThat(service.started).isEmpty()
+        // No pause cause at all — `pauseTake("gear-help")` is gone (#286).
+        // The file may not exist: nothing wrote to the trace after the delete.
+        val trace = traceFile().takeIf { it.exists() }?.readLines() ?: emptyList()
+        assertThat(trace.none { it.contains("cause=") }).isTrue()
     }
 
     /** Q8: the gear's PROCESSING disablement moves to the new button unchanged. */
