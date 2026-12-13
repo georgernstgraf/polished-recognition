@@ -11,6 +11,40 @@ status: stable
 
 # Project State — IME and the Target Field
 
+## #287 — der Short-Tap im eigenen Workbench-Raw-Feld tut nichts (2026-12-13, umgesetzt; Gerätecheck offen)
+
+- **Was:** Der Klick-Handler von `ime_workbench_button` schließt kurz, wenn
+  `isOwnWorkbenchField()` wahr ist (eigene `packageName` **und**
+  `fieldId == R.id.workbench_raw`, gelesen über `currentFieldId()`): nur eine
+  `ime-lifecycle.log`-Zeile (`workbench-tap own-field state=…`), sonst nichts.
+  `EXTRA_RESUME_NOW` ist aus `WorkbenchActivity` gelöscht (Konstante, Feld
+  `handoverResumeNow`, Read + `removeExtra` in `readHandoverIntent`, der
+  Resume-Zweig in `continueTakeIfPending`, beide KDocs); der N1-Kommentar im
+  `StateChanged(RECORDING)`-Zweig des IME benennt den Grund für
+  `scheduleMicGuard()` neu (Sicherheitsnetz für jeden RECORDING-Übergang ohne
+  `startIfPermitted()`/`runAutoStart(RESUME)` — heute der ▶-Knopf).
+- **Wirkung:** Im eigenen Raw-Feld ist der Tap ein echter No-op — keine Pause,
+  kein Segment-Schnitt, kein `newEntry()`, kein Resume, kein Intent, keine
+  Rückmeldung. Jedes andere Feld (Fremd-App **und** die Settings-Textfelder der
+  eigenen App) fährt den #282-Hand-over unverändert; ein Feld mit
+  `fieldId == 0` ebenfalls (nie verschlucken). Long-Press (#286), PROCESSING
+  `disabled` und `AutoStartPolicy`/`ImeStartDecision`/`LlmTargetPolicy` bleiben
+  byte-gleich.
+- **Tests:** `ImeWorkbenchHandoverTest` 11 (7 → 11: der „eigenes Feld" -Fall
+  ersetzt durch drei No-op-Fälle RECORDING/IDLE/PAUSED, dazu zwei Kontrastfälle
+  `stt_token` und `fieldId == 0`), `WorkbenchHandoverTest` 8 (der
+  Selbst-Resume-Fall ersetzt durch „der Hand-over lässt den Take PAUSED und er
+  endet als ein Eintrag"). Beide Klassen mit `--rerun-tasks` erzwungen.
+- **Doku:** `decisions/ime-field.md` (#287-Eintrag + Superseded-Notiz am
+  #282-Bullet), `CONVENTIONS.md` (Knopf-Zeile), `ARCHITECTURE.md`
+  (`PolishedVoiceInputIME`-Zeile), `FEATURES.md`, `README.md`,
+  `docs/help.html`, `DECISIONS.md`, `STATE.md`, `HANDOFF.md`.
+- **Offen:** Owner-Gerätecheck — (1) im Raw-Feld diktieren, Knopf tippen ⇒
+  nichts, Timer läuft; (2) IDLE im Raw-Feld ⇒ nichts; (3) ⏸, dann Knopf ⇒
+  nichts, ▶ setzt fort; (4) Fremd-App ⇒ Workbench öffnet, Take läuft dort
+  weiter, ein Eintrag; (5) Settings-Feld ⇒ Hand-over wie bisher;
+  (6) Long-Press ⇒ nur der Hint.
+
 ## #286 — der Long-Press des Workbench-Knopfs zeigt den Hint, nicht die Hilfe (2026-12-13, umgesetzt; Gerätecheck offen)
 
 - **Was:** `ImeHintPolicy.hintFor` bekam den fünften Zweig
@@ -102,8 +136,9 @@ status: stable
   übersprungen; core 324; analyzer 55), Lint „No issues found", Release
   warnungsfrei, Tausch-Probe (V12) grün.
 - **Offen:** Owner-Gerätecheck (Checkliste im Plan: ruhender Einstieg, Take
-  mit ~4 s im Fremdfeld, Send ⇒ ein Eintrag, pausierter Take, Z10 im eigenen
-  Feld, Long-Press-Hilfe, Icon im dunklen Balken). Checkpoint 6 (< 7 s) erst
+  mit ~4 s im Fremdfeld, Send ⇒ ein Eintrag, pausierter Take, der Tap im
+  eigenen Raw-Feld — seit #287 tut er dort nichts —, Long-Press-Hilfe, Icon im
+  dunklen Balken). Checkpoint 6 (< 7 s) erst
   nach #281 verbindlich. `state/session-lifecycle.md` unberührt.
 
 ## #277 — Send schließt die Tastatur; der #177-Park ist gelöscht (2026-12-12, `44390ec` — GESCHLOSSEN, Owner-Verdikt am Gerät: „es funktioniert eigentlich alles sehr sehr gut")

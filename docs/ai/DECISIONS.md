@@ -34,6 +34,7 @@ body.
 
 ## Newest decisions
 
+* 2026-12-13: #287 — ist die Tastatur auf das Raw-Feld der eigenen Workbench gebunden (`packageName` + `fieldId == R.id.workbench_raw`), tut der Short-Tap auf den Workbench-Knopf NICHTS (keine Pause, kein Segment-Schnitt, kein `newEntry()`, kein Resume, kein Intent, keine Rückmeldung — nur eine Trace-Zeile); der Selbst-Resume-Extra der Workbench ist gelöscht, der Hand-over bleibt für jedes andere Feld und der folgende Bind setzt fort (`AutoStartPolicy`) → [ime-field](decisions/ime-field.md)
 * 2026-12-12: #284 — Back aus der Workbench startet kein Diktat mehr: ein EIN-SCHUSS-Bind-Gate (app-scoper `workbenchExitMs`, `WORKBENCH_EXIT_WINDOW_MS = 2 s` inklusive, konsumiert vom nächsten Bind) macht aus `FRESH_START` im IDLE-Zweig ein `NONE` — die Tastatur darf zurückkommen, nur nicht aufnehmen; PAUSED/RECORDING/PROCESSING byte-gleich, ausdrücklich nicht der gelöschte #177-Park → [session-lifecycle](decisions/session-lifecycle.md)
 * 2026-12-12: #277 — Send schließt die Sprach-Tastatur per `requestHideSelf(0)` (kein IME-Wechsel, keine Einstellung); der #177-Post-Send-Park fällt ganz, der nächste Bind nimmt auf bzw. setzt einen pausierten Take derselben App fort (F6), Rescue/Hold behalten die Tastatur → [ime-field](decisions/ime-field.md)
 * 2026-12-12: #279 — der Deckel der UNTEREN Vorschau ist der freie Platz bis zur unteren Pille (Boden zwei Zeilen), nur wenn BEIDE Felder zugeklappt sind; Raw behält sieben Zeilen, die Formel hängt am Oberrand in PAGE-Koordinaten und ist ein Fixpunkt → [workbench](decisions/workbench.md)

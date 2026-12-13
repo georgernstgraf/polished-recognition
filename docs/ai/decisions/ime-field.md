@@ -13,6 +13,44 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-13: #287 — der Short-Tap im eigenen Workbench-Raw-Feld tut nichts
+
+- **Entscheidung (Owner, 2026-12-13):** Ist die Sprach-Tastatur bereits auf das
+  **Raw-Feld der eigenen Workbench** gebunden, tut der Short-Tap auf
+  `ime_workbench_button` **gar nichts** — kein `pauseTake`, kein
+  Segment-Schnitt, kein `newEntry()`, kein `resume()`, keine Rückmeldung. Der
+  Tap hatte dort nur den #282-Hand-over-Zyklus (Z10) abgefahren, ohne dass der
+  Nutzer etwas davon sah: er war schon dort, wo der Knopf hin will. Das
+  revidiert die #282-Design-Entscheidung Z10.
+- **Bedingung (feldgenau, nicht paketweit):** `packageName == packageName`
+  **und** `fieldId == R.id.workbench_raw`, geprüft über
+  `currentFieldId()` (EditorInfo zuerst, `boundField` als Fallback).
+  `EditorInfo.fieldId` ist die `View.getId()` des editierten Views, das
+  Raw-Feld meldet also seine Ressourcen-Id. Ein Feld ohne Id (`fieldId == 0`)
+  gilt **nie** als unser Feld — ein nicht zuordenbarer Tap wird nie
+  verschluckt. Die Settings-Textfelder der eigenen App bleiben Hand-over: dort
+  ist die Workbench nicht vorn, der Tap hat ein Ziel.
+- **Was wegfällt:** `EXTRA_RESUME_NOW` ist **gelöscht** (Konstante, Feld,
+  Read/`removeExtra`, Resume-Zweig, KDocs) — er existierte nur für „kein Bind
+  folgt", und genau dieser Fall ist jetzt der Kurzschluss. Damit ist der
+  Workbench-Pfad für eigenes und fremdes Feld identisch: der **Bind** setzt
+  fort (`AutoStartPolicy`, PAUSED + gleiches Ziel ⇒ `RESUME`). Präzedenz: der
+  #277-Park wurde ebenfalls gelöscht, nicht konserviert.
+- **Was bleibt:** der Fremd-App-Hand-over (`pauseTake("workbench-handover")` →
+  `EXTRA_CONTINUE_TAKE` → `retargetPause` → Fortsetzung per Bind), der
+  #286-Long-Press-Hint, der `disabled`-Zustand in PROCESSING, kein
+  `markTouched()` (Z11 — der Hand-over verlegt den Take, er beendet ihn), und
+  `AutoStartPolicy`/`ImeStartDecision`/`LlmTargetPolicy` unverändert.
+- **Sichtbarkeit:** nur eine `ime-lifecycle.log`-Zeile
+  (`workbench-tap own-field state=…`, belegt den Zweig am Gerät), bewusst
+  **kein** Toast/Hint — eine Meldung für den erwarteten Fall wäre Lärm.
+- **Pins:** `ImeWorkbenchHandoverTest` (11) deckt RECORDING / IDLE / PAUSED im
+  eigenen Raw-Feld als No-op ab (kein Intent, kein `cause=`, Zustand und
+  Pause-Ziel unverändert) plus zwei Kontrastfälle (eigenes Paket + `stt_token`
+  ⇒ Hand-over; eigenes Paket + `fieldId == 0` ⇒ Hand-over);
+  `WorkbenchHandoverTest` (8) pinnt, dass der Hand-over den Take **PAUSED**
+  lässt und er trotzdem als **ein** Eintrag endet.
+
 ## 2026-12-13: #286 — der Long-Press des Workbench-Knopfs zeigt den Hint; der #107-Vertrag ist für diesen Knopf aufgelöst
 
 - **Entscheidung (Owner, Geräte-Verdikt zu #282):** Der obere IME-Knopf
@@ -84,6 +122,8 @@ Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this
   Feld gebunden, kommt kein Bind mehr — dann resümiert die Workbench selbst.
   Im Fremdfeld-Fall setzt der **Bind** fort; ein vorschnelles `resume()` träfe
   `ImeStartDecision.CANCEL` (`RECORDING/PROCESSING` auf anderem Feld).
+  **Abgelöst durch #287 (2026-12-13):** im eigenen Raw-Feld gibt es keinen
+  Hand-over mehr — der Tap tut nichts; `EXTRA_RESUME_NOW` ist gelöscht.
 - **IDLE öffnet ruhend (Q9), Long-Press bleibt Hilfe (Q3), PROCESSING disabled
   (Q8).** Die Workbench konsumiert das Extra ZUERST und prüft dann den
   Live-Zustand (B1) — ein zwischen Tap und `onResume` beendeter Take lässt die

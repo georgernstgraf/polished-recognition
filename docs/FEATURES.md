@@ -3,6 +3,11 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The keyboard's Workbench button does nothing when you are already dictating
+  in the Workbench's own Raw field — no pause, no new entry, the take just keeps
+  running; in any other app (and in the Settings fields) it still opens the
+  Workbench and brings the dictation along. (2026-12-13, #287)
+
 - The keyboard's top-row button now answers a long-press with a short hint
   at the top of the screen — the same overlay the other buttons show — instead
   of opening the Help screen and interrupting a running dictation. Help stays
