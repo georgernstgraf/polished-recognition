@@ -3,6 +3,11 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- A reasoning model's thinking levels are pickable: when the provider advertises
+  effort levels for the selected model, a spinner appears below the model dropdown
+  with exactly the provider's own vocabulary — pick one and every polish run sends
+  it; models without levels show no spinner at all. (2026-12-13, #153)
+
 - A provider field's red error ball clears the moment you edit that field — token,
   URL or model alike; no more stale error sticking while you correct it. Provider
   switching is memory-safe too: every provider URL remembers its own token, so

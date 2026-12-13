@@ -99,7 +99,7 @@ screens). Sections are verbatim, newest first.
   errors survive a sibling's edit, the silenced load clears nothing. Suite + lint green; release
   installed on BOTH devices; #214 closed the same day.
 
-## #153 — reasoning-effort spinner, only when the provider speaks (2026-11-26, implemented — OPEN until the owner's device check)
+## #153 — reasoning-effort spinner, only when the provider speaks (2026-11-26, implemented; owner device check passed 2026-12-13, closed)
 
 - **Shape:** the LLM section of `ProvidersActivity` gains ONE conditional row behind the model dropdown
   (`llm_reasoning_effort`, `AutoCompleteTextView`, `inputType=none` + tap-to-open like the provider

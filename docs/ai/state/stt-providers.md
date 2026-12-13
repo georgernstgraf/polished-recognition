@@ -62,9 +62,10 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   necessary" note):** OpenCode's **Go** endpoint answers HTTP 400 without `x-opencode-session` —
   the app sends a stable per-install UUID on Go-URLs only (`OpenCodeSessionInterceptor`, owner
   requirement: never on the Console endpoint or any other host); see `state/settings.md`.
-- **Not verified:** whether a real chat completion with a picked effort is accepted end-to-end —
-  the opencode-go chat endpoint needs an API key (401 in the probe); `reasoning_effort` itself is
-  documented OpenAI standard and LiteLLM-normalized. The owner's device check covers the UI path.
+- **Verified end-to-end on device (2026-12-13, owner verdict „it works"):** a real chat
+  completion with a picked effort runs through — the probe's 401 gap was an artifact of
+  keyless probing; the OpenCode-Go setup, the spinner choice and a full dictation polish
+  pass on the installed release.
 
 ## #75 — provider refusals: the body decides, a budget wall is asked ONCE (2026-11-22, shipped)
 
