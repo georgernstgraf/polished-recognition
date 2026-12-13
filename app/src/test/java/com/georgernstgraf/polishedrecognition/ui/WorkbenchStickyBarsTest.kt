@@ -29,8 +29,10 @@ import java.io.File
  *  - scroll past the field → they travel away with it;
  *  - short page → the bottom Polished bar sits at the page's bottom edge.
  *
- * The assertions are written in WINDOW coordinates (`section.top +
- * bar.top + translationY − scrollY`), i.e. the property, never the formula.
+ * The assertions are written in WINDOW coordinates (`pageTop(bar) +
+ * translationY − scrollY`), i.e. the property, never the formula. #288: the
+ * section containers are gone, so the page position comes from the bar's own
+ * `top` chain.
  *
  * Robolectric performs no layout traversal on its own after a `requestLayout`
  * (`pitfalls/testing.md`), so a structural change is followed by [relayout] —
@@ -94,11 +96,6 @@ class WorkbenchStickyBarsTest {
 
     private fun WorkbenchActivity.scroll() = findViewById<ScrollView>(R.id.workbench_scroll)
 
-    private fun WorkbenchActivity.rawSection() = findViewById<View>(R.id.workbench_raw_section)
-
-    private fun WorkbenchActivity.polishedSection() =
-        findViewById<View>(R.id.workbench_polished_section)
-
     private fun WorkbenchActivity.rawTopBar() = findViewById<View>(R.id.raw_bar_top)
 
     private fun WorkbenchActivity.rawMiddleBar() = findViewById<View>(R.id.raw_bar_middle)
@@ -106,13 +103,28 @@ class WorkbenchStickyBarsTest {
     private fun WorkbenchActivity.polishedBottomBar() =
         findViewById<View>(R.id.polished_bar_bottom)
 
+    /**
+     * #288 (Q8 = M1): the two section containers are gone, so a bar's page
+     * position is its own `top` chain — the same number the sticky ranges are
+     * derived from (`WorkbenchActivity.pageTopOf`).
+     */
+    private fun WorkbenchActivity.pageTop(view: View): Int {
+        var top = 0
+        var current: View? = view
+        while (current != null && current.id != R.id.workbench_scroll) {
+            top += current.top
+            current = current.parent as? View
+        }
+        return top
+    }
+
     /** A bar's top edge in the ScrollView's visible window. */
-    private fun windowTop(scroll: ScrollView, section: View, bar: View): Int =
-        section.top + bar.top + bar.translationY.toInt() - scroll.scrollY
+    private fun WorkbenchActivity.windowTop(scroll: ScrollView, bar: View): Int =
+        pageTop(bar) + bar.translationY.toInt() - scroll.scrollY
 
     /** A bar's bottom edge in the ScrollView's visible window. */
-    private fun windowBottom(scroll: ScrollView, section: View, bar: View): Int =
-        section.top + bar.top + bar.height + bar.translationY.toInt() - scroll.scrollY
+    private fun WorkbenchActivity.windowBottom(scroll: ScrollView, bar: View): Int =
+        pageTop(bar) + bar.height + bar.translationY.toInt() - scroll.scrollY
 
     private fun longText(lines: Int): String =
         List(lines) { "Zeile $it des diktierten Textes" }.joinToString("\n")
@@ -133,21 +145,22 @@ class WorkbenchStickyBarsTest {
 
         val scroll = activity.scroll()
         // #288: the Raw field is the one with TWO bars (its top bar and the
-        // seam bar), so only its section can pin both at the same time.
-        val section = activity.rawSection()
+        // seam bar), so only its RANGE can pin both at the same time.
         val top = activity.rawTopBar()
         val bottom = activity.rawMiddleBar()
         assertThat(top.isVisible).isTrue()
         assertThat(bottom.isVisible).isTrue()
-        assertThat(section.height).isGreaterThan(scroll.height)
+        val rangeTop = activity.pageTop(top)
+        val rangeHeight = activity.pageTop(bottom) + bottom.height - rangeTop
+        assertThat(rangeHeight).isGreaterThan(scroll.height)
 
-        val target = section.top + top.height + 40
+        val target = rangeTop + top.height + 40
         scroll.scrollTo(0, target)
         assertThat(scroll.scrollY).isEqualTo(target)
-        assertThat(section.top + section.height - scroll.scrollY).isGreaterThan(scroll.height)
+        assertThat(rangeTop + rangeHeight - scroll.scrollY).isGreaterThan(scroll.height)
 
-        assertThat(windowTop(scroll, section, top)).isEqualTo(0)
-        assertThat(windowBottom(scroll, section, bottom)).isEqualTo(scroll.height)
+        assertThat(activity.windowTop(scroll, top)).isEqualTo(0)
+        assertThat(activity.windowBottom(scroll, bottom)).isEqualTo(scroll.height)
     }
 
     @Test
@@ -164,21 +177,22 @@ class WorkbenchStickyBarsTest {
         idle()
 
         val scroll = activity.scroll()
-        val section = activity.rawSection()
         val top = activity.rawTopBar()
         val bottom = activity.rawMiddleBar()
+        val rangeTop = activity.pageTop(top)
+        val rangeHeight = activity.pageTop(bottom) + bottom.height - rangeTop
 
-        val sectionEnd = section.top + section.height
-        scroll.scrollTo(0, sectionEnd)
-        assertThat(scroll.scrollY).isEqualTo(sectionEnd)
+        val rangeEnd = rangeTop + rangeHeight
+        scroll.scrollTo(0, rangeEnd)
+        assertThat(scroll.scrollY).isEqualTo(rangeEnd)
 
-        // Both bars rest INSIDE their section (top: the last bar height of the
-        // section, bottom: its natural place) — i.e. above the window's top
+        // Both bars rest INSIDE their range (top: the last bar height of the
+        // range, bottom: its natural place) — i.e. above the window's top
         // edge they have scrolled away with their field.
-        assertThat(top.translationY).isEqualTo((section.height - top.height).toFloat())
-        assertThat(windowTop(scroll, section, top) + top.height).isAtMost(0)
+        assertThat(top.translationY).isEqualTo((rangeHeight - top.height).toFloat())
+        assertThat(activity.windowTop(scroll, top) + top.height).isAtMost(0)
         assertThat(bottom.translationY).isEqualTo(0f)
-        assertThat(windowBottom(scroll, section, bottom)).isAtMost(0)
+        assertThat(activity.windowBottom(scroll, bottom)).isAtMost(0)
     }
 
     @Test
@@ -198,21 +212,19 @@ class WorkbenchStickyBarsTest {
         assertThat(scroll.scrollY).isEqualTo(0)
 
         // The Raw field is SHORT (#267: an open field is as tall as its text),
-        // so its section ends INSIDE the window: at rest its bottom bar stays
+        // so its range ends INSIDE the window: at rest its bottom bar stays
         // exactly where the page put it (the `min(…, 0)` of the rule — a short
         // field is never pushed downwards).
-        val rawSection = activity.rawSection()
-        val rawBottom = activity.rawMiddleBar()
-        assertThat(rawSection.top + rawSection.height).isLessThan(scroll.height)
-        assertThat(rawBottom.translationY).isEqualTo(0f)
+        val rawMiddle = activity.rawMiddleBar()
+        assertThat(activity.pageTop(rawMiddle) + rawMiddle.height).isLessThan(scroll.height)
+        assertThat(rawMiddle.translationY).isEqualTo(0f)
 
-        // The tall Polished section runs below the window from the first frame
+        // The tall Polished range runs below the window from the first frame
         // on: its bottom bar hangs on the window's bottom edge — the reason
         // the pinned bar is lifted above its field (#266).
-        val section = activity.polishedSection()
         val bottom = activity.polishedBottomBar()
-        assertThat(section.top + section.height).isGreaterThan(scroll.height)
-        assertThat(windowBottom(scroll, section, bottom)).isEqualTo(scroll.height)
+        assertThat(activity.pageTop(bottom) + bottom.height).isGreaterThan(scroll.height)
+        assertThat(activity.windowBottom(scroll, bottom)).isEqualTo(scroll.height)
     }
 
     // ------------------------------------------------------------ short page
@@ -230,7 +242,6 @@ class WorkbenchStickyBarsTest {
 
         val scroll = activity.scroll()
         val content = activity.findViewById<LinearLayout>(R.id.workbench_content)
-        val section = activity.polishedSection()
         val bar = activity.polishedBottomBar()
 
         // fillViewport gives the short page exactly the window's height …
@@ -240,7 +251,7 @@ class WorkbenchStickyBarsTest {
         // root's edge before #266). Never pushed downwards: the translation
         // stays 0 on a short page.
         assertThat(bar.translationY).isEqualTo(0f)
-        assertThat(windowBottom(scroll, section, bar))
+        assertThat(activity.windowBottom(scroll, bar))
             .isEqualTo(scroll.height - content.paddingBottom)
     }
 }

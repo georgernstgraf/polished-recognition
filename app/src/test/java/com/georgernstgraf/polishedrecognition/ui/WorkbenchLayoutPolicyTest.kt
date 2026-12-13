@@ -13,17 +13,16 @@ import javax.xml.parsers.SAXParserFactory
  * plan, the order test and the visibility tests all describe.
  *
  * - The root is a vertical **LinearLayout** that carries ONLY the #240
- *   StableScrollView (`weight=1`) since #266 — the bottom bar moved into its
- *   section.
- * - #266: every field is a SECTION (`workbench_raw_section`,
- *   `workbench_polished_section`): its two bars AND its content live inside
- *   it, and the section is the boundary the sticky bars stick within
- *   (`ui/StickyBars`). The Polished section ends in a 0dp spacer before its
- *   bottom bar — the short page's "bar at the bottom edge".
- * - Every field carries BOTH of its bars in every state (#255); both copies
- *   of a bar have IDENTICAL children. #256 deleted the two caption rows:
- *   the access button in the bar is the field's head and its one switch, and
- *   the content sits directly between the field's two bars.
+ *   StableScrollView (`weight=1`) since #266.
+ * - #288 (Q8 = M1): the page is ONE flat stack in `workbench_content` — the
+ *   two section containers of #266 are gone and the sticky ranges are DERIVED
+ *   from the bars (`WorkbenchActivity.applyStickyBars`). The weighted spacer
+ *   before the bottom bar is a direct child of the content; it is what puts
+ *   that bar at the bottom edge of a short page.
+ * - The page shows THREE bars (#288): `raw_bar_top`, the seam bar
+ *   `raw_bar_middle` (the Raw head and action row plus the two Polished
+ *   actions) and `polished_bar_bottom`. #256 deleted the two caption rows:
+ *   the access button in the Raw bar is the field's head and its one switch.
  * - The collapsed Raw state is a real PREVIEW area (a greyed read-only
  *   TextView inside its own capped scroller) with the mandatory "None Yet"
  *   placeholder for the empty state.
@@ -215,23 +214,17 @@ class WorkbenchLayoutPolicyTest {
         assertWithMessage("line ${scroll.line}: the short page must stretch the content")
             .that(scroll.attributes["android:fillViewport"]).isEqualTo("true")
 
-        // #266: the bottom Polished bar is the LAST child of the Polished
-        // section — an <include> of the ONE Polished-bar definition, without
+        // #266/#288: the bottom Polished bar is the LAST child of the SCROLLED
+        // CONTENT — an <include> of the ONE Polished-bar definition, without
         // height weight and without own side margins (the content's 16dp
         // padding is the page inset, exactly where the bar sat beside the
-        // root's edge before). #288: the Polished section starts with the
-        // PREVIEW now — its top bar is gone, the seam bar above the field
-        // belongs to the Raw section.
-        val polishedChildren = childrenOf("workbench_polished_section")
+        // root's edge before). The section container that used to hold it is
+        // gone (Q8 = M1).
+        val contentChildren = childrenOf("workbench_content")
         assertWithMessage(
-            "the Polished section must open with its preview and end with the bottom bar " +
-                "(#266/#288):\n$polishedChildren"
-        ).that(polishedChildren).containsExactly(
-            "workbench_polished_preview_scroll",
-            "workbench_polished",
-            "workbench_polished_spacer",
-            "polished_bar_bottom",
-        ).inOrder()
+            "the bottom bar must be the LAST child of the scrolled content (#266/#288):\n" +
+                "$contentChildren"
+        ).that(contentChildren.last()).isEqualTo("polished_bar_bottom")
 
         val sticky = elementById("polished_bar_bottom")
         assertWithMessage("the bottom bar must be the shared Polished-bar definition")
@@ -249,46 +242,62 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #266: both fields are SECTIONS — the container the sticky arithmetic
-     * bounds each bar to. The Raw section carries the two Raw bars around the
-     * preview and the field; its 8dp gap above the first bar belongs to the
-     * SECTION (a bar's own top must be the section's top, or its pinned
-     * position would hang below the window's edge).
+     * #288 (Q8 = M1): the page is ONE flat stack — the two section containers
+     * are gone, and the sticky ranges are DERIVED from the bars
+     * (`WorkbenchActivity.applyStickyBars`). What the layout must still get
+     * right is the ORDER (so a derived range can be computed at all) and the
+     * spacer that puts the bottom bar at the bottom edge of a short page.
      */
     @Test
-    fun `each field is one section around its two bars and its content`() {
-        val rawSection = elementById("workbench_raw_section")
-        assertWithMessage("line ${rawSection.line}: the Raw field must be one section")
-            .that(rawSection.name).isEqualTo("LinearLayout")
-        assertWithMessage("the Raw section must be vertical")
-            .that(rawSection.attributes["android:orientation"]).isEqualTo("vertical")
-        assertWithMessage("the Raw section must go with its content")
-            .that(rawSection.attributes["android:layout_height"]).isEqualTo("wrap_content")
-        assertWithMessage("the 8dp gap above the Raw bar belongs to the section (#266)")
-            .that(rawSection.attributes["android:layout_marginTop"]).isEqualTo("8dp")
-        assertWithMessage("the top bar itself carries no top margin (#266)")
-            .that(parse(layout).first { it.attributes["android:id"] == "@+id/raw_bar_top" }
-                .attributes["android:layout_marginTop"]).isNull()
+    fun `the page is one flat stack and the bottom spacer carries the short page`() {
+        val ids = parse(layout).mapNotNull { it.attributes["android:id"] }
+        for (gone in listOf("@+id/workbench_raw_section", "@+id/workbench_polished_section")) {
+            assertWithMessage(
+                "$gone must be gone — the containers fell with #288 (Q8 = M1)"
+            ).that(ids).doesNotContain(gone)
+        }
 
-        assertWithMessage("the Raw section must read bar · preview · field · seam bar (#266/#267/#288)")
-            .that(childrenOf("workbench_raw_section")).containsExactly(
-                "raw_bar_top",
-                "workbench_raw_preview_scroll",
-                "workbench_raw",
-                "raw_bar_middle",
-            ).inOrder()
+        // The 8dp gap above the Raw bar moved from the section onto the bar
+        // (#266's "the gap belongs to the section" was an argument about the
+        // section-relative `sectionTop`; the range now opens at the bar's own
+        // page position, so the gap is simply part of it).
+        assertWithMessage("the 8dp gap above the Raw bar sits on the BAR since #288")
+            .that(
+                parse(layout).first { it.attributes["android:id"] == "@+id/raw_bar_top" }
+                    .attributes["android:layout_marginTop"]
+            ).isEqualTo("8dp")
 
-        // The Polished section absorbs the leftover height of a SHORT page
-        // (weight 1) and its spacer is the row that pushes the bottom bar
-        // down; a longer page resolves both to 0.
-        val polishedSection = elementById("workbench_polished_section")
-        assertWithMessage("the Polished section must absorb the short page's leftover")
-            .that(polishedSection.attributes["android:layout_weight"]).isEqualTo("1")
-        val spacer = elementById("workbench_polished_spacer")
+        assertWithMessage(
+            "the flat stack must read bar · preview · field · seam bar · polished preview · " +
+                "field · spacer · bar (#266/#267/#288):\n" + childrenOf("workbench_content")
+        ).that(childrenOf("workbench_content")).containsExactly(
+            "<LinearLayout>",
+            "workbench_stamp",
+            "workbench_leftover_actions",
+            "workbench_empty_hint",
+            "raw_bar_top",
+            "workbench_raw_preview_scroll",
+            "workbench_raw",
+            "raw_bar_middle",
+            "workbench_polished_preview_scroll",
+            "workbench_polished",
+            "workbench_bottom_spacer",
+            "polished_bar_bottom",
+        ).inOrder()
+
+        // The spacer is the row that pushes the bottom bar down on a short
+        // page; a longer page resolves the weight to 0. It is a direct child
+        // of the content now, so the old InefficientWeight/NestedWeights
+        // suppressions are gone with the section's own weight.
+        val spacer = elementById("workbench_bottom_spacer")
         assertWithMessage("the spacer must be the 0dp+weight row (#266)")
             .that(spacer.attributes["android:layout_height"]).isEqualTo("0dp")
         assertWithMessage("the spacer must take the leftover")
             .that(spacer.attributes["android:layout_weight"]).isEqualTo("1")
+        assertWithMessage(
+            "the spacer needs no weight suppression any more — it is the only weighted " +
+                "child of its row (#288)"
+        ).that(spacer.attributes).doesNotContainKey("tools:ignore")
     }
 
     /** The ids of the views directly inside the ROOT element (index 0). */
@@ -369,14 +378,20 @@ class WorkbenchLayoutPolicyTest {
         val contentChildren = childrenOf("workbench_content")
         assertWithMessage(
             "the workbench stack must read header · stamp · leftover actions · empty hint · " +
-                "Raw section · Polished section:\n" + contentChildren
+                "the three bars and the two fields (#288: no sections):\n" + contentChildren
         ).that(contentChildren).containsExactly(
             "<LinearLayout>",
             "workbench_stamp",
             "workbench_leftover_actions",
             "workbench_empty_hint",
-            "workbench_raw_section",
-            "workbench_polished_section",
+            "raw_bar_top",
+            "workbench_raw_preview_scroll",
+            "workbench_raw",
+            "raw_bar_middle",
+            "workbench_polished_preview_scroll",
+            "workbench_polished",
+            "workbench_bottom_spacer",
+            "polished_bar_bottom",
         ).inOrder()
     }
 

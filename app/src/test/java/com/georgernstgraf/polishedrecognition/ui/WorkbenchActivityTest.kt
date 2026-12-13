@@ -1779,23 +1779,24 @@ class WorkbenchActivityTest {
     }
 
     /**
-     * #266: the bottom Polished bar is the LAST child of its section — the
-     * root carries only the scroll. The bar therefore travels with its field
-     * and is pinned only while the page is inside that section (the pure
-     * arithmetic lives in [StickyBarsTest], the live pinning in
-     * [WorkbenchStickyBarsTest]).
+     * #266/#288: the bottom Polished bar is the LAST child of the scrolled
+     * content — the root carries only the scroll, and the section container
+     * that used to hold the bar is gone (Q8 = M1). The bar therefore travels
+     * with its field and is pinned only while the page is inside that field's
+     * DERIVED range (the pure arithmetic lives in [StickyBarsTest], the live
+     * pinning in [WorkbenchStickyBarsTest]).
      */
     @Test
-    fun `the bottom polished bar ends its section and the root carries only the scroll`() {
+    fun `the bottom polished bar ends the page and the root carries only the scroll`() {
         val activity = launch()
 
         val sticky = activity.findViewById<View>(R.id.polished_bar_bottom)
-        val section = activity.findViewById<View>(R.id.workbench_polished_section)
+        val content = activity.findViewById<View>(R.id.workbench_content)
         val scroll = activity.findViewById<android.view.ViewGroup>(R.id.workbench_scroll)
         val root = activity.findViewById<View>(R.id.workbench_root) as android.view.ViewGroup
 
-        assertThat(sticky.parent).isEqualTo(section)
-        assertThat(section.parent).isEqualTo(scroll.getChildAt(0))
+        assertThat(sticky.parent).isEqualTo(content)
+        assertThat(content.parent).isEqualTo(scroll)
         val parent = sticky.parent as android.view.ViewGroup
         assertThat(parent.getChildAt(parent.childCount - 1)).isEqualTo(sticky)
         assertThat(root.childCount).isEqualTo(1)

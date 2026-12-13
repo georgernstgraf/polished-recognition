@@ -125,14 +125,14 @@ import kotlin.math.ceil
  * [WorkbenchCaretPolicy] so the caret line stays between the sticking bars.
  * A bring-into-view REQUEST is still refused by [StableScrollView]: the
  * caret policy is the one deliberate scroller, not a request.
- * Polished keeps the #189 shape. Each field carries its action bar TWICE
- * (#255, "Sandwich") — and #266 makes them STICK: every field is a SECTION
- * ([rawSection]/[polishedSection]), both bars live inside it, and while the
- * page scrolls through that section its top bar pins to the window's top and
- * its bottom bar to the window's bottom ([StickyBars], applied from the
- * ScrollView's measured geometry on every scroll and every layout). The root
- * carries only the scroll; on a short page the Polished section's spacer
- * keeps the bottom bar at the bottom edge.
+ * Polished keeps the #189 shape. #255 gave every field its action bar twice
+ * ("Sandwich"); #288 replaced that with THREE bars — the two fields share the
+ * seam bar — and #266 makes them STICK: a field's bars pin to the window's top
+ * and bottom while the page scrolls through that field's RANGE ([StickyBars],
+ * applied from the ScrollView's measured geometry on every scroll and every
+ * layout). Since #288 the range is DERIVED from the bars (no container); the
+ * root carries only the scroll, and on a short page the weighted spacer keeps
+ * the bottom bar at the bottom edge.
  */
 class WorkbenchActivity : Activity() {
 
@@ -160,15 +160,6 @@ class WorkbenchActivity : Activity() {
      * a page that fits ends its bottom pill at `window − paddingBottom`.
      */
     private lateinit var content: LinearLayout
-
-    /**
-     * #266: the two field sections — one container per field, holding that
-     * field's two bars AND its content. They are the boundary of the sticky
-     * arithmetic ([StickyBars]): a bar sticks only while the page is inside
-     * its own section.
-     */
-    private lateinit var rawSection: LinearLayout
-    private lateinit var polishedSection: LinearLayout
 
     private lateinit var rawField: EditText
 
@@ -204,8 +195,8 @@ class WorkbenchActivity : Activity() {
      * EVERY state — since #288 that is THREE bars, not four: the Raw field
      * carries `raw_bar_top` and the SEAM bar `raw_bar_middle` (Raw head +
      * Raw actions + the two Polished actions), the Polished field carries
-     * `polished_bar_bottom` alone. #266: they live in their field's SECTION
-     * ([rawSection]/[polishedSection]) and stick to the window's edges there.
+     * `polished_bar_bottom` alone. #266/#288: they stick to the window's edges
+     * inside their field's DERIVED range ([applyStickyBars]).
      * No code switches a bar's visibility (#255).
      *
      * #250: the Raw bar is ONE layout (`workbench_bar_raw.xml`), included
@@ -481,8 +472,6 @@ class WorkbenchActivity : Activity() {
         root = findViewById(R.id.workbench_root)
         scrollRoot = findViewById(R.id.workbench_scroll)
         content = findViewById(R.id.workbench_content)
-        rawSection = findViewById(R.id.workbench_raw_section)
-        polishedSection = findViewById(R.id.workbench_polished_section)
         rawField = findViewById(R.id.workbench_raw)
         polishedField = findViewById(R.id.workbench_polished)
         positionLabel = findViewById(R.id.workbench_position)
@@ -1000,15 +989,16 @@ class WorkbenchActivity : Activity() {
             applyStickyBars()
         }
         // #279: the bottom preview's cap hangs on the PAGE position of the
-        // preview, so a pure child growth (a section collapsing, a preview
+        // preview, so a pure child growth (a field collapsing, a preview
         // appearing) must re-run it — the scroll root's own bounds do not
         // change then. The cap is idempotent (`if (… != cap)`), so the extra
         // pass writes nothing.
-        for (section in listOf(rawSection, polishedSection)) {
-            section.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-                applyPreviewHeights()
-                applyStickyBars()
-            }
+        // #288 (Q8 = M1): ONE listener on the scrolled content replaces the two
+        // section listeners — every child growth (the open field, a preview,
+        // a collapse) lands here, and the sticky ranges are re-derived with it.
+        content.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            applyPreviewHeights()
+            applyStickyBars()
         }
         for (bar in listOf(rawTop.view, rawMiddle.view, polishedBottom.view)) {
             liftOverField(bar)
@@ -1209,6 +1199,10 @@ class WorkbenchActivity : Activity() {
         // ([render]'s page-visit key). The old scrollTo(0, 0) here made every
         // collapse jump the reader back to the head.
         applyPreviewHeights()
+        // #288 (Q8 = M1): the ranges are derived from the bars, so the apply
+        // that moves a field re-runs the sticky arithmetic itself — the
+        // section listener that used to catch this is gone.
+        applyStickyBars()
     }
 
     /**
@@ -1233,6 +1227,9 @@ class WorkbenchActivity : Activity() {
         // mutually exclusive TextViews).
         polishedPreviewScroll.isVisible = polishedPreview.isVisible || noneYetPolished.isVisible
         applyPreviewHeights()
+        // #288 (Q8 = M1): see [applyRawSection] — the derived ranges are
+        // re-applied here because no container listener exists any more.
+        applyStickyBars()
     }
 
     /**
@@ -1319,25 +1316,34 @@ class WorkbenchActivity : Activity() {
      * laid-out top and height, each bar's laid-out height. Never estimated,
      * never measured here: the numbers come from the last layout pass.
      *
-     * The sections are direct children of the scrolled content
-     * (`workbench_content`), which is the ScrollView's only child at y = 0 —
-     * so a section's `top` is exactly its scroll position in the ScrollView's
-     * coordinate space.
+     * The scrolled content (`workbench_content`) is the ScrollView's only child
+     * at y = 0, so [pageTopOf] turns any bar into its scroll position.
      *
-     * #288: three bars, and the Polished field pins only its BOTTOM one — the
-     * seam bar above it belongs to the Raw section and pins there.
+     * #288 (Q8 = M1): there are no section containers any more — the two
+     * ranges are DERIVED from the bars themselves. Raw's range opens at the top
+     * bar and ends at the seam bar (it holds TWO bars), Polished's opens at the
+     * seam bar's bottom edge and ends at the bottom bar (ONE bar). The numbers
+     * are the same the sections gave (plan §4.2: four equations, no behaviour
+     * delta), only their source moved.
      */
     private fun applyStickyBars() {
         val windowHeight = scrollRoot.height
         if (windowHeight <= 0) return
         val scrollY = scrollRoot.scrollY
-        pinBars(rawSection, rawTop.view, rawMiddle.view, scrollY, windowHeight)
-        pinBars(polishedSection, null, polishedBottom.view, scrollY, windowHeight)
+        val rawRangeTop = pageTopOf(rawTop.view)
+        val rawRangeHeight =
+            pageTopOf(rawMiddle.view) + rawMiddle.view.height - rawRangeTop
+        pinBars(rawRangeTop, rawRangeHeight, rawTop.view, rawMiddle.view, scrollY, windowHeight)
+        val polishedRangeTop = pageTopOf(rawMiddle.view) + rawMiddle.view.height
+        val polishedRangeHeight =
+            pageTopOf(polishedBottom.view) + polishedBottom.view.height - polishedRangeTop
+        pinBars(polishedRangeTop, polishedRangeHeight, null, polishedBottom.view, scrollY, windowHeight)
     }
 
-    /** The sticky rule of one section ([StickyBars]) — see [applyStickyBars]. */
+    /** The sticky rule of one field's range ([StickyBars]) — see [applyStickyBars]. */
     private fun pinBars(
-        section: View,
+        rangeTop: Int,
+        rangeHeight: Int,
         topBar: View?,
         bottomBar: View,
         scrollY: Int,
@@ -1351,8 +1357,8 @@ class WorkbenchActivity : Activity() {
         if (topBar != null) {
             topBar.translationY = StickyBars.topTranslation(
                 scrollY = scrollY,
-                sectionTop = section.top,
-                sectionHeight = section.height,
+                sectionTop = rangeTop,
+                sectionHeight = rangeHeight,
                 barHeight = topBar.height,
                 heldBars = heldBars,
             ).toFloat()
@@ -1360,8 +1366,8 @@ class WorkbenchActivity : Activity() {
         bottomBar.translationY = StickyBars.bottomTranslation(
             scrollY = scrollY,
             windowHeight = windowHeight,
-            sectionTop = section.top,
-            sectionHeight = section.height,
+            sectionTop = rangeTop,
+            sectionHeight = rangeHeight,
             barHeight = bottomBar.height,
             heldBars = heldBars,
         ).toFloat()
@@ -1422,13 +1428,16 @@ class WorkbenchActivity : Activity() {
         // edges, so the band does not change under the single scrollTo.
         // #288: the field's LOWER edge is the seam bar (raw_bar_middle), not
         // the Polished bar that used to sit there.
+        // #288: the bars' PAGE positions replace the section's `top`/`height`
+        // — the same numbers (plan §4.2), read from the views directly.
         val topOccupied = WorkbenchCaretPolicy.topEdgeOccupiedPx(
-            barViewportTop = rawSection.top - scrollY + rawTop.view.translationY.toInt(),
+            barViewportTop = pageTopOf(rawTop.view) - scrollY +
+                rawTop.view.translationY.toInt(),
             barHeight = rawTop.view.height,
         )
         val bottomOccupied = WorkbenchCaretPolicy.bottomEdgeOccupiedPx(
-            barViewportTop = rawSection.top - scrollY + rawSection.height -
-                rawMiddle.view.height + rawMiddle.view.translationY.toInt(),
+            barViewportTop = pageTopOf(rawMiddle.view) - scrollY +
+                rawMiddle.view.translationY.toInt(),
             barHeight = rawMiddle.view.height,
             windowHeight = windowHeight,
         )

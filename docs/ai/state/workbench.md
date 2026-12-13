@@ -32,6 +32,12 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
 - **Kleben:** `pinBars` nimmt einen optionalen oberen Balken (`null` für Polished), und
   `StickyBars.heldBars` sagt der Arithmetik, wie viele Leisten ein Bereich hält (Raw 2,
   Polished 1) — der Ein-Leisten-Fall ist ein eigener Tabellentest.
+- **Container weg (Q8 = M1, zweiter Commit):** `workbench_raw_section` und
+  `workbench_polished_section` sind gelöscht; `workbench_content` trägt die flache
+  Reihenfolge (bar · Vorschau · Feld · Naht-Leiste · Vorschau · Feld ·
+  `workbench_bottom_spacer` · Leiste), der 8-dp-Abstand sitzt auf `raw_bar_top`, und die
+  Bereiche werden aus `pageTopOf` hergeleitet. Die zwei Sektions-Listener sind EIN Listener
+  auf `workbench_content`; die `InefficientWeight`/`NestedWeights`-Suppressionen fallen.
 - **Mockup-Check (#289):** `scripts/check-ui-mockup.py` prüft die MENGE DER GALERIE
   (`<nav class="tiles">` in `docs/design/ui/index.html`) statt `Path.glob('*.html')`; Exit 2
   bei fehlender/leerer Galerie, eine Skizzen-Zeile für Dateien ohne Galerie-Eintrag (die

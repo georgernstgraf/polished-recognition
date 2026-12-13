@@ -53,6 +53,17 @@ raw."** Drei Entscheidungen tragen das:
   ist null, der Nutzen ist Modellhygiene — deshalb als eigener, einzeln
   revertierbarer Commit.
 
+**M1 umgesetzt (zweiter Commit, 2026-12-13).** Die zwei Container sind weg:
+`workbench_content` trägt die flache Reihenfolge bar · Vorschau · Feld ·
+Naht-Leiste · Vorschau · Feld · `0dp`-Spacer · Leiste, der 8-dp-Abstand sitzt
+auf `raw_bar_top`, und die zwei Sektions-Layout-Listener sind EIN Listener auf
+`workbench_content` (die Applies rufen `applyStickyBars()` zusätzlich explizit).
+`pinBars` nimmt Bereiche statt Container, `scrollRawToCaret` liest
+`pageTopOf(rawTop.view)`/`pageTopOf(rawMiddle.view)`, und die
+`InefficientWeight`/`NestedWeights`-Suppressionen fallen mit der Sektion. Die
+Gerätepunkte 6/7 (Kleben, kurze Seite) sind der Abnahmebeleg genau dieses
+Commits; kippt dort etwas, wird er zurückgenommen statt in Commit 1 geflickt.
+
 **Unberührt:** Kopf und Stempel (Q7: die `<bar>`/`<summary>`-Form der
 overview-Datei ist Struktur, keine Pille), der #279-Vorschau-Deckel, die
 Chevron-Regel, das IME, `app/lint.xml`.

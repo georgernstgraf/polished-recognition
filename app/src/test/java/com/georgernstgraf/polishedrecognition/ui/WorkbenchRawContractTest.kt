@@ -114,9 +114,6 @@ class WorkbenchRawContractTest {
     private fun WorkbenchActivity.content() =
         findViewById<View>(R.id.workbench_content)
 
-    private fun WorkbenchActivity.polishedSection() =
-        findViewById<View>(R.id.workbench_polished_section)
-
     private fun WorkbenchActivity.polishedBottomBar() =
         findViewById<View>(R.id.polished_bar_bottom)
 
@@ -141,8 +138,9 @@ class WorkbenchRawContractTest {
 
     /**
      * #267: the y of [view] in PAGE coordinates — the space `scrollTo` moves.
-     * The sections are direct children of `workbench_content`, the ScrollView's
-     * only child at y = 0.
+     * `workbench_content` is the ScrollView's only child at y = 0, so the sum of
+     * the `top`s up to (excluding) the scroll is that coordinate. #288: this is
+     * also the position the sticky ranges are derived from.
      */
     private fun pageTop(view: View): Int {
         var top = 0
@@ -283,7 +281,6 @@ class WorkbenchRawContractTest {
 
         val scroll = activity.scroll()
         val content = activity.content()
-        val section = activity.polishedSection()
         val bar = activity.polishedBottomBar()
         val previewScroll = activity.polishedPreviewScroll()
 
@@ -295,8 +292,9 @@ class WorkbenchRawContractTest {
         assertThat(scroll.canScrollVertically(1)).isFalse()
         assertThat(bar.translationY).isEqualTo(0f)
         // The pill's bottom edge is the window minus the 16dp content inset
-        // (the page's own bottom padding) — fully inside the window.
-        assertThat(section.top + bar.top + bar.height + bar.translationY.toInt())
+        // (the page's own bottom padding) — fully inside the window. #288: the
+        // page position comes from the bar itself (the section is gone).
+        assertThat(pageTop(bar) + bar.height + bar.translationY.toInt())
             .isEqualTo(scroll.height - content.paddingBottom)
     }
 
@@ -424,10 +422,11 @@ class WorkbenchRawContractTest {
         assertThat(raw.isEnabled).isTrue()
         assertThat(raw.isFocusable).isTrue()
         assertThat(raw.isShown).isTrue()
-        // #267: the field lies DIRECTLY in the Raw section — the #239 inner
+        // #267/#288: the field lies DIRECTLY on the page (its parent is the
+        // scrolled content since the section containers fell) — the #239 inner
         // scroller is gone, so no cap can be applied to it any more.
         assertThat(raw.parent)
-            .isSameInstanceAs(activity.findViewById<View>(R.id.workbench_raw_section))
+            .isSameInstanceAs(activity.findViewById<View>(R.id.workbench_content))
         // "As tall as its text": the measured height is the whole text block
         // plus the field's own paddings — NOT a cap and NOT an inner viewport.
         val layout = raw.layout
@@ -439,9 +438,9 @@ class WorkbenchRawContractTest {
         val content = activity.findViewById<View>(R.id.workbench_content)
         assertThat(content.height).isGreaterThan(activity.scroll().height)
         // The three bars (Raw top, the seam bar, the Polished bottom bar) are
-        // laid out on the page — no fullscreen editor. #266: they live in the
-        // sections and PIN there while their field is on screen (see
-        // WorkbenchStickyBarsTest), so a positive measured height is the
+        // laid out on the page — no fullscreen editor. #266/#288: they PIN to
+        // the window's edges while their field's DERIVED range is on screen
+        // (see WorkbenchStickyBarsTest), so a positive measured height is the
         // contract, not a document position under the root.
         assertThat(
             activity.findViewById<View>(R.id.raw_bar_top)
