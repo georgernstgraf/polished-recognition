@@ -1,0 +1,65 @@
+<screen id="workbench_root">
+    <pill class="head">
+        <icon id="workbench_prev">‹</icon>
+        <pos id="workbench_position">3 / 12</pos>
+        <icon id="workbench_settings">⚙</icon>
+        <icon id="workbench_new">＋</icon>
+        <icon id="workbench_next">›</icon>
+    </pill>
+    <stamp id="workbench_stamp">21:48 · 570 Wörter</stamp>
+    <leftover id="workbench_leftover_actions">
+        <pill class="button" id="workbench_retry_stt">STT erneut</pill>
+        <pill class="button" id="workbench_restore_text">Text zurück</pill>
+        <pill class="button" id="workbench_share_audio">Audio teilen</pill>
+        <pill class="button" id="workbench_dismiss_leftover">Verwerfen</pill>
+    </leftover>
+    <note id="workbench_empty_hint">…</note>
+    <bar id="raw_bar_top">
+        <pill class="raw_bar_head">
+            <icon class="raw_bar_toggle">▾ ▤</icon>
+            <field class="raw_bar_language">German</field>
+            <field class="raw_bar_wrap">80</field>
+        </pill>
+        <pill class="raw_bar_actions">
+            <icon class="raw_bar_polish">✦</icon>
+            <icon class="raw_bar_copy">❐</icon>
+            <icon class="bar_share_pick">↗</icon>
+            <icon class="bar_share_direct">▣</icon>
+        </pill>
+    </bar>
+    <scroll id="workbench_raw_preview_scroll">
+        <preview id="workbench_raw_preview">…</preview>
+        <preview class="none" id="workbench_none_yet_raw">None Yet</preview>
+    </scroll>
+    <field id="workbench_raw"></field>
+    <bar id="raw_bar_middle">
+        <pill class="raw_bar_head">
+            <icon class="raw_bar_toggle">▾ ▤</icon>
+            <field class="raw_bar_language">German</field>
+            <field class="raw_bar_wrap">80</field>
+        </pill>
+        <pill id="middle_bar_actions">
+            <pill class="raw_bar_actions">
+                <icon class="raw_bar_polish">✦</icon>
+                <icon class="raw_bar_copy">❐</icon>
+                <icon class="bar_share_pick">↗</icon>
+                <icon class="bar_share_direct">▣</icon>
+            </pill>
+            <icon id="middle_bar_trash">✕</icon>
+            <icon id="middle_bar_promote">⇧</icon>
+        </pill>
+    </bar>
+    <scroll id="workbench_polished_preview_scroll">
+        <preview id="workbench_polished_preview">…</preview>
+        <preview class="none" id="workbench_none_yet_polished">None Yet</preview>
+    </scroll>
+    <field id="workbench_polished"></field>
+    <spacer id="workbench_bottom_spacer"></spacer>
+    <bar id="polished_bar_bottom">
+        <icon id="polished_bar_trash">✕</icon>
+        <icon id="polished_bar_promote">⇧</icon>
+        <icon id="polished_bar_copy">❐</icon>
+        <icon class="bar_share_pick">↗</icon>
+        <icon class="bar_share_direct">▣</icon>
+    </bar>
+</screen>

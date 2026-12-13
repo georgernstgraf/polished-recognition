@@ -11,9 +11,10 @@ das Verzeichnis. Gelesen werden die `<a href="….html">`-Ziele im Block
 `<nav class="tiles">` von `docs/design/ui/index.html` — das ist die Stelle, an
 der das Design-System seine Bilder VERÖFFENTLICHT. Ein neues kanonisches
 Abbild wird dort eingetragen; eine Skizze nicht. Damit bleiben unaufgeforderte
-WIP-Dateien (#289) UND die vom Owner committeten Skizzen
-(`workbench-georg.html`, `workbench-overview.html`, seit c32e1b5 versioniert)
-unbeansprucht, ohne dass ein VCS-Filter nötig wäre.
+WIP-Dateien (#289) UND das Strukturdokument des Owners
+(`workbench-overview.sketch`, seit 2026-12-13 — die Skizze
+`workbench-georg.html` ist an dem Tag gelöscht) unbeansprucht, ohne dass ein
+VCS-Filter nötig wäre: geprüft wird ohnehin nur `*.html`.
 
 Zwei harte Gates halten die Menge ehrlich:
   1. liefert der Block keine Datei oder fehlt eine daraus → Exit 2

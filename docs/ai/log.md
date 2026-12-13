@@ -1,5 +1,12 @@
 # Persistence Log
 
+## 2026-12-13, 21:16 (#288 — workbench-overview.sketch: sprechende Tags, Georg-Skizze gelöscht)
+- **Update** [CONVENTIONS.md](CONVENTIONS.md) — Strukturdokument-Bullet auf `.sketch` amendiert: sprechende Tags wie im kanonischen Abbild, KEIN CSS, KEINE Kommentare (KISS); die Konvention lebt allein in `docs/design/ui/README.md`; `workbench-georg.html` gelöscht.
+- **Update** [decisions/workbench.md](decisions/workbench.md) — der #288-Herkunftssatz vermerkt Löschen/Ersetzen der beiden Skizzen-Dateien (2026-12-13, `workbench-overview.sketch`).
+- **Update** [STATE.md](STATE.md) — Statuszeile auf `.sketch` + Georg-Löschung.
+- **Update (nicht Wissen)** — `workbench-overview.sketch` (Endung + reiner Baum ohne Kommentare, `git mv`/`git rm`), `docs/design/ui/README.md` (Konventions-Absatz), `docs/design/ui/index.html` (Fußnote), `scripts/check-ui-mockup.py` (Docstring) + `check_ui_mockup_test.py` (Echtbaum-Test: nichts bleibt außerhalb der Galerie), Layout-Kommentare (`activity_workbench.xml`, `workbench_bar_middle.xml`) auf den neuen Pfad.
+- **Verifikation:** id/class-Werte gegen `res/layout/` (nur `head`/`button`/`none` sind Stil-Klassen des Vokabulars); `check-ui-mockup.py` Exit 0; `check_ui_mockup_test.py` 6/6.
+
 ## 2026-12-13, 21:05 (#288 — workbench-overview.html als Strukturdokument)
 - **Neu** [CONVENTIONS.md](CONVENTIONS.md) — neuer Bullet in der design-ui-Regel: `workbench-overview.html` ist das STRUKTURDOKUMENT des Owners (kein CSS, Baum = `activity_workbench.xml`, `id` = einmalige android:id, `class` = Include-Kopie nach Modul-Regel #250/#251 oder Owner-Anmerkung; nicht in der Galerie, `workbench.html` bleibt das id-geprüfte Aussehen).
 - **Update** [STATE.md](STATE.md) — Statuszeile: die Skizze ist am 2026-12-13 als Strukturdokument neu geschrieben (`70e3d81`); `owner-verdict`-Stand von #288/#287/#286 unangetastet.

@@ -15,7 +15,8 @@ Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this
 
 Der Owner hat die Workbench in `docs/design/ui/workbench-georg.html` und
 `workbench-overview.html` „flattened und de-tangled" (beide seit `c32e1b5`
-versioniert) und dazu entschieden: **„follow mock-up: no toggle for polished.
+versioniert; **2026-12-13 entfernt — die Skizze gelöscht, das
+Strukturdokument lebt als `workbench-overview.sketch` weiter**) und dazu entschieden: **„follow mock-up: no toggle for polished.
 New behavior of the polished text field: a tap into textfield toggles. For the
 raw textfield: A tap toggles-open. Hence we need an icon to toggle-close for
 raw."** Drei Entscheidungen tragen das:

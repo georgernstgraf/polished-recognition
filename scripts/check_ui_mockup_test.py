@@ -126,7 +126,7 @@ class CheckUiMockupTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("nicht bestimmbar", err)
 
-    def test_the_real_tree_is_green_and_names_both_owner_sketches(self) -> None:
+    def test_the_real_tree_is_green_and_claims_no_sketches(self) -> None:
         checker = load_checker()
         checker.LAYOUT_DIR = REPO / "app" / "src" / "main" / "res" / "layout"
         checker.MOCKUP_DIR = REPO / "docs" / "design" / "ui"
@@ -137,8 +137,9 @@ class CheckUiMockupTest(unittest.TestCase):
             code = checker.main([])
 
         self.assertEqual(code, 0, err.getvalue())
-        self.assertIn("workbench-georg.html", out.getvalue())
-        self.assertIn("workbench-overview.html", out.getvalue())
+        # workbench-georg.html gelöscht, workbench-overview trägt .sketch:
+        # nichts im Ordner bleibt außerhalb der Galerie zurück.
+        self.assertNotIn("ohne Galerie-Eintrag", out.getvalue())
 
 
 if __name__ == "__main__":
