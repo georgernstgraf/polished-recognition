@@ -52,7 +52,7 @@ screens). Sections are verbatim, newest first.
 - Details zum Verhalten: [decisions/session-lifecycle.md](../decisions/session-lifecycle.md)
   + [state/session-lifecycle.md](session-lifecycle.md) (#219).
 
-## #214 addendum — token vault per provider URL (2026-11-26, implemented — OPEN until the owner's device check)
+## #214 addendum — token vault per provider URL (2026-11-26, implemented; owner device check passed 2026-12-13, closed)
 
 - **Owner's practice problem:** he switches provider URLs constantly (presets, experiments); the
   #101 model keeps ONE token per provider TYPE (`stt_token`/`llm_token`), so every URL change
