@@ -32,10 +32,17 @@ import java.io.File
  * 1. the tap starts `WorkbenchActivity` and NEVER switches the keyboard
  *    (the gear's `switchInputMethod`/Settings detour is gone);
  * 2. a live take is PAUSED with its own cause and carried in the intent as
- *    `EXTRA_CONTINUE_TAKE`; `EXTRA_RESUME_NOW` rides only when the IME is
- *    already bound to our own field (then no bind will follow);
+ *    `EXTRA_CONTINUE_TAKE` — that is the whole intent; the following bind
+ *    resumes the take (`AutoStartPolicy`), there is no self-resume extra
+ *    since #287;
  * 3. at IDLE the intent carries no take extra at all — the Workbench opens
  *    at rest (B1, IME side), and PROCESSING leaves the button disabled (Q8).
+ *
+ * #287 (owner decision): bound to the Workbench's OWN Raw field
+ * (`workbench_raw` of our own package) the tap does NOTHING — no pause, no
+ * segment cut, no `newEntry`, no resume, no intent. Every other field of our
+ * own app (the Settings text fields) keeps the hand-over, and so does an
+ * id-less field (`fieldId == 0`): an unattributable tap is never swallowed.
  *
  * Since #286 the long-press shows only the #88 hint toast, exactly like the
  * bottom-row buttons: no `HelpActivity` start, no pause, no state change
@@ -134,14 +141,14 @@ class ImeWorkbenchHandoverTest {
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
     }
 
-    private fun inputView(pkg: String = "com.example.chat") {
+    private fun inputView(pkg: String = "com.example.chat", fieldId: Int = 1) {
         rootView = service.onCreateInputView()
-        service.onStartInputView(field(pkg), false)
+        service.onStartInputView(field(pkg, fieldId), false)
     }
 
     /** A real RECORDING take of THIS keyboard (short-lived: the click pauses it). */
-    private fun liveRecording(pkg: String = "com.example.chat") {
-        inputView(pkg)
+    private fun liveRecording(pkg: String = "com.example.chat", fieldId: Int = 1) {
+        inputView(pkg, fieldId)
         controller.transcriptEnabled = true
         pauseViaSnapshot(pkg)
         rootView.findViewById<ImageButton>(R.id.ime_pause_resume_button).performClick()
@@ -167,7 +174,6 @@ class ImeWorkbenchHandoverTest {
         assertThat(intent.component?.className).isEqualTo(WorkbenchActivity::class.java.name)
         // B1 (IME side): no take, no extra — the Workbench opens at rest.
         assertThat(intent.hasExtra(WorkbenchActivity.EXTRA_CONTINUE_TAKE)).isFalse()
-        assertThat(intent.hasExtra(WorkbenchActivity.EXTRA_RESUME_NOW)).isFalse()
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
         // The gear's keyboard switch is gone with it.
         assertThat(service.switchedTo).isEmpty()
@@ -185,27 +191,97 @@ class ImeWorkbenchHandoverTest {
         // The target is still the FOREIGN app — the Workbench retargets it.
         assertThat(controller.pausedPackage()).isEqualTo("com.example.chat")
         assertThat(intent.getBooleanExtra(WorkbenchActivity.EXTRA_CONTINUE_TAKE, false)).isTrue()
-        // No bind will follow? It will — the Workbench's field is foreign to
-        // this IME, so the direct resume stays off (B1).
-        assertThat(intent.hasExtra(WorkbenchActivity.EXTRA_RESUME_NOW)).isFalse()
         assertThat(service.switchedTo).isEmpty()
         assertThat(traceFile().readLines().filter { it.contains("cause=workbench-handover") })
             .hasSize(1)
     }
 
-    /** Inside our own app the IME stays bound — the Workbench resumes itself. */
+    /**
+     * #287: already bound to the Workbench's own Raw field — the tap does
+     * nothing at all. No pause (so no `cause=` line and the pause target stays
+     * untouched), no segment cut, no entry, no resume, no intent.
+     */
     @Test
-    fun `the tap inside our own app asks for the direct resume`() {
-        inputView(pkg = app.packageName)
+    fun `the tap in the Workbench's own Raw field does nothing`() {
+        liveRecording(pkg = app.packageName, fieldId = R.id.workbench_raw)
+        traceFile().delete()
+
+        button.performClick()
+
+        assertThat(service.started).isEmpty()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+        // A pause would have recorded the caller package; nothing did.
+        assertThat(controller.pausedPackage()).isNull()
+        assertThat(service.startCalls).isEqualTo(0)
+        val trace = traceFile().takeIf { it.exists() }?.readLines() ?: emptyList()
+        assertThat(trace.filter { it.contains("cause=") }).isEmpty()
+        // Exactly one line proves the short-circuit branch on the device.
+        assertThat(trace.filter { it.contains("workbench-tap own-field") }).hasSize(1)
+    }
+
+    /** #287: at IDLE the own Raw field short-circuits too — no activity start. */
+    @Test
+    fun `the tap in the Workbench's own Raw field at IDLE does nothing`() {
+        inputView(app.packageName, R.id.workbench_raw)
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
+
+        button.performClick()
+
+        assertThat(service.started).isEmpty()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
+        assertThat(service.startCalls).isEqualTo(0)
+    }
+
+    /** #287: a paused take in the own Raw field stays exactly where it is. */
+    @Test
+    fun `the tap in the Workbench's own Raw field with a paused take does nothing`() {
         pauseViaSnapshot(app.packageName)
+        inputView(app.packageName, R.id.workbench_raw)
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
+
+        button.performClick()
+
+        assertThat(service.started).isEmpty()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
+        assertThat(controller.pausedPackage()).isEqualTo(app.packageName)
+        assertThat(service.startCalls).isEqualTo(0)
+    }
+
+    /**
+     * #287 contrast: the OWN app but a DIFFERENT field (a Settings text field)
+     * keeps the hand-over — the Workbench is not in front there, so the take
+     * really has somewhere to go.
+     */
+    @Test
+    fun `the tap in another own-app field still hands the take over`() {
+        traceFile().delete()
+        liveRecording(pkg = app.packageName, fieldId = R.id.stt_token)
 
         val intent = tap()
 
-        assertThat(intent.getBooleanExtra(WorkbenchActivity.EXTRA_CONTINUE_TAKE, false)).isTrue()
-        assertThat(intent.getBooleanExtra(WorkbenchActivity.EXTRA_RESUME_NOW, false)).isTrue()
-        // Tapping must never start a second take: the paused one is moved.
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
-        assertThat(service.startCalls).isEqualTo(0)
+        assertThat(controller.pausedPackage()).isEqualTo(app.packageName)
+        assertThat(intent.getBooleanExtra(WorkbenchActivity.EXTRA_CONTINUE_TAKE, false)).isTrue()
+        assertThat(traceFile().readLines().filter { it.contains("cause=workbench-handover") })
+            .hasSize(1)
+    }
+
+    /**
+     * #287 conservatism: an id-less field (`fieldId == 0`) is not attributable
+     * to the Workbench's Raw field, so the hand-over runs — a tap we cannot
+     * place is never swallowed.
+     */
+    @Test
+    fun `an id-less own field still hands the take over`() {
+        traceFile().delete()
+        liveRecording(pkg = app.packageName, fieldId = 0)
+
+        val intent = tap()
+
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
+        assertThat(intent.getBooleanExtra(WorkbenchActivity.EXTRA_CONTINUE_TAKE, false)).isTrue()
+        assertThat(traceFile().readLines().filter { it.contains("cause=workbench-handover") })
+            .hasSize(1)
     }
 
     /** #286: the long-press shows the #88 hint — it starts nothing. */

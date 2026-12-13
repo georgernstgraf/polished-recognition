@@ -460,7 +460,15 @@ open class PolishedVoiceInputIME : InputMethodService() {
         // no salvage, no leftover path, no second take. Without a take the
         // tap opens the Workbench at rest (no focus, no keyboard).
         workbenchButton?.setOnClickListener {
-            val ownApp = currentCallerPackage() == packageName
+            // #287: the Workbench's own Raw field is already where this button
+            // wants to go — the tap does nothing at all (no pause, no segment
+            // cut, no newEntry, no resume). Every other field keeps #282.
+            if (isOwnWorkbenchField()) {
+                ImeLifecycleTrace.log(
+                    this, "workbench-tap", "own-field state=${controller.state}"
+                )
+                return@setOnClickListener
+            }
             if (controller.state == VoiceSessionController.State.RECORDING) {
                 pauseTake("workbench-handover")
             }
@@ -474,12 +482,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (takeActive) {
                 intent.putExtra(WorkbenchActivity.EXTRA_CONTINUE_TAKE, true)
-                // #282 (B1): a direct resume only when no bind will follow —
-                // the IME is already bound to OUR field (Z10). In a foreign
-                // app the next bind resumes through AutoStartPolicy; a
-                // premature resume() would meet `ImeStartDecision.CANCEL` on
-                // the foreign field.
-                if (ownApp) intent.putExtra(WorkbenchActivity.EXTRA_RESUME_NOW, true)
             }
             startActivity(intent)
         }
@@ -1137,11 +1139,15 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 when (event.state) {
                     VoiceSessionController.State.RECORDING -> {
                         startMicForeground()
-                        // #282 (N1): a DIRECT resume coming from the Workbench
-                        // hand-over (`EXTRA_RESUME_NOW`) starts the capture
-                        // without an IME bind — the same verification a bind
-                        // resume gets. Idempotent via `micGuardPending`; the
-                        // existing calls stay, so no double work.
+                        // #287: the Workbench no longer resumes a take from
+                        // inside our own Raw field, so no hand-over starts a
+                        // capture without an IME bind any more. The guard
+                        // stays as the safety net for every RECORDING
+                        // transition that did not come through
+                        // startIfPermitted()/runAutoStart(RESUME) — today that
+                        // is the ▶ button's resume(). Idempotent via
+                        // `micGuardPending`; the existing calls stay, so no
+                        // double work.
                         scheduleMicGuard()
                     }
                     VoiceSessionController.State.PROCESSING ->
@@ -1623,6 +1629,19 @@ open class PolishedVoiceInputIME : InputMethodService() {
     private fun currentFieldId(): RotationGate.FieldId? =
         currentInputEditorInfo?.let { RotationGate.FieldId(it.packageName, it.fieldId) }
             ?: boundField
+
+    /**
+     * #287: the bound editor IS the Workbench's Raw field (`workbench_raw`), so
+     * the hand-over would move the take to where it already is.
+     * `EditorInfo.fieldId` is the platform default `View.getId()` of the edited
+     * view (EditorInfo javadoc), so the Raw field reports `R.id.workbench_raw`;
+     * an id-less field (`fieldId == 0`) is never treated as our own field — an
+     * unattributable tap keeps today's behaviour.
+     */
+    private fun isOwnWorkbenchField(): Boolean {
+        val field = currentFieldId() ?: return false
+        return field.packageName == packageName && field.fieldId == R.id.workbench_raw
+    }
 
     /**
      * #118 Phase C: a recreated input view must paint once, whatever the last
