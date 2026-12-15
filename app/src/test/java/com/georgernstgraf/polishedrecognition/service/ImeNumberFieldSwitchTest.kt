@@ -156,35 +156,45 @@ class ImeNumberFieldSwitchTest {
         assertThat(service.toastStripText()?.toString() ?: "").isEmpty()
     }
 
+    /**
+     * B1: the platform order — `onStartInput(digit)` then synchronously
+     * `onStartInputView(digit)`, with a DIFFERENT fieldId (a genuine field
+     * change). The take must be PAUSED before `ImeStartDecision` runs, or it
+     * would CANCEL the live RECORDING.
+     */
     @Test
-    fun `a running take is paused - not cancelled - when the bind lands on a digit field`() {
+    fun `a running take is paused - not cancelled - in the platform bind order on another digit field`() {
         service.onCreateInputView()
-        service.onStartInputView(textField(), false)
+        service.onStartInputView(textField(fieldId = 1), false)
         try {
             controller.start { service.handleEvent(it) }
         } catch (_: Throwable) {
         }
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
 
-        service.onStartInput(digitField(), false)
+        service.onStartInput(digitField(fieldId = 2), false)
+        service.onStartInputView(digitField(fieldId = 2), false)
         idle()
 
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
         assertThat(controller.pausedPackage()).isEqualTo("com.example.chat")
         assertThat(service.switchedTo).containsExactly(TARGET_ID)
-        assertThat(traceFile().readLines().filter { it.contains("pause cause=number-field") })
+        val lines = traceFile().readLines()
+        assertThat(lines.filter { it.contains("pause cause=number-field") }).hasSize(1)
+        assertThat(lines.filter { it.contains("numberField switch=$TARGET_ID paused=true") })
             .hasSize(1)
         controller.cancel()
     }
 
     /**
-     * N6: the real-order path — `onFinishInputView` pauses the take first, then
-     * the digit-field bind arrives, switches and starts/resumes nothing.
+     * The hide order: `onFinishInputView` pauses the take first
+     * (`keyboard-dismissed`), then the digit-field bind arrives with a
+     * different fieldId, switches, and does NOT pause a second time.
      */
     @Test
-    fun `the real order - finishInputView pauses, then the digit bind still switches away`() {
+    fun `the hide order - finishInputView pauses first and the digit bind still switches away`() {
         service.onCreateInputView()
-        service.onStartInputView(textField(), false)
+        service.onStartInputView(textField(fieldId = 1), false)
         try {
             controller.start { service.handleEvent(it) }
         } catch (_: Throwable) {
@@ -194,8 +204,8 @@ class ImeNumberFieldSwitchTest {
         service.onFinishInputView(true)
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
 
-        service.onStartInput(digitField(), false)
-        service.onStartInputView(digitField(), false)
+        service.onStartInput(digitField(fieldId = 2), false)
+        service.onStartInputView(digitField(fieldId = 2), false)
         idle()
 
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
@@ -203,6 +213,11 @@ class ImeNumberFieldSwitchTest {
         assertThat(service.switchedTo).containsExactly(TARGET_ID)
         assertThat(service.startCalls).isEqualTo(0)
         assertThat(service.lastEntryAction).isEqualTo(EntryAction.NONE)
+        val lines = traceFile().readLines()
+        assertThat(lines.filter { it.contains("pause cause=keyboard-dismissed") }).hasSize(1)
+        assertThat(lines.filter { it.contains("pause cause=number-field") }).isEmpty()
+        assertThat(lines.filter { it.contains("numberField switch=$TARGET_ID paused=false") })
+            .hasSize(1)
         controller.cancel()
     }
 

@@ -658,11 +658,15 @@ open class PolishedVoiceInputIME : InputMethodService() {
             if (fieldAcceptsDictation) {
                 digitFieldSwitchRequested = false
             } else if (!digitFieldSwitchRequested) {
-                // #290: posted, never called inside the callback —
-                // switchInputMethod starts a rebind itself while the platform
-                // is still inside onStartInput.
+                // #290 (B1): the pause MUST happen BEFORE onStartInputView
+                // runs the next synchronous step — the platform calls it right
+                // after this callback, and ImeStartDecision would CANCEL a
+                // live RECORDING take bound to a different field. Only the
+                // switch itself is posted (switchInputMethod starts a rebind
+                // while the platform is still inside onStartInput).
                 digitFieldSwitchRequested = true
-                recTickHandler.post { switchAwayFromDigitField() }
+                val paused = pauseLiveTakeForDigitField()
+                recTickHandler.post { switchAwayFromDigitField(paused) }
             }
         } ?: run {
             fieldAcceptsDictation = true
@@ -2033,9 +2037,9 @@ open class PolishedVoiceInputIME : InputMethodService() {
             PackageManager.PERMISSION_GRANTED
 
     /**
-     * #290: the bind landed on a digit-only field. Pause a live take (parked,
-     * not ended — like the X, but without `markTouched()`: the owner never
-     * touched the bar) and hand the field back to the last-used typing
+     * #290: the bind landed on a digit-only field (the live take was already
+     * parked synchronously by [pauseLiveTakeForDigitField] before
+     * [ImeStartDecision] ran). Hands the field back to the last-used typing
      * keyboard. With no target the keyboard STAYS and stays silent — no
      * `openKeyboardSettings()`, which would pop the system dialog on every
      * digit field; the X may do that, an automatic path must not. The posted
@@ -2044,14 +2048,22 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * (`pitfalls/ime-field.md`), the #207 teardown then salvages a held result
      * — identical with the X.
      */
-    private fun switchAwayFromDigitField() {
+    /**
+     * #290 (B1): parks a live take (and drops an armed #165 auto-start) in
+     * the same synchronous step as the digit-field bind — before
+     * [ImeStartDecision] sees the new field in `onStartInputView` and would
+     * CANCEL the running RECORDING. Returns whether a take was paused (for
+     * the trace); deliberately no `markTouched()`.
+     */
+    private fun pauseLiveTakeForDigitField(): Boolean {
+        cancelPendingAutoStart()
+        if (controller.state != VoiceSessionController.State.RECORDING) return false
+        pauseTake("number-field")
+        return true
+    }
+
+    private fun switchAwayFromDigitField(paused: Boolean) {
         if (fieldAcceptsDictation) return
-        val paused = if (controller.state == VoiceSessionController.State.RECORDING) {
-            pauseTake("number-field")
-            true
-        } else {
-            false
-        }
         val selfId = currentDefaultImeId()
         if (selfId == null) {
             ImeLifecycleTrace.log(this, "numberField", "switch=none paused=$paused")
