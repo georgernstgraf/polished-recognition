@@ -3,6 +3,8 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- In a field that only takes numbers the voice keyboard steps aside and your typing keyboard comes up — switch back to Polished when you leave that field. (2026-12-15, #290)
+
 - The two Workbench fields share one bar at their seam, so the page shows three
   bars instead of four; the Polished field closes and reopens on a tap on its own
   text, and Raw keeps its chevron to close. (2026-12-13, #288)

@@ -28,8 +28,13 @@ class AutoStartPolicyTest {
         state: State,
         sameTarget: Boolean = true,
         permission: Boolean = true,
-        suppress: Boolean = false
-    ) = AutoStartPolicy.entryAction(state, sameTarget, permission, suppressFreshStart = suppress)
+        suppress: Boolean = false,
+        fieldAcceptsDictation: Boolean = true
+    ) = AutoStartPolicy.entryAction(
+        state, sameTarget, permission,
+        suppressFreshStart = suppress,
+        fieldAcceptsDictation = fieldAcceptsDictation
+    )
 
     @Test
     fun `IDLE with permission fresh-starts`() {
@@ -122,6 +127,45 @@ class AutoStartPolicyTest {
             assertThat(action(state, sameTarget = true, permission = false, suppress = true))
                 .isEqualTo(EntryAction.NONE)
         }
+    }
+
+    // --- #290: the digit-only field ----------------------------------------
+
+    /**
+     * On a digit-only field nothing starts and nothing resumes: IDLE does not
+     * auto-start, and a PAUSED take stays parked — in its own app or a foreign
+     * one — instead of being cancelled through the leftover path.
+     */
+    @Test
+    fun `a digit-only field starts nothing - IDLE stays idle`() {
+        assertThat(action(State.IDLE, sameTarget = true, fieldAcceptsDictation = false))
+            .isEqualTo(EntryAction.NONE)
+        assertThat(action(State.IDLE, sameTarget = false, fieldAcceptsDictation = false))
+            .isEqualTo(EntryAction.NONE)
+    }
+
+    @Test
+    fun `a digit-only field resumes a paused take of the same app not at all`() {
+        assertThat(action(State.PAUSED, sameTarget = true, fieldAcceptsDictation = false))
+            .isEqualTo(EntryAction.NONE)
+    }
+
+    @Test
+    fun `a digit-only field does not salvage or replace a paused take of another app`() {
+        assertThat(action(State.PAUSED, sameTarget = false, fieldAcceptsDictation = false))
+            .isEqualTo(EntryAction.NONE)
+        listOf(State.RECORDING, State.PROCESSING).forEach { state ->
+            assertThat(action(state, fieldAcceptsDictation = false)).isEqualTo(EntryAction.NONE)
+        }
+    }
+
+    @Test
+    fun `the default fieldAcceptsDictation true leaves every rule as before`() {
+        assertThat(action(State.IDLE)).isEqualTo(EntryAction.FRESH_START)
+        assertThat(action(State.PAUSED, sameTarget = true)).isEqualTo(EntryAction.RESUME)
+        assertThat(action(State.PAUSED, sameTarget = false)).isEqualTo(EntryAction.FRESH_START)
+        assertThat(action(State.RECORDING)).isEqualTo(EntryAction.NONE)
+        assertThat(action(State.PROCESSING)).isEqualTo(EntryAction.NONE)
     }
 
     /**

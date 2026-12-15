@@ -149,6 +149,22 @@ open class PolishedVoiceInputIME : InputMethodService() {
      */
     private var llmForcedOff = false
     /**
+     * #290: whether the bound field can take dictated text ([FieldTypePolicy]).
+     * Recomputed in [onStartInput] from `EditorInfo.inputType`; a digit-only
+     * field flips it to false and triggers [switchAwayFromDigitField]. While
+     * false, a Send HOLDS its result (`fieldReadable()`) and no auto-start
+     * runs (`AutoStartPolicy`).
+     */
+    private var fieldAcceptsDictation = true
+    /**
+     * #290: one switch per digit field per instance — a rebind storm calls
+     * [onStartInput] twice for the same field; the second call must not post a
+     * second switch. A manual return to Polished on the digit field creates a
+     * NEW IME instance (a switch destroys this one), so the bounce still
+     * switches away again.
+     */
+    private var digitFieldSwitchRequested = false
+    /**
      * Guards the delayed resume check posted by a [ImeStartDecision.Outcome]
      * provisional freeze: each bind bumps [startGen], so a superseded
      * runnable (rapid rebinds, teardown) no-ops instead of resuming against
@@ -636,7 +652,22 @@ open class PolishedVoiceInputIME : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        attribute?.let { boundField = RotationGate.FieldId(it.packageName, it.fieldId) }
+        attribute?.let {
+            boundField = RotationGate.FieldId(it.packageName, it.fieldId)
+            fieldAcceptsDictation = FieldTypePolicy.acceptsDictation(it.inputType)
+            if (fieldAcceptsDictation) {
+                digitFieldSwitchRequested = false
+            } else if (!digitFieldSwitchRequested) {
+                // #290: posted, never called inside the callback —
+                // switchInputMethod starts a rebind itself while the platform
+                // is still inside onStartInput.
+                digitFieldSwitchRequested = true
+                recTickHandler.post { switchAwayFromDigitField() }
+            }
+        } ?: run {
+            fieldAcceptsDictation = true
+            digitFieldSwitchRequested = false
+        }
     }
 
     override fun onStartInputView(info: android.view.inputmethod.EditorInfo, restarting: Boolean) {
@@ -691,7 +722,8 @@ open class PolishedVoiceInputIME : InputMethodService() {
             state = controller.state,
             sameTarget = sameTarget,
             hasMicPermission = hasMicPermission(),
-            suppressFreshStart = workbenchExit
+            suppressFreshStart = workbenchExit,
+            fieldAcceptsDictation = fieldAcceptsDictation
         )
         lastEntryAction = action
         configChangeInProgress = false
@@ -700,6 +732,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
             this, "onStartInputView",
             "restarting=$restarting state=${controller.state} outcome=$outcome " +
                 "action=$action workbenchExit=$workbenchExit " +
+                "dictation=${if (fieldAcceptsDictation) "allowed" else "blocked"} " +
                 "pausedPkg=${controller.pausedPackage()} " +
                 "sameTarget=$sameTarget restored=$restoredSnapshot " +
                 "sameField=$sameField gateFresh=$gateFresh " +
@@ -1347,8 +1380,23 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * #207: can the CURRENT binding receive a delivery? Overridable so the
      * held-delivery tests decide readability without an `InputConnection`
      * shadow (a Robolectric service never goes through `doStartInput`).
+     *
+     * #290 (B1): a digit-only field is NOT readable for delivery — its
+     * `NumberKeyListener` filters letters out of `commitText`, so inserting
+     * would be a silent loss. Both callers therefore inherit their existing
+     * contracts unchanged: Send HOLDS the result (`holdUnreadableDelivery`,
+     * no `requestHideSelf`) and `attemptHeldDelivery` gets `readable = false`
+     * ⇒ [HeldDeliveryPolicy] `KEEP`.
      */
-    internal open fun fieldReadable(): Boolean = currentInputConnection != null
+    internal open fun fieldReadable(): Boolean = editorConnected() && fieldAcceptsDictation
+
+    /**
+     * #207/#290: is an [InputConnection] bound? Separate seam so the
+     * #290 delivery tests can pin the digit-field rule through the DEFAULT
+     * [fieldReadable] (not an override that bypasses it); the existing
+     * held-delivery suites keep overriding `fieldReadable` directly.
+     */
+    internal open fun editorConnected(): Boolean = currentInputConnection != null
 
     /**
      * #207: an UNREADABLE send's result is HELD, not dropped (the device
@@ -1984,14 +2032,48 @@ open class PolishedVoiceInputIME : InputMethodService() {
             ContextCompat.checkSelfPermission(this, LocalNetworkPermission.ACCESS_LOCAL_NETWORK) ==
             PackageManager.PERMISSION_GRANTED
 
-    private fun openKeyboardSettings() {
+    /**
+     * #290: the bind landed on a digit-only field. Pause a live take (parked,
+     * not ended — like the X, but without `markTouched()`: the owner never
+     * touched the bar) and hand the field back to the last-used typing
+     * keyboard. With no target the keyboard STAYS and stays silent — no
+     * `openKeyboardSettings()`, which would pop the system dialog on every
+     * digit field; the X may do that, an automatic path must not. The posted
+     * call (see [onStartInput]) keeps the rebind out of the platform's
+     * `onStartInput` callback; a successful switch destroys this instance
+     * (`pitfalls/ime-field.md`), the #207 teardown then salvages a held result
+     * — identical with the X.
+     */
+    private fun switchAwayFromDigitField() {
+        if (fieldAcceptsDictation) return
+        val paused = if (controller.state == VoiceSessionController.State.RECORDING) {
+            pauseTake("number-field")
+            true
+        } else {
+            false
+        }
+        val selfId = currentDefaultImeId()
+        if (selfId == null) {
+            ImeLifecycleTrace.log(this, "numberField", "switch=none paused=$paused")
+            return
+        }
+        val target = resolveKeyKeyboardTarget(selfId)
+        if (target == null) {
+            ImeLifecycleTrace.log(this, "numberField", "switch=none paused=$paused")
+            return
+        }
+        switchInputMethod(target)
+        ImeLifecycleTrace.log(this, "numberField", "switch=$target paused=$paused")
+    }
+
+    internal open fun openKeyboardSettings() {
         startActivity(
             Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }
 
-    private fun resolveKeyKeyboardTarget(selfId: String): String? {
+    internal open fun resolveKeyKeyboardTarget(selfId: String): String? {
         val enabled = getSystemService(InputMethodManager::class.java)
             .enabledInputMethodList
             .map { imi ->
@@ -2016,7 +2098,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * right after switchInputMethod() (change notification is async), so a successful
      * switch could be misread as a no-op.
      */
-    private fun currentDefaultImeId(): String? =
+    internal open fun currentDefaultImeId(): String? =
         contentResolver.query(
             Uri.withAppendedPath(Settings.Secure.CONTENT_URI, DEFAULT_INPUT_METHOD_SETTING),
             arrayOf(Settings.NameValueTable.VALUE),

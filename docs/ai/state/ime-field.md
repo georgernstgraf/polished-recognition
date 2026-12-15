@@ -11,6 +11,47 @@ status: stable
 
 # Project State — IME and the Target Field
 
+## #290 — Ziffernfelder werden abgegeben (2026-12-15, umgesetzt; Gerätecheck offen)
+
+- **Was:** Neue reine Policy `FieldTypePolicy.acceptsDictation(inputType)` (Klasse über
+  `inputType and TYPE_MASK_CLASS`; `NUMBER|PHONE|DATETIME` ⇒ `false`, `TYPE_NULL`/`0` und
+  `TEXT` ⇒ `true`, keine Paket-Ausnahme). `PolishedVoiceInputIME` merkt `fieldAcceptsDictation`
+  in `onStartInput`; ein Ziffernfeld postet `switchAwayFromDigitField()` über den
+  Main-Looper (ein Wechsel pro Ziffernfeld; laufender Take → `pauseTake("number-field")`
+  ohne `markTouched()`, Ziel über `currentDefaultImeId → resolveKeyKeyboardTarget →
+  switchInputMethod`, kein Ziel ⇒ `numberField switch=none` still, kein
+  `openKeyboardSettings()`). `AutoStartPolicy.entryAction` bekam
+  `fieldAcceptsDictation: Boolean = true` und liefert bei `false` in jedem Zustand `NONE`;
+  `onStartInputView` gibt es weiter und loggt `dictation=blocked|allowed`.
+  `fieldReadable()` lautet `editorConnected() && fieldAcceptsDictation` (neue Naht
+  `editorConnected()`) — Send auf einem Ziffernfeld hält (`heldDelivery held`, kein
+  `requestHideSelf`), `attemptHeldDelivery` bekommt `KEEP`. `openKeyboardSettings`,
+  `resolveKeyKeyboardTarget` und `currentDefaultImeId` sind `internal open` (Test-Naht).
+- **Wirkung:** Bind auf Zahl/Telefon/Datum gibt das Feld automatisch an die Tipp-Tastatur ab
+  (einbahnig, Abprallen beim manuellen Rückwechsel definiert); ohne Ziel bleibt Polished
+  still stehen und startet nichts automatisch (↺ startet bewusst). `TYPE_NULL` diktiert
+  unverändert. Eigene Zahlen-Settings-Felder geben mit ab (kein Paket-Ausnahme, Workbench
+  Raw-Feld zeigt danach bis zum manuellen Rückwechsel die Fremd-Tastatur). Ein gehaltenes
+  #207-Ergebnis überlebt einen erfolgreichen Wechsel nicht — der Teardown salvaged in die
+  Zwischenablage (wie der X).
+- **Tests:** `FieldTypePolicyTest` (4), `AutoStartPolicyTest` (+4), `ImeNumberFieldSwitchTest`
+  (7: Ziel, kein Ziel, laufender Take, echte Reihenfolge, Textfeld, `TYPE_NULL`, Doppel-Bind),
+  `ImeNumberFieldDeliveryTest` (5: Hold, Salvage am Textfeld, `TYPE_NULL`-Kontrast, Hold ohne
+  Ziel, Teardown-Salvage mit Ziel). Gezielte Klassen und volle Suite mit `--rerun-tasks`
+  erzwungen grün.
+- **Doku:** `decisions/ime-field.md` (Eintrag + Präzisierungs-Notizen an #277/#174 +
+  „Also stored elsewhere"), `decisions/session-lifecycle.md` (#192-Ausnahme + Verweis),
+  `pitfalls/session-lifecycle.md` (Regel (e)), `pitfalls/ime-field.md` (Reentranz +
+  Teardown), `ARCHITECTURE.md`, `CONVENTIONS.md`, `DECISIONS.md`, `DOMAIN.md`,
+  `FEATURES.md`, `README.md`, `docs/help.html`, `STATE.md`, `HANDOFF.md`, Indexe.
+- **Offen:** Owner-Gerätecheck — (1) Telefonnummernfeld ⇒ Polished weg, Text-Tastatur da,
+  keine Aufnahme/Meldung; (2) Rückweg über ein Textfeld mit manuellem Rückwechsel ⇒ Diktat
+  startet; (3) Abprallen im Ziffernfeld; (4) Datum/Uhrzeit; (5) eigene Settings-Zahlenfelder
+  inkl. Workbench-Folge; (6) normale Textfelder unverändert; (7) `TYPE_NULL` unverändert
+  (inkl. Fokus auf ein Ziffernfeld bei geschlossener Tastatur — ungeprüft); (8) kein Ziel ⇒
+  still, per ↺ gestarteter Take wird beim Send gehalten, nicht eingefügt; (9) laufender
+  Take pausiert und setzt nach Rückwechsel auf ein Textfeld derselben App automatisch fort.
+
 ## #287 — der Short-Tap im eigenen Workbench-Raw-Feld tut nichts (2026-12-13, umgesetzt; Gerätecheck offen)
 
 - **Was:** Der Klick-Handler von `ime_workbench_button` schließt kurz, wenn

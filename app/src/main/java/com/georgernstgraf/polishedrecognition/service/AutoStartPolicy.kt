@@ -87,14 +87,23 @@ object AutoStartPolicy {
      *   own release rules). Only the IDLE branch is affected: a PAUSED take
      *   keeps today's app-switch behaviour exactly (#192/#281), and
      *   RECORDING/PROCESSING stay untouched.
+     * @param fieldAcceptsDictation #290: false on a digit-only field
+     *   ([FieldTypePolicy]). On such a field the keyboard starts and resumes
+     *   NOTHING — the bind hands the field over to the typing keyboard instead
+     *   ([PolishedVoiceInputIME.switchAwayFromDigitField]). A PAUSED take of
+     *   the same app stays paused and is NOT cancelled: the leftover path
+     *   hangs on `FRESH_START`, which this flag turns into [EntryAction.NONE]
+     *   in every state. No time window, no second flag; see
+     *   `decisions/session-lifecycle.md` (#192).
      */
     fun entryAction(
         state: VoiceSessionController.State,
         sameTarget: Boolean,
         hasMicPermission: Boolean,
-        suppressFreshStart: Boolean = false
+        suppressFreshStart: Boolean = false,
+        fieldAcceptsDictation: Boolean = true
     ): EntryAction {
-        if (!hasMicPermission) return EntryAction.NONE
+        if (!hasMicPermission || !fieldAcceptsDictation) return EntryAction.NONE
         return when (state) {
             VoiceSessionController.State.IDLE ->
                 if (suppressFreshStart) EntryAction.NONE else EntryAction.FRESH_START

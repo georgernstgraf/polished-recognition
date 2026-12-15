@@ -385,7 +385,11 @@ diese Aufnahme in die App, die jetzt die Tastatur bindet?".
   angehängt). **Kein Zeitfenster, kein „braucht ↺", kein Sonderfall für
   Restore** — Owner, nach zwei Korrekturen an einem ersten Entwurf mit
   10-s-Fenster: „continue even after ten seconds", dann „always continue, no
-  exceptions". Eine verstrichene Zeit darf nie über eine Aufnahme entscheiden.
+  exceptions". Eine verstrichene Zeit darf nie über eine Aufnahme entscheiden. **Ausnahme seit #290 (2026-12-15):** gilt **nicht** auf einem Ziffernfeld
+   (`TYPE_CLASS_NUMBER|PHONE|DATETIME`): der Bind gibt das Feld per
+   `switchInputMethod` ab, `AutoStartPolicy.entryAction` bekommt
+   `fieldAcceptsDictation = false` und liefert `NONE` in jedem Zustand — der Take
+   bleibt PAUSED und wird beim nächsten Textfeld derselben App fortgesetzt.
 - **Eine fremde App beendet die Aufnahme über den bestehenden #113-Weg.**
   Anderes Zielpaket → `FRESH_START`: `cancel()` (kopiert bereits transkribierte
   Fragmente in die Zwischenablage + Toast) und eine frische leere Aufnahme.
@@ -779,4 +783,5 @@ unverändert ansprang. #177 löst das in der IME, nicht im Controller.
 - **Supersedes**: die Banner-Klauseln aus #188 (D6) und #191 (#226); gebaut auf der #225-Ausschlussliste.
 
 **Also stored elsewhere** (ambiguous placement, cross-referenced per #206):
+- [ime-field.md](ime-field.md) — „2026-12-15: #290 — der Feld-Bind gibt Ziffernfelder ab (Zahl/Telefon/Datum)"
 - [foundations.md](foundations.md) — „2026-11-24: #200 — der Retention-Default wird nicht mehr beim Lesen persistiert"

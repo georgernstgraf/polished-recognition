@@ -41,7 +41,7 @@ entirely and the plain transcription is inserted — zero extra latency.
 - **Custom prompts.** The system prompt is fully editable, with variables for source and target language. Make the LLM format markdown, translate to French, or just fix punctuation.
 - **Translation built in.** Pick a target language and dictation arrives translated. Languages are freely editable — long-press to add your own.
 - **Pause & resume.** Get interrupted mid-dictation? Pause, handle it, resume — the entire recording buffers, nothing is lost. You can even switch to your typing keyboard and back: the dictation survives the round trip.
-- **Works everywhere.** Any text field, any app — no integration needed. It also registers as the system voice-input service for keyboards that delegate their mic button (HeliBoard, Fossify/OpenBoard, the AOSP keyboard) — note that Gboard never delegates: its mic is hardcoded to Google's own voice typing.
+- **Works everywhere.** Any text field, any app — no integration needed. In a field that only takes numbers (phone number, date or time) Polished steps aside and your typing keyboard comes up; switch back to Polished by hand after you leave that field. It also registers as the system voice-input service for keyboards that delegate their mic button (HeliBoard, Fossify/OpenBoard, the AOSP keyboard) — note that Gboard never delegates: its mic is hardcoded to Google's own voice typing.
 - **Searchable model pickers.** Type to filter hundreds of models by substring, with per-provider caching. No infinite dropdown scrolling.
 - **Clean output.** LLM "reasoning/thinking" blocks are stripped automatically — only the finished text gets inserted.
 
@@ -120,13 +120,13 @@ device) never need that permission.
 - **Instant recording** — switching to the keyboard starts the mic right away
 - **Two-line control surface** — workbench button, target language, LLM toggle on top; keyboard switch (the X), delete-word, discard, pause and send below
 - **Workbench jump from the keyboard** — the top-row button opens the Workbench and takes a running dictation with it: the take keeps recording in the Workbench's Raw field and ends as one entry there; a paused take continues where it stopped. While the keyboard is already dictating in the Workbench's own Raw field the tap does nothing — there is nowhere to go. A long-press shows its hint; Help lives in Settings → About
-- **One-tap keyboard switch** — the X in the bottom row pauses the dictation and hands the field straight back to the keyboard you came from; if no typing keyboard is available it opens the keyboard settings so you can enable one. It is the *only* thing that changes your keyboard: a successful send closes the voice keyboard (it hides, it never switches), so the next field you tap opens it again
-- **Send never migrates your keyboard** — the text goes in and the voice keyboard closes, out of your way; the next field you tap opens it again and records right away (or continues a take you paused in that app), unless you left with the X
+- **One-tap keyboard switch** — the X in the bottom row pauses the dictation and hands the field straight back to the keyboard you came from; if no typing keyboard is available it opens the keyboard settings so you can enable one. It is the manual keyboard switch: a successful send closes the voice keyboard (it hides, it never switches), so the next text field you tap opens it again — the one other switch is the automatic hand-over in a numbers-only field (phone, date, time)
+- **Send never migrates your keyboard** — the text goes in and the voice keyboard closes, out of your way; the next text field you tap opens it again and records right away (or continues a take you paused in that app), unless you left with the X; a numbers-only field hands over to your typing keyboard instead
 - **Discard is its own button** — the trash icon clears the audio and timer without leaving the keyboard, so throwing a take away never costs you the way back
 - **Dictation survives keyboard switches** — while you type on the other keyboard the recording is preserved (paused); switching back auto-resumes and appends to the same audio
 - **Live stage display** — shows exactly what's happening: *Recording*, *Transcribing (STT)*, *Polishing (LLM)*
 - **Recording pulse** — the send button breathes with your voice
-- **Works in any app** — any text field, any app, no integration needed
+- **Works in any app** — any text field, any app, no integration needed; in a numbers-only field (phone, date, time) the typing keyboard comes up instead (switch back to Polished after you leave that field)
 
 ### Your pipeline, your rules
 

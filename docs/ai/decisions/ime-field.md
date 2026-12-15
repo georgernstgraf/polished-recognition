@@ -13,6 +13,44 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-15: #290 — der Feld-Bind gibt Ziffernfelder ab (Zahl/Telefon/Datum)
+
+- **Entscheidung (Owner, 2026-12-15):** Wird die Sprach-Tastatur auf ein Feld gebunden, das
+  nur Ziffern aufnimmt (`EditorInfo.inputType` = `TYPE_CLASS_NUMBER`, `TYPE_CLASS_PHONE` oder
+  `TYPE_CLASS_DATETIME`, klassifiziert über `TYPE_MASK_CLASS`), gibt sie das Feld
+  **automatisch** per `switchInputMethod` an die letzte Tipp-Tastatur ab (`FieldTypePolicy`,
+  gepostet aus `onStartInput` über den Main-Looper, ein Wechsel pro Ziffernfeld). Mechanik
+  wie der X, aber still und ohne bewussten Balken-Kontakt (kein `markTouched()`): ein
+  laufender Take wird mit `cause=number-field` pausiert, nicht gecancelt. **Einbahnig** — der
+  Rückweg ist manuell über ein Textfeld; wer im Ziffernfeld auf Polished zurückschaltet,
+  wird sofort wieder abgegeben (das **Abprallen** ist die definierte Wirkung).
+- **Keine Paket-Ausnahme:** auch die eigenen Zahlen-Settings-Felder (`wrap_width`,
+  `app_wrap_width`, `slice_seconds`, `search_percent`, `workbench_fifo_size`) geben ab; danach
+  bleibt die Fremd-Tastatur Default, auch im Raw-Feld der Workbench, bis manuell
+  zurückgewechselt wird.
+- **Kein Ziel ⇒ still:** ohne Tipp-Tastatur bleibt Polished, startet aber nicht:
+  `AutoStartPolicy.entryAction` nimmt `fieldAcceptsDictation` (default `true`) und liefert in
+  jedem Zustand `NONE`; kein `openKeyboardSettings()` (das darf der X, der Automatismus
+  nicht), kein Toast, kein Zeitfenster, kein zweites Flag. `TYPE_NULL`/`0` bleibt diktierbar.
+- **Stummer Verlust verhindert (B1):** `fieldReadable()` lautet jetzt
+  `editorConnected() && fieldAcceptsDictation` — ein Ziffernfeld ist für die Zustellung
+  **nicht** lesbar, weil der `NumberKeyListener` des Feldes Buchstaben aus `commitText`
+  herausfiltert. Ein Send auf einem Ziffernfeld hält daher (`holdUnreadableDelivery`, kein
+  `requestHideSelf`), und `attemptHeldDelivery` bekommt `readable = false` ⇒ `KEEP`. Ein
+  erfolgreicher Wechsel zerstört die Instanz; deren `onDestroy` salvaged ein gehaltenes
+  #207-Ergebnis in die Zwischenablage (wie beim X; ein app-scoped Held-Store ist bewusst
+  nicht Teil dieses Issues).
+- **Abgrenzung:** Dies kehrt die #174/#277-Linie **für den Feld-Bind** um — dort ging es um
+  den Post-Send-/Rückweg (Hide statt Wechsel, kein automatisches Zurückschalten).
+  `DOMAIN.md` („automatic switch-back … impossible and unwanted") bleibt wahr:
+  Weg-Schalten bei Ziffernfeldern ist kein Zurückschalten. Die #277-Aussage „Das X bleibt der
+  einzige Weg zur Tipp-Tastatur" und die #174-Zeile „Leaving the voice keyboard is the X's
+  job" gelten nur noch für den manuellen/Post-Send-Weg (siehe die Präzisierungs-Notizen dort).
+- **Trace:** `onStartInputView` trägt `dictation=blocked|allowed`; je Ziffernfeld eine Zeile
+  `numberField switch=<targetId|none> paused=<bool>` in `ime-lifecycle.log`.
+- **Pins:** `FieldTypePolicyTest`, `AutoStartPolicyTest` (#290-Fälle),
+  `ImeNumberFieldSwitchTest`, `ImeNumberFieldDeliveryTest`.
+
 ## 2026-12-13: #287 — der Short-Tap im eigenen Workbench-Raw-Feld tut nichts
 
 - **Entscheidung (Owner, 2026-12-13):** Ist die Sprach-Tastatur bereits auf das
@@ -145,8 +183,10 @@ Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this
   des Erfolgspfads, **kein** `switchInputMethod`, **kein** `hideWindow()`. Nur
   das Verstecken, nie das Weiterschalten: die `default_input_method` bleibt
   Polished (#155, `pitfalls/ime-field.md`), der nächste Feld-Tap öffnet sie
-  wieder. Das X bleibt der einzige Weg zur Tipp-Tastatur (#175 bleibt in
-  Kraft).
+  wieder. Das X bleibt der einzige **manuelle** Weg zur Tipp-Tastatur (#175 bleibt in
+  Kraft). **[Präzisiert 2026-12-15 durch #290: der Bind auf ein Ziffernfeld gibt
+  ebenfalls automatisch an die Tipp-Tastatur ab — für den Feld-Bind, nicht für den
+  Post-Send-Weg.]**
 - **Unbedingt, keine Einstellung (Owner):** eine Präferenz, die nur den
   entschiedenen Vertrag rückgängig macht, ist die Falle, die #175 schon einmal
   entsorgt hat.
@@ -445,7 +485,10 @@ and the `requestHideSelf(0)` that closed that path.**
   pause a running take, resolve the last-used typing keyboard, switch. The
   gear keeps its documented switch (DECISIONS 2026-09-07 #72): Settings'
   EditTexts cannot be filled by a voice IME, and an automatic return is
-  impossible with public APIs.
+  impossible with public APIs. **[Präzisiert 2026-12-15 durch #290: seit #290
+  gibt auch der Bind auf ein Ziffernfeld (Zahl/Telefon/Datum) automatisch an die
+  Tipp-Tastatur ab — der Satz meint den Post-Send-/Rückweg und den manuellen
+  Weg, nicht den Feld-Bind.]**
 - **Testability change:** the class is `open` and the success path is
   `internal fun handleCompletedSuccess(text, event)` with the single insertion
   point factored out as `internal open fun insertResultText(text)`.
@@ -704,6 +747,7 @@ and the `requestHideSelf(0)` that closed that path.**
 
 
 **Also stored elsewhere** (ambiguous placement, cross-referenced per #206):
+- [session-lifecycle.md](session-lifecycle.md) — die #192-Regel „dieselbe Ziel-App setzt IMMER fort" hat seit #290 ihre erste Ausnahme: auf einem Ziffernfeld liefert `AutoStartPolicy` `NONE`, der Take bleibt PAUSED und wird beim nächsten Textfeld fortgesetzt
 - [session-lifecycle.md](session-lifecycle.md) — „2026-11-20: #174/#177 — Post-Send ist ein UI-Parkzustand, kein Controller-State"
 - [session-lifecycle.md](session-lifecycle.md) — „2026-11-19: #165 — the auto-start waits for the first IME frame, and a blocked mic aborts the take"
 - [session-lifecycle.md](session-lifecycle.md) — „2026-10-10: #118 Phase A shipped — insertion breadcrumb + tagged deliveries (`99b2e46`)"
