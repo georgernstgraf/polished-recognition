@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-16, 13:40 (#291 — Owner-Verdikt, Issue geschlossen)
+- **Update** [STATE.md](STATE.md) — Statuskette: #291 ABGENOMMEN (A032F + 7T) und geschlossen; Verdikt-Queue um #291 reduziert (#288-Verweis: Naht-Leiste mitabgenommen).
+- **Update** [HANDOFF.md](HANDOFF.md) — #291-Eintrag auf ABGENOMMEN/GESCHLOSSEN gestellt, „Offen:"-Klausel zum Verdikt umgeschrieben.
+- **Update** [state/workbench.md](state/workbench.md) — #291-Überschrift + Owner-Check-Bullet auf abgenommen; Issue-Close-Kommentar mit Verdikt + `08f8bd1` gepostet.
+- **Issue:** #291 geschlossen (`owner-verdict`-Label bleibt als Protokoll).
+
 ## 2026-12-16, 13:05 (#291 — Pipeline-Abschluss: Knowledge-Persistenz vor dem Owner-Gerätecheck)
 - **Update** [CONVENTIONS.md](CONVENTIONS.md) — **beobachtete Drift korrigiert:** der Owner-Sketch-Bullet nannte `workbench-overview.sketch`; die Datei existiert nicht mehr — `32f7b54` (#288, dreiteiliges Design) hat sie bewusst gelöscht, die Struktur lebt im Skizzen-Paar + abgeleitetem Abbild. Verweis berichtigt (geprüft: `ls docs/design/ui/`, `git log --diff-filter=D`).
 - **Update** [state/workbench.md](state/workbench.md) — #291-Eintrag um die vier non-blocking Säuberungskandidaten aus Code-Review Runde 1 ergänzt (toter `bottomEdgeOccupiedPx`-Helfer, Zwei-Kopien-Kommentare, Testnamen, fehlender `bottomOccupied = 0`-Diskriminierungstest); `sources` um #291.

@@ -3,7 +3,7 @@ type: State
 title: Project State — Workbench
 description: The Workbench pages, the entry model, the polish sites and the recovery surface.
 tags: [knowledge, state, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-16T13:05:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-16T13:40:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:56Z }
 sources: ["#288", "#291", "#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270", "#271", "#279"]
 status: stable
@@ -13,7 +13,7 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
-## #291 — zwei Leisten, fetter Trennstrich, Icon-Prüfung (2026-12-16, umgesetzt — Gerätecheck offen)
+## #291 — zwei Leisten, fetter Trennstrich, Icon-Prüfung (2026-12-16, umgesetzt — abgenommen, geschlossen)
 
 - **Was:** die #288-Naht-Leiste `raw_bar_middle` ist gelöscht — `layout/workbench_bar_middle.xml`,
   `ui/PolishedActions`, `ui/RawBar(extraColumns = …)`. Zwischen den Feldern sitzt
@@ -44,7 +44,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   CSS↔Android-Zeile).
 - **Verifikation:** `python3 scripts/check-ui-mockup.py` 0 Fehler; `./gradlew test
   --rerun-tasks` grün; `lintDebug` sauber; `assembleRelease` warnungsfrei.
-- **Owner-Check (offen, `owner-verdict`):** zwei Leisten + Trennstrich; Raw klappt per Chevron;
+- **Owner-Check (abgenommen 2026-12-16, A032F + 7T):** zwei Leisten + Trennstrich; Raw klappt per Chevron;
   Polished per Tipp; Kleben obere/untere Leiste nie über den Trennstrich; Caret sichtbar;
   kurze Seite; schmales Gerät; Nacht-Modus; alle Icons.
 - **Säuberungskandidaten (non-blocking, Code-Review Runde 1 vom 2026-12-16 — kein Scope von #291):**
