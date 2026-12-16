@@ -125,7 +125,6 @@ class SurfacePaletteContrastTest {
             "layout/workbench_bar_raw.xml" to "the Raw bar module (#250)",
             "layout/workbench_bar_raw_head.xml" to "the Raw head row module (#288)",
             "layout/workbench_bar_raw_actions.xml" to "the Raw action row module (#288)",
-            "layout/workbench_bar_middle.xml" to "the seam bar module (#288)",
             "layout/workbench_bar_polished.xml" to "the Polished bar module (#251)",
             "layout/workbench_bar_share.xml" to "the share pair module (#264)",
         ).map { (path, role) ->
@@ -147,15 +146,20 @@ class SurfacePaletteContrastTest {
 
         // #270: BOTH bar modules wear the ONE pill — a reference in only one
         // file means a bar kept a private face, and the owner's "alle 4
-        // Leisten gleich" broke.
+        // Leisten gleich" broke. #291: the seam bar is gone.
         val rawBar = File(res, "layout/workbench_bar_raw.xml")
         val polishedBar = File(res, "layout/workbench_bar_polished.xml")
-        val seamBar = File(res, "layout/workbench_bar_middle.xml")
-        for (bar in listOf(rawBar to "Raw", polishedBar to "Polished", seamBar to "seam")) {
+        for (bar in listOf(rawBar to "Raw", polishedBar to "Polished")) {
             assertWithMessage("${bar.first.path}: the ${bar.second} bar must wear the ONE " +
                 "accent pill (#270)")
                 .that(bar.first.readText()).contains("@drawable/accent_pill")
         }
+
+        // #291: the bold divider between the fields wears the recording_divider
+        // role (owner decision Q1) — the page layout is its one declaration.
+        assertWithMessage("activity_workbench.xml must carry the divider role (#291)")
+            .that(File(res, "layout/activity_workbench.xml").readText())
+            .contains("@color/recording_divider")
 
         // The pill fill lives in the drawable.
         val pill = File(res, "drawable/accent_pill.xml")

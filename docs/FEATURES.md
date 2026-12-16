@@ -3,9 +3,14 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The Workbench shows two green bars with a bold divider between the Raw and
+  Polished fields — the duplicate middle bar is gone, and every action still
+  lives in the top or bottom bar. (2026-12-16, #291)
+
 - In a field that only takes numbers the voice keyboard steps aside and your typing keyboard comes up — switch back to Polished when you leave that field. (2026-12-15, #290)
 
-- The two Workbench fields share one bar at their seam, so the page shows three
+- (Superseded by the #291 entry above: two bars and a divider.) The two
+  Workbench fields share one bar at their seam, so the page showed three
   bars instead of four; the Polished field closes and reopens on a tap on its own
   text, and Raw keeps its chevron to close. (2026-12-13, #288)
 
@@ -98,8 +103,7 @@ ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
   cleanly under them. Both collapsed previews obey one contract: seven wrapped lines,
   scrollable inside, a resting thumb as the invitation, and the scroll position held
   across collapse and app switch, forgotten only by a page change. (2026-12-10, epic #270)
-- (Superseded by the #288 entry above: the page shows three bars and the two fields
-  share the seam bar.) The Workbench is a stack of sandwiches: every field carries
+- (Superseded by the #291 entry above: two bars and a divider.) The Workbench is a stack of sandwiches: every field carries
   two identical bars — red for Raw, neutral for Polished — above and below its text
   in every state, so the page showed four bars and expanding moved nothing; the
   bars stick to the window

@@ -8,21 +8,20 @@ import com.georgernstgraf.polishedrecognition.R
 /**
  * #253: the access button of a field bar — `layout/workbench_field_toggle.xml`,
  * included as the FIRST child of the Raw bar's head row
- * (`workbench_bar_raw_head.xml`), i.e. TWICE on the page since #288 (the top
- * bar and the seam bar). Because both includes inflate the same file,
- * `field_toggle_icon` and `field_toggle_chevron` exist twice in the document:
- * this wrapper resolves them from its OWN root — one instance per copy,
- * created and owned by [RawBar] (the module pattern of #250/#251).
+ * (`workbench_bar_raw_head.xml`), ONCE on the page since #291 (`raw_bar_top`;
+ * the #288 seam bar is gone). The wrapper resolves its children from its OWN
+ * root, created and owned by [RawBar] (the module pattern of #250/#251).
  *
  * #288 (owner decision Q1): the POLISHED field lost its access button — a tap
- * on its own text toggles it — so only Raw keeps this button, in both of its
- * bars (the explicit toggle-close the owner asked for).
+ * on its own text toggles it — so only Raw keeps this button (the explicit
+ * toggle-close the owner asked for). #291: there is only ONE Raw bar, above
+ * the field, so the chevron has exactly two states, not four copies.
  *
  * A tap expands or collapses the field WITHOUT the keyboard (the tap target is
  * the toggle, never the field). The chevron points at the content: collapsed it
- * reads `>` in both copies, expanded the bar ABOVE the field reads `v` and the
- * one BELOW reads `^` (epic #249, rule 6) — the pure [rotation] rule, unit
- * tested without a view.
+ * reads `>` (toward the leading edge), expanded the bar ABOVE the field reads
+ * `v` (epic #249, rule 6) — the pure [rotation] rule, unit tested without a
+ * view.
  *
  * The tint is the bar's, not this file's: the layout declares no colour (every
  * bar pins the SAME `pill_content` on its action buttons since #270), the
@@ -36,12 +35,11 @@ internal class FieldToggle(root: View, tintSource: ImageView) {
     private val chevron: ImageView = root.findViewById(R.id.field_toggle_chevron)
 
     /**
-     * The state last applied to this copy — `updateChrome()` re-applies the
-     * section state on every keystroke, and an unchanged state must not restart
-     * the 200-ms turn on each one.
+     * The state last applied — `updateChrome()` re-applies the section state on
+     * every keystroke, and an unchanged state must not restart the 200-ms turn
+     * on each one.
      */
     private var appliedExpanded: Boolean? = null
-    private var appliedBelowField = false
 
     init {
         val tint = tintSource.imageTintList
@@ -70,15 +68,14 @@ internal class FieldToggle(root: View, tintSource: ImageView) {
 
     /**
      * Points the chevron at the content and turns it there in a short
-     * animation (#253, task 6). [belowField] is the copy's own fact: the top
-     * copy sits above the field, the bottom copy below it.
+     * animation (#253, task 6). The toggle always sits ABOVE its field since
+     * #291 (the seam bar below is gone), so there is one two-case rule.
      */
-    fun setExpanded(expanded: Boolean, belowField: Boolean) {
-        if (appliedExpanded == expanded && appliedBelowField == belowField) return
+    fun setExpanded(expanded: Boolean) {
+        if (appliedExpanded == expanded) return
         appliedExpanded = expanded
-        appliedBelowField = belowField
         chevron.animate()
-            .rotation(rotation(expanded, belowField))
+            .rotation(rotation(expanded))
             .setDuration(ROTATION_MS)
             .start()
     }
@@ -89,15 +86,10 @@ internal class FieldToggle(root: View, tintSource: ImageView) {
         const val ROTATION_MS = 200L
 
         /**
-         * The chevron rule (#253, task 2): the drawable points DOWN. Collapsed
-         * both copies read `>` (toward the leading edge, -90°); expanded both
-         * point at the field — the bar above keeps DOWN (0°), the one below
-         * turns UP (180°).
+         * The chevron rule (#253, task 2, narrowed to one bar by #291): the
+         * drawable points DOWN. Collapsed it reads `>` (toward the leading
+         * edge, -90°); expanded it points at the field — DOWN (0°).
          */
-        fun rotation(expanded: Boolean, belowField: Boolean): Float = when {
-            !expanded -> -90f
-            belowField -> 180f
-            else -> 0f
-        }
+        fun rotation(expanded: Boolean): Float = if (expanded) 0f else -90f
     }
 }

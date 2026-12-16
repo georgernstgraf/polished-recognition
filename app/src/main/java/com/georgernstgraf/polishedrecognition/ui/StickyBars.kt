@@ -20,9 +20,11 @@ package com.georgernstgraf.polishedrecognition.ui
  * `height`, the ScrollView's `scrollY` and its measured height) and applies
  * the result as `translationY`.
  *
- * Both copies of a bar are one module included twice (`workbench_bar_raw.xml`,
- * `workbench_bar_polished.xml`, #250/#251), so the top and the bottom copy of
- * ONE field are always equally high — a single [barHeight] stands for both.
+ * Since #291 each field holds ONE bar: the Raw field its top bar
+ * (`raw_bar_top`, sticking on the window's top edge over its range from the
+ * bar down to the divider) and the Polished field its bottom bar
+ * (`polished_bar_bottom`, sticking on the bottom edge over its range from the
+ * divider's bottom edge down to the bar). [heldBars] is 1 in both ranges.
  */
 object StickyBars {
 
@@ -32,17 +34,18 @@ object StickyBars {
      * above that the bar is simply where the layout put it), and it stops once
      * it would leave the section (`sectionHeight − barHeight`).
      *
-     * [heldBars] is how many bars the field's range holds (#288: the Raw field
-     * two — its top bar and the seam bar —, the Polished field ONE, its bottom
-     * bar). The room-to-travel guard needs that count: a range with a single
-     * bar has no "between the bars" to travel through.
+     * [heldBars] is how many bars the field's range holds (#291: ONE in both
+     * ranges — Raw's top bar and Polished's bottom bar; the #288 field held
+     * two). The room-to-travel guard needs that count: a range with a single
+     * bar has no "between the bars" to travel through. Required since #291
+     * (was defaulted to the #255 Sandwich pair, dead after the seam bar fell).
      */
     fun topTranslation(
         scrollY: Int,
         sectionTop: Int,
         sectionHeight: Int,
         barHeight: Int,
-        heldBars: Int = 2,
+        heldBars: Int,
     ): Int {
         if (tooShortForSticking(sectionHeight, barHeight, heldBars)) return 0
         return (scrollY - sectionTop).coerceIn(0, sectionHeight - barHeight)
@@ -62,7 +65,7 @@ object StickyBars {
         sectionTop: Int,
         sectionHeight: Int,
         barHeight: Int,
-        heldBars: Int = 2,
+        heldBars: Int,
     ): Int {
         if (tooShortForSticking(sectionHeight, barHeight, heldBars)) return 0
         val pinned = windowHeight + scrollY - (sectionTop + sectionHeight)
@@ -72,8 +75,7 @@ object StickyBars {
     /**
      * A range that is not taller than the bars it holds has no room to travel
      * between: pinning would only shove the bars over each other, so nothing
-     * moves at all. [heldBars] defaults to the Sandwich pair (#255); the
-     * Polished field holds ONE bar since #288 and passes 1.
+     * moves at all. [heldBars] is 1 for both ranges since #291 (one bar each).
      */
     private fun tooShortForSticking(
         sectionHeight: Int,

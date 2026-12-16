@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  #288 — ROW 1 of the Raw bar, extracted verbatim from
+  #288/#291 — ROW 1 of the Raw bar, extracted verbatim from
   workbench_bar_raw.xml (#265: `raw_bar_head` = access button + language +
-  wrap spinner). One definition, included by TWO bar modules:
-
-    - `workbench_bar_raw.xml`  — the Raw pill (raw_bar_top, raw_bar_middle),
-    - `workbench_bar_middle.xml` — the seam bar, whose row 1 is the SAME head.
+  wrap spinner). #291: included only by `workbench_bar_raw.xml` (the Raw pill,
+  `raw_bar_top`) — the seam bar that shared it is gone.
 
   The extraction is behaviour-neutral (#250/#251/#253 pattern): the id
   `raw_bar_head` and its children are unchanged, `ui/RawBar` still resolves

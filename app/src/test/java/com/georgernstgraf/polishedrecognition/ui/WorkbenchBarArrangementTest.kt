@@ -136,8 +136,9 @@ class WorkbenchBarArrangementTest {
     fun `the polished bar spreads its buttons as columns`() {
         val activity = launch()
 
-        // #288: ONE Polished bar, and no access button — four slots, one of
-        // them double, so five equal columns.
+        // #288/#291: ONE Polished bar, and no access button — four slots,
+        // one of them double (Trash · Promote · Copy · share pair), so five
+        // equal columns. The seam bar that carried a second copy is gone.
         val bar = activity.findViewById<View>(R.id.polished_bar_bottom)
         for (childId in listOf(
             R.id.polished_bar_trash,
@@ -157,31 +158,4 @@ class WorkbenchBarArrangementTest {
         assertThat(bar.findViewById<View>(R.id.polished_bar_share).weight()).isEqualTo(2f)
     }
 
-    /**
-     * #288: the SEAM bar carries NINE slots (the Raw head and actions plus ✕/⇧),
-     * so it must wrap into two rows even on a window where the Raw bar itself
-     * still fits on one line — the two extra fixed columns are what the wrap
-     * rule counts. 400 dp is exactly that window: the Raw pill needs
-     * 48·5 + 44 + 56 = 340 px inside 356, the seam bar 48·7 + 44 + 56 = 436.
-     */
-    @Test
-    @Config(qualifiers = "w400dp-h892dp")
-    fun `the seam bar wraps where the raw bar still fits one row`() {
-        val activity = launch()
-
-        val top = activity.findViewById<View>(R.id.raw_bar_top) as LinearLayout
-        val seam = activity.findViewById<View>(R.id.raw_bar_middle) as LinearLayout
-
-        assertThat(top.orientation).isEqualTo(LinearLayout.HORIZONTAL)
-        assertThat(seam.orientation).isEqualTo(LinearLayout.VERTICAL)
-        // Two rows: the action line spans the pill and its six targets are
-        // equal columns — the action module takes four of them.
-        val actionsRow = seam.findViewById<View>(R.id.middle_bar_actions)
-        assertThat(actionsRow.width()).isEqualTo(ViewGroup.LayoutParams.MATCH_PARENT)
-        assertThat(seam.findViewById<View>(R.id.raw_bar_actions).weight()).isEqualTo(4f)
-        for (childId in listOf(R.id.middle_bar_trash, R.id.middle_bar_promote)) {
-            assertThat(seam.findViewById<View>(childId).width()).isEqualTo(0)
-            assertThat(seam.findViewById<View>(childId).weight()).isEqualTo(1f)
-        }
-    }
 }

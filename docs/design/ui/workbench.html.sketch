@@ -15,14 +15,14 @@
     </leftover>
     <note id="workbench_empty_hint">…</note>
     <bar id="raw_bar_top">
-        <pill class="raw_bar_head">
-            <icon class="raw_bar_toggle">▾ ▤</icon>
-            <field class="raw_bar_language">German</field>
-            <field class="raw_bar_wrap">80</field>
+        <pill id="raw_bar_head">
+            <icon id="raw_bar_toggle">▾ ▤</icon>
+            <field id="raw_bar_language">German</field>
+            <field id="raw_bar_wrap">80</field>
         </pill>
-        <pill class="raw_bar_actions">
-            <icon class="raw_bar_polish">✦</icon>
-            <icon class="raw_bar_copy">❐</icon>
+        <pill id="raw_bar_actions">
+            <icon id="raw_bar_polish">✦</icon>
+            <icon id="raw_bar_copy">❐</icon>
             <icon class="bar_share_pick">↗</icon>
             <icon class="bar_share_direct">▣</icon>
         </pill>
@@ -32,23 +32,7 @@
         <preview class="none" id="workbench_none_yet_raw">None Yet</preview>
     </scroll>
     <field id="workbench_raw"></field>
-    <bar id="raw_bar_middle">
-        <pill class="raw_bar_head">
-            <icon class="raw_bar_toggle">▾ ▤</icon>
-            <field class="raw_bar_language">German</field>
-            <field class="raw_bar_wrap">80</field>
-        </pill>
-        <pill id="middle_bar_actions">
-            <pill class="raw_bar_actions">
-                <icon class="raw_bar_polish">✦</icon>
-                <icon class="raw_bar_copy">❐</icon>
-                <icon class="bar_share_pick">↗</icon>
-                <icon class="bar_share_direct">▣</icon>
-            </pill>
-            <icon id="middle_bar_trash">✕</icon>
-            <icon id="middle_bar_promote">⇧</icon>
-        </pill>
-    </bar>
+    <divider id="workbench_field_divider"></divider>
     <scroll id="workbench_polished_preview_scroll">
         <preview id="workbench_polished_preview">…</preview>
         <preview class="none" id="workbench_none_yet_polished">None Yet</preview>

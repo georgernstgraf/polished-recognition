@@ -437,20 +437,22 @@ class WorkbenchRawContractTest {
         // the window, so the page is the one that scrolls.
         val content = activity.findViewById<View>(R.id.workbench_content)
         assertThat(content.height).isGreaterThan(activity.scroll().height)
-        // The three bars (Raw top, the seam bar, the Polished bottom bar) are
-        // laid out on the page — no fullscreen editor. #266/#288: they PIN to
-        // the window's edges while their field's DERIVED range is on screen
+        // The two bars (Raw top, the Polished bottom bar) and the divider are
+        // laid out on the page — no fullscreen editor. #266/#291: the bars PIN
+        // to the window's edges while their field's DERIVED range is on screen
         // (see WorkbenchStickyBarsTest), so a positive measured height is the
         // contract, not a document position under the root.
         assertThat(
             activity.findViewById<View>(R.id.raw_bar_top)
                 .findViewById<View>(R.id.raw_bar_polish).isVisible
         ).isTrue()
-        assertThat(activity.findViewById<View>(R.id.raw_bar_middle).isVisible).isTrue()
+        assertThat(activity.findViewById<View>(R.id.workbench_field_divider).isVisible).isTrue()
         assertThat(activity.findViewById<View>(R.id.polished_bar_bottom).isVisible).isTrue()
-        for (barId in listOf(R.id.raw_bar_top, R.id.raw_bar_middle, R.id.polished_bar_bottom)) {
+        for (barId in listOf(R.id.raw_bar_top, R.id.polished_bar_bottom)) {
             assertThat(activity.findViewById<View>(barId).height).isGreaterThan(0)
         }
+        assertThat(activity.findViewById<View>(R.id.workbench_field_divider).height)
+            .isGreaterThan(0)
     }
 
     // ------------------------------- #244 (review N1): independent arithmetic

@@ -13,7 +13,44 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
+## #291 — zwei Leisten, fetter Trennstrich, Icon-Prüfung (2026-12-16, umgesetzt — Gerätecheck offen)
+
+- **Was:** die #288-Naht-Leiste `raw_bar_middle` ist gelöscht — `layout/workbench_bar_middle.xml`,
+  `ui/PolishedActions`, `ui/RawBar(extraColumns = …)`. Zwischen den Feldern sitzt
+  `workbench_field_divider` als `View`: 4 dp hoch, `match_parent`, 8 dp Margin oben/unten,
+  `@color/recording_divider` (Owner Q1), in jedem Zustand sichtbar.
+- **Kotlin:** `sharePairs` enthält zwei Paare; `liftOverField` über `rawTop.view` und
+  `polishedBottom.view`; `applyStickyBars` — Raw-Bereich [Oberkante `raw_bar_top`, Oberkante
+  Trennstrich], Polished-Bereich [Unterkante Trennstrich (= pageTopOf(divider) + divider.height),
+  Unterkante `polished_bar_bottom`]; `pinBars` nimmt beide Leisten optional, `heldBars = 1`
+  je Bereich; `StickyBars.topTranslation`/`bottomTranslation` verlangen `heldBars` jetzt
+  explizit (Pflichtparameter, N5); `scrollRawToCaret` mit `bottomOccupied = 0` (keine
+  Raw-Unterleiste; Polished-Leiste steigt höchstens bis zur Trennstrich-Unterkante);
+  Sprache/Umbruch nur noch auf `rawTop`.
+- **FieldToggle (Q5):** `belowField` gestrichen — `rotation(expanded)` ist die 2-Fall-Regel
+  (−90°/0°), `RawBar.setExpanded(expanded)`.
+- **Tests:** `StickyBarsTest` übergibt `heldBars` explizit und pinnt zusätzlich den
+  `topTranslation(heldBars = 1)`-Fall (+ benannter Zwei-Leisten-Arithmetikfall, N10);
+  `WorkbenchStickyBarsTest` auf zwei Leisten + Trennstrich umgeschrieben (inkl. „untere Leiste
+  liegt nie auf dem Trennstrich"); `WorkbenchActivityTest`-Dubletten der Naht-Leiste gestrichen,
+  Laufzeit-Tests Name/Icon/Tint auf `raw_bar_top` reduziert (B3), `every field carries both of
+  its bars in every state` prüft auch die Trennstrich-Sichtbarkeit (N4);
+  `WorkbenchLayoutPolicyTest` pinnt die Trennstrich-`View` als einzige Ausnahme (Q7) und die
+  Aktions-Ids beider Leisten; `SurfacePaletteContrastTest` ohne Seam-Modul; `FieldToggleTest`
+  zwei Fälle.
+- **Design:** `workbench.html.sketch` + `workbench.css.sketch` aktualisiert (`divider`-Vokabular,
+  sieben Raw-Ids als `id`, Teilen-Paar bleibt `class`), `workbench.html` neu abgeleitet,
+  `index.html`-Kachel „2 Leisten + Strich", `docs/design/ui/README.md` (Vokabular `divider`,
+  CSS↔Android-Zeile).
+- **Verifikation:** `python3 scripts/check-ui-mockup.py` 0 Fehler; `./gradlew test
+  --rerun-tasks` grün; `lintDebug` sauber; `assembleRelease` warnungsfrei.
+- **Owner-Check (offen, `owner-verdict`):** zwei Leisten + Trennstrich; Raw klappt per Chevron;
+  Polished per Tipp; Kleben obere/untere Leiste nie über den Trennstrich; Caret sichtbar;
+  kurze Seite; schmales Gerät; Nacht-Modus; alle Icons.
+
 ## #288 — drei Leisten, Naht geteilt, Polished klappt per Tipp (2026-12-13, umgesetzt — Gerätecheck offen)
+
+> **Abgelöst durch #291 (2026-12-16): die Naht-Leiste ist entfernt; zwei Leisten plus fetter Trennstrich.**
 
 - **Was:** die Seite zeigt DREI Leisten statt vier. Die Felder teilen sich die Leiste an der
   Naht (`raw_bar_middle`, `layout/workbench_bar_middle.xml`): Raw-Kopfzeile

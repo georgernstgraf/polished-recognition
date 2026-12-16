@@ -15,10 +15,11 @@ Der Owner editiert die Dateien und zeigt auf einen Block; der Agent übersetzt i
 
 ## Skizzen-Konvention
 
-- Vokabular: `screen · bar · pill · icon · pos · field · preview · note · stamp · leftover · scroll · spacer`.
+- Vokabular: `screen · bar · pill · icon · pos · field · preview · note · stamp · leftover · scroll · spacer · divider`.
 - **`id`** = das `android:id`, das auf der Seite EINMAL existiert.
 - **`class`** = das `android:id` einer Include-Kopie, die MEHRFACH existiert (Modul-Regel #250/#251:
-  `raw_bar_head`/`raw_bar_actions` 2×, das Teilen-Paar 3×) — oder eine Anmerkung des Owners.
+  das Teilen-Paar `bar_share_pick`/`bar_share_direct`, 2× — Raw oben, Polished unten) — oder eine
+  Anmerkung des Owners. Ein einmaliges `android:id` trägt immer `id`, nie `class`.
 - **Farben sind nackte sprechende Namen** (`background: launcher-gruen`), definiert im `:root` der
   css.sketch. Eine im Code noch fehlende id/class ist erlaubt: Der Agent schlägt den Namen vor.
 - **Zustände sind Klassen auf `screen`:** `leer` · `leftover` · `roh-text` · `poliert-text` ·
@@ -61,6 +62,7 @@ zur Laufzeit entscheidet.
 | `border-left: 1px solid trennstrich` | `ui/DividedRow` — 1 dp breit, 20 dp hoch, mittig; das Abbild zeichnet den Strich so |
 | `height: 100vh; overflow-y: auto; padding: 16px` | `StableScrollView` + `fillViewport` + `workbench_content` 16 dp |
 | `background: none` am Raw-Feld | `android:background="@null"` (#268) |
+| `divider` (4 dp hoch, 8 dp Margin oben/unten, `background: trennstrich`) | `View` `workbench_field_divider` in `activity_workbench.xml` (`@color/recording_divider`, #291) |
 
 ## Das Abbild ableiten
 

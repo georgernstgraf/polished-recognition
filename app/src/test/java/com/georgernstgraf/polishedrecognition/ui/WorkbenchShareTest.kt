@@ -88,7 +88,8 @@ class WorkbenchShareTest {
     private fun WorkbenchActivity.button(id: Int): ImageButton = findViewById(id)
 
     /**
-     * #250/#264: both bar modules are included TWICE — every child id
+     * #250/#264/#291: the Raw and Polished bar modules each include the pair
+     * — every child id
      * (`bar_share_pick`, `bar_share_direct`) exists in each copy, so a share
      * button is always resolved SCOPED to its copy (an unscoped lookup would
      * always hit copy 1).
@@ -134,27 +135,6 @@ class WorkbenchShareTest {
         )).isNull()
         // The share intent is NESTED under EXTRA_INTENT (the createChooser
         // contract on EVERY API).
-        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-        assertThat(send?.action).isEqualTo(Intent.ACTION_SEND)
-        assertThat(send?.type).isEqualTo("text/plain")
-        assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text")
-    }
-
-    /**
-     * #250/#264: the BOTTOM Raw copy shares exactly like the top one — the
-     * glyph of the second include runs the same shareRaw() handler (before
-     * #250 no test clicked it).
-     */
-    @Test
-    fun `the bottom raw bar shares like the top one`() {
-        seed("filler", "raw text")
-        val activity = launch()
-        activity.showNewest()
-
-        activity.clickInBar(R.id.raw_bar_middle, R.id.bar_share_pick)
-
-        val chooser = Shadows.shadowOf(activity).nextStartedActivity
-        assertThat(chooser.action).isEqualTo(Intent.ACTION_CHOOSER)
         val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
         assertThat(send?.action).isEqualTo(Intent.ACTION_SEND)
         assertThat(send?.type).isEqualTo("text/plain")
@@ -240,9 +220,6 @@ class WorkbenchShareTest {
 
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.bar_share_pick)).isTrue()
         assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.bar_share_pick)).isFalse()
-        // #288: the seam bar's pair IS the Raw pair — it follows Raw, not the
-        // Polished slot.
-        assertThat(activity.enabledInBar(R.id.raw_bar_middle, R.id.bar_share_pick)).isTrue()
     }
 
     // ---------------------------------------------------- the direct button
@@ -324,7 +301,6 @@ class WorkbenchShareTest {
 
         for (bar in listOf(
             R.id.raw_bar_top,
-            R.id.raw_bar_middle,
             R.id.polished_bar_bottom,
         )) {
             val direct = activity.inBar(bar, R.id.bar_share_direct)
@@ -444,7 +420,6 @@ class WorkbenchShareTest {
         // … and the picker never shows it: the glyph stays the share glyph.
         for (bar in listOf(
             R.id.raw_bar_top,
-            R.id.raw_bar_middle,
             R.id.polished_bar_bottom,
         )) {
             val pick = activity.buttonInBar(bar, R.id.bar_share_pick)
@@ -577,7 +552,6 @@ class WorkbenchShareTest {
         activity.renderShareTarget()
         val bars = listOf(
             R.id.raw_bar_top,
-            R.id.raw_bar_middle,
             R.id.polished_bar_bottom,
         )
         for (barId in bars) {
@@ -595,7 +569,7 @@ class WorkbenchShareTest {
             .isSameInstanceAs(logo)
 
         // The idempotent repaint: a PAGE CHANGE runs render() — the logo
-        // must survive it on all three bars (the ordering guard of #270).
+        // must survive it on both bars (the ordering guard of #270).
         activity.showNewest()
         for (barId in bars) {
             assertThat(activity.buttonInBar(barId, R.id.bar_share_direct).drawable)

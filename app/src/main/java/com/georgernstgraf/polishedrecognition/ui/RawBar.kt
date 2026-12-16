@@ -15,15 +15,12 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
- * #250: the ONE Raw bar — `layout/workbench_bar_raw.xml`, included TWICE
- * (raw_bar_top above the field, raw_bar_middle below it — the SEAM bar since
- * #288, which is the Raw bar plus the two Polished actions). Because both
- * includes inflate the same ids, every child id (`raw_bar_language`,
- * `raw_bar_polish`, `raw_bar_copy`, `raw_bar_share`) exists TWICE in the
- * document: a `findViewById(R.id.raw_bar_*)` from the activity root would
- * always return copy 1. This wrapper therefore resolves all children from
- * its OWN root — one instance per copy — and is the only handle the
- * activity uses on a Raw bar's children.
+ * #250/#291: the ONE Raw bar — `layout/workbench_bar_raw.xml`, included ONCE
+ * since #291 (`raw_bar_top` above the field; the #288 seam bar below it is
+ * gone). The child ids (`raw_bar_language`, `raw_bar_polish`, `raw_bar_copy`,
+ * `raw_bar_share`) exist once in the document now, but this wrapper stays the
+ * module boundary: it resolves all children from its OWN root and is the only
+ * handle the activity uses on a Raw bar's children.
  *
  * It stays a thin view wrapper (no rules of its own): which controls are
  * enabled comes from [WorkbenchActions.enabled], the share ICON rule lives in
@@ -47,23 +44,12 @@ import kotlin.math.roundToInt
  * #242 (epic #249, rule 3) — the wrap-width spinner of row 1. It is a plain
  * [Spinner] over [WrapWidthPresets] and it reads/writes the SAME
  * `SettingsStore.wrapWidth` the Settings page's "Line wrap" field writes: the
- * activity seeds every copy from the store whenever the Workbench becomes
- * visible and mirrors a pick into both copies, exactly the discipline the
- * language choice already follows. The pill owns no value of its own.
+ * activity seeds the bar from the store whenever the Workbench becomes
+ * visible and mirrors a pick in it, exactly the discipline the language choice
+ * already follows. The pill owns no value of its own.
  */
 internal class RawBar(
     private val root: View,
-    /**
-     * #288 — the SEAM bar's extra fixed columns: the two Polished actions
-     * (✕ clear, ⇧ promote) that sit BESIDE this bar's action row
-     * (`layout/workbench_bar_middle.xml`, `middle_bar_actions`). They are
-     * fixed columns of the pill, so the wrap rule must COUNT them
-     * ([fixedWidthPx] — the plan's `extraFixedColumns = 2`) and the one-row
-     * arrangement must shrink them to 48-dp squares exactly like ✦/Copy.
-     * The views travel with the count because that second half needs them;
-     * `size` is the number the arithmetic reads.
-     */
-    private val extraColumns: List<View> = emptyList(),
 ) {
 
     /**
@@ -84,8 +70,8 @@ internal class RawBar(
 
     /**
      * #242: the wrap-width spinner of row 1 (epic #249, rule 3). Public because
-     * the activity seeds it from `SettingsStore.wrapWidth` and mirrors a pick
-     * into the other copy — see [showWrapWidth].
+     * the activity seeds it from `SettingsStore.wrapWidth` — see
+     * [showWrapWidth].
      */
     val wrap: Spinner = root.findViewById(R.id.raw_bar_wrap)
 
@@ -177,7 +163,7 @@ internal class RawBar(
      * ([WrapWidthPresets.entries]: a stored 90 shows "90", never "80").
      *
      * The activity calls this on every [WorkbenchActivity.onResume] (so a
-     * Settings detour lands here, task 4) and after every pick, on BOTH copies.
+     * Settings detour lands here, task 4) and after every pick.
      */
     fun showWrapWidth(stored: Int) {
         val shown = WrapWidthPresets.normalised(stored)
@@ -219,12 +205,11 @@ internal class RawBar(
     }
 
     /**
-     * #253: points this copy's chevron at the Raw field — [belowField] is false
-     * for the top copy, true for the bottom one. Called from the section's
+     * #253: points the chevron at the Raw field. Called from the section's
      * apply, exactly where the caption row's chevron turns.
      */
-    fun setExpanded(expanded: Boolean, belowField: Boolean) {
-        toggle.setExpanded(expanded, belowField)
+    fun setExpanded(expanded: Boolean) {
+        toggle.setExpanded(expanded)
     }
 
     /**
@@ -285,27 +270,7 @@ internal class RawBar(
             width = if (twoRows) ViewGroup.LayoutParams.MATCH_PARENT else 0,
             weight = if (twoRows) 0f else 1f,
         )
-        // #288: on the SEAM bar the action row is not a line of the pill but
-        // ONE weighted column of `middle_bar_actions`, which carries the two
-        // Polished actions beside it — so it is always the row that spans (or
-        // hugs), and the action row keeps its share of the columns.
-        val extrasRow = if (extraColumns.isEmpty()) null else actions.parent as? View
-        actions.layoutParams = if (extrasRow == null) {
-            rowParams(
-                width = if (twoRows) {
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                } else {
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                },
-                weight = 0f,
-            )
-        } else {
-            rowParams(
-                width = if (twoRows) 0 else ViewGroup.LayoutParams.WRAP_CONTENT,
-                weight = if (twoRows) ACTION_COLUMNS.toFloat() else 0f,
-            )
-        }
-        extrasRow?.layoutParams = rowParams(
+        actions.layoutParams = rowParams(
             width = if (twoRows) {
                 ViewGroup.LayoutParams.MATCH_PARENT
             } else {
@@ -315,7 +280,6 @@ internal class RawBar(
         )
         setColumn(polish, twoRows)
         setColumn(copy, twoRows)
-        for (extra in extraColumns) setColumn(extra, twoRows)
         share.distributeAsColumns(twoRows)
     }
 
@@ -326,16 +290,14 @@ internal class RawBar(
      * #265/#242: the pill's fixed columns for the wrap rule — the access
      * button and the two single action buttons, plus the share pair's TWO
      * slots (#270: dummy or logo, the pair always spans both), plus the wrap
-     * spinner's own slot in row 1 (#242), plus the SEAM bar's two extra
-     * columns (#288: ✕/⇧ — nine slots must never share one line). The
-     * spinner's width is read from the layout `workbench_bar_raw_head.xml`
-     * inflated (44 dp), never repeated as a constant here: one definition, no
-     * drift.
+     * spinner's own slot in row 1 (#242). The spinner's width is read from
+     * the layout `workbench_bar_raw_head.xml` inflated (44 dp), never repeated
+     * as a constant here: one definition, no drift.
      */
     private fun fixedWidthPx(density: Float): Int {
         val wrapPx = wrap.layoutParams?.width?.takeIf { it > 0 } ?: 0
         return ((BUTTON_DP * density).roundToInt()) *
-            (3 + share.visibleButtonCount() + extraColumns.size) + wrapPx
+            (3 + share.visibleButtonCount()) + wrapPx
     }
 
     /** A button as an equal column ([column]) or as its natural 48-dp square. */
@@ -363,13 +325,5 @@ internal class RawBar(
     private companion object {
         /** The 48-dp square every bar button gets from `@style/WorkbenchIconButton` (#213). */
         const val BUTTON_DP = 48
-
-        /**
-         * #288: the column weights the action row itself carries — ✦ 1 · Copy 1
-         * · share pair 2 (declared in `workbench_bar_raw_actions.xml`). The seam
-         * bar gives that row exactly this weight so its six targets (four here
-         * plus ✕ and ⇧) read as six EQUAL columns.
-         */
-        const val ACTION_COLUMNS = 4
     }
 }

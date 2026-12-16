@@ -99,9 +99,6 @@ class WorkbenchWrapSpinnerTest {
         // The store's default is 80 (#81) — the pill must show exactly that.
         assertThat(activity.labels()).containsExactly("80", "120", "200", "off").inOrder()
         assertThat(activity.shown()).isEqualTo("80")
-        // BOTH copies (#250): the pill is included twice, the spinner is mirrored.
-        assertThat(activity.labels(R.id.raw_bar_middle)).containsExactly("80", "120", "200", "off").inOrder()
-        assertThat(activity.shown(R.id.raw_bar_middle)).isEqualTo("80")
     }
 
     @Test
@@ -111,7 +108,6 @@ class WorkbenchWrapSpinnerTest {
         val activity = launch()
 
         assertThat(activity.shown()).isEqualTo("off")
-        assertThat(activity.shown(R.id.raw_bar_middle)).isEqualTo("off")
     }
 
     @Test
@@ -134,7 +130,7 @@ class WorkbenchWrapSpinnerTest {
     // --------------------------------------------------------------- the write
 
     @Test
-    fun `a pick writes the one store and both copies follow`() {
+    fun `a pick writes the one store and the spinner follows`() {
         val activity = launch()
         assertThat(store().wrapWidth).isEqualTo(SettingsStore.DEFAULT_WRAP_WIDTH)
 
@@ -142,10 +138,9 @@ class WorkbenchWrapSpinnerTest {
 
         assertThat(store().wrapWidth).isEqualTo(0)
         assertThat(activity.shown()).isEqualTo("off")
-        assertThat(activity.shown(R.id.raw_bar_middle)).isEqualTo("off")
 
-        // And a number again, from the second copy — the two are one control.
-        activity.pick("120", copy = R.id.raw_bar_middle)
+        // And a number again.
+        activity.pick("120")
 
         assertThat(store().wrapWidth).isEqualTo(120)
         assertThat(activity.shown()).isEqualTo("120")
@@ -175,7 +170,6 @@ class WorkbenchWrapSpinnerTest {
         controller.resume()
 
         assertThat(activity.shown()).isEqualTo("200")
-        assertThat(activity.shown(R.id.raw_bar_middle)).isEqualTo("200")
     }
 
     // ------------------------------------------------- the open draft (task 3)

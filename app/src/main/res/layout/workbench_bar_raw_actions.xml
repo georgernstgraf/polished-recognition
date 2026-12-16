@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  #288 — ROW 2 of the Raw bar, extracted verbatim from
+  #288/#291 — ROW 2 of the Raw bar, extracted verbatim from
   workbench_bar_raw.xml (#265: `raw_bar_actions` = ✦ · Copy · share pair).
-  One definition, included by TWO bar modules:
-
-    - `workbench_bar_raw.xml`    — the Raw pill (raw_bar_top, raw_bar_middle),
-    - `workbench_bar_middle.xml` — the seam bar, which adds the two Polished
-      actions ✕/⇧ BESIDE this row (six equal columns on one line).
+  #291: included only by `workbench_bar_raw.xml` (the Raw pill, `raw_bar_top`)
+  — the seam bar that extended it with ✕/⇧ is gone.
 
   `0dp` + weight is the TWO-row default; ui/RawBar restores the 48-dp squares
   for the one-row arrangement. The share include carries weight 2 (#270: the

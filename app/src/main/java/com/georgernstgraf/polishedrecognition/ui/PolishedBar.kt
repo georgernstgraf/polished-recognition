@@ -14,12 +14,12 @@ import com.georgernstgraf.polishedrecognition.R
  * #259: the bar carries no polish button any more — "polish again" is the Raw
  * bar's ✦ (the one pipeline).
  *
- * #288 (owner decision Q1): the bar carries no ACCESS BUTTON either. The
- * owner's flattened page has three bars, and the Polished field lost its
- * collapse chevron entirely — a TAP on the Polished text toggles it
- * ([WorkbenchActivity]). Its two actions ✕/⇧ moved up into the seam bar
- * (`middle_bar_trash`/`middle_bar_promote`, owned by [PolishedActions]); this
- * bar keeps the remaining four slots.
+ * #288/#291 (owner decision Q1): the bar carries no ACCESS BUTTON either. The
+ * owner's flattened page has two bars and a divider, and the Polished field
+ * lost its collapse chevron entirely — a TAP on the Polished text toggles it
+ * ([WorkbenchActivity]). Its two actions ✕/⇧ live here again since #291 (the
+ * seam bar that duplicated them is gone): the four slots are Trash · Promote
+ * · Copy · Share pair.
  *
  * It stays a thin view wrapper (no rules of its own): which controls are
  * enabled comes from [WorkbenchActions.enabled], the share ICON rule lives in
@@ -37,8 +37,8 @@ internal class PolishedBar(private val root: View) {
     /**
      * #264: the share pair of this copy — the glyph (chooser) and the
      * remembered app's logo (direct send). Public because the activity paints
-     * the target on all three pairs. Its tint is adopted from [trash], so the
-     * colour stays where it is declared (the layout's `textColorSecondary`).
+     * the target on both pairs (#291). Its tint is adopted from [trash], so
+     * the colour stays where it is declared (the layout's `pill_content`).
      */
     val share = SharePair(root.findViewById(R.id.polished_bar_share), tintSource = trash)
 

@@ -5,9 +5,9 @@
   `[> SPR]`/`[> DIA]` legend of the owner's sketch).
 
   Included as the FIRST child of the Raw bar's HEAD row
-  (workbench_bar_raw_head.xml), i.e. of `raw_bar_top` and of the seam bar
-  `raw_bar_middle` — TWICE on the page since #288 — so the child ids exist
-  twice; resolve them via ui/FieldToggle, never from an activity root.
+  (workbench_bar_raw_head.xml) — ONCE on the page since #291 (`raw_bar_top`;
+  the seam bar is gone) — resolved via ui/FieldToggle, never from an activity
+  root.
 
   Nothing copy-specific lives here: the icon (`ic_field_raw`; the Polished twin
   is gone with its access button in #288) and the content description come from

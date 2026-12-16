@@ -31,26 +31,24 @@
                lines when filled, the "None Yet" placeholder when empty;
                expanded: the read-only field with the full text.
 
-  THE BAR RULES (#255, amended by #288 — three bars, not four):
-    - The page shows THREE bars in EVERY state, expanded or collapsed:
-      `raw_bar_top` above the Raw field, ONE seam bar (`raw_bar_middle`)
-      between the two fields, and `polished_bar_bottom` below the Polished
-      field. Nothing appears or disappears on expand/collapse: only the
-      chevrons and the content change.
-    - #288 (owner's flattened sketch, `docs/design/ui/workbench.html.sketch`
-      + `workbench.css.sketch`):
-      the two fields SHARE the seam bar instead of each carrying its own —
-      that is where the fourth bar went. The seam bar is the Raw bar's head
-      and action row plus the two Polished actions ✕/⇧
-      (`layout/workbench_bar_middle.xml`).
-    - #266/#288 — THE STICKY RANGES, DERIVED: every field's bars stick while
-      the page is inside that field's RANGE. Since #288 there is no container
-      to read it from: a range opens at its top bar's PAGE position
-      (`pageTopOf`) and ends at its bottom bar's (`ui/StickyBars`,
-      `applyStickyBars`). Raw's range runs from `raw_bar_top` to the seam bar
-      (it holds TWO bars), Polished's from the seam bar's bottom edge to
-      `polished_bar_bottom` (ONE bar). The ROOT therefore carries ONLY the
-      scroll.
+  THE BAR RULES (#255, amended by #288 and #291 — two bars plus a divider):
+    - The page shows TWO bars in EVERY state, expanded or collapsed:
+      `raw_bar_top` above the Raw field and `polished_bar_bottom` below the
+      Polished field. Nothing appears or disappears on expand/collapse: only
+      the chevrons and the content change.
+    - #291: the middle seam bar of #288 is GONE — it was a duplicate of the
+      Raw head and action row plus the two Polished actions ✕/⇧. The two
+      fields are separated by a bold divider (`workbench_field_divider`,
+      4 dp, `@color/recording_divider`, 8 dp margin above and below) that is
+      visible in every state.
+    - #266/#288/#291 — THE STICKY RANGES, DERIVED: every field's bar sticks
+      while the page is inside that field's RANGE. There is no container to
+      read it from: a range opens at its top bar's PAGE position (`pageTopOf`)
+      and ends at its bottom bar's (`ui/StickyBars`, `applyStickyBars`). Raw's
+      range runs from `raw_bar_top` to the TOP edge of the divider (it holds
+      ONE bar, sticking on top), Polished's from the divider's BOTTOM edge to
+      `polished_bar_bottom` (ONE bar, sticking on the bottom). The ROOT
+      therefore carries ONLY the scroll.
     - #266 — the weighted spacer before the last bar: on a page SHORTER than
       the window the scrolled content (the fillViewport child) is measured
       with the window's height and the spacer pushes the bottom bar down to
@@ -60,22 +58,22 @@
   #256 — THE BAR IS THE FIELD'S HEAD: the two caption rows ("Raw" · copy and
   "Polished" · trash · promote · copy) are gone. The access button (#253) that
   heads the bar is the ONE switch; each field's content sits directly
-  between its bars, stacked tight (epic #249, wireframes A/B; #288: three bars):
+  between its bars, stacked tight (epic #249, wireframes A/B; #291: two bars
+  plus the divider):
     header · stamp · leftover actions · empty hint
-    raw_bar_top · raw preview · raw field · raw_bar_middle
+    raw_bar_top · raw preview · raw field · workbench_field_divider
     polished preview/placeholder · polished field
     (0dp spacer) · polished_bar_bottom
 
-  Bar contents (#288 — the seam bar is shared, the Polished bar lost its
-  access button to the tap-toggle of Q1):
+  Bar contents (#288/#291 — no seam bar, the Polished bar lost its access
+  button to the tap-toggle of Q1):
     Raw bar:        access · target language · wrap spinner · Polish · Copy · Share pair
-    Seam bar:       the Raw bar's head and actions + ✕ clear · ⇧ promote (Polished)
     Polished bar:   Trash · Promote · Copy · Share pair — no access button
   (the Polished bar carries no ✦ since #259 — polishing again is the Raw ✦.)
 
-  #250: the Raw bar is ONE layout (layout/workbench_bar_raw.xml), included
-  twice (raw_bar_top/raw_bar_middle); its child ids therefore exist TWICE —
-  resolve them via ui/RawBar, never from this layout's root.
+  #250/#291: the Raw bar is ONE layout (layout/workbench_bar_raw.xml), included
+  ONCE since #291 (`raw_bar_top`); its child ids therefore exist once, still
+  resolved via ui/RawBar (the module rule).
 
   #251: the Polished bar is ONE layout too (layout/workbench_bar_polished.xml),
   included ONCE since #288 (`polished_bar_bottom`); its child ids
@@ -106,9 +104,9 @@
   #266: the bars' insets did not move with them — the content's 16dp padding
   is the page inset, so the bottom bar needs no own margins inside the
   section (it sat at 16dp beside the root's edge before, it sits at 16dp
-  inside the padded content now). #288: the seam bar needs no margin of its
-  own either — it sits between the two fields' content, exactly as the
-  owner's sketch draws it.
+  inside the padded content now). #291: the divider sits between the two
+  fields' content, full content width inside that 16-dp inset, with 8 dp
+  margin above and below.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -270,12 +268,12 @@
                 android:textSize="12sp" />
 
             <!-- ============================================================
-                 #288 (Q8 = M1): NO SECTION CONTAINERS. The page is ONE flat
-                 stack in `workbench_content` — header · stamp · leftover
+                 #288 (Q8 = M1), #291: NO SECTION CONTAINERS. The page is ONE
+                 flat stack in `workbench_content` — header · stamp · leftover
                  actions · empty hint · raw_bar_top · Raw preview · Raw field
-                 · raw_bar_middle · Polished preview · Polished field · the
-                 weighted spacer · polished_bar_bottom. The sticky ranges are
-                 DERIVED from the bars (ui/StickyBars + `applyStickyBars`),
+                 · workbench_field_divider · Polished preview · Polished field
+                 · the weighted spacer · polished_bar_bottom. The sticky ranges
+                 are DERIVED from the bars (ui/StickyBars + `applyStickyBars`),
                  never from a container: a range opens at its top bar's page
                  position and ends at its bottom bar's.
 
@@ -289,11 +287,11 @@
                  the gap is simply part of the bar's own page position).
                  ============================================================ -->
             <!-- ========================================================
-                 RAW FIELD BAR, COPY 1 (above the field). #250: ONE
-                 definition (workbench_bar_raw.xml), included here and below;
-                 #255: both copies are visible in EVERY field state. The
-                 layout_ attributes on the <include> are applied only together
-                 with an explicit width AND height (Android docs).
+                 RAW FIELD BAR (above the field). #250: ONE definition
+                 (workbench_bar_raw.xml), included ONCE since #291; #255: it
+                 is visible in EVERY field state. The layout_ attributes on
+                 the <include> are applied only together with an explicit
+                 width AND height (Android docs).
                  ======================================================== -->
             <include
                 android:id="@+id/raw_bar_top"
@@ -400,29 +398,28 @@
                 android:textStyle="normal" />
 
             <!-- ========================================================
-                 RAW FIELD BAR, COPY 2 — THE SEAM BAR (#288: it used to be
-                 the second copy of workbench_bar_raw.xml). It is the Raw
-                 bar's head and action row PLUS the two Polished actions
-                 ✕/⇧, so the two fields share ONE bar at the seam instead
-                 of carrying one each — three bars on the page, not four.
-                 #255: visible in EVERY field state — the page never
-                 switches a bar, expand/collapse only changes the field and
-                 the chevrons. #266: this is the bar that sticks to the
-                 window's BOTTOM while the page is inside the Raw section.
+                 #291: THE FIELD DIVIDER between the two fields — 4 dp
+                 high, `@color/recording_divider`, full content width
+                 inside the page's 16-dp inset, 8 dp margin above and
+                 below (owner decision Q1). It replaces the #288 seam bar
+                 and is visible in EVERY state — the page never switches
+                 it (the page switches no bar, #255).
                  ======================================================== -->
-            <include
-                android:id="@+id/raw_bar_middle"
-                layout="@layout/workbench_bar_middle"
+            <View
+                android:id="@+id/workbench_field_divider"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
-
+                android:layout_height="4dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="8dp"
+                android:background="@color/recording_divider" />
 
             <!--
               #288 (owner decision Q1): the Polished bar no longer heads
-              this field — `polished_bar_top` is GONE. The seam bar above
-              carries the Polished actions ✕/⇧, and a TAP on the Polished
-              text itself toggles the field (no chevron, no keyboard).
-              The Polished CAPTION ROW died with #256.
+              this field — `polished_bar_top` is GONE. The Polished actions
+              ✕/⇧ live in `polished_bar_bottom` now (#291: the seam bar is
+              gone), and a TAP on the Polished text itself toggles the field
+              (no chevron, no keyboard). The Polished CAPTION ROW died with
+              #256.
             -->
             <!--
               #270 (owner's preview contract, finding 11 — replacing the
@@ -521,8 +518,8 @@
                  visible in EVERY field state. #251: the SAME
                  workbench_bar_polished.xml definition. It carries no own
                  margins: the content's 16dp padding is the page inset.
-                 #288: it is the only Polished bar — the field's top bar is
-                 the seam bar above it.
+                 #288/#291: it is the only Polished bar — the field has no
+                 top bar; the divider sits above its preview.
                  ======================================================== -->
             <include
                 android:id="@+id/polished_bar_bottom"

@@ -11,7 +11,51 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-16: #291 — ZWEI Leisten plus fetter Trennstrich: die Naht-Leiste fällt, alle Funktionen bleiben per Icon erreichbar
+
+Der Owner hat die mittlere Leiste entfernt haben wollen („Werkbank: Mittelstreifen
+entfernt") und eine Icon-Prüfung verlangt. Die #288-Naht-Leiste war eine
+Dublette (Raw-Kopf + Raw-Aktionen + die zwei Polished-Aktionen ✕/⇧); nach ihrem
+Wegfall trägt die Seite **zwei** Leisten:
+
+- **Zwei Leisten, ein Trennstrich.** `raw_bar_top` (Raw: Zugriff · Sprache ·
+  Umbruch · ✦ · Copy · Teilen-Paar) und `polished_bar_bottom` (Polished:
+  ✕ · ⇧ · Copy · Teilen-Paar) — dazwischen `workbench_field_divider`, ein
+  `View` mit 4 dp Höhe, `@color/recording_divider`, vollem Inhaltsmaß innerhalb
+  des 16-dp-Randes und 8 dp Margin oben/unten (Owner-Beschluss Q1), in jedem
+  Zustand sichtbar. Gelöscht: `workbench_bar_middle.xml`, `ui/PolishedActions`,
+  `ui/RawBar(extraColumns)`, die Spiegelung von Sprache/Umbruch/`sharePairs` auf
+  eine zweite Leiste.
+- **Kleben neu hergeleitet (Q4).** Raw-Bereich = [Oberkante `raw_bar_top`,
+  Oberkante Trennstrich], nur oben klebend; Polished-Bereich = [Unterkante
+  Trennstrich, Unterkante `polished_bar_bottom`], nur unten klebend;
+  `heldBars = 1` beidseitig (seit #291 Pflichtparameter, kein Default `= 2`
+  mehr); `pinBars` nimmt beide Leisten optional. Der Trennstrich liegt zwischen
+  den Bereichen, die untere Leiste liegt nie auf ihm. Beim Raw-Editieren ist
+  `bottomOccupied = 0` — nicht weil `bottomTranslation` dort 0 liefert, sondern
+  weil keine Raw-Unterleiste mehr existiert und die Polished-Leiste höchstens
+  bis zur Trennstrich-Unterkante steigt.
+- **FieldToggle ohne `belowField` (Q5, Haus-Praxis).** Die 2-Fall-Regel
+  (`rotation(expanded)`: zu −90°, offen 0°) ersetzt vier Chevron-Fälle; der
+  180°-Zweig und `RawBar.setExpanded(expanded, belowField)` fallen.
+- **Icon-Prüfung bestanden.** Jede Funktion hat eine erreichbare Kontrolle in
+  der oberen oder unteren Leiste (bzw. den unveränderten Dropdowns/Leftover-
+  Buttons); entfallen sind ausschließlich die Dubletten der Naht-Leiste. Ein
+  Layout-Pin in `WorkbenchLayoutPolicyTest` listet die verbleibenden
+  Aktions-Ids beider Leisten; die Regel „keine Trenner-Views" bleibt für
+  Leisten-Zeilen und pinnt als einzige Ausnahme
+  `containsExactly("@+id/workbench_field_divider")` (Q7).
+- **Design (Q1/Q2).** Skizzen aktualisiert (`<divider id="workbench_field_divider">`,
+  sieben einmalige Raw-Ids von `class` auf `id`), `workbench.html` neu
+  abgeleitet, Galerie-Kachel „2 Leisten + Strich", README-Vokabular `divider`.
+
+**Abgelöst:** der #288-Eintrag unten bleibt Historie; seine Naht-Leiste
+(`raw_bar_middle`), `ui/PolishedActions`, `ui/RawBar(extraColumns)` und
+`heldBars = 2` sind mit #291 gestrichen.
+
 ## 2026-12-13: #288 — DREI Leisten statt vier: die Felder TEILEN die Leiste an der Naht, und Polished klappt per Tipp auf seinen Text
+
+> **Abgelöst durch #291 (2026-12-16): die Naht-Leiste ist weg — zwei Leisten plus fetter Trennstrich; der Rest dieses Eintrags (Polished per Tipp, flache Seite) bleibt in Kraft.**
 
 Der Owner hat die Workbench in `docs/design/ui/workbench-georg.html` und
 `workbench-overview.html` „flattened und de-tangled" (beide seit `c32e1b5`

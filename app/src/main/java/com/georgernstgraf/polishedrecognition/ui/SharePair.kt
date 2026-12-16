@@ -12,11 +12,11 @@ import kotlin.math.roundToInt
 
 /**
  * #264: the share PAIR of a field bar — `layout/workbench_bar_share.xml`,
- * included by the Raw action row and the Polished bar, i.e. THREE times on the
- * page since #288 (Raw top, the seam bar, Polished bottom). Because they inflate
- * the same file, `bar_share_pick` and `bar_share_direct` exist once per bar:
- * this wrapper resolves them from its OWN root — one instance per bar, created
- * and owned by [RawBar]/[PolishedBar] (the #250/#251/#253 module pattern).
+ * included by the Raw action row and the Polished bar, i.e. TWICE on the page
+ * since #291 (Raw top, Polished bottom). Because they inflate the same file,
+ * `bar_share_pick` and `bar_share_direct` exist once per bar: this wrapper
+ * resolves them from its OWN root — one instance per bar, created and owned by
+ * [RawBar]/[PolishedBar] (the #250/#251/#253 module pattern).
  *
  * Two buttons, two meanings (epic #249, rule 12):
  *  - the GLYPH always opens the app chooser — the share path of #244, unchanged;

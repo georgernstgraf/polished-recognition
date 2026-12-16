@@ -37,7 +37,7 @@ object WorkbenchPreviewPolicy {
     /**
      * #279: the floor of the bottom preview — two wrapped layout lines, the
      * `android:minLines="2"` both fields declare. Without it a landscape-sized
-     * window (three bars + header eat the height) would squash the preview to
+     * window (two bars + divider + header eat the height) would squash the preview to
      * a null strip — "cut off" in the worst sense.
      */
     const val MIN_PREVIEW_LINES = 2

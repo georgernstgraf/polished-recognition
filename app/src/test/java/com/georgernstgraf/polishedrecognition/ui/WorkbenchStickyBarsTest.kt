@@ -98,7 +98,8 @@ class WorkbenchStickyBarsTest {
 
     private fun WorkbenchActivity.rawTopBar() = findViewById<View>(R.id.raw_bar_top)
 
-    private fun WorkbenchActivity.rawMiddleBar() = findViewById<View>(R.id.raw_bar_middle)
+    private fun WorkbenchActivity.fieldDivider() =
+        findViewById<View>(R.id.workbench_field_divider)
 
     private fun WorkbenchActivity.polishedBottomBar() =
         findViewById<View>(R.id.polished_bar_bottom)
@@ -132,7 +133,7 @@ class WorkbenchStickyBarsTest {
     // ------------------------------------------------------------ the field
 
     @Test
-    fun `inside a tall field both of its bars pin to the window's edges`() {
+    fun `inside a tall field its bars pin to the window's edges`() {
         val store = seed(longText(120))
         store.updatePolished(store.loadAll().last().id, longText(120))
         val activity = launch()
@@ -144,27 +145,25 @@ class WorkbenchStickyBarsTest {
         idle()
 
         val scroll = activity.scroll()
-        // #288: the Raw field is the one with TWO bars (its top bar and the
-        // seam bar), so only its RANGE can pin both at the same time.
+        // #291: each field holds ONE bar. Raw's range runs from its top bar
+        // to the divider's TOP edge; its top bar sticks to the window's top.
         val top = activity.rawTopBar()
-        val bottom = activity.rawMiddleBar()
-        assertThat(top.isVisible).isTrue()
-        assertThat(bottom.isVisible).isTrue()
-        val rangeTop = activity.pageTop(top)
-        val rangeHeight = activity.pageTop(bottom) + bottom.height - rangeTop
-        assertThat(rangeHeight).isGreaterThan(scroll.height)
+        val divider = activity.fieldDivider()
+        val rawRangeTop = activity.pageTop(top)
+        val rawRangeHeight = activity.pageTop(divider) - rawRangeTop
+        assertThat(rawRangeHeight).isGreaterThan(scroll.height)
 
-        val target = rangeTop + top.height + 40
+        val target = rawRangeTop + top.height + 40
         scroll.scrollTo(0, target)
         assertThat(scroll.scrollY).isEqualTo(target)
-        assertThat(rangeTop + rangeHeight - scroll.scrollY).isGreaterThan(scroll.height)
+        assertThat(rawRangeTop + rawRangeHeight - scroll.scrollY).isGreaterThan(scroll.height)
 
         assertThat(activity.windowTop(scroll, top)).isEqualTo(0)
-        assertThat(activity.windowBottom(scroll, bottom)).isEqualTo(scroll.height)
+        assertThat(divider.isVisible).isTrue()
     }
 
     @Test
-    fun `past a field its bars travel away with it`() {
+    fun `past a field its bar travels away with it`() {
         val store = seed(longText(60))
         store.updatePolished(store.loadAll().last().id, longText(120))
         val activity = launch()
@@ -178,21 +177,19 @@ class WorkbenchStickyBarsTest {
 
         val scroll = activity.scroll()
         val top = activity.rawTopBar()
-        val bottom = activity.rawMiddleBar()
+        val divider = activity.fieldDivider()
         val rangeTop = activity.pageTop(top)
-        val rangeHeight = activity.pageTop(bottom) + bottom.height - rangeTop
+        val rangeHeight = activity.pageTop(divider) - rangeTop
 
         val rangeEnd = rangeTop + rangeHeight
         scroll.scrollTo(0, rangeEnd)
         assertThat(scroll.scrollY).isEqualTo(rangeEnd)
 
-        // Both bars rest INSIDE their range (top: the last bar height of the
-        // range, bottom: its natural place) — i.e. above the window's top
-        // edge they have scrolled away with their field.
+        // The Raw bar rests INSIDE its range (top: the last bar height of the
+        // range) — i.e. above the window's top edge it has scrolled away with
+        // its field.
         assertThat(top.translationY).isEqualTo((rangeHeight - top.height).toFloat())
         assertThat(activity.windowTop(scroll, top) + top.height).isAtMost(0)
-        assertThat(bottom.translationY).isEqualTo(0f)
-        assertThat(activity.windowBottom(scroll, bottom)).isAtMost(0)
     }
 
     @Test
@@ -212,12 +209,12 @@ class WorkbenchStickyBarsTest {
         assertThat(scroll.scrollY).isEqualTo(0)
 
         // The Raw field is SHORT (#267: an open field is as tall as its text),
-        // so its range ends INSIDE the window: at rest its bottom bar stays
-        // exactly where the page put it (the `min(…, 0)` of the rule — a short
-        // field is never pushed downwards).
-        val rawMiddle = activity.rawMiddleBar()
-        assertThat(activity.pageTop(rawMiddle) + rawMiddle.height).isLessThan(scroll.height)
-        assertThat(rawMiddle.translationY).isEqualTo(0f)
+        // so its range ends INSIDE the window: its top bar stays exactly where
+        // the page put it (a short field is never pushed).
+        val top = activity.rawTopBar()
+        val divider = activity.fieldDivider()
+        assertThat(activity.pageTop(divider)).isLessThan(scroll.height)
+        assertThat(top.translationY).isEqualTo(0f)
 
         // The tall Polished range runs below the window from the first frame
         // on: its bottom bar hangs on the window's bottom edge — the reason
@@ -225,6 +222,33 @@ class WorkbenchStickyBarsTest {
         val bottom = activity.polishedBottomBar()
         assertThat(activity.pageTop(bottom) + bottom.height).isGreaterThan(scroll.height)
         assertThat(activity.windowBottom(scroll, bottom)).isEqualTo(scroll.height)
+    }
+
+    @Test
+    fun `the polished bottom bar never rises onto the divider`() {
+        val store = seed(longText(60))
+        store.updatePolished(store.loadAll().last().id, longText(120))
+        val activity = launch()
+        activity.showNewest()
+        activity.toggleRaw()
+        activity.togglePolished()
+        activity.relayout()
+        idle()
+
+        val scroll = activity.scroll()
+        val divider = activity.fieldDivider()
+        val bottom = activity.polishedBottomBar()
+        val dividerBottom = activity.pageTop(divider) + divider.height
+        val polishedRangeHeight =
+            activity.pageTop(bottom) + bottom.height - dividerBottom
+
+        // #291 Q4: the Polished range opens at the divider's BOTTOM edge.
+        // Scrolled far above it, the bottom bar's lower bound is its range's
+        // top — the divider's bottom edge — never on the divider itself.
+        scroll.scrollTo(0, 0)
+        assertThat(bottom.translationY).isEqualTo(-(polishedRangeHeight - bottom.height).toFloat())
+        assertThat(activity.pageTop(bottom) + bottom.translationY.toInt())
+            .isEqualTo(dividerBottom)
     }
 
     // ------------------------------------------------------------ short page

@@ -5,12 +5,12 @@
   document, but they are still resolved through ui/PolishedBar (the module
   rule of #250/#251, kept for symmetry with the Raw bar).
 
-  #288 (owner decision Q1): the bar carries NO access button any more. The
-  owner flattened the page to three bars and the Polished field lost its
-  collapse chevron entirely — a TAP on the Polished text toggles it
-  (`WorkbenchActivity`, `togglePolishedFromField`). The seam bar above the
-  field carries the two Polished actions ✕/⇧ (see workbench_bar_middle.xml),
-  so this bottom bar keeps the remaining four slots.
+  #288/#291 (owner decision Q1): the bar carries NO access button any more.
+  The owner flattened the page and the Polished field lost its collapse
+  chevron entirely — a TAP on the Polished text toggles it
+  (`WorkbenchActivity`, `togglePolishedFromField`). #291: the seam bar that
+  carried a second copy of ✕/⇧ is gone, so this bottom bar carries the only
+  ✕/⇧ again: Trash · Promote · Copy · Share pair.
 
   The sticky bottom copy's 16dp margins live at the <include> site in
   activity_workbench.xml. Everything here is shared: the ACCENT pill (#270:

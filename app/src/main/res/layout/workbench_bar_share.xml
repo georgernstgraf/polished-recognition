@@ -5,9 +5,9 @@
   to the app the user picked last time.
 
   Included by the Raw ACTION row (workbench_bar_raw_actions.xml) and by the
-  Polished bar, so `bar_share_pick` and `bar_share_direct` exist THREE times on
-  the page since #288 (raw top, the seam bar, polished bottom) — resolve them
-  via ui/SharePair, never from an activity root (the #250/#251 module rule).
+  Polished bar, so `bar_share_pick` and `bar_share_direct` exist TWICE on the
+  page since #291 (raw top, polished bottom) — resolve them via ui/SharePair,
+  never from an activity root (the #250/#251 module rule).
 
   Nothing copy-specific lives here: the glyph is `ic_share` and takes the
   BAR's tint (ui/SharePair adopts the `imageTintList` of an action button of

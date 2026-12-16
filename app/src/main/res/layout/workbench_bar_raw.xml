@@ -1,24 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  #250 — THE Raw bar: one definition, included TWICE (raw_bar_top above the
-  Raw field, raw_bar_middle below it); the child ids are therefore duplicated,
-  resolve them via ui/RawBar.
+  #250/#291 — THE Raw bar: one definition, included ONCE since #291
+  (`raw_bar_top` above the Raw field); the child ids therefore exist once,
+  still resolved via ui/RawBar (the module rule).
 
   #288 — THE BAR IS A SHELL OF TWO ROWS. The head row and the action row live
   in their own files (`workbench_bar_raw_head.xml`, `workbench_bar_raw_actions
-  .xml`) because the SEAM bar (`workbench_bar_middle.xml`) reuses BOTH: its row
-  1 IS the Raw head, its row 2 is the Raw action row plus the two Polished
-  actions. One definition per row, included instead of copied — the #250/#251
-  principle, applied one level deeper. Behaviour is byte-identical to the
+  .xml`): one definition per row, included instead of copied — the #250/#251
+  principle, applied one level deeper. #291: the seam bar that used to reuse
+  both rows is gone; the two row modules stay for their own sake (tests read
+  them, the layout stays readable). Behaviour is byte-identical to the
   pre-#288 single file: same ids, same attributes, same tree.
 
-  The two copy-specific attributes live at the <include> sites in
-  activity_workbench.xml: the id (raw_bar_top/raw_bar_middle). Everything here
-  is shared: the accent pill and its children language · Polish · Copy raw ·
-  Share (#238/#244). #270 (owner decision 2026-12-10): the pill is the pale
-  GREEN of the app icon, and ALL THREE bars wear the same face — the content
-  colour is `pill_content` everywhere, no bar keeps a private pair. Every bar
-  is visible in every field state (#255).
+  Everything here is shared: the accent pill and its children language ·
+  Polish · Copy raw · Share (#238/#244). #270 (owner decision 2026-12-10): the
+  pill is the pale GREEN of the app icon, and BOTH bars wear the same face —
+  the content colour is `pill_content` everywhere, no bar keeps a private pair.
+  Every bar is visible in every field state (#255).
 
   #265 (epic #249, rule 10) — THE PILL WRAPS. The root is the pill and the
   rule's switch: `ui/RawBar` turns its orientation, and that is the whole
@@ -46,14 +44,14 @@
     android:paddingEnd="4dp">
 
     <!-- ROW 1 (#265): the access button, the language choice and the wrap
-         spinner — its own module since #288 (the seam bar shares it). -->
+         spinner — its own module since #288. -->
     <include
         layout="@layout/workbench_bar_raw_head"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
     <!-- ROW 2 (#265): the action buttons — the equal columns of the wrapped
-         pill; its own module since #288 (the seam bar extends it). -->
+         pill; its own module since #288. -->
     <include
         layout="@layout/workbench_bar_raw_actions"
         android:layout_width="match_parent"

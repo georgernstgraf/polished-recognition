@@ -10,8 +10,8 @@ import org.junit.Test
  * [WorkbenchStickyBarsTest], this half is the whole contract).
  *
  * The fixture is one real page shape: a 2000-px window, a 3000-px section
- * that starts 1000 px down the page, 120-px bars (the copies of one bar are
- * one module, so both are equally high).
+ * that starts 1000 px down the page, 120-px bars. Since #291 each field holds
+ * ONE bar, so the helpers pass `heldBars = 1`.
  */
 class StickyBarsTest {
 
@@ -26,6 +26,7 @@ class StickyBarsTest {
             sectionTop = top,
             sectionHeight = height,
             barHeight = bar,
+            heldBars = 1,
         )
 
     private fun bottom(
@@ -38,6 +39,7 @@ class StickyBarsTest {
         sectionTop = top,
         sectionHeight = height,
         barHeight = bar,
+        heldBars = 1,
     )
 
     // ------------------------------------------------------------- top bar
@@ -105,15 +107,53 @@ class StickyBarsTest {
     // ------------------------------------------------------- the short case
 
     @Test
-    fun `a section not taller than its two bars never sticks`() {
-        // Exactly two bars: no room to travel between them.
+    fun `a section not taller than its ONE bar never sticks`() {
+        // #291: each range holds ONE bar — a range of one bar height has
+        // nowhere to travel; one pixel more does.
         for (scrollY in listOf(0, 500, 1000, 1500, 5000)) {
-            assertThat(top(scrollY, height = 2 * bar)).isEqualTo(0)
-            assertThat(bottom(scrollY, height = 2 * bar)).isEqualTo(0)
+            assertThat(top(scrollY, height = bar)).isEqualTo(0)
+            assertThat(bottom(scrollY, height = bar)).isEqualTo(0)
         }
-        // Shorter than two bars: the same.
-        assertThat(top(5000, height = bar + 1)).isEqualTo(0)
-        assertThat(bottom(5000, height = bar + 1)).isEqualTo(0)
+        // Shorter than one bar: the same.
+        assertThat(top(5000, height = bar - 1)).isEqualTo(0)
+        assertThat(bottom(5000, height = bar - 1)).isEqualTo(0)
+    }
+
+    @Test
+    fun `a range of TWO bar heights never sticks in the two-bar arithmetic`() {
+        // #288 arithmetic kept as an explicit case (plan N10): with
+        // `heldBars = 2` a range of two bar heights is still "too short" and
+        // moves nothing; one pixel more travels.
+        for (scrollY in listOf(0, 500, 1000, 1500, 5000)) {
+            assertThat(
+                StickyBars.topTranslation(
+                    scrollY = scrollY,
+                    sectionTop = 0,
+                    sectionHeight = 2 * bar,
+                    barHeight = bar,
+                    heldBars = 2,
+                )
+            ).isEqualTo(0)
+            assertThat(
+                StickyBars.bottomTranslation(
+                    scrollY = scrollY,
+                    windowHeight = window,
+                    sectionTop = 0,
+                    sectionHeight = 2 * bar,
+                    barHeight = bar,
+                    heldBars = 2,
+                )
+            ).isEqualTo(0)
+        }
+        assertThat(
+            StickyBars.topTranslation(
+                scrollY = 500,
+                sectionTop = 0,
+                sectionHeight = 2 * bar + 1,
+                barHeight = bar,
+                heldBars = 2,
+            )
+        ).isEqualTo(500.coerceAtMost(bar + 1))
     }
 
     @Test
@@ -144,17 +184,26 @@ class StickyBarsTest {
                 heldBars = 1,
             )
         ).isEqualTo(-(single - bar))
-        // The default stays the Sandwich pair (#255): the same range moves
-        // nothing there, because two bars do not fit.
+        // #291: the top bar's ONE-bar case (the Raw range): one bar height is
+        // still too short, one pixel more follows the scroll.
         assertThat(
-            StickyBars.bottomTranslation(
-                scrollY = 0,
-                windowHeight = 0,
+            StickyBars.topTranslation(
+                scrollY = 5000,
+                sectionTop = 0,
+                sectionHeight = bar,
+                barHeight = bar,
+                heldBars = 1,
+            )
+        ).isEqualTo(0)
+        assertThat(
+            StickyBars.topTranslation(
+                scrollY = 5000,
                 sectionTop = 0,
                 sectionHeight = single,
                 barHeight = bar,
+                heldBars = 1,
             )
-        ).isEqualTo(0)
+        ).isEqualTo(1)
     }
 
     @Test
@@ -166,6 +215,7 @@ class StickyBarsTest {
                 sectionTop = sectionTop,
                 sectionHeight = sectionHeight,
                 barHeight = 0,
+                heldBars = 1,
             )
         ).isEqualTo(0)
         assertThat(
@@ -175,6 +225,7 @@ class StickyBarsTest {
                 sectionTop = sectionTop,
                 sectionHeight = sectionHeight,
                 barHeight = 0,
+                heldBars = 1,
             )
         ).isEqualTo(0)
     }
