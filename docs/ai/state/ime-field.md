@@ -11,7 +11,7 @@ status: stable
 
 # Project State — IME and the Target Field
 
-## #216 — der IME-Boden ist der fensterbezogene Ignoring-Visibility-Nav-Inset (2026-12-16, umgesetzt; Reporter-Retest offen)
+## #216 — der IME-Boden ist der fensterbezogene Ignoring-Visibility-Nav-Inset (2026-12-16, umgesetzt; geschlossen auf Owner-Anweisung, Reporter-Retest ausstehend)
 
 - **Was:** `ImeWindowInsets.paddings` nimmt eine vierte Quelle `ignoringVisibilityNav` (Default
   `Insets.NONE`), `ImeWindowInsets.apply` liest sie über
@@ -61,7 +61,7 @@ status: stable
   (app 1190 mit 12 übersprungen, core 324, analyzer 55), `lintDebug` „No issues found.“,
   `assembleRelease` warnungsfrei, `check-ui-mockup.py` + `check_ui_mockup_test.py` exit 0. Kein
   Version-Bump (Owner-Politik).
-- **Offen:** Reporter-Retest auf dem Galaxy S23 (`Cheeks2184`) mit dem CI-`build-<run>`-APK:
+- **Offen:** Reporter-Retest auf dem Galaxy S23 (`Cheeks2184`) mit dem CI-`build-<run>`-APK (Issue geschlossen auf Owner-Anweisung 2026-12-16; bei Befund wieder öffnen):
   `insets`/`insetSources`-Zeile aus `ime-lifecycle.log`, Screenshot mit 3-Tasten-Navigation,
   untere Reihe vollständig sichtbar und alle fünf Knöpfe tappbar; Issue bis dahin `owner-verdict`.
 

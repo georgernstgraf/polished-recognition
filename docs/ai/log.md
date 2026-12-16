@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-16, 17:05 (#216 — Owner-Anweisung: Issue geschlossen)
+- **Update** [STATE.md](STATE.md) — Statuskette: #216 GESCHLOSSEN auf Owner-Anweisung (Fix `54b7613`, Reporter-Retest ausstehend, bei Befund wieder auf); Verdikt-Queue um #216 reduziert.
+- **Update** [HANDOFF.md](HANDOFF.md) — #216-Eintrag auf GESCHLOSSEN gestellt.
+- **Update** [state/ime-field.md](state/ime-field.md) — #216-Überschrift + Offen-Bullet: geschlossen auf Owner-Anweisung, Reporter-Retest ausstehend.
+- **Issue:** #216 geschlossen (Close-Kommentar mit `54b7613`, Reporter-Kontakt 7776075066 bleibt offen); Pipeline-Run archiviert.
+
 ## 2026-12-16, 16:40 (#216 — Pipeline: Fix gepusht, Reporter-Kontakt eröffnet)
 - **Update** [STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md)/[decisions, pitfalls, state/ime-field.md](state/ime-field.md)/[pitfalls/device-lab.md](pitfalls/device-lab.md) — durch den Worker-Commit `54b7613` (Code + Doku-Sweep + N7-Drift-Fixes: #288/#287/#286 und #235 geschlossen, Pixel 10a Android 17/SDK 37, A03 Android 13/SDK 33).
 - **Orchestrator-Schritte (kein Code):** Plan-Kommentar 7772970503 gepostet und nach Runde 1 in-place aktualisiert (Plan-Review 2/5 Runden bis APPROVED, Code-Review 1/5 Runden APPROVED — Reviewer-Wechsel zu `opencode-go/glm-5.4` nach Quota-Austritt des zai-coding-plan-Kontos, Frontmatter `ff3748e`); Reporter-Kommentar an `Cheeks2184` gepostet (7776075066: `insets`-Zeile + Screenshot + Retest mit CI-`build-<run>`, Diagnosekraft je Fehlermodus); `owner-verdict`-Label gesetzt; Release-APK installiert auf `68251JEA307489` + `R7SRB06XF5K`.
