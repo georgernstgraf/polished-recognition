@@ -13,6 +13,65 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-16: #216 — der IME-Boden ist der fensterbezogene Ignoring-Visibility-Nav-Inset
+
+- **Was der Reporter meldete:** Samsung Galaxy S23, aktuelle One UI (Android 15+), 3-Tasten-Navigation,
+  Polished als HeliBoard-Stimmeingabe: die untere Knopfreihe (X / Wort löschen / Papierkorb / Pause / Send)
+  liegt teilweise unter Samsungs Navigationsleiste (Tastaturwechsel-, Ausblenden-, Home- und Recents-Knopf
+  überlappen sie); Gesten-Navigation macht die Knöpfe tappbar. Das ist dieselbe Symptomklasse wie #157.
+  Die Vermutung des Reporters (nicht auf einem Laburgerät verifizierbar — die S23 ist sein Gerät):
+  der Inset, der den IME-Inhalt erreicht, ist null oder kleiner als die Leiste, die One UI bei
+  gezeigter Tastatur zeichnet. **Muster #165:** fixen + Diagnose jetzt, Reporter-Retest auf dem S23
+  mit dem CI-`build-<run>`-Release-APK (kein Version-Bump), Issue bleibt bis zum Reporter-Verdikt
+  mit `owner-verdict` offen (30-Tage-Janitor, `CONVENTIONS.md:363–367`).
+- **Entscheidung:** Die Padding-Regel ist `base + max(navigationBars(), getInsetsIgnoringVisibility(
+  navigationBars()), displayCutout())` pro Seite. Der Boden kommt aus demselben Dispatch wie der
+  sichtbare Inset, aber mit `getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())` —
+  fensterbezogen: AOSP rechnet ihn aus demselben Quell-Frame wie den sichtbaren Inset und überspringt
+  nur die Sichtbarkeitsprüfung (`InsetsState.java:128, 145–159`, `relativeFrameMax = window frame,
+  ignoreVisibility = true`). Porträt 3-Taste 126 (No-op gegen den sichtbaren 126), Gesten 63,
+  Landscape 3-Taste bzw. „Fenster liegt schon über der Leiste" 0. Kein `config_navBarInteractionMode` /
+  Porträt / `config_navBarCanMove`-Guard, keine `getIdentifier`-Reflexion im Padding, kein SDK-Gate
+  (die #157-Regel „kein Gate" hält; unter API 30 ist der Compat-Fallback allerdings KEIN
+  fensterbezogener Nav-Wert, siehe #157-Eintrag — die neuen Fälle sind auf `@Config(sdk = [34, 35])`
+  begrenzt).
+- **Abgelehnte Alternativen (diagnose-only, nie Padding-Eingaben):**
+  - **Ressourcen-Untergrenze (`navigation_bar_height`/`_landscape`) + OEM-Guards:** hinterlässt 48 dp
+    toten Raum, wenn ein OEM das Fenster über die Leiste setzt und Nuller dispatcht; braucht
+    OEM-Reflexion, die keine Messung deckt.
+  - **`mandatorySystemGestures`:** im Gesten-Modus gemessen 84 px > Nav 63 px — würde 21 px toten Raum
+    addieren.
+  - **`tappableElement`:** würde über den Gesten-Inset hinauswachsen.
+  - **`currentWindowMetrics.windowInsets`:** displayweit (der Inset, den ein MATCH_PARENT-Fenster hätte)
+    — Landscape: Cutout links 136 / Nav rechts 126 gegen dispatchte Nuller → `max` würde die Seiten
+    doppelt padden. Wird im Diagnose-Pfad nur bedarfsweise gelesen, wenn der Listener nie feuerte oder
+    keinen Boden beitrug (synchroner WMS-Binder-Aufruf auf dem Cold-Start-Main-Thread, #165: 1,1 s bis
+    zum ersten Draw — N5), nie als Padding-Quelle.
+- **Diagnose (kein neuer Log-Strom):** die deduplizierte `insets`-Zeile trägt zusätzlich
+  `ignoreNav=l/r/b` (`insets sdk=… nav=… ignoreNav=… cutout=… base=… applied=…`). Am ersten Draw je
+  Show schreibt `onInputViewDrawn()` (nicht `onStartInputView`: dort ist `rootWindowInsets` null, weil
+  `mWindow.show()` erst danach läuft — die Repo-Regel `PolishedVoiceInputIME.kt:312–316`) eine
+  `insetSources`-Zeile mit allen Kandidaten: dispatchte `navigationBars`, `ignoreNav`, `tappableElement`,
+  `mandatorySystemGestures`, `systemGestures`, `displayCutout`, `rootWindowInsets` (`ViewCompat.getRootWindowInsets`,
+  gleicher Controller-Wert wie der Dispatch, `InsetsController.java:935–946`; kein zweiter Listener),
+  die aufgelösten `navigation_bar_height`/`_landscape`-Werte und die finalen `applied`-Paddings + base.
+  `ImeLifecycleTrace` bleibt best-effort, 200-Zeilen-Kappe.
+- **Bewusste Risiken / offen:** (N8) `ignoring-visibility` deckt nur „Quelle als unsichtbar gemeldet,
+  Frame schneidet das Fenster" — nicht „gleicher Frame, aber zu klein" und nicht „gar kein Dispatch";
+  der S23-Trace (`insetSources`) zeigt das. Ist One UIs Tastatur-Leiste höher als der Plattform-Nav-Inset,
+  bleibt der Wert zu klein (öffentlicher Befund: HeliBoard #1519, Galaxy S23+, One UI 7, 156 px statt
+  AOSP-126) — ein Folge-Fix bräuchte einen gemessenen, bewachten Wert, nicht jetzt geraten. Immersiver
+  Modus auf API ≥ 35: `getInsetsIgnoringVisibility` meldet die Leiste auch versteckt → toter Boden
+  akzeptiert und in `pitfalls/ime-field.md` dokumentiert.
+- **Tests:** `ImeWindowInsetsTest` (+5: ignoring-only 126, Gesten 63+63→63, Landscape-Nuller→base,
+  max-nicht-Summe über Cutout/Nav/Ignoring, Idempotenz; 11 gesamt); `ImeInputViewInsetsTest` (+4
+  `@Config(sdk = [34, 35])`: Dispatch mit sichtbar 0 / ignoring 126 hebt `paddingBottom`, wiederholter
+  Dispatch wächst nicht, Landscape-Nuller lassen base, Basis kehrt zurück; +1 `@Config(sdk = [35])`
+  Service-Verdrahtung `Robolectric.buildService` + `onCreateInputView` + `dispatchApplyWindowInsets`
+  prüft Padding und Trace; 18 gesamt mit SDK-Bein). API-29/34-Legs bleiben grün.
+- **Kein Version-Bump** (Owner-Politik, `decisions/session-lifecycle.md:687`,
+  `decisions/ime-field.md:533`); #216 ist ein 1.6.x-Kandidat (`decisions/build-release.md:48/:68`).
+
 ## 2026-12-15: #290 — der Feld-Bind gibt Ziffernfelder ab (Zahl/Telefon/Datum)
 
 - **Entscheidung (Owner, 2026-12-15):** Wird die Sprach-Tastatur auf ein Feld gebunden, das
@@ -521,6 +580,13 @@ and the `requestHideSelf(0)` that closed that path.**
 - **Padding is recomputed from the XML base, never appended.** Insets are dispatched repeatedly (show, rebind after rotation, split-screen); appending to `root.paddingBottom` grows the keyboard on every event. The listener therefore carries the base paddings captured at inflation.
 - **`max`, not sum, per side.** In landscape the 3-button navigation bar sits inside the cutout region; summing both would over-pad the bottom row sideways.
 - **The insets stay unconsumed** (the listener returns them): the IME window itself is still placed by the platform from them.
+- **Amended 2026-12-16 by #216:** the padding source grew a fourth candidate — the window-relative
+  `getInsetsIgnoringVisibility(navigationBars())` merged per side with `navigationBars()` and
+  `displayCutout()` via `max` (OEM case: One UI dispatches zero or a too-small visible inset). The
+  #157 rules stand unchanged: no SDK gate, rebuild from the XML base, `max` not sum, insets
+  unconsumed. The no-gate reasoning holds only down to API 30 for the new candidate — below API 30
+  `getInsetsIgnoringVisibility` has no window-relative nav value (compat fallback, N12); the new
+  dispatch cases are pinned at `@Config(sdk = [34, 35])`. See the 2026-12-16 entry.
 
 ## 2026-11-12: #155 — the IME loses its top-row keyboard button; the X hands the field back to the typing keyboard
 - **Trigger (owner request):** the keyboard-switch button at the far left of the top row was redundant next to the bottom row, and the language spinner (`layout_weight="1"`) was cramped. The button is **removed without replacement**: the spinner grows into the freed 36 dp + 8 dp margin automatically.

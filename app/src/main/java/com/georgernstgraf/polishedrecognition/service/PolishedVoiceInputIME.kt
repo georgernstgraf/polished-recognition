@@ -37,6 +37,7 @@ import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.Insets as CoreInsets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
@@ -67,6 +68,10 @@ open class PolishedVoiceInputIME : InputMethodService() {
 
     private var rootView: View? = null
     private var lastInsets: ImeWindowInsets.Paddings? = null
+    /** #216: the XML base the inset listener was built with (per-show diagnostic). */
+    private var insetBase: ImeWindowInsets.Paddings? = null
+    /** #216: the last insets dispatched to the root (per-show diagnostic). */
+    private var lastWindowInsets: WindowInsetsCompat? = null
 
     /**
      * #222: the owned toast strip inside the input view — created with the
@@ -527,20 +532,30 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * up to API 34 the platform inset the content itself. The paddings are
      * rebuilt from the XML base value on every dispatch — appending to the
      * current padding would grow the view with each inset event.
+     *
+     * #216: the source set is the extended [ImeWindowInsets.apply] (visible
+     * navigation bar ∪ navigation bar reported while hidden ∪ display
+     * cutout, `max` per side) — no resource floor, no OEM guards, no SDK gate.
      */
     private fun applyImeWindowInsets(root: View) {
         val base = ImeWindowInsets.baseOf(root)
+        insetBase = base
         lastInsets = null
+        lastWindowInsets = null
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            lastWindowInsets = insets
             val target = ImeWindowInsets.apply(view, base, insets)
             if (target != lastInsets) {
                 lastInsets = target
                 val bars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+                val ignoring = insets.getInsetsIgnoringVisibility(
+                    WindowInsetsCompat.Type.navigationBars()
+                )
                 val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
                 ImeLifecycleTrace.log(
                     this, "insets",
-                    "sdk=${Build.VERSION.SDK_INT} nav=${bars.left}/${bars.right}/${bars.bottom}" +
-                        " cutout=${cutout.left}/${cutout.right}/${cutout.bottom}" +
+                    "sdk=${Build.VERSION.SDK_INT} nav=${tri(bars)}" +
+                        " ignoreNav=${tri(ignoring)} cutout=${tri(cutout)}" +
                         " base=${base.left}/${base.right}/${base.bottom}" +
                         " applied=${target.left}/${target.right}/${target.bottom}"
                 )
@@ -548,6 +563,94 @@ open class PolishedVoiceInputIME : InputMethodService() {
             insets
         }
         ViewCompat.requestApplyInsets(root)
+    }
+
+    private fun tri(insets: CoreInsets) = "${insets.left}/${insets.right}/${insets.bottom}"
+
+    /**
+     * #216: per-show diagnostic of EVERY candidate inset source, written on the
+     * first draw of each show (see [onInputViewDrawn]) — the draw is the first
+     * moment the view is attached and the inset dispatch has delivered the
+     * final paddings (`rootWindowInsets` is still null in `onStartInputView`,
+     * which runs before `mWindow.show()`).
+     *
+     * Purely diagnostic: no candidate here feeds [ImeWindowInsets.apply].
+     * `mandatorySystemGestures` can exceed the gesture nav inset (84 vs 63 px),
+     * `tappableElement` would grow over it, and `currentWindowMetrics.windowInsets`
+     * is display-wide (landscape cutout left / nav right against dispatched
+     * zeros would double-pad the sides). The `navigation_bar_height` resources
+     * are logged for evidence only — a resource floor would leave dead space
+     * when an OEM places the window above the bar.
+     *
+     * `currentWindowMetrics` is a synchronous WMS binder call on the
+     * cold-start main thread (#165: 1.1 s to the first draw), so it is read
+     * ONLY when the listener never fired or contributed no bottom inset —
+     * never on every cold show.
+     */
+    private fun logInsetSources() {
+        val root = rootView ?: return
+        val base = insetBase ?: return
+        val applied = lastInsets ?: base
+        val dispatched = lastWindowInsets
+        val nav = dispatched?.getInsets(WindowInsetsCompat.Type.navigationBars()) ?: CoreInsets.NONE
+        val ignoring = dispatched?.getInsetsIgnoringVisibility(
+            WindowInsetsCompat.Type.navigationBars()
+        ) ?: CoreInsets.NONE
+        val tappable = dispatched?.getInsets(
+            WindowInsetsCompat.Type.tappableElement()
+        ) ?: CoreInsets.NONE
+        val mandatory = dispatched?.getInsets(
+            WindowInsetsCompat.Type.mandatorySystemGestures()
+        ) ?: CoreInsets.NONE
+        val system = dispatched?.getInsets(
+            WindowInsetsCompat.Type.systemGestures()
+        ) ?: CoreInsets.NONE
+        val cutout = dispatched?.getInsets(
+            WindowInsetsCompat.Type.displayCutout()
+        ) ?: CoreInsets.NONE
+        val rootInsets = ViewCompat.getRootWindowInsets(root)
+        val rootSource = if (rootInsets == null) "null" else
+            "nav=${tri(rootInsets.getInsets(WindowInsetsCompat.Type.navigationBars()))}" +
+                ",ignoreNav=${tri(
+                    rootInsets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())
+                )}"
+        val needsMetrics = lastInsets == null || applied.bottom <= base.bottom
+        val metrics = if (needsMetrics) readWindowMetricsNav() else "skipped"
+        ImeLifecycleTrace.log(
+            this, "insetSources",
+            "sdk=${Build.VERSION.SDK_INT} nav=${tri(nav)} ignoreNav=${tri(ignoring)}" +
+                " tappable=${tri(tappable)} mandatoryGestures=${tri(mandatory)}" +
+                " systemGestures=${tri(system)} cutout=${tri(cutout)}" +
+                " rootInsets=$rootSource" +
+                " navHeightRes=${dimensionPx("navigation_bar_height")}/" +
+                "${dimensionPx("navigation_bar_height_landscape")}" +
+                " metrics=$metrics" +
+                " base=${base.left}/${base.right}/${base.bottom}" +
+                " applied=${applied.left}/${applied.right}/${applied.bottom}"
+        )
+    }
+
+    /** #216: diagnostic-only resource lookup (never a padding input). */
+    @Suppress("DiscouragedApi")
+    private fun dimensionPx(name: String): Int {
+        val id = resources.getIdentifier(name, "dimen", "android")
+        return if (id != 0) resources.getDimensionPixelSize(id) else -1
+    }
+
+    /** #216: on-demand `currentWindowMetrics.windowInsets` for the diagnostic (N5). */
+    private fun readWindowMetricsNav(): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return "unavailable"
+        return try {
+            val wm = getSystemService(android.view.WindowManager::class.java)
+                ?: return "no-window"
+            val insets = wm.currentWindowMetrics.windowInsets
+            val nav = insets.getInsets(android.view.WindowInsets.Type.navigationBars())
+            val cutout = insets.getInsets(android.view.WindowInsets.Type.displayCutout())
+            "nav=${nav.left}/${nav.right}/${nav.bottom}" +
+                ",cutout=${cutout.left}/${cutout.right}/${cutout.bottom}"
+        } catch (_: Throwable) {
+            "error"
+        }
     }
 
     /**
@@ -825,6 +928,11 @@ open class PolishedVoiceInputIME : InputMethodService() {
     internal fun onInputViewDrawn() {
         if (windowDrawn) return
         windowDrawn = true
+        // #216: per-show source diagnostic on the first draw of each show —
+        // the first moment the view is attached and the inset dispatch has
+        // delivered the final paddings (never in onStartInputView: the window
+        // is not shown yet there).
+        logInsetSources()
         val pending = pendingAutoStart
         if (pending == null) {
             ImeLifecycleTrace.log(this, "firstDraw", "state=${controller.state}")

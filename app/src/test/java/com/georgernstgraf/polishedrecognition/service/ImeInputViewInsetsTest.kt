@@ -8,20 +8,24 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.georgernstgraf.polishedrecognition.R
 import com.google.common.truth.Truth.assertThat
+import java.io.File
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.RuntimeEnvironment
 
 /**
- * #157: the real IME layout under dispatched window insets.
+ * #157/#216: the real IME layout under dispatched window insets.
  *
  * On API 35 the window is edge-to-edge (verified on an emulator: IME window
  * `[0,2058][1080,2400]`, navigation bar `[0,2274][1080,2400]`), so the bottom
- * row is covered by the system buttons unless the root takes the inset. This
- * test drives the same [ImeWindowInsets.apply] call the IME makes and fails if
- * the padding is dropped — or applied twice.
+ * row is covered by the system buttons unless the root takes the inset. #216
+ * adds the One UI case: the visible navigation inset is zero while the
+ * ignoring-visibility navigation inset still reports the bar. This test drives
+ * the same [ImeWindowInsets.apply] call the IME makes and fails if the padding
+ * is dropped — or applied twice.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29, 34])
@@ -39,10 +43,18 @@ class ImeInputViewInsetsTest {
     private fun insets(
         navigationBars: Insets = Insets.NONE,
         displayCutout: Insets = Insets.NONE,
-    ): WindowInsetsCompat = WindowInsetsCompat.Builder()
-        .setInsets(WindowInsetsCompat.Type.navigationBars(), navigationBars)
-        .setInsets(WindowInsetsCompat.Type.displayCutout(), displayCutout)
-        .build()
+        ignoringVisibilityNav: Insets? = null,
+    ): WindowInsetsCompat {
+        val builder = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.navigationBars(), navigationBars)
+            .setInsets(WindowInsetsCompat.Type.displayCutout(), displayCutout)
+        if (ignoringVisibilityNav != null) {
+            builder.setInsetsIgnoringVisibility(
+                WindowInsetsCompat.Type.navigationBars(), ignoringVisibilityNav
+            )
+        }
+        return builder.build()
+    }
 
     @Test
     fun `three button navigation bar moves the bottom row above the system buttons`() {
@@ -122,5 +134,107 @@ class ImeInputViewInsetsTest {
         )
 
         assertThat(root.paddingBottom).isEqualTo(base.bottom + 126)
+    }
+
+    @Test
+    // #216 (N12): the ignoring-visibility dispatch is a compat Builder feature
+    // that needs API 30+; the SDK-29 leg cannot express it (same caveat as the
+    // cutout case above).
+    @Config(sdk = [34, 35])
+    fun `zero visible navigation inset with ignoring-visibility 126 lifts the bottom row`() {
+        val root = root()
+        val base = ImeWindowInsets.baseOf(root)
+
+        ImeWindowInsets.apply(
+            root, base,
+            insets(ignoringVisibilityNav = Insets.of(0, 0, 0, 126))
+        )
+
+        assertThat(root.paddingBottom).isEqualTo(base.bottom + 126)
+        assertThat(root.paddingLeft).isEqualTo(base.left)
+        assertThat(root.paddingRight).isEqualTo(base.right)
+    }
+
+    @Test
+    @Config(sdk = [34, 35])
+    fun `repeated ignoring-visibility dispatch does not grow the padding`() {
+        val root = root()
+        val base = ImeWindowInsets.baseOf(root)
+        val dispatched = insets(ignoringVisibilityNav = Insets.of(0, 0, 0, 126))
+
+        ImeWindowInsets.apply(root, base, dispatched)
+        val once = root.paddingBottom
+        ImeWindowInsets.apply(root, base, dispatched)
+        ImeWindowInsets.apply(root, base, dispatched)
+
+        assertThat(root.paddingBottom).isEqualTo(once)
+        assertThat(once).isEqualTo(base.bottom + 126)
+    }
+
+    @Test
+    @Config(sdk = [34, 35])
+    fun `landscape dispatch with zeros leaves the base padding`() {
+        val root = root()
+        val base = ImeWindowInsets.baseOf(root)
+
+        ImeWindowInsets.apply(
+            root, base,
+            insets(
+                navigationBars = Insets.of(0, 0, 0, 0),
+                ignoringVisibilityNav = Insets.of(0, 0, 0, 0)
+            )
+        )
+
+        assertThat(root.paddingBottom).isEqualTo(base.bottom)
+    }
+
+    @Test
+    @Config(sdk = [34, 35])
+    fun `base is restored when the ignoring-visibility inset goes away`() {
+        val root = root()
+        val base = ImeWindowInsets.baseOf(root)
+        ImeWindowInsets.apply(
+            root, base, insets(ignoringVisibilityNav = Insets.of(0, 0, 0, 126))
+        )
+
+        ImeWindowInsets.apply(root, base, insets(ignoringVisibilityNav = Insets.of(0, 0, 0, 0)))
+
+        assertThat(root.paddingBottom).isEqualTo(base.bottom)
+    }
+
+    @Test
+    // #216 (N3): the real service wiring, not just the helper — onCreateInputView
+    // registers the listener on ime_root and the dispatch must reach the padding
+    // and the trace.
+    @Config(sdk = [35])
+    fun `the real IME service wires the inset dispatch into padding and trace`() {
+        val app = RuntimeEnvironment.getApplication()
+        val logFile = File(app.getExternalFilesDir(null) ?: app.filesDir, "logs/ime-lifecycle.log")
+        logFile.delete()
+        val service = Robolectric.buildService(PolishedVoiceInputIME::class.java).create().get()
+        try {
+            val view = service.onCreateInputView()
+            val root = view.findViewById<View>(R.id.ime_root)
+            val base = ImeWindowInsets.baseOf(root)
+
+            ViewCompat.dispatchApplyWindowInsets(
+                root, insets(ignoringVisibilityNav = Insets.of(0, 0, 0, 126))
+            )
+            val expectedBottom = base.bottom + 126
+            assertThat(root.paddingBottom).isEqualTo(expectedBottom)
+
+            service.onInputViewDrawn()
+            val lines = logFile.readLines()
+            assertThat(lines.filter { it.contains("insets sdk=35") }).isNotEmpty()
+            assertThat(lines.filter { it.contains("ignoreNav=0/0/126") }).isNotEmpty()
+            assertThat(
+                lines.filter {
+                    it.contains("applied=${base.left}/${base.right}/$expectedBottom")
+                }
+            ).isNotEmpty()
+            assertThat(lines.filter { it.contains("insetSources sdk=35") }).isNotEmpty()
+        } finally {
+            service.onDestroy()
+        }
     }
 }

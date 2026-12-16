@@ -3,6 +3,11 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The voice bar's bottom row keeps clear of the navigation bar also with
+  Samsung One UI 3-button navigation: the keyboard takes the navigation-bar
+  floor relative to its own window, so a missing or smaller visible inset
+  still lifts the bottom row. (2026-12-16, #216)
+
 - The Workbench shows two green bars with a bold divider between the Raw and
   Polished fields — the duplicate middle bar is gone, and every action still
   lives in the top or bottom bar. (2026-12-16, #291)

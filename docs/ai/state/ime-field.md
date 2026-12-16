@@ -11,6 +11,60 @@ status: stable
 
 # Project State — IME and the Target Field
 
+## #216 — der IME-Boden ist der fensterbezogene Ignoring-Visibility-Nav-Inset (2026-12-16, umgesetzt; Reporter-Retest offen)
+
+- **Was:** `ImeWindowInsets.paddings` nimmt eine vierte Quelle `ignoringVisibilityNav` (Default
+  `Insets.NONE`), `ImeWindowInsets.apply` liest sie über
+  `insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())`; pro Seite
+  `base + max(navigationBars visible, ignoring-visibility nav, displayCutout)`. Keine
+  Ressourcen-Untergrenze, keine OEM-Guards, kein SDK-Gate, weiter aus der XML-Basis neu gebaut,
+  Insets un-consumed. `PolishedVoiceInputIME.applyImeWindowInsets` nutzt das erweiterte `apply`
+  und schreibt die deduplizierte Zeile als
+  `insets sdk=… nav=l/r/b ignoreNav=l/r/b cutout=l/r/b base=l/r/b applied=l/r/b`.
+  Der neue Draw-Hook-Diagnosepfad `logInsetSources()` (aus `onInputViewDrawn()`, erster Draw
+  jeder Show — NICHT `onStartInputView`, dort ist `rootWindowInsets` vor `mWindow.show()` null)
+  schreibt `insetSources sdk=… nav=… ignoreNav=… tappable=… mandatoryGestures=… systemGestures=…
+  cutout=… rootInsets=<null|nav=…,ignoreNav=…> navHeightRes=<portrait>/<landscape>
+  metrics=<skipped|unavailable|nav=…,cutout=…> base=… applied=…`. `currentWindowMetrics`
+  (`metrics=`) wird nur bedarfsweise gelesen (Listener nie gefeuert oder `applied.bottom <=
+  base.bottom`); `rootWindowInsets` ist eine zusätzliche Quelle, kein zweiter Listener. Alles
+  diagnose-only, `ImeLifecycleTrace` bleibt 200-zeilig/best-effort.
+- **Emulator-Matrix `Medium_Phone_API_35` (2026-12-16, Release-APK dieses Commits, je Bein auch
+  Kaltstart nach `am force-stop` mit neuem pid — `insetSources` aus dem Draw-Hook mit
+  **nicht-null** `rootInsets`):**
+  - **Porträt / 3-Taste:** `insets sdk=35 nav=0/0/126 ignoreNav=0/0/126 cutout=0/0/0
+    base=32/32/21 applied=32/32/147`; `insetSources … tappable=0/0/126 mandatoryGestures=0/0/126
+    systemGestures=0/0/126 rootInsets=nav=0/0/126,ignoreNav=0/0/126 navHeightRes=126/126
+    metrics=skipped base=32/32/21 applied=32/32/147`; Screenshot: untere Knopfreihe vollständig
+    über der 3-Tasten-Leiste.
+  - **Porträt / Gesten:** `nav=0/0/63 ignoreNav=0/0/63 applied=32/32/84`; `insetSources …
+    tappable=0/0/126 mandatoryGestures=0/0/126 systemGestures=78/78/126 navHeightRes=63/63
+    applied=32/32/84`.
+  - **Landscape / 3-Taste:** `nav=0/0/0 ignoreNav=0/0/0 cutout=0/0/0 applied=32/32/21`;
+    `insetSources … navHeightRes=126/126 metrics=nav=0/126/0,cutout=136/0/0` (Bedarfsprobe griff,
+    weil `applied.bottom <= base.bottom`; genau der displayweite Wert, der NICHT Padding-Input ist).
+  - **Landscape / Gesten:** `nav=0/0/63 ignoreNav=0/0/63 applied=32/32/84`; `insetSources …
+    navHeightRes=63/63 metrics=nav=0/0/63,cutout=136/0/0`.
+  - **API-34-Leg (`Medium_Phone_API_34`):** keine `insets`-Zeile (Listener feuert nicht),
+    `applied=32/32/21` = base; `insetSources sdk=34 … nav=0/0/0 ignoreNav=0/0/0
+    rootInsets=nav=0/0/126,ignoreNav=0/0/126 metrics=nav=0/0/126,cutout=0/0/0 applied=32/32/21`.
+  - **API-29-Leg (`Medium_Phone_API_29`):** keine `insets`-Zeile, `applied=32/32/21` = base;
+    `insetSources sdk=29 … ignoreNav=0/0/0 rootInsets=nav=0/0/126,ignoreNav=0/0/126
+    navHeightRes=126/126 metrics=unavailable applied=32/32/21` (Compat-Fallback unter API 30 ist
+    kein fensterbezogener Nav-Wert, N12).
+- **Tests:** `ImeWindowInsetsTest` 11 (neu: ignoring-only 126, 63+63→63, Landscape-Nuller→base,
+  max-nicht-Summe Cutout/Nav/Ignoring, Idempotenz); `ImeInputViewInsetsTest` 18 (neu:
+  `@Config(sdk = [34, 35])` Dispatch sichtbar 0 / ignoring 126 hebt `paddingBottom`, Wiederholung
+  wächst nicht, Landscape-Nuller lassen base, Basis kehrt zurück; `@Config(sdk = [35])`
+  Service-Verdrahtung `Robolectric.buildService` + `onCreateInputView` + `dispatchApplyWindowInsets`
+  prüft Padding und `insets`/`insetSources`-Trace). Volle Suite erzwungen: **1569 Tests, 0 Fehler**
+  (app 1190 mit 12 übersprungen, core 324, analyzer 55), `lintDebug` „No issues found.“,
+  `assembleRelease` warnungsfrei, `check-ui-mockup.py` + `check_ui_mockup_test.py` exit 0. Kein
+  Version-Bump (Owner-Politik).
+- **Offen:** Reporter-Retest auf dem Galaxy S23 (`Cheeks2184`) mit dem CI-`build-<run>`-APK:
+  `insets`/`insetSources`-Zeile aus `ime-lifecycle.log`, Screenshot mit 3-Tasten-Navigation,
+  untere Reihe vollständig sichtbar und alle fünf Knöpfe tappbar; Issue bis dahin `owner-verdict`.
+
 ## #290 — Ziffernfelder werden abgegeben (2026-12-15, umgesetzt; Gerätecheck offen)
 
 - **Was:** Neue reine Policy `FieldTypePolicy.acceptsDictation(inputType)` (Klasse über
