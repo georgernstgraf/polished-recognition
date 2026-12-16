@@ -3,9 +3,9 @@ type: State
 title: Project State — Workbench
 description: The Workbench pages, the entry model, the polish sites and the recovery surface.
 tags: [knowledge, state, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:52Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-16T13:05:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:56Z }
-sources: ["#288", "#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270", "#271", "#279"]
+sources: ["#288", "#291", "#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270", "#271", "#279"]
 status: stable
 ---
 
@@ -47,6 +47,13 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
 - **Owner-Check (offen, `owner-verdict`):** zwei Leisten + Trennstrich; Raw klappt per Chevron;
   Polished per Tipp; Kleben obere/untere Leiste nie über den Trennstrich; Caret sichtbar;
   kurze Seite; schmales Gerät; Nacht-Modus; alle Icons.
+- **Säuberungskandidaten (non-blocking, Code-Review Runde 1 vom 2026-12-16 — kein Scope von #291):**
+  `WorkbenchCaretPolicy.bottomEdgeOccupiedPx` hat seit `bottomOccupied = 0` keinen
+  Produktiv-Aufrufer mehr (Funktion + 2 Tests streichen); veraltete Zwei-Kopien-/Spiegel-Kommentare
+  in `WorkbenchActivity.kt:937/:1033`, `RawBar.kt:48/:64`, `WorkbenchWrapSpinnerTest.kt:30`,
+  `WorkbenchActivityTest.kt:158–163`; veraltete Testnamen in `WorkbenchActivityTest.kt:1732/:1941/:1960`,
+  `WorkbenchLayoutPolicyTest.kt:394`, `WorkbenchStickyBarsTest.kt:26–30/:136`; kein unterscheidender
+  Test für `bottomOccupied = 0` (Fall „Caret-Zeile nach Snap an der Fensterkante" fehlt).
 
 ## #288 — drei Leisten, Naht geteilt, Polished klappt per Tipp (2026-12-13, umgesetzt — Gerätecheck offen)
 

@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-16, 13:05 (#291 — Pipeline-Abschluss: Knowledge-Persistenz vor dem Owner-Gerätecheck)
+- **Update** [CONVENTIONS.md](CONVENTIONS.md) — **beobachtete Drift korrigiert:** der Owner-Sketch-Bullet nannte `workbench-overview.sketch`; die Datei existiert nicht mehr — `32f7b54` (#288, dreiteiliges Design) hat sie bewusst gelöscht, die Struktur lebt im Skizzen-Paar + abgeleitetem Abbild. Verweis berichtigt (geprüft: `ls docs/design/ui/`, `git log --diff-filter=D`).
+- **Update** [state/workbench.md](state/workbench.md) — #291-Eintrag um die vier non-blocking Säuberungskandidaten aus Code-Review Runde 1 ergänzt (toter `bottomEdgeOccupiedPx`-Helfer, Zwei-Kopien-Kommentare, Testnamen, fehlender `bottomOccupied = 0`-Diskriminierungstest); `sources` um #291.
+- **Keine Änderung:** STATE.md/HANDOFF.md (Worker-Persistenz aus `08f8bd1` ist aktuell: #291 UMGESETZT, Gerätecheck offen), decisions/, log-Archiv.
+- **Verifikation:** okf-check grün; forced Workbench-Testsuite + Mockup-Check gegen `08f8bd1` grün; Release-APK auf SM-A032F installiert.
+
 ## 2026-12-13, 22:06 (#288 — zwei Owner-Skizzen + abgeleitetes Abbild: workbench.html.sketch · workbench.css.sketch · workbench.html)
 - **Update** [CONVENTIONS.md](CONVENTIONS.md) — der Design-Dateien-Bullet in endgültiger Form: dreiteilig (Struktur-Sketch, CSS-Sketch, abgeleitetes Abbild), Konventionen allein im design-ui-README; zwei Lehren festgehalten (wirksame Wahrheit = XML + Kotlin; Zustandsabhängiges nie inline).
 - **Update** [decisions/workbench.md](decisions/workbench.md) — der #288-Herkunftssatz nennt das Skizzen-Paar und das abgeleitete Abbild.
