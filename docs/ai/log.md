@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-16, 16:40 (#216 — Pipeline: Fix gepusht, Reporter-Kontakt eröffnet)
+- **Update** [STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md)/[decisions, pitfalls, state/ime-field.md](state/ime-field.md)/[pitfalls/device-lab.md](pitfalls/device-lab.md) — durch den Worker-Commit `54b7613` (Code + Doku-Sweep + N7-Drift-Fixes: #288/#287/#286 und #235 geschlossen, Pixel 10a Android 17/SDK 37, A03 Android 13/SDK 33).
+- **Orchestrator-Schritte (kein Code):** Plan-Kommentar 7772970503 gepostet und nach Runde 1 in-place aktualisiert (Plan-Review 2/5 Runden bis APPROVED, Code-Review 1/5 Runden APPROVED — Reviewer-Wechsel zu `opencode-go/glm-5.4` nach Quota-Austritt des zai-coding-plan-Kontos, Frontmatter `ff3748e`); Reporter-Kommentar an `Cheeks2184` gepostet (7776075066: `insets`-Zeile + Screenshot + Retest mit CI-`build-<run>`, Diagnosekraft je Fehlermodus); `owner-verdict`-Label gesetzt; Release-APK installiert auf `68251JEA307489` + `R7SRB06XF5K`.
+- **Post-flight:** gezwungene gefilterte Suite (`*ImeWindowInsetsTest`, `*ImeInputViewInsetsTest`, 33 Tasks executed) + beide Mockup-Checks grün gegen `54b7613`; kein unpushed Zustand, keine Emulator-Restprozesse.
+- **Issue:** #216 bleibt offen bis zum Reporter-Verdikt (Muster #165; 30-Tage-Janitor) — Pipeline-Status `closing`, kein Close, kein Archiv.
+
 ## 2026-12-16, 13:40 (#291 — Owner-Verdikt, Issue geschlossen)
 - **Update** [STATE.md](STATE.md) — Statuskette: #291 ABGENOMMEN (A032F + 7T) und geschlossen; Verdikt-Queue um #291 reduziert (#288-Verweis: Naht-Leiste mitabgenommen).
 - **Update** [HANDOFF.md](HANDOFF.md) — #291-Eintrag auf ABGENOMMEN/GESCHLOSSEN gestellt, „Offen:"-Klausel zum Verdikt umgeschrieben.
