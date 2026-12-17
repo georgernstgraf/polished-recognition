@@ -71,17 +71,13 @@ class WorkbenchLayoutPolicyTest {
         File(moduleDir(), "src/main/res/layout/workbench_field_toggle.xml")
 
     /**
-     * #264: the share pair is its own module too — a FIFTH file (both bars
-     * include it), read by every scan for the same reason: its two buttons are
-     * the ones the whole share wave turns on.
+     * #296: the share pair has no module any more — both bars declare the two
+     * buttons as flat siblings in their own layouts.
      */
-    private val shareLayout: File =
-        File(moduleDir(), "src/main/res/layout/workbench_bar_share.xml")
 
     /** Every layout file of the Workbench screen (page + all bar modules). */
     private fun allWorkbenchLayouts(): List<Element> =
-        parse(layout) + parse(rawBarLayout) + parse(polishedBarLayout) + parse(toggleLayout) +
-            parse(shareLayout)
+        parse(layout) + parse(rawBarLayout) + parse(polishedBarLayout) + parse(toggleLayout)
 
     /** #213 icon wave: the WorkbenchIconButton style lives next to AppButton. */
     private val themes: File = File(moduleDir(), "src/main/res/values/themes.xml")
@@ -440,14 +436,14 @@ class WorkbenchLayoutPolicyTest {
             .that(rawPill.attributes["app:flexWrap"]).isEqualTo("true")
         val rawPillChildren = childrenOf("raw_bar_one_pill", rawBarLayout)
         assertWithMessage(
-            "the Raw pill's flat children in sketch order:\n$rawPillChildren"
+            "the Raw pill's flat children in sketch order (#296: spinner after ✦):\n$rawPillChildren"
         ).that(rawPillChildren).containsExactly(
             "raw_bar_toggle",
             "raw_bar_language",
-            "raw_bar_wrap",
             "raw_bar_trash",
             "raw_bar_copy",
             "raw_bar_polish",
+            "raw_bar_wrap",
             "bar_share_pick",
             "bar_share_direct",
         ).inOrder()
@@ -469,30 +465,27 @@ class WorkbenchLayoutPolicyTest {
         // button (a tap on the text toggles the field).
         val polishedBar = childrenOfRoot(polishedBarLayout)
         assertWithMessage(
-            "the Polished bar definition must read trash · promote · copy · share:\n$polishedBar"
+            "the Polished bar definition must read trash · promote · copy · share pick · " +
+                "share direct (#296):\n$polishedBar"
         ).that(polishedBar).containsExactly(
             "polished_bar_trash",
             "polished_bar_promote",
             "polished_bar_copy",
-            "polished_bar_share",
+            "bar_share_pick",
+            "bar_share_direct",
         ).inOrder()
 
-        // #264/#295: the Polished bar still includes the ONE share pair
-        // module; the Raw pill carries the two buttons flat (sketch siblings).
-        val shareIncludes = parse(polishedBarLayout).filter {
+        // #296: the share pair has no module any more — neither bar includes a
+        // share layout.
+        val shareIncludes = (parse(rawBarLayout) + parse(polishedBarLayout)).filter {
             it.name == "include" &&
                 it.attributes["layout"] == "@layout/workbench_bar_share"
         }
-        assertWithMessage(
-            "the Polished bar must include the ONE share pair module (#264):\n" +
-                shareIncludes.map { it.attributes["android:id"] }
-        ).that(shareIncludes).hasSize(1)
-        val rawShareIncludes = parse(rawBarLayout).filter {
-            it.name == "include" &&
-                it.attributes["layout"] == "@layout/workbench_bar_share"
-        }
-        assertWithMessage("the Raw pill carries the share pair as flat siblings (#295)")
-            .that(rawShareIncludes).isEmpty()
+        assertWithMessage("neither bar may include the deleted workbench_bar_share module (#296)")
+            .that(shareIncludes).isEmpty()
+        val shareLayout = File(moduleDir(), "src/main/res/layout/workbench_bar_share.xml")
+        assertWithMessage("workbench_bar_share.xml must be deleted (#296)")
+            .that(shareLayout.isFile).isFalse()
     }
 
     /**
@@ -942,85 +935,88 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #244/#250/#251/#264/#270/#295: the share PAIR sits on every field bar —
-     * the glyph that opens the picker (always, in the bar's tint) and the slot
-     * beside it that sends straight to the remembered app (the #270 dummy
-     * until the first choice, then the logo, untinted, sitting DIRECTLY on the
-     * bar — #270-revised deleted the chip). #295: the Polished bar includes
-     * the ONE module `workbench_bar_share.xml`; the Raw pill carries the two
-     * buttons as flat siblings (checked in the Raw-pill test).
+     * #244/#250/#251/#264/#270/#295/#296: the share PAIR sits on every field
+     * bar — the glyph that opens the picker (always, in the bar's tint) and
+     * the slot beside it that sends straight to the remembered app (the #270
+     * dummy until the first choice, then the logo, untinted, sitting DIRECTLY
+     * on the bar — #270-revised deleted the chip). Since #296 both bars carry
+     * the two buttons flat in their own layout (no module any more).
      */
     @Test
     fun `every field bar carries the share pair`() {
-        val includes = parse(polishedBarLayout).filter {
-            it.attributes["android:id"] == "@+id/polished_bar_share"
-        }
-        assertWithMessage(
-            "the Polished bar's share include is missing — the scan is vacuous"
-        ).that(includes.map { it.attributes["android:id"] }).hasSize(1)
         val violations = mutableListOf<String>()
-        for (include in includes) {
-            if (include.name != "include" ||
-                include.attributes["layout"] != "@layout/workbench_bar_share"
+        // Both bars declare both buttons flat — exactly once each, in order.
+        val bars = listOf(
+            "workbench_bar_raw.xml" to rawBarLayout,
+            "workbench_bar_polished.xml" to polishedBarLayout,
+        )
+        for ((name, file) in bars) {
+            for (id in listOf("@+id/bar_share_pick", "@+id/bar_share_direct")) {
+                val matches = parse(file).filter { it.attributes["android:id"] == id }
+                if (matches.size != 1) {
+                    violations += "$name must declare $id once (found ${matches.size})"
+                }
+            }
+        }
+        for ((name, file) in bars) {
+            val elements = parse(file)
+            val pick = elements.firstOrNull {
+                it.attributes["android:id"] == "@+id/bar_share_pick"
+            } ?: continue
+            if (pick.attributes["android:src"] != "@drawable/ic_share") {
+                violations += "$name line ${pick.line} bar_share_pick: not the share glyph"
+            }
+            // #264: the glyph takes its colour from the BAR, never from the layout.
+            if (pick.attributes.containsKey("android:tint")) {
+                violations += "$name line ${pick.line} bar_share_pick: declares a tint — the " +
+                    "colour belongs to the bar (SharePair adopts it from an action button)"
+            }
+            if (pick.attributes.containsKey("android:padding")) {
+                violations += "$name line ${pick.line} bar_share_pick: declares padding"
+            }
+            if (pick.attributes["android:layout_width"] != "48dp" ||
+                pick.attributes["android:layout_height"] != "48dp"
             ) {
-                violations += "line ${include.line} ${include.attributes["android:id"]}: " +
-                    "not the shared workbench_bar_share module"
+                violations += "$name line ${pick.line} bar_share_pick: not a fixed 48-dp square"
             }
-        }
-        // The Raw bar instead has both buttons flat — exactly once each.
-        for (id in listOf("@+id/bar_share_pick", "@+id/bar_share_direct")) {
-            val matches = parse(rawBarLayout).filter { it.attributes["android:id"] == id }
-            if (matches.size != 1) {
-                violations += "workbench_bar_raw.xml must declare $id once (found ${matches.size})"
+
+            val direct = elements.firstOrNull {
+                it.attributes["android:id"] == "@+id/bar_share_direct"
+            } ?: continue
+            // #270, owner decision: the slot NEVER hides — before the first pick
+            // it wears the DUMMY silhouette, so the "share to the last app"
+            // place is visible on all four bars from the start.
+            if (direct.attributes["android:src"] != "@drawable/ic_share_target_placeholder") {
+                violations += "$name line ${direct.line} bar_share_direct: not the #270 dummy " +
+                    "(@drawable/ic_share_target_placeholder) — the slot must be visible " +
+                    "on every bar from the start"
             }
-        }
-
-        // The module: exactly the two buttons of the pair, in that order.
-        val pair = childrenOfRoot(shareLayout)
-        assertWithMessage(
-            "the share module must read share glyph · remembered app:\n$pair"
-        ).that(pair).containsExactly(
-            "bar_share_pick",
-            "bar_share_direct",
-        ).inOrder()
-
-        val pick = parse(shareLayout).first {
-            it.attributes["android:id"] == "@+id/bar_share_pick"
-        }
-        if (pick.attributes["android:src"] != "@drawable/ic_share") {
-            violations += "line ${pick.line} bar_share_pick: not the share glyph"
-        }
-        // #264: the glyph takes its colour from the BAR, never from this file.
-        if (pick.attributes.containsKey("android:tint")) {
-            violations += "line ${pick.line} bar_share_pick: declares a tint — the colour " +
-                "belongs to the bar (SharePair adopts it from an action button)"
-        }
-
-        val direct = parse(shareLayout).first {
-            it.attributes["android:id"] == "@+id/bar_share_direct"
-        }
-        // #270, owner decision: the slot NEVER hides — before the first pick
-        // it wears the DUMMY silhouette ("bei ersten Mal brauchen wir da ein
-        // dummy"), so the "share to the last app" place is visible on all
-        // four bars from the start. SharePair swaps in the real logo.
-        if (direct.attributes["android:src"] != "@drawable/ic_share_target_placeholder") {
-            violations += "line ${direct.line} bar_share_direct: not the #270 dummy " +
-                "(@drawable/ic_share_target_placeholder) — the slot must be visible " +
-                "on all four bars from the start"
-        }
-        if (direct.attributes.containsKey("android:visibility")) {
-            violations += "line ${direct.line} bar_share_direct: declares visibility=" +
-                "${direct.attributes["android:visibility"]} — the slot never hides (#270)"
-        }
-        // #270-revised (owner finding): the chip disc read as an OVAL — it
-        // filled the column width on the wrapped bars — and flew out. The
-        // slot sits directly on the pill green: no background attribute, and
-        // the chip drawable is deleted (a surviving pin means the oval is
-        // back).
-        if (direct.attributes.containsKey("android:background")) {
-            violations += "line ${direct.line} bar_share_direct: declares background=" +
-                "${direct.attributes["android:background"]} — the direct slot sits " +
-                "directly on the pill green, no chip (#270-revised)"
+            if (direct.attributes.containsKey("android:visibility")) {
+                violations += "$name line ${direct.line} bar_share_direct: declares visibility=" +
+                    "${direct.attributes["android:visibility"]} — the slot never hides (#270)"
+            }
+            // #270-revised (owner finding): the slot sits directly on the bar:
+            // no background attribute, and the chip drawable is deleted.
+            if (direct.attributes.containsKey("android:background")) {
+                violations += "$name line ${direct.line} bar_share_direct: declares background=" +
+                    "${direct.attributes["android:background"]} — the direct slot sits " +
+                    "directly on the bar, no chip (#270-revised)"
+            }
+            // #296: the 8-dp padding went away along with the module; the box is
+            // pinned in SharePair (24 dp inside the 48-dp button).
+            if (direct.attributes.containsKey("android:padding")) {
+                violations += "$name line ${direct.line} bar_share_direct: declares padding=" +
+                    "${direct.attributes["android:padding"]} — #296 removed it"
+            }
+            if (direct.attributes.keys.any { it.startsWith("android:padding") }) {
+                violations += "$name line ${direct.line} bar_share_direct: declares a padding " +
+                    "attribute — #296 removed it"
+            }
+            if (direct.attributes["android:layout_width"] != "48dp" ||
+                direct.attributes["android:layout_height"] != "48dp"
+            ) {
+                violations += "$name line ${direct.line} bar_share_direct: not a fixed 48-dp square"
+            }
         }
 
         val chip = File(moduleDir(), "src/main/res/drawable/app_icon_chip.xml")
@@ -1283,9 +1279,9 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #295 (option A): the Polished bar never wraps — one FlexRow
-     * (`wrap=false`, `justify-content: space-between`), three fixed 48-dp
-     * action squares and the share pair as the ONE wrap_content module.
+     * #295/#296 (option A): the Polished bar never wraps — one FlexRow
+     * (`wrap=false`, `justify-content: space-between`) with five fixed 48-dp
+     * squares (the share pair flat since #296).
      */
     @Test
     fun `the polished bar is a fixed square flex row with space-between`() {
@@ -1304,6 +1300,8 @@ class WorkbenchLayoutPolicyTest {
             "@+id/polished_bar_trash",
             "@+id/polished_bar_promote",
             "@+id/polished_bar_copy",
+            "@+id/bar_share_pick",
+            "@+id/bar_share_direct",
         )
         val violations = mutableListOf<String>()
         for (id in buttons) {
@@ -1322,23 +1320,21 @@ class WorkbenchLayoutPolicyTest {
         assertWithMessage("the Polished buttons must be fixed squares (#295):\n" +
             violations.joinToString("\n")).that(violations).isEmpty()
 
-        val share = elements.first { it.attributes["android:id"] == "@+id/polished_bar_share" }
-        assertWithMessage("the share module keeps wrap_content (#295)")
-            .that(share.attributes["android:layout_width"]).isEqualTo("wrap_content")
-        assertWithMessage("the share module carries no weight (#295)")
-            .that(share.attributes).doesNotContainKey("android:layout_weight")
+        assertWithMessage("the share module include is gone (#296)")
+            .that(elements.any { it.attributes["android:id"] == "@+id/polished_bar_share" })
+            .isFalse()
         assertWithMessage("the bin is the FIRST child since the access button is gone (#288)")
             .that(childrenOfRoot(polishedBarLayout).first()).isEqualTo("polished_bar_trash")
     }
 
     /**
-     * #265/#295: the strokes are DRAWN, not views (epic #249, rule 10) — the
-     * bar rows are `ui/FlexRow`s, the share module's row a `ui/DividedRow`;
-     * both use the ONE shared `ui/RowDividerPainter` in the EXISTING colour
-     * role of the keyboard bar.
+     * #265/#295, amended by #296: the vertical strokes between bar icons are
+     * gone. The two bar rows are plain `ui/FlexRow`s, `DividedRow` and
+     * `RowDividerPainter` are deleted, and the only divider VIEW on the page
+     * stays the bold field divider `workbench_field_divider`.
      */
     @Test
-    fun `every bar row draws its own dividers in the keyboard bar's colour`() {
+    fun `the bar rows draw no dividers while the field divider remains`() {
         val flexRows = (parse(rawBarLayout) + parse(polishedBarLayout))
             .filter { it.name == FLEX_ROW }
         assertWithMessage(
@@ -1349,58 +1345,37 @@ class WorkbenchLayoutPolicyTest {
             null,
         ).inOrder()
 
-        val dividedRows = (parse(rawBarLayout) + parse(polishedBarLayout) + parse(shareLayout))
-            .filter { it.name == DIVIDED_ROW }
-        assertWithMessage(
-            "the share module's row stays the one DividedRow (#264/#295):\n" +
-                dividedRows.map { it.attributes["android:id"] }
-        ).that(dividedRows.map { it.attributes["android:id"] }).containsExactly(null)
+        val dividedRows = (parse(rawBarLayout) + parse(polishedBarLayout))
+            .filter { it.name == "com.georgernstgraf.polishedrecognition.ui.DividedRow" }
+        assertWithMessage("no DividedRow may remain in the bars (#296)")
+            .that(dividedRows).isEmpty()
 
-        // #291 (Q7): the ONE deliberate exception — the page's bold field
-        // divider `workbench_field_divider` is a View with the
-        // recording_divider role. No second divider View may appear: the
-        // bar ROWS keep drawing their strokes (the IME bar's own 1-dp views
-        // are not scanned here).
+        // #291 (Q7): the ONE divider View — the page's bold field divider
+        // `workbench_field_divider` with the recording_divider role.
         val dividerViews = allWorkbenchLayouts().filter { element ->
             element.name == "View" &&
                 element.attributes["android:background"] == "@color/recording_divider"
         }
         assertWithMessage(
-            "the only divider VIEW may be workbench_field_divider — the row draws its " +
-                "strokes (the IME bar's own 1-dp views are not scanned here):\n" +
+            "the only divider VIEW may be workbench_field_divider (the IME bar's own " +
+                "1-dp views are not scanned here):\n" +
                 dividerViews.joinToString("\n") { "line ${it.line} ${it.name} " + it.attributes["android:id"] }
         ).that(dividerViews.map { it.attributes["android:id"] })
             .containsExactly("@+id/workbench_field_divider")
 
-        val source = File(
-            moduleDir(),
-            "src/main/java/com/georgernstgraf/polishedrecognition/ui/DividedRow.kt",
-        )
-        val flexSource = File(
-            moduleDir(),
-            "src/main/java/com/georgernstgraf/polishedrecognition/ui/FlexRow.kt",
-        )
-        val painterSource = File(
-            moduleDir(),
-            "src/main/java/com/georgernstgraf/polishedrecognition/ui/RowDividerPainter.kt",
-        )
-        assertWithMessage("ui/DividedRow.kt is missing — the rows lost their drawing")
-            .that(source.isFile).isTrue()
-        assertWithMessage("ui/FlexRow.kt is missing — the bar rows lost their drawing")
+        val uiDir = File(moduleDir(), "src/main/java/com/georgernstgraf/polishedrecognition/ui")
+        assertWithMessage("ui/DividedRow.kt must be deleted (#296)")
+            .that(File(uiDir, "DividedRow.kt").isFile).isFalse()
+        assertWithMessage("ui/RowDividerPainter.kt must be deleted (#296)")
+            .that(File(uiDir, "RowDividerPainter.kt").isFile).isFalse()
+        val flexSource = File(uiDir, "FlexRow.kt")
+        assertWithMessage("ui/FlexRow.kt must exist")
             .that(flexSource.isFile).isTrue()
-        assertWithMessage("ui/RowDividerPainter.kt is missing — the shared stroke painter")
-            .that(painterSource.isFile).isTrue()
-        assertWithMessage("FlexRow must draw in dispatchDraw, not with child views")
-            .that(flexSource.readText()).contains("dispatchDraw")
-        assertWithMessage("DividedRow must draw in dispatchDraw, not with child views")
-            .that(source.readText()).contains("dispatchDraw")
-        assertWithMessage(
-            "RowDividerPainter must reuse the keyboard bar's divider role, never a new colour"
-        ).that(painterSource.readText()).contains("R.color.recording_divider")
-        assertWithMessage("DividedRow must share the one painter (#295)")
-            .that(source.readText()).contains("RowDividerPainter")
-        assertWithMessage("FlexRow must share the one painter (#295)")
-            .that(flexSource.readText()).contains("RowDividerPainter")
+        val flexText = flexSource.readText()
+        assertWithMessage("FlexRow must not reference the deleted RowDividerPainter (#296)")
+            .that(flexText).doesNotContain("RowDividerPainter")
+        assertWithMessage("FlexRow must not draw strokes in dispatchDraw any more (#296)")
+            .that(flexText).doesNotContain("dispatchDraw")
     }
 
     /**
@@ -1412,26 +1387,27 @@ class WorkbenchLayoutPolicyTest {
     @Test
     fun `the two bars carry exactly the remaining control ids`() {
         val rawIds = parse(rawBarLayout).mapNotNull { it.attributes["android:id"] }
-        assertWithMessage("the Raw pill's controls (#291/#295):\n$rawIds")
+        assertWithMessage("the Raw pill's controls (#291/#295/#296):\n$rawIds")
             .that(rawIds).containsExactly(
                 "@+id/raw_bar_one_pill",
                 "@+id/raw_bar_toggle",
                 "@+id/raw_bar_language",
-                "@+id/raw_bar_wrap",
                 "@+id/raw_bar_trash",
                 "@+id/raw_bar_copy",
                 "@+id/raw_bar_polish",
+                "@+id/raw_bar_wrap",
                 "@+id/bar_share_pick",
                 "@+id/bar_share_direct",
             ).inOrder()
 
         val polishedIds = parse(polishedBarLayout).mapNotNull { it.attributes["android:id"] }
-        assertWithMessage("the Polished bar's controls (#291):\n$polishedIds")
+        assertWithMessage("the Polished bar's controls (#291/#296):\n$polishedIds")
             .that(polishedIds).containsExactly(
                 "@+id/polished_bar_trash",
                 "@+id/polished_bar_promote",
                 "@+id/polished_bar_copy",
-                "@+id/polished_bar_share",
+                "@+id/bar_share_pick",
+                "@+id/bar_share_direct",
             ).inOrder()
 
         // Exactly two bar includes remain on the page: raw_bar_top and
@@ -1448,9 +1424,6 @@ class WorkbenchLayoutPolicyTest {
     }
 
     private companion object {
-        /** The row class that draws the fine strokes (#265). */
-        const val DIVIDED_ROW = "com.georgernstgraf.polishedrecognition.ui.DividedRow"
-
         /** The #295 flex row class of the two bars. */
         const val FLEX_ROW = "com.georgernstgraf.polishedrecognition.ui.FlexRow"
     }

@@ -1,6 +1,8 @@
 package com.georgernstgraf.polishedrecognition.ui
 
+import android.graphics.Rect
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.DrawableWrapper
 import android.widget.ImageButton
 import android.widget.ImageView
 import androidx.core.view.isVisible
@@ -17,13 +19,13 @@ import com.georgernstgraf.polishedrecognition.R
  *    activity forgets the target and re-renders (the dummy returns, the picker
  *    stays one tap away).
  *
- * #295: the pair takes its two buttons directly — the Raw pill has them as
- * flat sketch siblings in `workbench_bar_raw.xml`, the Polished bar still
- * includes the module `workbench_bar_share.xml`. Either way the ids
- * `bar_share_pick`/`bar_share_direct` exist twice in the document, so the bar
- * classes (`RawBar`/`PolishedBar`) hand in the buttons resolved from their OWN
- * bar root — never from the activity root. The column/weight arrangement of
- * #265 is gone (option A: fixed 48-dp buttons, no columns).
+ * #296: the pair takes its two buttons directly in BOTH bars — the Raw pill
+ * and the Polished bar carry them as flat sketch siblings (no module
+ * `workbench_bar_share.xml` any more). The ids `bar_share_pick`/
+ * `bar_share_direct` therefore exist twice in the document, so the bar classes
+ * (`RawBar`/`PolishedBar`) hand in the buttons resolved from their OWN bar
+ * root — never from the activity root. The column/weight arrangement of #265
+ * is gone (option A: fixed 48-dp buttons, no columns).
  *
  * The tint is the bar's, not this file's: the constructor copies the
  * `imageTintList` of an action button of the bar that owns this copy (the
@@ -65,22 +67,21 @@ internal class SharePair(
      * in the drawable). The glyph is untouched either way: the picker is the
      * fallback, and it is never the logo.
      *
-     * #270 (finding 14): a real logo is PINNED to the icon area (the 48-dp
-     * button minus its 8-dp padding = 32 dp) whenever its bounds are empty
-     * or larger — an oversized launcher drawable (an `AdaptiveIconDrawable`
-     * has no fixed intrinsic size) can never paint past the button.
+     * #270 (finding 14) / #296: a real logo is PINNED to the 24-dp icon box of
+     * the 48-dp button (no padding any more). `ImageView` re-bounds the
+     * drawable to its content rect whenever it sets one — after the 8-dp
+     * padding went away that would blow an intrinsicless logo up to 48 dp —
+     * so the logo rides inside a [BoundedIcon] whose intrinsic size is the
+     * 24-dp box and whose child bounds are centred in it. The placeholder is
+     * a 24-dp vector in the same `centerInside` button; without extra code it
+     * lands on the same visual size.
      */
     fun showTarget(icon: Drawable?) {
         if (icon == null) {
             direct.setImageResource(R.drawable.ic_share_target_placeholder)
         } else {
             val iconPx = (ICON_DP * direct.resources.displayMetrics.density).toInt()
-            if (icon.bounds.isEmpty ||
-                icon.bounds.width() > iconPx || icon.bounds.height() > iconPx
-            ) {
-                icon.setBounds(0, 0, iconPx, iconPx)
-            }
-            direct.setImageDrawable(icon)
+            direct.setImageDrawable(BoundedIcon(icon, iconPx))
         }
         // R2/N2: a foreign app's logo — and its placeholder — keep their own
         // colours; the one-colour silhouette of a tinted icon is never
@@ -89,11 +90,33 @@ internal class SharePair(
         direct.isVisible = true
     }
 
+    /**
+     * #296: wraps a remembered app's logo (or any drawable whose intrinsic
+     * size is missing or huge) so `ImageView`'s `centerInside` sees the
+     * 24-dp box as its intrinsic size and the child is centred in it.
+     */
+    private class BoundedIcon(
+        icon: Drawable,
+        private val sizePx: Int,
+    ) : DrawableWrapper(icon) {
+
+        override fun getIntrinsicWidth(): Int = sizePx
+
+        override fun getIntrinsicHeight(): Int = sizePx
+
+        override fun onBoundsChange(bounds: Rect) {
+            val side = minOf(bounds.width(), bounds.height(), sizePx)
+            val left = bounds.left + (bounds.width() - side) / 2
+            val top = bounds.top + (bounds.height() - side) / 2
+            drawable?.setBounds(left, top, left + side, top + side)
+        }
+    }
+
     companion object {
         /**
-         * #270 (finding 14): the icon area inside the button — the 48-dp
-         * square minus the 8-dp padding on each side (`workbench_bar_share.xml`).
+         * #270 (finding 14) / #296: the icon box matches the other 24-dp bar
+         * icons; the button's style scale (1.2×) applies on top of it.
          */
-        private const val ICON_DP = 48 - 2 * 8
+        private const val ICON_DP = 24
     }
 }

@@ -19,10 +19,11 @@ import com.georgernstgraf.polishedrecognition.R
  * here: Trash · Promote · Copy · Share pair.
  *
  * #295 (option A of the sketch): the root is a `ui/FlexRow` (`wrap=false`,
- * `justify-content: space-between`), the three single actions are fixed 48-dp
- * squares, and the share pair stays the ONE module `workbench_bar_share.xml`
- * (wrap_content, 96 dp) — no `0dp`/weight columns any more, no green pill:
- * the bar carries the opaque page colour `@color/surface` as its sticky mask.
+ * `justify-content: space-between`) with fixed 48-dp children — no `0dp`/weight
+ * columns any more, no green pill: the bar carries the opaque page colour
+ * `@color/surface` as its sticky mask. #296: the five flat children are Trash ·
+ * Promote · Copy · share pick · share direct (no share module any more); the
+ * share pair is resolved from THIS bar's own root.
  */
 internal class PolishedBar(private val root: View) {
 

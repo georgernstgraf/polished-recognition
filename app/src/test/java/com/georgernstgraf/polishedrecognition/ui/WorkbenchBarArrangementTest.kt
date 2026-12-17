@@ -21,8 +21,9 @@ import java.io.File
 /**
  * #295: `ui/RawBar`/`ui/PolishedBar` carry out the design sketch — the Raw
  * bar is ONE `ui/FlexRow` pill `raw_bar_one_pill` with flat 48-dp children,
- * the Polished bar one `ui/FlexRow` (`wrap=false`) with three fixed squares
- * and the share module. The wrap/space-between arithmetic itself is pinned
+ * the Polished bar one `ui/FlexRow` (`wrap=false`) with five flat fixed
+ * squares (the share pair is flat in both bars since #296). The
+ * wrap/space-between arithmetic itself is pinned
  * with numbers in [FlexRowPolicyTest] (Robolectric cannot measure text, see
  * `pitfalls/testing.md`); here the structure of the inflated bars is checked.
  */
@@ -84,10 +85,10 @@ class WorkbenchBarArrangementTest {
         assertThat(order).containsExactly(
             R.id.raw_bar_toggle,
             R.id.raw_bar_language,
-            R.id.raw_bar_wrap,
             R.id.raw_bar_trash,
             R.id.raw_bar_copy,
             R.id.raw_bar_polish,
+            R.id.raw_bar_wrap,
             R.id.bar_share_pick,
             R.id.bar_share_direct,
         ).inOrder()
@@ -131,7 +132,7 @@ class WorkbenchBarArrangementTest {
 
     @Test
     @Config(qualifiers = "w412dp-h892dp")
-    fun `the polished bar is one nowrap flex row with fixed squares and the share module`() {
+    fun `the polished bar is one nowrap flex row with five flat fixed squares`() {
         val activity = launch()
 
         val bar = activity.findViewById<View>(R.id.polished_bar_bottom) as FlexRow
@@ -141,30 +142,29 @@ class WorkbenchBarArrangementTest {
             R.id.polished_bar_trash,
             R.id.polished_bar_promote,
             R.id.polished_bar_copy,
-            R.id.polished_bar_share,
+            R.id.bar_share_pick,
+            R.id.bar_share_direct,
         ).inOrder()
         for (id in listOf(
             R.id.polished_bar_trash,
             R.id.polished_bar_promote,
             R.id.polished_bar_copy,
+            R.id.bar_share_pick,
+            R.id.bar_share_direct,
         )) {
             val child = bar.findViewById<View>(id)
             assertThat(child.fixedSquareDp()).isEqualTo(48.dp(activity))
             assertThat(child.hasNonZeroWeight()).isFalse()
         }
-        // The share pair stays the ONE wrap_content module (96 dp = two squares).
-        val share = bar.findViewById<View>(R.id.polished_bar_share)
-        assertThat((share.layoutParams as ViewGroup.LayoutParams).width)
-            .isEqualTo(ViewGroup.LayoutParams.WRAP_CONTENT)
-        assertThat(share.findViewById<View>(R.id.bar_share_pick).fixedSquareDp())
-            .isEqualTo(48.dp(activity))
-        assertThat(share.findViewById<View>(R.id.bar_share_direct).fixedSquareDp())
-            .isEqualTo(48.dp(activity))
+        // #296: the share pair is flat — no module include between the bar
+        // and its two buttons, and no polished_bar_share id anywhere.
+        assertThat(bar.findViewById<View>(R.id.bar_share_pick).parent).isSameInstanceAs(bar)
+        assertThat(bar.findViewById<View>(R.id.bar_share_direct).parent).isSameInstanceAs(bar)
 
         // The logo swaps in without changing the layout.
         activity.showShareLogo()
         assertThat(bar.flexWrap).isFalse()
-        assertThat(share.findViewById<View>(R.id.bar_share_direct).visibility)
+        assertThat(bar.findViewById<View>(R.id.bar_share_direct).visibility)
             .isEqualTo(View.VISIBLE)
     }
 }

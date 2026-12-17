@@ -18,10 +18,10 @@
         <pill id="raw_bar_one_pill">
             <icon class="bar-icon" id="raw_bar_toggle">▾ ▤</icon>
             <field class="bar-field" id="raw_bar_language">German</field>
-            <field class="bar-field" id="raw_bar_wrap">80</field>
             <icon class="bar-icon" id="raw_bar_trash">🗑</icon>
             <icon class="bar-icon" id="raw_bar_copy">⧉</icon>
             <icon class="bar-icon" id="raw_bar_polish">✦</icon>
+            <field class="bar-field" id="raw_bar_wrap">80</field>
             <icon class="bar-icon bar_share_pick">↗</icon>
             <icon class="bar-icon bar_share_direct">➤</icon>
         </pill>

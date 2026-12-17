@@ -206,6 +206,19 @@ class WorkbenchWrapSpinnerTest {
         val wrap = pill.findViewById<View>(R.id.raw_bar_wrap)
         assertThat((wrap.layoutParams as ViewGroup.LayoutParams).width)
             .isEqualTo((48 * activity.resources.displayMetrics.density).toInt())
+        // #296: the spinner is child 5 (after ✦, before the share pair).
+        val pillRow = pill as ViewGroup
+        assertThat((0 until pillRow.childCount).map { pillRow.getChildAt(it).id })
+            .containsExactly(
+                R.id.raw_bar_toggle,
+                R.id.raw_bar_language,
+                R.id.raw_bar_trash,
+                R.id.raw_bar_copy,
+                R.id.raw_bar_polish,
+                R.id.raw_bar_wrap,
+                R.id.bar_share_pick,
+                R.id.bar_share_direct,
+            ).inOrder()
         // #270: the share slot is visible from the start — as the DUMMY.
         val direct = pill.findViewById<View>(R.id.bar_share_direct)
         assertThat(direct.visibility).isEqualTo(View.VISIBLE)

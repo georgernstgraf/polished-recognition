@@ -104,7 +104,6 @@ class SurfacePaletteContrastTest {
             "layout/activity_workbench.xml" to "the page",
             "layout/workbench_bar_raw.xml" to "the Raw bar module (#250/#295)",
             "layout/workbench_bar_polished.xml" to "the Polished bar module (#251/#295)",
-            "layout/workbench_bar_share.xml" to "the share pair module (#264)",
             "layout/workbench_wrap_spinner_item.xml" to "the wrap spinner label (#242)",
         ).map { (path, role) ->
             File(res, path).also {

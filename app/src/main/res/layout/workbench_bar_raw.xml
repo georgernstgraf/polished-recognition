@@ -11,11 +11,12 @@
   line `space-between` (pure `ui/FlexRowPolicy`).
 
   Children in sketch order, all flat and 48 dp square (`flex: none`, no
-  weights): access toggle · language · wrap spinner · delete-whole-dictation ·
-  Copy · Polish · share pair (two flat siblings). `bar_share_pick` /
-  `bar_share_direct` therefore exist twice in the document (here and in the
-  Polished bar's share module) — resolved only via the bar roots (`ui/RawBar` /
-  `ui/PolishedBar`), never from the activity root.
+  weights): access toggle · language · delete-whole-dictation · Copy · Polish ·
+  wrap spinner · share pair (two flat siblings and, since #296, no module left
+  in the Polished bar either). `bar_share_pick` / `bar_share_direct` therefore
+  exist twice in the document (here and flat in the Polished bar) — resolved
+  only via the bar roots (`ui/RawBar` / `ui/PolishedBar`), never from the
+  activity root.
 
   #295: no green/background of its own (the pill is transparent, only the
   outer bar paints the opaque page-colour mask), icon/field tint is the theme
@@ -68,17 +69,6 @@
             android:textColor="?android:attr/textColorPrimary"
             android:textColorHint="?android:attr/textColorPrimary" />
 
-        <!-- #242: the wrap-width spinner — 80 · 120 · 200 · off, the SAME
-             `SettingsStore.wrapWidth` the Settings page writes. 48 dp wide
-             (the sketch's fixed slot), no platform arrow. -->
-        <Spinner
-            android:id="@+id/raw_bar_wrap"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="@null"
-            android:spinnerMode="dropdown"
-            android:tooltipText="@string/workbench_wrap" />
-
         <!-- #295: deletes the WHOLE dictation — touch and hold (a tap only
              shows the hint toast; the #88 long-press help is the exception
              here, see CONVENTIONS). -->
@@ -113,6 +103,18 @@
             android:tooltipText="@string/workbench_polish"
             android:tint="?android:attr/textColorPrimary" />
 
+        <!-- #242/#296: the wrap-width spinner — 80 · 120 · 200 · off, the SAME
+             `SettingsStore.wrapWidth` the Settings page writes; since #296 on
+             position 5 (after ✦, before the share pair). 48 dp wide (the
+             sketch's fixed slot), no platform arrow. -->
+        <Spinner
+            android:id="@+id/raw_bar_wrap"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@null"
+            android:spinnerMode="dropdown"
+            android:tooltipText="@string/workbench_wrap" />
+
         <!-- #264: the share PAIR as flat sketch siblings — glyph (picker) and
              direct slot (dummy/remembered logo). The tint is adopted from the
              ✦ by ui/SharePair, so no colour is declared on these buttons. -->
@@ -131,7 +133,6 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="@string/workbench_share_direct"
-            android:padding="8dp"
             android:src="@drawable/ic_share_target_placeholder"
             android:tooltipText="@string/workbench_share_direct" />
 

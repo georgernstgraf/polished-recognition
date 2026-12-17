@@ -68,10 +68,11 @@
   Bar contents (#288/#291/#295 — no seam bar, the Polished bar lost its access
   button to the tap-toggle of Q1; #295 flattened and recoloured both bars):
     Raw bar:        ONE pill `raw_bar_one_pill` with flat 48-dp children:
-                    access · target language · wrap spinner · delete whole
-                    dictation · Copy · Polish · share pick · share direct
-    Polished bar:   Trash · Promote · Copy · Share pair (module) — no access
-                    button (the Polished bar carries no ✦ since #259 —
+                    access · target language · delete whole dictation · Copy ·
+                    Polish · wrap spinner · share pick · share direct (#296:
+                    the spinner follows ✦, the share pair is flat in both bars)
+    Polished bar:   Trash · Promote · Copy · share pick · share direct — no
+                    access button (the Polished bar carries no ✦ since #259 —
                     polishing again is the Raw ✦). Option A: fixed 48-dp
                     buttons, space-between (`ui/FlexRow`, wrap=false).
   #295: BOTH bars lose the green pill (no border, no radius); each outer bar
@@ -301,12 +302,12 @@
                  the <include> are applied only together with an explicit
                  width AND height (Android docs).
                  ======================================================== -->
-            <!-- #295: `bar_share_pick`/`bar_share_direct` exist twice on the
-                 page BY DESIGN (flat siblings in the Raw pill and the share
-                 module included in the Polished bar); they are resolved only
-                 from each bar's own root via ui/SharePair, never from the
-                 activity root. Lint's DuplicateIncludedIds is the expected
-                 finding for that pattern. -->
+            <!-- #295/#296: `bar_share_pick`/`bar_share_direct` exist twice on
+                 the page BY DESIGN (flat siblings in the Raw pill and flat in
+                 the Polished bar since #296); they are resolved only from each
+                 bar's own root via ui/SharePair, never from the activity root.
+                 Lint's DuplicateIncludedIds is the expected finding for that
+                 pattern. -->
             <include
                 android:id="@+id/raw_bar_top"
                 layout="@layout/workbench_bar_raw"

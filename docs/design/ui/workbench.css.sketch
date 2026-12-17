@@ -12,8 +12,7 @@ scroll { max-height: calc(7lh + 16px); font-size: 14px; flex-shrink: 0; }
 spacer { flex: 1 1 0; }
 divider { display: block; height: 4px; margin: 8px 0; background: trennstrich; }
 
-pill:not(.head) > * + *,
-bar#polished_bar_bottom > * + * { border-left: 1px solid trennstrich; }
+/* #296: keine senkrechten Trennstriche mehr zwischen den Leisten-Icons. */
 
 screen.leftover leftover { display: flex; }
 

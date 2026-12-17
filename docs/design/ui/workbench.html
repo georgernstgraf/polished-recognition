@@ -29,8 +29,6 @@ scroll { max-height: calc(7lh + 16px); font-size: 14px; flex-shrink: 0; }
 spacer { flex: 1 1 0; }
 divider { display: block; height: 4px; margin: 8px 0; background: var(--trennstrich); }
 
-pill:not(.head) > * + *,
-bar#polished_bar_bottom > * + * { border-left: 1px solid var(--trennstrich); }
 
 screen.leftover leftover { display: flex; }
 
@@ -64,12 +62,7 @@ screen:not(.roh-offen):not(.poliert-offen) scroll#workbench_polished_preview_scr
 
 screen:not(.roh-offen):not(.poliert-offen) spacer { flex-grow: 0; }
 
-/* Der Trennstrich der App ist 1 dp breit und 20 dp hoch, mittig (ui/RowDividerPainter). */
-pill:not(.head) > * + *,
-bar#polished_bar_bottom > * + * {
-  border-left: 0;
-  background: linear-gradient(var(--trennstrich), var(--trennstrich)) left center / 1px 20px no-repeat;
-}
+/* #296: keine senkrechten Trennstriche mehr zwischen den Leisten-Icons. */
 </style>
 </head>
 <body>
@@ -94,10 +87,10 @@ bar#polished_bar_bottom > * + * {
         <pill data-id="raw_bar_one_pill" id="raw_bar_one_pill" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; width: 100%;">
             <icon data-id="raw_bar_toggle" id="raw_bar_toggle" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">▾ ▤</icon>
             <field data-id="raw_bar_language" id="raw_bar_language" style="flex: none; height: 48px; min-width: 56px; max-width: 100%; color: var(--theme-text);">German</field>
-            <field data-id="raw_bar_wrap" id="raw_bar_wrap" style="flex: none; width: 48px; height: 48px; text-align: center; color: var(--theme-text);">80</field>
             <icon data-id="raw_bar_trash" id="raw_bar_trash" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">🗑</icon>
             <icon data-id="raw_bar_copy" id="raw_bar_copy" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">⧉</icon>
             <icon data-id="raw_bar_polish" id="raw_bar_polish" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">✦</icon>
+            <field data-id="raw_bar_wrap" id="raw_bar_wrap" style="flex: none; width: 48px; height: 48px; text-align: center; color: var(--theme-text);">80</field>
             <icon data-id="bar_share_pick" class="bar_share_pick" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">↗</icon>
             <icon data-id="bar_share_direct" class="bar_share_direct" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">➤</icon>
         </pill>

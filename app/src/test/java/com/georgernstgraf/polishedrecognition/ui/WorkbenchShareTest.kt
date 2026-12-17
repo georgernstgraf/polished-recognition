@@ -26,6 +26,10 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import java.io.File
 
+/** #296: a real logo rides inside SharePair's 24-dp [android.graphics.drawable.DrawableWrapper]. */
+private fun ImageButton.shownLogo(): android.graphics.drawable.Drawable? =
+    (drawable as? android.graphics.drawable.DrawableWrapper)?.drawable ?: drawable
+
 /**
  * #244 (share wave), extended by #264/#270: the ACTION_SEND text share over the
  * field bars — the GLYPH (`bar_share_pick`, always) opens the app chooser, the
@@ -382,7 +386,7 @@ class WorkbenchShareTest {
         // keeps its bar tint and stays the share icon.
         val direct = activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_direct)
         assertThat(direct.imageTintList).isNull()
-        assertThat(direct.drawable).isSameInstanceAs(logo)
+        assertThat(direct.shownLogo()).isSameInstanceAs(logo)
         assertThat(direct.visibility).isEqualTo(View.VISIBLE)
         val pick = activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_pick)
         assertThat(pick.imageTintList).isNotNull()
@@ -411,11 +415,11 @@ class WorkbenchShareTest {
 
         // The logo lives on the direct button …
         val direct = activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_direct)
-        assertThat(direct.drawable).isSameInstanceAs(logo)
+        assertThat(direct.shownLogo()).isSameInstanceAs(logo)
         assertThat(direct.imageTintList).isNull()
         assertThat(direct.visibility).isEqualTo(View.VISIBLE)
         // … in EVERY bar copy …
-        assertThat(activity.buttonInBar(R.id.polished_bar_bottom, R.id.bar_share_direct).drawable)
+        assertThat(activity.buttonInBar(R.id.polished_bar_bottom, R.id.bar_share_direct).shownLogo())
             .isSameInstanceAs(logo)
         // … and the picker never shows it: the glyph stays the share glyph.
         for (bar in listOf(
@@ -455,7 +459,7 @@ class WorkbenchShareTest {
 
         val direct = recreated.findViewById<View>(R.id.raw_bar_top)
             .findViewById<ImageButton>(R.id.bar_share_direct)
-        assertThat(direct.drawable).isSameInstanceAs(logo)
+        assertThat(direct.shownLogo()).isSameInstanceAs(logo)
         assertThat(direct.imageTintList).isNull()
         assertThat(direct.visibility).isEqualTo(View.VISIBLE)
     }
@@ -493,7 +497,7 @@ class WorkbenchShareTest {
 
         val direct = activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_direct)
         assertThat(direct.imageTintList).isNull()
-        assertThat(direct.drawable).isSameInstanceAs(logo)
+        assertThat(direct.shownLogo()).isSameInstanceAs(logo)
         assertThat(direct.visibility).isEqualTo(View.VISIBLE)
         assertThat(activity.inBar(R.id.polished_bar_bottom, R.id.bar_share_direct).visibility)
             .isEqualTo(View.VISIBLE)
@@ -556,7 +560,7 @@ class WorkbenchShareTest {
         )
         for (barId in bars) {
             val direct = activity.buttonInBar(barId, R.id.bar_share_direct)
-            assertThat(direct.drawable).isSameInstanceAs(logo)
+            assertThat(direct.shownLogo()).isSameInstanceAs(logo)
             // R2/N2: a foreign logo keeps its own colours — never tinted.
             assertThat(direct.imageTintList).isNull()
             assertThat(direct.visibility).isEqualTo(View.VISIBLE)
@@ -565,14 +569,14 @@ class WorkbenchShareTest {
         // (b) BOTH keys together: the explicit package key wins, same logo.
         SettingsStore(context).lastShareTarget = "com.example.only"
         activity.renderShareTarget()
-        assertThat(activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_direct).drawable)
+        assertThat(activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_direct).shownLogo())
             .isSameInstanceAs(logo)
 
         // The idempotent repaint: a PAGE CHANGE runs render() — the logo
         // must survive it on both bars (the ordering guard of #270).
         activity.showNewest()
         for (barId in bars) {
-            assertThat(activity.buttonInBar(barId, R.id.bar_share_direct).drawable)
+            assertThat(activity.buttonInBar(barId, R.id.bar_share_direct).shownLogo())
                 .isSameInstanceAs(logo)
         }
 
@@ -590,17 +594,15 @@ class WorkbenchShareTest {
     }
 
     /**
-     * #270 (finding 14): the pinned logo never paints past the button.
-     *
-     * `SharePair.showTarget` clamps the bounds to the 32-dp icon area, and the
-     * `ImageView` re-bounds the drawable to its OWN content rect when it is
-     * set — so the observable is that rect, and it must stay inside the button.
-     * #288: the Polished bar's share column grew from six columns to five (the
-     * access button is gone), so the icon area is read from the button instead
-     * of assuming a 48-dp column.
+     * #270 (finding 14) / #296: the remembered logo is pinned to the 24-dp
+     * icon box inside the 48-dp button — the same visual size as the other
+     * 24-dp bar icons (its style scale 1.2× applies on top). Removing the 8-dp
+     * padding means the `ImageView` would otherwise stretch an intrinsicless
+     * logo to its 48-dp content rect; `SharePair` wraps the logo in a
+     * `DrawableWrapper` that reports the 24-dp box and centres the child.
      */
     @Test
-    fun `an oversized remembered logo is pinned to the icon area`() {
+    fun `an oversized remembered logo is pinned to the 24dp icon box`() {
         seed("filler", "raw text")
         val activity = launch()
         activity.showNewest()
@@ -610,20 +612,23 @@ class WorkbenchShareTest {
         activity.appIconLoader = { pkg -> if (pkg == "com.example.app") oversized else null }
         activity.renderShareTarget()
 
-        // The pair that painted LAST owns the shared drawable's bounds — the
-        // Polished bottom bar is the last entry of `sharePairs`.
-        val direct = activity.buttonInBar(R.id.polished_bar_bottom, R.id.bar_share_direct)
-        assertThat(direct.drawable).isSameInstanceAs(oversized)
-        val iconAreaPx = direct.width - direct.paddingLeft - direct.paddingRight
-        assertThat(iconAreaPx).isGreaterThan(0)
-        assertThat(oversized.bounds.width()).isAtMost(iconAreaPx)
-        assertThat(oversized.bounds.height()).isAtMost(iconAreaPx)
-        // … and never past the 48-dp button of the RAW bar either, whose
-        // content rect is the 32-dp icon area the clamp was written for.
-        val rawDirect = activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_direct)
-        assertThat(rawDirect.drawable).isSameInstanceAs(oversized)
-        assertThat(oversized.bounds.width())
-            .isAtMost(rawDirect.width - rawDirect.paddingLeft - rawDirect.paddingRight)
+        val iconPx = (24 * activity.resources.displayMetrics.density).toInt()
+        for (barId in listOf(R.id.raw_bar_top, R.id.polished_bar_bottom)) {
+            val direct = activity.buttonInBar(barId, R.id.bar_share_direct)
+            assertThat(direct.drawable)
+                .isInstanceOf(android.graphics.drawable.DrawableWrapper::class.java)
+            assertThat(direct.shownLogo()).isSameInstanceAs(oversized)
+            // No padding on the direct button any more (#296).
+            assertThat(direct.paddingLeft).isEqualTo(0)
+            assertThat(direct.paddingRight).isEqualTo(0)
+            // The inner logo's painted bounds are the 24-dp box, not the 48-dp button.
+            assertThat(oversized.bounds.width()).isEqualTo(iconPx)
+            assertThat(oversized.bounds.height()).isEqualTo(iconPx)
+            assertThat(oversized.bounds.width()).isLessThan(direct.width)
+            // The wrapper's own intrinsic size is the same 24-dp box.
+            assertThat(direct.drawable.intrinsicWidth).isEqualTo(iconPx)
+            assertThat(direct.drawable.intrinsicHeight).isEqualTo(iconPx)
+        }
     }
 
     /**
@@ -886,7 +891,7 @@ class WorkbenchShareModernPathTest {
         val direct = activity.findViewById<View>(R.id.raw_bar_top)
             .findViewById<ImageButton>(R.id.bar_share_direct)
         assertThat(direct.imageTintList).isNull()
-        assertThat(direct.drawable).isSameInstanceAs(icon)
+        assertThat(direct.shownLogo()).isSameInstanceAs(icon)
         assertThat(direct.visibility).isEqualTo(View.VISIBLE)
     }
 

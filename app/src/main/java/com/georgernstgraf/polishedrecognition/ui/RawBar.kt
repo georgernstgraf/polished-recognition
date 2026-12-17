@@ -13,8 +13,9 @@ import com.georgernstgraf.polishedrecognition.R
  * ONCE (`raw_bar_top` above the field). It is the outer masking bar
  * (`@color/surface`) with exactly ONE pill `raw_bar_one_pill` (`ui/FlexRow`,
  * wrap=true) whose flat children are, in sketch order: access toggle,
- * language, wrap spinner, delete-whole-dictation, Copy, Polish, share pick,
- * share direct.
+ * language, delete-whole-dictation, Copy, Polish, wrap spinner, share pick,
+ * share direct (#296: the spinner moved after ✦; the share pair are flat
+ * siblings in both bars).
  *
  * This wrapper stays the module boundary: it resolves all children from its
  * OWN root and is the only handle the activity uses on a Raw bar's children.
