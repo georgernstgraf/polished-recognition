@@ -364,17 +364,22 @@ class VoiceSessionControllerTest {
         field.isAccessible = true
         val controller = newController()
         try {
-            controller.start {}
-        } catch (_: Throwable) {
+            try {
+                controller.start {}
+            } catch (_: Throwable) {
+            }
+            controller.stopAndTranscribe("com.example.chat")
+            controller.awaitIdle()
+            assertThat(field.get(controller)).isEqualTo("com.example.chat")
+            try {
+                controller.start {}
+            } catch (_: Throwable) {
+            }
+            assertThat(field.get(controller)).isNull()
+        } finally {
+            if (controller.state != VoiceSessionController.State.IDLE) controller.cancel()
+            clearSessionFiles()
         }
-        controller.stopAndTranscribe("com.example.chat")
-        controller.awaitIdle()
-        assertThat(field.get(controller)).isEqualTo("com.example.chat")
-        try {
-            controller.start {}
-        } catch (_: Throwable) {
-        }
-        assertThat(field.get(controller)).isNull()
     }
 
     /**
