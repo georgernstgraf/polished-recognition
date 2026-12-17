@@ -373,9 +373,9 @@ The transcription pipeline resolves the following template variables at runtime.
 - **Die Workbench-Design-Dateien sind dreiteilig (2026-12-13, #288): zwei
   Owner-Skizzen und ein abgeleitetes Abbild.** `docs/design/ui/workbench.html
   .sketch` trägt die STRUKTUR (reiner Elementbaum in sprechenden Tags, nur
-  `id`/`class`), `workbench.css.sketch` trägt LAYOUT und FARBE (derselbe Baum
-  mit `style` je Element, `:root` mit sprechenden Farbnamen, die
-  Zustandsregeln im Kopf), und `workbench.html` ist das ABBILD — aus den
+  `id`/`class`), `workbench.css.sketch` trägt LAYOUT und FARBE als reine
+  CSS-Regeln (Selektoren auf den Elementen der html.sketch, `:root` mit
+  sprechenden Farbnamen, die Zustandsregeln im Kopf), und `workbench.html` ist das ABBILD — aus den
   beiden Skizzen abgeleitet, in der Galerie, `data-id`-geprüft. Es wird nie
   von Hand gepflegt: eine Skizzen-Änderung leitet es neu ab. Die Konventionen
   (Vokabular, `id` = einmalige android:id, `class` = Include-Kopie nach
@@ -386,7 +386,7 @@ The transcription pipeline resolves the following template variables at runtime.
   die XML-Layouts PLUS das, was Kotlin zur Laufzeit entscheidet (`flex-wrap`
   = `ui/RawBar`, `position: sticky` = `ui/StickyBars`, `max-height` =
   `WorkbenchPreviewPolicy`); und was vom Zustand abhängt steht im Kopf, nie
-  inline (ein Inline-Style überstimmt jede Regel — die Leftover-Reihe war
-  deshalb sichtbar). `.sketch` liegt außerhalb von Galerie und Checker (der
+  im Element-Block (eine Element-Regel überstimmt jede Zustandsregel — die
+  Leftover-Reihe war deshalb sichtbar). `.sketch` liegt außerhalb von Galerie und Checker (der
   prüft nur `*.html`); die alte Skizze `workbench-georg.html` ist am selben
   Tag gelöscht (Git `c32e1b5` bewahrt sie).

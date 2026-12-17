@@ -15,12 +15,10 @@
     </leftover>
     <note id="workbench_empty_hint">…</note>
     <bar id="raw_bar_top">
-        <pill id="raw_bar_head">
+        <pill id="raw_bar_one_pill">
             <icon id="raw_bar_toggle">▾ ▤</icon>
             <field id="raw_bar_language">German</field>
             <field id="raw_bar_wrap">80</field>
-        </pill>
-        <pill id="raw_bar_actions">
             <icon id="raw_bar_polish">✦</icon>
             <icon id="raw_bar_copy">❐</icon>
             <icon class="bar_share_pick">↗</icon>

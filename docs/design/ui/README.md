@@ -9,7 +9,7 @@ Der Owner editiert die Dateien und zeigt auf einen Block; der Agent übersetzt i
 | Datei | Rolle |
 |---|---|
 | `workbench.html.sketch` | **Struktur** — der Elementbaum, nur `id`/`class` |
-| `workbench.css.sketch` | **Layout und Farbe** — derselbe Baum mit `style` je Element, dazu `:root` und die Zustandsregeln |
+| `workbench.css.sketch` | **Layout und Farbe** — reine CSS-Regeln: `:root`, die Zustandsregeln und je Element eine Regel (Selektor = Element aus `workbench.html.sketch`) |
 | `workbench.html` | das **Abbild** — aus den beiden Skizzen abgeleitet, im Browser sichtbar, in der Galerie |
 | `ime.html` | Tastatur-Abbild (Pseudo-HTML mit Blocknummern I1–I3) |
 
@@ -24,8 +24,10 @@ Der Owner editiert die Dateien und zeigt auf einen Block; der Agent übersetzt i
   css.sketch. Eine im Code noch fehlende id/class ist erlaubt: Der Agent schlägt den Namen vor.
 - **Zustände sind Klassen auf `screen`:** `leer` · `leftover` · `roh-text` · `poliert-text` ·
   `roh-offen` · `poliert-offen`.
-- **Was vom Zustand abhängt, steht im Kopf der css.sketch, nie inline** — ein Inline-Style
-  überstimmt jede Regel (diese Lehre kam aus dem ersten Rendern des Abbilds).
+- **Die css.sketch ist reines CSS** — kein HTML-Baum, keine Texte; die Struktur lebt allein in
+  der html.sketch. Selektoren sind `#id`, sonst `.class`, sonst der Tag.
+- **Was vom Zustand abhängt, steht im Kopf der css.sketch, nie im Element-Block** — eine
+  Element-Regel überstimmt jede Zustandsregel (diese Lehre kam aus dem ersten Rendern des Abbilds).
 - Keine Kommentare im Baum, kein CSS in der html.sketch. `.sketch` liegt außerhalb von Galerie und
   Checker (`check-ui-mockup.py` liest nur `*.html`).
 

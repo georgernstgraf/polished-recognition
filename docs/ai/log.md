@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-17 (#292 — workbench.css.sketch auf reines CSS umgestellt)
+- **Update** [CONVENTIONS.md](CONVENTIONS.md) — Workbench-Design-Bullet: css.sketch ist reine CSS-Regeln (Selektoren auf den Elementen der html.sketch), kein HTML-Baum; Zustandsabhängiges nie im Element-Block.
+- **Update** [docs/design/ui/README.md](../design/ui/README.md) — Rollentabelle + Skizzen-Konvention (reines CSS, Selektor `#id`/`.class`/Tag).
+- **Update (nicht Wissen)** — `workbench.css.sketch`: HTML-Baum mit Inline-Styles in Element-Regeln übersetzt, Texte entfernt, gemergte `raw_bar_one_pill` abgebildet (`raw_bar_head`/`raw_bar_actions`-Selektoren weg).
+- **Verifikation:** `git diff --check`; kein App-Code berührt.
+
 ## 2026-12-16, 17:05 (#216 — Owner-Anweisung: Issue geschlossen)
 - **Update** [STATE.md](STATE.md) — Statuskette: #216 GESCHLOSSEN auf Owner-Anweisung (Fix `54b7613`, Reporter-Retest ausstehend, bei Befund wieder auf); Verdikt-Queue um #216 reduziert.
 - **Update** [HANDOFF.md](HANDOFF.md) — #216-Eintrag auf GESCHLOSSEN gestellt.
