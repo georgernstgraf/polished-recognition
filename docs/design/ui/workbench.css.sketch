@@ -1,9 +1,7 @@
 :root {
-    --theme-background: #F2EDE3;   /* surface — das Papier der Seite */
-    --theme-linie: #E0D5BF;        /* card_outline — der Haarstrich am Rand der Pille */
-    --launcher-gruen: #B1C2A8;     /* pill_accent — das blassgrüne Icon-Grün der zwei Leisten */
-    --pill-text: #404040;          /* pill_content — Schrift und Icons auf dem Grün */
-    --theme-text: #212121;         /* textColorPrimary */
+    --theme-background: #F2EDE3;   /* surface — das Papier der Seite und die Maske der zwei Leisten */
+    --theme-linie: #E0D5BF;        /* card_outline — der Haarstrich (Rahmen der Galerie) */
+    --theme-text: #212121;         /* textColorPrimary — Schrift und Icons der Leisten */
     --theme-text-dezent: #4A4A4A;  /* textColorSecondary — Stempel, Lesekopie */
     --theme-text-grau: #666666;    /* textColorTertiary — der Leer-Hinweis */
     --trennstrich: #4D000000;      /* recording_divider — der Strich zwischen zwei Nachbarn */
@@ -49,8 +47,8 @@ screen:not(.roh-offen):not(.poliert-offen) scroll#workbench_polished_preview_scr
 
 screen:not(.roh-offen):not(.poliert-offen) spacer { flex-grow: 0; }
 
-.bar-icon { flex: none; width: 48px; height: 48px; color: pill-text; }
-.bar-field { flex: none; height: 48px; color: pill-text; }
+.bar-icon { flex: none; width: 48px; height: 48px; color: theme-text; }
+.bar-field { flex: none; height: 48px; color: theme-text; }
 
 #workbench_root { display: flex; flex-direction: column; height: 100vh; overflow-y: auto; padding: 16px; box-sizing: border-box; background: theme-background; }
 
@@ -71,7 +69,7 @@ screen:not(.roh-offen):not(.poliert-offen) spacer { flex-grow: 0; }
 
 #workbench_empty_hint { margin-top: 4px; font-size: 12px; color: theme-text-grau; }
 
-#raw_bar_top { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; margin-top: 8px; padding: 0 4px 0 8px; background: launcher-gruen; border: 1px solid theme-linie; border-radius: 12px; }
+#raw_bar_top { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; margin-top: 8px; padding: 0 4px 0 8px; background: theme-background; }
 #raw_bar_language { min-width: 56px; max-width: 100%; }
 #raw_bar_wrap { width: 48px; text-align: center; }
 
@@ -88,4 +86,4 @@ screen:not(.roh-offen):not(.poliert-offen) spacer { flex-grow: 0; }
 #workbench_polished { flex-shrink: 0; min-height: 2lh; padding: 8px; font-size: 16px; color: theme-text; }
 #workbench_bottom_spacer { min-height: 0; }
 
-#polished_bar_bottom { position: sticky; bottom: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; padding: 0 4px; background: launcher-gruen; border: 1px solid theme-linie; border-radius: 12px; }
+#polished_bar_bottom { position: sticky; bottom: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; padding: 0 4px; background: theme-background; }

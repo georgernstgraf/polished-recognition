@@ -77,7 +77,8 @@ Sie ist dafür da, dass du auf einen Block zeigen kannst, statt ihn zu beschreib
   <a href="workbench.html">
     <pill class="num">2 Leisten + Strich</pill>
     <h2>Workbench</h2>
-    <p>Kopfzeile, Stempel, die zwei grünen Leisten und der Trennstrich mit Lesekopie und Feld,
+    <p>Kopfzeile, Stempel, die zwei Leisten in Seitenfarbe mit dem Trennstrich (die Raw-Pille
+    <code>raw_bar_one_pill</code> mit flachen Kindern inkl. Löschen), Lesekopie und Feld,
     Leftover-Aktionen, Leer-Hinweis.</p>
   </a>
   <a href="ime.html">
@@ -100,12 +101,13 @@ Sie ist dafür da, dass du auf einen Block zeigen kannst, statt ihn zu beschreib
 <b>Struktur-Sketch</b> <code>workbench.html.sketch</code> und dem <b>CSS-Sketch</b>
 <code>workbench.css.sketch</code>. Sie trägt deshalb keine Blocknummern — du zeigst auf einen
 Block, indem du ihn dort änderst (Konvention: <code>README.md</code>). Die Seite hat
-<b>zwei</b> Leisten, in jedem Zustand, und dazwischen einen fetten Trennstrich; die
-Raw-Leiste trägt die Raw-Kopfzeile und die Raw-Aktionen, die Polished-Leiste die
-Polished-Aktionen ✕/⇧ · Copy · Teilen-Paar. Die Polished-Leiste hat keinen
-Klapp-Schalter — das Polished-Feld klappt per Tipp auf seinen Text (Raw klappt
-nur auf, zuklappen über den Schalter). Die Symbole (✦ ❐ ↗ ⇧ ⌫ ❚❚ …) sind
-Platzhalter-Zeichen für die Vektor-Dateien <code>ic_*</code> in
+<b>zwei</b> Leisten in Seitenfarbe, in jedem Zustand, und dazwischen einen fetten
+Trennstrich; die Raw-Leiste trägt EINE Pille <code>raw_bar_one_pill</code> mit flachen
+Kindern (Zugriff · Sprache · Umbruch · Löschen des ganzen Diktats · Copy · Polish ·
+Teilen-Paar), die Polished-Leiste die Aktionen 🗑 · ⇧ · Copy · Teilen-Paar. Die
+Polished-Leiste hat keinen Klapp-Schalter — das Polished-Feld klappt per Tipp auf
+seinen Text (Raw klappt nur auf, zuklappen über den Schalter). Die Symbole
+(✦ ⧉ ↗ ➤ ⇧ 🗑 …) sind Platzhalter-Zeichen für die Vektor-Dateien <code>ic_*</code> in
 <code>res/drawable/</code> — im Zweifel ist die Datei die Wahrheit. Die
 Blocknummern der Tastatur erscheinen nur, weil jede Fläche die Klasse <code>outline</code>
 trägt; nimm sie weg, und das Bild ist nackt.</p>
