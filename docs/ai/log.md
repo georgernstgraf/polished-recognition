@@ -1,5 +1,16 @@
 # Persistence Log
 
+## 2026-12-17 (#223 — Owner-Verdikt nachgereicht, Issue geschlossen)
+
+- **Issue:** #223 (Import/Export Plaintext Config, `b6f5872`) auf Owner-Anweisung
+  geschlossen — der Geräte-Check auf dem Alpha-Build ist passiert (der Alpha-Kanal war
+  das Verifikationsvehikel #234; ausgeliefert in v1.6.0/10600 auf Play Alpha + F-Droid,
+  2026-12-03). Close-Kommentar mit Verdikt und Commit-Verweis.
+- **Update** [state/settings.md](state/settings.md) — #223-Überschrift + Owner-Check-Bullet
+  auf „passed 2026-12-17, closed"; Quellen unverändert.
+- **Update** [FEATURES.md](../FEATURES.md) — nachgetragener nutzersichtbarer Satz zum
+  Config-Export/Import (fehlte seit der Umsetzung 2026-11-28).
+
 ## 2026-12-17 (#296 — Release 1.7.0/10700 ausgeliefert; CI-Test-Leak-Fix)
 
 - **Release:** Bump `72f139c` (1.7.0/10700, Whatsnew 490 Zeichen), Tag `v1.7.0` auf dem Bump, static `GIT_HASH`-Pin `04f08c7`. `release.yml` `50026091136` grün (Play Alpha `Successfully committed 15504467083853329372`, GitHub-Release `v1.7.0` mit AAB 2.128.428 B + APK 2.800.950 B); `fdroid-apk.yml` `50026091126` grün.

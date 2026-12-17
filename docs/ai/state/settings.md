@@ -3,9 +3,9 @@ type: State
 title: Project State — Settings
 description: The settings overview, its four category screens and the draft/apply save model.
 tags: [knowledge, state, settings]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-28T21:55:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-17T17:20:31Z }
 sources: ["#223", "#219", "#212", "#153", "#214"]
-verified: { by: opencode/knowledge-persistence, at: 2026-11-28T21:55:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-17T17:20:31Z }
 status: stable
 ---
 
@@ -14,7 +14,7 @@ status: stable
 The settings surface as its own theme since #212 (the overview + the four category
 screens). Sections are verbatim, newest first.
 
-## #223 — import/export plaintext config (2026-11-28, implemented — OPEN until the owner's smoke test)
+## #223 — import/export plaintext config (2026-11-28, implemented; owner device check passed 2026-12-17, closed)
 
 - **Commit `b6f5872`:** Settings → Advanced gains a „Config backup / migration" section
   with two actions. **Export:** warning dialog (API keys in plaintext) → SAF
@@ -37,8 +37,10 @@ screens). Sections are verbatim, newest first.
 - **Verification:** tests 1245 → 1255 forced full-suite (`ConfigTransferTest` 7 new,
   `AdvancedActivityTest` +3), `:app:lintRelease` pass (warningsAsErrors),
   `installRelease` on BOTH devices 2026-11-28 (Pixel 10a `68251JEA307489`, A03 `R7SRB06XF5K`).
-- **Owner check:** export on the Pixel → the JSON contains keys in plaintext; import it
-  back after a config change → replace-all + count toast, screen reloaded.
+- **Owner check (passed 2026-12-17):** the alpha channel was the verification vehicle
+  (#234) — the feature rode in v1.6.0 (10600) on Play Alpha + F-Droid (2026-12-03);
+  the owner's device check on the alpha build passed and the issue was closed on his
+  instruction („das kann man einfach zumachen"), reopenable.
 
 ## #219 — `cross_app_keep` (2026-11-28, implemented)
 

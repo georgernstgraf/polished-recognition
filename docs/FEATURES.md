@@ -3,6 +3,12 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- Settings → Advanced has a "Config backup / migration" section: one tap exports the
+  whole configuration (providers incl. API keys, models, prompts, languages, behaviour)
+  as a single plaintext JSON file — the dialog warns that the file contains your API
+  keys — and one tap imports such a file back with an explicit replace-all
+  confirmation, e.g. when moving to a new device. (2026-12-17, #223)
+
 - The Workbench bars have no vertical hairlines between their icons any more,
   and the line-wrap spinner now sits after the ✦, before the share pair. Copy
   and both share ways (chooser and direct) wrap their text at the global width
