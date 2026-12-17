@@ -1,82 +1,67 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  #251 — THE Polished bar: ONE definition, included ONCE since #288
-  (`polished_bar_bottom`, the sticky bottom bar); the ids are unique in the
-  document, but they are still resolved through ui/PolishedBar (the module
-  rule of #250/#251, kept for symmetry with the Raw bar).
+  #295 — THE Polished bar, option A of the design sketch: one `ui/FlexRow`
+  with `app:flexWrap="false"` (`justify-content: space-between`, children
+  `flex: none`). No green, no border, no radius — the bar carries the sticky
+  masking surface in the page colour `@color/surface` (#295 Q1) and the 4dp
+  side padding.
 
-  #288/#291 (owner decision Q1): the bar carries NO access button any more.
-  The owner flattened the page and the Polished field lost its collapse
-  chevron entirely — a TAP on the Polished text toggles it
-  (`WorkbenchActivity`, `togglePolishedFromField`). #291: the seam bar that
-  carried a second copy of ✕/⇧ is gone, so this bottom bar carries the only
-  ✕/⇧ again: Trash · Promote · Copy · Share pair.
+  Children are fixed 48-dp squares in sketch order: Trash · Promote · Copy ·
+  share pair. The share pair stays the ONE module `workbench_bar_share.xml`
+  (wrap_content, 96 dp — two 48-dp buttons), tinted from the bin by
+  `ui/SharePair`; no `0dp`/weight columns any more. Icon tint is the theme
+  text role `?android:attr/textColorPrimary`.
 
-  The sticky bottom copy's 16dp margins live at the <include> site in
-  activity_workbench.xml. Everything here is shared: the ACCENT pill (#270:
-  every bar wears the SAME pale green, `accent_pill` — `neutral_pill` is
-  deleted) and its four actions — Trash · Promote · Copy · Share (#244/#213).
-  #259: this bar carries no polish button; polishing again runs from the Raw
-  bar's ✦ (the one pipeline). The bar is visible in every field state (#255).
-
-  #265 (epic #249, rule 10) — EVENLY DISTRIBUTED: the bar never wraps, it
-  spreads its buttons over the full width as equal columns (`0dp` + weight).
-  The share include carries weight 2 (#270: the pair always shows both slots —
-  the dummy before the first pick, the logo afterwards), so FIVE equal columns
-  share the row (four slots, one of them double — #288: the access button that
-  used to be the first column is gone). The root is a `ui/DividedRow` and draws
-  its own strokes between visible neighbours (1 dp,
-  `@color/recording_divider`).
+  #288/#291 (owner decision Q1): the bar carries no access button since
+  #288 — a TAP on the Polished text toggles the field. #259: no polish
+  button either (polish again is the Raw bar's ✦).
 -->
-<com.georgernstgraf.polishedrecognition.ui.DividedRow xmlns:android="http://schemas.android.com/apk/res/android"
+<com.georgernstgraf.polishedrecognition.ui.FlexRow xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/accent_pill"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
+    android:background="@color/surface"
     android:paddingStart="4dp"
-    android:paddingEnd="4dp">
+    android:paddingEnd="4dp"
+    app:flexWrap="false">
 
     <ImageButton
         android:id="@+id/polished_bar_trash"
         style="@style/WorkbenchIconButton"
-        android:layout_width="0dp"
-        android:layout_weight="1"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:contentDescription="@string/workbench_clear_polished"
         android:src="@drawable/ic_delete_outline"
         android:tooltipText="@string/workbench_clear_polished"
-        android:tint="@color/pill_content" />
+        android:tint="?android:attr/textColorPrimary" />
 
     <ImageButton
         android:id="@+id/polished_bar_promote"
         style="@style/WorkbenchIconButton"
-        android:layout_width="0dp"
-        android:layout_weight="1"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:contentDescription="@string/workbench_promote"
         android:src="@drawable/ic_promote"
         android:tooltipText="@string/workbench_promote"
-        android:tint="@color/pill_content" />
+        android:tint="?android:attr/textColorPrimary" />
 
     <ImageButton
         android:id="@+id/polished_bar_copy"
         style="@style/WorkbenchIconButton"
-        android:layout_width="0dp"
-        android:layout_weight="1"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:contentDescription="@string/workbench_copy_polished_desc"
         android:src="@drawable/ic_copy"
         android:tooltipText="@string/workbench_copy_polished_desc"
-        android:tint="@color/pill_content" />
+        android:tint="?android:attr/textColorPrimary" />
 
-    <!-- #264 (epic #249, rule 12): the share PAIR — the glyph opens the app
-         chooser, the app logo (or the #270 dummy before the first pick)
-         beside it sends straight to the last used app. ONE module for both
-         bars; the tint is adopted from the bin by ui/SharePair, so no colour
-         is declared on the included buttons. #265/#270: the pair is TWO
-         columns, always — ui/SharePair owns the weight. -->
+    <!-- #264 (epic #249, rule 12): the share PAIR module — the glyph opens the
+         app chooser, the app logo (or the #270 dummy before the first pick)
+         beside it sends straight to the last used app. Tint adopted from the
+         bin by ui/SharePair. -->
     <include
         android:id="@+id/polished_bar_share"
         layout="@layout/workbench_bar_share"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="2" />
-</com.georgernstgraf.polishedrecognition.ui.DividedRow>
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
+</com.georgernstgraf.polishedrecognition.ui.FlexRow>

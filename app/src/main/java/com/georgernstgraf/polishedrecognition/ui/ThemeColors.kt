@@ -38,13 +38,9 @@ internal fun Context.themeColorStateList(attr: Int): ColorStateList {
  * twin — parity is ENFORCED by `XmlColorPolicyTest`, PITFALLS #59). Kotlin never
  * hard-codes a colour; screens and drawables reference the roles:
  *
- *  - `surface` / `surface_card` / `card_outline` — the #238 warm ground, the hairline
- *    that keeps the pill edges clear, and the card tone (the #238 section cards are
- *    gone since #257, and #270 put the hairline INTO the one pill drawable);
- *  - `pill_accent` / `pill_content` — #270: the pale green of the app icon
- *    (#1B5E20 at 30 % alpha) as the ONE accent surface of EVERY field bar (three since #288),
- *    plus the explicitly pinned text/icon colour on it (the `accent_red` /
- *    `accent_on_red` pair is retired — the owner traded the red for the green);
+ *  - `surface` / `surface_card` / `card_outline` — the #238 warm ground (the sticky
+ *    Workbench bars mask in `surface` since #295 — the green pill roles are deleted),
+ *    the card tone (section cards gone since #257) and the hairline role;
  *  - `text_primary_enabled` / `text_secondary_enabled` / `text_tertiary_enabled` /
  *    `text_disabled` — the #161 text palette, wired through the `res/color/text_*`
  *    selectors by the theme;

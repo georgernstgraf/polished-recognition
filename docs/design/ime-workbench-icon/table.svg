@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <!-- Variant table (#295) — a table silhouette: one wide top slab and two legs.
+       Silhouette, one fill colour; every part is at least 3 units thick. -->
+  <path fill="#000000" d="M3,5H21V8.5H3ZM5.5,8.5H8.5V20H5.5ZM15.5,8.5H18.5V20H15.5Z"/>
+</svg>

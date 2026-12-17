@@ -7,8 +7,8 @@ import com.georgernstgraf.polishedrecognition.R
 
 /**
  * #253: the access button of a field bar — `layout/workbench_field_toggle.xml`,
- * included as the FIRST child of the Raw bar's head row
- * (`workbench_bar_raw_head.xml`), ONCE on the page since #291 (`raw_bar_top`;
+ * included as the FIRST child of the Raw pill `raw_bar_one_pill`
+ * (`workbench_bar_raw.xml`, #295), ONCE on the page since #291 (`raw_bar_top`;
  * the #288 seam bar is gone). The wrapper resolves its children from its OWN
  * root, created and owned by [RawBar] (the module pattern of #250/#251).
  *
@@ -24,9 +24,9 @@ import com.georgernstgraf.polishedrecognition.R
  * view.
  *
  * The tint is the bar's, not this file's: the layout declares no colour (every
- * bar pins the SAME `pill_content` on its action buttons since #270), the
- * constructor copies the `imageTintList` of an action button of the bar that
- * owns the toggle.
+ * bar pins `?android:attr/textColorPrimary` on its action buttons since #295),
+ * the constructor copies the `imageTintList` of an action button of the bar
+ * that owns the toggle.
  */
 internal class FieldToggle(root: View, tintSource: ImageView) {
 

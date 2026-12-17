@@ -515,6 +515,41 @@ class DictationStoreTest {
         assertThat(store.loadAll()).isEqualTo(before)
     }
 
+    // ------------------------------------------------------------- #295 delete
+
+    @Test
+    fun `delete removes exactly one dictation and leaves the others untouched`() {
+        val store = store()
+        val first = store.append("first")
+        clock += 1_000
+        val second = store.append("second")
+
+        assertThat(store.delete(first.id)).isTrue()
+
+        assertThat(store.loadAll().map { it.id }).containsExactly(second.id)
+        assertThat(File(dir(), "${first.id}.json").exists()).isFalse()
+        assertThat(File(dir(), "${second.id}.json").exists()).isTrue()
+    }
+
+    @Test
+    fun `deleting an unknown id is false and changes nothing`() {
+        val store = store()
+        store.append("kept")
+
+        assertThat(store.delete("missing")).isFalse()
+        assertThat(store.loadAll().map { it.raw }).containsExactly("kept")
+    }
+
+    @Test
+    fun `deleting the same id twice is idempotent`() {
+        val store = store()
+        val dictation = store.append("once")
+
+        assertThat(store.delete(dictation.id)).isTrue()
+        assertThat(store.delete(dictation.id)).isFalse()
+        assertThat(store.loadAll()).isEmpty()
+    }
+
     @Test
     fun `a file written before the summary fields existed parses with nulls`() {
         val id = "20261119-1200-nosummary"

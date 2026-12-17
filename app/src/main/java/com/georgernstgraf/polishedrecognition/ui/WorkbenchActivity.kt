@@ -497,6 +497,8 @@ class WorkbenchActivity : Activity() {
             onShare = ::shareRaw,
             onShareDirect = ::shareRawDirect,
             onWrapWidth = ::chooseWrapWidth,
+            onTrash = ::deleteDictation,
+            onTrashHint = ::showDeleteDictationHint,
         )
         // #288/#291: the Polished bar exists ONCE and carries the four actions;
         // its access button is gone (owner decision Q1: a tap on the Polished
@@ -2471,6 +2473,48 @@ class WorkbenchActivity : Activity() {
         // is gone — show it instead of waiting for the next full render).
         showPolished(promoted.polished.orEmpty())
         syncPositions(Selection.Stored(id))
+    }
+
+    /**
+     * #295: the Raw bar's trash — touch and hold deletes the WHOLE dictation
+     * (Raw + Polished + the stored entry), with no dialog and no undo (Q3;
+     * the tap only shows [showDeleteDictationHint]).
+     *
+     * The page's enable rule ([WorkbenchActions.Actions.deleteDictation] =
+     * `hasRaw && !polishing`) keeps this away from the empty compose slot,
+     * a leftover page and a running polish (Q4/Q6). In the compose slot only
+     * the in-memory strings are cleared (Q5) — the slot stays the shown page;
+     * a stored dictation is deleted and the reload falls back to a fresh
+     * compose slot through [applyPages] (Q2). A running take/controller is
+     * untouched; the compose slot catches its transcript via the `id == null`
+     * branch as before.
+     */
+    private fun deleteDictation() {
+        if (rendering) return
+        commitEdits()
+        draftHandler.removeCallbacks(draftSave)
+        if (index == FifoNavigation.COMPOSE_INDEX) {
+            if (composeRaw.isEmpty() && composePolished.isEmpty()) return
+            composeRaw = ""
+            composePolished = ""
+            showRaw("")
+            showPolished("")
+            updateChrome()
+            return
+        }
+        val id = currentId ?: return
+        store.delete(id)
+        reload(Selection.Stored(id))
+    }
+
+    /**
+     * #295 Q3: a TAP on the Raw bar's trash deletes nothing — it shows the
+     * hint that the delete needs a touch-and-hold. The long-press is the only
+     * activation ([RawBar.bind]).
+     */
+    private fun showDeleteDictationHint() {
+        if (rendering) return
+        Toasts.show(this, getString(R.string.workbench_delete_dictation_hint))
     }
 
     /** #178: "Empty the Polished field" — `null`, never `""`, through the store. */

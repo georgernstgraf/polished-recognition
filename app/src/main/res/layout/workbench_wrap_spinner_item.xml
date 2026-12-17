@@ -2,10 +2,9 @@
 <!--
   #242 (epic #249, rule 3) — the CLOSED view of the wrap-width spinner: the
   label alone ("80" · "120" · "200" · "off", or a stored odd value such as
-  "90"), centred in the spinner's fixed 44-dp slot. The pill's own text
-  colour role (`pill_content`, #270) and no background of its own — the pill
-  shows through, which is also what the contrast audits measure
-  (`@color/pill_content` on the pill composite, #161/#270).
+  "90"), centred in the spinner's fixed 48-dp slot. Since #295 it wears the
+  theme text role `?android:attr/textColorPrimary` (the green pill is gone;
+  the bar sits on the page colour) and no background of its own.
 
   #270 (owner: "den spinner in fett, bitte normal"): the weight is pinned
   EXPLICITLY to sans-serif regular — the OEM skin's default spinner item
@@ -22,6 +21,6 @@
     android:fontFamily="sans-serif"
     android:gravity="center"
     android:singleLine="true"
-    android:textColor="@color/pill_content"
+    android:textColor="?android:attr/textColorPrimary"
     android:textSize="13sp"
     android:textStyle="normal" />

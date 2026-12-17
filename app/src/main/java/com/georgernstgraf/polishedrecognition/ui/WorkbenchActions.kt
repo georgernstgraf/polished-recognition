@@ -30,6 +30,10 @@ package com.georgernstgraf.polishedrecognition.ui
  *   `shareRaw = copyRaw = hasRaw`, `sharePolished = copyPolished = hasPolished`
  *   — so Raw-only and Polished-only pages share from exactly the field that
  *   carries text. No joint share flag: `hasRaw`/`hasPolished` diverge.
+ * - **deleteDictation** (#295): the Raw bar's trash deletes the WHOLE
+ *   dictation (Raw + Polished + stored entry), so it is active only when
+ *   there is raw text and no polish is running (`hasRaw && !polishing`);
+ *   a leftover has `hasRaw=false` and keeps its own `Dismiss`.
  */
 object WorkbenchActions {
 
@@ -46,6 +50,8 @@ object WorkbenchActions {
         val language: Boolean = true,
         val shareRaw: Boolean = false,
         val sharePolished: Boolean = false,
+        /** #295: delete the WHOLE dictation (Raw + Polished + stored entry). */
+        val deleteDictation: Boolean = false,
     )
 
     /**
@@ -92,6 +98,10 @@ object WorkbenchActions {
             language = !onLeftover,
             shareRaw = hasRaw,
             sharePolished = hasPolished,
+            // #295 Q4/Q6: only when the page carries raw text and no polish
+            // is in flight — the empty compose slot, a leftover (hasRaw=false)
+            // and a running polish keep the whole-dictation delete disabled.
+            deleteDictation = hasRaw && !polishing,
         )
     }
 }

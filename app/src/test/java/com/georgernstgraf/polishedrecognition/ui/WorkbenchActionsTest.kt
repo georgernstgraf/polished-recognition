@@ -167,6 +167,28 @@ class WorkbenchActionsTest {
     }
 
     /**
+     * #295 Q4/Q6: the Raw trash deletes the WHOLE dictation — enabled only
+     * when the page carries raw text and no polish is in flight. The empty
+     * compose slot, a leftover page and a running polish keep it disabled.
+     */
+    @Test
+    fun `the whole-dictation delete follows hasRaw and no running polish`() {
+        assertThat(enabled(hasRaw = true, ringSize = 2).deleteDictation).isTrue()
+        assertThat(enabled(hasRaw = true, hasPolished = true, ringSize = 2).deleteDictation)
+            .isTrue()
+        // Empty compose slot: disabled.
+        assertThat(enabled(onCompose = true).deleteDictation).isFalse()
+        // Leftover (hasRaw=false): disabled — it keeps its own Dismiss.
+        assertThat(enabled(onLeftover = true).deleteDictation).isFalse()
+        assertThat(enabled(onLeftover = true, hasPolished = true).deleteDictation).isFalse()
+        // Polish in flight: disabled.
+        assertThat(enabled(hasRaw = true, polishing = true, ringSize = 2).deleteDictation)
+            .isFalse()
+        // Polished-only page (hasRaw=false): disabled.
+        assertThat(enabled(hasPolished = true, ringSize = 2).deleteDictation).isFalse()
+    }
+
+    /**
      * The whole truth table (2 × 2 × 2 × 3 × 2 = 48 rows): every combination
      * of raw text, polished text, running polish, ring size and page.
      */
@@ -205,6 +227,9 @@ class WorkbenchActionsTest {
                                 .isEqualTo(hasRaw)
                             assertWithMessage("sharePolished, $where").that(actions.sharePolished)
                                 .isEqualTo(hasPolished)
+                            // #295: whole-dictation delete = hasRaw && !polishing.
+                            assertWithMessage("deleteDictation, $where")
+                                .that(actions.deleteDictation).isEqualTo(hasRaw && !polishing)
                         }
                     }
                 }

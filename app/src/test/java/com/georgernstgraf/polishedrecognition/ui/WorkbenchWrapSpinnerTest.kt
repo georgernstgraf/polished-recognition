@@ -1,6 +1,7 @@
 package com.georgernstgraf.polishedrecognition.ui
 
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.Spinner
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
@@ -31,7 +32,7 @@ import java.io.File
  *  - the display follows the setting on the next visible frame (task 4);
  *  - an open Settings draft blocks the pick instead of being overridden
  *    (task 3's conservative branch, see `WorkbenchActivity.chooseWrapWidth`);
- *  - the spinner sits in ROW 1 and the #265 wrap rule counts it (task 5).
+ *  - the spinner is a fixed 48-dp child of the ONE Raw pill (#295).
  */
 @RunWith(RobolectricTestRunner::class)
 class WorkbenchWrapSpinnerTest {
@@ -193,39 +194,35 @@ class WorkbenchWrapSpinnerTest {
 
     @Test
     @Config(qualifiers = "w270dp-h480dp")
-    fun `the spinner sits in row 1 and the wrap rule counts it`() {
+    fun `the spinner sits in the pill as a fixed 48dp slot`() {
         val activity = launch()
 
-        // Row 1 holds the access button, the language and the spinner.
-        val head = activity.findViewById<View>(R.id.raw_bar_top).findViewById<View>(R.id.raw_bar_head)
-        assertThat(head.findViewById<View>(R.id.raw_bar_wrap)).isNotNull()
-
-        // At 270 dp the pill's inside is ~226 dp: the FIVE 48-dp fixed columns
-        // (#270: the share dummy keeps the fifth slot alive) already need
-        // 240 dp, and the language floor pushes the total past it — the pill
-        // wraps here regardless of the spinner; the spinner's 44-dp slot is
-        // part of that same arithmetic (#242). The vertical orientation here
-        // is the narrow phone's state.
+        // #295: the Raw bar is ONE FlexRow pill `raw_bar_one_pill`; the
+        // spinner is one of its flat 48-dp children.
         val pill = activity.findViewById<View>(R.id.raw_bar_top)
-        val insidePx = pill.width - pill.paddingLeft - pill.paddingRight
-        assertThat(insidePx).isLessThan(244) // five 48-dp columns alone outgrow it
-        assertThat((pill as LinearLayout).orientation).isEqualTo(LinearLayout.VERTICAL)
+            .findViewById<View>(R.id.raw_bar_one_pill)
+        assertThat(pill).isInstanceOf(FlexRow::class.java)
+        assertThat(pill.findViewById<View>(R.id.raw_bar_wrap)).isNotNull()
+        val wrap = pill.findViewById<View>(R.id.raw_bar_wrap)
+        assertThat((wrap.layoutParams as ViewGroup.LayoutParams).width)
+            .isEqualTo((48 * activity.resources.displayMetrics.density).toInt())
         // #270: the share slot is visible from the start — as the DUMMY.
-        val direct = activity.findViewById<View>(R.id.raw_bar_top)
-            .findViewById<View>(R.id.bar_share_direct)
+        val direct = pill.findViewById<View>(R.id.bar_share_direct)
         assertThat(direct.visibility).isEqualTo(View.VISIBLE)
     }
 
     @Test
     @Config(qualifiers = "w412dp-h892dp")
-    fun `the wide phone still keeps row 1 in ONE row with the spinner`() {
+    fun `the wide phone keeps the flat pill structure without weights`() {
         val activity = launch()
 
-        assertThat((activity.findViewById<View>(R.id.raw_bar_top) as LinearLayout).orientation)
-            .isEqualTo(LinearLayout.HORIZONTAL)
-        // The language keeps the rest of row 1 beside the spinner.
-        val language = activity.findViewById<View>(R.id.raw_bar_top)
-            .findViewById<View>(R.id.raw_bar_language)
-        assertThat((language.layoutParams as LinearLayout.LayoutParams).weight).isEqualTo(1f)
+        val pill = activity.findViewById<View>(R.id.raw_bar_top)
+            .findViewById<View>(R.id.raw_bar_one_pill) as FlexRow
+        assertThat(pill.flexWrap).isTrue()
+        val language = pill.findViewById<View>(R.id.raw_bar_language)
+        assertThat((language.layoutParams as ViewGroup.LayoutParams).width)
+            .isEqualTo(ViewGroup.LayoutParams.WRAP_CONTENT)
+        val lp = language.layoutParams
+        assertThat(lp is LinearLayout.LayoutParams && lp.weight > 0f).isFalse()
     }
 }

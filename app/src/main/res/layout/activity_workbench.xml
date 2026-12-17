@@ -65,11 +65,19 @@
     polished preview/placeholder · polished field
     (0dp spacer) · polished_bar_bottom
 
-  Bar contents (#288/#291 — no seam bar, the Polished bar lost its access
-  button to the tap-toggle of Q1):
-    Raw bar:        access · target language · wrap spinner · Polish · Copy · Share pair
-    Polished bar:   Trash · Promote · Copy · Share pair — no access button
-  (the Polished bar carries no ✦ since #259 — polishing again is the Raw ✦.)
+  Bar contents (#288/#291/#295 — no seam bar, the Polished bar lost its access
+  button to the tap-toggle of Q1; #295 flattened and recoloured both bars):
+    Raw bar:        ONE pill `raw_bar_one_pill` with flat 48-dp children:
+                    access · target language · wrap spinner · delete whole
+                    dictation · Copy · Polish · share pick · share direct
+    Polished bar:   Trash · Promote · Copy · Share pair (module) — no access
+                    button (the Polished bar carries no ✦ since #259 —
+                    polishing again is the Raw ✦). Option A: fixed 48-dp
+                    buttons, space-between (`ui/FlexRow`, wrap=false).
+  #295: BOTH bars lose the green pill (no border, no radius); each outer bar
+  carries the opaque page colour `@color/surface` as its sticky mask (#295
+  Q1). `accent_pill` and the `pill_accent`/`pill_content` roles are deleted;
+  icon/field tint is the theme text role `?android:attr/textColorPrimary`.
 
   #250/#291: the Raw bar is ONE layout (layout/workbench_bar_raw.xml), included
   ONCE since #291 (`raw_bar_top`); its child ids therefore exist once, still
@@ -78,8 +86,7 @@
   #251: the Polished bar is ONE layout too (layout/workbench_bar_polished.xml),
   included ONCE since #288 (`polished_bar_bottom`); its child ids
   (polished_bar_*) therefore exist once — resolved via ui/PolishedBar, the
-  module rule of #251 kept. Every bar wears the SAME accent pill (#270: one
-  pale green drawable, `@drawable/accent_pill`).
+  module rule of #251 kept.
 
   #244 share: the Share button opens the Android app chooser (ACTION_SEND,
   text/plain) — WhatsApp, Telegram, the GitHub app, Outlook are receivers
@@ -90,8 +97,9 @@
 
   #213 icon wave: every icon button wears WorkbenchIconButton (borderless
   ripple, 48dp, long-press tooltip); #270: the glyph scale is 1.2x (the
-  owner read 1.5x as bulky) and the language rows' icons — like ALL bar
-  icons — wear `pill_content` on the pale green pill.
+  owner read 1.5x as bulky); #295: the language rows' icons — like ALL bar
+  icons — wear the theme text role `?android:attr/textColorPrimary` on the
+  page-colour bar.
 
   #257: the five CONTENT surfaces (Raw preview, Raw field, Polished preview,
   "None Yet", Polished field) carry NO background — the bars are the frame

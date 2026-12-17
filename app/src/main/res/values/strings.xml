@@ -222,6 +222,10 @@
     <string name="workbench_polish">Polish</string>
     <string name="workbench_promote">Make Polished the new RAW</string>
     <string name="workbench_clear_polished">Empty the Polished field</string>
+    <!-- #295: delete the WHOLE dictation — touch and hold (a tap only shows
+         the hint toast; the long-press is the only activation). -->
+    <string name="workbench_delete_dictation">Delete the whole dictation — touch and hold</string>
+    <string name="workbench_delete_dictation_hint">Touch and hold this button to delete the whole dictation.</string>
     <string name="workbench_language">Target language</string>
     <!-- #242: the wrap-width spinner of the red pill (epic #249, rule 3).
          The tooltip names the slot; the visible label IS the value ("80",

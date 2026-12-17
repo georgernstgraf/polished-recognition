@@ -5,28 +5,24 @@ import android.widget.ImageButton
 import com.georgernstgraf.polishedrecognition.R
 
 /**
- * #251: the ONE Polished bar — `layout/workbench_bar_polished.xml`, included
- * ONCE since #288 (`polished_bar_bottom`, the sticky bottom bar). The ids are
- * unique in the document now, but this wrapper stays the module boundary (the
+ * #251/#295: the ONE Polished bar — `layout/workbench_bar_polished.xml`,
+ * included ONCE (`polished_bar_bottom`, the sticky bottom bar). The ids are
+ * unique in the document here, and the wrapper stays the module boundary (the
  * [RawBar] pattern of #250): the activity never reaches into a bar's children
- * directly, so a second copy would not need a second access rule.
+ * directly.
  *
  * #259: the bar carries no polish button any more — "polish again" is the Raw
  * bar's ✦ (the one pipeline).
  *
- * #288/#291 (owner decision Q1): the bar carries no ACCESS BUTTON either. The
- * owner's flattened page has two bars and a divider, and the Polished field
- * lost its collapse chevron entirely — a TAP on the Polished text toggles it
- * ([WorkbenchActivity]). Its two actions ✕/⇧ live here again since #291 (the
- * seam bar that duplicated them is gone): the four slots are Trash · Promote
- * · Copy · Share pair.
+ * #288/#291 (owner decision Q1): the bar carries no ACCESS BUTTON either. A
+ * TAP on the Polished text toggles it ([WorkbenchActivity]). Its actions live
+ * here: Trash · Promote · Copy · Share pair.
  *
- * It stays a thin view wrapper (no rules of its own): which controls are
- * enabled comes from [WorkbenchActions.enabled], the share ICON rule lives in
- * [SharePair] (#264: the glyph opens the picker, the remembered app's logo
- * beside it sends directly). #265 adds exactly one structural fact: the bar's
- * buttons are equal columns over the full width (epic #249, rule 10), which
- * lives in the layout plus the pair's dynamic column weight.
+ * #295 (option A of the sketch): the root is a `ui/FlexRow` (`wrap=false`,
+ * `justify-content: space-between`), the three single actions are fixed 48-dp
+ * squares, and the share pair stays the ONE module `workbench_bar_share.xml`
+ * (wrap_content, 96 dp) — no `0dp`/weight columns any more, no green pill:
+ * the bar carries the opaque page colour `@color/surface` as its sticky mask.
  */
 internal class PolishedBar(private val root: View) {
 
@@ -38,20 +34,14 @@ internal class PolishedBar(private val root: View) {
      * #264: the share pair of this copy — the glyph (chooser) and the
      * remembered app's logo (direct send). Public because the activity paints
      * the target on both pairs (#291). Its tint is adopted from [trash], so
-     * the colour stays where it is declared (the layout's `pill_content`).
+     * the colour stays where it is declared (the layout's
+     * `?android:attr/textColorPrimary`).
      */
-    val share = SharePair(root.findViewById(R.id.polished_bar_share), tintSource = trash)
-
-    init {
-        // #265 (epic #249, rule 10): this bar never wraps — its buttons are
-        // equal columns over the full width (declared as `0dp` + weight in the
-        // layout). Only the share pair's column weight is dynamic: one column
-        // per VISIBLE button (glyph, or glyph + remembered logo), so the six
-        // slots of wireframe C stay equal and the five of wireframe E stay
-        // equal too. #288: the access button that used to be the first column
-        // is gone — the bar has four slots, one of them a double.
-        share.distributeAsColumns(true)
-    }
+    val share = SharePair(
+        pick = root.findViewById(R.id.bar_share_pick),
+        direct = root.findViewById(R.id.bar_share_direct),
+        tintSource = trash,
+    )
 
     /**
      * The bar itself. Public for the two structural uses the activity owns:

@@ -1,59 +1,131 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  #250/#291 — THE Raw bar: one definition, included ONCE since #291
-  (`raw_bar_top` above the Raw field); the child ids therefore exist once,
-  still resolved via ui/RawBar (the module rule).
+  #295 — THE Raw bar: the sketch's ONE pill `raw_bar_one_pill` with flat
+  children.
 
-  #288 — THE BAR IS A SHELL OF TWO ROWS. The head row and the action row live
-  in their own files (`workbench_bar_raw_head.xml`, `workbench_bar_raw_actions
-  .xml`): one definition per row, included instead of copied — the #250/#251
-  principle, applied one level deeper. #291: the seam bar that used to reuse
-  both rows is gone; the two row modules stay for their own sake (tests read
-  them, the layout stays readable). Behaviour is byte-identical to the
-  pre-#288 single file: same ids, same attributes, same tree.
+  The outer bar (`raw_bar_top`, the id lives at the <include> site) is a
+  FrameLayout carrying the sticky masking surface in the page colour
+  (`@color/surface`, #295 Q1: no green, no border, no radius) and the 8dp/4dp
+  padding. Inside it sits the ONE pill `raw_bar_one_pill` (`ui/FlexRow`,
+  `app:flexWrap="true"`): it breaks its children into lines and spreads every
+  line `space-between` (pure `ui/FlexRowPolicy`).
 
-  Everything here is shared: the accent pill and its children language ·
-  Polish · Copy raw · Share (#238/#244). #270 (owner decision 2026-12-10): the
-  pill is the pale GREEN of the app icon, and BOTH bars wear the same face —
-  the content colour is `pill_content` everywhere, no bar keeps a private pair.
-  Every bar is visible in every field state (#255).
+  Children in sketch order, all flat and 48 dp square (`flex: none`, no
+  weights): access toggle · language · wrap spinner · delete-whole-dictation ·
+  Copy · Polish · share pair (two flat siblings). `bar_share_pick` /
+  `bar_share_direct` therefore exist twice in the document (here and in the
+  Polished bar's share module) — resolved only via the bar roots (`ui/RawBar` /
+  `ui/PolishedBar`), never from the activity root.
 
-  #265 (epic #249, rule 10) — THE PILL WRAPS. The root is the pill and the
-  rule's switch: `ui/RawBar` turns its orientation, and that is the whole
-  wrap mechanism (no flow layout, no second copy of the bar):
-    - ONE row (wide phone, short language name): root horizontal — the head
-      row takes the rest of the width (so the language does), the action row
-      keeps its natural 48-dp buttons;
-    - TWO rows (narrow phone or a long name like "LLM, keep language"): root
-      vertical — row 1 = access button + language, row 2 = the action buttons
-      as equal columns.
-  Both rows are `ui/DividedRow`s and draw their own strokes between visible
-  neighbours (#265: 1 dp, `@color/recording_divider`, no divider views). The
-  vertical root draws nothing; each row only separates what sits inside it.
-  The two-row arrangement is the layout DEFAULT because it is the one that
-  must never break; ui/RawBar relaxes it to one row as soon as the measured
-  width allows (see WorkbenchBarPolicy.twoRows).
+  #295: no green/background of its own (the pill is transparent, only the
+  outer bar paints the opaque page-colour mask), icon/field tint is the theme
+  text role `?android:attr/textColorPrimary`; the ✦ stands upright (single
+  star, no 180° rotation any more).
 -->
-<com.georgernstgraf.polishedrecognition.ui.DividedRow xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/accent_pill"
-    android:gravity="center_vertical"
-    android:orientation="vertical"
+    android:background="@color/surface"
     android:paddingStart="8dp"
     android:paddingEnd="4dp">
 
-    <!-- ROW 1 (#265): the access button, the language choice and the wrap
-         spinner — its own module since #288. -->
-    <include
-        layout="@layout/workbench_bar_raw_head"
+    <com.georgernstgraf.polishedrecognition.ui.FlexRow
+        android:id="@+id/raw_bar_one_pill"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
+        android:layout_height="wrap_content"
+        app:flexWrap="true">
 
-    <!-- ROW 2 (#265): the action buttons — the equal columns of the wrapped
-         pill; its own module since #288. -->
-    <include
-        layout="@layout/workbench_bar_raw_actions"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
-</com.georgernstgraf.polishedrecognition.ui.DividedRow>
+        <!-- #253: the access button (chevron + field icon) — one 48-dp target
+             that expands or collapses the Raw field without the keyboard. -->
+        <include
+            android:id="@+id/raw_bar_toggle"
+            layout="@layout/workbench_field_toggle"
+            android:layout_width="48dp"
+            android:layout_height="48dp" />
+
+        <AutoCompleteTextView
+            android:id="@+id/raw_bar_language"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:clickable="true"
+            android:completionThreshold="1"
+            android:cursorVisible="false"
+            android:ellipsize="end"
+            android:focusable="false"
+            android:gravity="center_vertical"
+            android:hint="@string/workbench_language"
+            android:inputType="text"
+            android:minWidth="56dp"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textColorHint="?android:attr/textColorPrimary" />
+
+        <!-- #242: the wrap-width spinner — 80 · 120 · 200 · off, the SAME
+             `SettingsStore.wrapWidth` the Settings page writes. 48 dp wide
+             (the sketch's fixed slot), no platform arrow. -->
+        <Spinner
+            android:id="@+id/raw_bar_wrap"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@null"
+            android:spinnerMode="dropdown"
+            android:tooltipText="@string/workbench_wrap" />
+
+        <!-- #295: deletes the WHOLE dictation — touch and hold (a tap only
+             shows the hint toast; the #88 long-press help is the exception
+             here, see CONVENTIONS). -->
+        <ImageButton
+            android:id="@+id/raw_bar_trash"
+            style="@style/WorkbenchIconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/workbench_delete_dictation"
+            android:src="@drawable/ic_delete_outline"
+            android:tooltipText="@string/workbench_delete_dictation"
+            android:tint="?android:attr/textColorPrimary" />
+
+        <ImageButton
+            android:id="@+id/raw_bar_copy"
+            style="@style/WorkbenchIconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/workbench_copy_raw_desc"
+            android:src="@drawable/ic_copy"
+            android:tooltipText="@string/workbench_copy_raw_desc"
+            android:tint="?android:attr/textColorPrimary" />
+
+        <!-- #295: one upright four-pointed star (no 180° rotation any more). -->
+        <ImageButton
+            android:id="@+id/raw_bar_polish"
+            style="@style/WorkbenchIconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/workbench_polish"
+            android:src="@drawable/ic_polish"
+            android:tooltipText="@string/workbench_polish"
+            android:tint="?android:attr/textColorPrimary" />
+
+        <!-- #264: the share PAIR as flat sketch siblings — glyph (picker) and
+             direct slot (dummy/remembered logo). The tint is adopted from the
+             ✦ by ui/SharePair, so no colour is declared on these buttons. -->
+        <ImageButton
+            android:id="@+id/bar_share_pick"
+            style="@style/WorkbenchIconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/workbench_share_text"
+            android:src="@drawable/ic_share"
+            android:tooltipText="@string/workbench_share_text" />
+
+        <ImageButton
+            android:id="@+id/bar_share_direct"
+            style="@style/WorkbenchIconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/workbench_share_direct"
+            android:padding="8dp"
+            android:src="@drawable/ic_share_target_placeholder"
+            android:tooltipText="@string/workbench_share_direct" />
+
+    </com.georgernstgraf.polishedrecognition.ui.FlexRow>
+</FrameLayout>

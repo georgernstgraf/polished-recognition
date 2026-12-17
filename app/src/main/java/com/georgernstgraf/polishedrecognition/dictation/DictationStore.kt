@@ -174,6 +174,19 @@ class DictationStore(
         it.copy(polished = null, summary = null, summaryLanguage = null)
     }
 
+    /**
+     * #295: deletes ONE dictation file (best-effort, like [write]) and
+     * returns whether the file is gone. No MRU bump, no touch, no append —
+     * an unknown id is simply `false` and the ring is unchanged.
+     */
+    @Synchronized
+    fun delete(id: String): Boolean {
+        val file = fileFor(id)
+        if (!file.isFile) return false
+        if (!file.delete()) Log.w(TAG, "delete failed for $id")
+        return !file.exists()
+    }
+
     /** Deletes every kept dictation. */
     @Synchronized
     fun clear() {

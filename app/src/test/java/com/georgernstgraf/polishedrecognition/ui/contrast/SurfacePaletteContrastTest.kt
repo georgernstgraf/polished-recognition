@@ -11,32 +11,26 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * #238, #270-revised: the WARM palette's surface pairs, checked against the colours
- * they are painted on.
+ * #238, #270-revised, #295: the WARM palette's surface pairs, checked against
+ * the colours they are painted on.
  *
- * [TextPaletteContrastTest] pins the #161 text palette against the app THEME background —
- * the window every screen floats on. The warm design adds one more ground the same text
- * must survive on, plus one accent pair of its own:
+ * [TextPaletteContrastTest] pins the #161 text palette against the app THEME
+ * background — the window every screen floats on. The warm design adds the
+ * Workbench page ground:
  *
- *  - `surface` — the Workbench page ground (warm paper / warm charcoal). Since #257 the
- *    Workbench's whole content (the greyed previews, the Raw field, the Polished field)
- *    sits directly on it: no content surface carries a card background any more.
- *  - `surface_card` — the card tone (the section cards are gone since #257, and #270
- *    deleted `neutral_pill`; it stays in the palette as the raised-ground role);
- *  - `pill_content` on the PILL — #270 (owner decision 2026-12-10: "alle 4 Leisten
- *    in diesem grünton, aber etwas blasser"): the pill is the app icon's green
- *    PALED — as the PRE-COMPOSITED opaque tone (30 % of #1B5E20 over the page
- *    ground), NOT a real alpha fill. The bars are sticky surfaces (#266) that
- *    must MASK the content scrolling beneath them; the first attempt used a
- *    real 30 % alpha and the field text shone through the pinned bars (the
- *    owner's device finding of 2026-12-10). The pill's text/hint/icons are
- *    pinned EXPLICITLY (never a selector): the platform's disabled dimming
- *    (#808080 / #8A8A8A on the pale green ≈ 2:1) can never be allowed near it
- *    — the accent_on_red precedent of #238. The floor is the NORMAL-text
- *    4.5:1 (the dropdown is 13sp).
+ *  - `surface` — the Workbench page ground (warm paper / warm charcoal). Since
+ *    #257 the Workbench's whole content sits directly on it, and since #295
+ *    the two sticky bars carry `surface` as their OPAQUE masking ground (the
+ *    green `pill_accent`/`pill_content` roles are deleted; no border, no
+ *    radius). Opaqueness is the contract: the sticky bars (#266) must mask
+ *    the content scrolling beneath them.
+ *  - `surface_card` — the raised card tone (the section cards are gone since
+ *    #257; it stays in the palette as the raised-ground role).
+ *  - `text_disabled` on `surface` keeps the 3:1 floor — the disabled dimming
+ *    of a bar button now happens on the transparent page-colour bar.
  *
- * Ratios are documented in `values/colors.xml` / `values-night/colors.xml`; this test
- * pins the floors, never a threshold-lowering "fix".
+ * Ratios are documented in `values/colors.xml` / `values-night/colors.xml`;
+ * this test pins the floors, never a threshold-lowering "fix".
  */
 @RunWith(RobolectricTestRunner::class)
 class SurfacePaletteContrastTest {
@@ -53,25 +47,24 @@ class SurfacePaletteContrastTest {
 
     @Test
     @Config(qualifiers = "notnight")
-    fun `warm light palette clears WCAG on surface, card and the green pill`() {
+    fun `warm light palette clears WCAG on surface and card`() {
         assertPalette()
     }
 
     @Test
     @Config(qualifiers = "night")
-    fun `warm night palette clears WCAG on surface, card and the green pill`() {
+    fun `warm night palette clears WCAG on surface and card`() {
         assertPalette()
     }
 
     private fun assertPalette() {
         val context: Application = RuntimeEnvironment.getApplication()
         val surface = colour(context, R.color.surface)
-        val card = colour(context, R.color.surface_card)
-        val pillFill = colour(context, R.color.pill_accent)
-        val onPill = colour(context, R.color.pill_content)
-        val outline = colour(context, R.color.card_outline)
 
-        listOf("surface" to surface, "surface_card" to card).forEach { (name, ground) ->
+        listOf(
+            "surface" to surface,
+            "surface_card" to colour(context, R.color.surface_card),
+        ).forEach { (name, ground) ->
             assertWithMessage("$name must be opaque — a translucent ground breaks every ratio on it")
                 .that(Contrast.alpha(ground)).isEqualTo(0xFF)
             textPalette.forEach { entry ->
@@ -84,49 +77,35 @@ class SurfacePaletteContrastTest {
             }
         }
 
-        // #270: the pill is the owner's PALE green — as the PRE-COMPOSITED
-        // OPAQUE tone. Opaqueness is a contract, not taste: the sticky bars
-        // (#266) mask the content scrolling beneath them, and the first
-        // attempt (a real 30 % alpha) shone the field text through.
         assertWithMessage(
-            "pill_accent must be opaque — the pill is a sticky MASKING surface " +
-                "(#266); a translucent fill shows the scrolled content through " +
-                "(the 2026-12-10 device finding)"
-        ).that(Contrast.alpha(pillFill)).isEqualTo(0xFF)
-        assertWithMessage("pill_content must be opaque — translucency would fade into the pill")
-            .that(Contrast.alpha(onPill)).isEqualTo(0xFF)
-        val pillRatio = Contrast.contrastRatio(onPill, pillFill)
-        assertWithMessage(
-            "pill_content ${Contrast.hex(onPill)} on pill_accent " +
-                "${Contrast.hex(pillFill)} = ${Contrast.formatRatio(pillRatio)}:1 — below the " +
-                "4.5:1 floor for the pill's normal-size text and hint (both states wear " +
-                "this colour)"
-        ).that(pillRatio).isAtLeast(4.5)
+            "surface must be opaque — the sticky bars use it as their opaque " +
+                "masking ground (#295 Q1 / #266)"
+        ).that(Contrast.alpha(surface)).isEqualTo(0xFF)
 
-        assertWithMessage("card_outline must be opaque — the pill's hairline is its edge")
-            .that(Contrast.alpha(outline)).isEqualTo(0xFF)
+        assertWithMessage("card_outline must be opaque — the hairline role")
+            .that(Contrast.alpha(colour(context, R.color.card_outline))).isEqualTo(0xFF)
     }
 
     /**
-     * The palette is only real where it is WIRED: the Workbench must wear the roles, not
-     * literals (XmlColorPolicyTest rule 1) and not theme defaults. Read as text, like
-     * [XmlColorPolicyTest] does — this pins the #238/#270 wiring itself.
+     * The palette is only real where it is WIRED: the Workbench must wear the
+     * roles, not literals (XmlColorPolicyTest rule 1) and not theme defaults.
+     * Read as text, like [XmlColorPolicyTest] does — this pins the #238/#295
+     * wiring itself.
      *
-     * #257: the five CONTENT surfaces carry no background any more (the bars are the frame),
-     * so the section-card drawables are deleted and are NOT pinned here. #270: ALL FOUR
-     * bars wear the ONE `accent_pill` (the pale green; `neutral_pill` is deleted), and
-     * the pill's text pair is `pill_content`.
+     * #295: the green pill is gone — both bars mask in `@color/surface`, the
+     * icon/field tint and the language label are the theme text role
+     * `?android:attr/textColorPrimary`, `accent_pill` and the `pill_accent` /
+     * `pill_content` roles are deleted.
      */
     @Test
     fun `the workbench wears the palette roles`() {
         val res = moduleResDir()
         val files = listOf(
             "layout/activity_workbench.xml" to "the page",
-            "layout/workbench_bar_raw.xml" to "the Raw bar module (#250)",
-            "layout/workbench_bar_raw_head.xml" to "the Raw head row module (#288)",
-            "layout/workbench_bar_raw_actions.xml" to "the Raw action row module (#288)",
-            "layout/workbench_bar_polished.xml" to "the Polished bar module (#251)",
+            "layout/workbench_bar_raw.xml" to "the Raw bar module (#250/#295)",
+            "layout/workbench_bar_polished.xml" to "the Polished bar module (#251/#295)",
             "layout/workbench_bar_share.xml" to "the share pair module (#264)",
+            "layout/workbench_wrap_spinner_item.xml" to "the wrap spinner label (#242)",
         ).map { (path, role) ->
             File(res, path).also {
                 assertWithMessage("${it.path} is missing — the wiring pin lost $role")
@@ -137,57 +116,63 @@ class SurfacePaletteContrastTest {
 
         listOf(
             "@color/surface" to "the page ground",
-            "@drawable/accent_pill" to "the accent pill",
-            "@color/pill_content" to "the pill's text pair",
+            "?android:attr/textColorPrimary" to "the theme text role",
         ).forEach { (reference, role) ->
             assertWithMessage("the workbench layouts no longer wire $role ($reference)")
                 .that(text).contains(reference)
         }
 
-        // #270: BOTH bar modules wear the ONE pill — a reference in only one
-        // file means a bar kept a private face, and the owner's "alle 4
-        // Leisten gleich" broke. #291: the seam bar is gone.
-        val rawBar = File(res, "layout/workbench_bar_raw.xml")
-        val polishedBar = File(res, "layout/workbench_bar_polished.xml")
-        for (bar in listOf(rawBar to "Raw", polishedBar to "Polished")) {
-            assertWithMessage("${bar.first.path}: the ${bar.second} bar must wear the ONE " +
-                "accent pill (#270)")
-                .that(bar.first.readText()).contains("@drawable/accent_pill")
+        // #295: BOTH bar roots mask in the page colour.
+        for ((path, bar) in listOf(
+            "layout/workbench_bar_raw.xml" to "Raw",
+            "layout/workbench_bar_polished.xml" to "Polished",
+        )) {
+            val file = File(res, path)
+            assertWithMessage("$path: the $bar bar must mask in @color/surface (#295)")
+                .that(file.readText()).contains("android:background=\"@color/surface\"")
         }
 
-        // #291: the bold divider between the fields wears the recording_divider
-        // role (owner decision Q1) — the page layout is its one declaration.
+        // The deleted green pill: no layout reference, no drawable file, no
+        // palette roles on either side.
+        assertWithMessage("the workbench still wires the deleted accent_pill (#295)")
+            .that(text).doesNotContain("@drawable/accent_pill")
+        val pill = File(res, "drawable/accent_pill.xml")
+        assertWithMessage("accent_pill.xml is deleted — the green pill is retired (#295)")
+            .that(pill.isFile).isFalse()
+        for (palette in listOf("values/colors.xml", "values-night/colors.xml")) {
+            val paletteText = File(res, palette).readText()
+            assertWithMessage("$palette still declares the deleted pill_accent role (#295)")
+                .that(paletteText).doesNotContain("name=\"pill_accent\"")
+            assertWithMessage("$palette still declares the deleted pill_content role (#295)")
+                .that(paletteText).doesNotContain("name=\"pill_content\"")
+        }
+        // The share placeholder is untinted and wears the theme text role.
+        val placeholder = File(res, "drawable/ic_share_target_placeholder.xml").readText()
+        assertWithMessage("the share placeholder must wear the theme text role (#295)")
+            .that(placeholder).contains("@color/text_primary_enabled")
+
+        // #291: the bold divider between the fields wears the recording_divider role.
         assertWithMessage("activity_workbench.xml must carry the divider role (#291)")
             .that(File(res, "layout/activity_workbench.xml").readText())
             .contains("@color/recording_divider")
 
-        // The pill fill lives in the drawable.
-        val pill = File(res, "drawable/accent_pill.xml")
-        assertWithMessage("${pill.path} is missing — the wiring pin lost its file")
-            .that(pill.isFile).isTrue()
-        assertWithMessage("accent_pill.xml no longer fills with the palette's pill_accent")
-            .that(pill.readText()).contains("@color/pill_accent")
-
-        // #270-revised: the direct slot sits directly on the pill — the chip
-        // is deleted. Pin its ABSENCE: a surviving reference or drawable file
-        // means the oval disc the owner rejected is back.
-        assertWithMessage(
-            "the workbench still wires the deleted chip — the direct slot sits " +
-                "directly on the pill green (#270-revised)"
-        ).that(text).doesNotContain("@drawable/app_icon_chip")
+        // #270-revised: the direct slot sits directly on the bar — the chip is
+        // deleted. Pin its ABSENCE.
+        assertWithMessage("the workbench still wires the deleted chip (#270-revised)")
+            .that(text).doesNotContain("@drawable/app_icon_chip")
         val chip = File(res, "drawable/app_icon_chip.xml")
         assertWithMessage("app_icon_chip.xml is deleted — the chip oval is retired (#270)")
             .that(chip.isFile).isFalse()
 
-        // The pill's text must be the explicit pair — a themed selector would dim the
-        // disabled dropdown into unreadable grey on the pale green.
-        // #250: the two hand-copied pills became ONE definition, so the
-        // dropdown's pair is declared ONCE — the assertion is "the dropdown
-        // pins textColor AND textColorHint", not a raw occurrence count of 2.
+        // The language dropdown pins textColor AND textColorHint to the theme
+        // text role (#295: was pill_content on the green pill).
         assertWithMessage(
-            "the language dropdown must pin textColor AND textColorHint to pill_content"
-        ).that(Regex("android:textColor(Hint)?=\"@color/pill_content\"").findAll(text).count())
-            .isAtLeast(2)
+            "the language dropdown must pin textColor AND textColorHint to " +
+                "?android:attr/textColorPrimary"
+        ).that(
+            Regex("android:textColor(Hint)?=\"\\?android:attr/textColorPrimary\"")
+                .findAll(text).count()
+        ).isAtLeast(2)
     }
 
     /** The `app` module's `src/main/res` — unit tests run with the module as cwd (#163). */

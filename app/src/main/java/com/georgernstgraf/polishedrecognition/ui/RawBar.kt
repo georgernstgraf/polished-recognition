@@ -1,52 +1,38 @@
 package com.georgernstgraf.polishedrecognition.ui
 
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.View
-import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.ImageButton
-import android.widget.LinearLayout
 import android.widget.Spinner
 import com.georgernstgraf.polishedrecognition.R
-import kotlin.math.ceil
-import kotlin.math.roundToInt
 
 /**
- * #250/#291: the ONE Raw bar — `layout/workbench_bar_raw.xml`, included ONCE
- * since #291 (`raw_bar_top` above the field; the #288 seam bar below it is
- * gone). The child ids (`raw_bar_language`, `raw_bar_polish`, `raw_bar_copy`,
- * `raw_bar_share`) exist once in the document now, but this wrapper stays the
- * module boundary: it resolves all children from its OWN root and is the only
- * handle the activity uses on a Raw bar's children.
+ * #250/#291/#295: the ONE Raw bar — `layout/workbench_bar_raw.xml`, included
+ * ONCE (`raw_bar_top` above the field). It is the outer masking bar
+ * (`@color/surface`) with exactly ONE pill `raw_bar_one_pill` (`ui/FlexRow`,
+ * wrap=true) whose flat children are, in sketch order: access toggle,
+ * language, wrap spinner, delete-whole-dictation, Copy, Polish, share pick,
+ * share direct.
+ *
+ * This wrapper stays the module boundary: it resolves all children from its
+ * OWN root and is the only handle the activity uses on a Raw bar's children.
+ * The wrap arrangement is no longer this class's job — `ui/FlexRow` measures
+ * and breaks the lines itself (#295; the #265 `WorkbenchBarPolicy.twoRows`
+ * arithmetic and the two-row modules are gone).
  *
  * It stays a thin view wrapper (no rules of its own): which controls are
  * enabled comes from [WorkbenchActions.enabled], the share ICON rule lives in
  * [SharePair] (#264: the glyph opens the picker, the remembered app's logo
  * beside it sends directly).
  *
- * #265 (epic #249, rule 10) — the ONE rule this class owns: the pill's
- * arrangement. `WorkbenchBarPolicy.twoRows` decides from the MEASURED width,
- * the fixed button columns and the language choice's own width, and this class
- * only carries the decision out:
- *  - one row — the head row (access button + language) takes the remaining
- *    width, the action row keeps its natural 48-dp buttons;
- *  - two rows — the head row is a full line of its own, the action buttons
- *    become equal columns (and the pill's pill-shaped background grows with
- *    the second line).
- * The re-decision runs on every layout pass of the pill (width change) and on
- * every language change (a longer name wraps, a shorter one unwraps), applied
- * only when the answer actually flips — a layout pass must not be given a
- * reason to repeat itself.
- *
- * #242 (epic #249, rule 3) — the wrap-width spinner of row 1. It is a plain
- * [Spinner] over [WrapWidthPresets] and it reads/writes the SAME
- * `SettingsStore.wrapWidth` the Settings page's "Line wrap" field writes: the
- * activity seeds the bar from the store whenever the Workbench becomes
- * visible and mirrors a pick in it, exactly the discipline the language choice
- * already follows. The pill owns no value of its own.
+ * #242 (epic #249, rule 3) — the wrap-width spinner. It is a plain [Spinner]
+ * over [WrapWidthPresets] and it reads/writes the SAME `SettingsStore.wrapWidth`
+ * the Settings page's "Line wrap" field writes: the activity seeds the bar
+ * from the store whenever the Workbench becomes visible and mirrors a pick in
+ * it, exactly the discipline the language choice already follows. The pill
+ * owns no value of its own.
  */
 internal class RawBar(
     private val root: View,
@@ -68,38 +54,36 @@ internal class RawBar(
     private val polish: ImageButton = root.findViewById(R.id.raw_bar_polish)
     private val copy: ImageButton = root.findViewById(R.id.raw_bar_copy)
 
+    /** #295: deletes the WHOLE dictation — touch and hold; a tap shows a hint. */
+    private val trash: ImageButton = root.findViewById(R.id.raw_bar_trash)
+
     /**
-     * #242: the wrap-width spinner of row 1 (epic #249, rule 3). Public because
-     * the activity seeds it from `SettingsStore.wrapWidth` — see
+     * #242: the wrap-width spinner of the pill (epic #249, rule 3). Public
+     * because the activity seeds it from `SettingsStore.wrapWidth` — see
      * [showWrapWidth].
      */
     val wrap: Spinner = root.findViewById(R.id.raw_bar_wrap)
 
-    /** #265: row 1 of the pill — the access button and the language choice. */
-    private val head: View = root.findViewById(R.id.raw_bar_head)
-
-    /** #265: row 2 of the pill — the action buttons as equal columns. */
-    private val actions: View = root.findViewById(R.id.raw_bar_actions)
-
     /**
      * #264: the share pair of this copy — the glyph (chooser) and the
      * remembered app's slot (the #270 dummy until the first pick, the logo
-     * after). Public because the activity paints the target on every
-     * pairs. Its tint is adopted from [polish], so the colour stays where it
-     * is declared (the layout's `pill_content`).
+     * after). Public because the activity paints the target on every pair.
+     * Its tint is adopted from [polish], so the colour stays where it is
+     * declared (the layout's `?android:attr/textColorPrimary`).
      */
-    val share = SharePair(root.findViewById(R.id.raw_bar_share), tintSource = polish)
+    val share = SharePair(
+        pick = root.findViewById(R.id.bar_share_pick),
+        direct = root.findViewById(R.id.bar_share_direct),
+        tintSource = polish,
+    )
 
     /**
      * #253: the access button that heads this copy — chevron + Raw field icon
      * in ONE 48-dp target. It adopts its tint from [polish], so the colour
-     * stays where it is declared (the layout's `pill_content`).
+     * stays where it is declared (the layout's `?android:attr/textColorPrimary`).
      */
     private val toggle =
         FieldToggle(root.findViewById(R.id.raw_bar_toggle), tintSource = polish)
-
-    /** The arrangement last applied; `null` until the pill has been measured. */
-    private var appliedTwoRows: Boolean? = null
 
     /** #242: the widths the spinner offers right now, in adapter order. */
     private var wrapEntries: List<Int> = WrapWidthPresets.widths
@@ -113,23 +97,6 @@ internal class RawBar(
     init {
         toggle.setIcon(R.drawable.ic_field_raw)
         toggle.setContent(root.context.getString(R.string.workbench_raw_toggle_desc))
-        // #265: the arrangement follows the width and the language name. The
-        // MEASURE hook settles it in the very first layout pass (the pill's own
-        // width arrives there); the layout listener catches every later change
-        // (rotation, window resize, resizable windows).
-        (root as? DividedRow)?.onMeasuredWidth = { width ->
-            applyArrangement(width - root.paddingLeft - root.paddingRight)
-        }
-        root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyArrangement() }
-        language.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-            override fun afterTextChanged(s: Editable?) = applyArrangement()
-        })
-        // #270: the share slot is ALWAYS there (the dummy before the first
-        // pick), so the pair's column count never moves — the hook stays for
-        // the arrangement re-application on a target swap.
-        share.onButtonsChanged = { applyArrangement() }
         // #242: only a DELIBERATE pick writes the store. The render's own
         // selection notifications arrive late (an adapter swap posts one for
         // position 0 before `setSelection` takes effect), so the listener trusts
@@ -178,7 +145,12 @@ internal class RawBar(
         if (index > 0) wrap.setSelection(index, false)
     }
 
-    /** Binds the access button and the three actions of this copy (Polish, Copy raw, Share). */
+    /**
+     * Binds the access button and the actions of this copy (Polish, Copy raw,
+     * Share, Delete whole dictation). The trash button's TAP only shows the
+     * hint ([onTrashHint]); its LONG-PRESS deletes the whole dictation
+     * ([onTrash]) — consumed, no dialog, no undo (#295 Q3).
+     */
     fun bind(
         onToggle: () -> Unit,
         onPolish: () -> Unit,
@@ -186,10 +158,17 @@ internal class RawBar(
         onShare: () -> Unit,
         onShareDirect: () -> Unit,
         onWrapWidth: (Int) -> Unit,
+        onTrash: () -> Unit,
+        onTrashHint: () -> Unit,
     ) {
         toggle.setOnClickListener(onToggle)
         polish.setOnClickListener { onPolish() }
         copy.setOnClickListener { onCopy() }
+        trash.setOnClickListener { onTrashHint() }
+        trash.setOnLongClickListener {
+            onTrash()
+            true
+        }
         wrapPick = onWrapWidth
         share.bind(
             // #178: the enable truth arrives with the first updateChrome();
@@ -198,10 +177,6 @@ internal class RawBar(
             pick = onShare,
             direct = onShareDirect,
         )
-        // #265: at bind time the pill may already be measured (a page rebuild
-        // does not re-inflate the bars); without a width the first layout pass
-        // does it.
-        applyArrangement()
     }
 
     /**
@@ -224,106 +199,21 @@ internal class RawBar(
      *   R2/B7): a page shares from exactly the field that carries text.
      * - [polishAlpha] is the #213 in-flight state: dimmed while a polish runs,
      *   full alpha once it settles.
+     * - #295: the trash button (delete the WHOLE dictation) follows
+     *   [WorkbenchActions.Actions.deleteDictation] = `hasRaw && !polishing` —
+     *   disabled on the empty compose slot, on a leftover and while a polish
+     *   is in flight.
      */
     fun apply(actions: WorkbenchActions.Actions, polishAlpha: Float) {
         copy.isEnabled = actions.copyRaw
         polish.isEnabled = actions.polish
         language.isEnabled = actions.language
+        trash.isEnabled = actions.deleteDictation
         // #264: the pair shares ONE enable state — the field's own share flag.
         share.setEnabled(actions.shareRaw)
         polish.alpha = polishAlpha
         // #242: the wrap spinner stays enabled on EVERY page — the width is a
         // global OUTPUT setting (it wraps the text of all fields), not a
         // property of the shown dictation, so a leftover page must not lock it.
-    }
-
-    // ------------------------------------------------ #265: the arrangement
-
-    /**
-     * Re-decides the pill's arrangement against the measured width and applies
-     * it when the answer flips. Nothing happens before the first measurement
-     * (no width, no honest arithmetic) or when the answer is the applied one.
-     *
-     * Called from three places, and all three matter: the pill's MEASURE hook
-     * (the first layout pass already needs the right arrangement — see
-     * [DividedRow.onMeasuredWidth]), its layout listener (a later resize) and
-     * the language's text watcher (a longer name wraps, a shorter one unwraps).
-     */
-    private fun applyArrangement(
-        availablePx: Int = root.width - root.paddingLeft - root.paddingRight,
-    ) {
-        if (availablePx <= 0) return
-        val density = root.resources.displayMetrics.density
-        val twoRows = WorkbenchBarPolicy.twoRows(
-            availablePx = availablePx,
-            fixedPx = fixedWidthPx(density),
-            languageMinPx = WorkbenchBarPolicy.languageWidthPx(languageNeededPx(), density),
-        )
-        if (twoRows == appliedTwoRows) return
-        appliedTwoRows = twoRows
-        (root as LinearLayout).orientation =
-            if (twoRows) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-        // Both lines span the pill when it wraps; in one row the head takes the
-        // REST of the width (so the language does, `weight` inside it) and the
-        // action row hugs its buttons.
-        head.layoutParams = rowParams(
-            width = if (twoRows) ViewGroup.LayoutParams.MATCH_PARENT else 0,
-            weight = if (twoRows) 0f else 1f,
-        )
-        actions.layoutParams = rowParams(
-            width = if (twoRows) {
-                ViewGroup.LayoutParams.MATCH_PARENT
-            } else {
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            },
-            weight = 0f,
-        )
-        setColumn(polish, twoRows)
-        setColumn(copy, twoRows)
-        share.distributeAsColumns(twoRows)
-    }
-
-    private fun rowParams(width: Int, weight: Float): LinearLayout.LayoutParams =
-        LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, weight)
-
-    /**
-     * #265/#242: the pill's fixed columns for the wrap rule — the access
-     * button and the two single action buttons, plus the share pair's TWO
-     * slots (#270: dummy or logo, the pair always spans both), plus the wrap
-     * spinner's own slot in row 1 (#242). The spinner's width is read from
-     * the layout `workbench_bar_raw_head.xml` inflated (44 dp), never repeated
-     * as a constant here: one definition, no drift.
-     */
-    private fun fixedWidthPx(density: Float): Int {
-        val wrapPx = wrap.layoutParams?.width?.takeIf { it > 0 } ?: 0
-        return ((BUTTON_DP * density).roundToInt()) *
-            (3 + share.visibleButtonCount()) + wrapPx
-    }
-
-    /** A button as an equal column ([column]) or as its natural 48-dp square. */
-    private fun setColumn(button: View, column: Boolean) {
-        val params = button.layoutParams as LinearLayout.LayoutParams
-        params.width =
-            if (column) 0 else (BUTTON_DP * button.resources.displayMetrics.density).roundToInt()
-        params.weight = if (column) 1f else 0f
-        button.layoutParams = params
-    }
-
-    /**
-     * What the language choice needs to show its name in full: the text (or the
-     * hint while nothing is chosen) plus the field's own horizontal padding.
-     * The floor below that — [WorkbenchBarPolicy.LANGUAGE_FLOOR_DP] — belongs to
-     * the rule, not here.
-     */
-    private fun languageNeededPx(): Int {
-        val shown = language.text?.toString().orEmpty()
-            .ifEmpty { language.hint?.toString().orEmpty() }
-        val textPx = if (shown.isEmpty()) 0 else ceil(language.paint.measureText(shown)).toInt()
-        return textPx + language.paddingLeft + language.paddingRight
-    }
-
-    private companion object {
-        /** The 48-dp square every bar button gets from `@style/WorkbenchIconButton` (#213). */
-        const val BUTTON_DP = 48
     }
 }

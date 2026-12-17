@@ -47,19 +47,12 @@ class WorkbenchLayoutPolicyTest {
     private val layout: File = File(moduleDir(), "src/main/res/layout/activity_workbench.xml")
 
     /**
-     * #250/#291: the Raw bar is ONE definition, included ONCE from [layout]
-     * since #291 — the assertions that scan the whole page must still read
-     * the module file, or they would miss its views.
-     *
-     * #288: the definition is a SHELL of two row modules — the head
-     * (`raw_bar_head`) and the action row (`raw_bar_actions`). A scan that
-     * reads only the shell sees two `<include>`s and nothing else.
+     * #250/#291/#295: the Raw bar is ONE definition, included ONCE from
+     * [layout] — the outer masking bar with the ONE pill `raw_bar_one_pill`
+     * (`ui/FlexRow`) and its flat children. The #288 two-row modules
+     * (`raw_bar_head`/`raw_bar_actions`) are deleted.
      */
     private val rawBarLayout: File = File(moduleDir(), "src/main/res/layout/workbench_bar_raw.xml")
-    private val rawHeadLayout: File =
-        File(moduleDir(), "src/main/res/layout/workbench_bar_raw_head.xml")
-    private val rawActionsLayout: File =
-        File(moduleDir(), "src/main/res/layout/workbench_bar_raw_actions.xml")
 
     /**
      * #251: the Polished bar is its own definition too — a file every
@@ -87,8 +80,7 @@ class WorkbenchLayoutPolicyTest {
 
     /** Every layout file of the Workbench screen (page + all bar modules). */
     private fun allWorkbenchLayouts(): List<Element> =
-        parse(layout) + parse(rawBarLayout) + parse(rawHeadLayout) +
-            parse(rawActionsLayout) + parse(polishedBarLayout) + parse(toggleLayout) +
+        parse(layout) + parse(rawBarLayout) + parse(polishedBarLayout) + parse(toggleLayout) +
             parse(shareLayout)
 
     /** #213 icon wave: the WorkbenchIconButton style lives next to AppButton. */
@@ -424,40 +416,40 @@ class WorkbenchLayoutPolicyTest {
 
         // The shared definition's root carries no id on purpose (the
         // copy-specific attributes live at the includes) — hence childrenOfRoot.
-        // #265/#288: the shell is TWO row modules; the rows themselves are
-        // their own files.
+        // #295: the outer bar is a FrameLayout masking in `@color/surface`;
+        // inside it sits ONE pill `raw_bar_one_pill` (ui/FlexRow, wrap=true).
+        val rawRoot = parse(rawBarLayout).first()
+        assertWithMessage("the Raw bar's outer root must be a FrameLayout (#295)")
+            .that(rawRoot.name).isEqualTo("FrameLayout")
+        assertWithMessage("the outer bar carries the page-colour mask (#295 Q1)")
+            .that(rawRoot.attributes["android:background"]).isEqualTo("@color/surface")
+        assertWithMessage("the Raw bar keeps its 8dp/4dp padding")
+            .that(rawRoot.attributes["android:paddingStart"]).isEqualTo("8dp")
+        assertWithMessage("the Raw bar keeps its 8dp/4dp padding")
+            .that(rawRoot.attributes["android:paddingEnd"]).isEqualTo("4dp")
         val rawBar = childrenOfRoot(rawBarLayout)
-        assertWithMessage(
-            "the Raw bar definition must read head module · action module:\n$rawBar"
-        ).that(rawBar).containsExactly(
-            "<include>",
-            "<include>",
-        ).inOrder()
-        assertWithMessage("the Raw bar's two rows must be the shared modules")
-            .that(
-                parse(rawBarLayout).filter { it.parent == 0 }
-                    .map { it.attributes["layout"] }
-            ).containsExactly(
-                "@layout/workbench_bar_raw_head",
-                "@layout/workbench_bar_raw_actions",
-            ).inOrder()
+        assertWithMessage("the Raw bar must carry exactly ONE pill:\n$rawBar")
+            .that(rawBar).containsExactly("raw_bar_one_pill").inOrder()
 
-        val rawHead = childrenOfRoot(rawHeadLayout)
+        val rawPill = parse(rawBarLayout).first {
+            it.attributes["android:id"] == "@+id/raw_bar_one_pill"
+        }
+        assertWithMessage("raw_bar_one_pill must be a ui/FlexRow (#295)")
+            .that(rawPill.name).isEqualTo(FLEX_ROW)
+        assertWithMessage("the Raw pill wraps its children (#295)")
+            .that(rawPill.attributes["app:flexWrap"]).isEqualTo("true")
+        val rawPillChildren = childrenOf("raw_bar_one_pill", rawBarLayout)
         assertWithMessage(
-            "row 1 must read access button · language · wrap spinner (#242):\n$rawHead"
-        ).that(rawHead).containsExactly(
+            "the Raw pill's flat children in sketch order:\n$rawPillChildren"
+        ).that(rawPillChildren).containsExactly(
             "raw_bar_toggle",
             "raw_bar_language",
             "raw_bar_wrap",
-        ).inOrder()
-
-        val rawActions = childrenOfRoot(rawActionsLayout)
-        assertWithMessage(
-            "row 2 must read polish · copy · share pair:\n$rawActions"
-        ).that(rawActions).containsExactly(
-            "raw_bar_polish",
+            "raw_bar_trash",
             "raw_bar_copy",
-            "raw_bar_share",
+            "raw_bar_polish",
+            "bar_share_pick",
+            "bar_share_direct",
         ).inOrder()
 
         // #251: the Polished bar is ONE definition — included ONCE since #288.
@@ -485,18 +477,22 @@ class WorkbenchLayoutPolicyTest {
             "polished_bar_share",
         ).inOrder()
 
-        // #264: the share entry of every bar is the SAME module — the pair
-        // (glyph + app logo) exists once, not as two hand-copies.
-        for (barFile in listOf(rawActionsLayout, polishedBarLayout)) {
-            val shareIncludes = parse(barFile).filter {
-                it.name == "include" &&
-                    it.attributes["layout"] == "@layout/workbench_bar_share"
-            }
-            assertWithMessage(
-                "${barFile.name} must include the ONE share pair module (#264):\n" +
-                    shareIncludes.map { it.attributes["android:id"] }
-            ).that(shareIncludes).hasSize(1)
+        // #264/#295: the Polished bar still includes the ONE share pair
+        // module; the Raw pill carries the two buttons flat (sketch siblings).
+        val shareIncludes = parse(polishedBarLayout).filter {
+            it.name == "include" &&
+                it.attributes["layout"] == "@layout/workbench_bar_share"
         }
+        assertWithMessage(
+            "the Polished bar must include the ONE share pair module (#264):\n" +
+                shareIncludes.map { it.attributes["android:id"] }
+        ).that(shareIncludes).hasSize(1)
+        val rawShareIncludes = parse(rawBarLayout).filter {
+            it.name == "include" &&
+                it.attributes["layout"] == "@layout/workbench_bar_share"
+        }
+        assertWithMessage("the Raw pill carries the share pair as flat siblings (#295)")
+            .that(rawShareIncludes).isEmpty()
     }
 
     /**
@@ -827,36 +823,28 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #261, REVISED by the owner 2026-12-10 (#270): the ✦ stands at 180° —
-     * the big star on the RIGHT, the two small ones stacked on the LEFT (the
-     * owner's picture, after trying the #261 quarter turn "the ship rises").
-     * Display only: the asset stays `ic_polish` (the turn is the attribute's,
-     * never a second drawable), and the button is square (48dp,
-     * `centerInside`), so the rotation shifts nothing. The three sibling
-     * buttons keep their upright icons — the turn belongs to the one button.
+     * #295: the new polish icon is ONE upright four-pointed star at 24 dp —
+     * the #270 180° rotation of `raw_bar_polish` is removed, and every bar
+     * icon button stays upright (no `android:rotation` anywhere).
      */
     @Test
-    fun `the polish sparkle stands at 180 degrees`() {
-        val rawButtons = parse(rawActionsLayout).filter { it.name == "ImageButton" }
-        val polish = rawButtons.firstOrNull {
+    fun `the polish star stands upright`() {
+        val polish = parse(rawBarLayout).firstOrNull {
             it.attributes["android:id"] == "@+id/raw_bar_polish"
-        } ?: throw AssertionError("workbench_bar_raw_actions.xml declares no raw_bar_polish")
+        } ?: throw AssertionError("workbench_bar_raw.xml declares no raw_bar_polish")
 
-        assertWithMessage(
-            "line ${polish.line}: raw_bar_polish must carry android:rotation=\"180\" (#270)"
-        ).that(polish.attributes["android:rotation"]).isEqualTo("180")
-        // The asset stays byte-identical — the turn is not a pre-rotated drawable.
-        assertWithMessage("line ${polish.line}: the polish icon must stay @drawable/ic_polish")
+        assertWithMessage("line ${polish.line}: raw_bar_polish must be @drawable/ic_polish (#295)")
             .that(polish.attributes["android:src"]).isEqualTo("@drawable/ic_polish")
+        assertWithMessage(
+            "line ${polish.line}: raw_bar_polish must carry NO rotation any more (#295)"
+        ).that(polish.attributes["android:rotation"]).isNull()
 
-        val turnedSiblings = rawButtons
-            .filter { it !== polish && !it.attributes["android:rotation"].isNullOrBlank() }
+        val turned = allWorkbenchLayouts()
+            .filter { !it.attributes["android:rotation"].isNullOrBlank() }
             .map { "line ${it.line} ${it.attributes["android:id"]}: " +
                 "android:rotation=${it.attributes["android:rotation"]}" }
-        assertWithMessage(
-            "only the polish sparkle turns; the other Raw-bar icons stay upright (#261/#270):\n" +
-                turnedSiblings.joinToString("\n")
-        ).that(turnedSiblings).isEmpty()
+        assertWithMessage("no bar icon is rotated any more (#295):\n" +
+            turned.joinToString("\n")).that(turned).isEmpty()
     }
 
     /**
@@ -954,27 +942,22 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #244/#250/#251/#264/#270: the share PAIR sits on every field bar — the
-     * glyph that opens the picker (always, in the bar's tint) and the slot
+     * #244/#250/#251/#264/#270/#295: the share PAIR sits on every field bar —
+     * the glyph that opens the picker (always, in the bar's tint) and the slot
      * beside it that sends straight to the remembered app (the #270 dummy
-     * until the first choice, then the logo, untinted, sitting DIRECTLY on
-     * the pill green — #270-revised deleted the chip). ONE module, included
-     * by both bars.
+     * until the first choice, then the logo, untinted, sitting DIRECTLY on the
+     * bar — #270-revised deleted the chip). #295: the Polished bar includes
+     * the ONE module `workbench_bar_share.xml`; the Raw pill carries the two
+     * buttons as flat siblings (checked in the Raw-pill test).
      */
     @Test
     fun `every field bar carries the share pair`() {
-        // The includes are the three slots on the page (one per bar).
-        val shareIds = listOf(
-            "@+id/raw_bar_share",
-            "@+id/polished_bar_share",
-        )
-        val includes =
-            (parse(rawActionsLayout) + parse(polishedBarLayout)).filter {
-                it.attributes["android:id"] in shareIds
-            }
+        val includes = parse(polishedBarLayout).filter {
+            it.attributes["android:id"] == "@+id/polished_bar_share"
+        }
         assertWithMessage(
-            "the share includes declare fewer than their two slots — the scan is vacuous"
-        ).that(includes.map { it.attributes["android:id"] }).hasSize(2)
+            "the Polished bar's share include is missing — the scan is vacuous"
+        ).that(includes.map { it.attributes["android:id"] }).hasSize(1)
         val violations = mutableListOf<String>()
         for (include in includes) {
             if (include.name != "include" ||
@@ -982,6 +965,13 @@ class WorkbenchLayoutPolicyTest {
             ) {
                 violations += "line ${include.line} ${include.attributes["android:id"]}: " +
                     "not the shared workbench_bar_share module"
+            }
+        }
+        // The Raw bar instead has both buttons flat — exactly once each.
+        for (id in listOf("@+id/bar_share_pick", "@+id/bar_share_direct")) {
+            val matches = parse(rawBarLayout).filter { it.attributes["android:id"] == id }
+            if (matches.size != 1) {
+                violations += "workbench_bar_raw.xml must declare $id once (found ${matches.size})"
             }
         }
 
@@ -1043,37 +1033,39 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #251, #270-revised: both copies of the Polished bar wear the ONE accent
-     * pill the Raw bars wear — the owner's "alle 4 Leisten gleich" (2026-12-
-     * 10): the pale green of the app icon, hairline edge, 24dp shape. The
-     * pill is the definition root's background, never overridden at an
-     * include (an `<include>` can only carry id and layout_*), and
-     * `neutral_pill` is deleted.
+     * #295: both bars lose the green pill — no border, no radius, no
+     * `accent_pill`. Each bar root carries the opaque PAGE colour
+     * `@color/surface` as its sticky masking ground (Q1), so scrolled text
+     * cannot shine through.
      */
     @Test
-    fun `the polished bar wears the one accent pill in both copies`() {
-        val root = parse(polishedBarLayout).first()
-        assertWithMessage("the Polished bar's root must be a horizontal DividedRow (#251/#265)")
-            .that(root.name).isEqualTo(DIVIDED_ROW)
+    fun `both bars wear the page colour and the accent pill is deleted`() {
+        val polishedRoot = parse(polishedBarLayout).first()
+        assertWithMessage("the Polished bar's root must be a ui/FlexRow (#295)")
+            .that(polishedRoot.name).isEqualTo(FLEX_ROW)
         assertWithMessage("the bar must grow with its row")
-            .that(root.attributes["android:layout_height"]).isEqualTo("wrap_content")
+            .that(polishedRoot.attributes["android:layout_height"]).isEqualTo("wrap_content")
         assertWithMessage("the bar must span the page")
-            .that(root.attributes["android:layout_width"]).isEqualTo("match_parent")
-        assertWithMessage("both copies wear the ONE accent pill (#270)")
-            .that(root.attributes["android:background"]).isEqualTo("@drawable/accent_pill")
+            .that(polishedRoot.attributes["android:layout_width"]).isEqualTo("match_parent")
+        assertWithMessage("the Polished bar masks in the page colour (#295 Q1)")
+            .that(polishedRoot.attributes["android:background"]).isEqualTo("@color/surface")
+        assertWithMessage("the Polished bar has no accent pill any more (#295)")
+            .that(polishedRoot.attributes["android:background"])
+            .isNotEqualTo("@drawable/accent_pill")
         assertWithMessage("the definition's root carries no id — the copies are named at the includes")
-            .that(root.attributes).doesNotContainKey("android:id")
+            .that(polishedRoot.attributes).doesNotContainKey("android:id")
+
+        val rawRoot = parse(rawBarLayout).first()
+        assertWithMessage("the Raw bar masks in the page colour (#295 Q1)")
+            .that(rawRoot.attributes["android:background"]).isEqualTo("@color/surface")
 
         val pill = File(moduleDir(), "src/main/res/drawable/accent_pill.xml")
-        assertWithMessage("${pill.path} is missing — the accent pill lost its definition")
-            .that(pill.isFile).isTrue()
-        val pillText = pill.readText()
-        assertWithMessage("accent_pill.xml must fill with the pale green pill_accent (#270)")
-            .that(pillText).contains("@color/pill_accent")
-        assertWithMessage("accent_pill.xml must keep the hairline edge")
-            .that(pillText).contains("@color/card_outline")
-        assertWithMessage("accent_pill.xml must stay the 24dp pill shape")
-            .that(pillText).contains("android:radius=\"24dp\"")
+        assertWithMessage("accent_pill.xml must be deleted with the green pill (#295)")
+            .that(pill.isFile).isFalse()
+        val accentRefs = (parse(rawBarLayout) + parse(polishedBarLayout))
+            .filter { it.attributes.values.any { value -> value.contains("accent_pill") } }
+        assertWithMessage("no bar layout may reference the deleted accent_pill (#295)")
+            .that(accentRefs).isEmpty()
     }
 
     /**
@@ -1092,15 +1084,15 @@ class WorkbenchLayoutPolicyTest {
      */
     @Test
     fun `the access button heads the raw bar as one 48dp target`() {
-        val includes = parse(rawHeadLayout).filter {
+        val includes = parse(rawBarLayout).filter {
             it.name == "include" &&
                 it.attributes["layout"] == "@layout/workbench_field_toggle"
         }
-        assertWithMessage("the Raw head must include the access button exactly once")
+        assertWithMessage("the Raw pill must include the access button exactly once")
             .that(includes.map { it.attributes["android:id"] })
             .containsExactly("@+id/raw_bar_toggle")
-        assertWithMessage("the access button must HEAD row 1 (#265)")
-            .that(childrenOfRoot(rawHeadLayout).first()).isEqualTo("raw_bar_toggle")
+        assertWithMessage("the access button must HEAD the raw pill (#265/#295)")
+            .that(childrenOf("raw_bar_one_pill", rawBarLayout).first()).isEqualTo("raw_bar_toggle")
 
         // #288 (Q6): the Polished bar carries no access button at all.
         val polishedToggles = parse(polishedBarLayout).filter {
@@ -1167,123 +1159,118 @@ class WorkbenchLayoutPolicyTest {
     // ------------------------------------- #265: distribution and the wrap
 
     /**
-     * #265 (epic #249, rule 10): the pill is TWO rows of its own, and the wrap
-     * is nothing but the outer row's orientation — `ui/RawBar` turns it by
-     * `WorkbenchBarPolicy.twoRows`, there is no flow layout and no second bar
-     * definition. The layout ships the TWO-row arrangement as its default (the
-     * one that must never break on a small phone); the code relaxes it to one
-     * row when the measured width allows.
+     * #295: the Raw pill is ONE `ui/FlexRow` (wrap=true) whose children are
+     * flat, fixed 48-dp squares in sketch order (no weights, no two-row
+     * modules, no `WorkbenchBarPolicy.twoRows`). The language field is the
+     * one variable width (`wrap_content`, minWidth 56 dp, ellipsis), the
+     * share pair two flat siblings.
      */
     @Test
-    fun `the pill wraps after the language choice by switching its outer row`() {
-        val root = parse(rawBarLayout).first()
-        assertWithMessage("the pill's root must be the DividedRow that switches orientation")
-            .that(root.name).isEqualTo(DIVIDED_ROW)
-        assertWithMessage(
-            "the pill must ship the TWO-row default — the narrow phone is the case " +
-                "that must never break (#265)"
-        ).that(root.attributes["android:orientation"]).isEqualTo("vertical")
-        assertWithMessage("the pill keeps its 8dp/4dp inner padding")
-            .that(root.attributes["android:paddingStart"]).isEqualTo("8dp")
-        assertWithMessage("the pill keeps its 8dp/4dp inner padding")
-            .that(root.attributes["android:paddingEnd"]).isEqualTo("4dp")
-        assertWithMessage("the pill keeps the accent background (#270: the pale green)")
-            .that(root.attributes["android:background"]).isEqualTo("@drawable/accent_pill")
-
-        // Row 1 — access button + language, horizontal in BOTH arrangements.
-        // #288: the row is its own module.
-        val head = parse(rawHeadLayout).first { it.attributes["android:id"] == "@+id/raw_bar_head" }
-        assertWithMessage("row 1 must be a DividedRow")
-            .that(head.name).isEqualTo(DIVIDED_ROW)
-        assertWithMessage("row 1 must be horizontal — it never stacks")
-            .that(head.attributes["android:orientation"]).isEqualTo("horizontal")
-        assertWithMessage("row 1 spans the pill")
-            .that(head.attributes["android:layout_width"]).isEqualTo("match_parent")
-
-        // Row 2 — the action buttons as equal columns (its own module, #288).
-        val actions =
-            parse(rawActionsLayout).first { it.attributes["android:id"] == "@+id/raw_bar_actions" }
-        assertWithMessage("row 2 must be a DividedRow")
-            .that(actions.name).isEqualTo(DIVIDED_ROW)
-        assertWithMessage("row 2 must be horizontal")
-            .that(actions.attributes["android:orientation"]).isEqualTo("horizontal")
-        assertWithMessage("row 2 spans the pill")
-            .that(actions.attributes["android:layout_width"]).isEqualTo("match_parent")
-
-        val elements = parse(rawActionsLayout)
-        val actionColumnIds = listOf(
-            "@+id/raw_bar_polish",
-            "@+id/raw_bar_copy",
-            "@+id/raw_bar_share",
-        )
+    fun `the raw pill is one flex row with flat 48dp children in sketch order`() {
+        val elements = parse(rawBarLayout)
         val violations = mutableListOf<String>()
-        for (id in actionColumnIds) {
-            val column = elements.firstOrNull { it.attributes["android:id"] == id }
-                ?: throw AssertionError("workbench_bar_raw_actions.xml declares no $id")
-            if (column.attributes["android:layout_width"] != "0dp") {
-                violations += "line ${column.line} $id: layout_width=" +
-                    "${column.attributes["android:layout_width"]} — an equal column is 0dp"
-            }
-            if ((column.attributes["android:layout_weight"]?.toFloatOrNull() ?: 0f) <= 0f) {
-                violations += "line ${column.line} $id: layout_weight=" +
-                    "${column.attributes["android:layout_weight"]} — an equal column carries a weight"
+
+        val fixedIds = listOf(
+            "@+id/raw_bar_toggle",
+            "@+id/raw_bar_trash",
+            "@+id/raw_bar_copy",
+            "@+id/raw_bar_polish",
+            "@+id/bar_share_pick",
+            "@+id/bar_share_direct",
+        )
+        for (id in fixedIds) {
+            val child = elements.firstOrNull { it.attributes["android:id"] == id }
+                ?: throw AssertionError("workbench_bar_raw.xml declares no $id")
+            if (child.attributes["android:layout_width"] != "48dp" ||
+                child.attributes["android:layout_height"] != "48dp"
+            ) {
+                violations += "line ${child.line} $id: ${child.attributes["android:layout_width"]}×" +
+                    "${child.attributes["android:layout_height"]} — a fixed Raw child is 48dp×48dp"
             }
         }
-        assertWithMessage(
-            "the wrapped pill's action buttons must be equal columns (#265):\n" +
-                violations.joinToString("\n")
-        ).that(violations).isEmpty()
+        val language = elements.first { it.attributes["android:id"] == "@+id/raw_bar_language" }
+        if (language.attributes["android:layout_width"] != "wrap_content") {
+            violations += "line ${language.line} raw_bar_language: layout_width=" +
+                "${language.attributes["android:layout_width"]} — wrap_content (variable width)"
+        }
+        if (language.attributes["android:minWidth"] != "56dp") {
+            violations += "line ${language.line} raw_bar_language: minWidth=" +
+                "${language.attributes["android:minWidth"]} — the 56-dp language floor"
+        }
+        if (language.attributes["android:ellipsize"] != "end") {
+            violations += "line ${language.line} raw_bar_language: a long name is ellipsised"
+        }
+        if (language.attributes["android:textColor"] != "?android:attr/textColorPrimary" ||
+            language.attributes["android:textColorHint"] != "?android:attr/textColorPrimary"
+        ) {
+            violations += "line ${language.line} raw_bar_language: textColor/textColorHint must " +
+                "be the theme text role ?android:attr/textColorPrimary (#295)"
+        }
+        val weighted = elements.filter {
+            (it.attributes["android:layout_weight"]?.toFloatOrNull() ?: 0f) > 0f
+        }.map { "line ${it.line} ${it.attributes["android:id"]}" }
+        if (weighted.isNotEmpty()) {
+            violations += "the Raw pill carries no weights any more (#295): $weighted"
+        }
+        assertWithMessage("the flatt Raw pill is not as specified:\n" +
+            violations.joinToString("\n")).that(violations).isEmpty()
 
-        // The language takes the rest of row 1 in the one-row arrangement.
-        val language = parse(rawHeadLayout)
-            .first { it.attributes["android:id"] == "@+id/raw_bar_language" }
-        assertWithMessage("the language choice must take the remaining width (weight 1)")
-            .that(language.attributes["android:layout_width"]).isEqualTo("0dp")
-        assertWithMessage("the language choice must take the remaining width (weight 1)")
-            .that(language.attributes["android:layout_weight"]).isEqualTo("1")
-        assertWithMessage(
-            "a name that still does not fit is ellipsised, not clipped (#265)"
-        ).that(language.attributes["android:ellipsize"]).isEqualTo("end")
+        val trash = elements.first { it.attributes["android:id"] == "@+id/raw_bar_trash" }
+        assertWithMessage("raw_bar_trash carries the outline trash (#295)")
+            .that(trash.attributes["android:src"]).isEqualTo("@drawable/ic_delete_outline")
+        assertWithMessage("raw_bar_trash names the whole-dictation delete (#295)")
+            .that(trash.attributes["android:contentDescription"])
+            .isEqualTo("@string/workbench_delete_dictation")
+        assertWithMessage("raw_bar_trash tooltip names the gesture too (#295)")
+            .that(trash.attributes["android:tooltipText"])
+            .isEqualTo("@string/workbench_delete_dictation")
+        assertWithMessage("raw_bar_trash wears the theme text role (#295)")
+            .that(trash.attributes["android:tint"]).isEqualTo("?android:attr/textColorPrimary")
 
-        // The share pair spans two columns — #270: ALWAYS, the dummy keeps
-        // the second slot alive (wireframe D).
-        val share = elements.first { it.attributes["android:id"] == "@+id/raw_bar_share" }
-        assertWithMessage("the share pair spans two columns (#264/#265/#270)")
-            .that(share.attributes["android:layout_weight"]).isEqualTo("2")
+        // The share pair is flat here: the glyph takes its tint from the bar
+        // (no tint attribute on the button), the direct slot keeps the dummy
+        // and no background.
+        val pick = elements.first { it.attributes["android:id"] == "@+id/bar_share_pick" }
+        assertWithMessage("bar_share_pick is the share glyph (#264/#295)")
+            .that(pick.attributes["android:src"]).isEqualTo("@drawable/ic_share")
+        assertWithMessage("bar_share_pick declares no tint — SharePair adopts it from the bar")
+            .that(pick.attributes).doesNotContainKey("android:tint")
+        val direct = elements.first { it.attributes["android:id"] == "@+id/bar_share_direct" }
+        assertWithMessage("bar_share_direct wears the dummy (#270/#295)")
+            .that(direct.attributes["android:src"])
+            .isEqualTo("@drawable/ic_share_target_placeholder")
+        assertWithMessage("bar_share_direct sits directly on the bar (#270-revised)")
+            .that(direct.attributes).doesNotContainKey("android:background")
     }
 
     /**
-     * #242 (epic #249, rule 3): the wrap spinner is a COMPACT slot of row 1 —
-     * a fixed 44-dp column (the owner's ~49-dp budget beside the language on the
-     * OnePlus), the pill's own text role and no platform spinner background, so
-     * the pale green pill shows through and the contrast audits measure
-     * `pill_content` on the pill composite (#270). `ui/RawBar` reads this SAME
-     * layout width for the wrap rule's `fixedPx` — the test pins the number the
-     * arithmetic depends on.
+     * #242/#295: the wrap spinner is a fixed 48-dp slot of the ONE Raw pill
+     * (the sketch's 48px slot), no platform spinner background, label in the
+     * theme text role `?android:attr/textColorPrimary`.
      */
     @Test
-    fun `the wrap spinner is a compact row-1 slot of the pill`() {
-        val spinner = parse(rawHeadLayout)
+    fun `the wrap spinner is a fixed 48dp slot of the pill`() {
+        val spinner = parse(rawBarLayout)
             .firstOrNull { it.attributes["android:id"] == "@+id/raw_bar_wrap" }
-            ?: throw AssertionError("workbench_bar_raw_head.xml declares no raw_bar_wrap")
+            ?: throw AssertionError("workbench_bar_raw.xml declares no raw_bar_wrap")
         assertWithMessage("the spinner is a Spinner")
             .that(spinner.name).isEqualTo("Spinner")
-        assertWithMessage("the spinner is a fixed 44-dp slot (ui/RawBar counts this width)")
-            .that(spinner.attributes["android:layout_width"]).isEqualTo("44dp")
+        assertWithMessage("the spinner is a fixed 48-dp slot (#295)")
+            .that(spinner.attributes["android:layout_width"]).isEqualTo("48dp")
         assertWithMessage("the spinner is one 48-dp row high, like every bar control")
             .that(spinner.attributes["android:layout_height"]).isEqualTo("48dp")
-        assertWithMessage("no platform spinner background — the pill's green shows through")
+        assertWithMessage("no platform spinner background — the bar shows through")
             .that(spinner.attributes["android:background"]).isEqualTo("@null")
         assertWithMessage("the spinner is a dropdown (epic #249's pill, not a dialog)")
             .that(spinner.attributes["android:spinnerMode"]).isEqualTo("dropdown")
-        assertWithMessage("the spinner belongs to row 1 (#249 rule 3)")
-            .that(childrenOfRoot(rawHeadLayout)).contains("raw_bar_wrap")
+        assertWithMessage("the spinner belongs to the Raw pill (#295)")
+            .that(childrenOf("raw_bar_one_pill", rawBarLayout)).contains("raw_bar_wrap")
 
         val item = parse(File(moduleDir(), "src/main/res/layout/workbench_wrap_spinner_item.xml"))
         val label = item.first()
-        assertWithMessage("the closed label wears the pill's text role (contrast: pill_content)")
-            .that(label.attributes["android:textColor"]).isEqualTo("@color/pill_content")
-        assertWithMessage("the label is centred in its 44-dp slot")
+        assertWithMessage("the closed label wears the theme text role (#295)")
+            .that(label.attributes["android:textColor"]).isEqualTo("?android:attr/textColorPrimary")
+        assertWithMessage("the label is centred in its slot")
             .that(label.attributes["android:gravity"]).isEqualTo("center")
         assertWithMessage("the label stays one line (#242: the pill must not grow)")
             .that(label.attributes["android:singleLine"]).isEqualTo("true")
@@ -1296,79 +1283,84 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #265: the Polished bar never wraps — it distributes its buttons as equal
-     * columns over the FULL width, and the access button is the first column
-     * (epic #249, rule 10 / wireframes C and E).
+     * #295 (option A): the Polished bar never wraps — one FlexRow
+     * (`wrap=false`, `justify-content: space-between`), three fixed 48-dp
+     * action squares and the share pair as the ONE wrap_content module.
      */
     @Test
-    fun `the polished bar spreads its buttons as equal columns`() {
+    fun `the polished bar is a fixed square flex row with space-between`() {
         val elements = parse(polishedBarLayout)
         val root = elements.first()
-        assertWithMessage("the Polished bar's root must be a DividedRow")
-            .that(root.name).isEqualTo(DIVIDED_ROW)
-        assertWithMessage("the Polished bar never stacks")
-            .that(root.attributes["android:orientation"]).isEqualTo("horizontal")
+        assertWithMessage("the Polished bar's root must be a ui/FlexRow (#295)")
+            .that(root.name).isEqualTo(FLEX_ROW)
+        assertWithMessage("the Polished bar never wraps (#295)")
+            .that(root.attributes["app:flexWrap"]).isEqualTo("false")
+        assertWithMessage("the Polished bar has 4dp side padding (#295)")
+            .that(root.attributes["android:paddingStart"]).isEqualTo("4dp")
+        assertWithMessage("the Polished bar has 4dp side padding (#295)")
+            .that(root.attributes["android:paddingEnd"]).isEqualTo("4dp")
 
-        val columns = listOf(
+        val buttons = listOf(
             "@+id/polished_bar_trash",
             "@+id/polished_bar_promote",
             "@+id/polished_bar_copy",
-            "@+id/polished_bar_share",
         )
         val violations = mutableListOf<String>()
-        for (id in columns) {
-            val column = elements.firstOrNull { it.attributes["android:id"] == id }
+        for (id in buttons) {
+            val button = elements.firstOrNull { it.attributes["android:id"] == id }
                 ?: throw AssertionError("workbench_bar_polished.xml declares no $id")
-            if (column.attributes["android:layout_width"] != "0dp") {
-                violations += "line ${column.line} $id: layout_width=" +
-                    "${column.attributes["android:layout_width"]} — an equal column is 0dp"
+            if (button.attributes["android:layout_width"] != "48dp" ||
+                button.attributes["android:layout_height"] != "48dp"
+            ) {
+                violations += "line ${button.line} $id: ${button.attributes["android:layout_width"]}×" +
+                    "${button.attributes["android:layout_height"]} — a fixed 48dp square (#295)"
             }
-            if ((column.attributes["android:layout_weight"]?.toFloatOrNull() ?: 0f) <= 0f) {
-                violations += "line ${column.line} $id: layout_weight=" +
-                    "${column.attributes["android:layout_weight"]} — an equal column carries a weight"
+            if ((button.attributes["android:layout_weight"]?.toFloatOrNull() ?: 0f) != 0f) {
+                violations += "line ${button.line} $id: carries a weight — no columns any more (#295)"
             }
         }
-        assertWithMessage(
-            "every Polished button must be an equal column over the full width (#265):\n" +
-                violations.joinToString("\n")
-        ).that(violations).isEmpty()
+        assertWithMessage("the Polished buttons must be fixed squares (#295):\n" +
+            violations.joinToString("\n")).that(violations).isEmpty()
 
-        // The pair takes one column per VISIBLE button: two with a remembered
-        // logo (six equal columns, wireframe C), one without (five, wireframe E).
         val share = elements.first { it.attributes["android:id"] == "@+id/polished_bar_share" }
-        assertWithMessage("the share pair spans two columns while its logo exists (#264/#265)")
-            .that(share.attributes["android:layout_weight"]).isEqualTo("2")
-        assertWithMessage("the bin is the FIRST column since the access button is gone (#288)")
+        assertWithMessage("the share module keeps wrap_content (#295)")
+            .that(share.attributes["android:layout_width"]).isEqualTo("wrap_content")
+        assertWithMessage("the share module carries no weight (#295)")
+            .that(share.attributes).doesNotContainKey("android:layout_weight")
+        assertWithMessage("the bin is the FIRST child since the access button is gone (#288)")
             .that(childrenOfRoot(polishedBarLayout).first()).isEqualTo("polished_bar_trash")
     }
 
     /**
-     * #265: the strokes are DRAWN, not views (epic #249, rule 10: "keine
-     * Trenner-Views, wenn die Zeile selbst zeichnen kann") — every row of both
-     * bars is a `ui/DividedRow`, and that class owns the one mechanism and the
-     * EXISTING colour role of the keyboard bar.
+     * #265/#295: the strokes are DRAWN, not views (epic #249, rule 10) — the
+     * bar rows are `ui/FlexRow`s, the share module's row a `ui/DividedRow`;
+     * both use the ONE shared `ui/RowDividerPainter` in the EXISTING colour
+     * role of the keyboard bar.
      */
     @Test
     fun `every bar row draws its own dividers in the keyboard bar's colour`() {
-        val rows = (parse(rawBarLayout) + parse(rawHeadLayout) + parse(rawActionsLayout) +
-            parse(polishedBarLayout) + parse(shareLayout))
-            .filter { it.name == DIVIDED_ROW }
+        val flexRows = (parse(rawBarLayout) + parse(polishedBarLayout))
+            .filter { it.name == FLEX_ROW }
         assertWithMessage(
-            "every bar row of the two bars and the share pair must be a DividedRow:\n" +
-                rows.map { it.attributes["android:id"] }
-        ).that(rows.map { it.attributes["android:id"] }).containsExactly(
-            null,
-            "@+id/raw_bar_head",
-            "@+id/raw_bar_actions",
-            null,
+            "the two bar rows must be FlexRows: raw_bar_one_pill and the Polished root:\n" +
+                flexRows.map { it.attributes["android:id"] }
+        ).that(flexRows.map { it.attributes["android:id"] }).containsExactly(
+            "@+id/raw_bar_one_pill",
             null,
         ).inOrder()
+
+        val dividedRows = (parse(rawBarLayout) + parse(polishedBarLayout) + parse(shareLayout))
+            .filter { it.name == DIVIDED_ROW }
+        assertWithMessage(
+            "the share module's row stays the one DividedRow (#264/#295):\n" +
+                dividedRows.map { it.attributes["android:id"] }
+        ).that(dividedRows.map { it.attributes["android:id"] }).containsExactly(null)
 
         // #291 (Q7): the ONE deliberate exception — the page's bold field
         // divider `workbench_field_divider` is a View with the
         // recording_divider role. No second divider View may appear: the
-        // bar ROWS keep drawing their strokes through DividedRow (the IME
-        // bar's own 1-dp views are not scanned here).
+        // bar ROWS keep drawing their strokes (the IME bar's own 1-dp views
+        // are not scanned here).
         val dividerViews = allWorkbenchLayouts().filter { element ->
             element.name == "View" &&
                 element.attributes["android:background"] == "@color/recording_divider"
@@ -1384,36 +1376,53 @@ class WorkbenchLayoutPolicyTest {
             moduleDir(),
             "src/main/java/com/georgernstgraf/polishedrecognition/ui/DividedRow.kt",
         )
+        val flexSource = File(
+            moduleDir(),
+            "src/main/java/com/georgernstgraf/polishedrecognition/ui/FlexRow.kt",
+        )
+        val painterSource = File(
+            moduleDir(),
+            "src/main/java/com/georgernstgraf/polishedrecognition/ui/RowDividerPainter.kt",
+        )
         assertWithMessage("ui/DividedRow.kt is missing — the rows lost their drawing")
             .that(source.isFile).isTrue()
-        val text = source.readText()
+        assertWithMessage("ui/FlexRow.kt is missing — the bar rows lost their drawing")
+            .that(flexSource.isFile).isTrue()
+        assertWithMessage("ui/RowDividerPainter.kt is missing — the shared stroke painter")
+            .that(painterSource.isFile).isTrue()
+        assertWithMessage("FlexRow must draw in dispatchDraw, not with child views")
+            .that(flexSource.readText()).contains("dispatchDraw")
         assertWithMessage("DividedRow must draw in dispatchDraw, not with child views")
-            .that(text).contains("dispatchDraw")
+            .that(source.readText()).contains("dispatchDraw")
         assertWithMessage(
-            "DividedRow must reuse the keyboard bar's divider role, never a new colour"
-        ).that(text).contains("R.color.recording_divider")
+            "RowDividerPainter must reuse the keyboard bar's divider role, never a new colour"
+        ).that(painterSource.readText()).contains("R.color.recording_divider")
+        assertWithMessage("DividedRow must share the one painter (#295)")
+            .that(source.readText()).contains("RowDividerPainter")
+        assertWithMessage("FlexRow must share the one painter (#295)")
+            .that(flexSource.readText()).contains("RowDividerPainter")
     }
 
     /**
-     * #291 (icon check, automated share): the remaining controls of both bars
-     * are pinned by id — the Raw bar carries the access button, language, wrap
-     * spinner, ✦, Copy and the share pair; the Polished bar Trash, Promote,
-     * Copy and the share pair. The seam bar's duplicates are gone.
+     * #291/#295: the controls of both bars are pinned by id — the Raw pill
+     * carries the access button, language, wrap spinner, delete-whole-
+     * dictation, Copy, Polish and the flat share pair; the Polished bar Trash,
+     * Promote, Copy and the share module.
      */
     @Test
     fun `the two bars carry exactly the remaining control ids`() {
-        val rawIds = (parse(rawBarLayout) + parse(rawHeadLayout) + parse(rawActionsLayout))
-            .mapNotNull { it.attributes["android:id"] }
-            .filter { it != "@+id/raw_bar_share" }
-        assertWithMessage("the Raw bar's controls (#291):\n$rawIds")
+        val rawIds = parse(rawBarLayout).mapNotNull { it.attributes["android:id"] }
+        assertWithMessage("the Raw pill's controls (#291/#295):\n$rawIds")
             .that(rawIds).containsExactly(
-                "@+id/raw_bar_head",
+                "@+id/raw_bar_one_pill",
                 "@+id/raw_bar_toggle",
                 "@+id/raw_bar_language",
                 "@+id/raw_bar_wrap",
-                "@+id/raw_bar_actions",
-                "@+id/raw_bar_polish",
+                "@+id/raw_bar_trash",
                 "@+id/raw_bar_copy",
+                "@+id/raw_bar_polish",
+                "@+id/bar_share_pick",
+                "@+id/bar_share_direct",
             ).inOrder()
 
         val polishedIds = parse(polishedBarLayout).mapNotNull { it.attributes["android:id"] }
@@ -1441,5 +1450,8 @@ class WorkbenchLayoutPolicyTest {
     private companion object {
         /** The row class that draws the fine strokes (#265). */
         const val DIVIDED_ROW = "com.georgernstgraf.polishedrecognition.ui.DividedRow"
+
+        /** The #295 flex row class of the two bars. */
+        const val FLEX_ROW = "com.georgernstgraf.polishedrecognition.ui.FlexRow"
     }
 }
