@@ -44,10 +44,15 @@ als fertige Spezifikation freigegeben (Owner-Plan aus der Design-Session). Umset
   `ui/DividedRow` (Share-Modul) nutzen ihn. Nie zwischen Zeilen.
 - **Neue Icons.** `ic_copy` (zwei überlappende abgerundete Rechtecke, Outline),
   `ic_share` (runde Drei-Knoten), `ic_delete_outline` (sauberer Outline-Papierkorb
-  mit Deckel/Griff, weiter 24 dp/1.6, ohne eigenen Tint), `ic_polish` (24 dp,
-  EIN aufrechter vierzackiger Stern; die 180°-Drehung an `raw_bar_polish`
-  entfällt), Papierflieger in `ic_send` (`#FF000000`, IME tintet am Usage-Site)
-  und `ic_share_target_placeholder` (untinted, `@color/text_primary_enabled`).
+  mit Deckel/Griff, weiter 24 dp/1.6, ohne eigenen Tint — alle geteilten
+  Nutzungsstellen tinten am Usage-Site: IME `@color/recording_icon_tint`, beide
+  Workbench-Leisten und `item_manage_language.xml:delete_button`
+  `?android:attr/textColorPrimary`, Dropdown-Zeile per Code
+  `delete.imageTintList = label.textColors`; `DeleteIconTintPolicyTest` pinnt
+  das), `ic_polish` (24 dp, EIN aufrechter vierzackiger Stern; die
+  180°-Drehung an `raw_bar_polish` entfällt), Papierflieger in `ic_send`
+  (`#FF000000`, IME tintet am Usage-Site) und `ic_share_target_placeholder`
+  (untinted, `@color/text_primary_enabled`).
 - **`raw_bar_trash`.** Tap zeigt nur den Toast-Hinweis
   `workbench_delete_dictation_hint` („Touch and hold this button to delete the
   whole dictation."), löscht nie; Long-Press löscht das GESAMTE Diktat

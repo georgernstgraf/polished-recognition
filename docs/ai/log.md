@@ -9,6 +9,7 @@
 - **Update** [DECISIONS.md](DECISIONS.md) + [decisions/workbench.md](decisions/workbench.md) — #295-Eintrag; Superseded-Hinweise an #270/#291/#265; [decisions/index.md](decisions/index.md) 29, [index.md](index.md) 254 decisions.
 - **Update** [FEATURES.md](../FEATURES.md) + [docs/help.html](../help.html) — nutzersichtbare Sätze zur neuen Leiste/Icons/`raw_bar_trash` (Touch-and-hold), Polished-Bar-Beschreibung ohne Grün.
 - **Update** [pitfalls/workbench.md](pitfalls/workbench.md) — Pillen-Maskierungs-/Kontrast-Fallstricke auf `surface`-Maske umgeschrieben, FlexRow-Lehre ergänzt.
+- **Code-Review B1 (behoben):** `item_manage_language.xml:delete_button` tintet `ic_delete_outline` jetzt mit `?android:attr/textColorPrimary` (das gemeinsame Icon hat keinen eigenen Tint mehr); `DeleteIconTintPolicyTest` pinnt alle Nutzungsstellen, CONVENTIONS/decisions/state nachgezogen.
 - **Update (Design):** `docs/design/ui/workbench.css.sketch`/`workbench.html.sketch`/`workbench.html`/`index.html`/`ime.html`/`README.md`; `docs/design/ime-workbench-icon/README.md` + `table.svg`/`ic_workbench-variant-table.xml`.
 - **Verifikation:** Ziel-Tests `:app:testDebugUnitTest --rerun-tasks` 209/0; volle Suite `./gradlew test --rerun-tasks` 1592 Tests / 0 Fehler (app 1213/12 übersprungen, core 324, analyzer 55); `lintDebug` „No issues found."; `assembleRelease` warnungsfrei; `check-ui-mockup.py` 0 Fehler (52 data-ids, 123 Layout-Ids); `check_ui_mockup_test.py` 6/6.
 

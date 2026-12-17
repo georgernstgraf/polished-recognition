@@ -35,6 +35,7 @@
         android:background="?android:attr/selectableItemBackground"
         android:focusable="true"
         android:clickable="true"
+        android:tint="?android:attr/textColorPrimary"
         android:contentDescription="@string/delete_language" />
 
 </LinearLayout>
