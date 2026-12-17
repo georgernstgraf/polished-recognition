@@ -1,3 +1,4 @@
-• Polished is ready for Android 17.
-• Self-hosted STT/LLM endpoints on your local network ask once for the system's local-network permission; localhost endpoints (Ollama, LM Studio) need nothing.
-• Everything else stays exactly as it is.
+• Workbench redesigned: flat raw bar, no vertical hairlines, new icons; touch-and-hold trash deletes the whole dictation. Text stays unwrapped and wraps only when copied or shared.
+• The keyboard's Workbench button carries dictation along; Send closes the keyboard; takes under 7 s vanish silently on an app switch.
+• Polish writes a share headline; digit-only fields switch to your typing keyboard.
+• Provider tokens are verified and restored; voice bar clears Samsung 3-button navigation.
