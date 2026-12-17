@@ -37,14 +37,15 @@ Der Owner editiert die Dateien und zeigt auf einen Block; der Agent übersetzt i
 |---|---|---|---|
 | `theme-background` | `surface` | `#F2EDE3` | `#26221D` |
 | `theme-linie` | `card_outline` | `#E0D5BF` | `#4E463C` |
-| `launcher-gruen` | `pill_accent` | `#B1C2A8` | `#23341E` |
-| `pill-text` | `pill_content` | `#404040` | `#C0C0C0` |
 | `theme-text` | `textColorPrimary` | `#212121` | `#FFFFFF` |
 | `theme-text-dezent` | `textColorSecondary` | `#4A4A4A` | `#C0C0C0` |
 | `theme-text-grau` | `textColorTertiary` | `#666666` | `#A0A0A0` |
 | `trennstrich` | `recording_divider` | `#4D000000` | `#4DFFFFFF` |
 
 Das Abbild zeigt die Palette hell; ein dunkler Block gehört in das `:root` der css.sketch.
+`launcher-gruen` (`pill_accent`) und `pill-text` (`pill_content`) sind mit #295 gelöscht:
+die Leisten maskieren in `theme-background` (`surface`) und tragen `theme-text`
+(`?android:attr/textColorPrimary`) als Schrift-/Icon-Farbe.
 
 ## CSS ↔ Android
 
@@ -53,15 +54,17 @@ zur Laufzeit entscheidet.
 
 | Skizze | Android |
 |---|---|
-| `display: flex; flex-direction: row/column` | `LinearLayout` horizontal/vertikal |
-| `flex-wrap: wrap` an den Raw-Leisten | `ui/RawBar` + `WorkbenchBarPolicy.twoRows` — zwei Zeilen sind der Default, eine, wenn es passt |
-| `flex: 999 1 148px` am Leisten-Kopf | der Kopf nimmt den Rest; 148 px = 48 Zugang + 56 Sprach-Boden + 44 Umbruch |
-| `flex: 1 1 0; min-width: 48px` | `0dp` + `layout_weight`, 48-dp-Ziel (`WorkbenchIconButton`) |
-| `position: sticky; top/bottom: 0` | `ui/StickyBars` (`translationY`, nur innerhalb des Feldbereichs) |
+| `display: flex; flex-direction: row/column` | `LinearLayout` horizontal/vertikal (Leisten: `ui/FlexRow`) |
+| `flex-wrap: wrap` an `#raw_bar_one_pill` | `ui/FlexRow` (`app:flexWrap="true"`) + pure `ui/FlexRowPolicy.rows`/`positions` — Zeilenumbruch und `space-between` ohne neue Dependency (#295) |
+| `justify-content: space-between` an `#polished_bar_bottom` | dieselbe `ui/FlexRow` mit `app:flexWrap="false"` (eine Zeile); `ui/FlexRowPolicy.positions` verteilt den Freiraum ganzzahlig (#295) |
+| `flex: none; width/height: 48px` (`.bar-icon`/`.bar-field`) | feste 48-dp-Kinder (`WorkbenchIconButton`), `raw_bar_wrap` 48 dp, keine Gewichte; das Sprachfeld ist `wrap_content` mit `minWidth 56dp` (auf die verfügbare Breite geklemmt) (#295) |
+| `#raw_bar_top` → `#raw_bar_one_pill` | äußerer `FrameLayout` `raw_bar_top` (Maske `@color/surface`, Padding 8/4 dp, Sticky-Ziel) mit **einer** Pille `raw_bar_one_pill` (`ui/FlexRow`), deren flache Kinder in Skizzen-Reihenfolge stehen: `raw_bar_toggle`, `raw_bar_language`, `raw_bar_wrap`, `raw_bar_trash`, `raw_bar_copy`, `raw_bar_polish`, `bar_share_pick`, `bar_share_direct` (#295) |
+| `flex: 1 1 0; min-width: 48px` | `0dp` + `layout_weight` in Kopfzeile/Leftover-Zeile; die **Leisten** tragen seit #295 keine Spalten/Gewichte mehr |
+| `position: sticky; top/bottom: 0` | `ui/StickyBars` (`translationY`, nur innerhalb des Feldbereichs); die Maske ist `@color/surface` (#295) |
 | `max-height: calc(7lh + 16px)` | `WorkbenchPreviewPolicy.capPx` — sieben Zeilen plus Padding |
 | `flex: 1 1 auto; min-height: calc(2lh + 16px)` | `WorkbenchPreviewPolicy.bottomPreviewCapPx` (#279), nur beide zugeklappt |
 | `flex: 1 1 0` am Spacer | `0dp` + `weight=1` (#266) |
-| `border-left: 1px solid trennstrich` | `ui/DividedRow` — 1 dp breit, 20 dp hoch, mittig; das Abbild zeichnet den Strich so |
+| `border-left: 1px solid trennstrich` | `ui/RowDividerPainter` (#295), gemeinsam für `ui/FlexRow` und `ui/DividedRow` — 1 dp breit, 20 dp hoch, vertikal mittig in der Zeile und horizontal **in der Lücke** zwischen zwei sichtbaren Nachbarn derselben Zeile (nicht am Elementrand; nie zwischen Zeilen); das Abbild zeichnet den Strich so |
 | `height: 100vh; overflow-y: auto; padding: 16px` | `StableScrollView` + `fillViewport` + `workbench_content` 16 dp |
 | `background: none` am Raw-Feld | `android:background="@null"` (#268) |
 | `divider` (4 dp hoch, 8 dp Margin oben/unten, `background: trennstrich`) | `View` `workbench_field_divider` in `activity_workbench.xml` (`@color/recording_divider`, #291) |

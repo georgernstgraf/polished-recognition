@@ -28,18 +28,31 @@ Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this a
   pinnt die Transparenz selbst als Design (Alpha < 0xFF), damit niemand sie „repariert".
 
 - **Ein transluzenter Grund auf einer Z-gehobenen Klebefläche ist ein FENSTER — „blass"
-  wird über die Farbrechnung, nie über echtes Alpha (2026-12-10, #270, Owner-Befund am opo).**
+  wird über die Farbrechnung, nie über echtes Alpha (2026-12-10, #270, Owner-Befund am opo;
+  #295: die Maske ist jetzt die Seitenfarbe `@color/surface`).**
   Die 30-%-Alpha-Pille tat auf der Seite genau das Gewollte (blass, wie der Komposit) — aber
   die #266-Sticky-Leisten sind Maskierungsflächen: Z-gehoben über dem wegscrollenden Inhalt
   MÜSSEN sie decken, und mit echtem Alpha schien der Feldtext durch (der Owner sah seinen
-  Diktat-Text durch beide gepinnten Leisten). Die Maske ist der OPAKE Vorkomposit: `pill_accent`
-  trägt ihn als opake Farbe (hell `#B1C2A8`, nacht `#23341E`) — pixelidentisch auf der Seite,
-  deckend über gescrolltem Inhalt; der Kontrast-Test pinnt die Opazität als Vertrag. Ein
+  Diktat-Text durch beide gepinnten Leisten). Seit #295 ist das Grün ganz weg — beide
+  Leistenwurzeln tragen die OPAKE Seitenfarbe `@color/surface` (hell `#F2EDE3`, nacht
+  `#26221D`), pixelidentisch zum Seitengrund, deckend über gescrolltem Inhalt; der
+  Kontrast-Test (`SurfacePaletteContrastTest`) pinnt die Opazität als Vertrag. Ein
   zusätzliches Draw-Clip-Band zwischen den Leisten (`StickyBars.topBand/bottomBand` →
   `StableScrollView.setContentBand`) wurde am selben Tag noch ergänzt, aber am Abend wieder
   stillgelegt (Befund 12): die Leisten sind die Ränder des Bandes und Kinder des geclippten
   ScrollView, der Clip malte die Leisten selbst weg (tiefer Scroll = alle vier Leisten weg);
-  mit opaken Pillen war das Band für den Inhalt ohnehin ein No-op — die Pillen SIND die Maske.
+  mit opaken Leisten war das Band für den Inhalt ohnehin ein No-op — die Leisten SIND die Maske.
+
+- **Die Flex-Zeilen-Arithmetik gehört in eine pure Policy — Robolectric misst keine Textbreiten
+  (2026-12-17, #295).** `ui/FlexRow` misst seine Kinder und füttert `ui/FlexRowPolicy.rows()`
+  (Zeilenpackung `sum + width <= available`, exakter Fit bleibt, ein zu breites Kind allein
+  geklemmt) und `positions()`/`gaps()` (`space-between`, `F = available − sum`, `g = F / k`,
+  `r = F % k`, Rest außen→innen, bei gerader Lückenzahl mit ungeradem Rest linke mittlere Lücke;
+  `F < 0` klemmt die Lücken auf 0 und läuft rechts über). Ein Test „langer Sprachname bricht um"
+  wäre gegen `Paint.measureText` (immer 18.0) ein Test der Konstante; die Anordnung wird nur
+  numerisch gepinnt (`FlexRowPolicyTest`) und die Struktur am Layout (`WorkbenchLayoutPolicyTest`),
+  die echte Textbreite beantwortet das Gerät. `GONE`/Breite-0-Kinder liefern 0 und zählen weder
+  in einer Zeile noch als Lücke.
 
 - **Der Canvas eines Kinder-`draw()` ist im INHALTSKoordinatenraum — der Parent wendet die
   eigene Scroll-Verschiebung des Kindes beim Zeichnen an; ein Clip in View-Koordinaten

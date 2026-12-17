@@ -1,5 +1,17 @@
 # Persistence Log
 
+## 2026-12-17 (#295 — Workbench-Design umgesetzt: Ein-Pillen-Raw, Seitenfarbe, Option A, Icons, Raw-Löschen, Tabellen-Icon)
+- **Update** [STATE.md](STATE.md) — Statuskette + Pending #295 (Owner-Gerätecheck offen); Workbench-Abschnittszähler 29.
+- **Update** [state/workbench.md](state/workbench.md) — #295-Abschnitt (Leisten/FlexRow/RowDividerPainter, Farben, Icons, raw_bar_trash, Design/Doku, offener Owner-Check); `sources` um #295; [state/index.md](state/index.md) 29 sections.
+- **Update** [HANDOFF.md](HANDOFF.md) — #295-Kopfeintrag mit Umsetzung und offenem `owner-verdict`.
+- **Update** [CONVENTIONS.md](CONVENTIONS.md) — WorkbenchIconButton 1.2× + Long-Press-Ausnahme `raw_bar_trash`; IME-Icons (`ic_delete_outline`/`ic_send`), Tabellen-Icon aktiv; Raw-/Polished-Leisten, Share-Pair, FlexRow/FlexRowPolicy/RowDividerPainter, Surface-Maske, #295-Icons.
+- **Update** [ARCHITECTURE.md](ARCHITECTURE.md) — WorkbenchActivity-Zeile auf Ein-Pillen-Raw/FlexRow/Surface-Maske/Option A/FlexRowPolicy, Share-Pair flach vs. Modul, `DictationStore.delete`.
+- **Update** [DECISIONS.md](DECISIONS.md) + [decisions/workbench.md](decisions/workbench.md) — #295-Eintrag; Superseded-Hinweise an #270/#291/#265; [decisions/index.md](decisions/index.md) 29, [index.md](index.md) 254 decisions.
+- **Update** [FEATURES.md](../FEATURES.md) + [docs/help.html](../help.html) — nutzersichtbare Sätze zur neuen Leiste/Icons/`raw_bar_trash` (Touch-and-hold), Polished-Bar-Beschreibung ohne Grün.
+- **Update** [pitfalls/workbench.md](pitfalls/workbench.md) — Pillen-Maskierungs-/Kontrast-Fallstricke auf `surface`-Maske umgeschrieben, FlexRow-Lehre ergänzt.
+- **Update (Design):** `docs/design/ui/workbench.css.sketch`/`workbench.html.sketch`/`workbench.html`/`index.html`/`ime.html`/`README.md`; `docs/design/ime-workbench-icon/README.md` + `table.svg`/`ic_workbench-variant-table.xml`.
+- **Verifikation:** Ziel-Tests `:app:testDebugUnitTest --rerun-tasks` 209/0; volle Suite `./gradlew test --rerun-tasks` 1592 Tests / 0 Fehler (app 1213/12 übersprungen, core 324, analyzer 55); `lintDebug` „No issues found."; `assembleRelease` warnungsfrei; `check-ui-mockup.py` 0 Fehler (52 data-ids, 123 Layout-Ids); `check_ui_mockup_test.py` 6/6.
+
 ## 2026-12-17 (#292 — workbench.css.sketch auf reines CSS umgestellt)
 - **Update** [CONVENTIONS.md](CONVENTIONS.md) — Workbench-Design-Bullet: css.sketch ist reine CSS-Regeln (Selektoren auf den Elementen der html.sketch), kein HTML-Baum; Zustandsabhängiges nie im Element-Block.
 - **Update** [docs/design/ui/README.md](../design/ui/README.md) — Rollentabelle + Skizzen-Konvention (reines CSS, Selektor `#id`/`.class`/Tag).

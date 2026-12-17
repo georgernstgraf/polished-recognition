@@ -8,9 +8,10 @@ Settings → About.
 
 ## Where the icon is used
 
-- Active drawable: `app/src/main/res/drawable/ic_workbench.xml` (**variant C**,
-  the filing tray — the owner's pick on 2026-12-12, #283; before that A was
-  active, see "The choice" below for the criteria that first selected A)
+- Active drawable: `app/src/main/res/drawable/ic_workbench.xml` (**variant
+  table**, a table silhouette — top slab with two legs; the owner's #295 design
+  decision of 2026-12-17; before that C, the filing tray, was active since the
+  owner's pick on 2026-12-12, #283, and before that A — see "The choice" below)
 - Wired in: `app/src/main/res/layout/ime_voice_input.xml`
   (`ime_workbench_button`, 36 dp, `scaleType="centerInside"`, tinted by
   `@color/recording_icon_tint`)
@@ -79,6 +80,7 @@ pause, trash, backspace, the keyboard X, the old gear and a share glyph.
 | `variant-h1.svg` / `ic_workbench-variant-h1.xml` | round 2 · **H** workbench | workbench, side view | one wide top slab, two legs, one cross brace — five abutting rectangles |
 | `variant-h2.svg` / `ic_workbench-variant-h2.xml` | round 2 · **H** workbench | workbench with a hammer on it | narrow top slab, one leg pair, a claw hammer lying on the plate (head with a claw notch, thin handle) |
 | `variant-h3.svg` / `ic_workbench-variant-h3.xml` | round 2 · **H** workbench | workbench carcass with drawers | top slab, two side panels, two drawer fronts, each with one handle as an `evenOdd` hole |
+| `table.svg` / `ic_workbench-variant-table.xml` | #295 · table | **table silhouette** (shipped) | one wide top slab (3 units thick) with two 3-unit legs — five abutting rectangles as one path |
 
 `preview.html` is the gallery: every variant at 24 dp (in a 36 dp button),
 36 dp and 1.5×, on `recording_overlay` with `recording_icon_tint` in the light
@@ -153,15 +155,17 @@ stays a single `cp` for the owner's own device comparison.
 
 ## Switching a variant
 
-Variant **C** is the one that is active today (`app/src/main/res/drawable/ic_workbench.xml`
-= variant C, the owner's pick on 2026-12-12); the copy step below is optional
-and only needed to switch to a different variant — the example activates the
-note stack (A) that was active before. One copy step, no build flag, no runtime
-switching. From the repository root:
+Variant **table** is the one that is active today (`app/src/main/res/drawable/ic_workbench.xml`
+= variant table, the #295 design decision of 2026-12-17); the copy step below
+is optional and only needed to switch to a different variant — the example
+activates the note stack (A) that was active before. One copy step, no build
+flag, no runtime switching. From the repository root:
 
 ```bash
-cp docs/design/ime-workbench-icon/ic_workbench-variant-a.xml \
+cp docs/design/ime-workbench-icon/ic_workbench-variant-table.xml \
    app/src/main/res/drawable/ic_workbench.xml
+# then keep android:tint="@color/recording_icon_tint" on the <vector> (the
+# variant files carry no tint — copy it back as in the #295 version).
 ./gradlew installRelease   # or assembleRelease
 ```
 

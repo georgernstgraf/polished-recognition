@@ -11,7 +11,66 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-17: #295 — Workbench-Design: Ein-Pillen-Raw-Leiste, Seitenfarbe statt Grün, Option A, neue Icons, Raw-Löschen, Tabellen-Icon
+
+Der Owner hat die Skizzen in `docs/design/ui/` (`workbench.html.sketch`/`workbench.css.sketch`)
+als fertige Spezifikation freigegeben (Owner-Plan aus der Design-Session). Umsetzung:
+
+- **Raw-Leiste = EINE Pille `raw_bar_one_pill`.** Äußerer `raw_bar_top` ist ein
+  `FrameLayout` mit der opaken Seitenfarbe `@color/surface` als Sticky-Maske und
+  Padding 8/4 dp; darin genau eine Pille `raw_bar_one_pill` (`ui/FlexRow`,
+  `app:flexWrap="true"`) mit flachen 48-dp-Kindern in Skizzen-Reihenfolge:
+  Toggle · Language (`wrap_content`, `minWidth 56dp`, Ellipsis) · Wrap-Spinner
+  (48 dp) · `raw_bar_trash` · Copy · Polish · Share-Pick · Share-Direct.
+  `WorkbenchBarPolicy.twoRows`, die Zeilen-Module `workbench_bar_raw_head.xml`/
+  `workbench_bar_raw_actions.xml` und `SharePair.distributeAsColumns` sind
+  gelöscht; die reine Arithmetik lebt in `ui/FlexRowPolicy` (`rows` = Division
+  der Zeilen, `positions`/`gaps` = Ganzzahl-`space-between` mit außen→innen
+  verteiltem Rest und Tie-Break linke mittlere Lücke). Die Divisions- und
+  Palindrome-Zahlentests stehen in `FlexRowPolicyTest`.
+- **Polished-Leiste Option A.** `ui/FlexRow` (`app:flexWrap="false"`),
+  `justify-content: space-between`, drei feste 48-dp-Quadrate, Share-Paar als
+  das eine Modul `workbench_bar_share.xml` (wrap_content, 96 dp); keine
+  `0dp`/Gewicht-Spalten mehr.
+- **Kein Grün, keine Pille.** Beide Leisten maskieren in `@color/surface`
+  (Q1: optisch transparent wie die Seite, aber opak gegen durchscrollenden
+  Inhalt); `accent_pill.xml` und die Rollen `pill_accent`/`pill_content` sind
+  gelöscht. Icon-/Feld-Tint und Sprach-/Wrap-Text sind die Theme-Textrolle
+  `?android:attr/textColorPrimary`; `SurfacePaletteContrastTest` pinnt die
+  Theme-Paare auf `surface`/`surface_card` und die Verdrahtung.
+- **Trennstriche.** Gemeinsamer `ui/RowDividerPainter` (1 dp × 20 dp
+  `@color/recording_divider`, vertikal mittig in der Zeile, horizontal in der
+  Lücke zwischen sichtbaren Nachbarn derselben Zeile); `ui/FlexRow` und
+  `ui/DividedRow` (Share-Modul) nutzen ihn. Nie zwischen Zeilen.
+- **Neue Icons.** `ic_copy` (zwei überlappende abgerundete Rechtecke, Outline),
+  `ic_share` (runde Drei-Knoten), `ic_delete_outline` (sauberer Outline-Papierkorb
+  mit Deckel/Griff, weiter 24 dp/1.6, ohne eigenen Tint), `ic_polish` (24 dp,
+  EIN aufrechter vierzackiger Stern; die 180°-Drehung an `raw_bar_polish`
+  entfällt), Papierflieger in `ic_send` (`#FF000000`, IME tintet am Usage-Site)
+  und `ic_share_target_placeholder` (untinted, `@color/text_primary_enabled`).
+- **`raw_bar_trash`.** Tap zeigt nur den Toast-Hinweis
+  `workbench_delete_dictation_hint` („Touch and hold this button to delete the
+  whole dictation."), löscht nie; Long-Press löscht das GESAMTE Diktat
+  (Raw + Polished + gespeicherter Eintrag) sofort, ohne Dialog/Undo.
+  Content-Description/Tooltip: `workbench_delete_dictation` („Delete the whole
+  dictation — touch and hold"). `DictationStore.delete(id)` neu; Enable
+  `deleteDictation = hasRaw && !polishing` (leerer Compose-Slot/Leftover/Polish
+  disabled); im Compose-Slot nur in-memory leeren (Seite bleibt), gespeichert
+  `store.delete(id)` + `reload(Selection.Stored(id))` → `applyPages`-Fallback
+  auf frischen Compose-Slot; Take/Controller bleiben unberührt.
+- **IME-Workbench-Icon.** Tabellen-Silhouette (`table.svg` /
+  `ic_workbench-variant-table.xml`, 24×24, eine Füllfarbe,
+  `ic_workbench.xml` mit `android:tint="@color/recording_icon_tint"`); löst
+  Variante C (Ablage) ab.
+
+**Abgelöst** sind die Leisten-Regeln aus #270/#291 (grüne `accent_pill`,
+vier/„drei Leisten gleich"), #265 (`WorkbenchBarPolicy.twoRows`, Spalten,
+`DividedRow` als Pillen-Wurzel) und der #288-Zeilenmodul-Zuschnitt; das
+Tipp-Modell (#288 Q1), die #291-Trennstrich-View und das Kleben bleiben.
+
 ## 2026-12-16: #291 — ZWEI Leisten plus fetter Trennstrich: die Naht-Leiste fällt, alle Funktionen bleiben per Icon erreichbar
+
+> **Leisten-Regeln abgelöst durch #295 (2026-12-17): Ein-Pillen-Raw-Leiste, Seitenfarbe statt Grün, Option A, neue Icons, Raw-Löschen, Tabellen-Icon.**
 
 Der Owner hat die mittlere Leiste entfernt haben wollen („Werkbank: Mittelstreifen
 entfernt") und eine Icon-Prüfung verlangt. Die #288-Naht-Leiste war eine
@@ -327,6 +386,8 @@ revidiert Sandwich-Regel 7 (dort inline markiert):
 
 ## 2026-12-10: Feedback-Runde #270 — EINE blassgrüne Pille für alle vier Leisten, der Teilen-Dummy, ✦ auf 180°, dezente Glyphen
 
+> **Abgelöst durch #295 (2026-12-17): die grüne `accent_pill` und die Rollen `pill_accent`/`pill_content` sind gelöscht (Leisten in `@color/surface`, Icons `?android:attr/textColorPrimary`); ✦ steht aufrecht (ein Stern). Der Teilen-Dummy bleibt (jetzt Papierflieger).**
+
 Die erste Owner-Abnahme-Runde zum fertigen Sandwich (die Abnahme ist die Session selbst) ergab
 sechs Befunde; sie laufen als EINE Issue mit 6-Punkte-Checkliste (#270), Commit `64cec85`.
 Diese Entscheidung revidiert Teile des Sandwich-Vertrags vom 2026-12-09 (Regeln 3, 4, 12, 13 —
@@ -376,6 +437,8 @@ dort inline markiert).
   Stickyness selbst blieb unangetastet (Owner: „perfekt").]**
 
 ## 2026-12-10: Feedback-Runde #270, Befund 12 — das Band-Clipping fliegt ganz raus; die opaken Pillen sind die EINE Maske
+
+> **Abgelöst durch #295 (2026-12-17): die opake Maske ist jetzt `@color/surface` (Seitenfarbe) statt `pill_accent`; das Band-Clipping bleibt gelöscht.**
 
 Der Owner testete den Befund-9-Fix am opo (Screenshot 21:49, tief gescrolltes offenes Feld):
 der Text rendert (die Koordinatenraum-Fixierung von Befund 9 war wirksam — kein Schwarz
@@ -584,6 +647,8 @@ unteren rand, bis sie wegscrollen". Das ist CSS `position: sticky` mit `top: 0` 
   `requestChildRectangleOnScreen` bleibt `false`, `app/lint.xml`.
 
 ## 2026-12-10: #265 — die Pille bricht NACH der Sprachwahl um; die Zeile zeichnet ihre Trennstriche selbst; 56 dp sind der Boden, nicht die Messung
+
+> **Abgelöst durch #295 (2026-12-17): kein Umbruch „nach der Sprachwahl" mehr, sondern `ui/FlexRow` + `FlexRowPolicy` (`flex-wrap: wrap`, feste 48-dp-Kinder, `space-between` in jeder Zeile); die 56-dp-Sprachuntergrenze bleibt. `WorkbenchBarPolicy.twoRows` ist gelöscht.**
 
 Der Owner (Epik #249, Regel 10): „es dürfen 2 Reihen werden auf kleinen Handys … `{display: flex;
 flex-wrap: wrap; justify-content: space-around;}`. und lass die zwischenräume optisch etwas

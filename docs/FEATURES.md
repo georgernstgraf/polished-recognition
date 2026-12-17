@@ -3,6 +3,13 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The Workbench bars sit on the page colour with one raw pill of flat 48-pixel
+  buttons, a polished bar of fixed buttons, and the trash in the raw bar deletes
+  the whole dictation on a touch-and-hold (a tap only explains the gesture); the
+  new icons show a copy pair, a round share glyph, an outline bin, one upright
+  polish star and a paper plane, and the keyboard's Workbench button wears a
+  table silhouette. (2026-12-17, #295)
+
 - The voice bar's bottom row keeps clear of the navigation bar also with
   Samsung One UI 3-button navigation: the keyboard takes the navigation-bar
   floor relative to its own window, so a missing or smaller visible inset
