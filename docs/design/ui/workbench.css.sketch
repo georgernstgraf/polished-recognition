@@ -44,6 +44,7 @@ screen:not(.roh-offen):not(.poliert-offen) scroll#workbench_polished_preview_scr
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
+    align-items: center;
 }
 
 screen:not(.roh-offen):not(.poliert-offen) spacer { flex-grow: 0; }
@@ -68,13 +69,13 @@ screen:not(.roh-offen):not(.poliert-offen) spacer { flex-grow: 0; }
 #workbench_empty_hint { margin-top: 4px; font-size: 12px; color: theme-text-grau; }
 
 #raw_bar_top { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; margin-top: 8px; padding: 0 4px 0 8px; background: launcher-gruen; border: 1px solid theme-linie; border-radius: 24px; }
-#raw_bar_toggle { flex: 0 0 48px; height: 48px; color: pill-text; }
-#raw_bar_language { flex: 1 1 auto; min-width: 56px; color: pill-text; }
-#raw_bar_wrap { flex: 0 0 44px; height: 48px; text-align: center; color: pill-text; }
-#raw_bar_polish { flex: 1 1 0; min-width: 48px; height: 48px; color: pill-text; }
-#raw_bar_copy { flex: 1 1 0; min-width: 48px; height: 48px; color: pill-text; }
-#raw_bar_one_pill .bar_share_pick { flex: 1 1 0; min-width: 48px; height: 48px; color: pill-text; }
-#raw_bar_one_pill .bar_share_direct { flex: 1 1 0; min-width: 48px; height: 48px; }
+#raw_bar_toggle { flex: none; width: 48px; height: 48px; color: pill-text; }
+#raw_bar_language { flex: none; min-width: 56px; max-width: 100%; color: pill-text; }
+#raw_bar_wrap { flex: none; width: 48px; height: 48px; text-align: center; color: pill-text; }
+#raw_bar_polish { flex: none; width: 48px; height: 48px; color: pill-text; }
+#raw_bar_copy { flex: none; width: 48px; height: 48px; color: pill-text; }
+#raw_bar_one_pill .bar_share_pick { flex: none; width: 48px; height: 48px; color: pill-text; }
+#raw_bar_one_pill .bar_share_direct { flex: none; width: 48px; height: 48px; }
 
 #workbench_raw_preview_scroll { padding: 0 8px; overflow-y: auto; }
 #workbench_raw_preview { padding: 8px 0; font-size: 14px; color: theme-text-dezent; }
