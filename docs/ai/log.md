@@ -1,5 +1,13 @@
 # Persistence Log
 
+## 2026-12-17 (#296 — Release 1.7.0/10700 ausgeliefert; CI-Test-Leak-Fix)
+
+- **Release:** Bump `72f139c` (1.7.0/10700, Whatsnew 490 Zeichen), Tag `v1.7.0` auf dem Bump, static `GIT_HASH`-Pin `04f08c7`. `release.yml` `50026091136` grün (Play Alpha `Successfully committed 15504467083853329372`, GitHub-Release `v1.7.0` mit AAB 2.128.428 B + APK 2.800.950 B); `fdroid-apk.yml` `50026091126` grün.
+- **CI-Test-Leak:** `50026074528` rot mit 164 Fehlschlägen („No space left on device"), Ursache war der neue #296-Test `VoiceSessionControllerTest > sessionCallerPackage is reset in beginRecording` ohne `cancel()` im `finally`; der Live-`AudioRecord` füllte das `PrivateTmp`-tmpfs des Runners und war auch der Grund für den OOM-Kill des Runner-Dienstes am 10:01 (Service am 17:24 neu gestartet). Fix `e229f2a`; Repro unter 2-GB-tmpfs (Suite grün, max. transient ~2 GB), `build.yml` `50106326770` grün in 7m44s.
+- **Geräte:** Pixel 10a `68251JEA307489` und A03 `R7SRB06XF5K` auf `1.7.0`/`10700` in place installiert und per dumpsys verifiziert; 7T `f6de166c` nicht angeschlossen.
+- **Update** [state/build-release.md](state/build-release.md)/[STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md)/[pitfalls/testing.md](pitfalls/testing.md) — v1.7.0-Abschnitt, Status/Pending/Device-Notes, Leak-Fallstrick.
+- **F-Droid:** Seite am 2026-12-17 noch auf **1.6.2 (10602)** (added 2026-12-16); 1.7.0 (10700) Pickup erwartet ~3–5 Tage nach dem Tag (~2026-12-20/21).
+
 ## 2026-12-17 (#296 — Owner-Verdikt OK: #296 und #295 geschlossen; Minor-Release 1.7.0 vorbereitet)
 - **Issue:** #296 abgenommen (Owner-Verdikt OK am Gerät) und geschlossen; `owner-verdict`-Label bleibt als Protokoll. #295 auf Owner-Anweisung als durch #296 abgedeckt geschlossen (formaler Sub-Issue-Link zu #296 gelöst, Close-Kommentar `superseded by #296`).
 - **Update** [STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md)/[state/workbench.md](state/workbench.md) — #296 und #295 auf abgenommen/geschlossen.

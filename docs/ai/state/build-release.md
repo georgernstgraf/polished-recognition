@@ -11,6 +11,14 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
+## v1.7.0 release — what shipped (2026-12-17, #296)
+
+- **Bump:** `versionCode 10700` / `versionName 1.7.0`, bump commit `72f139c` (version + whatsnew) + static `GIT_HASH` pin `04f08c7` to the bump, tag `v1.7.0` on `72f139c`. Whatsnew **490 chars** (Play limit 500). Minor release after the #296 owner verdict; includes the workbench redesign (#295/#296), line wrap at the delivery boundary, summary share headline, digit-field handover, short-take discard, keyboard handover and token rollback.
+- **CI:** release.yml `50026091136` green, Play Alpha upload verified IN THE LOG: `Successfully committed 15504467083853329372`; fdroid-apk.yml `50026091126` green; GitHub release `v1.7.0` assets AAB 2,128,428 B + APK 2,800,950 B. build.yml `50106326770` green in 7m44s on `e229f2a`.
+- **Test leak found and fixed (`e229f2a`):** the first main build `50026074528` failed with 164 tests because `VoiceSessionControllerTest > sessionCallerPackage is reset in beginRecording` (added in #296) left a second `controller.start {}` live without cleanup; Robolectric's shadow `AudioRecord` filled the runner's private `/tmp` tmpfs (`PrivateTmp`, cgroup `MemoryHigh=16G`) to ~16 GB, which also explains the OOM kill of the runner service at 10:01 (it had been `failed (Result: oom-kill)`, hence offline; restarted 17:24). The test now cancels the take in `finally`; repro under a 2 GB tmpfs and the full suite pass.
+- **Devices:** **Pixel 10a `68251JEA307489`** (Android 17) and **A03 `R7SRB06XF5K`** (Android 13) on `1.7.0`/`10700` in place (`installRelease`, `versionCode=10700`/`versionName=1.7.0` verified via dumpsys). OnePlus 7T `f6de166c` was not attached.
+- **F-Droid:** site listed **1.6.2 (10602)** (added 2026-12-16) when checked on 2026-12-17; **1.7.0 (10700)** pending, pickup expected ~3–5 days after the 2026-12-17 tag (~2026-12-20/21).
+
 ## #273 — Umzug auf den Self-hosted Runner auf think (2026-12-11, abgeschlossen)
 
 - **Runner:** repo-scoped `think-polished` auf think (agentId 22, Runner v2.339.0), Systemnutzer **`ghrunner`** (uid 1003, Home 0750), systemd-Unit `actions.runner.georgernstgraf-polished-recognition.think-polished.service` (`active`, `enabled`) aus `svc.sh` plus Drop-in `…service.d/10-hardening.conf`. Labels `self-hosted, Linux, X64, think` (`config.sh --labels think` ergänzt die drei Defaults). Der claw-Runner ist abgebaut (V10), der catchlogx-Runner auf claw blieb unangetastet.
