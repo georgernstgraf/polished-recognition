@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-17 (#296 — Owner-Verdikt OK: #296 und #295 geschlossen; Minor-Release 1.7.0 vorbereitet)
+- **Issue:** #296 abgenommen (Owner-Verdikt OK am Gerät) und geschlossen; `owner-verdict`-Label bleibt als Protokoll. #295 auf Owner-Anweisung als durch #296 abgedeckt geschlossen (formaler Sub-Issue-Link zu #296 gelöst, Close-Kommentar `superseded by #296`).
+- **Update** [STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md)/[state/workbench.md](state/workbench.md) — #296 und #295 auf abgenommen/geschlossen.
+- **Release:** Minor-Release 1.7.0/10700 vorbereitet.
+
+
 ## 2026-12-17 (#296 — Workbench-Feinschliff + Line-Wrap an der Auslieferungsgrenze)
 - **Code:** flaches Share-Paar in beiden Leisten, `workbench_bar_share.xml`/`DividedRow`/`RowDividerPainter` gelöscht, `SharePair` 24-dp-`DrawableWrapper`, `FlexRow` ohne Striche, Spinner nach ✦; `TranscriptionPipeline` ungebrochen ohne `callerPackage`, `VoiceSessionController.sessionCallerPackage`/`wrapForDelivery`, `WorkbenchActivity.deliver`/`sharePayload` wrappen global genau einmal.
 - **Update** [state/workbench.md](state/workbench.md) + [STATE.md](STATE.md) + [HANDOFF.md](HANDOFF.md) — #296-Abschnitt, Pending mit owner-verdict, Workbench-Zähler 30.
