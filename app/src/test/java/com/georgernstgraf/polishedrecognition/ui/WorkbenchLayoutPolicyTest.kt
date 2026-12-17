@@ -1075,7 +1075,7 @@ class WorkbenchLayoutPolicyTest {
      * owner's sketch): a 48-dp clickable target, the 16-dp chevron and the
      * 26-dp field icon 2 dp apart, and NO colour of its own — the tint is
      * adopted per bar in `ui/FieldToggle` (every bar pins the same
-     * `pill_content` since #270, but the adoption rule is what keeps this
+     * `?android:attr/textColorPrimary` since #295, but the adoption rule is what keeps this
      * file colour-free).
      *
      * #288 (owner decision Q1): only the RAW field still has this button —
@@ -1212,7 +1212,7 @@ class WorkbenchLayoutPolicyTest {
         if (weighted.isNotEmpty()) {
             violations += "the Raw pill carries no weights any more (#295): $weighted"
         }
-        assertWithMessage("the flatt Raw pill is not as specified:\n" +
+        assertWithMessage("the flat Raw pill is not as specified:\n" +
             violations.joinToString("\n")).that(violations).isEmpty()
 
         val trash = elements.first { it.attributes["android:id"] == "@+id/raw_bar_trash" }

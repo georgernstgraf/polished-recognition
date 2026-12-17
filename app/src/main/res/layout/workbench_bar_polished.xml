@@ -15,15 +15,22 @@
   #288/#291 (owner decision Q1): the bar carries no access button since
   #288 — a TAP on the Polished text toggles the field. #259: no polish
   button either (polish again is the Raw bar's ✦).
+
+  `tools:ignore="Overdraw"` is the same lint FALSE POSITIVE as in
+  workbench_field_toggle.xml: the bar is included into the scrolled content
+  and masks the text scrolling under it (#295 Q1); it is never an activity
+  root.
 -->
 <com.georgernstgraf.polishedrecognition.ui.FlexRow xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@color/surface"
     android:paddingStart="4dp"
     android:paddingEnd="4dp"
-    app:flexWrap="false">
+    app:flexWrap="false"
+    tools:ignore="Overdraw">
 
     <ImageButton
         android:id="@+id/polished_bar_trash"

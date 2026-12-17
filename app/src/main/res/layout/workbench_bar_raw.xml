@@ -21,14 +21,22 @@
   outer bar paints the opaque page-colour mask), icon/field tint is the theme
   text role `?android:attr/textColorPrimary`; the ✦ stands upright (single
   star, no 180° rotation any more).
+
+  `tools:ignore="Overdraw"` is the same lint FALSE POSITIVE as in
+  workbench_field_toggle.xml: the detector guesses the hosting activity theme
+  and reads this bar's page-colour mask as overdrawing the window; the bar is
+  never an activity root, it is included INTO the scrolled content and masks
+  the text scrolling under it (#295 Q1).
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@color/surface"
     android:paddingStart="8dp"
-    android:paddingEnd="4dp">
+    android:paddingEnd="4dp"
+    tools:ignore="Overdraw">
 
     <com.georgernstgraf.polishedrecognition.ui.FlexRow
         android:id="@+id/raw_bar_one_pill"

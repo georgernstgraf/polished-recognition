@@ -301,12 +301,19 @@
                  the <include> are applied only together with an explicit
                  width AND height (Android docs).
                  ======================================================== -->
+            <!-- #295: `bar_share_pick`/`bar_share_direct` exist twice on the
+                 page BY DESIGN (flat siblings in the Raw pill and the share
+                 module included in the Polished bar); they are resolved only
+                 from each bar's own root via ui/SharePair, never from the
+                 activity root. Lint's DuplicateIncludedIds is the expected
+                 finding for that pattern. -->
             <include
                 android:id="@+id/raw_bar_top"
                 layout="@layout/workbench_bar_raw"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp" />
+                android:layout_marginTop="8dp"
+                tools:ignore="DuplicateIncludedIds" />
 
             <!--
               #256: the CAPTION ROW that used to stand here (chevron · "Raw" ·
@@ -533,7 +540,8 @@
                 android:id="@+id/polished_bar_bottom"
                 layout="@layout/workbench_bar_polished"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
+                android:layout_height="wrap_content"
+                tools:ignore="DuplicateIncludedIds" />
         </LinearLayout>
     </com.georgernstgraf.polishedrecognition.ui.StableScrollView>
 </LinearLayout>

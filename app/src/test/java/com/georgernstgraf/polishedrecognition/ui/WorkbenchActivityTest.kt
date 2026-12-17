@@ -1934,7 +1934,7 @@ class WorkbenchActivityTest {
     /**
      * #253: the tint comes from the bar's LAYOUT, not from code — the access
      * button wears exactly the ColorStateList of an action button of its own
-     * bar (`pill_content` on every bar since #270), on the chevron and on
+     * bar (`?android:attr/textColorPrimary` since #295), on the chevron and on
      * the field icon.
      */
     @Test

@@ -1,10 +1,12 @@
 package com.georgernstgraf.polishedrecognition.ui
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import com.georgernstgraf.polishedrecognition.R
 
 /**
@@ -59,6 +61,9 @@ internal class FlexRow @JvmOverloads constructor(
         }
     }
 
+    // The per-pass line/placement lists are the measurement's own result and
+    // die with the pass; keeping them as fields would leak stale views.
+    @SuppressLint("DrawAllocation")
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val widthMode = MeasureSpec.getMode(widthMeasureSpec)
         val widthSize = MeasureSpec.getSize(widthMeasureSpec)
@@ -70,8 +75,8 @@ internal class FlexRow @JvmOverloads constructor(
         }
 
         val children = (0 until childCount).map { getChildAt(it) }
-        val visible = children.filter { it.visibility == VISIBLE }
-        val widths = IntArray(childCount) { 0 }
+        val visible = children.filter { it.isVisible }
+        val widths = IntArray(childCount)
 
         for (child in visible) {
             val lp = child.layoutParams
