@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- #295: the Workbench bar rows are flex containers (ui/FlexRow). -->
+    <declare-styleable name="FlexRow">
+        <!-- true: wrap lines (Raw pill); false: one line, space-between (Polished bar). -->
+        <attr name="flexWrap" format="boolean" />
+    </declare-styleable>
+</resources>

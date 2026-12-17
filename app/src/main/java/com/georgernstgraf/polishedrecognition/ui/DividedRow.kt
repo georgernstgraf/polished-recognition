@@ -2,12 +2,9 @@ package com.georgernstgraf.polishedrecognition.ui
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Paint
 import android.util.AttributeSet
 import android.view.View
 import android.widget.LinearLayout
-import androidx.core.content.ContextCompat
-import com.georgernstgraf.polishedrecognition.R
 
 /**
  * #265 — a row that draws its OWN fine divider strokes between visible
@@ -39,10 +36,7 @@ internal class DividedRow @JvmOverloads constructor(
     defStyleAttr: Int = 0,
 ) : LinearLayout(context, attrs, defStyleAttr) {
 
-    private val strokePx = ((1 * resources.displayMetrics.density).toInt()).coerceAtLeast(1)
-    private val strokeHeightPx = (20 * resources.displayMetrics.density).toInt()
-    private val paint = Paint().apply { isAntiAlias = true }
-    private val strokeColor = ContextCompat.getColor(context, R.color.recording_divider)
+    private val painter = RowDividerPainter(context)
 
     /**
      * #265: called with the width this row is about to be measured WITH, before
@@ -62,22 +56,13 @@ internal class DividedRow @JvmOverloads constructor(
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
         if (orientation != HORIZONTAL) return
-        paint.color = strokeColor
-        val top = (height - strokeHeightPx) / 2f
-        val bottom = top + strokeHeightPx
+        val centerY = height / 2f
         var previous: View? = null
         for (index in 0 until childCount) {
             val child = getChildAt(index)
             if (child.visibility != VISIBLE) continue
             previous?.let { left ->
-                val x = (left.right + child.left) / 2f
-                canvas.drawRect(
-                    x - strokePx / 2f,
-                    top,
-                    x + strokePx / 2f,
-                    bottom,
-                    paint,
-                )
+                painter.drawBetween(canvas, left.right, child.left, centerY)
             }
             previous = child
         }
