@@ -752,8 +752,14 @@ class TranscriptionPipelineTest {
             assertThat(outcomes.single().llmError).isEqualTo(failure.message)
         }
 
+    /**
+     * #296: the line wrap moved out of the pipeline to the delivery boundary
+     * (`VoiceSessionController`), so both branches return the unwrapped text
+     * even with a wrap width configured — the controller's wrap tests cover
+     * the foreign/own/null package rules.
+     */
     @Test
-    fun `raw mode wraps output at configured width`() = runBlocking {
+    fun `raw mode returns the unwrapped text regardless of wrap width`() = runBlocking {
         settingsStore.rawMode = true
         settingsStore.wrapWidth = 80
         mockSttSuccess()
@@ -761,12 +767,12 @@ class TranscriptionPipelineTest {
         val result = pipeline.transcribe(listOf(lincolnFile))
 
         assertThat(result.isSuccess).isTrue()
-        assertThat(result.getOrNull()).isEqualTo(LineWrapPolicy.wrap(lincolnGermanText, 80))
-        assertThat(result.getOrNull()).contains("\n")
+        assertThat(result.getOrNull()).isEqualTo(lincolnGermanText)
+        assertThat(result.getOrNull()).doesNotContain("\n")
     }
 
     @Test
-    fun `LLM mode wraps output at configured width`() = runBlocking {
+    fun `LLM mode returns the unwrapped text regardless of wrap width`() = runBlocking {
         settingsStore.rawMode = false
         settingsStore.wrapWidth = 90
         mockSttSuccess()
@@ -775,50 +781,18 @@ class TranscriptionPipelineTest {
         val result = pipeline.transcribe(listOf(lincolnFile))
 
         assertThat(result.isSuccess).isTrue()
-        assertThat(result.getOrNull()).isEqualTo(LineWrapPolicy.wrap(lincolnGermanText, 90))
-    }
-
-    @Test
-    fun `wrap width zero returns output unwrapped`() = runBlocking {
-        settingsStore.rawMode = true
-        settingsStore.wrapWidth = 0
-        mockSttSuccess()
-
-        val result = pipeline.transcribe(listOf(lincolnFile))
-
-        assertThat(result.isSuccess).isTrue()
         assertThat(result.getOrNull()).isEqualTo(lincolnGermanText)
     }
 
     @Test
-    fun `per-app override wins over the global wrap width`() = runBlocking {
-        settingsStore.rawMode = true
+    fun `manual polish returns the unwrapped model answer`() = runBlocking {
         settingsStore.wrapWidth = 35
-        RuntimeEnvironment.getApplication().getSharedPreferences("known_apps", 0)
-            .edit()
-            .putString(
-                "known_apps",
-                """{"com.microsoft.office.outlook":{"label":"Outlook","lastSeenMs":1,"wrapWidth":120}}"""
-            )
-            .commit()
-        mockSttSuccess()
+        mockChatSuccess(lincolnGermanText)
 
-        val result = pipeline.transcribe(listOf(lincolnFile), "com.microsoft.office.outlook")
+        val result = pipeline.polish("raw input", null)
 
         assertThat(result.isSuccess).isTrue()
-        assertThat(result.getOrNull()).isEqualTo(LineWrapPolicy.wrap(lincolnGermanText, 120))
-    }
-
-    @Test
-    fun `null caller package uses the global wrap width`() = runBlocking {
-        settingsStore.rawMode = true
-        settingsStore.wrapWidth = 35
-        mockSttSuccess()
-
-        val result = pipeline.transcribe(listOf(lincolnFile), null)
-
-        assertThat(result.isSuccess).isTrue()
-        assertThat(result.getOrNull()).isEqualTo(LineWrapPolicy.wrap(lincolnGermanText, 35))
+        assertThat(result.getOrNull()).isEqualTo(lincolnGermanText)
     }
 
     /**

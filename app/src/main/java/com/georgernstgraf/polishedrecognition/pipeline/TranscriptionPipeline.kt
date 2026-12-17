@@ -66,14 +66,13 @@ class TranscriptionPipeline(
 
     suspend fun transcribe(
         audioFiles: List<File>,
-        callerPackage: String? = null,
         onStageChange: ((TranscriptionStage) -> Unit)? = null
     ): Result<String> = withContext(Dispatchers.IO) {
         val sttConfig = settingsStore.sttProvider
             ?: return@withContext Result.failure(Exception("STT provider not configured"))
 
         onStageChange?.invoke(TranscriptionStage.RequestingStt)
-        finishTranscription(runStt(audioFiles, sttConfig), callerPackage, onStageChange)
+        finishTranscription(runStt(audioFiles, sttConfig), onStageChange)
     }
 
     /**
@@ -116,7 +115,6 @@ class TranscriptionPipeline(
      */
     suspend fun finishTranscription(
         sttResult: Result<SttResult>,
-        callerPackage: String? = null,
         onStageChange: ((TranscriptionStage) -> Unit)? = null
     ): Result<String> = withContext(Dispatchers.IO) {
         if (sttResult.isFailure) return@withContext Result.failure(
@@ -126,7 +124,6 @@ class TranscriptionPipeline(
         val raw = sttResult.getOrThrow()
         val rawMode = settingsStore.rawMode || forceRawMode
         val targetLanguage = settingsStore.targetLanguage
-        val wrapWidth = settingsStore.wrapWidthFor(callerPackage)
         val whisper = raw.copy(text = raw.text.trim())
 
         // Persistent STT evidence (#115): chunk count + per-chunk text
@@ -171,7 +168,9 @@ class TranscriptionPipeline(
 
         if (rawMode) {
             onOutcome?.invoke(PipelineOutcome(rawText = whisper.text, rawMode = true))
-            return@withContext Result.success(LineWrapPolicy.wrap(whisper.text, wrapWidth))
+            // #296: the line wrap sits at the delivery boundary
+            // (VoiceSessionController), never in the pipeline.
+            return@withContext Result.success(whisper.text)
         }
 
         val llmConfig = settingsStore.llmProvider
@@ -257,7 +256,8 @@ class TranscriptionPipeline(
                 llmResponse = polished
             )
         )
-        Result.success(LineWrapPolicy.wrap(polished, wrapWidth))
+        // #296: unwrapped — the delivery boundary wraps for foreign apps.
+        Result.success(polished)
     }
 
     /**
@@ -267,8 +267,9 @@ class TranscriptionPipeline(
      *
      * Deliberately independent of `raw_mode` (the Workbench asks for a polish
      * explicitly) and it never writes `targetLanguage` or any preference: the
-     * spinner's choice lives for this dictation only. Returns the trimmed
-     * model answer; the caller owns the polished slot and the clipboard.
+     * spinner's choice lives for this dictation only. Returns the trimmed,
+     * UNWRAPPED model answer (#296); the caller owns the polished slot and the
+     * clipboard (which wraps globally on delivery).
      */
     suspend fun polish(rawText: String, targetLanguage: String?): Result<String> =
         withContext(Dispatchers.IO) {

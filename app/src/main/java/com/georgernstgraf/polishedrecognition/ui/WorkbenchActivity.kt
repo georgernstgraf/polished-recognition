@@ -35,6 +35,7 @@ import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.config.LanguageOptions
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
 import com.georgernstgraf.polishedrecognition.delivery.ClipboardDelivery
+import com.georgernstgraf.polishedrecognition.pipeline.LineWrapPolicy
 import com.georgernstgraf.polishedrecognition.dictation.Dictation
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
 import com.georgernstgraf.polishedrecognition.network.ReconnectMonitor
@@ -1024,12 +1025,26 @@ class WorkbenchActivity : Activity() {
         })
     }
 
+    /**
+     * #296: the ONE clipboard path — the global line wrap (`settings.wrapWidth`)
+     * is applied here exactly once to what leaves the app: Copy Raw, Copy
+     * Polished, auto-copy on Raw focus loss, the polish result and the IME
+     * arrival. The fields and the [DictationStore] stay unwrapped.
+     */
     private fun deliver(text: String, notify: Boolean) {
-        if (!ClipboardDelivery.deliver(this, text, getString(R.string.workbench_title))) return
+        val payload = LineWrapPolicy.wrap(text, settings.wrapWidth)
+        if (!ClipboardDelivery.deliver(this, payload, getString(R.string.workbench_title))) return
         if (notify) {
             Toasts.short(this, getString(R.string.workbench_delivered))
         }
     }
+
+    /**
+     * #296: the one share payload — the global line wrap applied exactly once
+     * to Raw and Polished, for the chooser and the direct send alike.
+     */
+    private fun sharePayload(text: String): String =
+        LineWrapPolicy.wrap(text, settings.wrapWidth)
 
     /**
      * #250/#256: the ONE copy path of the Raw bar (both copies bind to it) —
@@ -2047,15 +2062,16 @@ class WorkbenchActivity : Activity() {
      */
     private fun shareRaw() {
         commitEdits()
-        shareVisibleText(rawField.text.toString(), summaryOfShownPage())
+        shareVisibleText(sharePayload(rawField.text.toString()), summaryOfShownPage())
     }
 
     /**
      * #244 (share wave): share the POLISHED text. Polished is read-only —
      * nothing to commit; the visible text is the truth. #271: same subject.
+     * #296: the payload is wrapped globally like the Raw one.
      */
     private fun sharePolished() {
-        shareVisibleText(polishedField.text.toString(), summaryOfShownPage())
+        shareVisibleText(sharePayload(polishedField.text.toString()), summaryOfShownPage())
     }
 
     /**
@@ -2065,12 +2081,12 @@ class WorkbenchActivity : Activity() {
      */
     private fun shareRawDirect() {
         commitEdits()
-        shareDirectly(rawField.text.toString(), summaryOfShownPage())
+        shareDirectly(sharePayload(rawField.text.toString()), summaryOfShownPage())
     }
 
     /** #264: the DIRECT send of the Polished pair — read-only, no commit. */
     private fun sharePolishedDirect() {
-        shareDirectly(polishedField.text.toString(), summaryOfShownPage())
+        shareDirectly(sharePayload(polishedField.text.toString()), summaryOfShownPage())
     }
 
     /**

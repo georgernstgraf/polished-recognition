@@ -48,8 +48,8 @@ class VoiceSessionControllerSecondaryTest {
             apiToken = "token",
             model = "large-v3"
         )
-        coEvery { pipeline.transcribe(any(), any(), any()) } returns Result.success("hi")
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns Result.success("hi")
+        coEvery { pipeline.transcribe(any(), any()) } returns Result.success("hi")
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success("hi")
         coEvery { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns
             mockSttCall(Response.success(SttResponse(text = "hi", language = null)))
     }
@@ -145,6 +145,48 @@ class VoiceSessionControllerSecondaryTest {
         val done = secondary.filterIsInstance<VoiceSessionController.Event.Completed>()
         assertThat(done).hasSize(1)
         assertThat(done.single().result.getOrNull()).isEqualTo("hi")
+    }
+
+    /**
+     * #296: the bound RecognitionService path (secondary-only, caller package
+     * from the calling UID) wraps a foreign caller at the delivery boundary —
+     * global width or the per-app override — while the app's own package
+     * (delegated way into our own app) stays unwrapped.
+     */
+    @Test
+    fun `secondary-only delivery wraps foreign callers and keeps the own package unwrapped`() {
+        val long = "eins zwei drei vier fünf sechs sieben acht neun zehn elf zwölf"
+        coEvery { pipeline.transcribe(any(), any()) } returns Result.success(long)
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success(long)
+        settings.wrapWidth = 12
+        // Per-app override for the foreign caller — seeded before the store's
+        // first known-apps read so its cache sees it.
+        RuntimeEnvironment.getApplication().getSharedPreferences("known_apps", 0)
+            .edit()
+            .putString(
+                "known_apps",
+                """{"com.microsoft.office.outlook":{"label":"Outlook","lastSeenMs":1,"wrapWidth":30}}"""
+            )
+            .commit()
+
+        fun deliver(caller: String?): String {
+            val controller = newController()
+            val secondary = mutableListOf<VoiceSessionController.Event>()
+            try {
+                controller.startShared { secondary.add(it) }
+            } catch (_: Throwable) {
+            }
+            controller.stopAndTranscribe(caller)
+            controller.awaitState(VoiceSessionController.State.IDLE)
+            val done = secondary.filterIsInstance<VoiceSessionController.Event.Completed>()
+            assertThat(done).hasSize(1)
+            return done.single().result.getOrThrow()
+        }
+
+        assertThat(deliver("com.example.chat")).isEqualTo(LineWrapPolicy.wrap(long, 12))
+        assertThat(deliver(RuntimeEnvironment.getApplication().packageName)).isEqualTo(long)
+        assertThat(deliver("com.microsoft.office.outlook"))
+            .isEqualTo(LineWrapPolicy.wrap(long, 30))
     }
 
     @Test

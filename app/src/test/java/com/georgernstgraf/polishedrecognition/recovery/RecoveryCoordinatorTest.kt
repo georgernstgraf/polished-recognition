@@ -110,7 +110,7 @@ class RecoveryCoordinatorTest {
 
         coEvery { replay.replay(session, any()) } returns
             Result.failure(IllegalStateException("still broken"))
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns Result.success("x")
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success("x")
 
         assertThat(coordinator.startAuto(listOf(summaryOf(session)))).isTrue()
         assertThat(coordinator.shouldAutoRecover(summaryOf(session))).isFalse()
@@ -140,7 +140,7 @@ class RecoveryCoordinatorTest {
         seed(session, failureClass = "TRANSIENT")
         coEvery { replay.replay(session, any()) } returns
             Result.failure(IllegalStateException("offline"))
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns Result.success("x")
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success("x")
 
         assertThat(coordinator.startAuto(listOf(summaryOf(session)))).isTrue()
         assertThat(coordinator.shouldAutoRecover(summaryOf(session))).isFalse()
@@ -152,7 +152,7 @@ class RecoveryCoordinatorTest {
         seed(session, failureClass = "TRANSIENT")
         coEvery { replay.replay(session, any()) } returns
             Result.success(JournalReplay.ReplayResult("hallo welt", 2, 1))
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns
+        coEvery { pipeline.finishTranscription(any(), any()) } returns
             Result.success("Hallo Welt.")
 
         assertThat(coordinator.startManual(session)).isTrue()
@@ -168,7 +168,7 @@ class RecoveryCoordinatorTest {
         seed(session, failureClass = "TRANSIENT")
         coEvery { replay.replay(session, any()) } returns
             Result.success(JournalReplay.ReplayResult("hallo welt", 2, 1))
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns
+        coEvery { pipeline.finishTranscription(any(), any()) } returns
             Result.failure(IllegalStateException("LLM post-processing failed: HTTP 500"))
 
         coordinator.startManual(session)
@@ -198,7 +198,7 @@ class RecoveryCoordinatorTest {
             gate.await()
             Result.success(JournalReplay.ReplayResult("text", 1, 1))
         }
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns Result.success("Text")
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success("Text")
 
         assertThat(coordinator.startManual(session)).isTrue()
         assertThat(coordinator.isRunning()).isTrue()

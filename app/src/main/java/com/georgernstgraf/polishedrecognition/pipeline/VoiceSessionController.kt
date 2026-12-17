@@ -341,6 +341,16 @@ class VoiceSessionController(
      */
     private var sessionForcedRaw = false
 
+    /**
+     * #296: the package of the app being dictated into, captured at
+     * [stopAndTranscribe] and reset when the next session begins (the same
+     * lifecycle as [sessionForcedRaw]) so it can never leak into a later
+     * session. The delivery boundary wraps the success text for every foreign
+     * caller with `SettingsStore.wrapWidthFor`; the app's own package stays
+     * unwrapped (Workbench fields and own settings text fields).
+     */
+    private var sessionCallerPackage: String? = null
+
     /** The raw decision this session actually runs with (#168). */
     private val effectiveRawMode: Boolean get() = settings.rawMode || sessionForcedRaw
     /**
@@ -390,6 +400,9 @@ class VoiceSessionController(
         // is resolved at stop time, when the field the user dictated into is
         // known for certain.
         sessionForcedRaw = false
+        // #296: the delivery package is resolved at stop time, like the raw
+        // decision; a new session starts without one.
+        sessionCallerPackage = null
         // #233: a fresh take is born untouched — the auto-start bind is the
         // keyboard's own doing. Only the bar buttons mark it.
         touched = false
@@ -730,9 +743,12 @@ class VoiceSessionController(
     }
 
     /**
-     * @param callerPackage package of the app being dictated into (#100), used
-     *   to resolve the per-app line-wrap width. `null` for callers that cannot
-     *   provide one (bound service) → global width.
+     * @param callerPackage package of the app being dictated into (#100): used
+     *   for the raw-mode decision (#168) and, since #296, as the delivery
+     *   boundary's line-wrap key (`SettingsStore.wrapWidthFor`; per-app
+     *   override, else global width). `null` for callers that cannot provide
+     *   one (bound service) → global width. The app's own package stays
+     *   unwrapped (Q2: Workbench fields and own settings text fields).
      */
     fun stopAndTranscribe(callerPackage: String? = null) {
         if (state != State.RECORDING && state != State.PAUSED) return
@@ -741,6 +757,8 @@ class VoiceSessionController(
         clearPauseTarget()
         // #168 (epic #166 D7): dictating into our own Workbench is always raw.
         sessionForcedRaw = LlmTargetPolicy.forcesRaw(callerPackage, appContext.packageName)
+        // #296: the line wrap of the delivered text is decided here too.
+        sessionCallerPackage = callerPackage
         if (state == State.RECORDING) {
             accumulatedMs += System.currentTimeMillis() - segStartMs
         }
@@ -762,7 +780,7 @@ class VoiceSessionController(
                 // override is scoped to this run and cleared in the finally.
                 pipeline.forceRawMode = sessionForcedRaw
                 try {
-                    runTranscription(sessionWav, callerPackage)
+                    runTranscription(sessionWav)
                 } finally {
                     pipeline.forceRawMode = false
                 }
@@ -770,7 +788,7 @@ class VoiceSessionController(
                 throw e
             } catch (e: Exception) {
                 Result.failure(e)
-            }
+            }.let(::wrapForDelivery)
             // #142: record the outcome + write the forensic session.json
             // (both success and failure — the retry overwrites it with the
             // final outcome) BEFORE clearPrepared() wipes the working dirs.
@@ -1269,7 +1287,7 @@ class VoiceSessionController(
      * fragments (compress off, or an empty recording) the legacy batch path
      * applies unchanged.
      */
-    private suspend fun runTranscription(sessionWav: File, callerPackage: String?): Result<String> {
+    private suspend fun runTranscription(sessionWav: File): Result<String> {
         rescuePartial = null
         ensureFragmentPreparer()
         val p = preparer
@@ -1326,17 +1344,34 @@ class VoiceSessionController(
                     )
                 }
                 return pipeline.finishTranscription(
-                    Result.success(drained.toSttResult()),
-                    callerPackage
+                    Result.success(drained.toSttResult())
                 ) { stage -> emit(Event.StageChanged(stage)) }
             }
             // empty recording → legacy single-file path below
         }
 
         val files = prepareAudioFiles(sessionWav)
-        return pipeline.transcribe(files, callerPackage) { stage ->
+        return pipeline.transcribe(files) { stage ->
             emit(Event.StageChanged(stage))
         }
+    }
+
+    /**
+     * #296: the ONE delivery-boundary line wrap. A success text for a caller
+     * outside the app's own package is wrapped with `settings.wrapWidthFor`
+     * (global width for `null`/unknown callers, per-app override when known);
+     * the app's own package stays unwrapped (Workbench fields and own settings
+     * text fields). Failure results pass through untouched. Runs BEFORE
+     * [recordSessionOutcome], so `session.json.finalText` shows the text
+     * actually delivered; the wrapped result then feeds [deliver] unchanged.
+     */
+    private fun wrapForDelivery(result: Result<String>): Result<String> {
+        val text = result.getOrNull() ?: return result
+        if (LlmTargetPolicy.forcesRaw(sessionCallerPackage, appContext.packageName)) {
+            return result
+        }
+        val width = settings.wrapWidthFor(sessionCallerPackage)
+        return Result.success(LineWrapPolicy.wrap(text, width))
     }
 
     private fun FragmentTranscriber.Drained.toSttResult() = TranscriptionPipeline.SttResult(

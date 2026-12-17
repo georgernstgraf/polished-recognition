@@ -176,6 +176,24 @@ class ImeHeldDeliveryTest {
             .isEqualTo(app.getString(R.string.ime_delivery_salvaged))
     }
 
+    /**
+     * #296: the controller has already wrapped the event text at the delivery
+     * boundary — the IME hold must pass it through byte-identically, never
+     * wrap a second time.
+     */
+    @Test
+    fun `a held result is delivered byte-identical without a second wrap`() {
+        val wrapped = "erste Zeile\nzweite Zeile\n\ndritte Zeile"
+        app.imeSessionField = FieldId("com.example.chat", 1)
+        service.readable = false
+        service.handleCompletedSuccess(wrapped, completed(wrapped))
+
+        service.readable = true
+        service.onStartInputView(field(1), false)
+
+        assertThat(service.inserted).containsExactly(wrapped)
+    }
+
     @Test
     fun `a held result is salvaged when the instance is torn down`() {
         holdViaUnreadableSend()

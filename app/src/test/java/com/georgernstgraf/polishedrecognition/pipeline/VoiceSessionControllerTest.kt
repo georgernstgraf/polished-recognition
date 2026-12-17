@@ -68,9 +68,9 @@ class VoiceSessionControllerTest {
             apiToken = "token",
             model = "large-v3"
         )
-        coEvery { pipeline.transcribe(any(), any(), any()) } returns Result.success("hi")
+        coEvery { pipeline.transcribe(any(), any()) } returns Result.success("hi")
         // The live fragment path (#116) ends in finishTranscription.
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns Result.success("hi")
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success("hi")
         coEvery { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns
             mockSttCall(Response.success(SttResponse(text = "hi", language = null)))
     }
@@ -195,48 +195,186 @@ class VoiceSessionControllerTest {
 
     private fun uploadedFile(): File {
         val fileSlot = slot<List<File>>()
-        coVerify { pipeline.transcribe(capture(fileSlot), any(), any()) }
+        coVerify { pipeline.transcribe(capture(fileSlot), any()) }
         return fileSlot.captured.single()
     }
 
     private fun uploadedFiles(): List<File> {
         val fileSlot = slot<List<File>>()
-        coVerify { pipeline.transcribe(capture(fileSlot), any(), any()) }
+        coVerify { pipeline.transcribe(capture(fileSlot), any()) }
         return fileSlot.captured
     }
 
+    private val longText = "eins zwei drei vier fünf sechs sieben acht neun zehn elf zwölf"
+
+    /** A controller run with the given caller package, returning Completed results. */
+    private fun deliveredText(
+        callerPackage: String?,
+        text: String,
+        configure: () -> Unit = {},
+    ): String {
+        configure()
+        coEvery { pipeline.transcribe(any(), any()) } returns Result.success(text)
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success(text)
+        val controller = newController()
+        val events = mutableListOf<VoiceSessionController.Event>()
+        try {
+            controller.start { events.add(it) }
+        } catch (_: Throwable) {
+        }
+        controller.stopAndTranscribe(callerPackage)
+        controller.awaitIdle()
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle()
+        val completed = events.filterIsInstance<VoiceSessionController.Event.Completed>()
+        assertThat(completed).hasSize(1)
+        return completed.single().result.getOrThrow()
+    }
+
+    /**
+     * #296: the line wrap sits at the delivery boundary — a foreign caller
+     * gets the successful text wrapped at the global `settings.wrapWidth`.
+     */
     @Test
-    fun `stopAndTranscribe passes the caller package to the pipeline`() {
+    fun `foreign delivery wraps the success text at the global width`() {
+        assertThat(deliveredText("com.example.chat", longText) {
+            settings.wrapWidth = 12
+        }).isEqualTo(LineWrapPolicy.wrap(longText, 12))
+    }
+
+    /** #296: the per-app wrap override wins over the global width at delivery. */
+    @Test
+    fun `foreign delivery honours the per-app wrap override`() {
+        assertThat(deliveredText("com.microsoft.office.outlook", longText) {
+            settings.wrapWidth = 12
+            RuntimeEnvironment.getApplication().getSharedPreferences("known_apps", 0)
+                .edit()
+                .putString(
+                    "known_apps",
+                    """{"com.microsoft.office.outlook":{"label":"Outlook","lastSeenMs":1,"wrapWidth":30}}"""
+                )
+                .commit()
+        }).isEqualTo(LineWrapPolicy.wrap(longText, 30))
+    }
+
+    /** #296: null caller (bound service without a package) keeps the global width. */
+    @Test
+    fun `null caller delivery uses the global width`() {
+        assertThat(deliveredText(null, longText) {
+            settings.wrapWidth = 12
+        }).isEqualTo(LineWrapPolicy.wrap(longText, 12))
+    }
+
+    /**
+     * #296 (Q2): the app's own package stays unwrapped — Workbench fields and
+     * the app's own settings text fields never receive the delivery wrap.
+     */
+    @Test
+    fun `own package delivery stays unwrapped`() {
+        val own = RuntimeEnvironment.getApplication().packageName
+        assertThat(deliveredText(own, longText) {
+            settings.wrapWidth = 12
+        }).isEqualTo(longText)
+    }
+
+    /**
+     * #296: the wrap happens BEFORE recordSessionOutcome, so `session.json`
+     * records the text that was actually delivered.
+     */
+    @Test
+    fun `session json finalText shows the wrapped delivered text`() {
+        clearSessionFiles()
+        settings.compressAudio = false
+        settings.wrapWidth = 12
+        val cacheDir = RuntimeEnvironment.getApplication().cacheDir
+        File(cacheDir, "session.pcm").writeBytes(ByteArray(40_000))
+        File(cacheDir, "session.meta").writeText("""{"durationMs":1250,"sessionId":"wrapsess"}""")
+        val evidenceRoot = File(cacheDir, "audio-evidence-wrap").apply { deleteRecursively(); mkdirs() }
+        val store = AudioEvidenceStore(evidenceRoot)
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success(longText)
+        coEvery { pipeline.transcribe(any(), any()) } returns Result.success(longText)
+
+        val controller = newController(
+            audioEvidenceStore = store,
+            audioEvidenceEnabled = { true }
+        )
+        controller.restore()
+        controller.stopAndTranscribe("com.example.chat")
+        controller.awaitIdle()
+
+        val manifest = File(File(evidenceRoot, "wrapsess"), "session.json")
+        assertThat(manifest.isFile).isTrue()
+        val parsed = com.google.gson.Gson().fromJson(manifest.readText(), Map::class.java)
+            as Map<String, Any>
+        val result = parsed["result"] as Map<*, *>
+        assertThat(result["finalText"]).isEqualTo(LineWrapPolicy.wrap(longText, 12))
+        clearSessionFiles()
+    }
+
+    /**
+     * #296: a stashed result (rotation during PROCESSING) carries the wrapped
+     * text too — the wrap runs before the hold, not at the attach boundary.
+     */
+    @Test
+    fun `stashed result is wrapped and redelivered wrapped`() {
+        settings.compressAudio = false
+        settings.wrapWidth = 12
+        val gate = CountDownLatch(1)
+        coEvery { pipeline.transcribe(any(), any()) } coAnswers {
+            gate.await()
+            Result.success(longText)
+        }
+        coEvery { pipeline.finishTranscription(any(), any()) } coAnswers {
+            gate.await()
+            Result.success(longText)
+        }
+        val controller = newController()
+        val before = mutableListOf<VoiceSessionController.Event>()
+        try {
+            controller.start { before.add(it) }
+        } catch (_: Throwable) {
+        }
+        val releaser = thread {
+            while (controller.state != VoiceSessionController.State.PROCESSING) Thread.sleep(10)
+            controller.detach()
+            gate.countDown()
+        }
+        controller.stopAndTranscribe("com.example.chat")
+        releaser.join(5000)
+        controller.awaitIdle()
+        assertThat(before.filterIsInstance<VoiceSessionController.Event.Completed>()).isEmpty()
+
+        val after = mutableListOf<VoiceSessionController.Event>()
+        controller.attach { after.add(it) }
+        val completed = after.filterIsInstance<VoiceSessionController.Event.Completed>()
+        assertThat(completed).hasSize(1)
+        assertThat(completed.single().result.getOrNull())
+            .isEqualTo(LineWrapPolicy.wrap(longText, 12))
+        assertThat(completed.single().redelivered).isTrue()
+    }
+
+    /**
+     * #296: a failure result is never wrapped (the wrap is a success text
+     * concern), and the session caller package is cleared when a new session
+     * begins (same lifecycle as `sessionForcedRaw`).
+     */
+    @Test
+    fun `sessionCallerPackage is reset in beginRecording`() {
+        val field = VoiceSessionController::class.java
+            .getDeclaredField("sessionCallerPackage")
+        field.isAccessible = true
         val controller = newController()
         try {
             controller.start {}
         } catch (_: Throwable) {
         }
-
         controller.stopAndTranscribe("com.example.chat")
         controller.awaitIdle()
-
-        // Which surface is reached is nondeterministic under Robolectric (the
-        // shadow AudioRecord may or may not yield a byte, selecting the live
-        // fragment path vs the legacy batch path) — the point of this test is
-        // that the caller PACKAGE propagates, so accept either surface.
-        val legacyPkg = slot<String>()
-        val fragmentPkg = slot<String>()
-        val usedLegacy = try {
-            coVerify { pipeline.transcribe(any(), capture(legacyPkg), any()) }
-            true
-        } catch (_: AssertionError) {
-            false
+        assertThat(field.get(controller)).isEqualTo("com.example.chat")
+        try {
+            controller.start {}
+        } catch (_: Throwable) {
         }
-        val usedFragment = try {
-            coVerify { pipeline.finishTranscription(any(), capture(fragmentPkg), any()) }
-            true
-        } catch (_: AssertionError) {
-            false
-        }
-        assertThat(usedLegacy || usedFragment).isTrue()
-        assertThat(if (usedLegacy) legacyPkg.captured else fragmentPkg.captured)
-            .isEqualTo("com.example.chat")
+        assertThat(field.get(controller)).isNull()
     }
 
     /**
@@ -301,8 +439,8 @@ class VoiceSessionControllerTest {
         verify(exactly = 0) { transcoder.transcode(any(), any()) }
         // one fragment (whole recording at the default huge test fragment size)
         verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
-        coVerify(exactly = 1) { pipeline.finishTranscription(any(), any(), any()) }
-        coVerify(exactly = 0) { pipeline.transcribe(any(), any(), any()) }
+        coVerify(exactly = 1) { pipeline.finishTranscription(any(), any()) }
+        coVerify(exactly = 0) { pipeline.transcribe(any(), any()) }
         clearSessionFiles()
     }
 
@@ -329,8 +467,8 @@ class VoiceSessionControllerTest {
         controller.stopAndTranscribe()
         controller.awaitIdle()
 
-        coVerify(exactly = 0) { pipeline.transcribe(any(), any(), any()) }
-        coVerify(exactly = 1) { pipeline.finishTranscription(any(), any(), any()) }
+        coVerify(exactly = 0) { pipeline.transcribe(any(), any()) }
+        coVerify(exactly = 1) { pipeline.finishTranscription(any(), any()) }
         // one fragment (whole recording at the default huge test fragment size)
         verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
         verify(exactly = 1) { transcoder.transcode(any(), any()) }
@@ -599,7 +737,7 @@ class VoiceSessionControllerTest {
         File(cacheDir, "session.meta").writeText("""{"durationMs":1250,"sessionId":"testsess"}""")
         val evidenceRoot = File(cacheDir, "audio-evidence-failed").apply { deleteRecursively(); mkdirs() }
         val store = AudioEvidenceStore(evidenceRoot)
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns
+        coEvery { pipeline.finishTranscription(any(), any()) } returns
             Result.failure(IOException("LLM down"))
 
         val controller = newController(
@@ -637,7 +775,7 @@ class VoiceSessionControllerTest {
 
         // The session-level WAV fallback (#115) must not kill the
         // transcription: the fragment uploads as audio/wav instead (#116).
-        coVerify(exactly = 1) { pipeline.finishTranscription(any(), any(), any()) }
+        coVerify(exactly = 1) { pipeline.finishTranscription(any(), any()) }
         verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
         clearSessionFiles()
     }
@@ -693,7 +831,7 @@ class VoiceSessionControllerTest {
             mockSttCall(Response.success(SttResponse(text = "part $uploads", language = null)))
         }
         val sttSlot = slot<Result<TranscriptionPipeline.SttResult>>()
-        coEvery { pipeline.finishTranscription(capture(sttSlot), any(), any()) } returns Result.success("hi")
+        coEvery { pipeline.finishTranscription(capture(sttSlot), any()) } returns Result.success("hi")
 
         controller.stopAndTranscribe()
         controller.awaitIdle()
@@ -701,7 +839,7 @@ class VoiceSessionControllerTest {
         // 40 kB / 10 kB = 4 live fragment uploads — the upload limits played
         // no role, no chunk planning happened, the batch pipeline never ran
         assertThat(uploads).isEqualTo(4)
-        coVerify(exactly = 0) { pipeline.transcribe(any(), any(), any()) }
+        coVerify(exactly = 0) { pipeline.transcribe(any(), any()) }
         val stt = sttSlot.captured.getOrThrow()
         assertThat(stt.chunkCount).isEqualTo(4)
         assertThat(stt.text).isEqualTo("part 1 part 2 part 3 part 4")
@@ -981,11 +1119,11 @@ class VoiceSessionControllerTest {
         // Gate BOTH pipeline entries: the live fragment path (#116) ends in
         // finishTranscription, the legacy path in transcribe — and the
         // Robolectric capture byte count decides which one runs.
-        coEvery { pipeline.transcribe(any(), any(), any()) } coAnswers {
+        coEvery { pipeline.transcribe(any(), any()) } coAnswers {
             gate.await()
             Result.success("hi")
         }
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } coAnswers {
+        coEvery { pipeline.finishTranscription(any(), any()) } coAnswers {
             gate.await()
             Result.success("hi")
         }
@@ -1024,11 +1162,11 @@ class VoiceSessionControllerTest {
         settings.compressAudio = false
         val gate = CountDownLatch(1)
         // Gate BOTH pipeline entries (see the detach/stash test above).
-        coEvery { pipeline.transcribe(any(), any(), any()) } coAnswers {
+        coEvery { pipeline.transcribe(any(), any()) } coAnswers {
             gate.await()
             Result.success("hi")
         }
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } coAnswers {
+        coEvery { pipeline.finishTranscription(any(), any()) } coAnswers {
             gate.await()
             Result.success("hi")
         }
@@ -1081,7 +1219,7 @@ class VoiceSessionControllerTest {
             callIndex++
             mockSttCall(Response.success(SttResponse(text = "part $callIndex", language = null)))
         }
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns
+        coEvery { pipeline.finishTranscription(any(), any()) } returns
             Result.failure(Exception("LLM post-processing failed: HTTP 500"))
 
         val controller = newController(fragmentBytes = 10_000)
@@ -1132,7 +1270,7 @@ class VoiceSessionControllerTest {
             callIndex++
             mockSttCall(Response.success(SttResponse(text = "part $callIndex", language = null)))
         }
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns
+        coEvery { pipeline.finishTranscription(any(), any()) } returns
             Result.failure(Exception("LLM post-processing failed: HTTP 500"))
 
         val controller = newController(fragmentBytes = 10_000)
@@ -1173,7 +1311,7 @@ class VoiceSessionControllerTest {
             callIndex++
             mockSttCall(Response.success(SttResponse(text = "part $callIndex", language = null)))
         }
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns
+        coEvery { pipeline.finishTranscription(any(), any()) } returns
             Result.failure(Exception("LLM post-processing failed: HTTP 500"))
 
         val controller = newController(fragmentBytes = 10_000)
@@ -1280,7 +1418,7 @@ class VoiceSessionControllerTest {
             callIndex++
             mockSttCall(Response.success(SttResponse(text = "part $callIndex", language = null)))
         }
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns
+        coEvery { pipeline.finishTranscription(any(), any()) } returns
             Result.success("polished")
 
         val controller = newController(fragmentBytes = 10_000)
@@ -1479,11 +1617,11 @@ class VoiceSessionControllerTest {
         File(cacheDir, "session.meta").writeText("""{"durationMs":1250,"sessionId":"flushproc"}""")
         val gate = CountDownLatch(1)
         // Gate BOTH pipeline entries (see the detach/stash test above).
-        coEvery { pipeline.transcribe(any(), any(), any()) } coAnswers {
+        coEvery { pipeline.transcribe(any(), any()) } coAnswers {
             gate.await()
             Result.success("hi")
         }
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } coAnswers {
+        coEvery { pipeline.finishTranscription(any(), any()) } coAnswers {
             gate.await()
             Result.success("hi")
         }
@@ -1505,8 +1643,8 @@ class VoiceSessionControllerTest {
         assertThat(stateAtFlush).isEqualTo(VoiceSessionController.State.PROCESSING)
         // flush in PROCESSING was a no-op: the in-flight transcription ran to
         // completion — the live path's finishTranscription, not the batch one
-        coVerify(exactly = 1) { pipeline.finishTranscription(any(), any(), any()) }
-        coVerify(exactly = 0) { pipeline.transcribe(any(), any(), any()) }
+        coVerify(exactly = 1) { pipeline.finishTranscription(any(), any()) }
+        coVerify(exactly = 0) { pipeline.transcribe(any(), any()) }
         clearSessionFiles()
     }
 
@@ -1521,8 +1659,8 @@ class VoiceSessionControllerTest {
         clearSessionFiles()
         settings.compressAudio = false
         // Fail BOTH pipeline entries (live vs legacy path, #116)
-        coEvery { pipeline.transcribe(any(), any(), any()) } returns Result.failure(IOException("offline"))
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns
+        coEvery { pipeline.transcribe(any(), any()) } returns Result.failure(IOException("offline"))
+        coEvery { pipeline.finishTranscription(any(), any()) } returns
             Result.failure(Exception("LLM post-processing failed: HTTP 500"))
         val controller = newController()
         val events = mutableListOf<VoiceSessionController.Event>()
@@ -1561,8 +1699,8 @@ class VoiceSessionControllerTest {
     fun `failure snapshot restores as PAUSED on next bind`() {
         clearSessionFiles()
         settings.compressAudio = false
-        coEvery { pipeline.transcribe(any(), any(), any()) } returns Result.failure(IOException("offline"))
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns
+        coEvery { pipeline.transcribe(any(), any()) } returns Result.failure(IOException("offline"))
+        coEvery { pipeline.finishTranscription(any(), any()) } returns
             Result.failure(Exception("LLM post-processing failed: HTTP 500"))
         val controller = newController()
         try {
@@ -1593,9 +1731,9 @@ class VoiceSessionControllerTest {
         clearSessionFiles()
         settings.compressAudio = false
         // Fail then succeed on BOTH pipeline entries (live vs legacy, #116)
-        coEvery { pipeline.transcribe(any(), any(), any()) } returnsMany
+        coEvery { pipeline.transcribe(any(), any()) } returnsMany
             listOf(Result.failure(IOException("offline")), Result.success("hi"))
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returnsMany
+        coEvery { pipeline.finishTranscription(any(), any()) } returnsMany
             listOf(Result.failure(Exception("LLM post-processing failed: HTTP 500")), Result.success("hi"))
         val controller = newController()
         val events = mutableListOf<VoiceSessionController.Event>()
@@ -1621,8 +1759,8 @@ class VoiceSessionControllerTest {
     fun `cancel after failure discards parked audio`() {
         clearSessionFiles()
         settings.compressAudio = false
-        coEvery { pipeline.transcribe(any(), any(), any()) } returns Result.failure(IOException("offline"))
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns
+        coEvery { pipeline.transcribe(any(), any()) } returns Result.failure(IOException("offline"))
+        coEvery { pipeline.finishTranscription(any(), any()) } returns
             Result.failure(Exception("LLM post-processing failed: HTTP 500"))
         val controller = newController()
         try {
@@ -1659,7 +1797,7 @@ class VoiceSessionControllerTest {
         controller.restore()
 
         val uploadPaths = mutableListOf<String>()
-        coEvery { pipeline.transcribe(any(), any(), any()) } answers {
+        coEvery { pipeline.transcribe(any(), any()) } answers {
             // snapshot eagerly: on success the controller deletes the files
             uploadPaths.add(firstArg<List<File>>().single().absolutePath)
             Result.failure(IOException("offline"))
@@ -1673,7 +1811,7 @@ class VoiceSessionControllerTest {
         assertThat(uploadPaths.single()).startsWith(hashDirs.single().absolutePath)
 
         // retry: the prepared file is reused, NOT rewritten
-        coEvery { pipeline.transcribe(any(), any(), any()) } answers {
+        coEvery { pipeline.transcribe(any(), any()) } answers {
             uploadPaths.add(firstArg<List<File>>().single().absolutePath)
             Result.success("hi")
         }
@@ -1713,7 +1851,7 @@ class VoiceSessionControllerTest {
         val controller = newController()
         controller.restore()
 
-        coEvery { pipeline.transcribe(any(), any(), any()) } returns Result.failure(IOException("offline"))
+        coEvery { pipeline.transcribe(any(), any()) } returns Result.failure(IOException("offline"))
         controller.stopAndTranscribe()
         controller.awaitState(VoiceSessionController.State.PAUSED)
 
@@ -1726,7 +1864,7 @@ class VoiceSessionControllerTest {
         )
 
         val uploadPaths = mutableListOf<String>()
-        coEvery { pipeline.transcribe(any(), any(), any()) } answers {
+        coEvery { pipeline.transcribe(any(), any()) } answers {
             uploadPaths.add(firstArg<List<File>>().single().absolutePath)
             Result.success("hi")
         }
@@ -1760,7 +1898,7 @@ class VoiceSessionControllerTest {
         val controller = newController(fragmentBytes = 10_000)
         controller.restore()
 
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns
+        coEvery { pipeline.finishTranscription(any(), any()) } returns
             Result.failure(Exception("LLM post-processing failed: HTTP 500"))
         controller.stopAndTranscribe()
         controller.awaitState(VoiceSessionController.State.PAUSED)
@@ -1769,7 +1907,7 @@ class VoiceSessionControllerTest {
         verify(exactly = 4) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
 
         // retry: the LLM pass succeeds now; the fragments re-drain from cache
-        coEvery { pipeline.finishTranscription(any(), any(), any()) } returns Result.success("hi")
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success("hi")
         controller.stopAndTranscribe()
         controller.awaitIdle()
 
@@ -1818,7 +1956,7 @@ class VoiceSessionControllerTest {
             mockSttCall(Response.success(SttResponse(text = "part $callIndex", language = null)))
         }
         val sttSlot = slot<Result<TranscriptionPipeline.SttResult>>()
-        coEvery { pipeline.finishTranscription(capture(sttSlot), any(), any()) } returns Result.success("hi")
+        coEvery { pipeline.finishTranscription(capture(sttSlot), any()) } returns Result.success("hi")
         controller.stopAndTranscribe()
         controller.awaitIdle()
 
@@ -1888,7 +2026,7 @@ class VoiceSessionControllerTest {
         val failure = failed.exceptionOrNull() as SttRequestRunner.SttRequestException
         assertThat(failure.failure).isEqualTo(SttFailure.TERMINAL)
         assertThat(failure.httpCode).isEqualTo(410)
-        coVerify(exactly = 0) { pipeline.finishTranscription(any(), any(), any()) }
+        coVerify(exactly = 0) { pipeline.finishTranscription(any(), any()) }
 
         // raw mode retry: the failed fragment is RE-ATTEMPTED (fresh attempt
         // succeeds now), the cached fragments are not re-transcribed, and
@@ -1897,7 +2035,7 @@ class VoiceSessionControllerTest {
         every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns
             mockSttCall(Response.success(SttResponse(text = "two", language = null)))
         val sttSlot = slot<Result<TranscriptionPipeline.SttResult>>()
-        coEvery { pipeline.finishTranscription(capture(sttSlot), any(), any()) } returns Result.success("hi")
+        coEvery { pipeline.finishTranscription(capture(sttSlot), any()) } returns Result.success("hi")
         controller.stopAndTranscribe()
         controller.awaitIdle()
 
@@ -1990,7 +2128,7 @@ class VoiceSessionControllerTest {
         controller.restore()
         // The delivered text is the joined partial — which is EMPTY here.
         val sttSlot = slot<Result<TranscriptionPipeline.SttResult>>()
-        coEvery { pipeline.finishTranscription(capture(sttSlot), any(), any()) } answers {
+        coEvery { pipeline.finishTranscription(capture(sttSlot), any()) } answers {
             Result.success(sttSlot.captured.getOrThrow().text)
         }
         val events = mutableListOf<VoiceSessionController.Event>()
@@ -2213,7 +2351,7 @@ class VoiceSessionControllerTest {
         every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns
             mockSttCall(Response.success(SttResponse(text = "hi", language = null)))
         val sttSlot = slot<Result<TranscriptionPipeline.SttResult>>()
-        coEvery { pipeline.finishTranscription(capture(sttSlot), any(), any()) } returns Result.success("hi")
+        coEvery { pipeline.finishTranscription(capture(sttSlot), any()) } returns Result.success("hi")
 
         controller.stopAndTranscribe()
         controller.awaitIdle()
@@ -2264,7 +2402,7 @@ class VoiceSessionControllerTest {
         every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns
             mockSttCall(Response.success(SttResponse(text = "hi", language = null)))
         val sttSlot = slot<Result<TranscriptionPipeline.SttResult>>()
-        coEvery { pipeline.finishTranscription(capture(sttSlot), any(), any()) } returns Result.success("hi")
+        coEvery { pipeline.finishTranscription(capture(sttSlot), any()) } returns Result.success("hi")
 
         controller.stopAndTranscribe()
         controller.awaitIdle()
@@ -2365,7 +2503,7 @@ class VoiceSessionControllerTest {
         val events = mutableListOf<VoiceSessionController.Event>()
         controller.attach { events.add(it) }
         val sttSlot = slot<Result<TranscriptionPipeline.SttResult>>()
-        coEvery { pipeline.finishTranscription(capture(sttSlot), any(), any()) } returns Result.success("hi")
+        coEvery { pipeline.finishTranscription(capture(sttSlot), any()) } returns Result.success("hi")
 
         controller.stopAndTranscribe()
         controller.awaitIdle()

@@ -14,6 +14,7 @@ import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
 import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
+import com.georgernstgraf.polishedrecognition.pipeline.LineWrapPolicy
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import org.junit.Before
@@ -792,6 +793,111 @@ class WorkbenchShareTest {
         val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text, edited")
         assertThat(send?.hasExtra(Intent.EXTRA_SUBJECT)).isFalse()
+    }
+
+    // ------------------------------------ #296: the delivery-boundary wrap
+
+    private val longRaw = "eins zwei drei vier fünf sechs sieben acht neun zehn elf zwölf"
+    private val longPolished = "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda"
+
+    private fun WorkbenchActivity.clipboardText(): String =
+        context.getSystemService(android.content.ClipboardManager::class.java)
+            .primaryClip?.getItemAt(0)?.text.toString()
+
+    /**
+     * #296: Copy Raw and Copy Polished wrap the clipboard payload globally
+     * exactly once, while the fields and the stored dictation stay unwrapped
+     * byte-for-byte (N5).
+     */
+    @Test
+    fun `copy raw and copy polished wrap the clipboard once and leave field and store untouched`() {
+        SettingsStore(context).wrapWidth = 20
+        val store = seed("filler", longRaw)
+        val id = store.loadAll().last().id
+        store.updatePolished(id, longPolished)
+        val activity = launch()
+        activity.showNewest()
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_copy)
+        assertThat(activity.clipboardText()).isEqualTo(LineWrapPolicy.wrap(longRaw, 20))
+        assertThat(activity.findViewById<android.widget.EditText>(R.id.workbench_raw).text.toString())
+            .isEqualTo(longRaw)
+        assertThat(store.loadAll().last().raw).isEqualTo(longRaw)
+
+        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)
+        assertThat(activity.clipboardText()).isEqualTo(LineWrapPolicy.wrap(longPolished, 20))
+        assertThat(activity.findViewById<android.widget.TextView>(R.id.workbench_polished).text.toString())
+            .isEqualTo(longPolished)
+        assertThat(store.loadAll().last().polished).isEqualTo(longPolished)
+    }
+
+    /**
+     * #296: the chooser payload of Raw and Polished is the global wrap applied
+     * exactly once; the headline stays untouched.
+     */
+    @Test
+    fun `the chooser wraps raw and polished payloads once and keeps the subject`() {
+        SettingsStore(context).wrapWidth = 20
+        val store = DictationStore(context, fifoSize = { 10 })
+        store.append("filler")
+        val dictation = store.append(longRaw)
+        store.applyPolish(dictation.id, longPolished, "the headline", null)
+        val activity = launch()
+        activity.showNewest()
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
+        var chooser = Shadows.shadowOf(activity).nextStartedActivity
+        var send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertThat(send?.getStringExtra(Intent.EXTRA_TEXT))
+            .isEqualTo(LineWrapPolicy.wrap(longRaw, 20))
+        assertThat(send?.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
+
+        activity.clickInBar(R.id.polished_bar_bottom, R.id.bar_share_pick)
+        chooser = Shadows.shadowOf(activity).nextStartedActivity
+        send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertThat(send?.getStringExtra(Intent.EXTRA_TEXT))
+            .isEqualTo(LineWrapPolicy.wrap(longPolished, 20))
+        assertThat(send?.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
+    }
+
+    /**
+     * #296: the direct send wraps the payload likewise, for Raw and Polished,
+     * and the fallback into the chooser (no remembered target) uses the same
+     * already-wrapped text — never a second wrap.
+     */
+    @Test
+    fun `the direct and fallback sends wrap raw and polished once`() {
+        SettingsStore(context).wrapWidth = 20
+        val store = DictationStore(context, fifoSize = { 10 })
+        store.append("filler")
+        val dictation = store.append(longRaw)
+        store.applyPolish(dictation.id, longPolished, "the headline", null)
+        val component = ComponentName("com.example.termux", "com.example.termux.SendActivity")
+        remember(component)
+        val activity = launch()
+        activity.showNewest()
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_direct)
+        var sent = Shadows.shadowOf(activity).nextStartedActivity
+        assertThat(sent.getStringExtra(Intent.EXTRA_TEXT))
+            .isEqualTo(LineWrapPolicy.wrap(longRaw, 20))
+        assertThat(sent.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
+
+        activity.clickInBar(R.id.polished_bar_bottom, R.id.bar_share_direct)
+        sent = Shadows.shadowOf(activity).nextStartedActivity
+        assertThat(sent.getStringExtra(Intent.EXTRA_TEXT))
+            .isEqualTo(LineWrapPolicy.wrap(longPolished, 20))
+        assertThat(sent.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
+
+        // No remembered target: the direct ladder falls back to the chooser
+        // with the SAME wrapped text (no double wrap).
+        SettingsStore(context).lastShareTarget = null
+        SettingsStore(context).lastShareComponent = null
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_direct)
+        val chooser = Shadows.shadowOf(activity).nextStartedActivity
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertThat(send?.getStringExtra(Intent.EXTRA_TEXT))
+            .isEqualTo(LineWrapPolicy.wrap(longRaw, 20))
     }
 }
 
