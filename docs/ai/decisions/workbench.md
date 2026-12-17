@@ -11,6 +11,38 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-17: #296 — Workbench-Feinschliff: flaches Share-Paar in beiden Leisten, keine Trennstriche, Spinner nach ✦, Line-Wrap an die Auslieferungsgrenze
+
+- **Direct-Share flach in beiden Leisten.** `workbench_bar_polished.xml` trägt
+  `bar_share_pick`/`bar_share_direct` jetzt als zwei flache 48-dp-Geschwister
+  (wie die Raw-Pille); `workbench_bar_share.xml` und `ui/DividedRow` sind
+  gelöscht. Am Direct-Button entfällt das 8-dp-Padding; `SharePair.showTarget`
+  pinnt das fremde Logo in einer 24-dp-`DrawableWrapper`-Box (`ICON_DP = 24`,
+  Style-Skalierung 1.2× bleibt) — ohne Padding würde `ImageView` ein
+  intrinsikloses Logo auf den 48-dp-Content-Rect aufblasen.
+- **Senkrechte Trennstriche entfernt.** `FlexRow` misst und layoutet nur noch
+  (kein `dispatchDraw`, `measuredRows` weg); `ui/RowDividerPainter` ist mit
+  gelöscht. Der waagrechte `workbench_field_divider` bleibt unverändert.
+- **Wrap-Spinner auf Position 5.** Raw-Reihenfolge jetzt toggle · language ·
+  trash · copy · polish · `raw_bar_wrap` · share-pick · share-direct;
+  Verhalten/Store des Spinners unverändert.
+- **Line-Wrap an der Auslieferungsgrenze (Q1/Q2).** `TranscriptionPipeline`
+  gibt ungebrochen zurück (`finishTranscription`/`polish`; der
+  `callerPackage`-Parameter entfällt). `VoiceSessionController` wrappt den
+  Erfolgstext einmal vor `recordSessionOutcome`/`deliver` mit
+  `settings.wrapWidthFor(sessionCallerPackage)` — global für `null`/unbekannt,
+  per-App-Override wenn bekannt, **UNVERÄNDERT für das eigene Paket**
+  (`LlmTargetPolicy.forcesRaw` als Prädikat; Q2: Workbench-Felder und eigene
+  Settings-Textfelder bleiben ungebrochen). `sessionCallerPackage` folgt dem
+  `sessionForcedRaw`-Lebenszyklus (Reset in `beginRecording`, nicht in
+  `finally`/Cancel/Flush). `pendingResult`/Held-Delivery erben den gewrappten
+  Text; `session.json.finalText` zeigt ihn. Workbench-Anzeige und
+  `DictationStore` bleiben ungebrochen; `WorkbenchActivity.deliver` wrappt
+  global einmal für die Zwischenablage, die vier Share-Wege wrappen den Payload
+  global einmal (Chooser und Direct, fallback ohne Doppel-Wrap). **Neues
+  Verhalten:** Copy/Share Polished wrappen erstmals (vorher ungewrappt).
+  Recovery/Leftover speichert ungebrochen; keine Migration.
+
 ## 2026-12-17: #295 — Workbench-Design: Ein-Pillen-Raw-Leiste, Seitenfarbe statt Grün, Option A, neue Icons, Raw-Löschen, Tabellen-Icon
 
 Der Owner hat die Skizzen in `docs/design/ui/` (`workbench.html.sketch`/`workbench.css.sketch`)

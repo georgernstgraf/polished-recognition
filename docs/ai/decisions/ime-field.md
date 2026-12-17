@@ -628,6 +628,8 @@ and the `requestHideSelf(0)` that closed that path.**
 - **Tests**: `LineWrapPolicyTest` +9 (hyphen, hyphen after a preceding word, en/em dash, URL, U+2011, leading-fragment merge, trailing-fragment merge, dash-free regression, `width == 0`). `./gradlew test` green.
 
 ## 2026-09-28: Per-app line-wrap width with learned apps (#100)
+
+> **Amended by #296 (2026-12-17):** the wrap no longer happens in `TranscriptionPipeline` with a `callerPackage` parameter; `VoiceSessionController` wraps at the delivery boundary with `settings.wrapWidthFor(sessionCallerPackage)` and leaves the app's own package unwrapped (Q2: own settings text fields included). Workbench Copy/Share apply the global width once; the stored/displayed Workbench text stays unbroken.
 - **Choice**: The global `wrapWidth` stays the default; an optional per-app override (`KnownApp(label, lastSeenMs, wrapWidth: Int?)`, `null` = global, `0` = off, `>= 20` = width) is applied. Validation unified to `0 or >= SettingsStore.MIN_WRAP_WIDTH (20)` for both. Resolution happens in `TranscriptionPipeline` via `settingsStore.wrapWidthFor(callerPackage)`; the caller package is captured from `EditorInfo.packageName` (IME) and `RecognitionService.Callback.getCallingUid()` → `PackageManager.getPackagesForUid` (bound service, framework captures the client uid on the binder thread — works on API 29+). Both entry points learn the dictation target only on successful insertion/delivery; own package and blank are ignored.
 - **Storage**: A **separate** SharedPreferences file `known_apps` (candidate Option A), so the frequent learner writes and the OS backup stay isolated from `polished_recognition_settings`. Included in Google Auto Backup by default (`allowBackup=true`, no rules) — learned apps/overrides survive a device change. `SettingsStore` keeps an in-memory cache (lazily loaded) so the throttle check is O(1) and no JSON/IO runs on the insertion hot path.
 - **Async writes**: All `known_apps` persistence runs on an injectable single-thread daemon executor; failures only `Log.w`. The learner task is **only enqueued when the last dictation in that app is older than 24 h** (or the app is new) — no thread on the common path. Tests inject a direct executor.
@@ -665,6 +667,8 @@ and the `requestHideSelf(0)` that closed that path.**
 - **Tradeoff**: Tick granularity is 1 s (no sub-second display); format string lives in code, not in `strings.xml` (single testable source).
 
 ## 2026-09-16: Configurable output line-wrap, 0 to disable, default 80 (#81)
+
+> **Amended by #296 (2026-12-17):** the wrap moved from `TranscriptionPipeline` to the delivery boundary (`VoiceSessionController`); the Workbench's own text is stored/displayed unwrapped, while Copy/Share apply the global width once to the payload.
 - **Choice**: `SettingsStore.wrapWidth` (Int, default 80, `0` = disabled) + pure `pipeline/LineWrapPolicy` greedy word-wrap applied to the final text in `TranscriptionPipeline` (both raw and LLM paths, before `InsertionSpacingPolicy` padding in the IME). Settings UI: numeric `EditText` (`inputType="number"`) + quick-set buttons 80/120/200/0-off + validation (0 or ≥10).
 - **Reason**: Owner request — on-demand wrapping at 80/90/200 chars, fully disableable via 0, default 80.
 - **Tradeoff**: Wrapping runs before spacing padding, so the trailing space from `InsertionSpacingPolicy` can push a line 1 char over width — accepted (padding correctness beats exact width). Long single words are never hard-split (URLs survive).

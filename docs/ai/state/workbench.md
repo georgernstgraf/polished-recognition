@@ -5,13 +5,22 @@ description: The Workbench pages, the entry model, the polish sites and the reco
 tags: [knowledge, state, workbench]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-16T13:40:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:56Z }
-sources: ["#288", "#291", "#295", "#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270", "#271", "#279"]
+sources: ["#288", "#291", "#295", "#296", "#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270", "#271", "#279"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #296 — Workbench-Feinschliff: flaches Share-Paar, keine Leisten-Striche, Spinner nach ✦, Line-Wrap an der Auslieferungsgrenze (2026-12-17, umgesetzt — Owner-Gerätecheck offen)
+
+- **UI:** `workbench_bar_raw.xml` Reihenfolge toggle · language · trash · copy · polish · `raw_bar_wrap` · share-pick · share-direct (Spinner von Position 2 auf 5), `bar_share_direct` ohne `android:padding`; `workbench_bar_polished.xml` fünf flache 48-dp-Kinder (`bar_share_pick`/`bar_share_direct` statt Modul-Include); `workbench_bar_share.xml`, `ui/DividedRow.kt`, `ui/RowDividerPainter.kt` gelöscht; `FlexRow` ohne `dispatchDraw`/`measuredRows`; `SharePair.ICON_DP = 24` mit 24-dp-`DrawableWrapper` (`BoundedIcon`, intrinsikloses Logo wird nicht auf 48 dp aufgeblasen); `workbench_field_divider` unverändert.
+- **Line-Wrap:** `TranscriptionPipeline.transcribe`/`finishTranscription` ohne `callerPackage` und ungebrochen (raw + LLM + `polish()`); `VoiceSessionController.sessionCallerPackage` (Reset in `beginRecording`, gesetzt in `stopAndTranscribe`), `wrapForDelivery` vor `recordSessionOutcome`: foreign/null → `settings.wrapWidthFor(pkg)`, eigenes Paket unverändert (Q2); `session.json.finalText`, `pendingResult`, Held-Delivery tragen den gewrappten Text. `WorkbenchActivity.deliver` und die vier Share-Wege wrappen global genau einmal (`sharePayload`); Felder/`DictationStore` bleiben byte-gleich ungebrochen; Polished-Copy/Share ist neues Verhalten. Recovery/Leftover ungebrochen, keine Migration.
+- **Tests:** `WorkbenchBarArrangementTest`, `WorkbenchLayoutPolicyTest` (keine Modul-/Strich-Pins, neue Reihenfolge/Padding-frei), `WorkbenchWrapSpinnerTest` (Position), `WorkbenchShareTest` (24-dp-Box via `DrawableWrapper`, Copy/Share Raw+Polished gewrappt genau einmal, Fallback ohne Doppel-Wrap, Subject unverändert, Felder/Store ungebrochen), `TranscriptionPipelineTest` (ungewrappt), `VoiceSessionControllerTest` (foreign global/Override, null global, eigenes Paket ungebrochen, `session.json.finalText`, stashed/redelivered, `beginRecording`-Reset), `VoiceSessionControllerSecondaryTest` (RecognitionService-Pfad), `ImeHeldDeliveryTest` (keine Zweit-Wrap), `SurfacePaletteContrastTest` (Datei-Liste ohne Modul); `RecoveryCoordinatorTest`-Stubs auf 2 Argumente.
+- **Doku:** `docs/design/ui/*` (Spinner-Position, keine `border-left`/RowDividerPainter), `docs/help.html`, `FEATURES.md`, CONVENTIONS/ARCHITECTURE/DOMAIN, decisions/workbench + ime-field (Amendments), DECISIONS, HANDOFF, log, STATE.
+- **Verifikation:** Ziel-Tests `:app:testDebugUnitTest --rerun-tasks` aller betroffenen Klassen 0 Fehler; volle Suite `./gradlew test --rerun-tasks` 0 Fehler; `lintDebug` „No issues found."; `assembleRelease` warnungsfrei; `check-ui-mockup.py` 0 Fehler (52 data-ids, 122 Layout-Ids).
+- **Offen:** Owner-Gerätecheck (`owner-verdict`): keine senkrechten Striche (Feldtrenner bleibt), Direct-Logo optisch wie 24-dp-Icons, Spinner nach ✦, Workbench-Felder ungebrochen, **mit Wrap ≠ „off"** Copy/Share Raw+Polished genau einmal gewrappt, fremde IME-Apps gewrappt (Override), eigene Workbench/Settings-Textfelder ungebrochen (Q2).
 
 ## #295 — Workbench-Design: Ein-Pillen-Raw, Seitenfarbe, Option A, Icons, Raw-Löschen, Tabellen-Icon (2026-12-17, umgesetzt — Owner-Gerätecheck offen)
 

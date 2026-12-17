@@ -1,5 +1,12 @@
 # Persistence Log
 
+## 2026-12-17 (#296 — Workbench-Feinschliff + Line-Wrap an der Auslieferungsgrenze)
+- **Code:** flaches Share-Paar in beiden Leisten, `workbench_bar_share.xml`/`DividedRow`/`RowDividerPainter` gelöscht, `SharePair` 24-dp-`DrawableWrapper`, `FlexRow` ohne Striche, Spinner nach ✦; `TranscriptionPipeline` ungebrochen ohne `callerPackage`, `VoiceSessionController.sessionCallerPackage`/`wrapForDelivery`, `WorkbenchActivity.deliver`/`sharePayload` wrappen global genau einmal.
+- **Update** [state/workbench.md](state/workbench.md) + [STATE.md](STATE.md) + [HANDOFF.md](HANDOFF.md) — #296-Abschnitt, Pending mit owner-verdict, Workbench-Zähler 30.
+- **Update** [CONVENTIONS.md](CONVENTIONS.md)/[ARCHITECTURE.md](ARCHITECTURE.md)/[DOMAIN.md](DOMAIN.md) + [decisions/workbench.md](decisions/workbench.md) + [decisions/ime-field.md](decisions/ime-field.md) (Amendments #100/#81) + [DECISIONS.md](DECISIONS.md) — Wrap-Grenze, Q2, Leisten/Share/FlexRow.
+- **Update** [FEATURES.md](../FEATURES.md) + [docs/help.html](../help.html) + `docs/design/ui/*` (Spinner-Position, Trennstriche raus).
+- **Verifikation:** s. HANDOFF/#296-Abschnitt; Mockup-Check 52 data-ids/122 Layout-Ids, 0 Fehler.
+
 ## 2026-12-17 (#295 — Workbench-Design umgesetzt: Ein-Pillen-Raw, Seitenfarbe, Option A, Icons, Raw-Löschen, Tabellen-Icon)
 - **Update** [STATE.md](STATE.md) — Statuskette + Pending #295 (Owner-Gerätecheck offen); Workbench-Abschnittszähler 29.
 - **Update** [state/workbench.md](state/workbench.md) — #295-Abschnitt (Leisten/FlexRow/RowDividerPainter, Farben, Icons, raw_bar_trash, Design/Doku, offener Owner-Check); `sources` um #295; [state/index.md](state/index.md) 29 sections.

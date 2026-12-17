@@ -3,6 +3,14 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The Workbench bars have no vertical hairlines between their icons any more,
+  and the line-wrap spinner now sits after the ✦, before the share pair. Copy
+  and both share ways (chooser and direct) wrap their text at the global width
+  once — Raw and Polished alike — while the Workbench fields and stored
+  dictations stay unwrapped; dictating into a foreign app still wraps (with
+  per-app overrides), and dictating into the app's own fields stays unwrapped.
+  (2026-12-17, #296)
+
 - The Workbench bars sit on the page colour with one raw pill of flat 48-pixel
   buttons, a polished bar of fixed buttons, and the trash in the raw bar deletes
   the whole dictation on a touch-and-hold (a tap only explains the gesture); the
