@@ -23,6 +23,7 @@ import shlex
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -88,6 +89,7 @@ class Driver:
         *,
         grpc_port: int = 8554,
         fixture_path: str = "",
+        log_dir: Path | None = None,
     ) -> None:
         self.serial = serial
         self.out = out
@@ -103,7 +105,10 @@ class Driver:
         self.real_llm = os.environ.get("SCREENSHOTS_LLM_REAL", "0") == "1"
         self._provider_configured = False
         self._injector: AudioInjector | None = None
-        self.log_path = out / "driver.log"
+        if log_dir is None:
+            log_dir = Path(tempfile.mkdtemp(prefix="polished-screenshots-logs."))
+        log_dir.mkdir(parents=True, exist_ok=True)
+        self.log_path = log_dir / "driver.log"
         self._log_file = self.log_path.open("a", encoding="utf-8")
 
     # ------------------------------------------------------------------ util
@@ -864,6 +869,7 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Drive the screenshot state machine on the emulator")
     parser.add_argument("--serial", required=True)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--log-dir", default="")
     parser.add_argument("--mock-url", default="")
     parser.add_argument("--fixture", default="")
     parser.add_argument("--fixture-path", default="")
@@ -887,6 +893,7 @@ def main(argv: list[str]) -> int:
         args.avd,
         grpc_port=args.grpc_port,
         fixture_path=args.fixture_path,
+        log_dir=Path(args.log_dir) if args.log_dir else None,
     )
     try:
         driver.preflight()
@@ -902,7 +909,10 @@ def main(argv: list[str]) -> int:
     finally:
         driver.stop_audio_injector()
         driver._log_file.close()
-    print(f"screenshots_driver: OK ({len(driver.entries)} captures in {out})")
+    print(
+        f"screenshots_driver: OK ({len(driver.entries)} captures in {out}, "
+        f"logs in {driver.log_path.parent})"
+    )
     return 0
 
 

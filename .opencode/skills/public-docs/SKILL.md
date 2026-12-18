@@ -78,10 +78,14 @@ image set.
   bash scripts/screenshots.sh --out docs/img              # real image set
   ANDROID_SERIAL=emulator-5554 bash scripts/screenshots.sh --serial emulator-5554
   bash scripts/screenshots.sh --fixture samples/screenshot/short_18s.wav --port 8765
+  bash scripts/screenshots.sh --out docs/img --log-dir /tmp/screens-logs
   ```
 
   Flags live in `--help` (`--fixture`, `--port`, `--grpc-port`, `--avd`,
-  `--serial`, `--out`). The script builds/installs the release APK
+  `--serial`, `--out`, `--log-dir`). Logs (`emulator.log`, `mock.log`,
+  `gradle-install.log`, `driver.log`) go to `--log-dir` (default: a fresh
+  temp directory outside `--out`, printed at start/end), so the output
+  directory holds only PNGs and `manifest.json`. The script builds/installs the release APK
   (`ANDROID_SERIAL=… ./gradlew installRelease`), captures all states, verifies
   every PNG is 1080×2400, checks light/dark pairs differ, writes
   `manifest.json`, and cleans up its mock and any emulator it started.

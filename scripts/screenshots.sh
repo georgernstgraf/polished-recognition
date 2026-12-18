@@ -31,6 +31,7 @@ ROOT="$(cd "$HERE/.." && pwd)"
 PKG="com.georgernstgraf.polishedrecognition"
 AVD="Medium_Phone_API_35"
 OUT=""
+LOG_DIR=""
 SERIAL=""
 SERIAL_ARG="${ANDROID_SERIAL:-}"
 PORT="${SCREENSHOTS_PORT:-8765}"
@@ -44,6 +45,8 @@ Capture public app screenshots on the headless API-35 emulator.
 
   --out DIR        output directory (default: fresh mktemp dir); flat
                    <name>-light.png / <name>-dark.png + manifest.json
+  --log-dir DIR    log directory for emulator/mock/gradle/driver logs
+                   (default: fresh mktemp dir outside --out)
   --serial SERIAL  adb serial of an emulator (default: ANDROID_SERIAL, else
                    reuse one running emulator or start a fresh one)
   --avd NAME       AVD to start (default: Medium_Phone_API_35)
@@ -78,6 +81,8 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --out) OUT="${2:?--out needs a path}"; shift 2 ;;
         --out=*) OUT="${1#*=}"; shift ;;
+        --log-dir) LOG_DIR="${2:?--log-dir needs a path}"; shift 2 ;;
+        --log-dir=*) LOG_DIR="${1#*=}"; shift ;;
         --serial) SERIAL_ARG="${2:?--serial needs a value}"; shift 2 ;;
         --serial=*) SERIAL_ARG="${1#*=}"; shift ;;
         --avd) AVD="${2:?--avd needs a name}"; shift 2 ;;
@@ -122,6 +127,13 @@ else
     mkdir -p "$OUT"
 fi
 OUT="$(cd "$OUT" && pwd)"
+if [ -z "$LOG_DIR" ]; then
+    LOG_DIR="$(mktemp -d "${TMPDIR:-/tmp}/polished-screenshots-logs.XXXXXX")"
+else
+    mkdir -p "$LOG_DIR"
+fi
+LOG_DIR="$(cd "$LOG_DIR" && pwd)"
+echo "screenshots: artifacts in $OUT, logs in $LOG_DIR"
 
 # Optional gitignored local config: only SCREENSHOTS_* keys are read, values
 # are never echoed. Environment variables win over the file.
@@ -230,7 +242,7 @@ start_emulator() {
     emulator -avd "$AVD" -no-window -no-boot-anim -no-snapshot \
         -gpu swiftshader_indirect -port "$port" \
         -feature -VirtioSndCard -grpc "$GRPC_PORT" \
-        > "$OUT/emulator.log" 2>&1 &
+        > "$LOG_DIR/emulator.log" 2>&1 &
     EMU_PID=$!
     EMU_STARTED=1
     echo "screenshots: started emulator $SERIAL ($AVD, headless, HDA audio, gRPC $GRPC_PORT)"
@@ -266,12 +278,12 @@ else
     fi
 fi
 
-wait_boot "$SERIAL" 240 || die "emulator $SERIAL did not finish booting (sys.boot_completed=1) within 240s; see $OUT/emulator.log"
+wait_boot "$SERIAL" 240 || die "emulator $SERIAL did not finish booting (sys.boot_completed=1) within 240s; see $LOG_DIR/emulator.log"
 echo "screenshots: device $SERIAL booted"
 
 # --- mock STT/LLM fallback --------------------------------------------------
 python3 "$HERE/mock_stt_llm.py" --host 127.0.0.1 --port "$PORT" \
-    > "$OUT/mock.log" 2>&1 &
+    > "$LOG_DIR/mock.log" 2>&1 &
 MOCK_PID=$!
 mock_ready=0
 for _ in $(seq 1 50); do
@@ -282,7 +294,7 @@ with urllib.request.urlopen("http://127.0.0.1:%s/__stats" % sys.argv[1], timeout
 PY
     then mock_ready=1; break; fi
     if ! kill -0 "$MOCK_PID" >/dev/null 2>&1; then
-        die "mock STT/LLM server exited early; see $OUT/mock.log"
+        die "mock STT/LLM server exited early; see $LOG_DIR/mock.log"
     fi
     sleep 0.2
 done
@@ -328,8 +340,8 @@ export SCREENSHOTS_LLM_REAL="$USE_REAL_LLM"
 
 # --- release APK ------------------------------------------------------------
 echo "screenshots: building and installing release APK on $SERIAL"
-if ! ANDROID_SERIAL="$SERIAL" ./gradlew installRelease --console=plain > "$OUT/gradle-install.log" 2>&1; then
-    echo "screenshots: gradle installRelease failed; see $OUT/gradle-install.log" >&2
+if ! ANDROID_SERIAL="$SERIAL" ./gradlew installRelease --console=plain > "$LOG_DIR/gradle-install.log" 2>&1; then
+    echo "screenshots: gradle installRelease failed; see $LOG_DIR/gradle-install.log" >&2
     exit 1
 fi
 adb -s "$SERIAL" shell ime enable "$PKG/.service.PolishedVoiceInputIME" >/dev/null 2>&1 || true
@@ -339,6 +351,7 @@ rc=0
 python3 "$HERE/screenshots_driver.py" \
     --serial "$SERIAL" \
     --out "$OUT" \
+    --log-dir "$LOG_DIR" \
     --mock-url "$MOCK_BASE_URL" \
     --fixture "$FIXTURE_DISPLAY" \
     --fixture-path "$fixture_abs" \
@@ -385,4 +398,4 @@ for state in states:
 print(f"screenshots: verified {len(files)} PNGs (1080x2400), {len(states)} states, pairs differ")
 PY
 
-echo "screenshots: OK — artifacts in $OUT"
+echo "screenshots: OK — artifacts in $OUT, logs in $LOG_DIR"
