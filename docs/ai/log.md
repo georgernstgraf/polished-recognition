@@ -10,6 +10,7 @@
 - **Update** [state/build-release.md](state/build-release.md) + [state/index.md](state/index.md) + [STATE.md](STATE.md) + [HANDOFF.md](HANDOFF.md) — #298-Abschnitt, Status/Pending (Owner-Abnahme offen, #156 offen), Zähler 10/12.
 - **Update** [index.md](index.md) — Theme-Zähler 255/300/95.
 - **Update** [FEATURES.md](../FEATURES.md) — nutzersichtbarer Satz zu geprüfter Ein-Hilfe-Doku und reproduzierbarem Hell/Dunkel-Screenshot-Satz.
+- **Update (Owner-Aside nachgereicht)** [STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md)/[state/build-release.md](state/build-release.md)/[decisions/build-release.md](decisions/build-release.md)/`STATE.md` #156-Zeile — erste Anwendung des `public-docs`-Skills (Screenshots/Manual/Sketches, z. B. #156) wartet auf die Erledigung der verbleibenden kleinen Workbench-Items; jetzt nicht ausführen.
 - **Verifikation:** Skill-Skripte und Doku-Gate am Repo geprüft; `okf-check --root docs/ai` grün (siehe Commit).
 
 ## 2026-12-17 (#223 — Owner-Verdikt nachgereicht, Issue geschlossen)
