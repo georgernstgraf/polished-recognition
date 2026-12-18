@@ -205,6 +205,10 @@ function fixUrls(root) {
     root.querySelectorAll('a[href]').forEach(function (a) {
         let href = a.getAttribute('href');
         if (/^(https?:|mailto:|#)/.test(href)) return;
+        if (href === 'docs/help.html') {
+            a.setAttribute('href', 'help.html');
+            return;
+        }
         if (TAB_PAGES.indexOf(href) !== -1) {
             a.addEventListener('click', function (e) { e.preventDefault(); openTab(href); });
             a.setAttribute('href', BLOB_BASE + href);

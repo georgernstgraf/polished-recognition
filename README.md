@@ -160,6 +160,12 @@ Everything sensitive — keys, prompts, logs — stays on your device. See the
 - **Gboard's mic doesn't launch it?** That's by design — Gboard hardcodes Google's voice typing and never uses external voice keyboards. Switch to the AOSP keyboard (LineageOS), HeliBoard (F-Droid), Fossify, or OpenBoard. See the [Installation Guide](INSTALLATION.md).
 - **More help?** See the **[Installation Guide](INSTALLATION.md)**.
 
+## Help
+
+The user manual is **[docs/help.html](docs/help.html)** — the same page is
+linked as **Help** on the GitHub Pages site and available in the app under
+Settings → About.
+
 ## For developers
 
 | Command                     | Result                               |
