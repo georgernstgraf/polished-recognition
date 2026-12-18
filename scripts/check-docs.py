@@ -12,10 +12,11 @@ Prüft ohne Emulator und ohne Netz:
      den Link auf die Site-Route `help.html` umschreiben,
   4. kein verbatim aus `docs/help.html` kopierter Textblock (>= 200 Zeichen)
      steht im README,
-  5. `docs/help.html` bleibt offline-fähig: kein `<script src>` und kein
-     `<link rel="stylesheet">`,
+  5. `docs/help.html` bleibt offline-fähig: kein `<script src>`, kein
+     `<link rel="stylesheet">` und keine externe CSS-URL (`@import`/`url()`),
   6. ein Screenshot-Manifest in `docs/img/` (wenn vorhanden) ist vollständig
-     und passt zu den flachen `<name>-light.png`/`<name>-dark.png`-Dateien.
+     (alle 14 Pflichtzustände, Help optional) und passt zu den flachen
+     `<name>-light.png`/`<name>-dark.png`-Dateien.
 
 Nur stdlib, damit der pre-push-Hook ohne Umgebung läuft.
 Exit-Codes wie `check-ui-mockup.py`: 0 grün, 1 Befund, 2 Prüfmenge fehlt/kaputt.
@@ -44,17 +45,49 @@ ATTR_RE = re.compile(
     r'\b(src|href|srcset)\s*=\s*(?:"([^"]*)"|\'([^\']*)\')', re.IGNORECASE
 )
 MD_LINK_RE = re.compile(r"\]\(\s*<?([^)\s>]+)>?")
+MD_REF_DEF_RE = re.compile(
+    r"^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*(?:<([^>\n]+)>|(\S+))", re.MULTILINE
+)
 DOCS_IMG_RE = re.compile(r"docs/img/[A-Za-z0-9._\-/]+")
 SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 SCRIPT_STYLE_RE = re.compile(
     r"<(script|style)\b[^>]*>.*?</\1>", re.DOTALL | re.IGNORECASE
 )
+STYLE_BLOCK_RE = re.compile(
+    r"<style\b[^>]*>(.*?)</style\s*>", re.DOTALL | re.IGNORECASE
+)
+STYLE_ATTR_RE = re.compile(
+    r"\bstyle\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", re.IGNORECASE
+)
+CSS_URL_RE = re.compile(
+    r"url\(\s*(?:\"([^\"]*)\"|'([^']*)'|([^)]*?))\s*\)"
+    r"|@import\s+(?:\"([^\"]*)\"|'([^']*)')",
+    re.IGNORECASE,
+)
+EXTERNAL_CSS_URL_RE = re.compile(r"^(?:https?:)?//", re.IGNORECASE)
 TAG_RE = re.compile(r"<[^>]+>")
 MD_IMAGE_LINK_RE = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 FIXURLS_RE = re.compile(
     r"function\s+fixUrls\s*\(root\)\s*\{(.*?)\n\}", re.DOTALL
 )
 SCREENSHOT_NAME_RE = re.compile(r"-(light|dark)\.png$")
+REQUIRED_SCREENSHOT_STATES = (
+    "ime-idle",
+    "ime-recording",
+    "ime-paused",
+    "ime-processing",
+    "workbench-empty",
+    "workbench-stored",
+    "workbench-raw-open",
+    "workbench-polished-open",
+    "workbench-leftover",
+    "settings",
+    "settings-providers",
+    "settings-prompts",
+    "settings-output",
+    "settings-advanced",
+)
+OPTIONAL_SCREENSHOT_STATES = ("help",)
 
 
 def _attr_links(text: str) -> list[str]:
@@ -78,8 +111,12 @@ def html_links(text: str) -> list[str]:
 
 
 def markdown_links(text: str) -> list[str]:
-    """Link-/Bild-Ziele aus Markdown plus rohe HTML-Attribute."""
+    """Link-/Bild-Ziele aus Markdown (inline und Referenzform) plus HTML."""
     links = list(MD_LINK_RE.findall(text))
+    for match in MD_REF_DEF_RE.finditer(text):
+        target = match.group(1) or match.group(2)
+        if target:
+            links.append(target.strip())
     links.extend(_attr_links(text))
     return links
 
@@ -193,6 +230,15 @@ def duplicated_help_block(readme_text: str, help_text: str, limit: int = HELP_DU
     return None
 
 
+def _external_css_urls(css: str) -> list[str]:
+    urls: list[str] = []
+    for match in CSS_URL_RE.finditer(css):
+        url = next((group for group in match.groups() if group is not None), "").strip()
+        if url and EXTERNAL_CSS_URL_RE.match(url) and url not in urls:
+            urls.append(url)
+    return urls
+
+
 def offline_problems(help_text: str) -> list[str]:
     problems: list[str] = []
     for match in re.finditer(r"<script\b[^>]*>", help_text, re.IGNORECASE):
@@ -204,6 +250,20 @@ def offline_problems(help_text: str) -> list[str]:
         if re.search(r"\brel\s*=\s*[\"']?[^\"'>]*stylesheet", tag, re.IGNORECASE):
             problems.append("help.html: <link rel=stylesheet> gefunden (muss inline sein)")
             break
+    external_css: list[str] = []
+    css_sources = list(STYLE_BLOCK_RE.findall(help_text))
+    css_sources.extend(
+        match.group(1) if match.group(1) is not None else match.group(2)
+        for match in STYLE_ATTR_RE.finditer(help_text)
+    )
+    for css in css_sources:
+        for url in _external_css_urls(css):
+            if url not in external_css:
+                external_css.append(url)
+    for url in external_css:
+        problems.append(
+            f"help.html: externe CSS-URL gefunden (muss offline sein): {url}"
+        )
     return problems
 
 
@@ -303,6 +363,15 @@ def manifest_check() -> tuple[str, list[str], int, str]:
             errors.append(f"{where}: Datei fehlt: docs/img/{file_name}")
         modes_by_state.setdefault(state.strip(), set()).add(mode_norm)
 
+    for state in REQUIRED_SCREENSHOT_STATES:
+        if state not in modes_by_state:
+            errors.append(f"{path.name}: Pflichtzustand '{state}' fehlt im Manifest")
+    for state in sorted(modes_by_state):
+        if (
+            state not in REQUIRED_SCREENSHOT_STATES
+            and state not in OPTIONAL_SCREENSHOT_STATES
+        ):
+            errors.append(f"{path.name}: unbekannter Zustand '{state}' im Manifest")
     for state, modes in sorted(modes_by_state.items()):
         for required in ("light", "dark"):
             if required not in modes:

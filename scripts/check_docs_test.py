@@ -8,9 +8,11 @@ Die Fälle tragen die Doku-Gates:
     und ein README-Link auf `docs/help.html` braucht die `fixUrls()`-Abbildung,
   * kopierte Help-Blöcke ab 200 Zeichen im README sind ein Fehler, kurze
     Zitate nicht,
-  * `help.html` darf keine externen Skripte/Stylesheets laden,
+  * `help.html` darf keine externen Skripte/Stylesheets/CSS-URLs laden,
+  * Markdown-Referenzlinks (`[text][ref]` + `[ref]: path`) werden geprüft,
   * ein Screenshot-Manifest unter `docs/img/` wird nur geprüft, wenn es da ist
-    (dann vollständig, flach und passend zu den Dateien),
+    (dann vollständig mit allen 14 Pflichtzuständen, Help optional, flach und
+    passend zu den Dateien),
   * der echte Baum ist grün.
 
 Nur stdlib; aufrufbar als `python3 scripts/check_docs_test.py` (der
@@ -30,6 +32,23 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("check-docs.py")
 REPO = Path(__file__).resolve().parent.parent
+
+REQUIRED_STATES = (
+    "ime-idle",
+    "ime-recording",
+    "ime-paused",
+    "ime-processing",
+    "workbench-empty",
+    "workbench-stored",
+    "workbench-raw-open",
+    "workbench-polished-open",
+    "workbench-leftover",
+    "settings",
+    "settings-providers",
+    "settings-prompts",
+    "settings-output",
+    "settings-advanced",
+)
 
 LONG_HELP = (
     "Polished Recognition turns your voice into polished text with your own "
@@ -140,11 +159,26 @@ class CheckDocsTest(unittest.TestCase):
         (self.img / f"{state}-light.png").write_bytes(b"PNG")
         (self.img / f"{state}-dark.png").write_bytes(b"PNG")
 
-    def valid_manifest(self, state: str = "one") -> list[dict[str, str]]:
-        return [
-            {"state": state, "mode": "light", "file": f"{state}-light.png", "source": "emulator"},
-            {"state": state, "mode": "dark", "file": f"{state}-dark.png", "source": "emulator"},
-        ]
+    def valid_manifest(self, states: tuple[str, ...] | list[str] = REQUIRED_STATES) -> list[dict[str, str]]:
+        entries: list[dict[str, str]] = []
+        for state in states:
+            entries.extend(
+                [
+                    {"state": state, "mode": "light", "file": f"{state}-light.png", "source": "emulator"},
+                    {"state": state, "mode": "dark", "file": f"{state}-dark.png", "source": "emulator"},
+                ]
+            )
+        return entries
+
+    def write_full_manifest(self, *, with_help: bool = False) -> list[dict[str, str]]:
+        states = list(REQUIRED_STATES)
+        if with_help:
+            states.append("help")
+        for state in states:
+            self.add_pair(state)
+        entries = self.valid_manifest(states)
+        self.write_manifest(entries)
+        return entries
 
     # --- Grundfall ---------------------------------------------------------
     def test_the_fixture_is_green(self) -> None:
@@ -184,6 +218,31 @@ class CheckDocsTest(unittest.TestCase):
 
         self.assertEqual(code, 1)
         self.assertIn("docs/img/gone.png", err)
+
+    def test_a_valid_reference_style_link_passes(self) -> None:
+        (self.root / "README.md").write_text(
+            READ_ME
+            + "\nSee the [Guide][install-ref] and [Manual][help-ref].\n\n"
+            + "[install-ref]: INSTALLATION.md\n"
+            + "[help-ref]: docs/help.html\n",
+            encoding="utf-8",
+        )
+
+        code, out, err = self.run_check()
+
+        self.assertEqual(code, 0, err)
+        self.assertIn("0 Fehler", out)
+
+    def test_an_unresolved_reference_style_link_in_readme_fails(self) -> None:
+        (self.root / "README.md").write_text(
+            READ_ME + "\nSee [Missing][missing-ref].\n\n[missing-ref]: docs/missing.md\n",
+            encoding="utf-8",
+        )
+
+        code, _, err = self.run_check()
+
+        self.assertEqual(code, 1)
+        self.assertIn("docs/missing.md", err)
 
     def test_unknown_site_route_fails_but_jekyll_route_passes(self) -> None:
         code, _, _ = self.run_check()
@@ -281,6 +340,36 @@ class CheckDocsTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("<link rel=stylesheet>", err)
 
+    def test_an_external_css_import_in_help_fails(self) -> None:
+        (self.docs / "help.html").write_text(
+            HELP_HTML.replace(
+                "<style>body { color: #111; }</style>",
+                "<style>@import url(https://cdn.example/x.css); body { color: #111; }</style>",
+            ),
+            encoding="utf-8",
+        )
+
+        code, _, err = self.run_check()
+
+        self.assertEqual(code, 1)
+        self.assertIn("externe CSS-URL", err)
+        self.assertIn("https://cdn.example/x.css", err)
+
+    def test_an_external_css_url_in_inline_style_fails(self) -> None:
+        (self.docs / "help.html").write_text(
+            HELP_HTML.replace(
+                "<style>body { color: #111; }</style>",
+                "<style>body { background: url('https://cdn.example/bg.png'); }</style>",
+            ),
+            encoding="utf-8",
+        )
+
+        code, _, err = self.run_check()
+
+        self.assertEqual(code, 1)
+        self.assertIn("externe CSS-URL", err)
+        self.assertIn("https://cdn.example/bg.png", err)
+
     # --- Screenshot-Manifest ----------------------------------------------
     def test_absent_manifest_is_skipped_and_reported(self) -> None:
         code, out, _ = self.run_check()
@@ -289,28 +378,59 @@ class CheckDocsTest(unittest.TestCase):
         self.assertIn("manifest fehlt", out)
 
     def test_a_complete_manifest_matching_flat_files_passes(self) -> None:
-        self.add_pair("one")
-        self.write_manifest(self.valid_manifest("one"))
+        self.write_full_manifest()
 
         code, out, err = self.run_check()
 
         self.assertEqual(code, 0, err)
-        self.assertIn("manifest.json (2 Einträge)", out)
+        self.assertIn("manifest.json (28 Einträge)", out)
 
-    def test_a_manifest_entry_pointing_to_a_missing_file_fails(self) -> None:
-        self.add_pair("one")
-        self.write_manifest(self.valid_manifest("one"))
-        (self.img / "one-dark.png").unlink()
+    def test_the_optional_help_pair_passes(self) -> None:
+        self.write_full_manifest(with_help=True)
+
+        code, out, err = self.run_check()
+
+        self.assertEqual(code, 0, err)
+        self.assertIn("manifest.json (30 Einträge)", out)
+
+    def test_a_manifest_missing_a_required_state_fails(self) -> None:
+        states = list(REQUIRED_STATES[:-1])
+        for state in states:
+            self.add_pair(state)
+        self.write_manifest(self.valid_manifest(states))
 
         code, _, err = self.run_check()
 
         self.assertEqual(code, 1)
-        self.assertIn("Datei fehlt: docs/img/one-dark.png", err)
+        self.assertIn("Pflichtzustand 'settings-advanced' fehlt", err)
+
+    def test_an_unknown_state_in_the_manifest_fails(self) -> None:
+        self.write_full_manifest()
+        self.add_pair("extra")
+
+        code, _, err = self.run_check()
+
+        self.assertEqual(code, 1)
+        self.assertIn("extra-light.png", err)
+
+        self.write_manifest(self.valid_manifest([*REQUIRED_STATES, "extra"]))
+        code, _, err = self.run_check()
+
+        self.assertEqual(code, 1)
+        self.assertIn("unbekannter Zustand 'extra'", err)
+
+    def test_a_manifest_entry_pointing_to_a_missing_file_fails(self) -> None:
+        self.write_full_manifest()
+        (self.img / "ime-idle-dark.png").unlink()
+
+        code, _, err = self.run_check()
+
+        self.assertEqual(code, 1)
+        self.assertIn("Datei fehlt: docs/img/ime-idle-dark.png", err)
 
     def test_an_unlisted_screenshot_file_fails(self) -> None:
-        self.add_pair("one")
+        self.write_full_manifest()
         self.add_pair("extra")
-        self.write_manifest(self.valid_manifest("one"))
 
         code, _, err = self.run_check()
 
@@ -319,8 +439,8 @@ class CheckDocsTest(unittest.TestCase):
         self.assertIn("fehlt im Manifest", err)
 
     def test_a_manifest_entry_without_source_fails(self) -> None:
-        self.add_pair("one")
-        entries = self.valid_manifest("one")
+        self.write_full_manifest()
+        entries = self.valid_manifest()
         del entries[0]["source"]
         self.write_manifest(entries)
 
@@ -330,8 +450,13 @@ class CheckDocsTest(unittest.TestCase):
         self.assertIn("source", err)
 
     def test_a_manifest_without_dark_partner_fails(self) -> None:
-        self.add_pair("one")
-        self.write_manifest(self.valid_manifest("one")[:1])
+        self.write_full_manifest()
+        entries = [
+            entry
+            for entry in self.valid_manifest()
+            if not (entry["state"] == "ime-idle" and entry["mode"] == "dark")
+        ]
+        self.write_manifest(entries)
 
         code, _, err = self.run_check()
 
