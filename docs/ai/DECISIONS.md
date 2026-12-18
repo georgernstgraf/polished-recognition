@@ -3,7 +3,7 @@ type: Decisions
 title: Decisions
 description: Index of the architectural and technical decisions still in force, grouped into theme concepts.
 tags: [knowledge, decisions]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:52Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
 status: stable
 ---
 
@@ -34,6 +34,7 @@ body.
 
 ## Newest decisions
 
+* 2026-12-18: #298 — Public-Docs-Basis: project-local Skill `public-docs` (#299, einzige Hilfe `docs/help.html`, `StageHelpAssets` staged nur `help.html` + Marketing-GIF), Screenshot-Automatisierung (#300, `scripts/screenshots.sh` + Driver/gRPC-Audio/Mock, flache `-light`/`-dark`-PNGs + `manifest.json`, 14 Pflichtzustände + optional `help`), statisches Doku-Gate (#301, `scripts/check-docs.py` + 27 Tests im pre-push); #156 bleibt offene Ausführung → [build-release](decisions/build-release.md)
 * 2026-12-17: #296 — Workbench-Feinschliff: Direct-Share flach in beiden Leisten (`workbench_bar_share.xml`, `RowDividerPainter`, `DividedRow` gelöscht, 24-dp-Logo-Box ohne Padding), keine senkrechten Trennstriche, Wrap-Spinner nach ✦; Line-Wrap wandert aus `TranscriptionPipeline` an die Auslieferungsgrenze (`VoiceSessionController` wrappt fremde Pakete vor `recordSessionOutcome`, eigenes Paket ungebrochen — Q2; Workbench-Copy/Share wrappen global genau einmal) → [workbench](decisions/workbench.md)
 * 2026-12-17: #295 — Workbench-Design: EINE Raw-Pille `raw_bar_one_pill` (`ui/FlexRow` + `FlexRowPolicy`, feste 48-dp-Kinder, kein Gewicht), Polished-Leiste Option A (`wrap=false`, `space-between`, Share-Modul), beide Leisten in Seitenfarbe `@color/surface` als Maske (`accent_pill`/`pill_accent`/`pill_content` gelöscht, Tint `?android:attr/textColorPrimary`), `RowDividerPainter`, neue Icons (`ic_copy`/`ic_share`/`ic_delete_outline`/`ic_polish` 24 dp/`ic_send`/`ic_share_target_placeholder` Papierflieger), `raw_bar_trash` (Tap = Hinweis-Toast, Long-Press löscht das ganze Diktat, `DictationStore.delete(id)`), IME-Workbench-Icon = Tabellen-Silhouette → [workbench](decisions/workbench.md)
 * 2026-12-16: #216 — der IME-Boden ist der fensterbezogene `getInsetsIgnoringVisibility(navigationBars())`-Inset, gemergt per `max` mit `navigationBars()` und `displayCutout()` (keine Ressourcen-Untergrenze, keine OEM-Guards, kein SDK-Gate); `mandatorySystemGestures`/`tappableElement`/`currentWindowMetrics`/`navigation_bar_height` bleiben diagnose-only, `insetSources`-Zeile am ersten Draw je Show, Reporter-Retest am S23 über den CI-Build (`owner-verdict`) → [ime-field](decisions/ime-field.md)

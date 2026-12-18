@@ -3,13 +3,23 @@ type: Decisions
 title: Decisions — Build, Release and Distribution
 description: Gradle and toolchain, signing, CI, lint gates, versioning, the Play and F-Droid channels, listing assets and the repo docs.
 tags: [knowledge, decisions, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-08T22:35:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
+sources: ["#298", "#299", "#300", "#301"]
 status: stable
 ---
 
 # Decisions — Build, Release and Distribution
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-18: #298 — Public-Docs-Skill, Screenshot-Automatisierung und statisches Doku-Gate (#299/#300/#301)
+
+- **Entscheidung (Owner, 2026-12-18):** Die öffentliche Doku (README, GitHub-Pages-Site, `docs/help.html`, `docs/img/`, `docs/design/ui/`) bekommt einen project-localen Skill `.opencode/skills/public-docs/SKILL.md` (#299, `26418d2`, `6122445`) mit Source-Matrix, Regeln und Workflows (Manual-Änderung nur in `help.html` + `stageHelpAssets`; Screenshots per Skript; Sketch-Sync Code→Sketch→abgeleitetes `workbench.html`, Owner-Edits bleiben); die tatsächliche Screenshot-/Manual-/Sketch-Ausführung bleibt spätere Skilleführung (z. B. #156, bleibt offen).
+- **Manual/Single Source:** `docs/help.html` bleibt die einzige Hilfe (Englisch, offline, `?theme=light|dark` + `prefers-color-scheme`); README verlinkt nur (`## Help` → `docs/help.html`), Site-Help-Tab bleibt; `marketing/mastodon-demo.gif` unverändert. `StageHelpAssets` staged nur noch `help.html` + `marketing/mastodon-demo.gif` und leert das Output-Dir vorher (der tote `ime-recording.png`-Eintrag ist raus).
+- **Screenshots (#300, `3246551`, `984be38`):** `scripts/screenshots.sh` + `scripts/screenshots_driver.py` + `scripts/emu_audio_inject.py` + `scripts/mock_stt_llm.py` erfassen 15 Zustände (14 Pflicht + optional `help`) × hell/dunkel auf dem headless AVD `Medium_Phone_API_35`, flach als `<name>-light.png`/`<name>-dark.png` + `manifest.json` in `--out` (Default Temp-Dir; `docs/img` nur mit `--out docs/img`), Logs in separates `--log-dir` (nie im Output-Dir). Echte WAV-Fixtures in `samples/screenshot/`: `short_O1itPiEfauQ.wav` (64,3 s) und `short_18s.wav` (18-s-Ausschnitt; Audio-Track des YouTube-Shorts `O1itPiEfauQ`, Owner lehnte Telefon-Aufnahmen ab). Provider-Keys kommen aus Env/gitignored `.env` (`SCREENSHOTS_*`), fehlende Seiten fallen auf den lokalen Mock-STT/LLM-Server via `adb reverse` zurück; keine Keys werden geloggt/committet. Audio-Pfad: Emulator mit `-feature -VirtioSndCard -grpc <port>` (HDA-Karte; virtio-snd liefert Stille), Fixture per gRPC `injectAudio`; Provider-Felder werden nach dem Tippen gelesen und bei Abweichung (z. B. verdoppeltes Schema `hhttp://`) geleert und bis zu 3× neu gesetzt.
+- **Static Docs Gate (#301, `6182700`, `51d37d5`):** `scripts/check-docs.py` + `scripts/check_docs_test.py` (27 Tests) laufen in `scripts/pre-push` ohne Emulator/Netz: relative Links/Bilder in README + `docs/index.html` (inkl. Referenz-Style-Links), Help-Erreichbarkeit von README/Site, `fixUrls()`-Mapping `docs/help.html`→`help.html`, kein kopierter Hilfe-Block ≥ 200 Zeichen im README, kein externes CSS/JS/`@import`/`url()` in `help.html`, Manifestvollständigkeit (14 Pflichtzustände + optional `help`, Light/Dark-Paare, flache Dateien) sobald `docs/img/manifest.json` existiert. Emulator-Läufe bleiben on-demand.
+- **Verifikation:** Skill + Skripte per Emulator-Lauf verifiziert (15 Zustände × 2, Manifest, echte WAV-Injektion, Mock-Fallback); `check-docs.py`/`check_docs_test.py` grün; `pre-push` erweitert. Screenshots in `docs/img/` noch Legacy-Stand (`ime-recording.png` etc., #156 offen).
 
 ## 2026-12-11: #273 — Stufe 2: CI läuft auf dem Self-hosted Runner auf **think** (löst claw ab); PR-Läufe bleiben GitHub-hosted
 

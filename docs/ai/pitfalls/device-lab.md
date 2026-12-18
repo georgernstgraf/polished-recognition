@@ -3,13 +3,17 @@ type: Pitfalls
 title: Pitfalls — Devices and the Lab
 description: Oplus/OnePlus and Samsung behaviour, adb and shell tricks, emulators and the on-device capture pipeline.
 tags: [knowledge, pitfalls, device-lab]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-11T01:12:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
+sources: ["#298", "#300"]
 status: stable
 ---
 
 # Pitfalls — Devices and the Lab
 
 Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this area are appended here.
+
+- **Emulator-Mikrofon (API 35, headless): HDA-Pfad statt virtio-snd, Audio per gRPC `injectAudio` (2026-12-18, #300).** Der headless AVD `Medium_Phone_API_35` liefert mit Virtio-Snd nur digitale Stille (Gast-HAL: `TinyalsaSource … pcm_readi was late delivering frames, inserting silence`). Funktionierender Pfad: Emulator mit `-feature -VirtioSndCard -grpc <port>` starten (HDA-Soundkarte) und das WAV-Fixture über `scripts/emu_audio_inject.py` per `EmulatorController.injectAudio` (HTTP/2+gRPC, nur stdlib, kein Host-PulsAudio) in das Gast-Mikrofon streamen. Ein wiederverwendeter Emulator muss mit diesen Flags gestartet worden sein, sonst endet `scripts/screenshots.sh` mit Exit 2. Das Play-Store-API-35-Image ist nicht rootbar (`adb root` scheitert) — Zustände per UI-Automation seeden; beim Eintippen von Provider-Feldern den Wert zurücklesen und bei Abweichung (z. B. verdoppeltes Schema `hhttp://`) leeren und bis zu 3× neu setzen, sonst wird ein kaputter Endpunkt fotografiert.
 
 - **Frisches API-37-Image: die erste IME-Bindung zeigt die Input-View nicht (2026-12-11, #246).** Auf dem gerade erzeugten `Medium_Phone_API_37` meldete `mIsInputViewShown=false`, `ImeTracker … onFailed at PHASE_IME_ON_SHOW_SOFT_INPUT_TRUE` und `ime-lifecycle.log` nur `onCreate` — der Input-View wurde nie erzeugt, obwohl `ime set` die App als Default meldete. Ein Wechsel auf Gboard und zurück (`ime set …LatinIME` → `ime set …PolishedVoiceInputIME`) bindet sauber neu, danach läuft die Matrix normal. Zweiter Hinweis: `settings put secure show_ime_with_hard_keyboard 1` setzen, bevor Hardware-Tastatur-Zustände die Soft-IME unterdrücken.
 - **`10.0.2.2` und die Host-LAN-IP verhalten sich im Emulator gleich (2026-12-11, #246).** Ein Mock auf dem Host (`0.0.0.0:8099`) ist für das API-37-Image sowohl über `10.0.2.2:8099` (NAT-Alias) als auch über die echte Host-Adresse (`192.168.0.101:8099`) erreichbar; `adb reverse tcp:8099 tcp:8099` deckt den Loopback-Fall (`127.0.0.1`) ab. Der Permission-Dialog der NEARBY_DEVICES-Gruppe erscheint auf beiden LAN-Pfaden, nie auf Loopback.

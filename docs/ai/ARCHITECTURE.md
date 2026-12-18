@@ -3,8 +3,8 @@ type: Architecture
 title: Architecture
 description: Living structural map of the app — modules, surfaces, and data flows.
 tags: [knowledge, architecture]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:52Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-10T21:35:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
 status: stable
 ---
 
@@ -214,16 +214,23 @@ Builds AAB signed with upload keystore from secrets, uploads to Play Console alp
 
 `app/build.gradle.kts` `signingConfigs.release` reads a gitignored `keystore.properties` (rootProject) when present, else `RELEASE_STORE_PASSWORD`/`RELEASE_KEY_ALIAS`/`RELEASE_KEY_PASSWORD` env vars — no `android` fallback (the old debug-keystore defaults are gone). The APK release key (cert `62f9d7b0…a76a85`, `AllowedAPKSigningKeys` for F-Droid) is unrelated to the Play upload keystore. Keys live in the `pass` wallet at `~/svn/georg/private/password-store`.
 
-## GitHub Pages (`docs/` public)
+## Public docs (`docs/` + `README.md`) and the public-docs skill
 
-Hosted at `https://georgernstgraf.github.io/polished-recognition/` for Google Play requirements:
+Hosted at `https://georgernstgraf.github.io/polished-recognition/`; governed by the project-local skill `.opencode/skills/public-docs/SKILL.md` (#299). Source matrix:
 
-| File | Purpose |
-|------|---------|
-| `_config.yml` | Jekyll theme (cayman) and site metadata |
-| `index.md` | Minimal landing page |
-| `privacy-policy.md` | English-language privacy policy (RECORD_AUDIO, INTERNET, no third-party sharing, user-configured endpoints) |
-| `assets/screenshots/` | Play Store screenshots (user-provided) |
+| Surface | Files | Role |
+|---------|-------|------|
+| Site | `docs/index.html`, `docs/_config.yml`, `docs/privacy-policy.html` | Jekyll site from `docs/` (`_config.yml` theme/metadata; `privacy-policy.html` is the public English privacy policy); `index.html` fetches `README.md` from repo root (`RAW_BASE`) and rewrites relative paths in `fixUrls()` (`docs/img/`→`img/`, `docs/help.html`→`help.html`); Help nav link and Mastodon `rel="me"` stay |
+| README | `README.md` | IME-first; links to the manual (`## Help` → `docs/help.html`), never copies help text; images from `docs/img/` |
+| Help manual | `docs/help.html` | Single English offline help source (inline CSS/JS only, `?theme=light\|dark` + `prefers-color-scheme`); `StageHelpAssets` stages only `help.html` + `marketing/mastodon-demo.gif` |
+| Images | `docs/img/` | Flat `<name>-light.png`/`<name>-dark.png` + `manifest.json` from `scripts/screenshots.sh`; legacy files (`ime-recording.png`, `settings.png`, `demo.gif`, `social-preview.png`, `design-matrix/`, `baseline/`, `design-proposals/`) stay until a skill execution replaces them (#156) |
+| UI sketches | `docs/design/ui/` | `workbench.html.sketch` (structure), `workbench.css.sketch` (layout/color), derived `workbench.html`, `ime.html`, gallery `index.html`; conventions in `docs/design/ui/README.md` |
+
+| Script / tool | Role |
+|---------------|------|
+| `scripts/screenshots.sh` (+ `screenshots_driver.py`, `emu_audio_inject.py`, `mock_stt_llm.py`) | On-demand screenshot automation (#300): headless AVD `Medium_Phone_API_35` with `-feature -VirtioSndCard -grpc`, WAV injected via gRPC `injectAudio`, light/dark 15 states (optional help), flat PNGs + `manifest.json` into `--out` (default temp), logs into separate `--log-dir`; provider keys from env/gitignored `.env` else mock STT/LLM |
+| `scripts/check-docs.py` (+ `check_docs_test.py`, 27 tests) | Static docs gate in `scripts/pre-push` (#301): relative links/images in README + `docs/index.html` (incl. reference-style), help reachability + `fixUrls()` mapping, no duplicated help block ≥200 chars, no external CSS/script/`@import`/`url()` in `help.html`, screenshot manifest completeness (14 required states + optional `help`, pairs, flat files) when `docs/img/manifest.json` exists |
+| `scripts/check-ui-mockup.py` (+ `check_ui_mockup_test.py`) | `data-id` check for `docs/design/ui/*.html` vs `res/layout` ids, gallery check; in `scripts/pre-push` |
 
 ## F-Droid (`fastlane/` only)
 

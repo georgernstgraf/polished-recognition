@@ -3,11 +3,15 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-11T02:35:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
+sources: ["#298"]
 status: stable
 ---
 
 # Hand Off
+
+**2026-12-18 — #298 (Public-Docs-Basis) UMGESETZT, nicht geschlossen; Ausführung bleibt Skilleführung (#156 offen).** Gebaut und im Emulator verifiziert: project-localer Skill `.opencode/skills/public-docs/SKILL.md` (#299, `26418d2`, `6122445`: Source-Matrix/Regeln/Workflows; `StageHelpAssets` staged nur `help.html` + `marketing/mastodon-demo.gif`), Screenshot-Automatisierung (#300, `3246551`, `984be38`: `scripts/screenshots.sh` + `screenshots_driver.py`/`emu_audio_inject.py`/`mock_stt_llm.py`, 15 Zustände × hell/dunkel flach + `manifest.json`, echte WAV-Fixtures, Mock-Fallback, Logs in `--log-dir`), statisches Doku-Gate (#301, `6182700`, `51d37d5`: `scripts/check-docs.py` + 27 Tests im pre-push; README `## Help`). **Offen:** Owner-Abnahme/Closing von #298; tatsächlicher Screenshot-Austausch in `docs/img/` (Legacy `ime-recording.png` etc. noch da), Manual-Runde und Sketch-Sync als Skilleführung (z. B. #156). Detail: [state/build-release.md](state/build-release.md), Entscheidung: [decisions/build-release.md](decisions/build-release.md), Fallstricke: [pitfalls/device-lab.md](pitfalls/device-lab.md) + [pitfalls/build-release.md](pitfalls/build-release.md).
 
 **2026-12-17 — Minor-Release 1.7.0/10700 AUSGELIEFERT.** Bump `72f139c` (version + Whatsnew 490 Zeichen), static `GIT_HASH`-Pin `04f08c7`, Tag `v1.7.0` separat auf dem Bump. `release.yml` `50026091136` grün, Play-Alpha-Log `Successfully committed 15504467083853329372`, GitHub-Release `v1.7.0` mit AAB 2.128.428 B + APK 2.800.950 B; `fdroid-apk.yml` `50026091126` grün; `build.yml` `50106326770` grün in 7m44s auf `e229f2a`. **Test-Leak aus #296 gefunden und gefixt (`e229f2a`):** `VoiceSessionControllerTest > sessionCallerPackage is reset in beginRecording` ließ ein zweites `controller.start {}` ohne `finally`/`cancel()` live; Robolectrics `AudioRecord`-Shadow füllte das private `/tmp`-tmpfs des Runners (`PrivateTmp`, cgroup `MemoryHigh=16G`) bis ~16 GB — das erklärt die 164 CI-Fehlschläge in `50026074528` („No space left on device") und den OOM-Kill des Runner-Dienstes um 10:01 (`failed (Result: oom-kill)`, deshalb offline; Service am 17:24 neu gestartet). Test cancelt den Take jetzt im `finally`; Repro unter 2-GB-tmpfs und volle Suite grün. **Geräte:** Pixel 10a `68251JEA307489` (Android 17) und A03 `R7SRB06XF5K` (Android 13) auf `1.7.0`/`10700` in place (`installRelease`, dumpsys verifiziert); OnePlus 7T `f6de166c` war nicht angeschlossen. **F-Droid:** Seite listet am 2026-12-17 noch **1.6.2 (10602)** (added 2026-12-16); 1.7.0 (10700) Pickup erwartet ~3–5 Tage nach dem Tag (~2026-12-20/21). **Nächste Session:** F-Droid-Pickup von 1.7.0 prüfen; sonst nur die üblichen Watches (#216-Reporter-Retest, #248). Detail: [state/build-release.md](state/build-release.md) („v1.7.0 release"), Fallstrick: [pitfalls/testing.md](pitfalls/testing.md).
 

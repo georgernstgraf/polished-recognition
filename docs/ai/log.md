@@ -1,5 +1,17 @@
 # Persistence Log
 
+## 2026-12-18 (#298 — Public-Docs-Skill, Screenshot-Automatisierung, statisches Doku-Gate)
+
+- **Issue:** #298 (Unter-Issues #299/#300/#301, Commits `26418d2`/`3246551`/`6182700`/`6122445`/`984be38`/`51d37d5`) — Knowledge-Persistenz nach Umsetzung und Emulator-Verifikation; Issue bleibt offen (Owner-Abnahme/Closing beim Orchestrator).
+- **Update** [CONVENTIONS.md](CONVENTIONS.md) — Public-Docs-Skill-Pointer, `StageHelpAssets` (nur `help.html` + `mastodon-demo.gif`), Screenshot-Automatisierung/Manifest, statisches Doku-Gate; **Drift korrigiert:** pre-push-Beschreibung auf die tatsächlichen Kommandos (`./gradlew test lintDebug` + `check-docs`/`check_docs_test`/`check-ui-mockup`/`check_ui_mockup_test`).
+- **Update** [ARCHITECTURE.md](ARCHITECTURE.md) — GitHub-Pages-/Public-Docs-Sektion korrigiert und um Source-Matrix (Skill `public-docs`) sowie Script-Tabelle (`screenshots.sh`/Driver/Mock, `check-docs.py`, `check-ui-mockup.py`) erweitert.
+- **Update** [DECISIONS.md](DECISIONS.md) + [decisions/build-release.md](decisions/build-release.md) + [decisions/index.md](decisions/index.md) — #298-Entscheidung (Skill/Screenshots/Gate, Owner-Entscheidungen), Zähler 63.
+- **Update** [PITFALLS.md-Router unverändert] + [pitfalls/device-lab.md](pitfalls/device-lab.md) — Emulator-Audio (HDA statt virtio-snd, gRPC `injectAudio`, kein `adb root`, Provider-Feld-Verifikation/`hhttp://`). [pitfalls/build-release.md](pitfalls/build-release.md) — Logs nicht im Output-Dir, Checker-Manifest-Zustände, Legacy-Screenshot-Stand (#156) ersetzt die alte #154-Notiz; [pitfalls/index.md](pitfalls/index.md) Zähler 83/29.
+- **Update** [state/build-release.md](state/build-release.md) + [state/index.md](state/index.md) + [STATE.md](STATE.md) + [HANDOFF.md](HANDOFF.md) — #298-Abschnitt, Status/Pending (Owner-Abnahme offen, #156 offen), Zähler 10/12.
+- **Update** [index.md](index.md) — Theme-Zähler 255/300/95.
+- **Update** [FEATURES.md](../FEATURES.md) — nutzersichtbarer Satz zu geprüfter Ein-Hilfe-Doku und reproduzierbarem Hell/Dunkel-Screenshot-Satz.
+- **Verifikation:** Skill-Skripte und Doku-Gate am Repo geprüft; `okf-check --root docs/ai` grün (siehe Commit).
+
 ## 2026-12-17 (#223 — Owner-Verdikt nachgereicht, Issue geschlossen)
 
 - **Issue:** #223 (Import/Export Plaintext Config, `b6f5872`) auf Owner-Anweisung

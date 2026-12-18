@@ -3,6 +3,8 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The public docs keep one checked help manual and a reproducible light/dark screenshot set of the current keyboard, Workbench and Settings; broken links, copied help passages and incomplete screenshot sets are caught before every push. (2026-12-18, #298)
+
 - Settings → Advanced has a "Config backup / migration" section: one tap exports the
   whole configuration (providers incl. API keys, models, prompts, languages, behaviour)
   as a single plaintext JSON file — the dialog warns that the file contains your API

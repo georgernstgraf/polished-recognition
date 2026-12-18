@@ -3,13 +3,22 @@ type: State
 title: Project State — Build, Release and Distribution
 description: Gradle, CI, lint gates, releases and what shipped in them.
 tags: [knowledge, state, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-08T22:35:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
+sources: ["#298"]
 status: stable
 ---
 
 # Project State — Build, Release and Distribution
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #298 — Public-Docs-Skill, Screenshot-Automatisierung, statisches Doku-Gate (2026-12-18)
+
+- **Skill (#299, `26418d2`, `6122445`):** `.opencode/skills/public-docs/SKILL.md` — Source-Matrix (README, `docs/index.html` + `_config.yml`, `docs/help.html` einzige Hilfe, `docs/img/`, `docs/design/ui/`), Regeln (keine doppelte Hilfe, Links/Bilder existieren, Terminologie, nur Geräte-Screenshots, Handbuch englisch/offline) und Workflows (Manual nur in `help.html` + `stageHelpAssets`; Screenshots via `scripts/screenshots.sh`; Sketch-Sync Code→Sketch + abgeleitetes `workbench.html`; Doku-Verifikation). `StageHelpAssets` staged nur `help.html` + `marketing/mastodon-demo.gif` (toter `ime-recording.png`-Eintrag entfernt, Output-Dir wird geleert).
+- **Screenshots (#300, `3246551`, `984be38`):** `scripts/screenshots.sh` + `screenshots_driver.py` + `emu_audio_inject.py` + `mock_stt_llm.py`; AVD `Medium_Phone_API_35` headless; 15 Zustände × hell/dunkel (14 Pflicht + optional `help`) flach als `<name>-light.png`/`<name>-dark.png` + `manifest.json` in `--out` (Default Temp-Dir; `docs/img` unangetastet); echte WAV-Fixtures `samples/screenshot/short_O1itPiEfauQ.wav` (64,3 s) und `short_18s.wav` (18-s-Ausschnitt, Audio des YouTube-Shorts `O1itPiEfauQ`; Telefon-Aufnahmen vom Owner abgelehnt); Provider-Keys aus Env/gitignored `.env` (`SCREENSHOTS_*`), sonst lokaler Mock-STT/LLM via `adb reverse`; Logs in separates `--log-dir`; Emulator-Flags `-feature -VirtioSndCard -grpc` + gRPC `injectAudio` (Virtio-Snd liefert Stille); Provider-Felder werden verifiziert und bei Abweichung (z. B. `hhttp://`) bis zu 3× neu gesetzt.
+- **Doku-Gate (#301, `6182700`, `51d37d5`):** `scripts/check-docs.py` + `scripts/check_docs_test.py` (27 Tests) in `scripts/pre-push`; prüft relative Links/Bilder in README + `docs/index.html` (inkl. Referenz-Links), Help-Erreichbarkeit, `fixUrls()`-Mapping `docs/help.html`→`help.html`, keinen kopierten Hilfe-Block ≥ 200 Zeichen, keine externen CSS/JS/`@import`/`url()` in `help.html`, Manifestvollständigkeit (14 Pflichtzustände + optional `help`, Paare, Dateien). README erhielt minimalen `## Help`-Abschnitt mit Link auf `docs/help.html`.
+- **Status:** Skill + Skripte gebaut und per Emulator-Lauf verifiziert; tatsächlicher Screenshot-Austausch/Manual-Runde/Sketch-Sync bleibt Skilleführung (z. B. #156, offen). Owner-Abnahme von #298/`owner-verdict` steht ggf. noch aus; #298 nicht geschlossen. `docs/img/` trägt weiter den Legacy-Stand (`ime-recording.png` etc.).
 
 ## v1.7.0 release — what shipped (2026-12-17, #296)
 
