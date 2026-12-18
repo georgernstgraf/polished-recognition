@@ -18,15 +18,14 @@ abstract class StageHelpAssets : DefaultTask() {
     @get:InputFile
     abstract val demoGif: RegularFileProperty
 
-    @get:InputFile
-    abstract val imePng: RegularFileProperty
-
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
     @TaskAction
     fun stage() {
         val out = outputDir.get().asFile
+        out.deleteRecursively()
+        out.mkdirs()
         fun copy(src: File, relative: String) {
             val target = out.resolve(relative)
             target.parentFile?.mkdirs()
@@ -34,7 +33,6 @@ abstract class StageHelpAssets : DefaultTask() {
         }
         copy(helpHtml.get().asFile, "help.html")
         copy(demoGif.get().asFile, "marketing/mastodon-demo.gif")
-        copy(imePng.get().asFile, "img/ime-recording.png")
     }
 }
 
@@ -42,7 +40,6 @@ val stageHelpAssets = tasks.register<StageHelpAssets>("stageHelpAssets") {
     description = "Stages docs/help.html and its images for the in-app help."
     helpHtml.set(rootProject.file("docs/help.html"))
     demoGif.set(rootProject.file("docs/marketing/mastodon-demo.gif"))
-    imePng.set(rootProject.file("docs/img/ime-recording.png"))
     outputDir.set(layout.buildDirectory.dir("generated/helpAssets"))
 }
 
