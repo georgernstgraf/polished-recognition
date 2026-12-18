@@ -58,37 +58,75 @@ Read those instead of duplicating them here.
 ### Screenshots
 
 Use the on-demand script `scripts/screenshots.sh` (delivered alongside this
-skill; emulator runs never go into pre-push).
+skill; emulator runs never go into pre-push). It writes to a fresh temp
+directory by default — pass `--out docs/img` explicitly to replace the real
+image set.
 
 - **Environment:** AVD `Medium_Phone_API_35` (API 35, headless, 1080×2400),
-  JDK 21, Android SDK. Serial selection via `--serial <serial>` or
-  `ANDROID_SERIAL`; exit code `2` means environment missing
-  (AVD/adb/SDK), exit `0` success.
-- **Data:** real WAV audio fixtures from the repo; provider keys come from
-  local environment / gitignored config (never logged, never committed).
-  When no keys are set the script uses a local mock STT/LLM fallback
-  (`10.0.2.2` / `adb reverse`). `adb root` seeding of app prefs/dictations
-  is acceptable for special states.
-- **States (each light + dark, 14–15 pairs):**
+  JDK 21, Android SDK, `adb`, `emulator`, `python3`. Serial selection via
+  `--serial <serial>` or `ANDROID_SERIAL` (emulator serials only); without
+  one the script reuses a running emulator or starts the AVD headless and
+  waits for `sys.boot_completed=1`. A reused emulator must have been started
+  with `-feature -VirtioSndCard -grpc <port>` (the script's own emulator uses
+  these flags); otherwise audio injection fails with exit code `2`. Exit
+  code `2` means environment missing (AVD/adb/SDK/fixture/gRPC), `1`
+  capture/verification failure, `0` success.
+- **Preconditions / invocation:**
+
+  ```sh
+  bash scripts/screenshots.sh --out /tmp/screens          # safe temp run
+  bash scripts/screenshots.sh --out docs/img              # real image set
+  ANDROID_SERIAL=emulator-5554 bash scripts/screenshots.sh --serial emulator-5554
+  bash scripts/screenshots.sh --fixture samples/screenshot/short_18s.wav --port 8765
+  ```
+
+  Flags live in `--help` (`--fixture`, `--port`, `--grpc-port`, `--avd`,
+  `--serial`, `--out`). The script builds/installs the release APK
+  (`ANDROID_SERIAL=… ./gradlew installRelease`), captures all states, verifies
+  every PNG is 1080×2400, checks light/dark pairs differ, writes
+  `manifest.json`, and cleans up its mock and any emulator it started.
+- **Data:** tracked WAV fixtures live in `samples/screenshot/`: default
+  `short_O1itPiEfauQ.wav` (64.3 s, audio track of YouTube short `O1itPiEfauQ`,
+  16 kHz mono signed PCM) and the 18 s excerpt `short_18s.wav`; override with
+  `--fixture` (16-bit PCM WAV, mono/stereo; the injector resamples to 16 kHz
+  mono). Provider keys come from the environment or the gitignored `.env`
+  file as `SCREENSHOTS_STT_URL` / `_TOKEN` / `_MODEL` and `SCREENSHOTS_LLM_URL`
+  / `_TOKEN` / `_MODEL` (never logged, never committed). Missing sides fall
+  back to the local mock STT/LLM server (`scripts/mock_stt_llm.py`) reached
+  as `http://127.0.0.1:<port>/v1/` via `adb reverse` (loopback stays exempt
+  from the targetSdk-37 local-network gate; `10.0.2.2` is treated as LAN).
+- **Audio path:** the emulator is started headless with
+  `-feature -VirtioSndCard` and `-grpc <port>`. On headless API-35 the
+  virtio-snd input card delivers digital silence (the guest HAL logs
+  `TinyalsaSource … pcm_readi was late delivering frames, inserting silence`);
+  disabling `VirtioSndCard` selects the HDA sound card, whose capture path
+  works. `scripts/emu_audio_inject.py` streams the fixture into the guest
+  microphone via `EmulatorController.injectAudio` (plain HTTP/2 + gRPC,
+  stdlib only, no host PulseAudio/microphone needed). During IME recording
+  the driver starts a fresh injector once the keyboard is live and verifies
+  the prepared fragment in `prepare.json` has a non-zero peak, so a silent
+  emulator mic fails the run instead of producing a fake recording state.
+  The Play Store API-35 image is not rootable (`adb root` fails), so state is
+  seeded via UI automation (neutral text typed into Workbench); no root is
+  required.
+- **States (each light + dark, 15 pairs):**
   - IME: `ime-idle`, `ime-recording` (Mitschrift + timer), `ime-paused`,
     `ime-processing`
   - Workbench: `workbench-empty`, `workbench-stored`, `workbench-raw-open`,
     `workbench-polished-open`, `workbench-leftover`
   - Settings: `settings`, `settings-providers`, `settings-prompts`,
     `settings-output`, `settings-advanced`
-  - Optional: `help`. No dialogs/choosers.
+  - `help`. No dialogs/choosers.
 - **Layout:** flat `docs/img/<name>-light.png` and
-  `docs/img/<name>-dark.png` directly in `docs/img/`, plus a manifest in
-  `docs/img/` listing state, mode, file, and source. No subfolders.
+  `docs/img/<name>-dark.png` directly in `docs/img/`, plus a manifest
+  (`manifest.json`) in `docs/img/` listing state, mode, file, and source.
+  No subfolders.
 - **Light/dark:** switch the real system mode
   (`adb shell cmd uimode night yes|no`) and restart the app/activity — no
   fake in-image toggle.
 - **Capture:** 1080×2400 PNG via `adb exec-out screencap -p`. Embed in README
   and site via `<picture>` with the dark source and light fallback; keep
   `fixUrls()`/`StageHelpAssets` consistent with any filename change.
-- **Execution**:
-  `ANDROID_SERIAL=<serial> bash scripts/screenshots.sh` (documented flags
-  live in the script's `--help`).
 
 ### Sketch sync
 
