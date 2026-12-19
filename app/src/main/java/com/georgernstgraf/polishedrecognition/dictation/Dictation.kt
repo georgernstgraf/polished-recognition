@@ -14,11 +14,13 @@ import kotlin.random.Random
  * [polished] is `null` until a polish arrives; a raw edit discards it
  * (inherited desktop rule, enforced by [DictationStore.updateRaw]).
  *
- * #271: [summary] and [summaryLanguage] are the headline (the share title and
- * the Workbench overview line) and the language it was written in. Both are
- * DERIVED — they belong to the polish run that produced them (`null` language
- * is a legitimate value: "keep the text's language"), and every path that
- * discards the polished slot discards them too.
+ * #271/#302: [summary] and [summaryLanguage] are the headline (the share title
+ * and the Workbench overview line) and the language it was written in. They
+ * are DERIVED from the polish run that produced them (`null` language is a
+ * legitimate value: "keep the text's language"). #302 Q6/Q7: a spinner change
+ * never hides or deletes the summary; a raw edit and a replacement polish
+ * discard it with the polished slot, while promote and the long-press clear
+ * ([DictationStore.clearPolishedKeepingSummary]) keep it.
  *
  * [id] is the file stem: a LOCAL-time prefix plus 8 hex characters, the same
  * shape as a session id (`yyyyMMdd-HHmm-<8hex>`) so a directory listing is

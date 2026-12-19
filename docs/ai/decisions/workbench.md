@@ -11,7 +11,77 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-19: #302 — Workbench-Verfeinerungen: EINE obere Leiste, Theme-Grund, gemeinsame Vorschau-Policy, Promote-Icon, Long-Press-Only, sprachunabhängige Summary, Copy/Share-Textentscheidung, rotierender Stern
+
+Alle Entscheidungen Q1–Q12 aus dem freigegebenen Plan:
+
+- **Q1 — Leistenfolge:** die untere `polished_bar_bottom` ist gelöscht; EINE Leiste
+  `raw_bar_top` mit Reihenfolge `raw_bar_toggle` · `raw_bar_language` · `raw_bar_promote`
+  · `raw_bar_polish` · `raw_bar_wrap` · `raw_bar_copy` · `bar_share_pick` ·
+  `bar_share_direct`; alle festen Kinder 48 dp, Sprache variabel. `bar_share_pick`/
+  `bar_share_direct` existieren einmal; `workbench_bar_polished.xml`, `ui/PolishedBar`
+  und `polished_bar_bottom` sind gelöscht, `DuplicateIncludedIds`-Suppression entfällt.
+- **Q2 — Sticky:** die obere Leiste klebt über die ganze Seite (`raw_bar_top` bis
+  Unterkante `workbench_content`), `heldBars = 1`; `workbench_bottom_spacer` und
+  `StickyBars.bottomTranslation` sind gelöscht.
+- **Q3 — Trennlinien:** zwei 2-dp-`recording_divider`-Hairlines über/unter der Pille,
+  volle Maskenbreite, keine Margins — dünner als der 4-dp-Feldtrenner, dicker als die
+  Spinner-Unterstreichung (Gerätecheck).
+- **Q4 — Hintergrund:** Workbench-Root ohne eigenes Background (Theme-Default wie
+  Settings); Leiste maskiert in `?android:attr/colorBackground` (opak, gleich
+  `windowBackground`, am inflatierten View gepinnt); die Warm-Rollen `surface`/
+  `surface_card`/`card_outline` bleiben unangetastet deklariert.
+- **Q5 — Preview-Policy:** sieben sichtbare Zeilen sind in jedem collapsed-Zustand
+  Untergrenze (auch kleines Fenster, Seite scrollt; `MIN_PREVIEW_LINES` gelöscht);
+  beide collapsed wachsen gleich/ gleichzeitig ab der Untergrenze bis zur
+  natürlichen Texthöhe, Rest fällt an das andere Feld; eines expanded = ungedeckelt,
+  das zugeklappte bekommt den Rest bis Fensterunterkante (mindestens sieben Zeilen;
+  bei offenem Polished: `H − paddingBottom − rawTop − dividerBlock −
+  heightPolishedField`, N10-Fixpunkt); nie 0; PAGE-Koordinaten; `setPreviewCap`
+  idempotent.
+- **Q6 — Summary:** `summaryOf` ohne Sprachenfilter (Spinner-Wechsel blendet nie aus/
+  löscht nie); `storedSummaryFor` verwendet die vorhandene Summary bei gleicher
+  Sprache UND unverändertem Raw weiter (kein zweiter LLM-Call); Raw-Edit verwirft
+  Polished + Summary; Long-Press/Promote behalten die Summary.
+- **Q7 — Long-Press:** auf offenem `workbench_polished` UND allen drei Preview-Views
+  (`workbench_polished_preview_scroll`, `workbench_polished_preview`,
+  `workbench_none_yet_polished`, spiegelgleich zum Tap); sofort ohne Dialog/Toast;
+  löscht nur Polished (`DictationStore.clearPolishedKeepingSummary`), Summary bleibt;
+  Compose-Slot leert nur in-memory; leeres Feld/Leftover no-op; `isLongClickable`
+  folgt `clearPolished`; Tooltip statt contentDescription (N14).
+- **Q8 — Copy/Share:** eine Textentscheidung (`polishedField` wenn nicht leer, sonst
+  `rawField`) für Copy, Share-Pick und Share-Direct; Copy commitEdits zuerst (N3),
+  kein Subject; Share/Direct commitEdits zuerst, Subject = vorhandene Summary;
+  Wrap genau einmal.
+- **Q9 — Promote-Icon:** neues 24-dp-Vektor `ic_promote.xml` nach U+21EF
+  (`#FF000000`, Tint `?android:attr/textColorPrimary` an der Usage-Site), keine
+  Textglyphe; `workbench_promote` wandert in die obere Leiste.
+- **Q10 — KI-Stern:** während `polishing` kontinuierliche 360°-Rotation (linear,
+  1 s, endlos) zusätzlich zur 0.4-Alpha-Dimme; `RawBar.setPolishing` idempotent
+  (updateChrome läuft je Tastendruck), Stopp + Reset auf 0° bei Erfolg/Fehler/Cancel/
+  destroy.
+- **Q11 — Mistkübel:** beide Trash-UIs, `raw_bar_trash`, `DictationStore.delete`,
+  `deleteDictation`/`showDeleteDictationHint`, `workbench_delete_dictation(_hint)`
+  gelöscht; `pruneToSize`/Auto-Eviction bleibt der einzige Löschweg; `ic_delete_outline`
+  bleibt (IME/Settings).
+- **Q12 — Spinner:** Ursache war der Hint `@string/workbench_language` in der
+  Breitenmessung; `android:hint`/`textColorHint` entfernt, Label als
+  `contentDescription`, `minWidth 56 dp` bleibt, `RawBar.refreshLanguageWidth` nach
+  jedem `setText`; Gerätecheck wegen Robolectric-Textmetrik.
+
+**Abgelöste Regeln:** #279 (unterer Preview-Deckel bis zur Pille, 2-Zeilen-Boden),
+#295/#296-Leistenregeln (zwei Leisten, `@color/surface`-Maske, `raw_bar_trash`),
+#271-Sichtbarkeitsbindung der Summary an die Spinner-Sprache, #291 Q7
+(„einziger Trenner-View" — jetzt Feldtrenner plus zwei 2-dp-Hairlines). Die
+Owner-Skizzen (`workbench.html.sketch`/`workbench.css.sketch`), der Galerie-Text
+(`index.html`) und die README-Regel `id` vs `class` für das nun einmalige
+Teilen-Paar bleiben bis zum ersten `public-docs`-Lauf alt (N1-Ausnahme, im HANDOFF
+vermerkt); `docs/design/ui/workbench.html` ist für #302 von Hand nachgezogen, damit
+`check-ui-mockup.py` grün bleibt.
+
 ## 2026-12-17: #296 — Workbench-Feinschliff: flaches Share-Paar in beiden Leisten, keine Trennstriche, Spinner nach ✦, Line-Wrap an die Auslieferungsgrenze
+
+> **Leisten-Regeln abgelöst durch #302 (2026-12-19): eine obere Leiste, untere Leiste/PolishedBar gelöscht, Share-Paar einmal, Copy/Share mit gemeinsamer Textentscheidung** — die Line-Wrap-Grenze und die 24-dp-Logo-Box bleiben.
 
 - **Direct-Share flach in beiden Leisten.** `workbench_bar_polished.xml` trägt
   `bar_share_pick`/`bar_share_direct` jetzt als zwei flache 48-dp-Geschwister
@@ -44,6 +114,8 @@ Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this
   Recovery/Leftover speichert ungebrochen; keine Migration.
 
 ## 2026-12-17: #295 — Workbench-Design: Ein-Pillen-Raw-Leiste, Seitenfarbe statt Grün, Option A, neue Icons, Raw-Löschen, Tabellen-Icon
+
+> **Teile abgelöst durch #302 (2026-12-19):** Maske jetzt `?android:attr/colorBackground` (Theme-Default, Root ohne Background), eine Leiste, `raw_bar_trash`/`DictationStore.delete` gelöscht, Reihenfolge mit `raw_bar_promote`/`raw_bar_copy`, Promote-Icon U+21EF; die Ein-Pillen-Struktur, `ui/FlexRow`, Icons (außer `ic_promote`) und die IME-Leiste bleiben.
 
 Der Owner hat die Skizzen in `docs/design/ui/` (`workbench.html.sketch`/`workbench.css.sketch`)
 als fertige Spezifikation freigegeben (Owner-Plan aus der Design-Session). Umsetzung:
@@ -106,6 +178,8 @@ vier/„drei Leisten gleich"), #265 (`WorkbenchBarPolicy.twoRows`, Spalten,
 Tipp-Modell (#288 Q1), die #291-Trennstrich-View und das Kleben bleiben.
 
 ## 2026-12-16: #291 — ZWEI Leisten plus fetter Trennstrich: die Naht-Leiste fällt, alle Funktionen bleiben per Icon erreichbar
+
+> **Leisten-Regeln abgelöst durch #295/#302; #291 Q7 („einziger Trenner-View") ist durch #302 Q3 abgelöst:** Feldtrenner plus zwei 2-dp-Hairlines an der oberen Leiste.
 
 > **Leisten-Regeln abgelöst durch #295 (2026-12-17): Ein-Pillen-Raw-Leiste, Seitenfarbe statt Grün, Option A, neue Icons, Raw-Löschen, Tabellen-Icon.**
 
@@ -220,6 +294,8 @@ fehlender/leerer Galerie). Der Testfall dazu steht in
 
 ## 2026-12-12: #279 — der Deckel der UNTEREN Vorschau ist der freie Platz bis zur Pille (Boden zwei Zeilen), nur wenn BEIDE Felder zugeklappt sind
 
+> **Abgelöst durch #302 Q5 (2026-12-19):** gemeinsame Preview-Policy mit Sieben-Zeilen-Untergrenze in jedem collapsed-Zustand, gleichem Wachstum beider zugeklappter Felder, Rest bis Fensterunterkante (kein Boden mehr bis zur Pille — die untere Leiste ist weg).
+
 Owner-Befund: zugeklappt und beide Texte lang stand das untere Feld entweder
 abgeschnitten hinter der unteren Pille oder ließ einen toten Streifen bis zur
 Pille stehen — beides Folge des fensterblinden Sieben-Zeilen-Deckels von #270.
@@ -257,6 +333,8 @@ nicht weniger (kein Abschneiden)."
   stehen (der Scroll-Root-Listener feuert bei reinem Kind-Wachstum nicht).
 
 ## 2026-12-12: #271 — die Kurzfassung (KF) ist ein POLISH-Artefakt: ein Slot an die Sprache gebunden, `EXTRA_SUBJECT` beim Teilen, KF in der Overview-Zeile, editierbarer Prompt
+
+> **Amendiert durch #302 Q6 (2026-12-19):** die Sichtbarkeits-/Sende-Bindung an die Spinner-Sprache fällt — die Summary bleibt bei Sprachwechsel sichtbar und wird weiter gesendet; die Wiederverwendung bei gleicher Sprache + unverändertem Raw bleibt (`storedSummaryFor`); Raw-Edit verwirft sie, Promote und Long-Press-Clear behalten sie.
 
 Der Owner hat den Erzeugungszeitpunkt verbindlich entschieden: **„1 × pro Sprache.
 KF wird immer zugleich mit polish angefordert, wenn sich entweder der raw text
@@ -367,6 +445,8 @@ unten. Neu:
   Sticky-Geometrie, Vorschau-Taps) sind auf den neuen Vertrag gedreht.
 
 ## 2026-12-10: Feedback-Runde #270, Befunde 9+11 — der Vorschau-Vertrag: BEIDE Felder EINE Regel, sieben Zeilen, der Daumen ist die Aufforderung, die Position lebt EINEN Seitenbesuch
+
+> **Abgelöst durch #302 Q5 (2026-12-19):** Sieben-Zeilen-Untergrenze bleibt, aber beide zugeklappten Vorschauen wachsen gleich bis zur natürlichen Texthöhe (Rest bis Fensterunterkante), ein offenes Feld gibt der zugeklappten den Rest, 2-Zeilen-Boden entfällt.
 
 **[AMENDIERT 2026-12-12, #279 — für die UNTERE (Polished-)Vorschau und NUR im Zustand „beide
 zugeklappt": ihr Deckel ist der freie Platz zwischen ihrem Oberrand und der unteren Pille
@@ -651,6 +731,8 @@ Seite bewegt sich beim Diktieren nicht" (#240) und die Deckel-Formel mit 30-%-Mi
   `false`, das IME, die Auslieferungswege, `app/lint.xml`, `docs/FEATURES.md`-Historie.
 
 ## 2026-12-10: #266 — die Leisten KLEBEN: oben und unten am Fensterrand, solange man im eigenen Feld ist; die Leisten-Regel von #244 ist damit abgelöst
+
+> **Abgelöst durch #302 Q2 (2026-12-19):** nur noch die obere Leiste klebt, und zwar über die ganze Seite (`raw_bar_top` bis Unterkante `workbench_content`, `heldBars = 1`); die untere Leiste entfällt.
 
 Der Owner (Epik #249, Regel 9): „die begrenzenden action-leisten bleiben sticky am oberen bzw.
 unteren rand, bis sie wegscrollen". Das ist CSS `position: sticky` mit `top: 0` bzw.

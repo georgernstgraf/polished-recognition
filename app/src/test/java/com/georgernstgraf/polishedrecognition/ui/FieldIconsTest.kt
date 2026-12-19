@@ -35,6 +35,18 @@ class FieldIconsTest {
         assertVector(R.drawable.ic_field_raw, "Raw")
     }
 
+    /** #302 Q9: the new promote silhouette loads as a 24-dp vector. */
+    @Test
+    fun `the promote icon loads as a 24dp vector drawable`() {
+        assertVector(R.drawable.ic_promote, "Promote")
+        val drawable = context.getDrawable(R.drawable.ic_promote) as VectorDrawable
+        val px = (24 * context.resources.displayMetrics.density).toInt()
+        assertWithMessage("the promote icon must be 24 dp")
+            .that(drawable.intrinsicWidth).isEqualTo(px)
+        assertWithMessage("the promote icon must be 24 dp")
+            .that(drawable.intrinsicHeight).isEqualTo(px)
+    }
+
     private fun assertVector(resId: Int, field: String) {
         val drawable = context.getDrawable(resId)
         assertWithMessage("$field field icon (resId $resId) does not load")

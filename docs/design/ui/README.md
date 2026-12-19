@@ -35,7 +35,7 @@ Der Owner editiert die Dateien und zeigt auf einen Block; der Agent übersetzt i
 
 | Name | Rolle in `colors.xml` | hell | dunkel (`values-night/`) |
 |---|---|---|---|
-| `theme-background` | `surface` | `#F2EDE3` | `#26221D` |
+| `theme-background` | `?android:attr/colorBackground` (Theme-Default) | `#F0F0F3` | `#191C1E` |
 | `theme-linie` | `card_outline` | `#E0D5BF` | `#4E463C` |
 | `theme-text` | `textColorPrimary` | `#212121` | `#FFFFFF` |
 | `theme-text-dezent` | `textColorSecondary` | `#4A4A4A` | `#C0C0C0` |
@@ -44,8 +44,10 @@ Der Owner editiert die Dateien und zeigt auf einen Block; der Agent übersetzt i
 
 Das Abbild zeigt die Palette hell; ein dunkler Block gehört in das `:root` der css.sketch.
 `launcher-gruen` (`pill_accent`) und `pill-text` (`pill_content`) sind mit #295 gelöscht:
-die Leisten maskieren in `theme-background` (`surface`) und tragen `theme-text`
-(`?android:attr/textColorPrimary`) als Schrift-/Icon-Farbe.
+die Leiste maskiert im Theme-Default (`theme-background` = `?android:attr/colorBackground`,
+NICHT mehr im warmen `surface`; #302 Q4) und trägt `theme-text`
+(`?android:attr/textColorPrimary`) als Schrift-/Icon-Farbe. Die Warm-Rollen
+`surface`/`surface_card`/`card_outline` bleiben im Ressourcenbestand deklariert (#302 Q4).
 
 ## CSS ↔ Android
 
@@ -56,14 +58,13 @@ zur Laufzeit entscheidet.
 |---|---|
 | `display: flex; flex-direction: row/column` | `LinearLayout` horizontal/vertikal (Leisten: `ui/FlexRow`) |
 | `flex-wrap: wrap` an `#raw_bar_one_pill` | `ui/FlexRow` (`app:flexWrap="true"`) + pure `ui/FlexRowPolicy.rows`/`positions` — Zeilenumbruch und `space-between` ohne neue Dependency (#295) |
-| `justify-content: space-between` an `#polished_bar_bottom` | dieselbe `ui/FlexRow` mit `app:flexWrap="false"` (eine Zeile); `ui/FlexRowPolicy.positions` verteilt den Freiraum ganzzahlig (#295) |
+| (entfallen) `#polished_bar_bottom` | #302: die untere Polished-Leiste ist gelöscht; alle Aktionen leben in `raw_bar_top` (`ui/RawBar`) |
 | `flex: none; width/height: 48px` (`.bar-icon`/`.bar-field`) | feste 48-dp-Kinder (`WorkbenchIconButton`), `raw_bar_wrap` 48 dp, keine Gewichte; das Sprachfeld ist `wrap_content` mit `minWidth 56dp` (auf die verfügbare Breite geklemmt) (#295). Das geteilte Direct-Logo sitzt in einer 24-dp-Box (ohne Button-Padding, #296) |
-| `#raw_bar_top` → `#raw_bar_one_pill` | äußerer `FrameLayout` `raw_bar_top` (Maske `@color/surface`, Padding 8/4 dp, Sticky-Ziel) mit **einer** Pille `raw_bar_one_pill` (`ui/FlexRow`), deren flache Kinder in Skizzen-Reihenfolge stehen: `raw_bar_toggle`, `raw_bar_language`, `raw_bar_trash`, `raw_bar_copy`, `raw_bar_polish`, `raw_bar_wrap`, `bar_share_pick`, `bar_share_direct` (#295/#296: Spinner nach ✦) |
+| `#raw_bar_top` → `#raw_bar_one_pill` | äußerer vertikaler `LinearLayout` `raw_bar_top` (Maske `?android:attr/colorBackground`, zwei 2-dp-`recording_divider`-Linien oben/unten ohne Margin, Sticky-Ziel) mit **einer** Pille `raw_bar_one_pill` (`ui/FlexRow`, Padding 8/4 dp), deren flache Kinder in Skizzen-Reihenfolge stehen: `raw_bar_toggle`, `raw_bar_language`, `raw_bar_promote`, `raw_bar_polish`, `raw_bar_wrap`, `raw_bar_copy`, `bar_share_pick`, `bar_share_direct` (#302 Q1/Q3/Q4) |
 | `flex: 1 1 0; min-width: 48px` | `0dp` + `layout_weight` in Kopfzeile/Leftover-Zeile; die **Leisten** tragen seit #295 keine Spalten/Gewichte mehr |
-| `position: sticky; top/bottom: 0` | `ui/StickyBars` (`translationY`, nur innerhalb des Feldbereichs); die Maske ist `@color/surface` (#295) |
-| `max-height: calc(7lh + 16px)` | `WorkbenchPreviewPolicy.capPx` — sieben Zeilen plus Padding |
-| `flex: 1 1 auto; min-height: calc(2lh + 16px)` | `WorkbenchPreviewPolicy.bottomPreviewCapPx` (#279), nur beide zugeklappt |
-| `flex: 1 1 0` am Spacer | `0dp` + `weight=1` (#266) |
+| `position: sticky; top: 0` | `ui/StickyBars` (`translationY`, `heldBars = 1`; die obere Leiste klebt über die ganze Seite `raw_bar_top` bis Unterkante `workbench_content`, #302 Q2); die Maske ist `?android:attr/colorBackground` (#302 Q4) |
+| `max-height: calc(7lh + 16px)` / Sieben-Zeilen-Untergrenze | `WorkbenchPreviewPolicy.capPx` — sieben Zeilen plus Padding; #302 Q5: beide zugeklappt gleich wachsend bis zur natürlichen Texthöhe, eines offen gibt dem zugeklappten den Rest bis zur Fensterunterkante |
+| (entfallen) Spacer | #302: `workbench_bottom_spacer` und die untere Leiste sind gelöscht |
 | keine senkrechten Trennstriche | #296: `ui/RowDividerPainter` und `ui/DividedRow` sind gelöscht; zwischen den Leisten-Icons liegt kein Strich mehr. Der waagrechte `workbench_field_divider` bleibt |
 | `height: 100vh; overflow-y: auto; padding: 16px` | `StableScrollView` + `fillViewport` + `workbench_content` 16 dp |
 | `background: none` am Raw-Feld | `android:background="@null"` (#268) |

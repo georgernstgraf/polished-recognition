@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  #189: an UP arrow — the polished text moves up into Raw. The #178 icon was
-  Material's `publish` (a line with a DOWN arrow), which the owner read as the
-  wrong direction on the device. This is its mirror (`vertical_align_top`).
+  #302 Q9: the U+21EF silhouette — an upward arrow rising from a pedestal.
+  A 24-dp vector, fill #FF000000 only; the tint comes from the usage site
+  (`raw_bar_promote`, ?android:attr/textColorPrimary), never from this file.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
@@ -11,5 +11,5 @@
     android:viewportHeight="24">
     <path
         android:fillColor="#FF000000"
-        android:pathData="M8,11h3v10h2V11h3l-4,-4L8,11zM4,3v2h16V3H4z" />
+        android:pathData="M12,2.5L6.5,8h3.2v6.5h4.6V8h3.2L12,2.5zM5,17h14v2.5H5zM3.5,21h17v1.7h-17z" />
 </vector>

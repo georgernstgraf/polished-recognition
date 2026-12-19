@@ -206,16 +206,16 @@ class WorkbenchWrapSpinnerTest {
         val wrap = pill.findViewById<View>(R.id.raw_bar_wrap)
         assertThat((wrap.layoutParams as ViewGroup.LayoutParams).width)
             .isEqualTo((48 * activity.resources.displayMetrics.density).toInt())
-        // #296: the spinner is child 5 (after ✦, before the share pair).
+        // #302 Q1: the spinner sits after ✦, before the merged copy.
         val pillRow = pill as ViewGroup
         assertThat((0 until pillRow.childCount).map { pillRow.getChildAt(it).id })
             .containsExactly(
                 R.id.raw_bar_toggle,
                 R.id.raw_bar_language,
-                R.id.raw_bar_trash,
-                R.id.raw_bar_copy,
+                R.id.raw_bar_promote,
                 R.id.raw_bar_polish,
                 R.id.raw_bar_wrap,
+                R.id.raw_bar_copy,
                 R.id.bar_share_pick,
                 R.id.bar_share_direct,
             ).inOrder()

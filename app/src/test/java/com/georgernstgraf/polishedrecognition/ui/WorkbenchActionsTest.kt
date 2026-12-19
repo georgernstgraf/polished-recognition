@@ -4,7 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 
-/** #178: which Workbench controls are usable on a given page. */
+/** #178/#302: which Workbench controls are usable on a given page. */
 class WorkbenchActionsTest {
 
     private val bools = listOf(false, true)
@@ -27,32 +27,28 @@ class WorkbenchActionsTest {
                 polish = false,
                 promote = false,
                 clearPolished = false,
-                copyRaw = false,
-                copyPolished = false,
+                copy = false,
                 prev = false,
                 next = false,
                 new = true,
-                // #244: the spinner is enabled whenever the page CAN carry
-                // text — "choose the language first, then dictate".
                 language = true,
-                shareRaw = false,
-                sharePolished = false,
+                share = false,
             )
         )
     }
 
     @Test
-    fun `a stored raw dictation can be polished, copied and navigated`() {
+    fun `a stored raw dictation can be polished, copied, shared and navigated`() {
         val actions = enabled(hasRaw = true, ringSize = 3)
 
         assertThat(actions.polish).isTrue()
-        assertThat(actions.copyRaw).isTrue()
+        assertThat(actions.copy).isTrue()
+        assertThat(actions.share).isTrue()
         assertThat(actions.prev).isTrue()
         assertThat(actions.next).isTrue()
         assertThat(actions.new).isTrue()
         assertThat(actions.promote).isFalse()
         assertThat(actions.clearPolished).isFalse()
-        assertThat(actions.copyPolished).isFalse()
     }
 
     @Test
@@ -61,7 +57,8 @@ class WorkbenchActionsTest {
 
         assertThat(actions.promote).isTrue()
         assertThat(actions.clearPolished).isTrue()
-        assertThat(actions.copyPolished).isTrue()
+        assertThat(actions.copy).isTrue()
+        assertThat(actions.share).isTrue()
     }
 
     @Test
@@ -69,16 +66,11 @@ class WorkbenchActionsTest {
         val actions = enabled(hasRaw = true, polishing = true, ringSize = 2)
 
         assertThat(actions.polish).isFalse()
-        assertThat(actions.copyRaw).isTrue()
+        assertThat(actions.copy).isTrue()
         assertThat(actions.prev).isTrue()
         assertThat(actions.next).isTrue()
     }
 
-    /**
-     * #173 decision 7 / #178: the compose slot sits outside the ring, so a
-     * single stored card is a destination there — but on a stored card ◀ / ▶
-     * with one entry would only swap the card for itself.
-     */
     @Test
     fun `one stored dictation is reachable from the compose slot, not inside the ring`() {
         assertThat(enabled(onCompose = true, ringSize = 0).prev).isFalse()
@@ -97,10 +89,10 @@ class WorkbenchActionsTest {
         val actions = enabled(hasRaw = false, hasPolished = true, ringSize = 2)
 
         assertThat(actions.polish).isFalse()
-        assertThat(actions.copyRaw).isFalse()
         assertThat(actions.promote).isTrue()
         assertThat(actions.clearPolished).isTrue()
-        assertThat(actions.copyPolished).isTrue()
+        assertThat(actions.copy).isTrue()
+        assertThat(actions.share).isTrue()
     }
 
     @Test
@@ -113,85 +105,40 @@ class WorkbenchActionsTest {
         }
     }
 
-    /**
-     * #244 (bugfix 1b): the language spinner is enabled whenever the page can
-     * carry text — disabled ONLY on a leftover page (no text, no focus). Not
-     * coupled to raw text: the empty compose slot and an empty stored-field
-     * state both allow choosing the language BEFORE dictating.
-     */
     @Test
     fun `the language spinner is enabled wherever the page can carry text`() {
-        // the empty compose slot — the pick-before-dictate case the old
-        // actions.polish coupling swallowed
         assertThat(enabled(onCompose = true).language).isTrue()
-        // raw text, polished text, a running polish — never the spinner's
-        // business
         assertThat(enabled(hasRaw = true, ringSize = 2).language).isTrue()
         assertThat(enabled(hasPolished = true, ringSize = 2).language).isTrue()
         assertThat(enabled(hasRaw = true, polishing = true, ringSize = 2).language).isTrue()
-        // the leftover page — no text, no focus, no language choice
         assertThat(enabled(onLeftover = true).language).isFalse()
         assertThat(enabled(onLeftover = true, hasPolished = true).language).isFalse()
     }
 
     /**
-     * #244 (share wave, R2/B7): the share flags are SEPARATE and derived
-     * exactly like the copy flags — a page shares from exactly the field
-     * that carries text, and two empty fields share nothing.
+     * #302 Q8: copy and share share ONE text decision (Polished when present,
+     * else Raw), so both flags are `hasRaw || hasPolished`; two empty fields
+     * copy/share nothing.
      */
     @Test
-    fun `the share flags follow their own field`() {
-        // Raw-only: share raw works, polished has nothing to share.
+    fun `copy and share follow the shared text field`() {
         val rawOnly = enabled(hasRaw = true, ringSize = 2)
-        assertThat(rawOnly.shareRaw).isTrue()
-        assertThat(rawOnly.sharePolished).isFalse()
-        assertThat(rawOnly.copyRaw).isTrue()
-        assertThat(rawOnly.copyPolished).isFalse()
+        assertThat(rawOnly.copy).isTrue()
+        assertThat(rawOnly.share).isTrue()
 
-        // Polished-only: the inverse.
         val polishedOnly = enabled(hasPolished = true, ringSize = 2)
-        assertThat(polishedOnly.shareRaw).isFalse()
-        assertThat(polishedOnly.sharePolished).isTrue()
-        assertThat(polishedOnly.copyRaw).isFalse()
-        assertThat(polishedOnly.copyPolished).isTrue()
+        assertThat(polishedOnly.copy).isTrue()
+        assertThat(polishedOnly.share).isTrue()
 
-        // Both empty: NEVER an empty share.
         val none = enabled()
-        assertThat(none.shareRaw).isFalse()
-        assertThat(none.sharePolished).isFalse()
+        assertThat(none.copy).isFalse()
+        assertThat(none.share).isFalse()
 
-        // Both filled: both enabled.
         val both = enabled(hasRaw = true, hasPolished = true, ringSize = 2)
-        assertThat(both.shareRaw).isTrue()
-        assertThat(both.sharePolished).isTrue()
+        assertThat(both.copy).isTrue()
+        assertThat(both.share).isTrue()
     }
 
-    /**
-     * #295 Q4/Q6: the Raw trash deletes the WHOLE dictation — enabled only
-     * when the page carries raw text and no polish is in flight. The empty
-     * compose slot, a leftover page and a running polish keep it disabled.
-     */
-    @Test
-    fun `the whole-dictation delete follows hasRaw and no running polish`() {
-        assertThat(enabled(hasRaw = true, ringSize = 2).deleteDictation).isTrue()
-        assertThat(enabled(hasRaw = true, hasPolished = true, ringSize = 2).deleteDictation)
-            .isTrue()
-        // Empty compose slot: disabled.
-        assertThat(enabled(onCompose = true).deleteDictation).isFalse()
-        // Leftover (hasRaw=false): disabled — it keeps its own Dismiss.
-        assertThat(enabled(onLeftover = true).deleteDictation).isFalse()
-        assertThat(enabled(onLeftover = true, hasPolished = true).deleteDictation).isFalse()
-        // Polish in flight: disabled.
-        assertThat(enabled(hasRaw = true, polishing = true, ringSize = 2).deleteDictation)
-            .isFalse()
-        // Polished-only page (hasRaw=false): disabled.
-        assertThat(enabled(hasPolished = true, ringSize = 2).deleteDictation).isFalse()
-    }
-
-    /**
-     * The whole truth table (2 × 2 × 2 × 3 × 2 = 48 rows): every combination
-     * of raw text, polished text, running polish, ring size and page.
-     */
     @Test
     fun `the whole truth table follows the documented rules`() {
         for (hasRaw in bools) {
@@ -204,6 +151,7 @@ class WorkbenchActionsTest {
                                 "polishing=$polishing ringSize=$ringSize onCompose=$onCompose"
                             val canNavigate =
                                 if (onCompose) ringSize >= 1 else ringSize >= 2
+                            val hasText = hasRaw || hasPolished
 
                             assertWithMessage("polish, $where").that(actions.polish)
                                 .isEqualTo(hasRaw && !polishing)
@@ -211,25 +159,16 @@ class WorkbenchActionsTest {
                                 .isEqualTo(hasPolished)
                             assertWithMessage("clearPolished, $where").that(actions.clearPolished)
                                 .isEqualTo(hasPolished)
-                            assertWithMessage("copyRaw, $where").that(actions.copyRaw)
-                                .isEqualTo(hasRaw)
-                            assertWithMessage("copyPolished, $where").that(actions.copyPolished)
-                                .isEqualTo(hasPolished)
+                            assertWithMessage("copy, $where").that(actions.copy)
+                                .isEqualTo(hasText)
+                            assertWithMessage("share, $where").that(actions.share)
+                                .isEqualTo(hasText)
                             assertWithMessage("prev, $where").that(actions.prev)
                                 .isEqualTo(canNavigate)
                             assertWithMessage("next, $where").that(actions.next)
                                 .isEqualTo(canNavigate)
                             assertWithMessage("new, $where").that(actions.new).isTrue()
-                            // #244: enabled everywhere, disabled on a leftover page only.
                             assertWithMessage("language, $where").that(actions.language).isTrue()
-                            // #244: the share flags are the copy flags' twins.
-                            assertWithMessage("shareRaw, $where").that(actions.shareRaw)
-                                .isEqualTo(hasRaw)
-                            assertWithMessage("sharePolished, $where").that(actions.sharePolished)
-                                .isEqualTo(hasPolished)
-                            // #295: whole-dictation delete = hasRaw && !polishing.
-                            assertWithMessage("deleteDictation, $where")
-                                .that(actions.deleteDictation).isEqualTo(hasRaw && !polishing)
                         }
                     }
                 }

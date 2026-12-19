@@ -139,12 +139,12 @@ design input and must not be overwritten unasked.
 
 1. Read the truth: layout XML
    (`app/src/main/res/layout/activity_workbench.xml`,
-   `workbench_bar_raw.xml`, `workbench_bar_polished.xml`,
-   `workbench_field_toggle.xml`, `values/colors.xml`,
-   `values-night/colors.xml`) **plus** runtime rules
+   `workbench_bar_raw.xml`, `workbench_field_toggle.xml`,
+   `values/colors.xml`, `values-night/colors.xml`) **plus** runtime rules
    (`ui/FlexRow`, `ui/FlexRowPolicy`, `ui/StickyBars`,
-   `WorkbenchPreviewPolicy`, `ui/RawBar`, `ui/PolishedBar`) and the rules in
-   `docs/design/ui/README.md`.
+   `WorkbenchPreviewPolicy`, `ui/RawBar`) and the rules in
+   `docs/design/ui/README.md`. (The bottom `workbench_bar_polished.xml` and
+   `ui/PolishedBar` were deleted by #302.)
 2. Update `docs/design/ui/workbench.html.sketch` (structure) and
    `docs/design/ui/workbench.css.sketch` (layout/color, color name table);
    obey the vocabulary and state-class rules in

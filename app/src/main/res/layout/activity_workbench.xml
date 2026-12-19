@@ -31,63 +31,38 @@
                lines when filled, the "None Yet" placeholder when empty;
                expanded: the read-only field with the full text.
 
-  THE BAR RULES (#255, amended by #288 and #291 — two bars plus a divider):
-    - The page shows TWO bars in EVERY state, expanded or collapsed:
-      `raw_bar_top` above the Raw field and `polished_bar_bottom` below the
-      Polished field. Nothing appears or disappears on expand/collapse: only
-      the chevrons and the content change.
-    - #291: the middle seam bar of #288 is GONE — it was a duplicate of the
-      Raw head and action row plus the two Polished actions ✕/⇧. The two
-      fields are separated by a bold divider (`workbench_field_divider`,
+  THE BAR RULES (#255/#288/#291, amended by #302 — ONE top bar plus a divider):
+    - The page shows ONE bar in EVERY state, expanded or collapsed:
+      `raw_bar_top` above the Raw field. Nothing appears or disappears on
+      expand/collapse: only the chevron and the content change. The bottom
+      Polished bar and the spacer are gone (#302 Q2).
+    - The two fields are separated by a bold divider (`workbench_field_divider`,
       4 dp, `@color/recording_divider`, 8 dp margin above and below) that is
       visible in every state.
-    - #266/#288/#291 — THE STICKY RANGES, DERIVED: every field's bar sticks
-      while the page is inside that field's RANGE. There is no container to
-      read it from: a range opens at its top bar's PAGE position (`pageTopOf`)
-      and ends at its bottom bar's (`ui/StickyBars`, `applyStickyBars`). Raw's
-      range runs from `raw_bar_top` to the TOP edge of the divider (it holds
-      ONE bar, sticking on top), Polished's from the divider's BOTTOM edge to
-      `polished_bar_bottom` (ONE bar, sticking on the bottom). The ROOT
-      therefore carries ONLY the scroll.
-    - #266 — the weighted spacer before the last bar: on a page SHORTER than
-      the window the scrolled content (the fillViewport child) is measured
-      with the window's height and the spacer pushes the bottom bar down to
-      the bottom edge (the owner: "auf kurzer Seite bleibt die untere Leiste
-      unten"), on a longer page the weight is 0 high.
+    - #302 Q2 — the top bar STICKS over the WHOLE page: its range runs from
+      `raw_bar_top` to the bottom edge of `workbench_content` (`ui/StickyBars`,
+      `applyStickyBars`, `heldBars = 1`). The ROOT carries ONLY the scroll.
+    - #302 Q3: two 2-dp `recording_divider` hairlines above and below the
+      bar's pill span the full mask width (inside `workbench_bar_raw.xml`).
+    - #302 Q4: the root carries NO background (Settings' theme default); the
+      bar masks in `?android:attr/colorBackground`, opaque, pixel-identical to
+      the page ground.
 
-  #256 — THE BAR IS THE FIELD'S HEAD: the two caption rows ("Raw" · copy and
-  "Polished" · trash · promote · copy) are gone. The access button (#253) that
-  heads the bar is the ONE switch; each field's content sits directly
-  between its bars, stacked tight (epic #249, wireframes A/B; #291: two bars
-  plus the divider):
+  #256 — THE BAR IS THE FIELD'S HEAD: the caption rows are gone. The access
+  button (#253) that heads the bar is Raw's ONE switch; a tap on the Polished
+  text toggles Polished. Each field's content sits stacked tight:
     header · stamp · leftover actions · empty hint
     raw_bar_top · raw preview · raw field · workbench_field_divider
     polished preview/placeholder · polished field
-    (0dp spacer) · polished_bar_bottom
 
-  Bar contents (#288/#291/#295 — no seam bar, the Polished bar lost its access
-  button to the tap-toggle of Q1; #295 flattened and recoloured both bars):
-    Raw bar:        ONE pill `raw_bar_one_pill` with flat 48-dp children:
-                    access · target language · delete whole dictation · Copy ·
-                    Polish · wrap spinner · share pick · share direct (#296:
-                    the spinner follows ✦, the share pair is flat in both bars)
-    Polished bar:   Trash · Promote · Copy · share pick · share direct — no
-                    access button (the Polished bar carries no ✦ since #259 —
-                    polishing again is the Raw ✦). Option A: fixed 48-dp
-                    buttons, space-between (`ui/FlexRow`, wrap=false).
-  #295: BOTH bars lose the green pill (no border, no radius); each outer bar
-  carries the opaque page colour `@color/surface` as its sticky mask (#295
-  Q1). `accent_pill` and the `pill_accent`/`pill_content` roles are deleted;
-  icon/field tint is the theme text role `?android:attr/textColorPrimary`.
+  Bar contents (#302 Q1 — ONE top bar, `workbench_bar_raw.xml`):
+    ONE pill `raw_bar_one_pill` with flat 48-dp children: access · target
+    language · promote · Polish ✦ · wrap spinner · copy (Polished-else-Raw) ·
+    share pick · share direct. #295: no green pill; icon/field tint is
+    `?android:attr/textColorPrimary`. #302: the trash is gone.
 
-  #250/#291: the Raw bar is ONE layout (layout/workbench_bar_raw.xml), included
-  ONCE since #291 (`raw_bar_top`); its child ids therefore exist once, still
-  resolved via ui/RawBar (the module rule).
-
-  #251: the Polished bar is ONE layout too (layout/workbench_bar_polished.xml),
-  included ONCE since #288 (`polished_bar_bottom`); its child ids
-  (polished_bar_*) therefore exist once — resolved via ui/PolishedBar, the
-  module rule of #251 kept.
+  The bar is ONE layout (layout/workbench_bar_raw.xml), included ONCE
+  (`raw_bar_top`); its child ids exist once, resolved via ui/RawBar.
 
   #244 share: the Share button opens the Android app chooser (ACTION_SEND,
   text/plain) — WhatsApp, Telegram, the GitHub app, Outlook are receivers
@@ -118,11 +93,9 @@
   margin above and below.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/workbench_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/surface"
     android:orientation="vertical">
 
     <com.georgernstgraf.polishedrecognition.ui.StableScrollView
@@ -280,11 +253,10 @@
                  #288 (Q8 = M1), #291: NO SECTION CONTAINERS. The page is ONE
                  flat stack in `workbench_content` — header · stamp · leftover
                  actions · empty hint · raw_bar_top · Raw preview · Raw field
-                 · workbench_field_divider · Polished preview · Polished field
-                 · the weighted spacer · polished_bar_bottom. The sticky ranges
-                 are DERIVED from the bars (ui/StickyBars + `applyStickyBars`),
-                 never from a container: a range opens at its top bar's page
-                 position and ends at its bottom bar's.
+                 · workbench_field_divider · Polished preview · Polished field.
+                 The sticky range is DERIVED from the top bar (ui/StickyBars +
+                 `applyStickyBars`): raw_bar_top down to the content's bottom
+                 edge (#302 Q2).
 
                  #267: the OPEN Raw field lies directly on the page — no inner
                  scroller, no height cap — so it grows with the text and the
@@ -302,19 +274,14 @@
                  the <include> are applied only together with an explicit
                  width AND height (Android docs).
                  ======================================================== -->
-            <!-- #295/#296: `bar_share_pick`/`bar_share_direct` exist twice on
-                 the page BY DESIGN (flat siblings in the Raw pill and flat in
-                 the Polished bar since #296); they are resolved only from each
-                 bar's own root via ui/SharePair, never from the activity root.
-                 Lint's DuplicateIncludedIds is the expected finding for that
-                 pattern. -->
+            <!-- #302: ONE bar (raw_bar_top); the bottom Polished bar is gone.
+                 Its shared ids exist once, resolved through ui/RawBar. -->
             <include
                 android:id="@+id/raw_bar_top"
                 layout="@layout/workbench_bar_raw"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                tools:ignore="DuplicateIncludedIds" />
+                android:layout_marginTop="8dp" />
 
             <!--
               #256: the CAPTION ROW that used to stand here (chevron · "Raw" ·
@@ -430,12 +397,10 @@
                 android:background="@color/recording_divider" />
 
             <!--
-              #288 (owner decision Q1): the Polished bar no longer heads
-              this field — `polished_bar_top` is GONE. The Polished actions
-              ✕/⇧ live in `polished_bar_bottom` now (#291: the seam bar is
-              gone), and a TAP on the Polished text itself toggles the field
-              (no chevron, no keyboard). The Polished CAPTION ROW died with
-              #256.
+              #302: a TAP on the Polished text toggles the field (no chevron,
+              no keyboard); a LONG-PRESS clears only the polish and keeps the
+              summary. The caption rows died with #256; the bottom bar with
+              #302.
             -->
             <!--
               #270 (owner's preview contract, finding 11 — replacing the
@@ -443,10 +408,10 @@
               section shows the greyed preview inside its OWN capped
               scroller — the SAME mechanism as Raw, capped by
               WorkbenchPreviewPolicy, scrolling INSIDE when the text
-              exceeds the cap, no ellipsis any more. #279: while BOTH
-              fields are collapsed the cap is the free space down to the
-              bottom pill (floor two lines, only this state); every other
-              state keeps Raw's seven lines. The persistent thumb is the
+              exceeds the cap, no ellipsis any more. #302 Q5: both collapsed
+              previews share the free space to the window bottom equally from
+              the seven-line floor; one expanded gives the collapsed one the
+              rest (minimum seven lines). The persistent thumb is the
               affordance: fadeScrollbars="false" — a shorter text has no
               scroll range, so the platform never draws a thumb there.
               The host carries the two TextViews because a ScrollView
@@ -473,7 +438,7 @@
                         android:layout_height="wrap_content"
                         android:focusable="false"
                         android:focusableInTouchMode="false"
-                        android:longClickable="false"
+                        android:longClickable="true"
                         android:paddingTop="8dp"
                         android:paddingBottom="8dp"
                         android:textColor="?android:attr/textColorSecondary"
@@ -504,7 +469,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:focusable="false"
-                android:longClickable="false"
+                android:longClickable="true"
                 android:minLines="2"
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp"
@@ -513,36 +478,6 @@
                 android:textColor="?android:attr/textColorPrimary"
                 android:textSize="16sp" />
 
-            <!-- #266/#288: the spacer that carries the leftover height of a
-                 SHORT page down to the bottom bar (0 high on a long one). The
-                 scrolled content is the fillViewport child, so it is measured
-                 with the window's EXACT height on a short page and this
-                 `0dp` + weight row absorbs the rest; on a long page the weight
-                 resolves to 0. Since #288 it is a DIRECT child of
-                 `workbench_content` — the Polished section that used to hold
-                 it is gone, which is also why the old
-                 `NestedWeights`/`InefficientWeight` suppressions are gone:
-                 only ONE weight is left in this row. -->
-            <Space
-                android:id="@+id/workbench_bottom_spacer"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
-
-            <!-- ========================================================
-                 POLISHED FIELD BAR — the LAST child of the page (#266),
-                 visible in EVERY field state. #251: the SAME
-                 workbench_bar_polished.xml definition. It carries no own
-                 margins: the content's 16dp padding is the page inset.
-                 #288/#291: it is the only Polished bar — the field has no
-                 top bar; the divider sits above its preview.
-                 ======================================================== -->
-            <include
-                android:id="@+id/polished_bar_bottom"
-                layout="@layout/workbench_bar_polished"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                tools:ignore="DuplicateIncludedIds" />
         </LinearLayout>
     </com.georgernstgraf.polishedrecognition.ui.StableScrollView>
 </LinearLayout>

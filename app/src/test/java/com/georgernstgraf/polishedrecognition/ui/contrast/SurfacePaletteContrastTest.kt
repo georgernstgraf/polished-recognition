@@ -1,10 +1,14 @@
 package com.georgernstgraf.polishedrecognition.ui.contrast
 
 import android.app.Application
+import android.view.View
 import com.georgernstgraf.polishedrecognition.R
+import com.georgernstgraf.polishedrecognition.ui.WorkbenchActivity
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -87,23 +91,66 @@ class SurfacePaletteContrastTest {
     }
 
     /**
+     * #302 Q4/N5: the Workbench root has no own background and the ONE bar
+     * masks in the theme default — opaque, equal to `?android:attr/colorBackground`
+     * AND to `windowBackground`, and the root's effective ground is the same
+     * pixel. Checked on the inflated screen in both modes.
+     */
+    @Test
+    @Config(qualifiers = "notnight")
+    fun `the workbench mask is the opaque theme background in light mode`() {
+        assertWorkbenchMask()
+    }
+
+    @Test
+    @Config(qualifiers = "night")
+    fun `the workbench mask is the opaque theme background in night mode`() {
+        assertWorkbenchMask()
+    }
+
+    private fun assertWorkbenchMask() {
+        val activity = Robolectric.buildActivity(WorkbenchActivity::class.java).setup().get()
+        val root = activity.findViewById<View>(R.id.workbench_root)
+        val bar = activity.findViewById<View>(R.id.raw_bar_top)
+        val context = activity
+        val colorBackground = ViewColors.themeBackgroundColor(context)
+        val windowBackground = ViewColors.themeWindowBackgroundColor(context)
+
+        assertWithMessage("colorBackground must equal windowBackground on the app theme")
+            .that(colorBackground).isEqualTo(windowBackground)
+        val mask = ViewColors.effectiveBackground(bar)
+        assertWithMessage("the bar mask must be opaque")
+            .that(Contrast.alpha(mask)).isEqualTo(0xFF)
+        assertWithMessage("the bar mask must be the theme colorBackground (#302 Q4)")
+            .that(mask).isEqualTo(colorBackground)
+        assertWithMessage("the bar mask must match windowBackground (#302 Q4)")
+            .that(mask).isEqualTo(windowBackground)
+        assertWithMessage("the Workbench root carries no own background (#302 Q4)")
+            .that(root.background).isNull()
+        assertWithMessage("the root's ground equals the bar mask")
+            .that(ViewColors.effectiveBackground(root)).isEqualTo(mask)
+        // The hairline views are the recording_divider role.
+        for (id in listOf(R.id.raw_bar_top_line, R.id.raw_bar_bottom_line)) {
+            assertThat(Contrast.alpha(ViewColors.effectiveBackground(activity.findViewById<View>(id))))
+                .isGreaterThan(0)
+        }
+    }
+
+    /**
      * The palette is only real where it is WIRED: the Workbench must wear the
      * roles, not literals (XmlColorPolicyTest rule 1) and not theme defaults.
-     * Read as text, like [XmlColorPolicyTest] does — this pins the #238/#295
-     * wiring itself.
+     * Read as text, like [XmlColorPolicyTest] does.
      *
-     * #295: the green pill is gone — both bars mask in `@color/surface`, the
-     * icon/field tint and the language label are the theme text role
-     * `?android:attr/textColorPrimary`, `accent_pill` and the `pill_accent` /
-     * `pill_content` roles are deleted.
+     * #302: the Workbench root carries no background, the ONE bar masks in
+     * `?android:attr/colorBackground`; @color/surface stays declared as a
+     * palette role only (the warm palette pairs are still checked above).
      */
     @Test
     fun `the workbench wears the palette roles`() {
         val res = moduleResDir()
         val files = listOf(
             "layout/activity_workbench.xml" to "the page",
-            "layout/workbench_bar_raw.xml" to "the Raw bar module (#250/#295)",
-            "layout/workbench_bar_polished.xml" to "the Polished bar module (#251/#295)",
+            "layout/workbench_bar_raw.xml" to "the bar module (#302)",
             "layout/workbench_wrap_spinner_item.xml" to "the wrap spinner label (#242)",
         ).map { (path, role) ->
             File(res, path).also {
@@ -113,26 +160,15 @@ class SurfacePaletteContrastTest {
         }
         val text = files.joinToString("\n") { it.readText() }
 
-        listOf(
-            "@color/surface" to "the page ground",
-            "?android:attr/textColorPrimary" to "the theme text role",
-        ).forEach { (reference, role) ->
-            assertWithMessage("the workbench layouts no longer wire $role ($reference)")
-                .that(text).contains(reference)
-        }
+        assertWithMessage("the page carries no own @color/surface background any more (#302 Q4)")
+            .that(File(res, "layout/activity_workbench.xml").readText())
+            .doesNotContain("@color/surface")
+        assertWithMessage("the bar masks in the theme background (#302 Q4)")
+            .that(File(res, "layout/workbench_bar_raw.xml").readText())
+            .contains("android:background=\"?android:attr/colorBackground\"")
+        assertWithMessage("the theme text role is still wired")
+            .that(text).contains("?android:attr/textColorPrimary")
 
-        // #295: BOTH bar roots mask in the page colour.
-        for ((path, bar) in listOf(
-            "layout/workbench_bar_raw.xml" to "Raw",
-            "layout/workbench_bar_polished.xml" to "Polished",
-        )) {
-            val file = File(res, path)
-            assertWithMessage("$path: the $bar bar must mask in @color/surface (#295)")
-                .that(file.readText()).contains("android:background=\"@color/surface\"")
-        }
-
-        // The deleted green pill: no layout reference, no drawable file, no
-        // palette roles on either side.
         assertWithMessage("the workbench still wires the deleted accent_pill (#295)")
             .that(text).doesNotContain("@drawable/accent_pill")
         val pill = File(res, "drawable/accent_pill.xml")
@@ -144,34 +180,38 @@ class SurfacePaletteContrastTest {
                 .that(paletteText).doesNotContain("name=\"pill_accent\"")
             assertWithMessage("$palette still declares the deleted pill_content role (#295)")
                 .that(paletteText).doesNotContain("name=\"pill_content\"")
+            // #302 Q4: the warm roles stay declared, just no longer the Workbench ground.
+            assertWithMessage("$palette keeps the surface role (#302 Q4)")
+                .that(paletteText).contains("name=\"surface\"")
         }
-        // The share placeholder is untinted and wears the theme text role.
         val placeholder = File(res, "drawable/ic_share_target_placeholder.xml").readText()
         assertWithMessage("the share placeholder must wear the theme text role (#295)")
             .that(placeholder).contains("@color/text_primary_enabled")
 
-        // #291: the bold divider between the fields wears the recording_divider role.
         assertWithMessage("activity_workbench.xml must carry the divider role (#291)")
             .that(File(res, "layout/activity_workbench.xml").readText())
             .contains("@color/recording_divider")
+        assertWithMessage("the bar must carry the hairline role (#302 Q3)")
+            .that(File(res, "layout/workbench_bar_raw.xml").readText())
+            .contains("@color/recording_divider")
 
-        // #270-revised: the direct slot sits directly on the bar — the chip is
-        // deleted. Pin its ABSENCE.
         assertWithMessage("the workbench still wires the deleted chip (#270-revised)")
             .that(text).doesNotContain("@drawable/app_icon_chip")
         val chip = File(res, "drawable/app_icon_chip.xml")
         assertWithMessage("app_icon_chip.xml is deleted — the chip oval is retired (#270)")
             .that(chip.isFile).isFalse()
 
-        // The language dropdown pins textColor AND textColorHint to the theme
-        // text role (#295: was pill_content on the green pill).
-        assertWithMessage(
-            "the language dropdown must pin textColor AND textColorHint to " +
-                "?android:attr/textColorPrimary"
-        ).that(
-            Regex("android:textColor(Hint)?=\"\\?android:attr/textColorPrimary\"")
-                .findAll(text).count()
-        ).isAtLeast(2)
+        // #302 Q12: the language dropdown carries its label as contentDescription,
+        // no hint, no dead textColorHint; the text colour is the theme role.
+        val rawBar = File(res, "layout/workbench_bar_raw.xml").readText()
+        assertWithMessage("the language text colour is the theme role (#295)")
+            .that(rawBar).contains("android:textColor=\"?android:attr/textColorPrimary\"")
+        assertWithMessage("the language label is a contentDescription (#302 Q12)")
+            .that(rawBar).contains("android:contentDescription=\"@string/workbench_language\"")
+        assertWithMessage("the language hint is gone (#302 Q12)")
+            .that(rawBar).doesNotContain("android:hint=")
+        assertWithMessage("dead textColorHint is gone (#302 N11)")
+            .that(rawBar).doesNotContain("android:textColorHint=")
     }
 
     /** The `app` module's `src/main/res` — unit tests run with the module as cwd (#163). */

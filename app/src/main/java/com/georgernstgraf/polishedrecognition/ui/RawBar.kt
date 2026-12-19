@@ -1,6 +1,8 @@
 package com.georgernstgraf.polishedrecognition.ui
 
+import android.animation.ObjectAnimator
 import android.view.View
+import android.view.animation.LinearInterpolator
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
@@ -9,31 +11,25 @@ import android.widget.Spinner
 import com.georgernstgraf.polishedrecognition.R
 
 /**
- * #250/#291/#295: the ONE Raw bar — `layout/workbench_bar_raw.xml`, included
- * ONCE (`raw_bar_top` above the field). It is the outer masking bar
- * (`@color/surface`) with exactly ONE pill `raw_bar_one_pill` (`ui/FlexRow`,
- * wrap=true) whose flat children are, in sketch order: access toggle,
- * language, delete-whole-dictation, Copy, Polish, wrap spinner, share pick,
- * share direct (#296: the spinner moved after ✦; the share pair are flat
- * siblings in both bars).
+ * #302: the ONE (top) bar — `layout/workbench_bar_raw.xml`, included ONCE
+ * (`raw_bar_top` above the Raw field). The #288/#291/#295 bottom bar is gone;
+ * all actions live in this one bar. It is the outer masking bar (the theme
+ * window background, #302 Q4) with two 2-dp `recording_divider` hairlines
+ * above and below and exactly ONE pill `raw_bar_one_pill` (`ui/FlexRow`,
+ * wrap=true). Its flat children, in sketch order (#302 Q1): access toggle,
+ * language, promote, Polish, wrap spinner, copy, share pick, share direct.
  *
  * This wrapper stays the module boundary: it resolves all children from its
- * OWN root and is the only handle the activity uses on a Raw bar's children.
- * The wrap arrangement is no longer this class's job — `ui/FlexRow` measures
- * and breaks the lines itself (#295; the #265 `WorkbenchBarPolicy.twoRows`
- * arithmetic and the two-row modules are gone).
+ * OWN root and is the only handle the activity uses on the bar's children.
+ * The wrap arrangement lives in `ui/FlexRow` (`ui/FlexRowPolicy`).
  *
  * It stays a thin view wrapper (no rules of its own): which controls are
  * enabled comes from [WorkbenchActions.enabled], the share ICON rule lives in
- * [SharePair] (#264: the glyph opens the picker, the remembered app's logo
- * beside it sends directly).
+ * [SharePair].
  *
  * #242 (epic #249, rule 3) — the wrap-width spinner. It is a plain [Spinner]
  * over [WrapWidthPresets] and it reads/writes the SAME `SettingsStore.wrapWidth`
- * the Settings page's "Line wrap" field writes: the activity seeds the bar
- * from the store whenever the Workbench becomes visible and mirrors a pick in
- * it, exactly the discipline the language choice already follows. The pill
- * owns no value of its own.
+ * the Settings page's "Line wrap" field writes.
  */
 internal class RawBar(
     private val root: View,
@@ -41,8 +37,8 @@ internal class RawBar(
 
     /**
      * The bar itself. Public for the structural uses the activity owns: the
-     * sticky arithmetic reads its measured height and top (#266) and lifts it
-     * in Z above the field it sticks over.
+     * sticky arithmetic reads its measured height and top and lifts it in Z
+     * above the field it sticks over.
      */
     val view: View get() = root
 
@@ -54,9 +50,7 @@ internal class RawBar(
 
     private val polish: ImageButton = root.findViewById(R.id.raw_bar_polish)
     private val copy: ImageButton = root.findViewById(R.id.raw_bar_copy)
-
-    /** #295: deletes the WHOLE dictation — touch and hold; a tap shows a hint. */
-    private val trash: ImageButton = root.findViewById(R.id.raw_bar_trash)
+    private val promote: ImageButton = root.findViewById(R.id.raw_bar_promote)
 
     /**
      * #242: the wrap-width spinner of the pill (epic #249, rule 3). Public
@@ -68,9 +62,8 @@ internal class RawBar(
     /**
      * #264: the share pair of this copy — the glyph (chooser) and the
      * remembered app's slot (the #270 dummy until the first pick, the logo
-     * after). Public because the activity paints the target on every pair.
-     * Its tint is adopted from [polish], so the colour stays where it is
-     * declared (the layout's `?android:attr/textColorPrimary`).
+     * after). Its tint is adopted from [polish], so the colour stays where it
+     * is declared (the layout's `?android:attr/textColorPrimary`).
      */
     val share = SharePair(
         pick = root.findViewById(R.id.bar_share_pick),
@@ -80,8 +73,7 @@ internal class RawBar(
 
     /**
      * #253: the access button that heads this copy — chevron + Raw field icon
-     * in ONE 48-dp target. It adopts its tint from [polish], so the colour
-     * stays where it is declared (the layout's `?android:attr/textColorPrimary`).
+     * in ONE 48-dp target. It adopts its tint from [polish].
      */
     private val toggle =
         FieldToggle(root.findViewById(R.id.raw_bar_toggle), tintSource = polish)
@@ -94,6 +86,16 @@ internal class RawBar(
 
     /** #242: what a deliberate pick does — set by [bind], owned by the activity. */
     private var wrapPick: ((Int) -> Unit)? = null
+
+    /**
+     * #302 Q10: the in-flight rotation of the ✦ — a continuous 360° linear
+     * animation while a polish request is running. [rotating] is the test
+     * window into the animation state (Robolectric's animator clock is not
+     * the contract; the start/stop idempotency is).
+     */
+    private var polishAnimator: ObjectAnimator? = null
+    internal var rotating: Boolean = false
+        private set
 
     init {
         toggle.setIcon(R.drawable.ic_field_raw)
@@ -129,9 +131,6 @@ internal class RawBar(
      * #242 (epic #249, rule 3): shows [stored] — the four presets, or the
      * stored value as its own entry when it is none of them
      * ([WrapWidthPresets.entries]: a stored 90 shows "90", never "80").
-     *
-     * The activity calls this on every [WorkbenchActivity.onResume] (so a
-     * Settings detour lands here, task 4) and after every pick.
      */
     fun showWrapWidth(stored: Int) {
         val shown = WrapWidthPresets.normalised(stored)
@@ -147,29 +146,23 @@ internal class RawBar(
     }
 
     /**
-     * Binds the access button and the actions of this copy (Polish, Copy raw,
-     * Share, Delete whole dictation). The trash button's TAP only shows the
-     * hint ([onTrashHint]); its LONG-PRESS deletes the whole dictation
-     * ([onTrash]) — consumed, no dialog, no undo (#295 Q3).
+     * Binds the access button and the actions of this copy (Promote, Polish,
+     * Copy, Share pair, wrap spinner). #302: the trash is gone; the copy is
+     * the single Polished-else-Raw button; promote lives here now.
      */
     fun bind(
         onToggle: () -> Unit,
+        onPromote: () -> Unit,
         onPolish: () -> Unit,
         onCopy: () -> Unit,
         onShare: () -> Unit,
         onShareDirect: () -> Unit,
         onWrapWidth: (Int) -> Unit,
-        onTrash: () -> Unit,
-        onTrashHint: () -> Unit,
     ) {
         toggle.setOnClickListener(onToggle)
+        promote.setOnClickListener { onPromote() }
         polish.setOnClickListener { onPolish() }
         copy.setOnClickListener { onCopy() }
-        trash.setOnClickListener { onTrashHint() }
-        trash.setOnLongClickListener {
-            onTrash()
-            true
-        }
         wrapPick = onWrapWidth
         share.bind(
             // #178: the enable truth arrives with the first updateChrome();
@@ -189,32 +182,67 @@ internal class RawBar(
     }
 
     /**
-     * Applies the page's enable state and the in-flight polish alpha —
-     * exactly the state the two hand-copied bars received before #250, with
-     * the rule comments that belong to it:
-     *
-     * - The language spinner follows its OWN flag ([WorkbenchActions.Actions.language],
-     *   #244 bugfix 1b): enabled wherever the page CAN carry text (disabled
-     *   only on a leftover page), never coupled to `polish`.
-     * - The share flag is the field's own flag ([WorkbenchActions.Actions.shareRaw],
-     *   R2/B7): a page shares from exactly the field that carries text.
-     * - [polishAlpha] is the #213 in-flight state: dimmed while a polish runs,
-     *   full alpha once it settles.
-     * - #295: the trash button (delete the WHOLE dictation) follows
-     *   [WorkbenchActions.Actions.deleteDictation] = `hasRaw && !polishing` —
-     *   disabled on the empty compose slot, on a leftover and while a polish
-     *   is in flight.
+     * #302 Q12: re-measures the language field after every `setText`. The
+     * hint that used to inflate the width measurement is gone (the label is
+     * now the field's `contentDescription`); requesting a fresh layout makes
+     * the underline end at the actual text and the next button move up.
+     */
+    fun refreshLanguageWidth() {
+        language.requestLayout()
+        language.invalidate()
+    }
+
+    /**
+     * #302 Q10: starts/stops the endless 360° rotation of the ✦ together with
+     * the in-flight dim. Idempotent: [updateChrome] runs on every keystroke
+     * and must not restart the animation (which would snap the star to 0°).
+     */
+    fun setPolishing(polishing: Boolean) {
+        if (polishing == rotating) return
+        rotating = polishing
+        if (polishing) {
+            val animator = ObjectAnimator.ofFloat(polish, View.ROTATION, 0f, 360f).apply {
+                duration = ROTATION_MS
+                interpolator = LinearInterpolator()
+                repeatCount = ObjectAnimator.INFINITE
+            }
+            polishAnimator = animator
+            animator.start()
+        } else {
+            polishAnimator?.cancel()
+            polishAnimator = null
+            polish.rotation = 0f
+        }
+    }
+
+    /** #302 Q10: the Activity calls this on destroy — never leave an animator behind. */
+    fun stopRotation() {
+        setPolishing(false)
+    }
+
+    /**
+     * Applies the page's enable state and the in-flight polish alpha:
+     * - the language spinner follows its own flag ([WorkbenchActions.Actions.language]);
+     * - Copy and the share pair follow the shared text flag
+     *   ([WorkbenchActions.Actions.copy] / [WorkbenchActions.Actions.share]):
+     *   Polished when present, else Raw;
+     * - Promote follows [WorkbenchActions.Actions.promote] (`hasPolished`);
+     * - [polishAlpha] is the #213 in-flight dim (0.4) — the rotation is
+     *   started separately through [setPolishing].
      */
     fun apply(actions: WorkbenchActions.Actions, polishAlpha: Float) {
-        copy.isEnabled = actions.copyRaw
+        copy.isEnabled = actions.copy
+        promote.isEnabled = actions.promote
         polish.isEnabled = actions.polish
         language.isEnabled = actions.language
-        trash.isEnabled = actions.deleteDictation
-        // #264: the pair shares ONE enable state — the field's own share flag.
-        share.setEnabled(actions.shareRaw)
+        share.setEnabled(actions.share)
         polish.alpha = polishAlpha
         // #242: the wrap spinner stays enabled on EVERY page — the width is a
-        // global OUTPUT setting (it wraps the text of all fields), not a
-        // property of the shown dictation, so a leftover page must not lock it.
+        // global OUTPUT setting, not a property of the shown dictation.
+    }
+
+    private companion object {
+        /** #302 Q10: one rotation per second, linear, endless. */
+        const val ROTATION_MS = 1000L
     }
 }

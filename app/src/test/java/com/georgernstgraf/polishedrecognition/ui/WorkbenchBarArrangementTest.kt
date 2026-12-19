@@ -19,13 +19,12 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * #295: `ui/RawBar`/`ui/PolishedBar` carry out the design sketch — the Raw
- * bar is ONE `ui/FlexRow` pill `raw_bar_one_pill` with flat 48-dp children,
- * the Polished bar one `ui/FlexRow` (`wrap=false`) with five flat fixed
- * squares (the share pair is flat in both bars since #296). The
- * wrap/space-between arithmetic itself is pinned
- * with numbers in [FlexRowPolicyTest] (Robolectric cannot measure text, see
- * `pitfalls/testing.md`); here the structure of the inflated bars is checked.
+ * #302: the ONE top bar (`ui/RawBar`) carries out the design sketch — a
+ * vertical LinearLayout with two 2-dp hairlines and one `ui/FlexRow` pill
+ * `raw_bar_one_pill` whose flat 48-dp children are, in sketch order: toggle,
+ * language, promote, polish, wrap, copy, share pick, share direct.
+ * The wrap/space-between arithmetic itself is pinned with numbers in
+ * [FlexRowPolicyTest] (Robolectric cannot measure text, `pitfalls/testing.md`).
  */
 @RunWith(RobolectricTestRunner::class)
 class WorkbenchBarArrangementTest {
@@ -75,29 +74,28 @@ class WorkbenchBarArrangementTest {
 
     @Test
     @Config(qualifiers = "w412dp-h892dp")
-    fun `the raw bar is one flex pill with flat 48dp children`() {
+    fun `the top bar is one flex pill with flat 48dp children in sketch order`() {
         val activity = launch()
         val pill = activity.rawPill()
 
         assertThat(pill.flexWrap).isTrue()
-        // Flat children in sketch order, all fixed 48-dp squares (no weights).
         val order = (0 until pill.childCount).map { pill.getChildAt(it).id }
         assertThat(order).containsExactly(
             R.id.raw_bar_toggle,
             R.id.raw_bar_language,
-            R.id.raw_bar_trash,
-            R.id.raw_bar_copy,
+            R.id.raw_bar_promote,
             R.id.raw_bar_polish,
             R.id.raw_bar_wrap,
+            R.id.raw_bar_copy,
             R.id.bar_share_pick,
             R.id.bar_share_direct,
         ).inOrder()
         for (id in listOf(
             R.id.raw_bar_toggle,
-            R.id.raw_bar_wrap,
-            R.id.raw_bar_trash,
-            R.id.raw_bar_copy,
+            R.id.raw_bar_promote,
             R.id.raw_bar_polish,
+            R.id.raw_bar_wrap,
+            R.id.raw_bar_copy,
             R.id.bar_share_pick,
             R.id.bar_share_direct,
         )) {
@@ -105,12 +103,15 @@ class WorkbenchBarArrangementTest {
             assertThat(child.fixedSquareDp()).isEqualTo(48.dp(activity))
             assertThat(child.hasNonZeroWeight()).isFalse()
         }
-        // The language is the one variable-width child (wrap_content, no weight).
+        // The language is the one variable-width child (wrap_content, no weight),
+        // 56-dp floor, and its label is a contentDescription (no hint).
         val language = activity.inRaw(R.id.raw_bar_language)
         assertThat((language.layoutParams as ViewGroup.LayoutParams).width)
             .isEqualTo(ViewGroup.LayoutParams.WRAP_CONTENT)
         assertThat((language as android.widget.TextView).minWidth)
             .isAtLeast(56.dp(activity))
+        assertThat(language.hint).isNull()
+        assertThat(language.contentDescription.toString()).isEqualTo("Target language")
         // The share pair is visible from the start (the #270 dummy).
         assertThat(activity.inRaw(R.id.bar_share_direct).visibility).isEqualTo(View.VISIBLE)
     }
@@ -124,7 +125,6 @@ class WorkbenchBarArrangementTest {
         val direct = activity.inRaw(R.id.bar_share_direct)
         assertThat(direct.visibility).isEqualTo(View.VISIBLE)
         assertThat((direct as android.widget.ImageView).imageTintList).isNull()
-        // The glyph still sits in its fixed 48-dp square.
         assertThat(activity.inRaw(R.id.bar_share_pick).fixedSquareDp())
             .isEqualTo(48.dp(activity))
         assertThat(activity.rawPill().flexWrap).isTrue()
@@ -132,39 +132,22 @@ class WorkbenchBarArrangementTest {
 
     @Test
     @Config(qualifiers = "w412dp-h892dp")
-    fun `the polished bar is one nowrap flex row with five flat fixed squares`() {
+    fun `the bar root carries fine lines above and below and the page-colour mask`() {
         val activity = launch()
+        val bar = activity.findViewById<View>(R.id.raw_bar_top)
 
-        val bar = activity.findViewById<View>(R.id.polished_bar_bottom) as FlexRow
-        assertThat(bar.flexWrap).isFalse()
+        assertThat(bar).isInstanceOf(LinearLayout::class.java)
+        assertThat((bar as LinearLayout).orientation).isEqualTo(LinearLayout.VERTICAL)
+        val topLine = activity.inRaw(R.id.raw_bar_top_line)
+        val bottomLine = activity.inRaw(R.id.raw_bar_bottom_line)
+        assertThat(topLine.layoutParams.height).isEqualTo(2.dp(activity))
+        assertThat(bottomLine.layoutParams.height).isEqualTo(2.dp(activity))
+        // The lines are the first and last children of the bar.
         val order = (0 until bar.childCount).map { bar.getChildAt(it).id }
         assertThat(order).containsExactly(
-            R.id.polished_bar_trash,
-            R.id.polished_bar_promote,
-            R.id.polished_bar_copy,
-            R.id.bar_share_pick,
-            R.id.bar_share_direct,
+            R.id.raw_bar_top_line,
+            R.id.raw_bar_one_pill,
+            R.id.raw_bar_bottom_line,
         ).inOrder()
-        for (id in listOf(
-            R.id.polished_bar_trash,
-            R.id.polished_bar_promote,
-            R.id.polished_bar_copy,
-            R.id.bar_share_pick,
-            R.id.bar_share_direct,
-        )) {
-            val child = bar.findViewById<View>(id)
-            assertThat(child.fixedSquareDp()).isEqualTo(48.dp(activity))
-            assertThat(child.hasNonZeroWeight()).isFalse()
-        }
-        // #296: the share pair is flat — no module include between the bar
-        // and its two buttons, and no polished_bar_share id anywhere.
-        assertThat(bar.findViewById<View>(R.id.bar_share_pick).parent).isSameInstanceAs(bar)
-        assertThat(bar.findViewById<View>(R.id.bar_share_direct).parent).isSameInstanceAs(bar)
-
-        // The logo swaps in without changing the layout.
-        activity.showShareLogo()
-        assertThat(bar.flexWrap).isFalse()
-        assertThat(bar.findViewById<View>(R.id.bar_share_direct).visibility)
-            .isEqualTo(View.VISIBLE)
     }
 }

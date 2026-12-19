@@ -222,9 +222,9 @@ class WorkbenchActivityTest {
         assertThat(activity.enabled(R.id.workbench_new)).isTrue()
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isFalse()
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_copy)).isFalse()
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)).isFalse()
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)).isFalse()
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_trash)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_promote)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.bar_share_pick)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.bar_share_direct)).isFalse()
         assertThat(activity.findViewById<TextView>(R.id.workbench_empty_hint).visibility)
             .isEqualTo(View.VISIBLE)
         assertThat(activity.raw().text()).isEmpty()
@@ -446,30 +446,31 @@ class WorkbenchActivityTest {
     }
 
     /**
-     * #256: the promote button lives in the Polished bars only (the caption
-     * row that mirrored it is gone). The bottom copy is the sticky bar, so
-     * this test drives it there.
+     * #302 Q1: promote moved into the ONE top bar; it makes polished the new
+     * raw and clears the polished slot (the summary survives).
      */
     @Test
     fun `promote makes polished the new raw and clears the polished slot`() {
         val store = seed("filler", "raw text")
         val id = store.loadAll().last().id
-        store.updatePolished(id, "polished text")
+        store.applyPolish(id, "polished text", "the headline", null)
         val activity = launch()
         activity.showNewest()
 
-        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_promote)
 
         val saved = DictationStore(context).loadAll().last()
         assertThat(saved.id).isEqualTo(id)
         assertThat(saved.raw).isEqualTo("polished text")
         assertThat(saved.polished).isNull()
+        assertThat(saved.summary).isEqualTo("the headline")
         assertThat(activity.raw().text()).isEqualTo("polished text")
         assertThat(activity.polished().text.toString()).isEmpty()
         assertThat(activity.position()).isEqualTo("2 / 2")
-        // A promoted page has nothing left to promote or copy.
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)).isFalse()
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)).isFalse()
+        // A promoted page has nothing left to promote, but still copies/shares raw.
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_promote)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_copy)).isTrue()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.bar_share_pick)).isTrue()
     }
 
     @Test
@@ -478,32 +479,32 @@ class WorkbenchActivityTest {
         val activity = launch()
         activity.showNewest()
 
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)).isFalse()
-        // Nothing to promote: the store has no polished slot to move.
-        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_promote)).isFalse()
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_promote)
 
         assertThat(DictationStore(context).loadAll().last().raw).isEqualTo("raw only")
     }
 
     @Test
-    fun `empty polished clears the slot and disables every polished action`() {
+    fun `long-press clearing the polished slot leaves raw and its actions untouched`() {
         val store = seed("filler", "raw text")
         val id = store.loadAll().last().id
-        store.updatePolished(id, "polished text")
+        store.applyPolish(id, "polished text", "the headline", null)
         val activity = launch()
         activity.showNewest()
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_trash)).isTrue()
-
-        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_trash)
+        val preview = activity.findViewById<View>(R.id.workbench_polished_preview)
+        assertThat(preview.performLongClick()).isTrue()
+        idle()
 
         assertThat(DictationStore(context).loadAll().last().polished).isNull()
+        assertThat(DictationStore(context).loadAll().last().summary).isEqualTo("the headline")
         assertThat(activity.polished().text.toString()).isEmpty()
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)).isFalse()
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)).isFalse()
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_trash)).isFalse()
-        // Raw and its actions are untouched by emptying Polished.
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_promote)).isFalse()
+        assertThat(activity.polished().isLongClickable).isFalse()
+        // Raw and its actions are untouched by clearing Polished.
         assertThat(activity.raw().text()).isEqualTo("raw text")
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_copy)).isTrue()
+        assertThat(activity.stamp()).contains("the headline")
     }
 
     @Test
@@ -652,7 +653,7 @@ class WorkbenchActivityTest {
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isTrue()
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_copy)).isTrue()
         // Typed but not stored yet: nothing to promote or navigate.
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_promote)).isFalse()
         assertThat(activity.enabled(R.id.workbench_prev)).isFalse()
     }
 
@@ -721,8 +722,8 @@ class WorkbenchActivityTest {
         assertThat(saved.raw).isEqualTo("raw text")
         assertThat(saved.polished).isEqualTo("polished text")
         assertThat(clipboardText()).isEqualTo("polished text")
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_promote)).isTrue()
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)).isTrue()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_promote)).isTrue()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_copy)).isTrue()
     }
 
     /**
@@ -993,6 +994,8 @@ class WorkbenchActivityTest {
         // with the button's text).
         assertThat(activity.inBar<ImageButton>(R.id.raw_bar_top, R.id.raw_bar_polish).alpha)
             .isEqualTo(polishInFlightAlpha)
+        // #302 Q10: the star rotates while a polish runs.
+        assertThat(activity.isPolishRotationRunning()).isTrue()
 
         gate.complete(Result.success("done"))
         idle()
@@ -1000,6 +1003,35 @@ class WorkbenchActivityTest {
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isTrue()
         assertThat(activity.inBar<ImageButton>(R.id.raw_bar_top, R.id.raw_bar_polish).alpha)
             .isEqualTo(1f)
+        assertThat(activity.isPolishRotationRunning()).isFalse()
+        assertThat(activity.inBar<ImageButton>(R.id.raw_bar_top, R.id.raw_bar_polish).rotation)
+            .isEqualTo(0f)
+    }
+
+    /** #302 Q10: an idempotent updateChrome while polishing never restarts the star. */
+    @Test
+    fun `updateChrome while polishing keeps the rotation running`() {
+        seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+        val gate = CompletableDeferred<Result<String>>()
+        activity.polishRunner = { _, _ -> gate.await() }
+        activity.summaryRunner = { Result.success("the headline") }
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
+        idle()
+        assertThat(activity.isPolishRotationRunning()).isTrue()
+
+        // A raw-field text change runs updateChrome again — must not restart.
+        activity.raw().setText("raw text, while polishing")
+        idle()
+        assertThat(activity.isPolishRotationRunning()).isTrue()
+
+        gate.complete(Result.failure(java.io.IOException("offline")))
+        idle()
+        assertThat(activity.isPolishRotationRunning()).isFalse()
+        assertThat(activity.inBar<ImageButton>(R.id.raw_bar_top, R.id.raw_bar_polish).rotation)
+            .isEqualTo(0f)
     }
 
     // ---- #271: the summary is a polish artifact --------------------------
@@ -1075,8 +1107,8 @@ class WorkbenchActivityTest {
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
         idle()
         activity.clickLanguageRowIn(R.id.raw_bar_top, languagePosition("English"))
-        // The stale headline leaves the line with the language change …
-        assertThat(activity.stamp()).doesNotContain("headline 1")
+        // #302 Q6: a spinner change keeps the summary on the line …
+        assertThat(activity.stamp()).contains("headline 1")
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
         idle()
 
@@ -1722,88 +1754,76 @@ class WorkbenchActivityTest {
     // ---------------------------------------- #255: the bar rules and matrix
 
     /**
-     * #255/#291: EVERY field carries its ONE bar in EVERY state — TWO bars on
-     * the page, plus the divider, always (#291 N4: the divider is visible in
-     * all four states too). Expanding or collapsing switches no bar: only the
-     * chevrons and the content change. (This replaces #244's one-bar rule and
-     * #288's three-bar rule.)
+     * #302: ONE bar remains (`raw_bar_top`) and the divider; both are visible
+     * in every expanded/collapsed state. The bottom bar is gone.
      */
     @Test
-    fun `every field carries both of its bars in every state`() {
+    fun `the one bar and the divider stay visible in every state`() {
         seed("filler", "raw text")
         val activity = launch()
         activity.showNewest()
 
-        fun assertTwoBarsAndDivider(state: String) {
+        fun assertBarAndDivider(state: String) {
             for (bar in listOf(
                 R.id.raw_bar_top,
-                R.id.polished_bar_bottom,
                 R.id.workbench_field_divider,
             )) {
-                assertWithMessage("$state: bar/divider $bar must stay visible (#255/#291)")
+                assertWithMessage("$state: bar/divider $bar must stay visible (#302)")
                     .that(activity.visible(bar)).isTrue()
             }
         }
 
-        // Both collapsed — the entry state rests (#270 finding 13).
-        assertTwoBarsAndDivider("raw collapsed, polished collapsed")
+        assertBarAndDivider("raw collapsed, polished collapsed")
 
-        // Raw expanded — its content switches, its bars do not.
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         assertThat(activity.visible(R.id.workbench_raw)).isTrue()
-        assertTwoBarsAndDivider("raw expanded, polished collapsed")
+        assertBarAndDivider("raw expanded, polished collapsed")
 
-        // Polished expanded too (a tap on its preview, #288).
         activity.findViewById<View>(R.id.workbench_polished_preview).performClick()
         assertThat(activity.visible(R.id.workbench_polished)).isTrue()
-        assertTwoBarsAndDivider("raw expanded, polished expanded")
+        assertBarAndDivider("raw expanded, polished expanded")
 
-        // Raw collapsed again, polished still expanded.
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
         assertThat(activity.visible(R.id.workbench_raw)).isFalse()
-        assertTwoBarsAndDivider("raw collapsed, polished expanded")
+        assertBarAndDivider("raw collapsed, polished expanded")
     }
 
     /**
-     * #266/#288: the bottom Polished bar is the LAST child of the scrolled
-     * content — the root carries only the scroll, and the section container
-     * that used to hold the bar is gone (Q8 = M1). The bar therefore travels
-     * with its field and is pinned only while the page is inside that field's
-     * DERIVED range (the pure arithmetic lives in [StickyBarsTest], the live
-     * pinning in [WorkbenchStickyBarsTest]).
+     * #302: the Polished field ends the page and the root carries only the
+     * scroll; the bottom bar and the spacer are gone. The ONE top bar is the
+     * sticky target and is lifted above the field it covers.
      */
     @Test
-    fun `the bottom polished bar ends the page and the root carries only the scroll`() {
+    fun `the polished field ends the page and the root carries only the scroll`() {
         val activity = launch()
 
-        val sticky = activity.findViewById<View>(R.id.polished_bar_bottom)
         val content = activity.findViewById<View>(R.id.workbench_content)
         val scroll = activity.findViewById<android.view.ViewGroup>(R.id.workbench_scroll)
         val root = activity.findViewById<View>(R.id.workbench_root) as android.view.ViewGroup
+        val polished = activity.findViewById<View>(R.id.workbench_polished)
+        val contentGroup = content as android.view.ViewGroup
 
-        assertThat(sticky.parent).isEqualTo(content)
+        assertThat(polished.parent).isEqualTo(content)
         assertThat(content.parent).isEqualTo(scroll)
-        val parent = sticky.parent as android.view.ViewGroup
-        assertThat(parent.getChildAt(parent.childCount - 1)).isEqualTo(sticky)
+        assertThat(contentGroup.getChildAt(contentGroup.childCount - 1)).isEqualTo(polished)
         assertThat(root.childCount).isEqualTo(1)
         assertThat(root.getChildAt(0)).isEqualTo(scroll)
-        assertThat(activity.visible(R.id.polished_bar_bottom)).isTrue()
-        // #266: a pinned bar paints and hits ABOVE the field it covers.
-        assertThat(sticky.elevation).isGreaterThan(0f)
+        assertThat(activity.resources.getIdentifier("polished_bar_bottom", "id", activity.packageName)).isEqualTo(0)
+        assertThat(activity.resources.getIdentifier("workbench_bottom_spacer", "id", activity.packageName)).isEqualTo(0)
+        assertThat(activity.findViewById<View>(R.id.raw_bar_top).elevation).isGreaterThan(0f)
     }
 
     /**
-     * #288: the Polished COPY button exists once and runs the one deliver()
-     * path.
+     * #302 Q8: the ONE copy button copies the polished text when present.
      */
     @Test
-    fun `the polished bar copies the polished text`() {
+    fun `the copy button prefers the polished text`() {
         val store = seed("filler", "raw text")
         store.updatePolished(store.loadAll().last().id, "copy me twice")
         val activity = launch()
         activity.showNewest()
 
-        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_copy)
 
         assertThat(clipboardText()).isEqualTo("copy me twice")
     }
@@ -1896,7 +1916,7 @@ class WorkbenchActivityTest {
         // #255/#291: every field's bar and the divider are on the page in every state.
         assertThat(activity.visible(R.id.raw_bar_top)).isTrue()
         assertThat(activity.visible(R.id.workbench_field_divider)).isTrue()
-        assertThat(activity.visible(R.id.polished_bar_bottom)).isTrue()
+        assertThat(activity.resources.getIdentifier("polished_bar_bottom", "id", activity.packageName)).isEqualTo(0)
     }
 
     /**

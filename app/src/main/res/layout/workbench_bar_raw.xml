@@ -1,48 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  #295 — THE Raw bar: the sketch's ONE pill `raw_bar_one_pill` with flat
-  children.
+  #302 — THE ONE Workbench bar (the bottom Polished bar is gone): a vertical
+  LinearLayout carrying the sticky masking surface (the theme window
+  background, Q4), two 2-dp hairlines (`@color/recording_divider`, Q3) above
+  and below the ONE pill `raw_bar_one_pill`, and the pill itself.
 
-  The outer bar (`raw_bar_top`, the id lives at the <include> site) is a
-  FrameLayout carrying the sticky masking surface in the page colour
-  (`@color/surface`, #295 Q1: no green, no border, no radius) and the 8dp/4dp
-  padding. Inside it sits the ONE pill `raw_bar_one_pill` (`ui/FlexRow`,
-  `app:flexWrap="true"`): it breaks its children into lines and spreads every
-  line `space-between` (pure `ui/FlexRowPolicy`).
+  The outer bar (`raw_bar_top`, the id lives at the <include> site) masks in
+  `?android:attr/colorBackground` — the Settings page's theme default, opaque
+  and pixel-identical to the page ground. The lines span the full bar width
+  inside the mask (no margins); the pill carries the 8dp/4dp padding.
 
-  Children in sketch order, all flat and 48 dp square (`flex: none`, no
-  weights): access toggle · language · delete-whole-dictation · Copy · Polish ·
-  wrap spinner · share pair (two flat siblings and, since #296, no module left
-  in the Polished bar either). `bar_share_pick` / `bar_share_direct` therefore
-  exist twice in the document (here and flat in the Polished bar) — resolved
-  only via the bar roots (`ui/RawBar` / `ui/PolishedBar`), never from the
-  activity root.
+  Inside the pill (`ui/FlexRow`, `app:flexWrap="true"`) sit the flat 48-dp
+  children in sketch order (#302 Q1): access toggle · target language ·
+  promote · Polish ✦ · wrap spinner · copy · share pick · share direct.
+  `bar_share_pick` / `bar_share_direct` exist ONCE in the document now —
+  resolved through `ui/RawBar` (`ui/SharePair`), the module rule kept.
 
-  #295: no green/background of its own (the pill is transparent, only the
-  outer bar paints the opaque page-colour mask), icon/field tint is the theme
-  text role `?android:attr/textColorPrimary`; the ✦ stands upright (single
-  star, no 180° rotation any more).
+  #302 Q12: the language field carries NO `android:hint` / `textColorHint`
+  any more — the hint "Target language" inflated the width measurement and
+  left an empty underlined strip after a short pick. The label lives in
+  `android:contentDescription` (a11y) instead; `minWidth` stays 56 dp and the
+  activity re-measures after every `setText`.
 
   `tools:ignore="Overdraw"` is the same lint FALSE POSITIVE as in
   workbench_field_toggle.xml: the detector guesses the hosting activity theme
   and reads this bar's page-colour mask as overdrawing the window; the bar is
   never an activity root, it is included INTO the scrolled content and masks
-  the text scrolling under it (#295 Q1).
+  the text scrolling under it.
 -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/surface"
-    android:paddingStart="8dp"
-    android:paddingEnd="4dp"
+    android:background="?android:attr/colorBackground"
+    android:orientation="vertical"
     tools:ignore="Overdraw">
+
+    <!-- #302 Q3: the fine top hairline — 2 dp, full mask width, no margins. -->
+    <View
+        android:id="@+id/raw_bar_top_line"
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:background="@color/recording_divider" />
 
     <com.georgernstgraf.polishedrecognition.ui.FlexRow
         android:id="@+id/raw_bar_one_pill"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:paddingStart="8dp"
+        android:paddingEnd="4dp"
         app:flexWrap="true">
 
         <!-- #253: the access button (chevron + field icon) — one 48-dp target
@@ -53,46 +60,37 @@
             android:layout_width="48dp"
             android:layout_height="48dp" />
 
+        <!-- #302 Q12: label as contentDescription (no hint in the width
+             measurement), 56-dp floor kept, long text ellipsised. -->
         <AutoCompleteTextView
             android:id="@+id/raw_bar_language"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
             android:clickable="true"
             android:completionThreshold="1"
+            android:contentDescription="@string/workbench_language"
             android:cursorVisible="false"
             android:ellipsize="end"
             android:focusable="false"
             android:gravity="center_vertical"
-            android:hint="@string/workbench_language"
             android:inputType="text"
             android:minWidth="56dp"
             android:textColor="?android:attr/textColorPrimary"
-            android:textColorHint="?android:attr/textColorPrimary" />
+            tools:ignore="LabelFor" />
 
-        <!-- #295: deletes the WHOLE dictation — touch and hold (a tap only
-             shows the hint toast; the #88 long-press help is the exception
-             here, see CONVENTIONS). -->
+        <!-- #302 Q9: promote — the U+21EF upward arrow on a pedestal. -->
         <ImageButton
-            android:id="@+id/raw_bar_trash"
+            android:id="@+id/raw_bar_promote"
             style="@style/WorkbenchIconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:contentDescription="@string/workbench_delete_dictation"
-            android:src="@drawable/ic_delete_outline"
-            android:tooltipText="@string/workbench_delete_dictation"
+            android:contentDescription="@string/workbench_promote"
+            android:src="@drawable/ic_promote"
+            android:tooltipText="@string/workbench_promote"
             android:tint="?android:attr/textColorPrimary" />
 
-        <ImageButton
-            android:id="@+id/raw_bar_copy"
-            style="@style/WorkbenchIconButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:contentDescription="@string/workbench_copy_raw_desc"
-            android:src="@drawable/ic_copy"
-            android:tooltipText="@string/workbench_copy_raw_desc"
-            android:tint="?android:attr/textColorPrimary" />
-
-        <!-- #295: one upright four-pointed star (no 180° rotation any more). -->
+        <!-- #295: one upright four-pointed star; #302 Q10 rotates it in place
+             while a polish request is in flight. -->
         <ImageButton
             android:id="@+id/raw_bar_polish"
             style="@style/WorkbenchIconButton"
@@ -104,9 +102,8 @@
             android:tint="?android:attr/textColorPrimary" />
 
         <!-- #242/#296: the wrap-width spinner — 80 · 120 · 200 · off, the SAME
-             `SettingsStore.wrapWidth` the Settings page writes; since #296 on
-             position 5 (after ✦, before the share pair). 48 dp wide (the
-             sketch's fixed slot), no platform arrow. -->
+             `SettingsStore.wrapWidth` the Settings page writes. 48 dp wide
+             (the sketch's fixed slot), no platform arrow. -->
         <Spinner
             android:id="@+id/raw_bar_wrap"
             android:layout_width="48dp"
@@ -114,6 +111,17 @@
             android:background="@null"
             android:spinnerMode="dropdown"
             android:tooltipText="@string/workbench_wrap" />
+
+        <!-- #302: the ONE copy button — polished when present, else raw. -->
+        <ImageButton
+            android:id="@+id/raw_bar_copy"
+            style="@style/WorkbenchIconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/workbench_copy_desc"
+            android:src="@drawable/ic_copy"
+            android:tooltipText="@string/workbench_copy_desc"
+            android:tint="?android:attr/textColorPrimary" />
 
         <!-- #264: the share PAIR as flat sketch siblings — glyph (picker) and
              direct slot (dummy/remembered logo). The tint is adopted from the
@@ -137,4 +145,11 @@
             android:tooltipText="@string/workbench_share_direct" />
 
     </com.georgernstgraf.polishedrecognition.ui.FlexRow>
-</FrameLayout>
+
+    <!-- #302 Q3: the fine bottom hairline — 2 dp, full mask width, no margins. -->
+    <View
+        android:id="@+id/raw_bar_bottom_line"
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:background="@color/recording_divider" />
+</LinearLayout>

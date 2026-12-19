@@ -3,6 +3,20 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The Workbench is simpler and calmer: one top bar carries every action (access ·
+  target language · promote · polish ✦ · line-wrap · copy · share pair) with fine
+  hairlines above and below, sits on the same background as Settings, and sticks at
+  the top while you scroll. The bottom bar and the trash are gone. Both closed
+  previews share the free screen space equally from at least seven lines each; one
+  open field gives the closed one the room down to the window bottom. The language
+  choice ends at its text. Promote now shows an upward arrow on a pedestal, and the
+  ✦ turns while a polish runs. Touch and hold the Polished text (or its preview) to
+  clear only the polish — the summary stays; a full dictation leaves the ring only
+  through the automatic limit. Copy and both share ways send the polished text when
+  present, otherwise the raw text, with the summary as the share title; changing
+  the language keeps the summary, and a new ✦ in the same language reuses it.
+  (2026-12-19, #302)
+
 - The public docs keep one checked help manual and a reproducible light/dark screenshot set of the current keyboard, Workbench and Settings; broken links, copied help passages and incomplete screenshot sets are caught before every push. (2026-12-18, #298)
 
 - Settings → Advanced has a "Config backup / migration" section: one tap exports the

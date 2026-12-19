@@ -727,3 +727,9 @@
 * **Update**: Regenerated [STATE.md](STATE.md) (status line + a `#158` section) and added open task 12 to [HANDOFF.md](HANDOFF.md) — the UI-contrast epic #158 with its four remaining sub-issues (#161–#164); #159 and #160 closed (#158, #159, #160).
 * **Update**: Added two entries to [PITFALLS.md](PITFALLS.md) — the IME window is edge-to-edge from API 35 (up to API 34 the platform insets the IME content itself, so the same listener is inert there; rebuild padding from the XML base, `max` not sum), and the emulator recipe that produced the evidence (3-button nav via `cmd overlay enable-exclusive`, the API-31 SystemUI ANR, the `ime enable` retry). [DECISIONS.md](DECISIONS.md) records the "no SDK gate" decision; [STATE.md](STATE.md) has the `#157` section, [HANDOFF.md](HANDOFF.md) the run entry (#157).
 
+## 2026-12-19 — #302 Workbench-Verfeinerungen
+
+- **Update** [state/workbench.md](state/workbench.md) — #302-Abschnitt (eine obere Leiste, Theme-Grund, Preview-Policy, Promote-Icon, Long-Press-Only, sprachunabhängige Summary, Copy/Share, rotierender Stern); Superseded-Notizen #279/#271/#295/#296.
+- **Update** [CONVENTIONS.md](CONVENTIONS.md)/[ARCHITECTURE.md](ARCHITECTURE.md)/[DOMAIN.md](DOMAIN.md) — Workbench-Leiste, Preview-Policy, Summary-Regel, Copy/Share-Textentscheidung, Icons/Promote, Long-Press.
+- **Update** [decisions/workbench.md](decisions/workbench.md)/[DECISIONS.md](DECISIONS.md)/[STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md) — #302-Entscheid Q1–Q12, Status, offener Gerätecheck, N1-Ausnahme.
+- **Update** `docs/help.html`/`docs/FEATURES.md`/`docs/design/ui/workbench.html`/`docs/design/ui/README.md`/`.opencode/skills/public-docs/SKILL.md` — eine Leiste, Long-Press-Politur, kein Mistkübel, Summary/Copy/Share, Theme-Grund, tote Ids entfernt.

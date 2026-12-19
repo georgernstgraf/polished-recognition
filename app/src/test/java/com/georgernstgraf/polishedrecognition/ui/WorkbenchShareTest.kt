@@ -153,32 +153,10 @@ class WorkbenchShareTest {
         val activity = launch()
         activity.showNewest()
 
-        activity.clickInBar(R.id.polished_bar_bottom, R.id.bar_share_pick)
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
         val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-        assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("polished text")
-    }
-
-    /**
-     * #251/#264: the BOTTOM Polished copy (the sticky bar) shares exactly like
-     * the top one — the glyph of the second include runs the same
-     * sharePolished() handler against the chooser + EXTRA_TEXT.
-     */
-    @Test
-    fun `the bottom polished bar shares like the top one`() {
-        val store = seed("filler", "raw text")
-        store.updatePolished(store.loadAll().last().id, "polished text")
-        val activity = launch()
-        activity.showNewest()
-
-        activity.clickInBar(R.id.polished_bar_bottom, R.id.bar_share_pick)
-
-        val chooser = Shadows.shadowOf(activity).nextStartedActivity
-        assertThat(chooser.action).isEqualTo(Intent.ACTION_CHOOSER)
-        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-        assertThat(send?.action).isEqualTo(Intent.ACTION_SEND)
-        assertThat(send?.type).isEqualTo("text/plain")
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("polished text")
     }
 
@@ -208,23 +186,23 @@ class WorkbenchShareTest {
         val activity = launch()
 
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.bar_share_pick)).isFalse()
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.bar_share_pick)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.bar_share_direct)).isFalse()
         activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
         assertThat(Shadows.shadowOf(activity).nextStartedActivity).isNull()
     }
 
     /**
-     * #244 (R2/B7): the share flags follow their OWN field — a raw-only page
-     * shares raw, a polished-only page shares polished, never both.
+     * #302 Q8: the shared text decision enables share whenever there is text
+     * (raw or polished); the same button prefers polished over raw.
      */
     @Test
-    fun `the share buttons follow their own field`() {
+    fun `the share button follows the shared text decision`() {
         seed("raw only")
         val activity = launch()
         activity.showNewest()
 
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.bar_share_pick)).isTrue()
-        assertThat(activity.enabledInBar(R.id.polished_bar_bottom, R.id.bar_share_pick)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.bar_share_direct)).isTrue()
     }
 
     // ---------------------------------------------------- the direct button
@@ -265,7 +243,7 @@ class WorkbenchShareTest {
         val activity = launch()
         activity.showNewest()
 
-        activity.clickInBar(R.id.polished_bar_bottom, R.id.bar_share_direct)
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_direct)
 
         val sent = Shadows.shadowOf(activity).nextStartedActivity
         assertThat(sent.component?.packageName).isEqualTo("com.example.termux")
@@ -304,10 +282,7 @@ class WorkbenchShareTest {
         val activity = launch()
         activity.showNewest()
 
-        for (bar in listOf(
-            R.id.raw_bar_top,
-            R.id.polished_bar_bottom,
-        )) {
+        for (bar in listOf(R.id.raw_bar_top)) {
             val direct = activity.inBar(bar, R.id.bar_share_direct)
             assertThat(direct.visibility).isEqualTo(View.VISIBLE)
             assertThat(Shadows.shadowOf(activity.buttonInBar(bar, R.id.bar_share_direct).drawable)
@@ -419,14 +394,8 @@ class WorkbenchShareTest {
         assertThat(direct.shownLogo()).isSameInstanceAs(logo)
         assertThat(direct.imageTintList).isNull()
         assertThat(direct.visibility).isEqualTo(View.VISIBLE)
-        // … in EVERY bar copy …
-        assertThat(activity.buttonInBar(R.id.polished_bar_bottom, R.id.bar_share_direct).shownLogo())
-            .isSameInstanceAs(logo)
         // … and the picker never shows it: the glyph stays the share glyph.
-        for (bar in listOf(
-            R.id.raw_bar_top,
-            R.id.polished_bar_bottom,
-        )) {
+        for (bar in listOf(R.id.raw_bar_top)) {
             val pick = activity.buttonInBar(bar, R.id.bar_share_pick)
             assertThat(Shadows.shadowOf(pick.drawable).createdFromResId)
                 .isEqualTo(R.drawable.ic_share)
@@ -500,8 +469,6 @@ class WorkbenchShareTest {
         assertThat(direct.imageTintList).isNull()
         assertThat(direct.shownLogo()).isSameInstanceAs(logo)
         assertThat(direct.visibility).isEqualTo(View.VISIBLE)
-        assertThat(activity.inBar(R.id.polished_bar_bottom, R.id.bar_share_direct).visibility)
-            .isEqualTo(View.VISIBLE)
         // The glyph is untouched by the logo: same drawable, same tint.
         assertThat(pick.imageTintList).isEqualTo(barTint)
         assertThat(Shadows.shadowOf(pick.drawable).createdFromResId)
@@ -555,10 +522,7 @@ class WorkbenchShareTest {
         val logo = icon()
         activity.appIconLoader = { pkg -> if (pkg == "com.example.only") logo else null }
         activity.renderShareTarget()
-        val bars = listOf(
-            R.id.raw_bar_top,
-            R.id.polished_bar_bottom,
-        )
+        val bars = listOf(R.id.raw_bar_top)
         for (barId in bars) {
             val direct = activity.buttonInBar(barId, R.id.bar_share_direct)
             assertThat(direct.shownLogo()).isSameInstanceAs(logo)
@@ -614,7 +578,7 @@ class WorkbenchShareTest {
         activity.renderShareTarget()
 
         val iconPx = (24 * activity.resources.displayMetrics.density).toInt()
-        for (barId in listOf(R.id.raw_bar_top, R.id.polished_bar_bottom)) {
+        for (barId in listOf(R.id.raw_bar_top)) {
             val direct = activity.buttonInBar(barId, R.id.bar_share_direct)
             assertThat(direct.drawable)
                 .isInstanceOf(android.graphics.drawable.DrawableWrapper::class.java)
@@ -687,7 +651,7 @@ class WorkbenchShareTest {
         val activity = launch()
         activity.showNewest()
 
-        activity.clickInBar(R.id.polished_bar_bottom, R.id.bar_share_pick)
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
         val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
@@ -724,7 +688,7 @@ class WorkbenchShareTest {
         val activity = launch()
         activity.showNewest()
 
-        activity.clickInBar(R.id.polished_bar_bottom, R.id.bar_share_direct)
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_direct)
 
         val sent = Shadows.shadowOf(activity).nextStartedActivity
         assertThat(sent.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("polished text")
@@ -750,28 +714,24 @@ class WorkbenchShareTest {
     }
 
     /**
-     * #271 / plan R6: the summary is bound to the SPINNER language. Picking
-     * another language makes the stored headline stale — it disappears from
-     * the payload until the next ✦ writes a fresh one.
+     * #302 Q6: a spinner change neither hides nor deletes the summary — the
+     * stored headline is still sent as the title.
      */
     @Test
-    fun `a summary in another language is not sent`() {
+    fun `a summary in another language is still sent`() {
         val store = DictationStore(context, fifoSize = { 10 })
         store.append("filler")
         val dictation = store.append("raw text")
         store.applyPolish(dictation.id, "raw text", "the german headline", "German")
         val activity = launch()
         activity.showNewest()
-        // The per-visit spinner value is the seam (the language rows are
-        // exercised in WorkbenchActivityTest): picking another language makes
-        // the stored headline stale.
         activity.polishLanguage = "English"
 
         activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
         val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-        assertThat(send?.hasExtra(Intent.EXTRA_SUBJECT)).isFalse()
+        assertThat(send?.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the german headline")
     }
 
     /**
@@ -805,55 +765,65 @@ class WorkbenchShareTest {
             .primaryClip?.getItemAt(0)?.text.toString()
 
     /**
-     * #296: Copy Raw and Copy Polished wrap the clipboard payload globally
-     * exactly once, while the fields and the stored dictation stay unwrapped
-     * byte-for-byte (N5).
+     * #302 Q8: the ONE copy button copies the preferred text (Polished when
+     * present, else Raw), wrapped globally exactly once, leaving field and
+     * store untouched (N5). The clipboard carries no subject.
      */
     @Test
-    fun `copy raw and copy polished wrap the clipboard once and leave field and store untouched`() {
+    fun `the one copy button prefers polished, falls back to raw, and wraps once`() {
         SettingsStore(context).wrapWidth = 20
         val store = seed("filler", longRaw)
         val id = store.loadAll().last().id
-        store.updatePolished(id, longPolished)
         val activity = launch()
         activity.showNewest()
 
+        // Raw-only page: copies Raw, wrapped once.
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_copy)
         assertThat(activity.clipboardText()).isEqualTo(LineWrapPolicy.wrap(longRaw, 20))
         assertThat(activity.findViewById<android.widget.EditText>(R.id.workbench_raw).text.toString())
             .isEqualTo(longRaw)
         assertThat(store.loadAll().last().raw).isEqualTo(longRaw)
 
-        activity.clickInBar(R.id.polished_bar_bottom, R.id.polished_bar_copy)
-        assertThat(activity.clipboardText()).isEqualTo(LineWrapPolicy.wrap(longPolished, 20))
-        assertThat(activity.findViewById<android.widget.TextView>(R.id.workbench_polished).text.toString())
+        // With polished text present it prefers Polished.
+        store.updatePolished(id, longPolished)
+        val polishedActivity = launch()
+        polishedActivity.showNewest()
+        polishedActivity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_copy)
+        assertThat(polishedActivity.clipboardText())
+            .isEqualTo(LineWrapPolicy.wrap(longPolished, 20))
+        assertThat(polishedActivity.findViewById<android.widget.TextView>(R.id.workbench_polished).text.toString())
             .isEqualTo(longPolished)
         assertThat(store.loadAll().last().polished).isEqualTo(longPolished)
     }
 
     /**
-     * #296: the chooser payload of Raw and Polished is the global wrap applied
-     * exactly once; the headline stays untouched.
+     * #296/#302: the chooser payload is the preferred text (Polished when
+     * present, else Raw) with the global wrap applied exactly once; the
+     * headline stays untouched.
      */
     @Test
-    fun `the chooser wraps raw and polished payloads once and keeps the subject`() {
+    fun `the chooser wraps the preferred text once and keeps the subject`() {
         SettingsStore(context).wrapWidth = 20
         val store = DictationStore(context, fifoSize = { 10 })
         store.append("filler")
-        val dictation = store.append(longRaw)
-        store.applyPolish(dictation.id, longPolished, "the headline", null)
+        val rawOnly = store.append(longRaw)
         val activity = launch()
         activity.showNewest()
 
+        // Raw-only page shares Raw.
         activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
         var chooser = Shadows.shadowOf(activity).nextStartedActivity
         var send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT))
             .isEqualTo(LineWrapPolicy.wrap(longRaw, 20))
-        assertThat(send?.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
+        assertThat(send?.hasExtra(Intent.EXTRA_SUBJECT)).isFalse()
 
-        activity.clickInBar(R.id.polished_bar_bottom, R.id.bar_share_pick)
-        chooser = Shadows.shadowOf(activity).nextStartedActivity
+        // Polished present: the same button shares Polished, with the subject.
+        store.applyPolish(rawOnly.id, longPolished, "the headline", null)
+        val polishedActivity = launch()
+        polishedActivity.showNewest()
+        polishedActivity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
+        chooser = Shadows.shadowOf(polishedActivity).nextStartedActivity
         send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT))
             .isEqualTo(LineWrapPolicy.wrap(longPolished, 20))
@@ -861,30 +831,33 @@ class WorkbenchShareTest {
     }
 
     /**
-     * #296: the direct send wraps the payload likewise, for Raw and Polished,
-     * and the fallback into the chooser (no remembered target) uses the same
-     * already-wrapped text — never a second wrap.
+     * #296/#302: the direct send wraps the preferred text once (Polished when
+     * present, else Raw), and the fallback into the chooser (no remembered
+     * target) uses the same already-wrapped text — never a second wrap.
      */
     @Test
-    fun `the direct and fallback sends wrap raw and polished once`() {
+    fun `the direct and fallback sends wrap the preferred text once`() {
         SettingsStore(context).wrapWidth = 20
         val store = DictationStore(context, fifoSize = { 10 })
         store.append("filler")
         val dictation = store.append(longRaw)
-        store.applyPolish(dictation.id, longPolished, "the headline", null)
         val component = ComponentName("com.example.termux", "com.example.termux.SendActivity")
         remember(component)
         val activity = launch()
         activity.showNewest()
 
+        // Raw-only page: direct send of Raw.
         activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_direct)
         var sent = Shadows.shadowOf(activity).nextStartedActivity
         assertThat(sent.getStringExtra(Intent.EXTRA_TEXT))
             .isEqualTo(LineWrapPolicy.wrap(longRaw, 20))
-        assertThat(sent.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
 
-        activity.clickInBar(R.id.polished_bar_bottom, R.id.bar_share_direct)
-        sent = Shadows.shadowOf(activity).nextStartedActivity
+        // Polished present: the same button sends Polished with the subject.
+        store.applyPolish(dictation.id, longPolished, "the headline", null)
+        val polishedActivity = launch()
+        polishedActivity.showNewest()
+        polishedActivity.clickInBar(R.id.raw_bar_top, R.id.bar_share_direct)
+        sent = Shadows.shadowOf(polishedActivity).nextStartedActivity
         assertThat(sent.getStringExtra(Intent.EXTRA_TEXT))
             .isEqualTo(LineWrapPolicy.wrap(longPolished, 20))
         assertThat(sent.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
@@ -893,11 +866,57 @@ class WorkbenchShareTest {
         // with the SAME wrapped text (no double wrap).
         SettingsStore(context).lastShareTarget = null
         SettingsStore(context).lastShareComponent = null
-        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_direct)
-        val chooser = Shadows.shadowOf(activity).nextStartedActivity
+        polishedActivity.clickInBar(R.id.raw_bar_top, R.id.bar_share_direct)
+        val chooser = Shadows.shadowOf(polishedActivity).nextStartedActivity
         val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT))
-            .isEqualTo(LineWrapPolicy.wrap(longRaw, 20))
+            .isEqualTo(LineWrapPolicy.wrap(longPolished, 20))
+    }
+
+    /**
+     * #302 N3: a raw edit inside the 500-ms debounce discards the polish;
+     * the copy button commits first and therefore copies Raw, not the
+     * already-discarded polished text, and the share carries no stale title.
+     */
+    @Test
+    fun `copy and share commit a raw edit before choosing the text`() {
+        val store = seed("filler", "raw text")
+        val id = store.loadAll().last().id
+        store.applyPolish(id, "polished text", "old headline", null)
+        val activity = launch()
+        activity.showNewest()
+        activity.findViewById<android.widget.EditText>(R.id.workbench_raw)
+            .setText("raw text, edited")
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_copy)
+        assertThat(activity.clipboardText()).isEqualTo("raw text, edited")
+        assertThat(store.loadAll().last().polished).isNull()
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
+        val chooser = Shadows.shadowOf(activity).nextStartedActivity
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text, edited")
+        assertThat(send?.hasExtra(Intent.EXTRA_SUBJECT)).isFalse()
+    }
+
+    /**
+     * #302 Q7/Q8: after the long-press clear, the preferred text is Raw and
+     * the kept summary is still the share subject.
+     */
+    @Test
+    fun `after clearing the polish the share sends raw with the kept summary`() {
+        seedWithSummary()
+        val activity = launch()
+        activity.showNewest()
+        val preview = activity.findViewById<View>(R.id.workbench_polished_preview)
+        assertThat(preview.performLongClick()).isTrue()
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
+
+        val chooser = Shadows.shadowOf(activity).nextStartedActivity
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text")
+        assertThat(send?.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
     }
 }
 

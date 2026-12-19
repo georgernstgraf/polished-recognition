@@ -194,40 +194,23 @@ class WorkbenchActivity : Activity() {
     private lateinit var settingsButton: ImageButton
 
     /**
-     * #244/#250/#255: the field bars. EVERY field's bar is on the page in
-     * EVERY state — since #291 that is TWO bars: the Raw field carries
-     * `raw_bar_top`, the Polished field `polished_bar_bottom`, with the bold
-     * divider `workbench_field_divider` between them. #266/#291: each bar
-     * sticks to its window's edge inside its field's DERIVED range
-     * ([applyStickyBars]). No code switches a bar's visibility (#255).
-     *
-     * #250/#291: the Raw bar is ONE layout (`workbench_bar_raw.xml`), included
-     * once; every access to a Raw bar child goes through [rawTop] ([RawBar]).
-     *
-     * #251/#288: the Polished bar (`workbench_bar_polished.xml`) is included
-     * once — every access to its children goes through [polishedBottom]
-     * ([PolishedBar]). It carries ✕/⇧ again since #291 (the seam bar that
-     * duplicated them is gone).
+     * #302: ONE bar remains (`raw_bar_top`, the bottom Polished bar is gone).
+     * It carries every action and sticks at the window's top over the whole
+     * page (`applyStickyBars`). Every access to its children goes through
+     * [rawTop] ([RawBar]).
      */
     private lateinit var rawTop: RawBar
-    private lateinit var polishedBottom: PolishedBar
 
     /** #291: the bold divider between the two fields — a sticky-range boundary. */
     private lateinit var fieldDivider: View
 
     /**
-     * #264/#291: the two share PAIRS (one per bar) — `sharePairs` is only the
-     * render funnel: the glyph always opens the picker, the app logo beside it
-     * sends straight to the remembered app. The per-instance tint bookkeeping
-     * of #244/#250 (`shareTints`, an IdentityHashMap) is GONE: nothing tints a
-     * foreign logo any more, and the glyph's tint never changes — the pair
-     * adopts it from its own bar ([SharePair]).
+     * #264/#302: the ONE share pair of the ONE bar — the render funnel: the
+     * glyph opens the picker, the app logo beside it sends straight to the
+     * remembered app.
      */
     private val sharePairs: List<SharePair>
-        get() = listOf(
-            rawTop.share,
-            polishedBottom.share,
-        )
+        get() = listOf(rawTop.share)
 
     /**
      * #244 (share wave): the chooser's callback receiver — a PRIVATE,
@@ -481,7 +464,6 @@ class WorkbenchActivity : Activity() {
         newButton = findViewById(R.id.workbench_new)
         settingsButton = findViewById(R.id.workbench_settings)
         rawTop = RawBar(findViewById(R.id.raw_bar_top))
-        polishedBottom = PolishedBar(findViewById(R.id.polished_bar_bottom))
         fieldDivider = findViewById(R.id.workbench_field_divider)
         rawPreviewScroll = findViewById(R.id.workbench_raw_preview_scroll)
         polishedPreviewScroll = findViewById(R.id.workbench_polished_preview_scroll)
@@ -493,24 +475,12 @@ class WorkbenchActivity : Activity() {
         applyEdgeToEdgeInsets()
         rawTop.bind(
             onToggle = { toggleSection(isRaw = true) },
-            onPolish = ::polishCurrent,
-            onCopy = ::copyRaw,
-            onShare = ::shareRaw,
-            onShareDirect = ::shareRawDirect,
-            onWrapWidth = ::chooseWrapWidth,
-            onTrash = ::deleteDictation,
-            onTrashHint = ::showDeleteDictationHint,
-        )
-        // #288/#291: the Polished bar exists ONCE and carries the four actions;
-        // its access button is gone (owner decision Q1: a tap on the Polished
-        // text toggles the field). #259: no polish handler — polishing again
-        // is the Raw bar's ✦ (the one pipeline).
-        polishedBottom.bind(
-            onTrash = ::emptyPolished,
             onPromote = ::promotePolished,
-            onCopy = { deliver(polishedField.text.toString(), notify = true) },
-            onShare = ::sharePolished,
-            onShareDirect = ::sharePolishedDirect,
+            onPolish = ::polishCurrent,
+            onCopy = ::copyText,
+            onShare = ::sharePreferred,
+            onShareDirect = ::sharePreferredDirect,
+            onWrapWidth = ::chooseWrapWidth,
         )
         ContextCompat.registerReceiver(
             this,
@@ -650,6 +620,7 @@ class WorkbenchActivity : Activity() {
         toastStripHost = null
         draftHandler.removeCallbacks(draftSave)
         polishJob?.cancel()
+        rawTop.stopRotation()
         scope.cancel()
         super.onDestroy()
     }
@@ -937,17 +908,9 @@ class WorkbenchActivity : Activity() {
         dismissButton.setOnClickListener { confirmDismissLeftover() }
         prevButton.setOnClickListener { navigate(older = true) }
         nextButton.setOnClickListener { navigate(older = false) }
-        // #244/#250/#256: the Raw bar exists twice — both copies are bound
-        // together in onCreate (bind → polishCurrent, copyRaw, shareRaw). The
-        // caption row's own copy affordance died with the row (#256): the bar
-        // is the field's head and carries every action.
-        // #178/#244/#251: the Polish sites share one language and one
-        // pipeline — the Raw bars carry the sites (bound in onCreate), the
-        // Polished bars carry the "ask again" controls and their four other
-        // actions (bound in onCreate through [PolishedBar.bind]); every
-        // polish site runs polishCurrent(). #256: trash, promote and copy
-        // live in the Polished bars only — the caption row that mirrored
-        // them is gone.
+        // #302: ONE bar, bound in onCreate (bind → promotePolished,
+        // polishCurrent, copyText, sharePreferred). The caption rows and the
+        // bottom Polished bar are gone; every action lives in the top bar.
         // #270 finding 13: the sections START COLLAPSED — no forced expansion
         // here; the initial `false` values are the whole contract and the
         // owner's actions (taps, ＋, a take) are the only thing that opens.
@@ -973,9 +936,7 @@ class WorkbenchActivity : Activity() {
             applyPreviewHeights()
             applyStickyBars()
         }
-        for (bar in listOf(rawTop.view, polishedBottom.view)) {
-            liftOverField(bar)
-        }
+        liftOverField(rawTop.view)
         // #258: the collapsed preview (its scroll surface, its greyed text
         // and its "None Yet") is a door into the field it stands for — the
         // text itself is not clickable, so the surface carries the tap.
@@ -991,9 +952,28 @@ class WorkbenchActivity : Activity() {
         // it is GONE and the preview above carries the tap, so the two
         // surfaces are never clickable at the same time.
         polishedField.setOnClickListener { togglePolishedFromField() }
+        // #302 Q7: a LONG-PRESS in the open Polished field AND on all three
+        // preview views clears only the polish (the summary survives) — the
+        // same three preview views the tap listener sits on (mirror). The
+        // hint is a tooltip only (never a contentDescription on a text view,
+        // which would replace the audible dictation text).
+        val clearPolishedHint = getString(R.string.workbench_clear_polished)
+        for (view in listOf(
+            polishedField,
+            polishedPreviewScroll,
+            polishedPreview,
+            noneYetPolished,
+        )) {
+            view.setOnLongClickListener {
+                if (polishedField.text.toString().isBlank()) return@setOnLongClickListener false
+                clearPolishedText()
+                true
+            }
+            view.tooltipText = clearPolishedHint
+        }
         // The OPEN Raw field deliberately gets NO listener: a tap into it is
         // the caret (and the keyboard), never a collapse. Raw closes through
-        // the chevron of its bars only (owner decision Q1).
+        // the chevron of the bar only (owner decision Q1).
         // D11b: a CHANGED raw field losing focus delivers itself; an unchanged
         // field left delivers nothing (the content is already the visible
         // dictation, not news for the clipboard).
@@ -1047,12 +1027,22 @@ class WorkbenchActivity : Activity() {
         LineWrapPolicy.wrap(text, settings.wrapWidth)
 
     /**
-     * #250/#256: the ONE copy path of the Raw bar (both copies bind to it) —
-     * the visible raw text onto the clipboard. The caption row's own copy
-     * button was the last caller beside the bars and died with the row.
+     * #302 Q8: the ONE text decision for Copy, Share-Pick and Share-Direct —
+     * the visible polished text when there is one, else the raw text.
      */
-    private fun copyRaw() {
-        deliver(rawField.text.toString(), notify = true)
+    private fun preferredText(): String =
+        polishedField.text.toString().takeIf { it.isNotBlank() }
+            ?: rawField.text.toString()
+
+    /**
+     * #302 Q8: the ONE copy button in the top bar — Polished when present,
+     * else Raw, wrapped once by [deliver]; the clipboard carries no subject.
+     * #302 N3: commits first like the share paths, so a raw edit inside the
+     * 500-ms draft debounce cannot copy polished text that is already discarded.
+     */
+    private fun copyText() {
+        commitEdits()
+        deliver(preferredText(), notify = true)
     }
 
     /** D11b: commit first (so the store matches the screen), then deliver the edit. */
@@ -1219,67 +1209,102 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * The collapsed previews' height caps ([WorkbenchPreviewPolicy]).
+     * The collapsed previews' height caps ([WorkbenchPreviewPolicy], #302 Q5).
      *
-     * #270 (owner's preview contract, finding 11, 2026-12-10): the TOP (Raw)
-     * preview is capped at seven wrapped layout lines
-     * ([WorkbenchPreviewPolicy.capPx]) — applied to its own capped scroller
-     * (`MaxHeightScrollView`, the #232 pattern). A text within the cap takes
-     * its natural height; beyond it the preview scrolls INSIDE, and the
-     * persistent scrollbar thumb is the "there is more" affordance (a shorter
-     * text has no scroll range, so no thumb draws). The #244 half/full-
-     * remaining window arithmetic is buried with that contract
-     * (`WorkbenchRawHeights` deleted): Raw's cap plans against nothing — not
-     * the window, not a keyboard, not the other field.
+     * Both fields collapsed: the two previews share the free space down to
+     * the window bottom equally, capped by their natural text height (a short
+     * field leaves the rest to the other). One field expanded: the expanded
+     * field is uncapped and the page scrolls; the collapsed field keeps seven
+     * lines and takes the rest to the window bottom. Every state keeps the
+     * seven-line floor and never returns 0 (`MaxHeightScrollView` reads 0 as
+     * uncapped).
      *
-     * #279: the BOTTOM (Polished) preview, while BOTH fields are collapsed, is
-     * capped at the free space between its own top edge and the bottom edge of
-     * the bottom pill ([WorkbenchPreviewPolicy.bottomPreviewCapPx], floor two
-     * lines): on a tall window it grows past seven lines (the dead strip above
-     * the pill is gone), on a short one it shrinks and the page still fits (the
-     * preview is not cut off behind the pinned pill). Every other field state —
-     * and always the open fields (#267: as tall as their text, the page
-     * scrolls) — keeps the seven-line cap, byte-identical to before.
-     *
-     * The coordinates are PAGE coordinates ([pageTopOf]): the preview's `top`
-     * is SECTION-relative, and the cap must be the real distance to the pill.
-     * The top edge is the only geometry input, so an extra layout pass
-     * reproduces the same cap.
+     * The arithmetic uses PAGE coordinates and fixed geometry only — never a
+     * preview's own height as a position input — so a second layout pass
+     * reproduces the same caps (fixed point, #279 lesson / N10).
      */
     private fun applyPreviewHeights() {
-        setPreviewCap(
-            rawPreviewScroll,
-            WorkbenchPreviewPolicy.capPx(
-                rawPreview.lineHeight,
-                rawPreview.paddingTop + rawPreview.paddingBottom,
-            ),
-        )
-        val lineHeightPx = polishedPreview.lineHeight
-        val verticalPaddingPx = polishedPreview.paddingTop + polishedPreview.paddingBottom
-        val bottomBarPx = polishedBottom.view.height
-        // The gate is the owner's condition ("both fields collapsed"); the
-        // guards keep the pre-layout state on the seven-line cap — never on 0
-        // (0 reads as UNCAPPED in `MaxHeightScrollView`, and an unmeasured bar
-        // would make the arithmetic a lie).
-        val cap = if (
-            !rawExpanded && !polishedExpanded && scrollRoot.height > 0 && bottomBarPx > 0
-        ) {
-            WorkbenchPreviewPolicy.bottomPreviewCapPx(
-                windowHeightPx = scrollRoot.height,
-                // PAGE coordinate (section top + preview top), NEVER the
-                // section-relative `top` of the preview — with the short one
-                // the cap would be too large by everything above the preview
-                // and the pill would fly out of the window.
-                previewTopPx = pageTopOf(polishedPreviewScroll),
-                bottomBarHeightPx = bottomBarPx,
-                contentPaddingBottomPx = content.paddingBottom,
-                lineHeightPx = lineHeightPx,
-                verticalPaddingPx = verticalPaddingPx,
-            )
-        } else {
-            WorkbenchPreviewPolicy.capPx(lineHeightPx, verticalPaddingPx)
+        val rawLine = rawPreview.lineHeight
+        val rawPad = rawPreview.paddingTop + rawPreview.paddingBottom
+        val polishedLine = polishedPreview.lineHeight
+        val polishedPad = polishedPreview.paddingTop + polishedPreview.paddingBottom
+        val baseRaw = WorkbenchPreviewPolicy.capPx(rawLine, rawPad)
+        val basePolished = WorkbenchPreviewPolicy.capPx(polishedLine, polishedPad)
+        val window = scrollRoot.height
+
+        when {
+            !rawExpanded && !polishedExpanded -> {
+                val rawTopPx = pageTopOf(rawPreviewScroll)
+                if (window <= 0 || rawTopPx <= 0) {
+                    setPreviewCap(rawPreviewScroll, baseRaw)
+                    setPreviewCap(polishedPreviewScroll, basePolished)
+                    return
+                }
+                val caps = WorkbenchPreviewPolicy.bothCollapsedCaps(
+                    windowHeightPx = window,
+                    contentPaddingBottomPx = content.paddingBottom,
+                    rawPreviewTopPx = rawTopPx,
+                    betweenPx = dividerBlockPx(),
+                    rawLineHeightPx = rawLine,
+                    rawPaddingPx = rawPad,
+                    rawNaturalPx = naturalPreviewHeight(rawPreview, noneYetRaw),
+                    polishedLineHeightPx = polishedLine,
+                    polishedPaddingPx = polishedPad,
+                    polishedNaturalPx = naturalPreviewHeight(polishedPreview, noneYetPolished),
+                )
+                setPreviewCap(rawPreviewScroll, caps.rawPx)
+                setPreviewCap(polishedPreviewScroll, caps.polishedPx)
+            }
+
+            rawExpanded && !polishedExpanded -> {
+                val cap = if (window <= 0) basePolished else {
+                    WorkbenchPreviewPolicy.polishedCollapsedWithRawExpandedCap(
+                        windowHeightPx = window,
+                        contentPaddingBottomPx = content.paddingBottom,
+                        polishedPreviewTopPx = pageTopOf(polishedPreviewScroll),
+                        polishedLineHeightPx = polishedLine,
+                        polishedPaddingPx = polishedPad,
+                    )
+                }
+                setPreviewCap(rawPreviewScroll, baseRaw)
+                setPreviewCap(polishedPreviewScroll, cap)
+            }
+
+            !rawExpanded && polishedExpanded -> {
+                val rawTopPx = pageTopOf(rawPreviewScroll)
+                val cap = if (window <= 0 || rawTopPx <= 0) baseRaw else {
+                    WorkbenchPreviewPolicy.rawCollapsedWithPolishedExpandedCap(
+                        windowHeightPx = window,
+                        contentPaddingBottomPx = content.paddingBottom,
+                        rawPreviewTopPx = rawTopPx,
+                        betweenPx = dividerBlockPx(),
+                        polishedFieldHeightPx = polishedField.height,
+                        rawLineHeightPx = rawLine,
+                        rawPaddingPx = rawPad,
+                    )
+                }
+                setPreviewCap(rawPreviewScroll, cap)
+                setPreviewCap(polishedPreviewScroll, basePolished)
+            }
+
+            else -> {
+                setPreviewCap(rawPreviewScroll, baseRaw)
+                setPreviewCap(polishedPreviewScroll, basePolished)
+            }
         }
-        setPreviewCap(polishedPreviewScroll, cap)
+    }
+
+    /** The fixed divider block between the previews: height plus its vertical margins. */
+    private fun dividerBlockPx(): Int {
+        val lp = fieldDivider.layoutParams as? android.view.ViewGroup.MarginLayoutParams
+        return fieldDivider.height + (lp?.topMargin ?: 0) + (lp?.bottomMargin ?: 0)
+    }
+
+    /** The natural (unclipped) content height of a collapsed preview. */
+    private fun naturalPreviewHeight(preview: TextView, placeholder: TextView): Int = when {
+        preview.isVisible -> preview.height.coerceAtLeast(0)
+        placeholder.isVisible -> placeholder.height.coerceAtLeast(0)
+        else -> 0
     }
 
     /**
@@ -1287,8 +1312,7 @@ class WorkbenchActivity : Activity() {
      * every layout pass, and an unconditional write would re-measure the page
      * forever. A CHANGE needs the re-measure it implies: the scroller reads
      * [MaxHeightScrollView.maxHeightPx] in `onMeasure` only, so the fresh cap
-     * reaches the page on the next pass (this is the one deliberate extra
-     * traversal; the idempotent guard stops it there).
+     * reaches the page on the next pass (idempotent guard).
      */
     private fun setPreviewCap(scroller: MaxHeightScrollView, capPx: Int) {
         if (scroller.maxHeightPx == capPx) return
@@ -1297,71 +1321,24 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #266: re-applies the bars' sticky translations from the REAL layout —
-     * the ScrollView's `scrollY` and measured height, each movement zone's
-     * laid-out top and height, each bar's laid-out height. Never estimated,
-     * never measured here: the numbers come from the last layout pass.
-     *
-     * The scrolled content (`workbench_content`) is the ScrollView's only child
-     * at y = 0, so [pageTopOf] turns any bar or the divider into its scroll
-     * position.
-     *
-     * #288 (Q8 = M1), #291: there are no section containers — the two ranges
-     * are DERIVED from the bars and the divider. Raw's range opens at the top
-     * bar and ends at the divider's TOP edge (it holds ONE bar, sticking on
-     * top); Polished's opens at the divider's BOTTOM edge and ends at the
-     * bottom bar (ONE bar, sticking on the bottom). The divider lies BETWEEN
-     * the ranges: Polished's bar rises at most to the divider's bottom edge and
-     * never lies on it.
+     * #302 Q2: the ONE top bar sticks while the page is inside its range —
+     * from `raw_bar_top` down to the bottom edge of `workbench_content` (the
+     * whole page; the bottom bar and the spacer are gone). [heldBars] = 1.
      */
     private fun applyStickyBars() {
         val windowHeight = scrollRoot.height
         if (windowHeight <= 0) return
         val scrollY = scrollRoot.scrollY
-        val dividerTop = pageTopOf(fieldDivider)
-        val dividerBottom = dividerTop + fieldDivider.height
-        val rawRangeTop = pageTopOf(rawTop.view)
-        val rawRangeHeight = dividerTop - rawRangeTop
-        pinBars(rawRangeTop, rawRangeHeight, rawTop.view, null, scrollY, windowHeight)
-        val polishedRangeTop = dividerBottom
-        val polishedRangeHeight =
-            pageTopOf(polishedBottom.view) + polishedBottom.view.height - polishedRangeTop
-        pinBars(polishedRangeTop, polishedRangeHeight, null, polishedBottom.view, scrollY, windowHeight)
-    }
-
-    /** The sticky rule of one field's range ([StickyBars]) — see [applyStickyBars]. */
-    private fun pinBars(
-        rangeTop: Int,
-        rangeHeight: Int,
-        topBar: View?,
-        bottomBar: View?,
-        scrollY: Int,
-        windowHeight: Int,
-    ) {
-        // #288/#291: a range holds ONE bar — Raw its top bar, Polished its
-        // bottom bar. A missing bar is the honest absence (#291 removed the
-        // seam bar), not a hidden one, and the bar COUNT is the room-to-travel
-        // guard's input.
-        val heldBars = (if (topBar != null) 1 else 0) + (if (bottomBar != null) 1 else 0)
-        if (topBar != null) {
-            topBar.translationY = StickyBars.topTranslation(
-                scrollY = scrollY,
-                sectionTop = rangeTop,
-                sectionHeight = rangeHeight,
-                barHeight = topBar.height,
-                heldBars = heldBars,
-            ).toFloat()
-        }
-        if (bottomBar != null) {
-            bottomBar.translationY = StickyBars.bottomTranslation(
-                scrollY = scrollY,
-                windowHeight = windowHeight,
-                sectionTop = rangeTop,
-                sectionHeight = rangeHeight,
-                barHeight = bottomBar.height,
-                heldBars = heldBars,
-            ).toFloat()
-        }
+        val rangeTop = pageTopOf(rawTop.view)
+        val rangeBottom = pageTopOf(content) + content.height
+        val rangeHeight = rangeBottom - rangeTop
+        rawTop.view.translationY = StickyBars.topTranslation(
+            scrollY = scrollY,
+            sectionTop = rangeTop,
+            sectionHeight = rangeHeight,
+            barHeight = rawTop.view.height,
+            heldBars = 1,
+        ).toFloat()
     }
 
     /**
@@ -1415,13 +1392,10 @@ class WorkbenchActivity : Activity() {
         val caretBottom = fieldTop + layout.getLineBottom(line) + rawField.paddingTop
         val scrollY = scrollRoot.scrollY
         // The top bar's occupancy is read from the CURRENT pinning: while the
-        // caret is inside the Raw range the bar is at the window's top edge,
-        // so the band does not change under the single scrollTo.
-        // #291: there is NO Raw bottom bar any more, and `polished_bar_bottom`
-        // cannot cover the Raw caret — it rises at most to the divider's bottom
-        // edge (StickyBars clips at `sectionHeight - barHeight`) and that lies
-        // below the Raw range. So the bottom band stays open to the window edge
-        // (NOT because `bottomTranslation` would be 0 in the Raw mode).
+        // caret is inside the page range the bar is at the window's top edge,
+        // so the band does not change under the single scrollTo. #302: there
+        // is NO bottom bar any more, so the bottom band stays open to the
+        // window edge (bottomOccupied = 0).
         val topOccupied = WorkbenchCaretPolicy.topEdgeOccupiedPx(
             barViewportTop = pageTopOf(rawTop.view) - scrollY +
                 rawTop.view.translationY.toInt(),
@@ -1457,6 +1431,9 @@ class WorkbenchActivity : Activity() {
         }
         return top
     }
+
+    /** #302 Q10: the test window into the in-flight star rotation seam. */
+    internal fun isPolishRotationRunning(): Boolean = rawTop.rotating
 
     /** The test window into the caret-follow seam (the guard under test). */
     internal fun scrollRawToCaretForTest() = scrollRawToCaret()
@@ -1698,20 +1675,15 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #271: the summary to SHOW (and to send) — only a stored page can carry
-     * one, and only while it belongs to the language the spinner holds now.
-     *
-     * The owner's rule is "one summary per language", so a spinner change makes
-     * the stored headline stale: it disappears from the line (and from the
-     * share title) until the next ✦ produces a fresh one. `null` (the
-     * keep-language pick) matches `null` like any other value — risk R6 in the
-     * plan's wording: a page's polished text keeps its own language, the
-     * spinner decides which headline counts.
+     * #271/#302 Q6: the summary to SHOW (and to send) — only a stored page can
+     * carry one. It is shown regardless of the spinner: a language change
+     * neither hides nor deletes it; only a new ✦ with a changed language (or
+     * raw text) overwrites it, and a raw edit or a replacement polish discards
+     * it in the store. Promote and the long-press clear keep it.
      */
     private fun summaryOf(page: WorkbenchPage?): String? {
         val dictation = (page as? WorkbenchPage.Stored)?.dictation ?: return null
-        val summary = dictation.summary?.takeIf { it.isNotBlank() } ?: return null
-        return summary.takeIf { dictation.summaryLanguage == polishLanguage }
+        return dictation.summary?.takeIf { it.isNotBlank() }
     }
 
     /** The summary of the page the buttons act on — the same rule as [summaryOf]. */
@@ -1815,15 +1787,17 @@ class WorkbenchActivity : Activity() {
         // language spinner's own flag, the separate share flags, the #213
         // alpha) live in [RawBar.apply].
         rawTop.apply(actions, polishAlpha)
-        // #251/#259: the ONE Polished bar applies its per-control rules
-        // (trash, promote, copy, the field's own share flag) in
-        // [PolishedBar.apply].
-        polishedBottom.apply(actions)
-        // #255: NO bar visibility is switched any more — every field's bar and
-        // the divider are on the page in EVERY state (two bars since #291), so
-        // expanding and collapsing moves nothing but the chevrons and the
-        // content. The old #244 one-bar rule is gone; the layout's includes no
-        // longer start `gone`.
+        rawTop.setPolishing(polishing)
+        // #302 Q7: the long-press on the Polished field/previews is active
+        // exactly while there is polished text (same flag as the old clear).
+        for (view in listOf(
+            polishedField,
+            polishedPreviewScroll,
+            polishedPreview,
+            noneYetPolished,
+        )) {
+            view.isLongClickable = actions.clearPolished
+        }
         // #189/#239/#244: chevron, preview, placeholders and cap follow the
         // CONTENT, never the open/closed state — a polish result or a freshly
         // loaded page shows up while the user keeps the section collapsed.
@@ -2052,41 +2026,25 @@ class WorkbenchActivity : Activity() {
     // ------------------------------------------------------------------ share
 
     /**
-     * #244 (share wave): share the VISIBLE RAW text through the Android app
-     * chooser — WhatsApp, Telegram, the GitHub app, Outlook are receivers
-     * like any other app. Every reader commits first (#202/#203), so the
-     * store matches the screen before the text leaves it.
-     *
-     * #271: the page's summary rides along as the subject — the GitHub app
-     * reads it as the issue title while the text becomes the body.
+     * #302 Q8: share the ONE preferred text (Polished when present, else Raw)
+     * through the Android app chooser. Every reader commits first
+     * (#202/#203), so the store matches the screen before the text leaves it.
+     * #271/#302: the page's summary rides along as the subject — the GitHub
+     * app reads it as the issue title while the text becomes the body.
      */
-    private fun shareRaw() {
+    private fun sharePreferred() {
         commitEdits()
-        shareVisibleText(sharePayload(rawField.text.toString()), summaryOfShownPage())
+        shareVisibleText(sharePayload(preferredText()), summaryOfShownPage())
     }
 
     /**
-     * #244 (share wave): share the POLISHED text. Polished is read-only —
-     * nothing to commit; the visible text is the truth. #271: same subject.
-     * #296: the payload is wrapped globally like the Raw one.
+     * #302 Q8: the DIRECT send — the same preferred text and the same summary
+     * as [sharePreferred], straight to the remembered app (or the chooser
+     * fallback when there is none). The edit still commits first (#202/#203).
      */
-    private fun sharePolished() {
-        shareVisibleText(sharePayload(polishedField.text.toString()), summaryOfShownPage())
-    }
-
-    /**
-     * #264: the DIRECT send of the Raw pair — the same payload as [shareRaw]
-     * (the edit still commits first, #202/#203), but to the remembered app
-     * instead of the chooser. #271: the same subject as the chooser path.
-     */
-    private fun shareRawDirect() {
+    private fun sharePreferredDirect() {
         commitEdits()
-        shareDirectly(sharePayload(rawField.text.toString()), summaryOfShownPage())
-    }
-
-    /** #264: the DIRECT send of the Polished pair — read-only, no commit. */
-    private fun sharePolishedDirect() {
-        shareDirectly(sharePayload(polishedField.text.toString()), summaryOfShownPage())
+        shareDirectly(sharePayload(preferredText()), summaryOfShownPage())
     }
 
     /**
@@ -2331,12 +2289,14 @@ class WorkbenchActivity : Activity() {
             // keep-language entry) survives the visit — the seed holds.
             val shown = polishLanguage ?: LanguageOptions.NONE_TARGET_LANGUAGE
             dropdown.setText(shown, false)
+            rawTop.refreshLanguageWidth()
             return
         }
         val current = settings.targetLanguage ?: LanguageOptions.NONE_TARGET_LANGUAGE
         polishLanguage = if (current == LanguageOptions.NONE_TARGET_LANGUAGE) null else current
         // `filter = false`: seeding must not open the dropdown or filter it.
         dropdown.setText(current, false)
+        rawTop.refreshLanguageWidth()
     }
 
     /**
@@ -2350,9 +2310,10 @@ class WorkbenchActivity : Activity() {
         languageChosen = true
         polishLanguage = if (item == LanguageOptions.NONE_TARGET_LANGUAGE) null else item
         rawTop.language.setText(item, false)
-        // #271: the summary is bound to this pick — a language change makes the
-        // stored headline stale, so the when-line repaints at once instead of
-        // on the next text change.
+        // #302 Q12: measure the new text width after the pick.
+        rawTop.refreshLanguageWidth()
+        // #302 Q6: the summary stays visible on a spinner change; updateChrome
+        // keeps the enable state and the line in sync.
         updateChrome()
     }
 
@@ -2414,10 +2375,11 @@ class WorkbenchActivity : Activity() {
             val result = runCatching { polishRunner(raw, polishLanguage) }
                 .getOrElse { Result.failure(it) }
             result.onSuccess { polished ->
-                // #271: the summary is a polish ARTIFACT and is produced in the
-                // SAME ✦ run — one headline per (text, language). A stored one
-                // that still matches this language is reused (no second
-                // round-trip); "1× pro Sprache" is exactly this slot.
+                // #271/#302 Q6: the summary is a polish ARTIFACT and is
+                // produced in the SAME ✦ run — one headline per (text,
+                // language). A stored one that still matches this language is
+                // reused (no second round-trip); a spinner change alone keeps
+                // it, a new ✦ in another language writes a fresh one.
                 //
                 // SEQUENTIAL on purpose: the text to summarize is the polish
                 // RESULT (the text that would be shared), so it cannot be asked
@@ -2451,10 +2413,11 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #271: the summary already stored for this dictation **in the language the
-     * spinner holds now** — `null` when there is none, so the ✦ run asks for a
-     * new one. Written back unchanged by the run's [DictationStore.applyPolish],
-     * which keeps the existing stamp behaviour.
+     * #271/#302 Q6: the summary already stored for this dictation **in the
+     * language the spinner holds now** — `null` when there is none, so the ✦
+     * run asks for a new one. Same language AND unchanged raw reuses it (no
+     * second LLM call; a raw edit clears the stored summary, so an unchanged
+     * raw is implied by its presence). A language change asks afresh.
      */
     private fun storedSummaryFor(id: String): String? {
         val dictation = storedById(id) ?: return null
@@ -2492,60 +2455,24 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #295: the Raw bar's trash — touch and hold deletes the WHOLE dictation
-     * (Raw + Polished + the stored entry), with no dialog and no undo (Q3;
-     * the tap only shows [showDeleteDictationHint]).
-     *
-     * The page's enable rule ([WorkbenchActions.Actions.deleteDictation] =
-     * `hasRaw && !polishing`) keeps this away from the empty compose slot,
-     * a leftover page and a running polish (Q4/Q6). In the compose slot only
-     * the in-memory strings are cleared (Q5) — the slot stays the shown page;
-     * a stored dictation is deleted and the reload falls back to a fresh
-     * compose slot through [applyPages] (Q2). A running take/controller is
-     * untouched; the compose slot catches its transcript via the `id == null`
-     * branch as before.
+     * #302 Q7: the long-press in the open Polished field or on its collapsed
+     * preview clears ONLY the polish — the summary stays (store path
+     * [DictationStore.clearPolishedKeepingSummary]). Immediate, no dialog and
+     * no toast. On the compose slot there is no stored summary, so the
+     * in-memory slot simply clears. An empty field is a no-op.
      */
-    private fun deleteDictation() {
+    private fun clearPolishedText() {
         if (rendering) return
-        commitEdits()
-        draftHandler.removeCallbacks(draftSave)
-        if (index == FifoNavigation.COMPOSE_INDEX) {
-            if (composeRaw.isEmpty() && composePolished.isEmpty()) return
-            composeRaw = ""
-            composePolished = ""
-            showRaw("")
-            showPolished("")
-            updateChrome()
-            return
-        }
-        val id = currentId ?: return
-        store.delete(id)
-        reload(Selection.Stored(id))
-    }
-
-    /**
-     * #295 Q3: a TAP on the Raw bar's trash deletes nothing — it shows the
-     * hint that the delete needs a touch-and-hold. The long-press is the only
-     * activation ([RawBar.bind]).
-     */
-    private fun showDeleteDictationHint() {
-        if (rendering) return
-        Toasts.show(this, getString(R.string.workbench_delete_dictation_hint))
-    }
-
-    /** #178: "Empty the Polished field" — `null`, never `""`, through the store. */
-    private fun emptyPolished() {
-        if (rendering) return
+        if (polishedField.text.toString().isBlank()) return
         commitEdits()
         if (index == FifoNavigation.COMPOSE_INDEX) {
-            if (composePolished.isEmpty()) return
             composePolished = ""
             showPolished("")
             updateChrome()
             return
         }
         val id = currentId ?: return
-        store.clearPolished(id)
+        store.clearPolishedKeepingSummary(id)
         showPolished("")
         syncPositions(Selection.Stored(id))
     }

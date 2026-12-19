@@ -165,26 +165,15 @@ class DictationStore(
     }
 
     /**
-     * **Clear**: empties the single polished slot — `null`, never `""` — and
-     * bumps the MRU stamp. Clearing an already empty slot is the usual no-op
-     * (no write, no MRU bump). #271: the summary goes with the slot.
+     * #302 Q7: empties the single polished slot — `null`, never `""` — and
+     * bumps the MRU stamp, while the summary (and its language) **survive**.
+     * The long-press in the Polished field clears only the polish; the
+     * headline stays the page's title. Clearing an already empty slot is the
+     * usual no-op (no write, no MRU bump).
      */
     @Synchronized
-    fun clearPolished(id: String): Dictation? = update(id) {
-        it.copy(polished = null, summary = null, summaryLanguage = null)
-    }
-
-    /**
-     * #295: deletes ONE dictation file (best-effort, like [write]) and
-     * returns whether the file is gone. No MRU bump, no touch, no append —
-     * an unknown id is simply `false` and the ring is unchanged.
-     */
-    @Synchronized
-    fun delete(id: String): Boolean {
-        val file = fileFor(id)
-        if (!file.isFile) return false
-        if (!file.delete()) Log.w(TAG, "delete failed for $id")
-        return !file.exists()
+    fun clearPolishedKeepingSummary(id: String): Dictation? = update(id) { current ->
+        if (current.polished == null) current else current.copy(polished = null)
     }
 
     /** Deletes every kept dictation. */

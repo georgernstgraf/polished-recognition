@@ -16,7 +16,7 @@ screen { width: 360px; outline: 1px solid var(--theme-linie); }
 icon { font-size: 20px; line-height: 48px; text-align: center; }
 
 :root {
-    --theme-background: #F2EDE3;   /* surface — das Papier der Seite und die Maske der zwei Leisten */
+    --theme-background: #F0F0F3;   /* colorBackground — der Theme-Default der Seite und der Maske der Leiste (#302 Q4) */
     --theme-linie: #E0D5BF;        /* card_outline — der Haarstrich (Rahmen der Galerie) */
     --theme-text: #212121;         /* textColorPrimary — Schrift und Icons der Leisten */
     --theme-text-dezent: #4A4A4A;  /* textColorSecondary — Stempel, Lesekopie */
@@ -47,9 +47,12 @@ screen:not(.roh-text) preview#workbench_raw_preview { display: none; }
 screen:is(.poliert-text, .leftover) preview#workbench_none_yet_polished,
 screen:not(.poliert-text) preview#workbench_polished_preview { display: none; }
 
+/* #302 Q5: beide zugeklappt wachsen gleich ab der Sieben-Zeilen-Untergrenze;
+   ein offenes Feld gibt der zugeklappten Vorschau den Rest bis zur Fensterkante. */
+screen:not(.roh-offen):not(.poliert-offen) scroll#workbench_raw_preview_scroll,
 screen:not(.roh-offen):not(.poliert-offen) scroll#workbench_polished_preview_scroll {
-    flex: 1 1 auto;
-    min-height: calc(2lh + 16px);
+    flex: 1 1 0;
+    min-height: calc(7lh + 16px);
     max-height: none;
 }
 
@@ -60,7 +63,6 @@ screen:not(.roh-offen):not(.poliert-offen) scroll#workbench_polished_preview_scr
     align-items: center;
 }
 
-screen:not(.roh-offen):not(.poliert-offen) spacer { flex-grow: 0; }
 
 /* #296: keine senkrechten Trennstriche mehr zwischen den Leisten-Icons. */
 </style>
@@ -83,17 +85,19 @@ screen:not(.roh-offen):not(.poliert-offen) spacer { flex-grow: 0; }
         <pill data-id="workbench_dismiss_leftover" class="button" id="workbench_dismiss_leftover" style="flex: 1 1 0; text-align: center; color: var(--theme-text);">Verwerfen</pill>
     </leftover>
     <note data-id="workbench_empty_hint" id="workbench_empty_hint" style="margin-top: 4px; font-size: 12px; color: var(--theme-text-grau);">…</note>
-    <bar data-id="raw_bar_top" id="raw_bar_top" style="position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; margin-top: 8px; padding: 0 4px 0 8px; background: var(--theme-background);">
-        <pill data-id="raw_bar_one_pill" id="raw_bar_one_pill" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; width: 100%;">
+    <bar data-id="raw_bar_top" id="raw_bar_top" style="position: sticky; top: 0; z-index: 1; display: flex; flex-direction: column; margin-top: 8px; background: var(--theme-background);">
+        <divider data-id="raw_bar_top_line" id="raw_bar_top_line" style="height: 2px; margin: 0; background: var(--trennstrich);"></divider>
+        <pill data-id="raw_bar_one_pill" id="raw_bar_one_pill" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; width: 100%; padding: 0 4px 0 8px; box-sizing: border-box;">
             <icon data-id="raw_bar_toggle" id="raw_bar_toggle" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">▾ ▤</icon>
             <field data-id="raw_bar_language" id="raw_bar_language" style="flex: none; height: 48px; min-width: 56px; max-width: 100%; color: var(--theme-text);">German</field>
-            <icon data-id="raw_bar_trash" id="raw_bar_trash" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">🗑</icon>
-            <icon data-id="raw_bar_copy" id="raw_bar_copy" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">⧉</icon>
+            <icon data-id="raw_bar_promote" id="raw_bar_promote" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">⇯</icon>
             <icon data-id="raw_bar_polish" id="raw_bar_polish" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">✦</icon>
             <field data-id="raw_bar_wrap" id="raw_bar_wrap" style="flex: none; width: 48px; height: 48px; text-align: center; color: var(--theme-text);">80</field>
-            <icon data-id="bar_share_pick" class="bar_share_pick" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">↗</icon>
-            <icon data-id="bar_share_direct" class="bar_share_direct" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">➤</icon>
+            <icon data-id="raw_bar_copy" id="raw_bar_copy" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">⧉</icon>
+            <icon data-id="bar_share_pick" id="bar_share_pick" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">↗</icon>
+            <icon data-id="bar_share_direct" id="bar_share_direct" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">➤</icon>
         </pill>
+        <divider data-id="raw_bar_bottom_line" id="raw_bar_bottom_line" style="height: 2px; margin: 0; background: var(--trennstrich);"></divider>
     </bar>
     <scroll data-id="workbench_raw_preview_scroll" id="workbench_raw_preview_scroll" style="padding: 0 8px; overflow-y: auto;">
         <preview data-id="workbench_raw_preview" id="workbench_raw_preview" style="padding: 8px 0; font-size: 14px; color: var(--theme-text-dezent);">Ich hab heute früh das neue Diktat ausprobiert: Die Tastatur nimmt auf, und hier in der Workbench bleibt der ganze Text liegen — nichts geht verloren, auch wenn ich die Tastatur zumache.</preview>
@@ -102,18 +106,10 @@ screen:not(.roh-offen):not(.poliert-offen) spacer { flex-grow: 0; }
     <field data-id="workbench_raw" id="workbench_raw" style="flex-shrink: 0; min-height: 2lh; padding: 8px; background: none; font-weight: normal; color: var(--theme-text);"></field>
     <divider data-id="workbench_field_divider" id="workbench_field_divider"></divider>
     <scroll data-id="workbench_polished_preview_scroll" id="workbench_polished_preview_scroll" style="padding: 0 8px; overflow-y: auto;">
-        <preview data-id="workbench_polished_preview" id="workbench_polished_preview" style="padding: 8px 0; font-size: 14px; color: var(--theme-text-dezent);">Heute früh habe ich das neue Diktat ausprobiert: Die Tastatur nimmt auf, und in der Workbench bleibt der ganze Text liegen — nichts geht verloren, auch wenn ich die Tastatur schließe. Ich habe bewusst lange weitergesprochen, um zu sehen, wie sich die untere Lesekopie verhält: Sie wächst bis an die untere Leiste, erst dahinter beginnt die Seite zu scrollen. Die zwei Leisten in Seitenfarbe bleiben dabei, wo sie hingehören — oben und unten, der Trennstrich dazwischen.</preview>
+        <preview data-id="workbench_polished_preview" id="workbench_polished_preview" style="padding: 8px 0; font-size: 14px; color: var(--theme-text-dezent);">Heute früh habe ich das neue Diktat ausprobiert: Die Tastatur nimmt auf, und in der Workbench bleibt der ganze Text liegen — nichts geht verloren, auch wenn ich die Tastatur schließe. Ich habe bewusst lange weitergesprochen, um zu sehen, wie sich die untere Lesekopie verhält: Die zugeklappten Vorschauen teilen sich den freien Platz bis zur Fensterunterkante; die Leiste in Seitenfarbe klebt dabei oben.</preview>
         <preview data-id="workbench_none_yet_polished" class="none" id="workbench_none_yet_polished" style="padding: 8px 0; font-size: 14px; color: var(--theme-text-grau);">None Yet</preview>
     </scroll>
     <field data-id="workbench_polished" id="workbench_polished" style="flex-shrink: 0; min-height: 2lh; padding: 8px; font-size: 16px; color: var(--theme-text);"></field>
-    <spacer data-id="workbench_bottom_spacer" id="workbench_bottom_spacer" style="min-height: 0;"></spacer>
-    <bar data-id="polished_bar_bottom" id="polished_bar_bottom" style="position: sticky; bottom: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; padding: 0 4px; background: var(--theme-background);">
-        <icon data-id="polished_bar_trash" id="polished_bar_trash" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">🗑</icon>
-        <icon data-id="polished_bar_promote" id="polished_bar_promote" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">⇧</icon>
-        <icon data-id="polished_bar_copy" id="polished_bar_copy" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">⧉</icon>
-        <icon data-id="bar_share_pick" class="bar_share_pick" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">↗</icon>
-        <icon data-id="bar_share_direct" class="bar_share_direct" style="flex: none; width: 48px; height: 48px; color: var(--theme-text);">➤</icon>
-    </bar>
 </screen>
 
 </body>

@@ -331,12 +331,12 @@ class DictationStoreTest {
     }
 
     @Test
-    fun `clearPolished empties the slot to null and keeps the raw text`() {
+    fun `clearPolishedKeepingSummary empties the slot to null and keeps the raw text`() {
         val store = store()
         val dictation = store.append("raw")
         store.updatePolished(dictation.id, "polished")
 
-        val cleared = store.clearPolished(dictation.id)
+        val cleared = store.clearPolishedKeepingSummary(dictation.id)
 
         assertThat(cleared!!.polished).isNull()
         assertThat(cleared.raw).isEqualTo("raw")
@@ -355,7 +355,7 @@ class DictationStoreTest {
         store.updatePolished(a.id, "polished a")
         clock += 1_000
 
-        store.clearPolished(a.id)
+        store.clearPolishedKeepingSummary(a.id)
 
         assertThat(store.loadAll().map { it.raw }).containsExactly("b", "a").inOrder()
     }
@@ -369,16 +369,16 @@ class DictationStoreTest {
         val a = store.loadAll().first { it.raw == "a" }
         val before = store.loadAll()
 
-        assertThat(store.clearPolished(a.id)!!.polished).isNull()
+        assertThat(store.clearPolishedKeepingSummary(a.id)!!.polished).isNull()
 
         assertThat(store.loadAll()).isEqualTo(before)
     }
 
     @Test
-    fun `clearPolished on an unknown id returns null`() {
+    fun `clearPolishedKeepingSummary on an unknown id returns null`() {
         val store = store()
 
-        assertThat(store.clearPolished("missing")).isNull()
+        assertThat(store.clearPolishedKeepingSummary("missing")).isNull()
     }
 
     @Test
@@ -462,17 +462,25 @@ class DictationStoreTest {
         assertThat(updated.summaryLanguage).isNull()
     }
 
+    /**
+     * #302 Q7: the long-press clear empties ONLY the polished slot; the
+     * summary and its language stay (the headline is still the page's title).
+     */
     @Test
-    fun `clearing the polished slot clears the summary too`() {
+    fun `clearPolishedKeepingSummary keeps the summary and its language`() {
         val store = store()
         val dictation = store.append("raw")
         store.applyPolish(dictation.id, "polished", "headline", "English")
 
-        val cleared = store.clearPolished(dictation.id)
+        val cleared = store.clearPolishedKeepingSummary(dictation.id)
 
         assertThat(cleared!!.polished).isNull()
-        assertThat(cleared.summary).isNull()
-        assertThat(cleared.summaryLanguage).isNull()
+        assertThat(cleared.summary).isEqualTo("headline")
+        assertThat(cleared.summaryLanguage).isEqualTo("English")
+        val reloaded = store.loadAll().single()
+        assertThat(reloaded.polished).isNull()
+        assertThat(reloaded.summary).isEqualTo("headline")
+        assertThat(reloaded.summaryLanguage).isEqualTo("English")
     }
 
     /** #208/#271: promote is a MOVE — the headline still describes the text. */
@@ -513,41 +521,6 @@ class DictationStoreTest {
 
         assertThat(applied).isEqualTo(before.last())
         assertThat(store.loadAll()).isEqualTo(before)
-    }
-
-    // ------------------------------------------------------------- #295 delete
-
-    @Test
-    fun `delete removes exactly one dictation and leaves the others untouched`() {
-        val store = store()
-        val first = store.append("first")
-        clock += 1_000
-        val second = store.append("second")
-
-        assertThat(store.delete(first.id)).isTrue()
-
-        assertThat(store.loadAll().map { it.id }).containsExactly(second.id)
-        assertThat(File(dir(), "${first.id}.json").exists()).isFalse()
-        assertThat(File(dir(), "${second.id}.json").exists()).isTrue()
-    }
-
-    @Test
-    fun `deleting an unknown id is false and changes nothing`() {
-        val store = store()
-        store.append("kept")
-
-        assertThat(store.delete("missing")).isFalse()
-        assertThat(store.loadAll().map { it.raw }).containsExactly("kept")
-    }
-
-    @Test
-    fun `deleting the same id twice is idempotent`() {
-        val store = store()
-        val dictation = store.append("once")
-
-        assertThat(store.delete(dictation.id)).isTrue()
-        assertThat(store.delete(dictation.id)).isFalse()
-        assertThat(store.loadAll()).isEmpty()
     }
 
     @Test

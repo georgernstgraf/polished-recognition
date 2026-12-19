@@ -5,129 +5,244 @@ import org.junit.Test
 
 /**
  * The preview cap arithmetic — pure, never Robolectric text measurement
- * (`pitfalls/testing.md`: Robolectric measures every text the same height, a
- * rule asserted against rendered text geometry pins a lie).
+ * (`pitfalls/testing.md`).
  *
- * #270 (owner's preview contract, finding 11): the TOP field's seven-line cap.
- * #279: the BOTTOM field's ceiling — the free space down to the bottom pill,
- * floored at two lines, and never 0 (`MaxHeightScrollView` reads 0 as
- * UNCAPPED).
+ * #302 Q5: seven visible lines are the floor in every collapsed state; both
+ * collapsed grow equally, capped by natural text height, leftover to the
+ * other field; one expanded leaves the collapsed one the rest to the window
+ * bottom; never 0; fixed point (N10).
  */
 class WorkbenchPreviewPolicyTest {
 
+    private val line = 41
+    private val pad = 24
+    private val base = 7 * line + pad // 311
+
     @Test
-    fun `the top field's cap is seven layout lines plus the preview's vertical padding`() {
-        // The top field's cap role: a second per-field knob would break the
-        // owner's "one reading anchor" contract.
+    fun `the seven-line floor is capPx and is never zero`() {
         assertThat(WorkbenchPreviewPolicy.PREVIEW_MAX_LINES).isEqualTo(7)
-        assertThat(WorkbenchPreviewPolicy.capPx(41, 24)).isEqualTo(7 * 41 + 24)
-        assertThat(WorkbenchPreviewPolicy.capPx(41, 0)).isEqualTo(287)
-        assertThat(WorkbenchPreviewPolicy.capPx(0, 24)).isEqualTo(24)
-        // Never negative.
-        assertThat(WorkbenchPreviewPolicy.capPx(-3, 24)).isEqualTo(24)
+        assertThat(WorkbenchPreviewPolicy.capPx(line, pad)).isEqualTo(base)
+        assertThat(WorkbenchPreviewPolicy.capPx(line, 0)).isEqualTo(287)
+        assertThat(WorkbenchPreviewPolicy.capPx(0, pad)).isEqualTo(24)
+        assertThat(WorkbenchPreviewPolicy.capPx(-3, pad)).isEqualTo(24)
         assertThat(WorkbenchPreviewPolicy.capPx(41, -8)).isEqualTo(287)
+        assertThat(WorkbenchPreviewPolicy.capPx(0, 0)).isAtLeast(1)
     }
 
     @Test
-    fun `the free space is the window minus the preview top, the pill and the page inset`() {
-        assertThat(
-            WorkbenchPreviewPolicy.availableHeightPx(
-                windowHeightPx = 1000,
-                previewTopPx = 400,
-                bottomBarHeightPx = 96,
-                contentPaddingBottomPx = 16,
-            )
-        ).isEqualTo(488)
-        // A preview that starts below the window has nothing left, never a
-        // negative cap.
-        assertThat(
-            WorkbenchPreviewPolicy.availableHeightPx(
-                windowHeightPx = 300,
-                previewTopPx = 400,
-                bottomBarHeightPx = 96,
-                contentPaddingBottomPx = 16,
-            )
-        ).isEqualTo(0)
-        // Every input is guarded like capPx (the pre-layout call path passes
-        // zeros around).
-        assertThat(
-            WorkbenchPreviewPolicy.availableHeightPx(
-                windowHeightPx = 100,
-                previewTopPx = -20,
-                bottomBarHeightPx = -5,
-                contentPaddingBottomPx = -7,
-            )
-        ).isEqualTo(100)
-    }
-
-    @Test
-    fun `the bottom cap grows with the free space - past seven lines too`() {
-        val cap = WorkbenchPreviewPolicy.bottomPreviewCapPx(
-            windowHeightPx = 1600,
-            previewTopPx = 400,
-            bottomBarHeightPx = 96,
+    fun `both collapsed grow equally from the seven-line floor when both texts are long`() {
+        // Free combined = 2000 - 16 - 400 - 20 = 1564; extra = 1564 - 622 = 942.
+        val caps = WorkbenchPreviewPolicy.bothCollapsedCaps(
+            windowHeightPx = 2000,
             contentPaddingBottomPx = 16,
-            lineHeightPx = 41,
-            verticalPaddingPx = 24,
+            rawPreviewTopPx = 400,
+            betweenPx = 20,
+            rawLineHeightPx = line,
+            rawPaddingPx = pad,
+            rawNaturalPx = 5000,
+            polishedLineHeightPx = line,
+            polishedPaddingPx = pad,
+            polishedNaturalPx = 5000,
         )
-        // Free space here is 1088 px, i.e. ~26 lines: the bottom preview takes
-        // it (that is the dead strip above the pill, gone) — not seven lines.
-        assertThat(cap).isEqualTo(1088)
-        assertThat(cap).isGreaterThan(WorkbenchPreviewPolicy.capPx(41, 24))
+        assertThat(caps.rawPx).isEqualTo(base + 942 - 942 / 2)
+        assertThat(caps.polishedPx).isEqualTo(base + 942 / 2)
+        assertThat(caps.rawPx + caps.polishedPx).isEqualTo(1564)
+        assertThat(caps.rawPx - caps.polishedPx).isAtMost(1)
     }
 
     @Test
-    fun `the bottom cap shrinks with the free space but keeps the two-line floor`() {
-        val lineHeight = 41
-        val padding = 24
-        assertThat(WorkbenchPreviewPolicy.MIN_PREVIEW_LINES).isEqualTo(2)
-        // Free space 50 px < the 106 px floor.
-        assertThat(
-            WorkbenchPreviewPolicy.bottomPreviewCapPx(
-                windowHeightPx = 600,
-                previewTopPx = 520,
-                bottomBarHeightPx = 30,
-                contentPaddingBottomPx = 0,
-                lineHeightPx = lineHeight,
-                verticalPaddingPx = padding,
-            )
-        ).isEqualTo(2 * lineHeight + padding)
-        // Exactly at the floor: the floor wins the tie, the value is stable.
-        assertThat(
-            WorkbenchPreviewPolicy.bottomPreviewCapPx(
-                windowHeightPx = 600,
-                previewTopPx = 494,
-                bottomBarHeightPx = 0,
-                contentPaddingBottomPx = 0,
-                lineHeightPx = lineHeight,
-                verticalPaddingPx = padding,
-            )
-        ).isEqualTo(2 * lineHeight + padding)
+    fun `the odd extra pixel goes to the raw preview and both stay simultaneous`() {
+        // Free = 1500 - 0 - 400 - 20 = 1080; extra = 1080 - 622 = 458.
+        val caps = WorkbenchPreviewPolicy.bothCollapsedCaps(
+            windowHeightPx = 1500,
+            contentPaddingBottomPx = 0,
+            rawPreviewTopPx = 400,
+            betweenPx = 20,
+            rawLineHeightPx = line,
+            rawPaddingPx = pad,
+            rawNaturalPx = 5000,
+            polishedLineHeightPx = line,
+            polishedPaddingPx = pad,
+            polishedNaturalPx = 5000,
+        )
+        assertThat(caps.rawPx).isEqualTo(base + 229)
+        assertThat(caps.polishedPx).isEqualTo(base + 229)
+        // An odd extra with a free amount of 1081.
+        val odd = WorkbenchPreviewPolicy.bothCollapsedCaps(
+            windowHeightPx = 1501,
+            contentPaddingBottomPx = 0,
+            rawPreviewTopPx = 400,
+            betweenPx = 20,
+            rawLineHeightPx = line,
+            rawPaddingPx = pad,
+            rawNaturalPx = 5000,
+            polishedLineHeightPx = line,
+            polishedPaddingPx = pad,
+            polishedNaturalPx = 5000,
+        )
+        assertThat(odd.rawPx).isEqualTo(base + 230)
+        assertThat(odd.polishedPx).isEqualTo(base + 229)
     }
 
     @Test
-    fun `the bottom cap is never zero - the scroller reads zero as uncapped`() {
+    fun `a short field leaves its unused share to the other field`() {
+        // Extra 942 over the two bases; polished natural only 10 lines
+        // (growth cap 3 * 41 = 123) — the rest falls to raw.
+        val polishedNatural = 10 * line + pad
+        val caps = WorkbenchPreviewPolicy.bothCollapsedCaps(
+            windowHeightPx = 2000,
+            contentPaddingBottomPx = 16,
+            rawPreviewTopPx = 400,
+            betweenPx = 20,
+            rawLineHeightPx = line,
+            rawPaddingPx = pad,
+            rawNaturalPx = 5000,
+            polishedLineHeightPx = line,
+            polishedPaddingPx = pad,
+            polishedNaturalPx = polishedNatural,
+        )
+        assertThat(caps.polishedPx).isEqualTo(polishedNatural)
+        assertThat(caps.rawPx).isEqualTo(base + 942 - (polishedNatural - base))
+        assertThat(caps.rawPx + caps.polishedPx).isEqualTo(1564)
+    }
+
+    @Test
+    fun `a field shorter than seven lines keeps the seven-line floor and gives the rest away`() {
+        val caps = WorkbenchPreviewPolicy.bothCollapsedCaps(
+            windowHeightPx = 2000,
+            contentPaddingBottomPx = 0,
+            rawPreviewTopPx = 400,
+            betweenPx = 20,
+            rawLineHeightPx = line,
+            rawPaddingPx = pad,
+            rawNaturalPx = 2 * line + pad,
+            polishedLineHeightPx = line,
+            polishedPaddingPx = pad,
+            polishedNaturalPx = 5000,
+        )
+        assertThat(caps.rawPx).isEqualTo(base)
+        assertThat(caps.polishedPx).isEqualTo(base + (2000 - 400 - 20 - 2 * base))
+    }
+
+    @Test
+    fun `a small window keeps the seven-line floor for both and never shrinks to the old two-line floor`() {
+        val caps = WorkbenchPreviewPolicy.bothCollapsedCaps(
+            windowHeightPx = 500,
+            contentPaddingBottomPx = 16,
+            rawPreviewTopPx = 400,
+            betweenPx = 20,
+            rawLineHeightPx = line,
+            rawPaddingPx = pad,
+            rawNaturalPx = 5000,
+            polishedLineHeightPx = line,
+            polishedPaddingPx = pad,
+            polishedNaturalPx = 5000,
+        )
+        assertThat(caps.rawPx).isEqualTo(base)
+        assertThat(caps.polishedPx).isEqualTo(base)
+        // Both are above 0 — MaxHeightScrollView reads 0 as uncapped.
+        assertThat(caps.rawPx).isGreaterThan(0)
+        assertThat(caps.polishedPx).isGreaterThan(0)
+    }
+
+    @Test
+    fun `one expanded gives the collapsed preview the rest to the window bottom`() {
+        // Raw expanded, polished collapsed: rest = 1600 - 16 - 700 = 884.
         assertThat(
-            WorkbenchPreviewPolicy.bottomPreviewCapPx(
-                windowHeightPx = 0,
-                previewTopPx = 0,
-                bottomBarHeightPx = 0,
-                contentPaddingBottomPx = 0,
-                lineHeightPx = 41,
-                verticalPaddingPx = 24,
+            WorkbenchPreviewPolicy.polishedCollapsedWithRawExpandedCap(
+                windowHeightPx = 1600,
+                contentPaddingBottomPx = 16,
+                polishedPreviewTopPx = 700,
+                polishedLineHeightPx = line,
+                polishedPaddingPx = pad,
             )
-        ).isEqualTo(2 * 41 + 24)
-        // Even a degenerate line height keeps the padding, never 0.
+        ).isEqualTo(884)
+        // Less than seven lines left: the floor wins.
         assertThat(
-            WorkbenchPreviewPolicy.bottomPreviewCapPx(
-                windowHeightPx = 0,
-                previewTopPx = 0,
-                bottomBarHeightPx = 0,
-                contentPaddingBottomPx = 0,
-                lineHeightPx = 0,
-                verticalPaddingPx = 24,
+            WorkbenchPreviewPolicy.polishedCollapsedWithRawExpandedCap(
+                windowHeightPx = 800,
+                contentPaddingBottomPx = 16,
+                polishedPreviewTopPx = 700,
+                polishedLineHeightPx = line,
+                polishedPaddingPx = pad,
             )
-        ).isEqualTo(24)
-        assertThat(WorkbenchPreviewPolicy.minPreviewPx(41, 24)).isEqualTo(106)
+        ).isEqualTo(base)
+        // A preview below the window never yields 0.
+        assertThat(
+            WorkbenchPreviewPolicy.polishedCollapsedWithRawExpandedCap(
+                windowHeightPx = 0,
+                contentPaddingBottomPx = 0,
+                polishedPreviewTopPx = 0,
+                polishedLineHeightPx = 0,
+                polishedPaddingPx = 0,
+            )
+        ).isAtLeast(1)
+    }
+
+    @Test
+    fun `polished expanded gives raw the rest above the open field without its own height`() {
+        // rest = 1600 - 16 - 300 - 20 - 400 = 864.
+        assertThat(
+            WorkbenchPreviewPolicy.rawCollapsedWithPolishedExpandedCap(
+                windowHeightPx = 1600,
+                contentPaddingBottomPx = 16,
+                rawPreviewTopPx = 300,
+                betweenPx = 20,
+                polishedFieldHeightPx = 400,
+                rawLineHeightPx = line,
+                rawPaddingPx = pad,
+            )
+        ).isEqualTo(864)
+        // Too little room: the seven-line floor holds.
+        assertThat(
+            WorkbenchPreviewPolicy.rawCollapsedWithPolishedExpandedCap(
+                windowHeightPx = 600,
+                contentPaddingBottomPx = 16,
+                rawPreviewTopPx = 300,
+                betweenPx = 20,
+                polishedFieldHeightPx = 400,
+                rawLineHeightPx = line,
+                rawPaddingPx = pad,
+            )
+        ).isEqualTo(base)
+    }
+
+    /**
+     * N10: feeding the freshly laid-out height back into the formula (the
+     * Polished field moved down by the Raw cap) must reproduce the identical
+     * cap — the formula uses the Raw preview's top and the open field's
+     * height, never the field's page position.
+     */
+    @Test
+    fun `the polished-expanded raw cap is a fixed point`() {
+        val rawTop = 300
+        val between = 20
+        val polishedHeight = 400
+        val first = WorkbenchPreviewPolicy.rawCollapsedWithPolishedExpandedCap(
+            windowHeightPx = 1600,
+            contentPaddingBottomPx = 16,
+            rawPreviewTopPx = rawTop,
+            betweenPx = between,
+            polishedFieldHeightPx = polishedHeight,
+            rawLineHeightPx = line,
+            rawPaddingPx = pad,
+        )
+        // The polished field's new page position contains the raw cap:
+        // rawTop + cap + between — a naive formula would subtract it again.
+        val newPolishedFieldTop = rawTop + first + between
+        val second = WorkbenchPreviewPolicy.rawCollapsedWithPolishedExpandedCap(
+            windowHeightPx = 1600,
+            contentPaddingBottomPx = 16,
+            rawPreviewTopPx = rawTop,
+            betweenPx = between,
+            polishedFieldHeightPx = polishedHeight,
+            rawLineHeightPx = line,
+            rawPaddingPx = pad,
+        )
+        assertThat(second).isEqualTo(first)
+        // And the resulting layout still ends at the window bottom:
+        assertThat(newPolishedFieldTop + polishedHeight)
+            .isEqualTo(1600 - 16)
+        assertThat(first).isEqualTo(864)
     }
 }

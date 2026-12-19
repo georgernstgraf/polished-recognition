@@ -1,115 +1,141 @@
 package com.georgernstgraf.polishedrecognition.ui
 
 /**
- * The collapsed PREVIEW of a field, pure arithmetic.
+ * The collapsed PREVIEW caps of the two fields, pure arithmetic.
  *
- * - **The TOP field's cap (#270, owner's preview contract, finding 11,**
- *   2026-12-10**):** the collapsed Raw preview is a greyed reading surface
- *   capped at [PREVIEW_MAX_LINES] UMBROCHENE layout lines — wrap lines, not
- *   hard newlines — and scrolls INSIDE when the text exceeds the cap (the
- *   `MaxHeightScrollView` pattern, #232). A shorter text takes its natural
- *   height; an empty one shows the mandatory "None Yet" placeholder. The old
- *   split — Raw half/full remaining window (`WorkbenchRawHeights`, #244) vs.
- *   Polished three ellipsised lines (#260) — is buried; the superseded text
- *   is in `HISTORY.md`.
- * - **The BOTTOM field's ceiling (#279):** while BOTH fields are collapsed,
- *   the Polished preview is not capped at seven lines but at the free space
- *   between its own TOP edge and the bottom edge of the bottom Polished
- *   pill — [bottomPreviewCapPx], floored at [MIN_PREVIEW_LINES] lines. That
- *   is the owner's "takes as much room as there is, and the pill stays in
- *   the window": one formula for both defects of the old fixed cap (a dead
- *   strip above the pill on a tall window, a cut-off bottom preview on a
- *   short one). Every other field state keeps the seven-line cap, and Raw
- *   keeps it always ([availableHeightPx] is never consulted for it).
- * - **The scrollbar is the affordance:** while capped, the scroller's thumb
- *   stays persistently visible (`scrollbarFadingEnabled=false`) — its
- *   existence says "there is more". A text within the cap has no scroll
- *   range, so the platform draws no thumb there (no fading logic needed to
- *   hide it). Platform thumb, default style.
- * - **Arithmetic, never text measurement** (`pitfalls/testing.md`): every cap
- *   is pinned by formula, never by rendered text geometry.
+ * #302 Q5 (superseding the #270 seven-line-only / #279 bottom-to-pill rule):
+ *
+ * - **Seven visible lines are the LOWER BOUND in every collapsed state** —
+ *   [PREVIEW_MAX_LINES] wrapped layout lines plus the preview's vertical
+ *   padding ([capPx]). Even a small window (landscape) keeps that floor; the
+ *   page scrolls instead.
+ * - **Both collapsed:** the two previews share the free space down to the
+ *   window bottom equally and simultaneously, capped by their natural text
+ *   height. A field shorter than its share leaves the rest to the other field
+ *   (the text is authoritative).
+ * - **Exactly one field expanded:** the expanded field is uncapped (its height
+ *   is its text, the page scrolls); the collapsed field keeps at least
+ *   seven lines and takes the rest down to the window bottom — never to a
+ *   bottom bar (there is none since #302).
+ * - **Never 0:** `MaxHeightScrollView` reads `maxHeightPx <= 0` as UNCAPPED,
+ *   so every returned cap is at least 1 and normally at least the seven-line
+ *   floor.
+ * - **Fixed point:** the arithmetic never reads a preview's own height as a
+ *   position input. Inputs are PAGE coordinates (`pageTopOf`) and fixed
+ *   geometry only; the natural text heights are content sizes, and feeding a
+ *   freshly laid-out page back in reproduces the same caps (the #279 lesson
+ *   and plan note N10: when the Polished field is expanded and Raw is
+ *   collapsed, the Raw cap uses `window − paddingBottom − rawTop − dividerBlock
+ *   − heightPolishedField`, never the Polished field's PAGE position, which
+ *   would contain the Raw preview's height).
+ * - **Arithmetic, never text measurement** (`pitfalls/testing.md`).
  */
 object WorkbenchPreviewPolicy {
 
-    /** The TOP field's cap role: seven wrapped layout lines. */
+    /** Every collapsed preview's visible floor: seven wrapped layout lines. */
     const val PREVIEW_MAX_LINES = 7
 
-    /**
-     * #279: the floor of the bottom preview — two wrapped layout lines, the
-     * `android:minLines="2"` both fields declare. Without it a landscape-sized
-     * window (two bars + divider + header eat the height) would squash the preview to
-     * a null strip — "cut off" in the worst sense.
-     */
-    const val MIN_PREVIEW_LINES = 2
+    /** A pair of preview caps in pixels. */
+    data class Caps(val rawPx: Int, val polishedPx: Int)
 
     /**
-     * The bottom preview's height cap in px: [PREVIEW_MAX_LINES] line heights
-     * plus the preview TextView's vertical padding — the scroller clips after
-     * the seventh line's bottom edge, the rest is reached by scrolling inside.
-     * Never negative.
+     * The seven-line floor in px: [PREVIEW_MAX_LINES] line heights plus the
+     * preview TextView's vertical padding. Never negative, never 0.
      */
-    fun capPx(lineHeightPx: Int, verticalPaddingPx: Int): Int =
+    fun capPx(lineHeightPx: Int, verticalPaddingPx: Int): Int = (
         lineHeightPx.coerceAtLeast(0) * PREVIEW_MAX_LINES +
             verticalPaddingPx.coerceAtLeast(0)
+        ).coerceAtLeast(1)
 
     /**
-     * #279: the free space between the preview's TOP edge and the bottom edge
-     * of the bottom pill, in px — never negative.
+     * Both fields collapsed: distribute the free space equally, capped by each
+     * field's natural text height; leftover from a short field falls to the
+     * other. Each cap is at least [capPx] (seven lines).
      *
-     * [previewTopPx] is the PAGE coordinate (the section's top plus the
-     * preview's own top), NEVER the section-relative `top` of the preview:
-     * with the short one the cap would be too large by everything above the
-     * preview and would push the pill out of the window — exactly what the
-     * owner forbade. The preview's own height is deliberately not an input
-     * either: the formula depends on its top edge only, so it is a fixed
-     * point and cannot oscillate between layout passes.
-     *
-     * [contentPaddingBottomPx] is the page's bottom inset (the content's
-     * `paddingBottom`): on the fitting page the pill rests there, not on the
-     * bare window edge.
+     * [rawPreviewTopPx] is the PAGE coordinate of the raw preview's top edge.
+     * [betweenPx] is the fixed block between the two previews (the divider's
+     * height plus its margins) — never the polished preview's page position,
+     * which would contain the raw preview's own height and break the fixed
+     * point.
      */
-    fun availableHeightPx(
+    fun bothCollapsedCaps(
         windowHeightPx: Int,
-        previewTopPx: Int,
-        bottomBarHeightPx: Int,
         contentPaddingBottomPx: Int,
-    ): Int = (
-        windowHeightPx.coerceAtLeast(0) -
-            previewTopPx.coerceAtLeast(0) -
-            bottomBarHeightPx.coerceAtLeast(0) -
-            contentPaddingBottomPx.coerceAtLeast(0)
-        ).coerceAtLeast(0)
+        rawPreviewTopPx: Int,
+        betweenPx: Int,
+        rawLineHeightPx: Int,
+        rawPaddingPx: Int,
+        rawNaturalPx: Int,
+        polishedLineHeightPx: Int,
+        polishedPaddingPx: Int,
+        polishedNaturalPx: Int,
+    ): Caps {
+        val baseRaw = capPx(rawLineHeightPx, rawPaddingPx)
+        val basePolished = capPx(polishedLineHeightPx, polishedPaddingPx)
+        val free = windowHeightPx.coerceAtLeast(0) -
+            contentPaddingBottomPx.coerceAtLeast(0) -
+            rawPreviewTopPx.coerceAtLeast(0) -
+            betweenPx.coerceAtLeast(0)
+        val extra = free - baseRaw - basePolished
+        if (extra <= 0) return Caps(baseRaw, basePolished)
+
+        val maxGrowthRaw = (maxOf(baseRaw, rawNaturalPx.coerceAtLeast(0)) - baseRaw)
+        val maxGrowthPolished = (maxOf(basePolished, polishedNaturalPx.coerceAtLeast(0)) - basePolished)
+        // Equal and simultaneous: the raw preview takes the odd pixel.
+        var growthRaw = minOf(extra - extra / 2, maxGrowthRaw)
+        var growthPolished = minOf(extra / 2, maxGrowthPolished)
+        var leftover = extra - growthRaw - growthPolished
+        if (leftover > 0) {
+            val toRaw = minOf(leftover, maxGrowthRaw - growthRaw)
+            growthRaw += toRaw
+            leftover -= toRaw
+            val toPolished = minOf(leftover, maxGrowthPolished - growthPolished)
+            growthPolished += toPolished
+        }
+        return Caps(baseRaw + growthRaw, basePolished + growthPolished)
+    }
 
     /**
-     * #279: the collapsed BOTTOM preview's cap — the free space down to the
-     * bottom pill ([availableHeightPx]), never below the [MIN_PREVIEW_LINES]
-     * floor ([minPreviewPx]). It may grow PAST seven lines on a tall window:
-     * that is the point (the dead strip above the pill is the other half of
-     * the owner's symptom).
-     *
-     * The result is never 0 — `MaxHeightScrollView` reads 0 as "uncapped"
-     * (`maxHeightPx <= 0`), which would send the preview back to its full
-     * text height and push the pill out again.
+     * Raw expanded, Polished collapsed: the collapsed Polished preview takes
+     * the rest from its PAGE top edge down to the window bottom (minus the
+     * content's bottom inset), at least seven lines.
      */
-    fun bottomPreviewCapPx(
+    fun polishedCollapsedWithRawExpandedCap(
         windowHeightPx: Int,
-        previewTopPx: Int,
-        bottomBarHeightPx: Int,
         contentPaddingBottomPx: Int,
-        lineHeightPx: Int,
-        verticalPaddingPx: Int,
-    ): Int = maxOf(
-        availableHeightPx(
-            windowHeightPx = windowHeightPx,
-            previewTopPx = previewTopPx,
-            bottomBarHeightPx = bottomBarHeightPx,
-            contentPaddingBottomPx = contentPaddingBottomPx,
-        ),
-        minPreviewPx(lineHeightPx, verticalPaddingPx),
-    )
+        polishedPreviewTopPx: Int,
+        polishedLineHeightPx: Int,
+        polishedPaddingPx: Int,
+    ): Int {
+        val base = capPx(polishedLineHeightPx, polishedPaddingPx)
+        val rest = windowHeightPx.coerceAtLeast(0) -
+            contentPaddingBottomPx.coerceAtLeast(0) -
+            polishedPreviewTopPx.coerceAtLeast(0)
+        return maxOf(base, rest)
+    }
 
-    /** The [MIN_PREVIEW_LINES] floor in px, same padding source as [capPx]. */
-    fun minPreviewPx(lineHeightPx: Int, verticalPaddingPx: Int): Int =
-        lineHeightPx.coerceAtLeast(0) * MIN_PREVIEW_LINES.coerceAtLeast(1) +
-            verticalPaddingPx.coerceAtLeast(0)
+    /**
+     * Polished expanded, Raw collapsed (#302 N10): the Raw preview takes the
+     * rest above the open Polished field, computed from the Raw preview's own
+     * TOP edge plus the open field's HEIGHT and the divider block — never
+     * from the Polished field's PAGE position (which contains the Raw
+     * preview's height and would make the cap oscillate). At least seven lines.
+     */
+    fun rawCollapsedWithPolishedExpandedCap(
+        windowHeightPx: Int,
+        contentPaddingBottomPx: Int,
+        rawPreviewTopPx: Int,
+        betweenPx: Int,
+        polishedFieldHeightPx: Int,
+        rawLineHeightPx: Int,
+        rawPaddingPx: Int,
+    ): Int {
+        val base = capPx(rawLineHeightPx, rawPaddingPx)
+        val rest = windowHeightPx.coerceAtLeast(0) -
+            contentPaddingBottomPx.coerceAtLeast(0) -
+            rawPreviewTopPx.coerceAtLeast(0) -
+            betweenPx.coerceAtLeast(0) -
+            polishedFieldHeightPx.coerceAtLeast(0)
+        return maxOf(base, rest)
+    }
 }
