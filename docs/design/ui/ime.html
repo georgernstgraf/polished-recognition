@@ -53,7 +53,7 @@ screen{display:block;position:relative;box-sizing:border-box;width:var(--width);
 /* der Streifen selbst: 12 dp seitlich, 8 dp oben/unten */
 screen.ime{background:var(--ime-bg);color:var(--ime-ink);
   padding:8px 12px;border-radius:8px;}
-/* Kopfzeile: Workbench-Knopf (Tisch-Silhouette), Timer, Sprache, LLM, Stufen-Text.
+/* Kopfzeile: Workbench-Knopf (Werkzeug-Silhouette), Timer, Sprache, LLM, Stufen-Text.
    (Das Element „head" ist in HTML der Dokumentkopf und wird im Body
    geschluckt — darum ist die Zeile eine „pill" mit der Klasse .head.) */
 pill.head{display:flex;align-items:center;color:var(--ime-ink);font-size:13px;}
@@ -162,9 +162,9 @@ welchen Block du meinst. Das HTML ist die Absicht, der Code ist die Wahrheit.</p
       <preview data-id="dictation_transcript">Ich wollte nur kurz ausprobieren, ob das Diktat hier oben mitwächst, während ich spreche — und ob der Timer weiterläuft, auch wenn der Text länger wird.</preview>
     </preview>
 
-    <!-- I2: Workbench-Knopf (Tisch-Silhouette, öffnet die Workbench) · Timer · Sprache · LLM -->
+    <!-- I2: Workbench-Knopf (Werkzeug-Silhouette, öffnet die Workbench) · Timer · Sprache · LLM -->
     <pill class="head" data-block="I2" data-id="ime_row_top">
-      <icon class="wb" data-id="ime_workbench_button">▦</icon>
+      <icon class="wb" data-id="ime_workbench_button">🔧</icon>
       <bar class="divider"></bar>
       <pos class="timer" data-id="ime_rec_timer">0:07</pos>
       <bar class="divider" data-id="ime_quick_settings_divider"></bar>
@@ -201,7 +201,7 @@ welchen Block du meinst. Das HTML ist die Absicht, der Code ist die Wahrheit.</p
     </preview>
 
     <pill class="head" data-block="I2" data-id="ime_row_top">
-      <icon class="wb" data-id="ime_workbench_button">▦</icon>
+      <icon class="wb" data-id="ime_workbench_button">🔧</icon>
       <bar class="divider"></bar>
       <pos class="timer" data-id="ime_rec_timer">0:07</pos>
       <bar class="divider" data-id="ime_quick_settings_divider"></bar>
@@ -236,9 +236,9 @@ welchen Block du meinst. Das HTML ist die Absicht, der Code ist die Wahrheit.</p
   reagieren nur nicht.</note>
   <screen class="outline ime proc">
 
-    <!-- I2: nur noch Workbench-Knopf (Tisch-Silhouette), ein Trenner und der Stufen-Text -->
+    <!-- I2: nur noch Workbench-Knopf (Werkzeug-Silhouette), ein Trenner und der Stufen-Text -->
     <pill class="head" data-block="I2" data-id="ime_row_top">
-      <icon class="wb" data-id="ime_workbench_button">▦</icon>
+      <icon class="wb" data-id="ime_workbench_button">🔧</icon>
       <bar class="divider"></bar>
       <!-- Timer, Sprache, LLM und ihr Trenner sind hier GONE -->
       <note class="stage" data-id="ime_stage_text">Transcribing (STT)…</note>

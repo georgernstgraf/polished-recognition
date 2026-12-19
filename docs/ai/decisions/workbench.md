@@ -196,7 +196,10 @@ als fertige Spezifikation freigegeben (Owner-Plan aus der Design-Session). Umset
 - **IME-Workbench-Icon.** Tabellen-Silhouette (`table.svg` /
   `ic_workbench-variant-table.xml`, 24×24, eine Füllfarbe,
   `ic_workbench.xml` mit `android:tint="@color/recording_icon_tint"`); löst
-  Variante C (Ablage) ab.
+  Variante C (Ablage) ab. **Abgelöst durch #306 (2026-12-19):** aktive Variante
+  ist **tools** (`variant-tools.svg` / `ic_workbench-variant-tools.xml`, das
+  vom Owner gelieferte Werkzeug-SVG, auf 24×24 normalisiert; `ic_workbench.xml`
+  mit `android:tint="@color/recording_icon_tint"`).
 
 **Abgelöst** sind die Leisten-Regeln aus #270/#291 (grüne `accent_pill`,
 vier/„drei Leisten gleich"), #265 (`WorkbenchBarPolicy.twoRows`, Spalten,
