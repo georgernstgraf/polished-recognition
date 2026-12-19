@@ -1,5 +1,13 @@
 # Persistence Log
 
+## 2026-12-19 — #307 Patch release 1.7.1 (10701)
+
+- **Release:** bump `865fabc` (versionCode 10701 / versionName 1.7.1 + whatsnew-en-GB 440 chars), static GIT_HASH pin `991ca09`, tag `v1.7.1` on the bump; main + tag pushed. Local `test lintDebug assembleRelease` and pre-push gates green.
+- **CI:** build.yml `50548019981` green 10m8s; release.yml `50548020043` green with Play Alpha `Successfully committed 10640693184894375311`; fdroid-apk.yml `50548020020` green; GitHub release `v1.7.1` (AAB 2,049,228 B + APK 2,709,016 B).
+- **Devices:** Pixel 10a, A03 and OnePlus 7T all installed in place on 1.7.1/10701 (dumpsys verified). F-Droid API still suggests 10602 (1.6.2); 1.7.0/1.7.1 pickup pending (~3–5 days).
+- **Update** [state/build-release.md](state/build-release.md) — v1.7.1 release section (bump, CI, devices, F-Droid watch); sections 17, [state/index.md](state/index.md).
+- **Update** [STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md) — status, pending #307 done, F-Droid watch and device notes (all three on 1.7.1).
+
 ## 2026-12-19 — #304 IME redesign: neutral bar, pulse only in the pause indicator's inner disc
 
 - **Code:** new `PauseIndicatorDrawable` (24-dp viewport, static ring at 50 % foreground derived with `Paint.alpha = 0x80`, inner disc red/alpha pulse in RECORDING, foreground disc in PAUSED, ignores ImageView tint B1); `PolishedVoiceInputIME.applyUiState` swaps the drawable in RECORDING/PAUSED (IDLE/PROCESSING glyphs unchanged), `applyAlpha` reduced to the indicator (bar neutral, `rowTop`/`rowButtons` alpha 1, no button tint write, `applyAlpha()` at end of `applyUiState` for restored PAUSED); stale stacked KDocs replaced (N3).

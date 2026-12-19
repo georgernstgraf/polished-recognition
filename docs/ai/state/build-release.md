@@ -3,15 +3,23 @@ type: State
 title: Project State — Build, Release and Distribution
 description: Gradle, CI, lint gates, releases and what shipped in them.
 tags: [knowledge, state, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-19T22:30:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-19T22:30:00Z }
-sources: ["#298", "#156"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-19T22:45:08Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-19T22:45:08Z }
+sources: ["#307", "#298", "#156"]
 status: stable
 ---
 
 # Project State — Build, Release and Distribution
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## v1.7.1 release — what shipped (2026-12-19, #307)
+
+- **Bump:** `versionCode 10701` / `versionName 1.7.1`, bump commit `865fabc` (version + Whatsnew) + static `GIT_HASH` pin `991ca09` to the bump, tag `v1.7.1` on `865fabc`. Whatsnew **440 chars** (Play limit 500): Workbench polish/summary refinements, cleaner bar, fitted language menu, chevron-only toggle, preview tap opens Raw without keyboard, Copy/Share prefer polished text, neutral keyboard bar with ring + pulsing inner disc, straight send arrow and Workbench tools icon. Patch release after v1.7.0; includes #302/#303/#304/#305/#306 and #156.
+- **Verifikation:** `./gradlew test lintDebug assembleRelease` green (6m56s); pre-push green: tests + lint green, docs gate 0 errors (19 README/5 site references, manifest 30 entries), 27 docs tests, ui-mockup 0 errors/6 tests.
+- **CI:** build.yml `50548019981` green in 10m8s on `991ca09`; release.yml `50548020043` green in 1m54s, Play Alpha upload verified IN THE LOG: `Successfully committed 10640693184894375311`; fdroid-apk.yml `50548020020` green; GitHub release `v1.7.1` assets AAB 2,049,228 B + APK 2,709,016 B; release is GitHub's latest.
+- **Devices:** **Pixel 10a `68251JEA307489`** (Android 17), **A03 `R7SRB06XF5K`** (Android 13) and **OnePlus 7T `f6de166c`** (Android 12) all on `1.7.1`/`10701` in place (`installRelease`, `versionCode=10701`/`versionName=1.7.1` verified via dumpsys).
+- **F-Droid:** API check on 2026-12-19 still reports `suggestedVersionCode: 10602` (1.6.2, added 2026-12-16; list 1.6.2/1.6.0/1.5.1). 1.7.0 (10700, tag 2026-12-17) and 1.7.1 (10701, tag 2026-12-19) pending; pickup expected ~3–5 days after the tags (~2026-12-20–24), suggested version should jump to 10701.
 
 ## #156 — Public-Docs-Screenshots: README/Site-Refresh und Play/F-Droid-Set (2026-12-19)
 

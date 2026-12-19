@@ -3,13 +3,15 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-19T22:30:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-19T22:30:00Z }
-sources: ["#298", "#302", "#303", "#304", "#305", "#156", "#237"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-19T22:45:08Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-19T22:45:08Z }
+sources: ["#307", "#298", "#302", "#303", "#304", "#305", "#156", "#237"]
 status: stable
 ---
 
 # Hand Off
+
+**2026-12-19 — Patch-Release 1.7.1/10701 AUSGELIEFERT (#307).** Bump `865fabc` (`versionCode 10701`/`versionName 1.7.1` + Whatsnew 440 Zeichen), static `GIT_HASH`-Pin `991ca09`, Tag `v1.7.1` auf dem Bump, `main` + Tag gepusht. `build.yml` `50548019981` grün in 10m8s auf `991ca09`; `release.yml` `50548020043` grün, Play-Alpha-Log `Successfully committed 10640693184894375311`; `fdroid-apk.yml` `50548020020` grün; GitHub-Release `v1.7.1` mit AAB 2.049.228 B + APK 2.709.016 B. Verifikation: `./gradlew test lintDebug assembleRelease` grün, pre-push inkl. Doku-Gates grün. **Geräte:** Pixel 10a `68251JEA307489`, A03 `R7SRB06XF5K` und OnePlus 7T `f6de166c` alle in place auf `1.7.1`/`10701` (`installRelease`, dumpsys verifiziert). **F-Droid:** Seite listet am 2026-12-19 noch **1.6.2 (10602)**; Pickup von 1.7.0 (Tag 2026-12-17) und 1.7.1 (Tag 2026-12-19) erwartet ~3–5 Tage nach den Tags (~2026-12-20–24), vorgeschlagene Version sollte auf 10701 springen. Detail: [state/build-release.md](state/build-release.md) („v1.7.1 release").
 
 **2026-12-19 — #156 (Public-Docs: README/Site-Screenshots und Play/F-Droid-Set) UMGESETZT und GESCHLOSSEN.** Erster `public-docs`-Screenshot-Lauf via `scripts/screenshots.sh`: 15 Zustände × hell/dunkel (30 PNGs, 1080×2400) + `manifest.json` in `docs/img/`; Legacy `ime-recording.png`/`settings.png`/`settings-providers.png` gelöscht (`demo.gif` bleibt). Driver-Fixes: `dismiss_anr()` tappt „Wait" per Koordinaten (vorher `tap_node()`-Rekursion beim Pixel-Launcher-ANR im headless AVD), `SEED_RAW` = Mock-Transkript. README nutzt `<picture>`-Paare für `ime-recording`/`settings`/`settings-providers` plus neue Zeile `workbench-polished-open` + `workbench-leftover` (Owner-bestätigt); Site-Hero `ime-recording`-Paar, `fixUrls()` rewritet auch `picture source[srcset]`. Play/F-Droid (`fastlane/.../phoneScreenshots`): 5 **dunkle** Shots (`1-ime-recording`, `2-workbench`, `3-workbench-recovery`, `4-settings`, `5-settings-providers`) — Owner-Wahl dunkel; die alten 3 ersetzt. Gates grün (check-docs 0 Fehler, check_docs_test 27/27, ui-mockup 6/6, `test`/`lintDebug`/`assembleRelease`, pre-push). Kein Version-Bump/Release. **Offen (separate `public-docs`-Workflows, nicht #156):** Manual-Runde (`docs/help.html`), Sketch-Sync (`docs/design/ui/`), `settings-providers`-Shot zeigt den Mock-Endpunkt `127.0.0.1:8765`. **Owner-Anweisung 2026-12-19: #304 und #237 geschlossen** (#304 ohne Gerätecheck, #237 Design-Matrix verworfen); #305 bleibt als `owner-verdict` offen. Detail: [state/build-release.md](state/build-release.md), Entscheidung: [decisions/build-release.md](decisions/build-release.md).
 
