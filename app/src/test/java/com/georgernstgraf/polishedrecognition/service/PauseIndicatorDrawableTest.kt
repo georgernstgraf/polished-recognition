@@ -118,6 +118,9 @@ class PauseIndicatorDrawableTest {
         // foreground colour at 50 % alpha, static style.
         assertThat(ring.style).isEqualTo(Paint.Style.STROKE)
         assertThat(ring.radius).isGreaterThan(disc.radius)
+        // Clear padding between the ring's inner edge and the inner disc.
+        val gap = ring.radius - ring.strokeWidth / 2f - disc.radius
+        assertThat(gap).isWithin(1e-3f).of(PauseIndicatorDrawable.INNER_PADDING_DP * 10f)
         assertThat(ring.strokeWidth).isWithin(1e-3f).of(16f)
         assertThat(ring.colour).isEqualTo(fg)
         assertThat(ring.alpha).isEqualTo(0x80)

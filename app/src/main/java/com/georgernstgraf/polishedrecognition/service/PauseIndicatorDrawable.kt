@@ -39,7 +39,10 @@ class PauseIndicatorDrawable(private val density: Float) : Drawable() {
 
         /** Concentric geometry inside the 24-dp viewport. */
         const val RING_RADIUS_DP = 10.4f
-        const val INNER_RADIUS_DP = 6.4f
+
+        /** Clear gap between the ring's inner edge and the inner disc. */
+        const val INNER_PADDING_DP = 4.0f
+        const val INNER_RADIUS_DP = RING_RADIUS_DP - RING_STROKE_DP / 2f - INNER_PADDING_DP
     }
 
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
