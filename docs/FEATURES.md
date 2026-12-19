@@ -3,6 +3,8 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The keyboard's Workbench button now wears a wrench/tools symbol instead of the table silhouette. (2026-12-19, #306)
+
 - Editing a dictation no longer touches its summary: a raw edit keeps the headline and the share title; every ✦ re-polish asks for a fresh summary together with the polished text in one single model request. (2026-12-19, #305)
 
 - The Workbench is simpler and calmer: one top bar carries every action (access ·

@@ -13,12 +13,12 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
-## #306 — IME-Workbench-Icon: Werkzeug-Silhouette ersetzt die Tabelle (2026-12-19, umgesetzt — Owner-Gerätecheck offen)
+## #306 — IME-Workbench-Icon: Werkzeug-Silhouette ersetzt die Tabelle (2026-12-19, umgesetzt — am Gerät abgenommen und GESCHLOSSEN 2026-12-19)
 
 - **Icon:** das vom Owner gelieferte SVG (`tools-svgrepo.svg`, viewBox 359.211) wurde auf 24 dp / 24 Viewport normalisiert und liegt jetzt an der Projektstelle `docs/design/ime-workbench-icon/variant-tools.svg`; das passende Drawable `docs/design/ime-workbench-icon/ic_workbench-variant-tools.xml` daneben ist der gleiche Pfad in einem `<vector>` (eine Füllfarbe `#FF000000`, keine eigene Tönung). Das aktive `app/src/main/res/drawable/ic_workbench.xml` ist auf diese Variante umgestellt und trägt weiter `android:tint="@color/recording_icon_tint"`.
 - **Doku:** `docs/design/ime-workbench-icon/README.md` (aktive Variante, Tabellen-Zeile, Switching-Befehl), `docs/ai/CONVENTIONS.md`, `decisions/workbench.md` (Superseded-Notiz an #295), `docs/design/ui/ime.html` (Werkzeug-Silhouette) nachgezogen.
 - **Verifikation:** `./gradlew test lintDebug assembleRelease` grün (BUILD SUCCESSFUL), `check-docs.py` und `check-ui-mockup.py` 0 Fehler.
-- **Offen:** Owner-Gerätecheck des neuen Glyphs im IME-Kopf (hell/dunkel); sonst nichts.
+- **Owner-Verdikt (2026-12-19): passed.** Issue GESCHLOSSEN; `docs/FEATURES.md` um den nutzersichtbaren Satz ergänzt.
 
 ## #305 — Summary survives edits; re-polish regenerates it in the same LLM request (2026-12-19, umgesetzt — Owner-Gerätecheck offen)
 
