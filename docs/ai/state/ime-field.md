@@ -5,11 +5,18 @@ description: The keyboard surface, its output control, the palette and the dicta
 tags: [knowledge, state, ime-field]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-01T07:00:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-01T07:00:00Z }
-sources: ["#232", "#231", "#229", "#222", "#213"]
+sources: ["#304", "#232", "#231", "#229", "#222", "#213"]
 status: stable
 ---
 
 # Project State — IME and the Target Field
+
+## #304 — IME-Redesign: Leiste durchgehend neutral, Pausenscheibe im statischen Ring (2026-12-19, `83f1f53`; Owner-Gerätecheck offen)
+
+- **Was:** neues `service/PauseIndicatorDrawable` (24-dp-Viewport, Ring-Stroke 1.6, statischer Außenring mit 50 % Alpha der Vordergrundfarbe — dynamisch `Paint.alpha = 0x80`, keine neue Farbrolle — um eine gefüllte innere Scheibe; ignoriert ImageView-Tint per No-op-Overrides, malt nur eigene Paints, B1). `PolishedVoiceInputIME.applyUiState` tauscht den `ImageButton` in RECORDING/PAUSED auf den Drawable (IDLE ↺/PROCESSING ❚❚ bleiben `ic_resume`/`ic_pause` samt XML-`android:tint`); `applyAlpha` ist auf den reduzierten Scope umgebaut: `rowTop`/`rowButtons` Alpha 1, alle Icons/Workbench-Button auf `recording_icon_tint`, Timer/Stage/Checkbox/Sprache/Transkript neutral `recording_text_primary`, **`pauseResumeButton`-Tint nicht mehr geschrieben**, Innerkreisfarbe via `PulseColorPolicy.target(state, foreground, pulse)`, Innenalpha via `PulseAlphaPolicy.target(state, breathAlpha)`; `applyAlpha()` läuft am Ende von `applyUiState`, damit ein restaurierter PAUSED-Take (setFlashing(false) early-return) konfiguriert wird. Alte gestapelte KDocs über `applyAlpha` ersetzt (N3). Keine Änderung an Click-/Long-Press-Hints/Content-Descriptions/`rebindChurn`/`breathStarts`.
+- **Tests:** `ImeBlinkScopeTest` neu auf die neue Semantik (nur Innenkreis pulsiert 0,3↔1,0, Leiste/Icons/Timer/Transkript neutral, Pause pinnt Vordergrund-Scheibe Alpha 1, Tint bleibt Vordergrund in IDLE/PROCESSING/RECORDING/PAUSED, Drawable ignoriert ihn); `PauseIndicatorDrawableTest` (`RecordingCanvas`-Zeichnung statt `@GraphicsMode(NATIVE)` — der zweite Sandbox-Modus würde den fork-weiten `CaptureThreadGuard` verlieren: Ring `#xxyyzz80`, Scheibe rot/Vordergrund mit Alpha, 24-dp-Intrinsic, Stroke 1,6, Tint-Ignoranz); `ImePauseButtonLayoutTest` (XML-Pin Id/ImageButton/72dp/Gewicht/scale/Ripple/Tint/src); `PulseColorPolicyTest`/`PulseAlphaPolicyTest` nachgezogen.
+- **Doku/Mockup:** `CONVENTIONS.md` „The blink rule" (Scope #304), `decisions/ime-field.md`, `pitfalls/ime-field.md`, `ARCHITECTURE.md`, `README.md`-Puls-Zeile, `docs/design/ui/ime.html` (Zustand Diktat + Pausiert, Leiste neutral, Puls/Ring-CSS). Kein Version-Bump/kein Release/kein Screenshot-Lauf; `docs/FEATURES.md` bewusst erst beim Issue-Abschluss (Owner Workflow); #156 bekommt den Hinweis-Kommentar für den Capture-Lauf (F8).
+- **Owner-Check (offen, `owner-verdict`):** hell + dunkel; Diktat ⇒ Leiste neutral, vorletzter Knopf roter pulsierender Innenkreis mit Ring; Pause ⇒ ruhige Vordergrund-Kreisscheibe, kein Rot; IDLE-↺ und PROCESSING-❚❚ im hellen Modus sichtbar und sonst unverändert; Klick/Long-Press unverändert.
 
 ## #216 — der IME-Boden ist der fensterbezogene Ignoring-Visibility-Nav-Inset (2026-12-16, umgesetzt; geschlossen auf Owner-Anweisung, Reporter-Retest ausstehend)
 
@@ -274,6 +281,8 @@ status: stable
   `ime-lifecycle.log`); Mikrofon verweigert ⇒ leere Leiste + Meldung.
 
 ## #232 — IME-Redesign: die Vorschau ganz oben (wachsen + scrollen), nur die Aktionsleiste blinkt, Farbverlauf statt Alpha (2026-12-01, `d9b10e7` — #232 geschlossen; der Blink-/Palette-Vertrag ist seither mehrfach weitergebaut, siehe #238 und #270)
+
+**Scope abgelöst 2026-12-19 durch #304:** seit #304 pulsiert nur der Innenkreis des Pause-Knopfs (statischer Ring); die Leiste bleibt durchgehend neutral.
 
 - **Was:** drei Einheiten in einem Commit. **(a) Layout:** die Mitschrift sitzt GANZ OBEN (über `ime_row_top`, die über `ime_row_buttons` bleibt; Toast-Strip #222 bleibt temporäres erstes Kind). **(b) Wachsen + scrollen:** der TextView (keine `maxLines` mehr) liegt in `service/MaxHeightScrollView` — die Plattform-`ScrollView` hat kein `setMaxHeight` (das gehört `ProgressBar`); Cap = halb des restlichen Platzes (`ImeTranscriptHeightPolicy`, rein; fixe Zeilen on demand gemessen — kein Layout-Rennen bei First-Show/Restore/Rotation); `fadeScrollbars=false` + permanenter Daumen (`ime_scrollbar_thumb`); Auto-Scroll zum neuesten Ende über einen Layout-Change-Listener (Parameter 5 = das NEUE Bottom — ein `post` liest veraltete Höhen, `scrollTo` clampt). **(c) Blink:** nur die Aktionsleiste blinkt; Config-Leiste + Mitschrift statisch rot im RECORDING, PAUSED pinnt alles neutral; das Nacht-„Rosa" `#FF8A80` gelöscht, Palette `#D50000` hell / `#FF1744` nacht. **Der Blink ist SEIT DEM OWNER-EINSPRUCH (2026-12-01, `8835a6f`) wieder ein Alpha-Puls (0,3↔1,0, sine #87) — die Farbe bleibt statisch; der #232-Farbwellen-Exkurs (`PulseColorPolicy.blink`/`PulseLevelPolicy`) ist revoked, die Regel steht in CONVENTIONS.md („The blink rule").**
 - **Tests:** Suite forced grün (`test lintDebug --rerun-tasks`), Lint 0, Release-Compile warnungsfrei. Neu: `ImeBlinkScopeTest` (3 — jetzt Alpha-Semantik), `MaxHeightScrollViewTest` (3, synthetische Kinder — Robolectric misst JEDEN Text gleich hoch, siehe `pitfalls/testing.md`), `ImeTranscriptHeightPolicyTest` (3), +4 `ImeTranscriptTest` (Reihenfolge, Cap-Arithmetik via `maxHeightPx`, Ende-Scroll via `setMinHeight`, Flush-Leerung), `PulseColorPolicyTest` (statische Schaltentscheidung), `PulseAlphaPolicyTest` (target + sine, wiederhergestellt).

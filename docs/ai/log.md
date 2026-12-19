@@ -1,5 +1,16 @@
 # Persistence Log
 
+## 2026-12-19 — #304 IME redesign: neutral bar, pulse only in the pause indicator's inner disc
+
+- **Code:** new `PauseIndicatorDrawable` (24-dp viewport, static ring at 50 % foreground derived with `Paint.alpha = 0x80`, inner disc red/alpha pulse in RECORDING, foreground disc in PAUSED, ignores ImageView tint B1); `PolishedVoiceInputIME.applyUiState` swaps the drawable in RECORDING/PAUSED (IDLE/PROCESSING glyphs unchanged), `applyAlpha` reduced to the indicator (bar neutral, `rowTop`/`rowButtons` alpha 1, no button tint write, `applyAlpha()` at end of `applyUiState` for restored PAUSED); stale stacked KDocs replaced (N3).
+- **Tests:** `ImeBlinkScopeTest` rewritten, `PauseIndicatorDrawableTest` (`RecordingCanvas` draw pins instead of `@GraphicsMode(NATIVE)` — a second Robolectric sandbox mode would lose the fork-wide CaptureThreadGuard; tint pins, F7 geometry), `ImePauseButtonLayoutTest` (XML pin), `PulseColorPolicyTest`/`PulseAlphaPolicyTest` updated.
+- **Update** [state/ime-field.md](state/ime-field.md) — #304 section (F1–F8, verification, open owner check); section count 22.
+- **Update** [CONVENTIONS.md](CONVENTIONS.md)/[ARCHITECTURE.md](ARCHITECTURE.md)/[pitfalls/ime-field.md](pitfalls/ime-field.md) — blink rule scope (#304 supersedes the #232 action-row scope), IME component note, tint-ignore + alpha-pin pitfalls; pitfall count 64.
+- **Update** [decisions/ime-field.md](decisions/ime-field.md)/[DECISIONS.md](DECISIONS.md) — #304 entry + scope note on #232; [decisions/index.md](decisions/index.md) 54, [index.md](index.md) 257/301/97.
+- **Update** [STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md) — #304 implemented + `owner-verdict` pending, sources, verdict queue.
+- **Update** `docs/design/ui/ime.html`/`README.md` — neutral bar, pulsing ring indicator (Diktat + Pausiert cells), README pulse line.
+- **Verifikation:** forced target classes, full suite, `lintDebug`, `assembleRelease`, four docs/mockup gates — see commit/pre-push. No version bump/release/screenshot run; `docs/FEATURES.md` deliberately left to issue close (Owner Workflow); #156 comment left for the later capture run (F8).
+
 ## 2026-12-19 — #305 Summary survives edits; re-polish in one LLM request
 
 - **Code:** `DictationStore.updateRaw`/`updatePolished` behalten `summary` + `summaryLanguage` (nur `applyPolish` ersetzt/löscht; F2); `TranscriptionPipeline.PolishResult` + `polishWithSummary` (ein kombinierter Request mit sprachneutralem JSON-Contract, strikter Parser mit Unescaped-Newline-Normalisierung und N3-Blank-Antwort, exakt ein Fallback `polish`+`summarize` nur bei unparsebarer 2xx-Antwort, kein Fallback bei HTTP-/Gate-Fehlern F5, leerer Summary-Prompt = Plain-Polish + `summary = null`); `WorkbenchActivity`: `storedSummaryFor` + `summaryRunner` gelöscht, ein `polishRunner` liefert `PolishResult`, `polish()` schreibt einmal `applyPolish`. `finishTranscription` unverändert.
