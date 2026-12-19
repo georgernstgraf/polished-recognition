@@ -4,7 +4,9 @@ import android.Manifest
 import android.app.Application
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.widget.CheckBox
 import android.widget.ImageButton
+import android.widget.Spinner
 import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
@@ -150,6 +152,15 @@ class ImeBlinkScopeTest {
             .isEqualTo(base)
         assertThat(rootView.findViewById<TextView>(R.id.dictation_transcript).currentTextColor)
             .isEqualTo(base)
+        // F5: the rest of the config row is neutral too — the LLM checkbox
+        // (text + button tint) and the language spinner's selected entry
+        // were red before #304.
+        val llm = rootView.findViewById<CheckBox>(R.id.ime_llm)
+        assertThat(llm.currentTextColor).isEqualTo(base)
+        assertThat(llm.buttonTintList!!.defaultColor).isEqualTo(base)
+        // The spinner's selected view is null in Robolectric until the
+        // Spinner is laid out; its colour is pinned in the dedicated laid-out
+        // test below (applyAlpha guards it with `as? TextView`).
     }
 
     // ---------------------------------------------------- recording pulse
@@ -205,6 +216,45 @@ class ImeBlinkScopeTest {
         assertThat(indicator.innerArgb).isEqualTo(argb(foreground, 255))
         assertThat(pauseButton().imageTintList!!.defaultColor).isEqualTo(foreground)
         assertBarIsNeutral()
+    }
+
+    @Test
+    fun `a restored paused take binds with the configured foreground indicator`() {
+        // CR-B1: a process-death restore bound directly into PAUSED — no
+        // RECORDING before it. Only applyUiState's trailing applyAlpha()
+        // configures the drawable here (setFlashing(false) early-returns);
+        // without it the indicator would keep its 0xFFFFFFFF defaults.
+        pauseViaSnapshot()
+        inputView()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
+
+        val indicator = indicator()
+        assertThat(indicator.ringColourValue).isEqualTo(foreground)
+        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0x80))
+        assertThat(indicator.innerColourValue).isEqualTo(foreground)
+        assertThat(indicator.innerAlphaFactor).isEqualTo(1f)
+        assertThat(indicator.innerArgb).isEqualTo(argb(foreground, 255))
+        assertThat(pauseButton().imageTintList!!.defaultColor).isEqualTo(foreground)
+        assertThat(pauseButton().contentDescription)
+            .isEqualTo(service.getString(R.string.ime_resume_desc))
+        assertBarIsNeutral()
+    }
+
+    @Test
+    fun `the language spinner selected entry stays neutral once laid out`() {
+        liveRecording()
+        val metrics = service.resources.displayMetrics
+        rootView.measure(
+            View.MeasureSpec.makeMeasureSpec(metrics.widthPixels, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        rootView.layout(0, 0, rootView.measuredWidth, rootView.measuredHeight)
+        // applyAlpha is the render hook; run it after layout created the view.
+        service.applyAlpha()
+        val spinner = rootView.findViewById<Spinner>(R.id.ime_language_spinner)
+        val selected = spinner.selectedView
+        assertThat(selected).isInstanceOf(TextView::class.java)
+        assertThat((selected as TextView).currentTextColor).isEqualTo(base)
     }
 
     // ---------------------------------------------------------------- tint
