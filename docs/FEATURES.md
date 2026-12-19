@@ -3,6 +3,8 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- Editing a dictation no longer touches its summary: a raw edit keeps the headline and the share title; every ✦ re-polish asks for a fresh summary together with the polished text in one single model request. (2026-12-19, #305)
+
 - The Workbench is simpler and calmer: one top bar carries every action (access ·
   target language · promote · polish ✦ · line-wrap · copy · share pair) with fine
   hairlines above and below, sits on the same background as Settings, and sticks at
@@ -13,8 +15,7 @@ ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
   ✦ turns while a polish runs. Touch and hold the Polished text (or its preview) to
   clear only the polish — the summary stays; a full dictation leaves the ring only
   through the automatic limit. Copy and both share ways send the polished text when
-  present, otherwise the raw text, with the summary as the share title; changing
-  the language keeps the summary, and a new ✦ in the same language reuses it.
+  present, otherwise the raw text, with the summary as the share title.
   (2026-12-19, #302)
 
 - The public docs keep one checked help manual and a reproducible light/dark screenshot set of the current keyboard, Workbench and Settings; broken links, copied help passages and incomplete screenshot sets are caught before every push. (2026-12-18, #298)
