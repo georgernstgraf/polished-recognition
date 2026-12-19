@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  #295/#304: the IME Send button — a plain arrow pointing straight right
-  (owner follow-up: no paper airplane, no diagonal) in one fill colour
-  `#FF000000`; the IME tints it at the usage site
-  (`android:tint="@color/recording_icon_tint"`).
+  #295/#304: the IME Send button — the #295 dart/arrow shape, rotated so
+  its tip points straight right (owner: "dessen Form will ich, aber genau
+  nach rechts") in one fill colour `#FF000000`; the IME tints it at the
+  usage site (`android:tint="@color/recording_icon_tint"`).
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
@@ -12,5 +12,5 @@
     android:viewportHeight="24">
     <path
         android:fillColor="#FF000000"
-        android:pathData="M12,4L10.59,5.41L16.17,11H4V13H16.17L10.59,18.59L12,20L20,12Z" />
+        android:pathData="M21.85,12L2.15,5.26L5.57,12ZM21.85,12L5.57,12L2.36,19.4Z" />
 </vector>
