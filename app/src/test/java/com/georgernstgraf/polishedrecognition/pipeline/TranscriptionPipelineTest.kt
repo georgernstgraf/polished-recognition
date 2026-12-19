@@ -144,6 +144,28 @@ class TranscriptionPipelineTest {
             mockCall(Response.success(ChatResponse(listOf(ChatChoice(ChatMessage("assistant", "ok"))))))
     }
 
+    private fun chatOk(content: String): Response<ChatResponse> =
+        Response.success(ChatResponse(listOf(ChatChoice(ChatMessage("assistant", content)))))
+
+    private fun chatError(code: Int = 500): Response<ChatResponse> =
+        Response.error(code, ResponseBody.create(null, "Server Error"))
+
+    /**
+     * Answers successive chat calls from [responses] (the last one repeats)
+     * and returns the captured requests in call order.
+     */
+    private fun mockChatQueue(vararg responses: Response<ChatResponse>): MutableList<ChatRequest> {
+        val requests = mutableListOf<ChatRequest>()
+        var index = 0
+        every { chatApi.chatSync(any(), any<ChatRequest>()) } answers {
+            requests += secondArg<ChatRequest>()
+            val response = responses[minOf(index, responses.lastIndex)]
+            index++
+            mockCall(response)
+        }
+        return requests
+    }
+
     @Test
     fun `STT success with raw mode returns whisper text directly`() = runBlocking {
         settingsStore.rawMode = true
@@ -377,6 +399,261 @@ class TranscriptionPipelineTest {
 
         assertThat(result.isFailure).isTrue()
         assertThat(result.exceptionOrNull()?.message).contains("HTTP 500")
+    }
+
+    // ---- #305: combined polish + summary request ----------------------------
+
+    @Test
+    fun `polishWithSummary sends polish, summary and contract in ONE request (#305)`() = runBlocking {
+        settingsStore.llmProvider = settingsStore.llmProvider!!.copy(reasoningEffort = "high")
+        val requestSlot = slot<ChatRequest>()
+        every { chatApi.chatSync(any(), capture(requestSlot)) } returns
+            mockCall(chatOk("""{"text":"Cleaned text","summary":"A headline"}"""))
+
+        val result = pipeline.polishWithSummary("Hallo Welt", "English")
+
+        val polishResult = result.getOrNull()
+        assertThat(polishResult).isEqualTo(
+            TranscriptionPipeline.PolishResult("Cleaned text", "A headline")
+        )
+        verify(exactly = 1) { chatApi.chatSync(any(), any()) }
+        val request = requestSlot.captured
+        val system = request.messages.first().content
+        // Polish prompt (with the target-language clause resolved), then the
+        // editable summary prompt, then the final JSON contract.
+        assertThat(system).contains("English")
+        assertThat(system).doesNotContain("{{target_language_clause}}")
+        assertThat(system).doesNotContain("{{source_language_clause}}")
+        val polishIndex = system.indexOf("Write your output in English")
+        val summaryIndex = system.indexOf(promptStore.summaryPrompt.trim())
+        val contractIndex = system.indexOf("OUTPUT CONTRACT")
+        assertThat(polishIndex).isAtLeast(0)
+        assertThat(summaryIndex).isGreaterThan(polishIndex)
+        assertThat(contractIndex).isGreaterThan(summaryIndex)
+        // The contract is language-neutral and binds the summary to the text
+        // field (not to the raw input); no hard-coded "single-line headline".
+        assertThat(system).contains("same language as the \"text\" field")
+        assertThat(system.substring(contractIndex)).doesNotContain("single-line headline")
+        // The user carrier carries the raw text.
+        assertThat(request.messages.last().role).isEqualTo("user")
+        assertThat(request.messages.last().content).isEqualTo("Hallo Welt")
+        assertThat(request.reasoningEffort).isEqualTo("high")
+    }
+
+    @Test
+    fun `polishWithSummary accepts plain fenced and prose-wrapped JSON (#305)`() = runBlocking {
+        val plain = mockChatQueue(chatOk("""{"text":"Cleaned","summary":"Head"}"""))
+        assertThat(pipeline.polishWithSummary("raw", null).getOrNull())
+            .isEqualTo(TranscriptionPipeline.PolishResult("Cleaned", "Head"))
+
+        val fenced = mockChatQueue(
+            chatOk("```json\n{\"text\":\"Cleaned\",\"summary\":\"Head\"}\n```")
+        )
+        assertThat(pipeline.polishWithSummary("raw", null).getOrNull())
+            .isEqualTo(TranscriptionPipeline.PolishResult("Cleaned", "Head"))
+
+        val prose = mockChatQueue(
+            chatOk("Here is the result:\n{\"text\":\"Cleaned\",\"summary\":\"Head\"}\nThanks")
+        )
+        assertThat(pipeline.polishWithSummary("raw", null).getOrNull())
+            .isEqualTo(TranscriptionPipeline.PolishResult("Cleaned", "Head"))
+
+        // Several candidates: the first one without a text field is skipped.
+        mockChatQueue(
+            chatOk("""{"summary":"no text"} and then {"text":"Cleaned","summary":"Head"}""")
+        )
+        assertThat(pipeline.polishWithSummary("raw", null).getOrNull())
+            .isEqualTo(TranscriptionPipeline.PolishResult("Cleaned", "Head"))
+        assertThat(plain).hasSize(1)
+        assertThat(fenced).hasSize(1)
+        assertThat(prose).hasSize(1)
+    }
+
+    @Test
+    fun `polishWithSummary normalizes unescaped newlines in the text field (#305)`() = runBlocking {
+        mockChatSuccess("{\"text\":\"line one\nline two\ttabbed\",\"summary\":\"Head\"}")
+
+        val result = pipeline.polishWithSummary("raw", null)
+
+        assertThat(result.getOrNull()).isEqualTo(
+            TranscriptionPipeline.PolishResult("line one\nline two\ttabbed", "Head")
+        )
+    }
+
+    @Test
+    fun `polishWithSummary stores a missing blank or null summary as null (#305)`() = runBlocking {
+        mockChatSuccess("""{"text":"Cleaned"}""")
+        assertThat(pipeline.polishWithSummary("raw", null).getOrNull())
+            .isEqualTo(TranscriptionPipeline.PolishResult("Cleaned", null))
+
+        mockChatSuccess("""{"text":"Cleaned","summary":"   "}""")
+        assertThat(pipeline.polishWithSummary("raw", null).getOrNull())
+            .isEqualTo(TranscriptionPipeline.PolishResult("Cleaned", null))
+
+        mockChatSuccess("""{"text":"Cleaned","summary":null}""")
+        assertThat(pipeline.polishWithSummary("raw", null).getOrNull())
+            .isEqualTo(TranscriptionPipeline.PolishResult("Cleaned", null))
+    }
+
+    /** #305 N3: a valid blank text with blank summary is the hallucination answer. */
+    @Test
+    fun `polishWithSummary accepts a valid JSON answer with blank text and summary (#305)`() = runBlocking {
+        mockChatSuccess("""{"text":"  ","summary":"  "}""")
+
+        val result = pipeline.polishWithSummary("raw", null)
+
+        assertThat(result.getOrNull()).isEqualTo(TranscriptionPipeline.PolishResult("", null))
+        verify(exactly = 1) { chatApi.chatSync(any(), any()) }
+    }
+
+    @Test
+    fun `an unparseable combined answer falls back to plain polish plus summary (#305)`() = runBlocking {
+        val requests = mockChatQueue(
+            chatOk("This is not JSON at all"),
+            chatOk("Cleaned text"),
+            chatOk("Fallback headline")
+        )
+
+        val result = pipeline.polishWithSummary("Hallo Welt", null)
+
+        assertThat(result.getOrNull()).isEqualTo(
+            TranscriptionPipeline.PolishResult("Cleaned text", "Fallback headline")
+        )
+        // One combined attempt + the two fallback requests.
+        assertThat(requests).hasSize(3)
+        assertThat(requests[0].messages.first().content).contains("OUTPUT CONTRACT")
+        assertThat(requests[1].messages.first().content).doesNotContain("OUTPUT CONTRACT")
+        assertThat(requests[2].messages.first().content).isEqualTo(promptStore.summaryPrompt.trim())
+        // The summary fallback sees the polished text.
+        assertThat(requests[2].messages.last().content).isEqualTo("Cleaned text")
+    }
+
+    @Test
+    fun `a malformed object or empty 2xx answer triggers the same single fallback (#305)`() = runBlocking {
+        val malformed = mockChatQueue(chatOk("""{"text": }"""), chatOk("Cleaned"), chatOk("Head"))
+        assertThat(pipeline.polishWithSummary("raw", null).getOrNull())
+            .isEqualTo(TranscriptionPipeline.PolishResult("Cleaned", "Head"))
+        assertThat(malformed).hasSize(3)
+
+        val missingText = mockChatQueue(chatOk("""{"summary":"Head"}"""), chatOk("Cleaned"), chatOk("Head"))
+        assertThat(pipeline.polishWithSummary("raw", null).getOrNull())
+            .isEqualTo(TranscriptionPipeline.PolishResult("Cleaned", "Head"))
+        assertThat(missingText).hasSize(3)
+
+        val emptyBody = mockChatQueue(chatOk("   "), chatOk("Cleaned"), chatOk("Head"))
+        assertThat(pipeline.polishWithSummary("raw", null).getOrNull())
+            .isEqualTo(TranscriptionPipeline.PolishResult("Cleaned", "Head"))
+        assertThat(emptyBody).hasSize(3)
+    }
+
+    @Test
+    fun `a failed polish in the fallback fails the run and writes nothing (#305)`() = runBlocking {
+        val requests = mockChatQueue(chatOk("not JSON"), chatError(500))
+
+        val result = pipeline.polishWithSummary("Hallo Welt", null)
+
+        assertThat(result.isFailure).isTrue()
+        assertThat(result.exceptionOrNull()?.message).contains("HTTP 500")
+        // Combined attempt + the failed plain-polish fallback; no summary call.
+        assertThat(requests).hasSize(2)
+    }
+
+    /** #305 F1: the plain polish succeeds, the separate summary call fails. */
+    @Test
+    fun `a failed summary in the fallback returns the polish without a summary (#305)`() = runBlocking {
+        val requests = mockChatQueue(
+            chatOk("not JSON"),
+            chatOk("Cleaned text"),
+            chatError(500)
+        )
+
+        val result = pipeline.polishWithSummary("Hallo Welt", null)
+
+        assertThat(result.getOrNull()).isEqualTo(
+            TranscriptionPipeline.PolishResult("Cleaned text", null)
+        )
+        assertThat(requests).hasSize(3)
+    }
+
+    @Test
+    fun `an empty summary prompt sends one plain polish request and no contract (#305)`() = runBlocking {
+        promptStore.set(PromptStore.KEY_SUMMARY, "")
+        val requestSlot = slot<ChatRequest>()
+        every { chatApi.chatSync(any(), capture(requestSlot)) } returns
+            mockCall(chatOk("Cleaned text"))
+
+        val result = pipeline.polishWithSummary("Hallo Welt", "English")
+
+        assertThat(result.getOrNull()).isEqualTo(
+            TranscriptionPipeline.PolishResult("Cleaned text", null)
+        )
+        verify(exactly = 1) { chatApi.chatSync(any(), any()) }
+        val system = requestSlot.captured.messages.first().content
+        assertThat(system).doesNotContain("OUTPUT CONTRACT")
+        assertThat(system).doesNotContain("headline")
+        assertThat(system).contains("English")
+    }
+
+    @Test
+    fun `polishWithSummary checks the gates once and sends nothing when refused (#305)`() = runBlocking {
+        var onlineChecks = 0
+        var reachChecks = 0
+        mockChatSuccess("""{"text":"Cleaned","summary":"Head"}""")
+        val counting = TranscriptionPipeline(
+            getSttApi, getChatApi, promptStore, settingsStore,
+            isOnline = { onlineChecks++; true },
+            canReach = { reachChecks++; true }
+        )
+
+        counting.polishWithSummary("Hallo Welt", null)
+
+        assertThat(onlineChecks).isEqualTo(1)
+        assertThat(reachChecks).isEqualTo(1)
+
+        val empty = counting.polishWithSummary("   ", null)
+        assertThat(empty.isFailure).isTrue()
+        assertThat(empty.exceptionOrNull()?.message).isEqualTo("nothing to polish")
+
+        settingsStore.llmProvider = null
+        val noProvider = counting.polishWithSummary("Hallo Welt", null)
+        assertThat(noProvider.isFailure).isTrue()
+        assertThat(noProvider.exceptionOrNull()?.message).isEqualTo("LLM provider not configured")
+        settingsStore.llmProvider = LlmProviderConfig(
+            displayName = "GROQ LLM",
+            baseUrl = "https://api.groq.com/openai/v1/",
+            apiToken = "gsk_test",
+            model = "llama-3.3-70b-versatile"
+        )
+
+        val offline = TranscriptionPipeline(
+            getSttApi, getChatApi, promptStore, settingsStore,
+            isOnline = { false }
+        ).polishWithSummary("Hallo Welt", null)
+        assertThat(offline.isFailure).isTrue()
+        assertThat((offline.exceptionOrNull() as SttRequestRunner.SttRequestException).failure)
+            .isEqualTo(SttFailure.OFFLINE)
+
+        val gated = TranscriptionPipeline(
+            getSttApi, getChatApi, promptStore, settingsStore,
+            canReach = { false }
+        ).polishWithSummary("Hallo Welt", null)
+        assertThat(gated.isFailure).isTrue()
+        assertThat((gated.exceptionOrNull() as SttRequestRunner.SttRequestException).failure)
+            .isEqualTo(SttFailure.LOCAL_NETWORK)
+
+        // Only the counting happy path spent one request.
+        verify(exactly = 1) { chatApi.chatSync(any(), any()) }
+    }
+
+    @Test
+    fun `an HTTP error of the combined request fails without a fallback (#305)`() = runBlocking {
+        val requests = mockChatQueue(chatError(500))
+
+        val result = pipeline.polishWithSummary("Hallo Welt", null)
+
+        assertThat(result.isFailure).isTrue()
+        assertThat(result.exceptionOrNull()?.message).contains("HTTP 500")
+        assertThat(requests).hasSize(1)
     }
 
     /**

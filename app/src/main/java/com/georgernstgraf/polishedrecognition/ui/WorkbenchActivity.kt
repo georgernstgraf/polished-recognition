@@ -43,6 +43,7 @@ import com.georgernstgraf.polishedrecognition.dictation.Dictation
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
 import com.georgernstgraf.polishedrecognition.network.ReconnectMonitor
 import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
+import com.georgernstgraf.polishedrecognition.pipeline.TranscriptionPipeline
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.georgernstgraf.polishedrecognition.recovery.RecoveryCoordinator
 import com.georgernstgraf.polishedrecognition.recovery.RecoveryReason
@@ -342,21 +343,15 @@ class WorkbenchActivity : Activity() {
     internal var ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO
 
     /**
-     * #171: the polish call, injectable so the screen's state machine is
-     * testable without a network. Production uses the shared pipeline (same
+     * #171/#305: the one ✦ run — polished text and a fresh headline come from
+     * ONE combined chat request. Injectable so the screen's state machine is
+     * testable without a network; production uses the shared pipeline (same
      * prompts, same provider).
      */
-    internal var polishRunner: suspend (String, String?) -> Result<String> = { text, language ->
-        app.transcriptionPipeline.polish(text, language)
-    }
-
-    /**
-     * #271: the second request of a ✦ run — the headline. Its own seam (like
-     * [polishRunner]) so the screen's sequencing is testable without a network.
-     */
-    internal var summaryRunner: suspend (String) -> Result<String> = { text ->
-        app.transcriptionPipeline.summarize(text)
-    }
+    internal var polishRunner: suspend (String, String?) -> Result<TranscriptionPipeline.PolishResult> =
+        { text, language ->
+            app.transcriptionPipeline.polishWithSummary(text, language)
+        }
 
     /**
      * #188: the manual re-run of one journal session, injectable for the same
@@ -1701,11 +1696,11 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #271/#302 Q6: the summary to SHOW (and to send) — only a stored page can
-     * carry one. It is shown regardless of the spinner: a language change
-     * neither hides nor deletes it; only a new ✦ with a changed language (or
-     * raw text) overwrites it, and a raw edit or a replacement polish discards
-     * it in the store. Promote and the long-press clear keep it.
+     * #271/#302 Q6/#305: the summary to SHOW (and to send) — only a stored
+     * page can carry one. It is shown regardless of the spinner: a language
+     * change neither hides nor deletes it. #305: raw edits, replacement
+     * polish, promote and the long-press clear all keep it in the store; only
+     * a new ✦ overwrites it (or deletes it when the run yields no summary).
      */
     private fun summaryOf(page: WorkbenchPage?): String? {
         val dictation = (page as? WorkbenchPage.Stored)?.dictation ?: return null
@@ -2384,7 +2379,8 @@ class WorkbenchActivity : Activity() {
         rawTop.language.setText(item, false)
         // #302 Q12: measure the new text width after the pick.
         rawTop.refreshLanguageWidth()
-        // #302 Q6: the summary stays visible on a spinner change; updateChrome
+        // #302 Q6/#305: the summary stays visible on a spinner change — the
+        // next ✦ replaces it with a fresh one in the new language; updateChrome
         // keeps the enable state and the line in sync.
         updateChrome()
     }
@@ -2446,34 +2442,25 @@ class WorkbenchActivity : Activity() {
         polishJob = scope.launch {
             val result = runCatching { polishRunner(raw, polishLanguage) }
                 .getOrElse { Result.failure(it) }
-            result.onSuccess { polished ->
-                // #271/#302 Q6: the summary is a polish ARTIFACT and is
-                // produced in the SAME ✦ run — one headline per (text,
-                // language). A stored one that still matches this language is
-                // reused (no second round-trip); a spinner change alone keeps
-                // it, a new ✦ in another language writes a fresh one.
-                //
-                // SEQUENTIAL on purpose: the text to summarize is the polish
-                // RESULT (the text that would be shared), so it cannot be asked
-                // for in parallel. `polishing` stays true across both requests —
-                // the dimmed ✦ covers the longer in-flight time honestly.
-                val summary = storedSummaryFor(id)
-                    ?: runCatching { summaryRunner(polished) }
-                        .getOrElse { Result.failure(it) }
-                        .getOrNull()
-                        ?.takeIf { it.isNotBlank() }
+            result.onSuccess { polishResult ->
                 polishing = false
+                // #305: polish and a FRESH headline come from ONE combined
+                // request per ✦ run (no reuse of a stored summary). `polishing`
+                // and the ✦ rotation cover the whole run (one request in the
+                // happy path, two only on the parse fallback).
+                //
                 // D9/#271: polished text and headline are written in ONE call
                 // (one stamp bump, both visible at the same moment); the result
                 // is delivered to the clipboard, Raw is untouched. The clipboard
                 // keeps the polished text — the headline is a title, not a body.
-                store.applyPolish(id, polished, summary, polishLanguage)
+                // A missing/blank summary clears the stored headline (F2).
+                store.applyPolish(id, polishResult.text, polishResult.summary, polishLanguage)
                 reload(Selection.Stored(id))
-                deliver(polished, notify = true)
+                deliver(polishResult.text, notify = true)
             }.onFailure {
-                // Keep the previous polished text — a failed call never
-                // destroys the dictation (and a stored summary over it stays
-                // valid; nothing is written at all, #271 N1).
+                // Keep the previous polished text AND its summary — a failed
+                // call never destroys the dictation, nothing is written at all
+                // (#271 N1/#305 F1).
                 polishing = false
                 Toasts.show(
                     this@WorkbenchActivity,
@@ -2482,19 +2469,6 @@ class WorkbenchActivity : Activity() {
             }
             updateChrome()
         }
-    }
-
-    /**
-     * #271/#302 Q6: the summary already stored for this dictation **in the
-     * language the spinner holds now** — `null` when there is none, so the ✦
-     * run asks for a new one. Same language AND unchanged raw reuses it (no
-     * second LLM call; a raw edit clears the stored summary, so an unchanged
-     * raw is implied by its presence). A language change asks afresh.
-     */
-    private fun storedSummaryFor(id: String): String? {
-        val dictation = storedById(id) ?: return null
-        val summary = dictation.summary?.takeIf { it.isNotBlank() } ?: return null
-        return summary.takeIf { dictation.summaryLanguage == polishLanguage }
     }
 
     // ----------------------------------------------------- promote / empty
@@ -2572,14 +2546,14 @@ class WorkbenchActivity : Activity() {
         if (raw != current.raw) {
             val updated = store.updateRaw(id, raw)
             showPolished(updated?.polished.orEmpty())
-            // Review B1 (#271): the store just dropped the derived summary with
-            // the polished slot, and the #271 readers (`summaryOf` /
-            // `summaryOfShownPage`, `storedSummaryFor`) read THIS cache — and
-            // this commit runs directly before a ✦ or a share. Without the
-            // swap an edit inside the 500 ms draft debounce would reuse the
-            // headline of the text it just replaced: the ✦ run would skip its
-            // summary request and write the old headline over the new text, and
-            // the share would send it as the title.
+            // Review B1 (#271/#305): the store drops the polished slot (and
+            // keeps the summary), and the readers (`summaryOf` /
+            // `summaryOfShownPage`) read THIS cache — and this commit runs
+            // directly before a ✦ or a share. The swap keeps the page cache
+            // equal to the store: the share sends the NEW raw with the KEPT
+            // summary that `commitEdits` just preserved, and the ✦ run sees
+            // the edited raw. An edit inside the 500 ms draft debounce must
+            // never leave the cache behind the store.
             //
             // The in-place swap (never a re-merge) follows `persistRawDraft`:
             // the page under the user must not jump while typing (#173), and
@@ -2630,10 +2604,11 @@ class WorkbenchActivity : Activity() {
         val current = storedById(id) ?: return
         if (raw == current.raw) return
         val updated = store.updateRaw(id, raw) ?: return
-        // A raw edit discards the polished slot — show that immediately instead
-        // of on the next focus change. The page object is swapped in place so a
-        // second keystroke compares against the stored text (no redundant write)
-        // without reordering the ring.
+        // A raw edit discards the polished slot (the summary stays, #305) —
+        // show that immediately instead of on the next focus change. The page
+        // object is swapped in place so a second keystroke compares against the
+        // stored text (no redundant write) without reordering the ring, and the
+        // cache keeps the kept summary for the stamp and the share.
         showPolished(updated.polished.orEmpty())
         pages = pages.map { page ->
             if (page is WorkbenchPage.Stored && page.dictation.id == id) {

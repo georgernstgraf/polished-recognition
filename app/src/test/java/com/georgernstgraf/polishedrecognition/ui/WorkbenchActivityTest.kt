@@ -17,6 +17,7 @@ import com.georgernstgraf.polishedrecognition.dictation.DictationStore
 import com.georgernstgraf.polishedrecognition.network.NetworkGate
 import com.georgernstgraf.polishedrecognition.network.ReconnectMonitor
 import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
+import com.georgernstgraf.polishedrecognition.pipeline.TranscriptionPipeline
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.georgernstgraf.polishedrecognition.recovery.RecoveryCoordinator
 import com.google.common.truth.Truth.assertThat
@@ -661,7 +662,7 @@ class WorkbenchActivityTest {
     fun `a raw edit discards the polished text and persists on leaving`() {
         val store = seed("filler", "raw text")
         val id = store.loadAll().last().id
-        store.updatePolished(id, "polished text")
+        store.applyPolish(id, "polished text", "the headline", null)
         val controller = Robolectric.buildActivity(WorkbenchActivity::class.java).setup()
         val activity = controller.get()
         activity.showNewest()
@@ -672,7 +673,10 @@ class WorkbenchActivityTest {
         val saved = DictationStore(context).loadAll().first { it.id == id }
         assertThat(saved.raw).isEqualTo("raw edited")
         assertThat(saved.polished).isNull()
+        // #305: the summary survives the edit and stays on the line.
+        assertThat(saved.summary).isEqualTo("the headline")
         assertThat(activity.polished().text.toString()).isEmpty()
+        assertThat(activity.stamp()).startsWith("the headline (")
     }
 
     @Test
@@ -681,7 +685,9 @@ class WorkbenchActivityTest {
         store.updatePolished(store.loadAll().last().id, "old polish")
         val activity = launch()
         activity.showNewest()
-        activity.polishRunner = { _, _ -> Result.success("must not run") }
+        activity.polishRunner = { _, _ ->
+            Result.success(TranscriptionPipeline.PolishResult("must not run"))
+        }
         val raw = activity.raw()
 
         raw.setText("raw text, typed")
@@ -702,11 +708,8 @@ class WorkbenchActivityTest {
         activity.polishRunner = { text, language ->
             seenText = text
             seenLanguage = language
-            Result.success("polished text")
+            Result.success(TranscriptionPipeline.PolishResult("polished text", "the headline"))
         }
-        // #271: the ✦ run carries a second request — injected so the run stays
-        // network-free and synchronous like the polish seam.
-        activity.summaryRunner = { Result.success("the headline") }
         // The language row is picked for real (the shared adapter's label
         // click); index 1 is "English" in LanguageOptions.buildLanguageList.
         activity.clickLanguageRowIn(R.id.raw_bar_top, languagePosition("English"))
@@ -721,6 +724,7 @@ class WorkbenchActivityTest {
         val saved = store.loadAll().last()
         assertThat(saved.raw).isEqualTo("raw text")
         assertThat(saved.polished).isEqualTo("polished text")
+        assertThat(saved.summary).isEqualTo("the headline")
         assertThat(clipboardText()).isEqualTo("polished text")
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_promote)).isTrue()
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_copy)).isTrue()
@@ -741,10 +745,8 @@ class WorkbenchActivityTest {
         var seenText: String? = null
         activity.polishRunner = { text, _ ->
             seenText = text
-            Result.success("polished text")
+            Result.success(TranscriptionPipeline.PolishResult("polished text", "the headline"))
         }
-        // #271: the second request of the run — injected, see above.
-        activity.summaryRunner = { Result.success("the headline") }
 
         activity.raw().setText("raw text, edited")
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
@@ -863,7 +865,7 @@ class WorkbenchActivityTest {
         var seenLanguage: String? = "unset"
         activity.polishRunner = { _, language ->
             seenLanguage = language
-            Result.success("polished")
+            Result.success(TranscriptionPipeline.PolishResult("polished"))
         }
 
         // The row-label click of the shared adapter is the picker.
@@ -1040,9 +1042,8 @@ class WorkbenchActivityTest {
         seed("filler", "raw text")
         val activity = launch()
         activity.showNewest()
-        val gate = CompletableDeferred<Result<String>>()
+        val gate = CompletableDeferred<Result<TranscriptionPipeline.PolishResult>>()
         activity.polishRunner = { _, _ -> gate.await() }
-        activity.summaryRunner = { Result.success("the headline") }
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
         idle()
@@ -1056,7 +1057,7 @@ class WorkbenchActivityTest {
         // #302 Q10: the star rotates while a polish runs.
         assertThat(activity.isPolishRotationRunning()).isTrue()
 
-        gate.complete(Result.success("done"))
+        gate.complete(Result.success(TranscriptionPipeline.PolishResult("done")))
         idle()
 
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isTrue()
@@ -1073,9 +1074,8 @@ class WorkbenchActivityTest {
         seed("filler", "raw text")
         val activity = launch()
         activity.showNewest()
-        val gate = CompletableDeferred<Result<String>>()
+        val gate = CompletableDeferred<Result<TranscriptionPipeline.PolishResult>>()
         activity.polishRunner = { _, _ -> gate.await() }
-        activity.summaryRunner = { Result.success("the headline") }
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
         idle()
@@ -1093,11 +1093,10 @@ class WorkbenchActivityTest {
             .isEqualTo(0f)
     }
 
-    // ---- #271: the summary is a polish artifact --------------------------
+    // ---- #271/#305: the summary is a polish artifact ---------------------
 
     /**
-     * One ✦ run = polish, then the summary OF THE POLISH RESULT (sequential:
-     * the headline describes the text that would be shared), written in ONE
+     * #305: one ✦ run = ONE combined polish+summary request, written in ONE
      * store call and shown on the when-line.
      */
     @Test
@@ -1106,17 +1105,16 @@ class WorkbenchActivityTest {
         val activity = launch()
         activity.showNewest()
         val seen = mutableListOf<String>()
-        activity.polishRunner = { _, _ -> Result.success("polished text") }
-        activity.summaryRunner = { text ->
+        activity.polishRunner = { text, _ ->
             seen += text
-            Result.success("the headline")
+            Result.success(TranscriptionPipeline.PolishResult("polished text", "the headline"))
         }
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
         idle()
 
-        // The summary input is the polish RESULT, not the raw text.
-        assertThat(seen).containsExactly("polished text")
+        // The one runner receives the raw text and returns both parts.
+        assertThat(seen).containsExactly("raw text")
         val saved = store.loadAll().last()
         assertThat(saved.polished).isEqualTo("polished text")
         assertThat(saved.summary).isEqualTo("the headline")
@@ -1128,17 +1126,16 @@ class WorkbenchActivityTest {
         assertThat(activity.stamp()).endsWith("· 2 words)")
     }
 
-    /** "1× pro Sprache": an unchanged text in the same language reuses the slot. */
+    /** #305: every ✦ asks for a fresh summary — no stored-summary reuse. */
     @Test
-    fun `a second polish in the same language reuses the stored summary`() {
+    fun `a second polish in the same language asks again and stores the fresh summary`() {
         val store = seed("filler", "raw text")
         val activity = launch()
         activity.showNewest()
-        var summaryCalls = 0
-        activity.polishRunner = { _, _ -> Result.success("polished text") }
-        activity.summaryRunner = {
-            summaryCalls++
-            Result.success("the headline")
+        var runs = 0
+        activity.polishRunner = { _, _ ->
+            runs++
+            Result.success(TranscriptionPipeline.PolishResult("polished text", "headline $runs"))
         }
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
@@ -1146,8 +1143,8 @@ class WorkbenchActivityTest {
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
         idle()
 
-        assertThat(summaryCalls).isEqualTo(1)
-        assertThat(store.loadAll().last().summary).isEqualTo("the headline")
+        assertThat(runs).isEqualTo(2)
+        assertThat(store.loadAll().last().summary).isEqualTo("headline 2")
     }
 
     /** A spinner change makes the stored headline stale — the next ✦ renews it. */
@@ -1157,10 +1154,11 @@ class WorkbenchActivityTest {
         val activity = launch()
         activity.showNewest()
         val seen = mutableListOf<String>()
-        activity.polishRunner = { _, _ -> Result.success("polished text") }
-        activity.summaryRunner = { text ->
-            seen += activity.polishLanguage ?: "keep"
-            Result.success("headline ${seen.size}")
+        activity.polishRunner = { _, language ->
+            seen += language ?: "keep"
+            Result.success(
+                TranscriptionPipeline.PolishResult("polished text", "headline ${seen.size}")
+            )
         }
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
@@ -1178,38 +1176,40 @@ class WorkbenchActivityTest {
         assertThat(activity.stamp()).startsWith("headline 2 (")
     }
 
-    /** A failed polish spends NO summary request and writes nothing. */
+    /** #305 F1: a failed run writes nothing — old polished text AND old summary stay. */
     @Test
     fun `a failed polish asks for no summary`() {
         val store = seed("filler", "raw text")
-        store.applyPolish(store.loadAll().last().id, "old polish", "old headline", null)
+        store.applyPolish(store.loadAll().last().id, "old polish", "old headline", "English")
         val activity = launch()
         activity.showNewest()
-        var summaryCalls = 0
-        activity.polishRunner = { _, _ -> Result.failure(java.io.IOException("offline")) }
-        activity.summaryRunner = {
-            summaryCalls++
-            Result.success("must not run")
+        var runs = 0
+        activity.polishRunner = { _, _ ->
+            runs++
+            Result.failure(java.io.IOException("offline"))
         }
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
         idle()
 
-        assertThat(summaryCalls).isEqualTo(0)
-        // The store is untouched (plan N1): the old headline stays valid over
-        // the old polished text.
-        assertThat(store.loadAll().last().summary).isEqualTo("old headline")
-        assertThat(store.loadAll().last().polished).isEqualTo("old polish")
+        assertThat(runs).isEqualTo(1)
+        // The store is untouched (plan N1/F1): the old headline stays valid
+        // over the old polished text.
+        val saved = store.loadAll().last()
+        assertThat(saved.summary).isEqualTo("old headline")
+        assertThat(saved.summaryLanguage).isEqualTo("English")
+        assertThat(saved.polished).isEqualTo("old polish")
     }
 
-    /** A failed summary keeps the polish, stores no headline and says nothing. */
+    /** #305 F1: a missing summary keeps the polish, stores no headline, says nothing. */
     @Test
     fun `a failed summary keeps the polish and shows no toast`() {
         val store = seed("filler", "raw text")
         val activity = launch()
         activity.showNewest()
-        activity.polishRunner = { _, _ -> Result.success("polished text") }
-        activity.summaryRunner = { Result.failure(java.io.IOException("offline")) }
+        activity.polishRunner = { _, _ ->
+            Result.success(TranscriptionPipeline.PolishResult("polished text", null))
+        }
         org.robolectric.shadows.ShadowToast.reset()
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
@@ -1230,8 +1230,9 @@ class WorkbenchActivityTest {
         val store = seed("filler", "raw text")
         val activity = launch()
         activity.showNewest()
-        activity.polishRunner = { _, _ -> Result.success("polished text") }
-        activity.summaryRunner = { Result.success("   ") }
+        activity.polishRunner = { _, _ ->
+            Result.success(TranscriptionPipeline.PolishResult("polished text", "   "))
+        }
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
         idle()
@@ -1241,9 +1242,30 @@ class WorkbenchActivityTest {
         assertThat(saved.summary).isNull()
     }
 
-    /** A raw edit discards the headline with the polished slot (no stale title). */
+    /** #305 F2: a run without a summary deletes a previously stored headline. */
     @Test
-    fun `a raw edit removes the summary from the store and the line`() {
+    fun `a polish result without a summary clears the previous headline`() {
+        val store = seed("filler", "raw text")
+        store.applyPolish(store.loadAll().last().id, "old polish", "old headline", "English")
+        val activity = launch()
+        activity.showNewest()
+        activity.polishRunner = { _, _ ->
+            Result.success(TranscriptionPipeline.PolishResult("polished text", null))
+        }
+
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
+        idle()
+
+        val saved = store.loadAll().last()
+        assertThat(saved.polished).isEqualTo("polished text")
+        assertThat(saved.summary).isNull()
+        assertThat(saved.summaryLanguage).isNull()
+        assertThat(activity.stamp()).doesNotContain("old headline")
+    }
+
+    /** #305: a raw edit keeps the headline in the store and on the line. */
+    @Test
+    fun `a raw edit keeps the summary in the store and on the line`() {
         val store = seed("filler", "raw text")
         store.applyPolish(store.loadAll().last().id, "polished text", "the headline", null)
         val activity = launch()
@@ -1256,17 +1278,14 @@ class WorkbenchActivityTest {
         raw.onFocusChangeListener.onFocusChange(raw, false)
         idle()
 
-        assertThat(store.loadAll().last().summary).isNull()
-        assertThat(activity.stamp()).doesNotContain("the headline")
+        assertThat(store.loadAll().last().summary).isEqualTo("the headline")
+        assertThat(activity.stamp()).startsWith("the headline (")
     }
 
     /**
-     * Review B1 (#271): an edit followed IMMEDIATELY by the ✦ — inside the
-     * 500 ms draft debounce, without leaving the field — must not reuse the
-     * headline of the text it just replaced. `commitEdits` writes the raw text
-     * (and drops the summary in the store), so the readers of the page cache
-     * have to see that same dictation, or the run skips the summary request and
-     * writes the stale headline over the new text.
+     * #305: an edit followed IMMEDIATELY by the ✦ — inside the 500 ms draft
+     * debounce, without leaving the field — runs on the edited raw and writes a
+     * fresh headline; the previous headline never survives as the result.
      */
     @Test
     fun `a raw edit right before polish does not reuse the stale headline`() {
@@ -1274,11 +1293,12 @@ class WorkbenchActivityTest {
         store.applyPolish(store.loadAll().last().id, "old polish", "old headline", null)
         val activity = launch()
         activity.showNewest()
-        var summaryCalls = 0
-        activity.polishRunner = { _, _ -> Result.success("polished text") }
-        activity.summaryRunner = {
-            summaryCalls++
-            Result.success("fresh headline")
+        var runs = 0
+        activity.polishRunner = { text, _ ->
+            runs++
+            Result.success(
+                TranscriptionPipeline.PolishResult("polished text", "fresh headline for $text")
+            )
         }
 
         activity.raw().setText("raw text, edited")
@@ -1286,11 +1306,11 @@ class WorkbenchActivityTest {
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
         idle()
 
-        assertThat(summaryCalls).isEqualTo(1)
+        assertThat(runs).isEqualTo(1)
         val saved = store.loadAll().last()
         assertThat(saved.raw).isEqualTo("raw text, edited")
         assertThat(saved.polished).isEqualTo("polished text")
-        assertThat(saved.summary).isEqualTo("fresh headline")
+        assertThat(saved.summary).isEqualTo("fresh headline for raw text, edited")
     }
 
     /**

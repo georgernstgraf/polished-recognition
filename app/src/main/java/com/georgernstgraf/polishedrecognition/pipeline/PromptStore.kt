@@ -34,10 +34,12 @@ class PromptStore(context: Context) {
     val targetLanguageClauseTemplate: String get() = get(KEY_TRANSLATE)
 
     /**
-     * #271: the headline prompt — the instruction behind the share title
+     * #271/#305: the headline prompt — the instruction behind the share title
      * (`Intent.EXTRA_SUBJECT`) and the Workbench's overview line. Editable
-     * like the other two; an empty value is the off switch (the pipeline
-     * sends no request then, see `TranscriptionPipeline.summarize`).
+     * like the other two; since #305 it travels inside the combined ✦ request
+     * (`TranscriptionPipeline.polishWithSummary`) and serves the separate
+     * fallback request, and an empty value is the off switch (no summary is
+     * requested or stored).
      */
     val summaryPrompt: String get() = get(KEY_SUMMARY)
 

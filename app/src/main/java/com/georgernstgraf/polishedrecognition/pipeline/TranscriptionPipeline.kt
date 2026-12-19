@@ -8,12 +8,16 @@ import com.georgernstgraf.polishedrecognition.config.LanguageMapper
 import com.georgernstgraf.polishedrecognition.config.LlmProviderConfig
 import com.georgernstgraf.polishedrecognition.config.SttProviderConfig
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
+import com.google.gson.Gson
 import com.google.gson.GsonBuilder
+import com.google.gson.stream.JsonReader
+import com.google.gson.stream.JsonToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.Response
 import java.io.File
+import java.io.StringReader
 
 class TranscriptionPipeline(
     private val getSttApi: (String) -> OpenAiSttApiService,
@@ -47,6 +51,25 @@ class TranscriptionPipeline(
         val languageProbability: Float? = null,
         val chunkCount: Int = 1,
         val chunkLengths: List<Int> = listOf(text.length)
+    )
+
+    /**
+     * #305: the result of one ✦ run — the polished text and, when the summary
+     * prompt is non-empty and the model provided one, the fresh headline.
+     * `summary = null` is a legitimate result (empty summary prompt, or the
+     * optional summary part failed in the fallback, F1).
+     */
+    data class PolishResult(
+        val text: String,
+        val summary: String? = null
+    )
+
+    private val gson = Gson()
+
+    /** #305: typed DTO with nullable fields for the combined JSON answer. */
+    private data class CombinedPolishDto(
+        val text: String? = null,
+        val summary: String? = null
     )
 
     sealed class TranscriptionStage {
@@ -287,41 +310,107 @@ class TranscriptionPipeline(
             if (!canReach(llmConfig.baseUrl)) {
                 return@withContext Result.failure(localNetworkFailure())
             }
-            // No STT result exists for a re-polish, so the source-language
-            // clause is dropped (the prompt template treats "" as "omit").
-            val systemPrompt = promptStore.systemPrompt
-                .replace("{{source_language_clause}}", "")
-                .replace("{{target_language_clause}}", targetLanguageClause(targetLanguage))
-                .replace(Regex("\n{3,}"), "\n\n")
-                .trim()
-            val userPrompt = promptStore.userPromptTemplate.replace("{{text}}", text)
-            val request = ChatRequest(
-                model = llmConfig.model,
-                messages = listOf(
-                    ChatMessage(role = "system", content = systemPrompt),
-                    ChatMessage(role = "user", content = userPrompt)
-                ),
-                reasoningEffort = llmConfig.reasoningEffort
+            executeChat(
+                systemPrompt = polishSystemPrompt(targetLanguage),
+                userPrompt = promptStore.userPromptTemplate.replace("{{text}}", text),
+                llmConfig = llmConfig
             )
-            logger?.log("llm-prompt", GsonBuilder().setPrettyPrinting().create().toJson(request))
-            val response = getChatApi(llmConfig.baseUrl).chatSync(
-                authorization = "Bearer ${llmConfig.apiToken}",
-                request = request
-            ).execute()
-            if (!response.isSuccessful || response.body() == null) {
-                return@withContext Result.failure(llmFailure(response))
-            }
-            Result.success(response.body()!!.getContent().trim())
         }
 
     /**
-     * #271: the one-line **headline** of a text — the share title
+     * #305: **the one ✦ run** — polish and a fresh headline in ONE chat
+     * request, provider-agnostic (no `response_format`/JSON mode; the output
+     * format is an instruction in the system prompt and is parsed tolerantly).
+     *
+     * The gates run ONCE before the request, in the order empty text → missing
+     * LLM provider → `isOnline()` → `canReach(baseUrl)`. An empty
+     * [PromptStore.summaryPrompt] remains the off switch: exactly one plain
+     * polish request, `summary = null`.
+     *
+     * An HTTP/provider/body error is returned as a failure without a fallback
+     * (F5). Only an unparseable 2xx answer (including an empty body) triggers
+     * exactly ONE fallback: the plain [polish] plus — when the summary prompt
+     * is non-empty — the separate [summarize] on the polish result. Those two
+     * methods re-check the network gates themselves; if the plain polish fails
+     * the run fails and nothing is written, while a failed separate summary
+     * still returns the polished text with `summary = null` (F1, no toast).
+     *
+     * Deliberately independent of `raw_mode`, no `onOutcome` (not a
+     * transcription) and no line wrap (the caller owns delivery, #296).
+     */
+    suspend fun polishWithSummary(
+        rawText: String,
+        targetLanguage: String?
+    ): Result<PolishResult> = withContext(Dispatchers.IO) {
+        val text = rawText.trim()
+        if (text.isEmpty()) return@withContext Result.failure(
+            Exception("nothing to polish")
+        )
+        val llmConfig = settingsStore.llmProvider ?: return@withContext Result.failure(
+            Exception("LLM provider not configured")
+        )
+        // #186/#246: the same two gates as polish/summarize, in the same order,
+        // checked ONCE for the combined request.
+        if (!isOnline()) return@withContext Result.failure(offlineFailure())
+        if (!canReach(llmConfig.baseUrl)) {
+            return@withContext Result.failure(localNetworkFailure())
+        }
+        val summaryPrompt = promptStore.summaryPrompt.trim()
+        val userPrompt = promptStore.userPromptTemplate.replace("{{text}}", text)
+
+        if (summaryPrompt.isBlank()) {
+            // The empty summary prompt is the off switch: one plain polish
+            // request, no summary instruction and no JSON contract.
+            return@withContext executeChat(
+                systemPrompt = polishSystemPrompt(targetLanguage),
+                userPrompt = userPrompt,
+                llmConfig = llmConfig
+            ).map { PolishResult(it, null) }
+        }
+
+        val combinedSystemPrompt = buildString {
+            append(polishSystemPrompt(targetLanguage))
+            append("\n\n")
+            append(summaryPrompt)
+            append("\n\n")
+            append(COMBINED_OUTPUT_CONTRACT)
+        }
+        val combined = executeChat(
+            systemPrompt = combinedSystemPrompt,
+            userPrompt = userPrompt,
+            llmConfig = llmConfig
+        )
+        // F5: an HTTP/provider/body error is the run's failure — no fallback.
+        val combinedContent = combined.getOrElse { return@withContext Result.failure(it) }
+
+        parseCombined(combinedContent)?.let { return@withContext Result.success(it) }
+
+        // Unparseable 2xx answer (including an empty body): exactly one
+        // fallback over the existing public methods. They re-check the gates
+        // on purpose (F5): if the network dropped in the meantime they fail as
+        // they always did.
+        val polished = polish(text, targetLanguage).getOrElse { error ->
+            return@withContext Result.failure(error)
+        }
+        val summary = runCatching { summarize(polished) }
+            .getOrElse { Result.failure(it) }
+            .getOrNull()
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+        Result.success(PolishResult(polished, summary))
+    }
+
+    /**
+     * #271/#305: the one-line **headline** of a text — the share title
      * (`Intent.EXTRA_SUBJECT`) and the Workbench overview line.
      *
-     * The same gates as [polish] (this is a second request to the same LLM
-     * endpoint), and deliberately nothing else: no line wrap (a headline is one
-     * line), no `onOutcome` (the summary is not a transcription), no raw-mode
-     * branch (the caller decides whether it asks at all).
+     * #305: since the ✦ run sends polish and summary in one request
+     * ([polishWithSummary]), this is the fallback helper for an unparseable
+     * combined answer, and keeps its standalone contract (the same gates as
+     * [polish], in the same order), deliberately nothing else: no line wrap
+     * (a headline is one line), no `onOutcome` (the summary is not a
+     * transcription), no raw-mode branch (the caller decides whether it asks
+     * at all).
      *
      * The instruction is the editable [PromptStore.summaryPrompt]; an EMPTY
      * prompt is the off switch — no request is spent, the caller stores no
@@ -343,11 +432,41 @@ class TranscriptionPipeline(
         if (!canReach(llmConfig.baseUrl)) {
             return@withContext Result.failure(localNetworkFailure())
         }
-        val userPrompt = promptStore.userPromptTemplate.replace("{{text}}", body)
+        executeChat(
+            systemPrompt = summaryPrompt.trim(),
+            userPrompt = promptStore.userPromptTemplate.replace("{{text}}", body),
+            llmConfig = llmConfig
+        )
+    }
+
+    /**
+     * The polish system prompt with the source-language clause dropped (no
+     * STT result exists for a ✦ run) and the per-dictation target language
+     * clause resolved — shared by [polish] and [polishWithSummary].
+     */
+    private fun polishSystemPrompt(targetLanguage: String?): String =
+        promptStore.systemPrompt
+            .replace("{{source_language_clause}}", "")
+            .replace("{{target_language_clause}}", targetLanguageClause(targetLanguage))
+            .replace(Regex("\n{3,}"), "\n\n")
+            .trim()
+
+    /**
+     * #305: THE chat call — builds the request (model, system + user message,
+     * `reasoningEffort`; no provider-specific fields), logs the exact request
+     * to `llm-prompt` and executes it. HTTP/provider/body errors become a
+     * failure via [llmFailure]; a 2xx answer is returned trimmed (possibly
+     * empty — the combined path treats that as unparseable).
+     */
+    private fun executeChat(
+        systemPrompt: String,
+        userPrompt: String,
+        llmConfig: LlmProviderConfig
+    ): Result<String> {
         val request = ChatRequest(
             model = llmConfig.model,
             messages = listOf(
-                ChatMessage(role = "system", content = summaryPrompt.trim()),
+                ChatMessage(role = "system", content = systemPrompt),
                 ChatMessage(role = "user", content = userPrompt)
             ),
             reasoningEffort = llmConfig.reasoningEffort
@@ -358,9 +477,112 @@ class TranscriptionPipeline(
             request = request
         ).execute()
         if (!response.isSuccessful || response.body() == null) {
-            return@withContext Result.failure(llmFailure(response))
+            return Result.failure(llmFailure(response))
         }
-        Result.success(response.body()!!.getContent().trim())
+        return Result.success(response.body()!!.getContent().trim())
+    }
+
+    /**
+     * #305: parses the combined answer into a [PolishResult], or `null` when
+     * the answer is not usable JSON (which triggers the one fallback).
+     *
+     * Accepts plain JSON, markdown-fenced JSON and JSON surrounded by prose by
+     * extracting balanced `{...}` candidates (string- and escape-aware), then
+     * parsing each strictly (no lenient mode) after normalizing unescaped
+     * CR/LF/TAB inside JSON string literals. A missing `text` field is a parse
+     * error; a present blank `text` (with blank summary) is the legitimate
+     * "hallucinated transcription" answer (#305 N3). A missing/blank/null
+     * summary becomes `null`, never `""`.
+     */
+    private fun parseCombined(content: String): PolishResult? {
+        if (content.isBlank()) return null
+        for (candidate in jsonObjectCandidates(content)) {
+            val dto = parseStrictDto(normalizeControlCharsInStrings(candidate)) ?: continue
+            val text = dto.text ?: continue
+            val summary = dto.summary?.trim()?.takeIf { it.isNotBlank() }
+            return PolishResult(text = text.trim(), summary = summary)
+        }
+        return null
+    }
+
+    private fun parseStrictDto(json: String): CombinedPolishDto? =
+        runCatching {
+            val reader = JsonReader(StringReader(json))
+            reader.isLenient = false
+            val dto = gson.getAdapter(CombinedPolishDto::class.java).read(reader)
+            if (reader.peek() == JsonToken.END_DOCUMENT) dto else null
+        }.getOrNull()
+
+    /** All balanced `{...}` spans of [content], ignoring braces inside strings. */
+    private fun jsonObjectCandidates(content: String): List<String> {
+        val candidates = mutableListOf<String>()
+        var start = -1
+        var depth = 0
+        var inString = false
+        var escaped = false
+        content.forEachIndexed { index, c ->
+            if (inString) {
+                when {
+                    escaped -> escaped = false
+                    c == '\\' -> escaped = true
+                    c == '"' -> inString = false
+                }
+            } else {
+                when (c) {
+                    '"' -> if (depth > 0) inString = true
+                    '{' -> {
+                        if (depth == 0) start = index
+                        depth++
+                    }
+                    '}' -> if (depth > 0) {
+                        depth--
+                        if (depth == 0 && start >= 0) {
+                            candidates += content.substring(start, index + 1)
+                            start = -1
+                        }
+                    }
+                }
+            }
+        }
+        return candidates
+    }
+
+    /**
+     * Replaces unescaped CR/LF/TAB inside JSON string literals with their
+     * escape sequences; outside strings the text is untouched. Strict parsing
+     * still rejects anything else malformed.
+     */
+    private fun normalizeControlCharsInStrings(json: String): String {
+        val out = StringBuilder(json.length + 8)
+        var inString = false
+        var escaped = false
+        for (c in json) {
+            if (inString) {
+                if (escaped) {
+                    escaped = false
+                    out.append(c)
+                } else {
+                    when (c) {
+                        '\\' -> {
+                            escaped = true
+                            out.append(c)
+                        }
+                        '"' -> {
+                            inString = false
+                            out.append(c)
+                        }
+                        '\n' -> out.append("\\n")
+                        '\r' -> out.append("\\r")
+                        '\t' -> out.append("\\t")
+                        else -> out.append(c)
+                    }
+                }
+            } else {
+                if (c == '"') inString = true
+                out.append(c)
+            }
+        }
+        return out.toString()
     }
 
     /**
@@ -466,6 +688,18 @@ class TranscriptionPipeline(
     )
 
     companion object {
+        /**
+         * #305 F3: the final output contract of the combined request — a code
+         * constant, NOT in `prompts.json` (no new key, no schema change). It is
+         * language-neutral (the summary prompt stays editable) and binds the
+         * summary's language to the `text` field (the cleaned-up transcription),
+         * not to the raw input, because the user carrier carries the raw text
+         * while `{{target_language_clause}}` may request another output language.
+         */
+        private val COMBINED_OUTPUT_CONTRACT = """
+            OUTPUT CONTRACT: Reply with ONLY one JSON object and nothing else — no markdown fence, no commentary — of the form {"text": "<cleaned-up transcription>", "summary": "<headline>"}. "text" is the result of the cleaning instructions above. "summary" is the headline for that cleaned-up transcription, following the summary instructions above; it MUST be written in the same language as the "text" field (the cleaned-up transcription), even when the input text was in another language. Both fields follow the output-language instruction above.
+        """.trimIndent()
+
         private fun isLanguageUnknown(raw: String?): Boolean {
             val v = raw?.trim()
             return v.isNullOrBlank() || v.equals("unknown", ignoreCase = true)

@@ -14,13 +14,14 @@ import kotlin.random.Random
  * [polished] is `null` until a polish arrives; a raw edit discards it
  * (inherited desktop rule, enforced by [DictationStore.updateRaw]).
  *
- * #271/#302: [summary] and [summaryLanguage] are the headline (the share title
- * and the Workbench overview line) and the language it was written in. They
- * are DERIVED from the polish run that produced them (`null` language is a
- * legitimate value: "keep the text's language"). #302 Q6/Q7: a spinner change
- * never hides or deletes the summary; a raw edit and a replacement polish
- * discard it with the polished slot, while promote and the long-press clear
- * ([DictationStore.clearPolishedKeepingSummary]) keep it.
+ * #271/#302/#305: [summary] and [summaryLanguage] are the headline (the share
+ * title and the Workbench overview line) and the language it was written in.
+ * They are produced by an explicit ✦ run (`null` language is a legitimate
+ * value: "keep the text's language"). #305: editing the dictation details
+ * never changes the summary — a raw edit, a replaced polished slot, promote
+ * and the long-press clear ([DictationStore.clearPolishedKeepingSummary]) all
+ * keep it; only [DictationStore.applyPolish] replaces or deletes it (a blank
+ * or missing summary clears both summary and language).
  *
  * [id] is the file stem: a LOCAL-time prefix plus 8 hex characters, the same
  * shape as a session id (`yyyyMMdd-HHmm-<8hex>`) so a directory listing is
@@ -31,8 +32,10 @@ data class Dictation(
     val raw: String,
     val polished: String? = null,
     /**
-     * #271: the one-line headline of [polished], `null` until a ✦ run produced
-     * it. Never `""` (the store normalizes a blank value to `null`).
+     * #271/#305: the headline of the dictation, produced by a ✦ run, `null`
+     * until one produced it. It survives the polished slot (raw edits,
+     * replacement polish, promote, long-press clear); only a new ✦ replaces or
+     * deletes it. Never `""` (the store normalizes a blank value to `null`).
      */
     val summary: String? = null,
     /**

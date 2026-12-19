@@ -99,13 +99,19 @@ class DictationStoreTest {
     fun `updateRaw discards the polished transcript`() {
         val store = store()
         val dictation = store.append("raw")
-        store.updatePolished(dictation.id, "polished")
+        store.applyPolish(dictation.id, "polished", "headline", "English")
 
         val updated = store.updateRaw(dictation.id, "raw, edited")
 
         assertThat(updated!!.raw).isEqualTo("raw, edited")
         assertThat(updated.polished).isNull()
-        assertThat(store.loadAll().single().polished).isNull()
+        // #305: the summary survives a raw edit.
+        assertThat(updated.summary).isEqualTo("headline")
+        assertThat(updated.summaryLanguage).isEqualTo("English")
+        val reloaded = store.loadAll().single()
+        assertThat(reloaded.polished).isNull()
+        assertThat(reloaded.summary).isEqualTo("headline")
+        assertThat(reloaded.summaryLanguage).isEqualTo("English")
     }
 
     @Test
@@ -437,7 +443,7 @@ class DictationStoreTest {
     }
 
     @Test
-    fun `a raw edit discards the summary together with the polished slot`() {
+    fun `a raw edit keeps the summary and its language`() {
         val store = store()
         val dictation = store.append("raw")
         store.applyPolish(dictation.id, "polished", "headline", "English")
@@ -445,12 +451,12 @@ class DictationStoreTest {
         val updated = store.updateRaw(dictation.id, "raw, edited")
 
         assertThat(updated!!.polished).isNull()
-        assertThat(updated.summary).isNull()
-        assertThat(updated.summaryLanguage).isNull()
+        assertThat(updated.summary).isEqualTo("headline")
+        assertThat(updated.summaryLanguage).isEqualTo("English")
     }
 
     @Test
-    fun `a replaced polished slot takes the summary with it`() {
+    fun `a replaced polished slot keeps the summary and its language`() {
         val store = store()
         val dictation = store.append("raw")
         store.applyPolish(dictation.id, "polished", "headline", "English")
@@ -458,8 +464,27 @@ class DictationStoreTest {
         val updated = store.updatePolished(dictation.id, "another polish")
 
         assertThat(updated!!.polished).isEqualTo("another polish")
-        assertThat(updated.summary).isNull()
-        assertThat(updated.summaryLanguage).isNull()
+        assertThat(updated.summary).isEqualTo("headline")
+        assertThat(updated.summaryLanguage).isEqualTo("English")
+    }
+
+    /** #305: promote then a light raw edit must keep the headline of the text. */
+    @Test
+    fun `a raw edit after promote keeps the summary`() {
+        val store = store()
+        val dictation = store.append("raw")
+        store.applyPolish(dictation.id, "polished text", "headline", "English")
+        store.replaceRawWithPolished(dictation.id)
+
+        val updated = store.updateRaw(dictation.id, "polished text, edited")
+
+        assertThat(updated!!.raw).isEqualTo("polished text, edited")
+        assertThat(updated.polished).isNull()
+        assertThat(updated.summary).isEqualTo("headline")
+        assertThat(updated.summaryLanguage).isEqualTo("English")
+        val reloaded = store.loadAll().single()
+        assertThat(reloaded.summary).isEqualTo("headline")
+        assertThat(reloaded.summaryLanguage).isEqualTo("English")
     }
 
     /**
