@@ -9,10 +9,11 @@ import kotlin.math.sin
  * the alpha pulses. A colour wave between two reds was tried in #232 and
  * rejected — it read as "no blink at all".
  *
- * #232 scope: ONLY the action row pulses (the config row and the transcript
- * stay calm at full opacity). Outside RECORDING the rows are pinned to full
- * opacity so a pause during the dim phase cannot freeze the IME
- * near-invisible (#77).
+ * #232 scope, reduced by #304: ONLY the inner disc of the pause indicator
+ * (`PauseIndicatorDrawable`) pulses; the ring is static and the whole bar
+ * (config row, action icons, transcript) stays calm at full opacity. Outside
+ * RECORDING the inner disc is pinned to full opacity so a pause during the
+ * dim phase cannot freeze it dim (#77).
  */
 object PulseAlphaPolicy {
 

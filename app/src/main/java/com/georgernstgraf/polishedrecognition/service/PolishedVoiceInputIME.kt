@@ -83,6 +83,8 @@ open class PolishedVoiceInputIME : InputMethodService() {
     private var rowButtons: View? = null
     private var sendButton: ImageButton? = null
     private var pauseResumeButton: ImageButton? = null
+    /** #304: the custom ring + inner-disc drawable shown in RECORDING/PAUSED. */
+    private var pauseIndicator: PauseIndicatorDrawable? = null
     private var switchButton: ImageButton? = null
     private var deleteWordButton: ImageButton? = null
     private var flushButton: ImageButton? = null
@@ -326,6 +328,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
         rowButtons = view.findViewById(R.id.ime_row_buttons)
         sendButton = view.findViewById(R.id.ime_send_button)
         pauseResumeButton = view.findViewById(R.id.ime_pause_resume_button)
+        pauseIndicator = PauseIndicatorDrawable(resources.displayMetrics.density)
         switchButton = view.findViewById(R.id.ime_switch_button)
         deleteWordButton = view.findViewById(R.id.ime_delete_word_button)
         flushButton = view.findViewById(R.id.ime_flush_button)
@@ -1861,7 +1864,9 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 ms.setImageResource(R.drawable.ic_send)
                 ms.contentDescription = getString(R.string.ime_send_desc)
                 ms.isEnabled = true
-                pr.setImageResource(R.drawable.ic_pause)
+                // #304: RECORDING shows the custom ring + pulsing red inner
+                // disc instead of the static pause bars.
+                pr.setImageDrawable(pauseIndicator)
                 pr.contentDescription = getString(R.string.ime_pause_desc)
                 pr.isEnabled = true
                 sw.isEnabled = true
@@ -1874,7 +1879,8 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 ms.setImageResource(R.drawable.ic_send)
                 ms.contentDescription = getString(R.string.ime_send_desc)
                 ms.isEnabled = true
-                pr.setImageResource(R.drawable.ic_resume)
+                // #304: PAUSED shows the same ring with a calm foreground disc.
+                pr.setImageDrawable(pauseIndicator)
                 pr.contentDescription = getString(R.string.ime_resume_desc)
                 pr.isEnabled = true
                 sw.isEnabled = true
@@ -1897,6 +1903,10 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 setQuickSettingsVisible(false)
             }
         }
+        // #304: keep the pause indicator configured for every state change
+        // (including a restored PAUSED take, where setFlashing(false) early-
+        // returns without painting).
+        applyAlpha()
         // #201/#204 (owner): a bar with nothing buffered looks like a plain
         // PAUSE at 0:00 — the timer is the only text. The stage line belongs
         // to PROCESSING alone (its events write it); no sentence explains the
@@ -2006,8 +2016,8 @@ open class PolishedVoiceInputIME : InputMethodService() {
         if (active) {
             breathAlpha = BREATH_CEIL
             startBreathing()
-            // #232: paint the first frame immediately — the config row's
-            // static red must not wait for the animator's first update.
+            // #304/#232: paint the first frame immediately — the indicator's
+            // state colour must not wait for the animator's first update.
             applyAlpha()
         } else {
             breathAnimator?.cancel()
@@ -2021,9 +2031,10 @@ open class PolishedVoiceInputIME : InputMethodService() {
         // Volume-independent sine blink (#87): one full BREATH_FLOOR↔
         // BREATH_CEIL round trip per cycle. A linear phase animator driving
         // sin() eases in/out at the extrema naturally — no keyframes, no
-        // dwell, no mic coupling. OWNER DESIGN DECISION (#232, 2026-12-01):
-        // the blink lives in the ALPHA ONLY — the colour stays static red
-        // while the row fades in and out.
+        // dwell, no mic coupling. OWNER DESIGN DECISION (#232, 2026-12-01;
+        // scope reduced to the pause indicator's inner disc by #304): the
+        // blink lives in the ALPHA ONLY — the colour stays static while the
+        // inner disc fades in and out.
         breathAnimator = ValueAnimator.ofFloat(0f, (2f * kotlin.math.PI).toFloat()).apply {
             duration = BREATH_CYCLE_MS
             repeatCount = ValueAnimator.INFINITE
@@ -2041,55 +2052,52 @@ open class PolishedVoiceInputIME : InputMethodService() {
     }
 
     /**
-     * #232: the pulse paint, rewritten. ONLY the action row blinks — as a
-     * colour wave between two opaque reds, so no alpha transparency can ever
-     * composite the red into pink (the owner's #213/#232 finding). The
-     * config row and the transcript stay CALM: full opacity, static red
-     * while RECORDING (the blink's peak colour), the neutral base in every
-     * other state — a pause in the trough leaves no red anywhere (#213).
-     */
-    /**
-     * The pulse paint. OWNER DESIGN DECISION (2026-12-01, #232): the blink
-     * lives EXCLUSIVELY in the ALPHA — the colour is a static state switch
-     * (red while RECORDING, the neutral base otherwise) and only the
-     * action row's alpha pulses (0.3↔1.0, sine #87). The config row and
-     * the transcript stay CALM at full opacity; the transcript wears the
-     * NEUTRAL reading colour in every state (owner finding), the config
-     * row the static recording red. A pause mid-pulse pins everything back
-     * (#213/#77) — no red, no dim can freeze.
+     * The pulse paint (#304, reduced from #232): the WHOLE bar stays neutral
+     * and calm in every state — config row, action icons, timer, stage and
+     * transcript wear the foreground/text colours, full opacity, never red.
+     *
+     * ONLY the inner disc of the pause indicator ([PauseIndicatorDrawable])
+     * carries the state colour — `recording_pulse_red` in RECORDING, the
+     * foreground colour otherwise (PAUSED: a calm foreground disc) — and the
+     * #232 alpha breath (0.3↔1.0 sine #87, alpha ONLY, no colour wave). The
+     * ring stays static at 50 % of the foreground colour. Outside RECORDING
+     * the inner alpha pins to FULL so a pause mid-trough cannot freeze the
+     * disc dim (#77). The button's XML tint stays for the IDLE/PROCESSING
+     * glyphs; the custom drawable ignores it (B1).
      */
     internal fun applyAlpha() {
         val state = controller.state
         val base = resources.getColor(R.color.recording_text_primary, theme)
+        val foreground = resources.getColor(R.color.recording_icon_tint, theme)
         val pulse = resources.getColor(R.color.recording_pulse_red, theme)
-        val color = PulseColorPolicy.target(state, base, pulse)
-        val tint = android.content.res.ColorStateList.valueOf(color)
-        // The calm rows: config row (workbench button, timer, language,
-        // checkbox) —
-        // full opacity, never blinking, static red while RECORDING.
+        val iconTint = android.content.res.ColorStateList.valueOf(foreground)
+        // The calm rows: full opacity in every state, neutral colours only —
+        // no red on the config row, the action icons or the transcript.
         rowTop?.alpha = PulseAlphaPolicy.FULL
-        workbenchButton?.imageTintList = tint
-        recTimer?.setTextColor(color)
-        stageText?.setTextColor(color)
+        rowButtons?.alpha = PulseAlphaPolicy.FULL
+        workbenchButton?.imageTintList = iconTint
+        recTimer?.setTextColor(base)
+        stageText?.setTextColor(base)
         transcriptView?.setTextColor(base)
-        llmCheckbox?.setTextColor(color)
-        llmCheckbox?.buttonTintList = tint
+        llmCheckbox?.setTextColor(base)
+        llmCheckbox?.buttonTintList = android.content.res.ColorStateList.valueOf(base)
         // #232: the spinner's selected item is a plain TextView from the
-        // item layout — tint it along with the rest of the config row
-        // (best-effort: an adapter rebind loses the colour until the next
-        // breath frame re-applies it).
-        (languageSpinner?.selectedView as? TextView)?.setTextColor(color)
-        // The blink row: the ALPHA pulses (the owner's design decision —
-        // alpha changes ONLY, never a colour wave); the colour is the same
-        // static red the config row wears. Outside RECORDING the alpha pins
-        // to full so a pause in the dim phase cannot freeze the row (#77).
-        val a = PulseAlphaPolicy.target(state, breathAlpha)
-        rowButtons?.alpha = a
-        sendButton?.imageTintList = tint
-        pauseResumeButton?.imageTintList = tint
-        switchButton?.imageTintList = tint
-        deleteWordButton?.imageTintList = tint
-        flushButton?.imageTintList = tint
+        // item layout — keep it on the neutral reading colour too
+        // (best-effort: an adapter rebind resets it until the next render).
+        (languageSpinner?.selectedView as? TextView)?.setTextColor(base)
+        sendButton?.imageTintList = iconTint
+        switchButton?.imageTintList = iconTint
+        deleteWordButton?.imageTintList = iconTint
+        flushButton?.imageTintList = iconTint
+        // #304: ONLY the inner disc of the pause indicator pulses; the ring
+        // is static at 50 % foreground. The pause button's own tint is NOT
+        // rewritten here (B1 — the XML foreground tint serves the vector
+        // glyphs in IDLE/PROCESSING, the drawable ignores it).
+        pauseIndicator?.let { indicator ->
+            indicator.setRingColour(foreground)
+            indicator.setInnerColour(PulseColorPolicy.target(state, foreground, pulse))
+            indicator.setInnerAlpha(PulseAlphaPolicy.target(state, breathAlpha))
+        }
     }
 
     private fun setQuickSettingsVisible(visible: Boolean) {

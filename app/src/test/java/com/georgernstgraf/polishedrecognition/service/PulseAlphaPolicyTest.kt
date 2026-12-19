@@ -6,11 +6,12 @@ import org.junit.Test
 import kotlin.math.PI
 
 /**
- * The blink is an OWNER DESIGN DECISION (2026-12-01, #232): alpha changes
- * ONLY — the colour stays static while the alpha pulses. Pinned here: the
- * alpha follows the breath only in RECORDING and pins to FULL everywhere
- * else (a pause in the dim phase cannot freeze the IME near-invisible,
- * #77), and the sine maps the animator phase into [floor, ceil].
+ * The blink is an OWNER DESIGN DECISION (2026-12-01, #232) whose scope since
+ * #304 is the pause indicator's inner disc only: alpha changes ONLY — the
+ * colour stays static while the alpha pulses. Pinned here: the alpha follows
+ * the breath only in RECORDING and pins to FULL everywhere else (a pause in
+ * the dim phase cannot freeze the disc dim, #77), and the sine maps the
+ * animator phase into [floor, ceil].
  */
 class PulseAlphaPolicyTest {
 

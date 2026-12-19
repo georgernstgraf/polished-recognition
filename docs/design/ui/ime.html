@@ -8,7 +8,8 @@
 /* ============================================================
    Farben: die Rollen aus res/values/colors.xml und values-night.
    Die Tastatur ist ein eigener Streifen: hell fast weiß, dunkel
-   schwarz — die Schrift wird beim Aufnehmen rot (Alpha-Puls).
+   schwarz — die Leiste bleibt in jedem Zustand neutral; nur der
+   Innenkreis des Pause-Knopfs pulsiert (#304).
    ============================================================ */
 :root{
   --surface:#F2EDE3;      /* der Papiergrund dieser Seite, nicht die IME */
@@ -58,9 +59,26 @@ screen.ime{background:var(--ime-bg);color:var(--ime-ink);
 pill.head{display:flex;align-items:center;color:var(--ime-ink);font-size:13px;}
 icon{display:inline-block;font-size:24px;line-height:1;text-align:center;
   color:var(--ime-icon);}
-/* im Diktat ist die ganze Konfig- und Tastenreihe rot — nur das
-   Transkript bleibt neutral (so macht es die App, #232). */
-.rec icon, .rec pos, .rec field, .rec pill.check{color:var(--ime-red);}
+/* #304: die Leiste bleibt in JEDEM Zustand neutral (kein Rot auf
+   Konfig-/Tastenreihe oder Timer). Im Diktat zeigt der vorletzte Knopf
+   einen statischen Ring (50 % Vordergrund) um einen roten, im Alpha
+   pulsierenden Innenkreis; pausiert ist der Innenkreis eine ruhige
+   Kreisscheibe in der Vordergrundfarbe. */
+icon.pulse, icon.paused{position:relative;color:transparent;}
+icon.pulse::before, icon.paused::before{content:"";position:absolute;
+  left:50%;top:50%;width:31px;height:31px;margin:-15.5px 0 0 -15.5px;
+  box-sizing:border-box;border:2.4px solid var(--ime-icon);
+  border-radius:50%;opacity:.5;}
+icon.pulse::after, icon.paused::after{content:"";position:absolute;
+  left:50%;top:50%;width:19px;height:19px;margin:-9.5px 0 0 -9.5px;
+  border-radius:50%;}
+icon.pulse::after{background:var(--ime-red);
+  animation:ime-pulse 1333ms linear infinite;}
+icon.paused::after{background:var(--ime-icon);}
+/* Alpha-Puls 0,3↔1,0 als Sinus über einen 1333-ms-Zyklus (#232/#207). */
+@keyframes ime-pulse{
+  0%{opacity:.65} 25%{opacity:1} 50%{opacity:.65} 75%{opacity:.3} 100%{opacity:.65}
+}
 /* beim Verarbeiten: alles in der neutralen Farbe */
 .proc icon, .proc pos, .proc field, .proc pill.check, .proc note.stage{color:var(--ime-ink);}
 
@@ -120,13 +138,15 @@ welchen Block du meinst. Das HTML ist die Absicht, der Code ist die Wahrheit.</p
 
 <!-- ============================================================
      Zustand 1: es wird DIKTIERT.
-     I1 wächst mit dem Diktat, der Timer läuft (0:07), die ganze
-     Leiste ist rot, der Pause-Knopf zeigt ❚❚ (Pause anbieten).
+     I1 wächst mit dem Diktat, der Timer läuft (0:07), die Leiste
+     bleibt neutral; der vorletzte Knopf zeigt einen roten,
+     pulsierenden Innenkreis im statischen Ring (Pause anbieten).
      ============================================================ -->
 <pill class="cell">
   <note class="caption">Beim <b>Diktieren</b>: oben wächst das Transkript (I1),
-  Timer läuft, die Leiste ist rot, in der Tastenreihe steht ❚❚ (Pause). Die
-  Sprache und der LLM-Haken stehen nur, solange die Tastatur aufnimmt.</note>
+  Timer läuft, die Leiste bleibt neutral — nur der vorletzte Knopf zeigt
+  einen roten, pulsierenden Innenkreis im Ring (Pause). Die Sprache und der
+  LLM-Haken stehen nur, solange die Tastatur aufnimmt.</note>
   <screen class="outline ime rec">
 
     <!-- I1: nur beim Diktieren (und beim Pausieren) sichtbar. Der Text
@@ -151,7 +171,42 @@ welchen Block du meinst. Das HTML ist die Absicht, der Code ist die Wahrheit.</p
       <icon data-id="ime_switch_button">⌨</icon>
       <icon data-id="ime_delete_word_button">⌫</icon>
       <icon data-id="ime_flush_button">🗑</icon>
-      <icon data-id="ime_pause_resume_button">❚❚</icon>
+      <icon class="pulse" data-id="ime_pause_resume_button"></icon>
+      <icon data-id="ime_send_button">➤</icon>
+    </foot>
+  </screen>
+</pill>
+
+<!-- ============================================================
+     Zustand 1b: PAUSIERT.
+     Die Leiste bleibt neutral; der vorletzte Knopf zeigt den Ring mit
+     einer ruhigen Kreisscheibe in der Vordergrundfarbe (kein Pfeil,
+     kein ❚❚, kein Rot). Timer und Transkript bleiben stehen.
+     ============================================================ -->
+<pill class="cell">
+  <note class="caption">Beim <b>Pausieren</b>: dieselbe neutrale Leiste,
+  der vorletzte Knopf ist eine ruhige Kreisscheibe in der Vordergrundfarbe
+  im Ring — kein Pfeil, kein Rot; ein Tipp setzt fort.</note>
+  <screen class="outline ime rec">
+
+    <preview class="transcript" data-block="I1" data-id="dictation_transcript_scroll">
+      <preview data-id="dictation_transcript">Ich wollte nur kurz ausprobieren, ob das Diktat hier oben mitwächst, während ich spreche — und ob der Timer weiterläuft, auch wenn der Text länger wird.</preview>
+    </preview>
+
+    <pill class="head" data-block="I2" data-id="ime_row_top">
+      <icon class="wb" data-id="ime_workbench_button">▦</icon>
+      <bar class="divider"></bar>
+      <pos class="timer" data-id="ime_rec_timer">0:07</pos>
+      <bar class="divider" data-id="ime_quick_settings_divider"></bar>
+      <field class="lang" data-id="ime_language_spinner">LLM, keep language</field>
+      <pill class="check" data-id="ime_llm">☑ LLM</pill>
+    </pill>
+
+    <foot data-block="I3" data-id="ime_row_buttons">
+      <icon data-id="ime_switch_button">⌨</icon>
+      <icon data-id="ime_delete_word_button">⌫</icon>
+      <icon data-id="ime_flush_button">🗑</icon>
+      <icon class="paused" data-id="ime_pause_resume_button"></icon>
       <icon data-id="ime_send_button">➤</icon>
     </foot>
   </screen>

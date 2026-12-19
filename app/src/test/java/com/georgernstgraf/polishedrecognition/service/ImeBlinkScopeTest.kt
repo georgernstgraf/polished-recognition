@@ -20,20 +20,20 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import java.io.File
+import kotlin.math.roundToInt
 
 /**
- * #232: the blink scope. ONLY the action row blinks — and the blink is an
- * ALPHA pulse (owner design decision, 2026-12-01: alpha changes ONLY, the
- * colour stays static), so the row fades between the same static red at
- * 30 % and 100 % opacity. The config row (workbench button, timer, language, checkbox)
- * and the transcript stay CALM: full opacity, static red while RECORDING,
- * the neutral base in every other state — a pause in the trough leaves no
- * red anywhere (#213).
+ * #304: the blink scope, reduced from #232. The IME bar stays NEUTRAL in
+ * every state — config row, action icons, timer, stage text and transcript
+ * never turn red and never pulse. ONLY the inner disc of the pause/resume
+ * button (`PauseIndicatorDrawable`) carries the state colour: red in
+ * RECORDING with the #232 alpha breath (0.3↔1.0 sine), the foreground colour
+ * at full opacity in PAUSED. The ring stays static at 50 % of the foreground
+ * colour; no red can freeze anywhere (#213/#77).
  *
- * The states are REAL controller states, exactly like [ImeTranscriptTest]
- * (the paused take through the process-death snapshot, the live take through
- * its resume tap); the breath alpha is driven through the test seam
- * ([PolishedVoiceInputIME.breathAlpha]) and painted via `applyAlpha()`.
+ * The custom drawable ignores the ImageButton's XML tint (B1) — the tint
+ * stays on the button for the IDLE/PROCESSING vector glyphs (`ic_resume` /
+ * `ic_pause`) and must neither recolour the ring nor the disc.
  */
 @RunWith(RobolectricTestRunner::class)
 class ImeBlinkScopeTest {
@@ -121,98 +121,127 @@ class ImeBlinkScopeTest {
     private val base: Int
         get() = service.resources.getColor(R.color.recording_text_primary)
 
-    // ------------------------------------------------------------ blink row
+    private val foreground: Int
+        get() = service.resources.getColor(R.color.recording_icon_tint)
 
-    @Test
-    fun `the blink is an alpha pulse - the colour stays static`() {
-        liveRecording()
+    private fun argb(color: Int, alpha: Int): Int =
+        (color and 0x00FFFFFF) or (alpha shl 24)
 
-        // OWNER DESIGN DECISION (#232, 2026-12-01): the blink is produced
-        // EXCLUSIVELY by alpha changes. Trough of the pulse: the action row
-        // is dimmed, wearing the SAME static red it wears at the peak.
-        service.breathAlpha = 0.3f
-        service.applyAlpha()
-        assertThat(
-            rootView.findViewById<View>(R.id.ime_row_buttons).alpha
-        ).isEqualTo(0.3f)
-        assertThat(
-            rootView.findViewById<ImageButton>(R.id.ime_send_button).imageTintList!!.defaultColor
-        ).isEqualTo(pulse)
+    private fun pauseButton(): ImageButton =
+        rootView.findViewById(R.id.ime_pause_resume_button)
 
-        // Peak of the pulse: full opacity, still the same red.
-        service.breathAlpha = 1f
-        service.applyAlpha()
-        assertThat(
-            rootView.findViewById<View>(R.id.ime_row_buttons).alpha
-        ).isEqualTo(1f)
-        assertThat(
-            rootView.findViewById<ImageButton>(R.id.ime_send_button).imageTintList!!.defaultColor
-        ).isEqualTo(pulse)
+    private fun indicator(): PauseIndicatorDrawable =
+        pauseButton().drawable as PauseIndicatorDrawable
+
+    private fun assertBarIsNeutral() {
+        assertThat(rootView.findViewById<View>(R.id.ime_row_top).alpha).isEqualTo(1f)
+        assertThat(rootView.findViewById<View>(R.id.ime_row_buttons).alpha).isEqualTo(1f)
+        for (id in listOf(
+            R.id.ime_workbench_button,
+            R.id.ime_send_button,
+            R.id.ime_switch_button,
+            R.id.ime_delete_word_button,
+            R.id.ime_flush_button
+        )) {
+            assertThat(rootView.findViewById<ImageButton>(id).imageTintList!!.defaultColor)
+                .isEqualTo(foreground)
+        }
+        assertThat(rootView.findViewById<TextView>(R.id.ime_rec_timer).currentTextColor)
+            .isEqualTo(base)
+        assertThat(rootView.findViewById<TextView>(R.id.dictation_transcript).currentTextColor)
+            .isEqualTo(base)
     }
 
-    @Test
-    fun `the config row and the transcript stay calm while the action row blinks`() {
-        liveRecording()
+    // ---------------------------------------------------- recording pulse
 
-        // A trough breath frame dims the blink row...
+    @Test
+    fun `the blink is an alpha pulse on the inner disc only - the colour stays static`() {
+        liveRecording()
+        val indicator = indicator()
+        assertThat(indicator.ringColourValue).isEqualTo(foreground)
+        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0x80))
+        assertThat(indicator.innerColourValue).isEqualTo(pulse)
+        // The button's XML tint stays the foreground tint (B1) — it must not
+        // become red and the custom drawable ignores it.
+        assertThat(pauseButton().imageTintList!!.defaultColor).isEqualTo(foreground)
+
+        // Trough of the pulse: ONLY the inner disc is dimmed, never the ring
+        // or the bar.
         service.breathAlpha = 0.3f
         service.applyAlpha()
+        assertThat(indicator.innerAlphaFactor).isEqualTo(0.3f)
+        assertThat(indicator.innerArgb)
+            .isEqualTo(argb(pulse, (0.3f * 255f).roundToInt()))
+        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0x80))
+        assertThat(rootView.findViewById<View>(R.id.ime_row_buttons).alpha).isEqualTo(1f)
         assertThat(rootView.findViewById<View>(R.id.ime_row_top).alpha).isEqualTo(1f)
-        assertThat(
-            rootView.findViewById<ImageButton>(R.id.ime_workbench_button).imageTintList!!.defaultColor
-        ).isEqualTo(pulse)
-        assertThat(
-            rootView.findViewById<TextView>(R.id.ime_rec_timer).currentTextColor
-        ).isEqualTo(pulse)
-        // #232 owner finding: the transcript is NEVER red — the calm
-        // reading colour is the neutral base in every state.
-        assertThat(
-            rootView.findViewById<TextView>(R.id.dictation_transcript).currentTextColor
-        ).isEqualTo(base)
-        assertThat(
-            rootView.findViewById<ImageButton>(R.id.ime_send_button).imageTintList!!.defaultColor
-        ).isEqualTo(pulse)
-        assertThat(
-            rootView.findViewById<View>(R.id.ime_row_buttons).alpha
-        ).isEqualTo(0.3f)
+        assertBarIsNeutral()
 
-        // ...and the calm rows never follow the pulse.
+        // Peak: full opacity, the same static red, the same static ring.
         service.breathAlpha = 1f
         service.applyAlpha()
-        assertThat(
-            rootView.findViewById<ImageButton>(R.id.ime_workbench_button).imageTintList!!.defaultColor
-        ).isEqualTo(pulse)
-        assertThat(
-            rootView.findViewById<TextView>(R.id.ime_rec_timer).currentTextColor
-        ).isEqualTo(pulse)
-        assertThat(
-            rootView.findViewById<TextView>(R.id.dictation_transcript).currentTextColor
-        ).isEqualTo(base)
+        assertThat(indicator.innerAlphaFactor).isEqualTo(1f)
+        assertThat(indicator.innerColourValue).isEqualTo(pulse)
+        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0x80))
+        assertThat(rootView.findViewById<View>(R.id.ime_row_buttons).alpha).isEqualTo(1f)
         assertThat(rootView.findViewById<View>(R.id.ime_row_top).alpha).isEqualTo(1f)
+        assertBarIsNeutral()
     }
 
-    // -------------------------------------------------------- pause pins all
+    // ------------------------------------------------------ pause pins all
 
     @Test
-    fun `a pause pins the neutral base everywhere - no red can freeze`() {
+    fun `a pause pins the calm foreground disc - no red anywhere`() {
         liveRecording()
         service.breathAlpha = 0.3f // parked mid-trough: the worst case
         controller.pause("com.example.chat")
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
 
-        assertThat(rootView.findViewById<View>(R.id.ime_row_top).alpha).isEqualTo(1f)
-        assertThat(rootView.findViewById<View>(R.id.ime_row_buttons).alpha).isEqualTo(1f)
-        assertThat(
-            rootView.findViewById<ImageButton>(R.id.ime_workbench_button).imageTintList!!.defaultColor
-        ).isEqualTo(base)
-        assertThat(
-            rootView.findViewById<ImageButton>(R.id.ime_send_button).imageTintList!!.defaultColor
-        ).isEqualTo(base)
-        assertThat(
-            rootView.findViewById<TextView>(R.id.ime_rec_timer).currentTextColor
-        ).isEqualTo(base)
-        assertThat(
-            rootView.findViewById<TextView>(R.id.dictation_transcript).currentTextColor
-        ).isEqualTo(base)
+        val indicator = indicator()
+        assertThat(indicator.ringColourValue).isEqualTo(foreground)
+        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0x80))
+        assertThat(indicator.innerColourValue).isEqualTo(foreground)
+        assertThat(indicator.innerAlphaFactor).isEqualTo(1f)
+        assertThat(indicator.innerArgb).isEqualTo(argb(foreground, 255))
+        assertThat(pauseButton().imageTintList!!.defaultColor).isEqualTo(foreground)
+        assertBarIsNeutral()
+    }
+
+    // ---------------------------------------------------------------- tint
+
+    @Test
+    fun `the custom drawable ignores the button tint in recording and pause`() {
+        liveRecording()
+        // The button carries the XML foreground tint; the drawable still
+        // paints the red inner disc (RECORDING) and then the foreground disc
+        // (PAUSED) — the ImageView tint never recolours its paints.
+        assertThat(pauseButton().imageTintList!!.defaultColor).isEqualTo(foreground)
+        assertThat(indicator().innerColourValue).isEqualTo(pulse)
+
+        controller.pause("com.example.chat")
+        assertThat(pauseButton().imageTintList!!.defaultColor).isEqualTo(foreground)
+        assertThat(indicator().innerColourValue).isEqualTo(foreground)
+        assertThat(indicator().ringColourValue).isEqualTo(foreground)
+    }
+
+    @Test
+    fun `idle and processing keep the vector glyphs with the foreground tint`() {
+        inputView() // IDLE
+        var button = pauseButton()
+        assertThat(button.imageTintList!!.defaultColor).isEqualTo(foreground)
+        assertThat(button.drawable).isNotInstanceOf(PauseIndicatorDrawable::class.java)
+        assertThat(button.contentDescription)
+            .isEqualTo(service.getString(R.string.ime_new_take_desc))
+
+        liveRecording()
+        controller.stopAndTranscribe("com.example.chat") // PROCESSING
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.PROCESSING)
+        button = pauseButton()
+        assertThat(button.isEnabled).isFalse()
+        assertThat(button.imageTintList!!.defaultColor).isEqualTo(foreground)
+        assertThat(button.drawable).isNotInstanceOf(PauseIndicatorDrawable::class.java)
+        assertThat(button.contentDescription)
+            .isEqualTo(service.getString(R.string.ime_pause_desc))
+        assertBarIsNeutral()
     }
 }
