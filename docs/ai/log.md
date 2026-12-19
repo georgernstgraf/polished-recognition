@@ -1,5 +1,13 @@
 # Persistence Log
 
+## 2026-12-19 — #302 Workbench-Verfeinerungen
+
+- **Update** [state/workbench.md](state/workbench.md) — #302-Abschnitt (eine obere Leiste, Theme-Grund, Preview-Policy, Promote-Icon, Long-Press-Only, sprachunabhängige Summary, Copy/Share, rotierender Stern); Superseded-Notizen #279/#271/#295/#296.
+- **Update** [CONVENTIONS.md](CONVENTIONS.md)/[ARCHITECTURE.md](ARCHITECTURE.md)/[DOMAIN.md](DOMAIN.md) — Workbench-Leiste, Preview-Policy, Summary-Regel, Copy/Share-Textentscheidung, Icons/Promote, Long-Press.
+- **Update** [decisions/workbench.md](decisions/workbench.md)/[DECISIONS.md](DECISIONS.md)/[STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md) — #302-Entscheid Q1–Q12, Status, offener Gerätecheck, N1-Ausnahme.
+- **Update** `docs/help.html`/`docs/FEATURES.md`/`docs/design/ui/workbench.html`/`docs/design/ui/README.md`/`.opencode/skills/public-docs/SKILL.md` — eine Leiste, Long-Press-Politur, kein Mistkübel, Summary/Copy/Share, Theme-Grund, tote Ids entfernt.
+- **Update** [pitfalls/workbench.md](pitfalls/workbench.md) — #302-Nachtrag zur opaken Maske (eine obere Leiste, `?android:attr/colorBackground`, `assertWorkbenchMask`; `@color/surface` nur noch historisch) — Observed-Drift-Korrektur aus dem Code-Review.
+
 ## 2026-12-18 (#298 — Public-Docs-Skill, Screenshot-Automatisierung, statisches Doku-Gate)
 
 - **Issue:** #298 (Unter-Issues #299/#300/#301, Commits `26418d2`/`3246551`/`6182700`/`6122445`/`984be38`/`51d37d5`) — Knowledge-Persistenz nach Umsetzung und Emulator-Verifikation; Issue bleibt offen (Owner-Abnahme/Closing beim Orchestrator).
@@ -726,10 +734,3 @@
 * **Update**: Added one entry to [PITFALLS.md](PITFALLS.md) — theme attributes must never be taken as an `Int` (`TypedValue.data` is a resource id for selector/OEM night themes), a read-only display needs the enabled variant, and a contrast test is only meaningful under a selector-based theme (#160).
 * **Update**: Regenerated [STATE.md](STATE.md) (status line + a `#158` section) and added open task 12 to [HANDOFF.md](HANDOFF.md) — the UI-contrast epic #158 with its four remaining sub-issues (#161–#164); #159 and #160 closed (#158, #159, #160).
 * **Update**: Added two entries to [PITFALLS.md](PITFALLS.md) — the IME window is edge-to-edge from API 35 (up to API 34 the platform insets the IME content itself, so the same listener is inert there; rebuild padding from the XML base, `max` not sum), and the emulator recipe that produced the evidence (3-button nav via `cmd overlay enable-exclusive`, the API-31 SystemUI ANR, the `ime enable` retry). [DECISIONS.md](DECISIONS.md) records the "no SDK gate" decision; [STATE.md](STATE.md) has the `#157` section, [HANDOFF.md](HANDOFF.md) the run entry (#157).
-
-## 2026-12-19 — #302 Workbench-Verfeinerungen
-
-- **Update** [state/workbench.md](state/workbench.md) — #302-Abschnitt (eine obere Leiste, Theme-Grund, Preview-Policy, Promote-Icon, Long-Press-Only, sprachunabhängige Summary, Copy/Share, rotierender Stern); Superseded-Notizen #279/#271/#295/#296.
-- **Update** [CONVENTIONS.md](CONVENTIONS.md)/[ARCHITECTURE.md](ARCHITECTURE.md)/[DOMAIN.md](DOMAIN.md) — Workbench-Leiste, Preview-Policy, Summary-Regel, Copy/Share-Textentscheidung, Icons/Promote, Long-Press.
-- **Update** [decisions/workbench.md](decisions/workbench.md)/[DECISIONS.md](DECISIONS.md)/[STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md) — #302-Entscheid Q1–Q12, Status, offener Gerätecheck, N1-Ausnahme.
-- **Update** `docs/help.html`/`docs/FEATURES.md`/`docs/design/ui/workbench.html`/`docs/design/ui/README.md`/`.opencode/skills/public-docs/SKILL.md` — eine Leiste, Long-Press-Politur, kein Mistkübel, Summary/Copy/Share, Theme-Grund, tote Ids entfernt.

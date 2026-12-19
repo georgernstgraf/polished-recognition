@@ -3,7 +3,9 @@ type: Pitfalls
 title: Pitfalls — Workbench
 description: The Workbench store and its pages: instances, focus rules, and the dictation ring.
 tags: [knowledge, pitfalls, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:05:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-19T11:31:44Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-19T11:31:44Z }
+sources: ["#302"]
 status: stable
 ---
 
@@ -29,14 +31,16 @@ Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this a
 
 - **Ein transluzenter Grund auf einer Z-gehobenen Klebefläche ist ein FENSTER — „blass"
   wird über die Farbrechnung, nie über echtes Alpha (2026-12-10, #270, Owner-Befund am opo;
-  #295: die Maske ist jetzt die Seitenfarbe `@color/surface`).**
+  #295; #302: die Maske ist jetzt die Theme-Seitenfarbe auf der einen oberen Leiste).**
   Die 30-%-Alpha-Pille tat auf der Seite genau das Gewollte (blass, wie der Komposit) — aber
   die #266-Sticky-Leisten sind Maskierungsflächen: Z-gehoben über dem wegscrollenden Inhalt
   MÜSSEN sie decken, und mit echtem Alpha schien der Feldtext durch (der Owner sah seinen
-  Diktat-Text durch beide gepinnten Leisten). Seit #295 ist das Grün ganz weg — beide
-  Leistenwurzeln tragen die OPAKE Seitenfarbe `@color/surface` (hell `#F2EDE3`, nacht
-  `#26221D`), pixelidentisch zum Seitengrund, deckend über gescrolltem Inhalt; der
-  Kontrast-Test (`SurfacePaletteContrastTest`) pinnt die Opazität als Vertrag. Ein
+  Diktat-Text durch beide gepinnten Leisten). Seit #295 ist das Grün ganz weg — seit #302
+  trägt die eine obere Leiste `raw_bar_top` die OPAKE Theme-Seitenfarbe
+  `?android:attr/colorBackground` (Root und Settings ohne eigenen Background), pixelidentisch
+  zum Seitengrund, deckend über gescrolltem Inhalt; `SurfacePaletteContrastTest.assertWorkbenchMask`
+  pinnt Opazität und Gleichheit mit dem Theme-Fensterhintergrund in hell und nacht als Vertrag.
+  Bis #302 trugen beide Leistenwurzeln `@color/surface` (hell `#F2EDE3`, nacht `#26221D`). Ein
   zusätzliches Draw-Clip-Band zwischen den Leisten (`StickyBars.topBand/bottomBand` →
   `StableScrollView.setContentBand`) wurde am selben Tag noch ergänzt, aber am Abend wieder
   stillgelegt (Befund 12): die Leisten sind die Ränder des Bandes und Kinder des geclippten
