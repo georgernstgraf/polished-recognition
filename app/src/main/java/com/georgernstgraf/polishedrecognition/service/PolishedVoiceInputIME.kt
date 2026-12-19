@@ -1837,7 +1837,10 @@ open class PolishedVoiceInputIME : InputMethodService() {
         if (!RebindChurn.render(uiSignature, signature)) return
         uiSignature = signature
         renders++
-        setFlashing(s == VoiceSessionController.State.RECORDING)
+        setFlashing(
+            s == VoiceSessionController.State.RECORDING ||
+                s == VoiceSessionController.State.PROCESSING
+        )
         // Delete-word edits the editor, not the session — always enabled (#90).
         dw.isEnabled = true
         when (s) {
@@ -1893,7 +1896,9 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 ms.setImageResource(R.drawable.ic_send)
                 ms.contentDescription = getString(R.string.ime_send_desc)
                 ms.isEnabled = false
-                pr.setImageResource(R.drawable.ic_pause)
+                // #304 owner follow-up: PROCESSING keeps the ring indicator
+                // and pulses the foreground disc at half opacity.
+                pr.setImageDrawable(pauseIndicator)
                 pr.contentDescription = getString(R.string.ime_pause_desc)
                 pr.isEnabled = false
                 sw.isEnabled = false
@@ -2058,12 +2063,13 @@ open class PolishedVoiceInputIME : InputMethodService() {
      *
      * ONLY the inner disc of the pause indicator ([PauseIndicatorDrawable])
      * carries the state colour — `recording_pulse_red` in RECORDING, the
-     * foreground colour otherwise (PAUSED: a calm foreground disc) — and the
-     * #232 alpha breath (0.3↔1.0 sine #87, alpha ONLY, no colour wave). The
-     * ring stays static at 50 % of the foreground colour. Outside RECORDING
+     * foreground colour otherwise (PAUSED: a calm foreground disc;
+     * PROCESSING: foreground pulsing at half opacity) — and the #232 alpha
+     * breath (0.3↔1.0 sine #87, alpha ONLY, no colour wave). The ring stays
+     * static at 50 % of the foreground colour. Outside RECORDING/PROCESSING
      * the inner alpha pins to FULL so a pause mid-trough cannot freeze the
-     * disc dim (#77). The button's XML tint stays for the IDLE/PROCESSING
-     * glyphs; the custom drawable ignores it (B1).
+     * disc dim (#77). The button's XML tint stays for the IDLE glyph; the
+     * custom drawable ignores it (B1).
      */
     internal fun applyAlpha() {
         val state = controller.state

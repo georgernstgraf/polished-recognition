@@ -11,19 +11,25 @@ import kotlin.math.sin
  *
  * #232 scope, reduced by #304: ONLY the inner disc of the pause indicator
  * (`PauseIndicatorDrawable`) pulses; the ring is static and the whole bar
- * (config row, action icons, transcript) stays calm at full opacity. Outside
- * RECORDING the inner disc is pinned to full opacity so a pause during the
- * dim phase cannot freeze it dim (#77).
+ * (config row, action icons, transcript) stays calm at full opacity.
+ * RECORDING pulses red at full breath; PROCESSING pulses the foreground disc
+ * at half opacity (the breath scaled by [PROCESSING_CEIL]); everywhere else
+ * the inner disc is pinned to full opacity so a pause during the dim phase
+ * cannot freeze it dim (#77).
  */
 object PulseAlphaPolicy {
 
     const val FULL = 1f
+
+    /** Owner follow-up (#304): PROCESSING pulses at half foreground opacity. */
+    const val PROCESSING_CEIL = 0.5f
 
     fun target(
         state: VoiceSessionController.State,
         breathAlpha: Float
     ): Float = when (state) {
         VoiceSessionController.State.RECORDING -> breathAlpha
+        VoiceSessionController.State.PROCESSING -> breathAlpha * PROCESSING_CEIL
         else -> FULL
     }
 

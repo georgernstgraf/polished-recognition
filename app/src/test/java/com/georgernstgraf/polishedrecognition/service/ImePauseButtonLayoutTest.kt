@@ -7,10 +7,10 @@ import java.io.File
 /**
  * #304: the pause/resume button stays a plain `ImageButton` with the same id,
  * 72-dp height, weight 1, scale 1.5, borderless ripple and the XML foreground
- * tint — the custom drawable is swapped in at runtime for RECORDING/PAUSED,
- * and the tint keeps the IDLE/PROCESSING vector glyphs visible on the light
- * overlay (B1). Static XML guard in the `ImeSwitchGlyphTest` pattern: pure
- * JUnit, no Robolectric.
+ * tint — the custom drawable is swapped in at runtime for
+ * RECORDING/PAUSED/PROCESSING, and the tint keeps the IDLE vector glyph
+ * visible on the light overlay (B1). Static XML guard in the
+ * `ImeSwitchGlyphTest` pattern: pure JUnit, no Robolectric.
  */
 class ImePauseButtonLayoutTest {
 

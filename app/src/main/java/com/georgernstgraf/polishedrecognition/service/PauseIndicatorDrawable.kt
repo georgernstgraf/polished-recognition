@@ -17,8 +17,9 @@ import kotlin.math.roundToInt
  * four neighbour icons via `scaleX/Y = 1.5`); the ring keeps the #95 stroke of
  * 1.6 dp. The inner disc carries the state colour and the #232 alpha pulse:
  * red ([PolishedVoiceInputIME] passes `recording_pulse_red`) with the breath
- * alpha in RECORDING, the foreground colour at full opacity in PAUSED. The
- * ring itself never pulses or changes colour.
+ * alpha in RECORDING, the foreground colour at full opacity in PAUSED, and
+ * the foreground colour pulsing at half opacity in PROCESSING. The ring
+ * itself never pulses or changes colour.
  *
  * **Tint is deliberately ignored** (#304, B1): the ImageButton keeps
  * `android:tint="@color/recording_icon_tint"` for the IDLE/PROCESSING vector

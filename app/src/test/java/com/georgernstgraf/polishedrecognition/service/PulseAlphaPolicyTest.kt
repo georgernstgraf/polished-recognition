@@ -9,9 +9,9 @@ import kotlin.math.PI
  * The blink is an OWNER DESIGN DECISION (2026-12-01, #232) whose scope since
  * #304 is the pause indicator's inner disc only: alpha changes ONLY — the
  * colour stays static while the alpha pulses. Pinned here: the alpha follows
- * the breath only in RECORDING and pins to FULL everywhere else (a pause in
- * the dim phase cannot freeze the disc dim, #77), and the sine maps the
- * animator phase into [floor, ceil].
+ * the breath in RECORDING, scaled to half opacity in PROCESSING, and pins to
+ * FULL in the calm states (a pause in the dim phase cannot freeze the disc
+ * dim, #77); the sine maps the animator phase into [floor, ceil].
  */
 class PulseAlphaPolicyTest {
 
@@ -30,6 +30,16 @@ class PulseAlphaPolicyTest {
     }
 
     @Test
+    fun `processing pulses the foreground disc at half opacity`() {
+        assertThat(
+            PulseAlphaPolicy.target(VoiceSessionController.State.PROCESSING, 1f)
+        ).isEqualTo(0.5f)
+        assertThat(
+            PulseAlphaPolicy.target(VoiceSessionController.State.PROCESSING, floor)
+        ).isWithin(1e-6f).of(0.15f)
+    }
+
+    @Test
     fun `every other state pins full opacity - a pause cannot freeze the dim`() {
         assertThat(
             PulseAlphaPolicy.target(VoiceSessionController.State.PAUSED, floor)
@@ -39,9 +49,6 @@ class PulseAlphaPolicyTest {
         ).isEqualTo(PulseAlphaPolicy.FULL)
         assertThat(
             PulseAlphaPolicy.target(VoiceSessionController.State.IDLE, floor)
-        ).isEqualTo(PulseAlphaPolicy.FULL)
-        assertThat(
-            PulseAlphaPolicy.target(VoiceSessionController.State.PROCESSING, floor)
         ).isEqualTo(PulseAlphaPolicy.FULL)
         assertThat(PulseAlphaPolicy.FULL).isEqualTo(1f)
     }

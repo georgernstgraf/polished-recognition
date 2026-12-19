@@ -30,12 +30,13 @@ import kotlin.math.roundToInt
  * never turn red and never pulse. ONLY the inner disc of the pause/resume
  * button (`PauseIndicatorDrawable`) carries the state colour: red in
  * RECORDING with the #232 alpha breath (0.3↔1.0 sine), the foreground colour
- * at full opacity in PAUSED. The ring stays static at 50 % of the foreground
+ * at full opacity in PAUSED, and the foreground colour pulsing at half
+ * opacity in PROCESSING. The ring stays static at 50 % of the foreground
  * colour; no red can freeze anywhere (#213/#77).
  *
  * The custom drawable ignores the ImageButton's XML tint (B1) — the tint
- * stays on the button for the IDLE/PROCESSING vector glyphs (`ic_resume` /
- * `ic_pause`) and must neither recolour the ring nor the disc.
+ * stays on the button for the IDLE vector glyph (`ic_resume`) and must
+ * neither recolour the ring nor the disc.
  */
 @RunWith(RobolectricTestRunner::class)
 class ImeBlinkScopeTest {
@@ -275,23 +276,45 @@ class ImeBlinkScopeTest {
     }
 
     @Test
-    fun `idle and processing keep the vector glyphs with the foreground tint`() {
+    fun `idle keeps the vector glyph with the foreground tint`() {
         inputView() // IDLE
-        var button = pauseButton()
+        val button = pauseButton()
         assertThat(button.imageTintList!!.defaultColor).isEqualTo(foreground)
         assertThat(button.drawable).isNotInstanceOf(PauseIndicatorDrawable::class.java)
         assertThat(button.contentDescription)
             .isEqualTo(service.getString(R.string.ime_new_take_desc))
+    }
 
+    @Test
+    fun `processing pulses the foreground disc at half opacity`() {
         liveRecording()
         controller.stopAndTranscribe("com.example.chat") // PROCESSING
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.PROCESSING)
-        button = pauseButton()
+        val button = pauseButton()
         assertThat(button.isEnabled).isFalse()
         assertThat(button.imageTintList!!.defaultColor).isEqualTo(foreground)
-        assertThat(button.drawable).isNotInstanceOf(PauseIndicatorDrawable::class.java)
+        assertThat(button.drawable).isInstanceOf(PauseIndicatorDrawable::class.java)
         assertThat(button.contentDescription)
             .isEqualTo(service.getString(R.string.ime_pause_desc))
+
+        val indicator = indicator()
+        assertThat(indicator.ringColourValue).isEqualTo(foreground)
+        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0x80))
+        assertThat(indicator.innerColourValue).isEqualTo(foreground)
+
+        // Trough: breath 0.3 * PROCESSING_CEIL 0.5 = 0.15 (38/255).
+        service.breathAlpha = 0.3f
+        service.applyAlpha()
+        assertThat(indicator.innerAlphaFactor).isWithin(1e-6f).of(0.15f)
+        assertThat(indicator.innerArgb).isEqualTo(argb(foreground, 38))
+        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0x80))
+
+        // Peak: half-opaque foreground — never full opacity, never red.
+        service.breathAlpha = 1f
+        service.applyAlpha()
+        assertThat(indicator.innerAlphaFactor).isWithin(1e-6f).of(0.5f)
+        assertThat(indicator.innerArgb).isEqualTo(argb(foreground, 128))
+        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0x80))
         assertBarIsNeutral()
     }
 }

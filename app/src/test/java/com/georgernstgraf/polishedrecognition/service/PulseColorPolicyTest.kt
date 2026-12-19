@@ -10,8 +10,8 @@ import org.junit.Test
  * stays neutral — foreground colour everywhere), and the blink is an ALPHA
  * wave, never a colour wave (owner design decision, 2026-12-01). The colour
  * is a pure state switch, pinned here: RECORDING → red, every other state
- * (including PAUSED, PROCESSING, IDLE) → the neutral foreground —
- * when the pulsing ends, the disc is NOT red any more.
+ * (PAUSED, PROCESSING, IDLE) → the neutral foreground — when the pulsing
+ * ends, the disc is NOT red any more.
  */
 class PulseColorPolicyTest {
 

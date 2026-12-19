@@ -63,21 +63,28 @@ icon{display:inline-block;font-size:24px;line-height:1;text-align:center;
    Konfig-/Tastenreihe oder Timer). Im Diktat zeigt der vorletzte Knopf
    einen statischen Ring (50 % Vordergrund) um einen roten, im Alpha
    pulsierenden Innenkreis; pausiert ist der Innenkreis eine ruhige
-   Kreisscheibe in der Vordergrundfarbe. */
-icon.pulse, icon.paused{position:relative;color:transparent;}
-icon.pulse::before, icon.paused::before{content:"";position:absolute;
+   Kreisscheibe in der Vordergrundfarbe; beim Verarbeiten pulsiert er
+   wieder in der Vordergrundfarbe mit höchstens halber Deckung. */
+icon.pulse, icon.paused, icon.proc-pulse{position:relative;color:transparent;}
+icon.pulse::before, icon.paused::before, icon.proc-pulse::before{content:"";position:absolute;
   left:50%;top:50%;width:31px;height:31px;margin:-15.5px 0 0 -15.5px;
   box-sizing:border-box;border:2.4px solid var(--ime-icon);
   border-radius:50%;opacity:.5;}
-icon.pulse::after, icon.paused::after{content:"";position:absolute;
+icon.pulse::after, icon.paused::after, icon.proc-pulse::after{content:"";position:absolute;
   left:50%;top:50%;width:26.2px;height:26.2px;margin:-13.1px 0 0 -13.1px;
   border-radius:50%;}
 icon.pulse::after{background:var(--ime-red);
   animation:ime-pulse 1333ms linear infinite;}
 icon.paused::after{background:var(--ime-icon);}
+icon.proc-pulse::after{background:var(--ime-icon);
+  animation:ime-proc-pulse 1333ms linear infinite;}
 /* Alpha-Puls 0,3↔1,0 als Sinus über einen 1333-ms-Zyklus (#232/#207). */
 @keyframes ime-pulse{
   0%{opacity:.65} 25%{opacity:1} 50%{opacity:.65} 75%{opacity:.3} 100%{opacity:.65}
+}
+/* PROCESSING: derselbe Puls, aber auf höchstens 50 % Vordergrund-Deckung. */
+@keyframes ime-proc-pulse{
+  0%{opacity:.325} 25%{opacity:.5} 50%{opacity:.325} 75%{opacity:.15} 100%{opacity:.325}
 }
 /* beim Verarbeiten: alles in der neutralen Farbe */
 .proc icon, .proc pos, .proc field, .proc pill.check, .proc note.stage{color:var(--ime-ink);}
@@ -219,6 +226,8 @@ welchen Block du meinst. Das HTML ist die Absicht, der Code ist die Wahrheit.</p
      Stufen-Text in der Kopfzeile. Die Tasten reagieren nicht mehr.
      Grau malt die App sie dabei NICHT: sie sehen gleich aus,
      nur der Klick bleibt aus (applyUiState setzt nur isEnabled).
+     Der vorletzte Knopf pulsiert in der Vordergrundfarbe mit
+     höchstens halber Deckung (Ring bleibt statisch).
      ============================================================ -->
 <pill class="cell">
   <note class="caption">Beim <b>Verarbeiten</b>: I1 ist verschwunden, ebenso
@@ -240,7 +249,7 @@ welchen Block du meinst. Das HTML ist die Absicht, der Code ist die Wahrheit.</p
       <icon data-id="ime_switch_button">⌨</icon>
       <icon data-id="ime_delete_word_button">⌫</icon>
       <icon data-id="ime_flush_button">🗑</icon>
-      <icon data-id="ime_pause_resume_button">❚❚</icon>
+      <icon class="proc-pulse" data-id="ime_pause_resume_button"></icon>
       <icon data-id="ime_send_button">➤</icon>
     </foot>
   </screen>
