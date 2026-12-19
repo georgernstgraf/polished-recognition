@@ -1,5 +1,15 @@
 # Persistence Log
 
+## 2026-12-19 — #305 Summary survives edits; re-polish in one LLM request
+
+- **Code:** `DictationStore.updateRaw`/`updatePolished` behalten `summary` + `summaryLanguage` (nur `applyPolish` ersetzt/löscht; F2); `TranscriptionPipeline.PolishResult` + `polishWithSummary` (ein kombinierter Request mit sprachneutralem JSON-Contract, strikter Parser mit Unescaped-Newline-Normalisierung und N3-Blank-Antwort, exakt ein Fallback `polish`+`summarize` nur bei unparsebarer 2xx-Antwort, kein Fallback bei HTTP-/Gate-Fehlern F5, leerer Summary-Prompt = Plain-Polish + `summary = null`); `WorkbenchActivity`: `storedSummaryFor` + `summaryRunner` gelöscht, ein `polishRunner` liefert `PolishResult`, `polish()` schreibt einmal `applyPolish`. `finishTranscription` unverändert.
+- **Update** [state/workbench.md](state/workbench.md) — #305-Abschnitt (A/B/F1–F5, Tests, Verifikation, offener Owner-Gerätecheck); #303/#302 auf abgenommen/geschlossen (N2); Abschnittszähler 32.
+- **Update** [CONVENTIONS.md](CONVENTIONS.md)/[DOMAIN.md](DOMAIN.md)/[ARCHITECTURE.md](ARCHITECTURE.md) — #302-Q6-Summary-Regel amended (#305: keine Reuse, Edits behalten Summary, kombinierter Request/Fallback, N3), Summary-Zeile, `TranscriptionPipeline`-`PolishResult`/`polishWithSummary`, `WorkbenchActivity`-Seam, `PromptStore`-KDoc.
+- **Update** [decisions/workbench.md](decisions/workbench.md)/[DECISIONS.md](DECISIONS.md) — #305-Eintrag (F1–F5, N1/N3) + Superseded-Notizen an #302 Q6 und #271; [decisions/index.md](decisions/index.md) 32, [index.md](index.md) 256/95→96.
+- **Update** [STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md) — #305-Status/Pending/Offen, #303/#302 abgenommen/geschlossen, Verdict-Queue und Pending-Zeilen geradegerückt (N2).
+- **Update** `docs/help.html` — Polish-Zeile (Summary bleibt), Summary-Absatz (jedes ✦ frisch, Edits/Promote/Sprachwechsel behalten sie, leerer Prompt schaltet ab).
+- **Verifikation:** erzwungene Zielklassen (DictationStore/WorkbenchActivity/WorkbenchShare/TranscriptionPipeline), volle Suite `./gradlew test --rerun-tasks`, `lintDebug`, `assembleRelease`, vier Doku-Gates — siehe Commit/pre-push. Kein Version-Bump/Release/Screenshot-Lauf; `docs/FEATURES.md` bewusst nicht (Owner Workflow).
+
 ## 2026-12-19 — #303 Workbench-Verfeinerungen
 
 - **Update** [state/workbench.md](state/workbench.md) — #303-Abschnitt (Porträt-Zweizeiligkeit/`raw_bar_row_line`, Dropdown-Breite/Policy/Seam/`items()`, Preview-Tipp ohne Tastatur, Chevron-only 32 dp `fitCenter`, Scrollbar `bothCollapsed`); Abschnittszähler auf 31.

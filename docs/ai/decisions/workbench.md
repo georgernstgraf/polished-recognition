@@ -11,6 +11,21 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-19: #305 — Summary survives edits; re-polish regenerates it in the same LLM request
+
+Die bindenden Entscheidungen F1–F5 aus dem freigegebenen Plan:
+
+- **A — Summary überlebt jeden Edit:** `DictationStore.updateRaw` und `updatePolished` lassen `summary` + `summaryLanguage` stehen (nur `polished` fällt weg); `replaceRawWithPolished` und `clearPolishedKeepingSummary` behalten sie wie bisher; **nur `applyPolish`** ersetzt oder löscht sie. `WorkbenchActivity.storedSummaryFor` ist gelöscht — kein Reuse mehr, jedes explizite ✦ fragt neu an. Der Page-Swap in `commitEdits` bleibt, damit `summaryOf`/`summaryOfShownPage` (Share/Stamp) die erhaltene Summary sehen.
+- **B — Ein kombinierter Request:** `TranscriptionPipeline.PolishResult(text, summary?)` + `polishWithSummary(rawText, targetLanguage)` schicken Polish-Prompt, editierbaren Summary-Prompt und einen finalen sprachneutralen JSON-Output-Contract (Code-Konstante, NICHT in `prompts.json`, kein `response_format`/JSON-Mode) in EINEM Chat-Request. Der Contract bindet die Summary-Sprache ausdrücklich an das `text`-Feld (die bereinigte Mitschrift), nicht an den Roh-Input. Gates (`isOnline`/`canReach`) feuern genau einmal vorab. Leerer Summary-Prompt bleibt der Aus-Schalter: ein Plain-Polish-Request, `summary = null`.
+- **F1 — Fallback-Summary-Fehler:** Gelingt der Plain-Polish-Fallback, scheitert der separate Summary-Call, liefert `polishWithSummary` `Result.success(PolishResult(text, null))` ohne Toast (und `applyPolish(..., null, ...)` löscht eine alte Headline, F2). Scheitert der Plain-Polish, ist es `Result.failure` und nichts wird geschrieben.
+- **F2 — Leere/fehlende Summary löscht:** `applyPolish` speichert `summary = null` + `summaryLanguage = null` für (a) leere/fehlende Combined-Summary, (b) den F1-Fall, (c) leeren Summary-Prompt bei vorhandener Vor-Summary. `""` wird nie gespeichert.
+- **F3 — Output-Contract:** feste Code-Konstante als letzter Block im System-Content, sprachneutral (kein hart kodiertes „single-line headline"), `assets/prompts.json`/`PromptStore.KEY_SUMMARY` textgleich, kein neuer Key, kein Schema-Wandel.
+- **F4 — Öffentliche Methoden:** `TranscriptionPipeline.polish` und `.summarize` bleiben öffentlich als Fallback-Bausteine; nur `WorkbenchActivity.summaryRunner` (und `storedSummaryFor`) sind gelöscht.
+- **F5 — Kein Fallback bei Fehlern:** HTTP-/Provider-/Offline-/LAN-Fehler liefern direkt `Result.failure` ohne zweiten Request; „unparseable" schließt eine 2xx-Antwort mit leerem/blankem Inhalt ein und führt zu genau EINEM Fallback (Plain-Polish + separater Summary-Call, Summary nur bei nicht-leerem Prompt). Der Fallback über `polish`/`summarize` prüft deren Gates erneut (gewollt, dokumentiert).
+- **Parser (#305 N1/N3):** String-/Escape-bewusster Scanner extrahiert balancierte `{...}`-Kandidaten (plain, Fences, Prosa, mehrere Kandidaten → erster parsebarer mit `text`-Feld), normalisiert unescapte CR/LF/TAB in String-Literalen, dann strikter `Gson`-Adapter (nicht lenient); typisiertes DTO mit nullable Feldern. Fehlendes `text` = Parse-Fehler; gültiges JSON mit blankem `text` und blanker `summary` = legitime Antwort `PolishResult("", null)`.
+- **Tests/Doku:** `DictationStoreTest`, `WorkbenchActivityTest`, `WorkbenchShareTest` (Regression polish → promote → Raw-Edit → Share sendet `EXTRA_SUBJECT`), `TranscriptionPipelineTest`; `CONVENTIONS`/`DOMAIN`/`ARCHITECTURE`/`help.html`/`state/workbench.md` nachgezogen; `docs/FEATURES.md` erst beim Issue-Abschluss (Owner Workflow).
+- **Offen:** Owner-Gerätecheck (`owner-verdict`; langes Diktat → ✦ → Promote → leichter Raw-Edit → Teilen ⇒ `EXTRA_SUBJECT`; zweiter ✦ ⇒ frische Summary in genau einer Chat-Anfrage; leerer Summary-Prompt ⇒ kein Subject).
+
 ## 2026-12-19: #303 — Workbench-Verfeinerungen: Porträt-Zweizeiligkeit, Dropdown-Breite, Preview-Tipp ohne Tastatur, Chevron-only, Preview-Scrollbar
 
 - **Q1 — Leiste im Porträt zweizeilig:** `raw_bar_row_line` (FlexRow-Kind zwischen `raw_bar_polish` und `raw_bar_wrap`, `match_parent`, 1 dp als Kandidat, `@color/recording_divider`, keine Margins) ist im Porträt `VISIBLE` (`RawBar.setPortrait`, Orientierung aus `resources.configuration`), im Landscape `GONE`; als Vollbreiten-Kind bricht es vorher/nachher, Zeile 1 = toggle · language · promote · polish, Zeile 2 = wrap · copy · share pick · share direct. Landschaft bleibt der bisherige `FlexRow`-Umbruch; `FlexRow` malt weiter nie (`dispatchDraw`-Verbot #296).
@@ -49,9 +64,11 @@ Alle Entscheidungen Q1–Q12 aus dem freigegebenen Plan:
   heightPolishedField`, N10-Fixpunkt); nie 0; PAGE-Koordinaten; `setPreviewCap`
   idempotent.
 - **Q6 — Summary:** `summaryOf` ohne Sprachenfilter (Spinner-Wechsel blendet nie aus/
-  löscht nie); `storedSummaryFor` verwendet die vorhandene Summary bei gleicher
+  löscht nie); ~~`storedSummaryFor` verwendet die vorhandene Summary bei gleicher
   Sprache UND unverändertem Raw weiter (kein zweiter LLM-Call); Raw-Edit verwirft
-  Polished + Summary; Long-Press/Promote behalten die Summary.
+  Polished + Summary~~ — **abgelöst durch #305 (2026-12-19):** `storedSummaryFor`
+  gelöscht, jedes ✦ fragt frisch an, Raw-Edit/Replacement-Polish/Promote/Long-Press
+  behalten die Summary.
 - **Q7 — Long-Press:** auf offenem `workbench_polished` UND allen drei Preview-Views
   (`workbench_polished_preview_scroll`, `workbench_polished_preview`,
   `workbench_none_yet_polished`, spiegelgleich zum Tap); sofort ohne Dialog/Toast;
@@ -343,7 +360,8 @@ nicht weniger (kein Abschneiden)."
 
 ## 2026-12-12: #271 — die Kurzfassung (KF) ist ein POLISH-Artefakt: ein Slot an die Sprache gebunden, `EXTRA_SUBJECT` beim Teilen, KF in der Overview-Zeile, editierbarer Prompt
 
-> **Amendiert durch #302 Q6 (2026-12-19):** die Sichtbarkeits-/Sende-Bindung an die Spinner-Sprache fällt — die Summary bleibt bei Sprachwechsel sichtbar und wird weiter gesendet; die Wiederverwendung bei gleicher Sprache + unverändertem Raw bleibt (`storedSummaryFor`); Raw-Edit verwirft sie, Promote und Long-Press-Clear behalten sie.
+> **Amendiert durch #302 Q6 (2026-12-19):** die Sichtbarkeits-/Sende-Bindung an die Spinner-Sprache fällt — die Summary bleibt bei Sprachwechsel sichtbar und wird weiter gesendet.
+> **Weiter amended durch #305 (2026-12-19):** die Wiederverwendung per `storedSummaryFor` entfällt (jedes ✦ erzeugt eine frische Summary), ein Raw-Edit/eine ersetzende Politur verwirft sie NICHT mehr, und die zwei sequenziellen Requests (Polish → Summary) werden durch EINEN kombinierten Request (`polishWithSummary`, mit Fallback) ersetzt; Promote und Long-Press-Clear behalten sie weiter.
 
 Der Owner hat den Erzeugungszeitpunkt verbindlich entschieden: **„1 × pro Sprache.
 KF wird immer zugleich mit polish angefordert, wenn sich entweder der raw text
