@@ -1,5 +1,13 @@
 # Persistence Log
 
+## 2026-12-19 — #303 Workbench-Verfeinerungen
+
+- **Update** [state/workbench.md](state/workbench.md) — #303-Abschnitt (Porträt-Zweizeiligkeit/`raw_bar_row_line`, Dropdown-Breite/Policy/Seam/`items()`, Preview-Tipp ohne Tastatur, Chevron-only 32 dp `fitCenter`, Scrollbar `bothCollapsed`); Abschnittszähler auf 31.
+- **Update** [CONVENTIONS.md](CONVENTIONS.md)/[ARCHITECTURE.md](ARCHITECTURE.md) — Leisten-Vollbreiten-Kind/Porträt-Regel, Dropdown-Breite inkl. Popup-Padding, Preview-Tipp ohne `requestKeyboard`, Chevron-only, Scrollbar-Regel.
+- **Update** [decisions/workbench.md](decisions/workbench.md)/[DECISIONS.md](DECISIONS.md)/[STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md) — #303-Entscheidungen Q1–Q5, Status, offener gemeinsamer Gerätecheck (#303-Build); #298-Stand geradegerückt (geschlossen).
+- **Update** [pitfalls/workbench.md](pitfalls/workbench.md) — Vollbreiten-Kind in `FlexRow`, `centerInside` skaliert nicht hoch, Popup-Background-Padding, `requestFocus`-Annahme.
+- **Update** `docs/help.html`/`docs/design/ui/workbench.html`/`docs/design/ui/README.md` — Porträt-Zweizeiligkeit, Chevron-only, Preview-Tipp ohne Tastatur, Scrollbar-Regel, Dropdown-Breite, `raw_bar_row_line` im Abbild.
+
 ## 2026-12-19 — #302 Workbench-Verfeinerungen
 
 - **Update** [state/workbench.md](state/workbench.md) — #302-Abschnitt (eine obere Leiste, Theme-Grund, Preview-Policy, Promote-Icon, Long-Press-Only, sprachunabhängige Summary, Copy/Share, rotierender Stern); Superseded-Notizen #279/#271/#295/#296.

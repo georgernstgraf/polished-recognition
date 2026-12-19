@@ -214,6 +214,7 @@ class WorkbenchWrapSpinnerTest {
                 R.id.raw_bar_language,
                 R.id.raw_bar_promote,
                 R.id.raw_bar_polish,
+                R.id.raw_bar_row_line,
                 R.id.raw_bar_wrap,
                 R.id.raw_bar_copy,
                 R.id.bar_share_pick,

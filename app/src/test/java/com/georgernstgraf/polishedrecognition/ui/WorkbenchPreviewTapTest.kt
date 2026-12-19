@@ -18,12 +18,12 @@ import org.robolectric.RuntimeEnvironment
 import java.io.File
 
 /**
- * #258: tapping a COLLAPSED preview opens the field it stands for.
+ * #258/#303: tapping a COLLAPSED preview opens the field it stands for.
  *
- * - Raw opens in edit mode: focused, keyboard requested. The request is
- *   observed through the `requestKeyboard` seam — the shadow IME reports
- *   nothing, and an assertion on the real `InputMethodManager` would pin the
- *   shadow's behaviour instead of ours.
+ * - Raw opens in edit mode: focused and editable, but since #303 WITHOUT a
+ *   keyboard request — the keyboard comes when the user taps a spot in the
+ *   field. The request seam (`requestKeyboard`) is observed and must stay
+ *   empty.
  * - Polished is a `TextView`: opened read-only, no focus, no keyboard.
  * - "None Yet" reacts like the preview it replaces.
  * - A leftover page has no text and never takes focus
@@ -87,7 +87,7 @@ class WorkbenchPreviewTapTest {
     private fun WorkbenchActivity.showNewest() = findViewById<View>(R.id.workbench_next).performClick()
 
     @Test
-    fun `a tap on the collapsed raw preview opens the field with focus and the keyboard`() {
+    fun `a tap on the collapsed raw preview opens the field with focus but no keyboard`() {
         seed("filler", "raw text")
         val activity = launch()
         activity.showNewest()
@@ -103,14 +103,15 @@ class WorkbenchPreviewTapTest {
         assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isFalse()
         assertThat(activity.raw().isEnabled).isTrue()
         assertThat(activity.raw().hasFocus()).isTrue()
-        assertThat(requests).containsExactly(activity.raw())
+        // #303: opening the field asks for NO keyboard — it comes when the
+        // user taps a spot inside the field.
+        assertThat(requests).isEmpty()
         // Collapsing is not an edit: the text is untouched.
         assertThat(activity.raw().text.toString()).isEqualTo("raw text")
 
-        // Raw is already open — a second tap changes nothing (and asks no
-        // second time for the keyboard).
+        // Raw is already open — a second tap changes nothing.
         activity.rawPreviewScroll().performClick()
-        assertThat(requests).containsExactly(activity.raw())
+        assertThat(requests).isEmpty()
     }
 
     @Test
@@ -169,7 +170,8 @@ class WorkbenchPreviewTapTest {
         assertThat(activity.visible(R.id.workbench_raw)).isTrue()
         assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isFalse()
         assertThat(activity.raw().hasFocus()).isTrue()
-        assertThat(requests).containsExactly(activity.raw())
+        // #303: opening the field asks for NO keyboard.
+        assertThat(requests).isEmpty()
     }
 
     @Test

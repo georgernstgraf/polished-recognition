@@ -68,6 +68,25 @@ class FlexRowPolicyTest {
     }
 
     @Test
+    fun `a full-width child breaks the row before and after it`() {
+        // #303: the portrait row-break hairline is a match_parent child
+        // (`width == available`). It sits ALONE in its own row; the partial
+        // row before it closes, and the next child opens a fresh row.
+        val rows = FlexRowPolicy.rows(listOf(48, 48, 48, 250, 48, 48), availablePx = 250)
+        assertWithMessage("the full-width child owns its row on both sides")
+            .that(rows).isEqualTo(
+                listOf(
+                    FlexRowPolicy.Row(listOf(0, 1, 2)),
+                    FlexRowPolicy.Row(listOf(3)),
+                    FlexRowPolicy.Row(listOf(4, 5)),
+                )
+            )
+        // The 250-wide line spans the full available width at x = 0.
+        assertWithMessage("a full-width row sits at the left edge")
+            .that(FlexRowPolicy.positions(listOf(250), 250)).isEqualTo(listOf(0))
+    }
+
+    @Test
     fun `no visible child means no row`() {
         assertThatRows(FlexRowPolicy.rows(listOf(0, 0), availablePx = 250)).isEmpty()
     }

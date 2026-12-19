@@ -174,6 +174,22 @@ class LanguageDropdownAdapterTest {
         assertThat(adapter.getItem(2)).isEqualTo("C")
     }
 
+    /** #303: the activity measures the dropdown width from the shown list. */
+    @Test
+    fun `items exposes the current shown list`() {
+        var supplied = listOf("A", "B")
+        val adapter = LanguageDropdownAdapter(
+            listSupplier = { supplied },
+            onSelect = { item -> selected = item },
+            onDelete = null,
+        )
+        assertThat(adapter.items()).containsExactly("A", "B").inOrder()
+
+        supplied = listOf("A", "B", "C")
+        adapter.rebuild()
+        assertThat(adapter.items()).containsExactly("A", "B", "C").inOrder()
+    }
+
     private fun parent(): ViewGroup {
         val root = android.widget.LinearLayout(context)
         root.layoutParams = ViewGroup.LayoutParams(

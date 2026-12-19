@@ -443,6 +443,40 @@ class WorkbenchRawContractTest {
         assertThat(polishedScroll.scrollY).isEqualTo(0)
     }
 
+    // ------------------------------- #303: the preview scrollbars
+
+    /**
+     * #303: both collapsed → both preview scrollers show their bar; exactly
+     * one field open → the collapsed preview's bar is switched off (the page
+     * scroll owns the gesture); collapsing again brings both bars back.
+     */
+    @Test
+    fun `the preview scrollbars are enabled only while both fields are collapsed`() {
+        seed("filler", longText(60))
+        val store = DictationStore(context, fifoSize = { 10 })
+        store.updatePolished(store.loadAll().last().id, longText(60))
+        val activity = launch()
+        activity.showNewest()
+        idle()
+        val rawBar = activity.rawPreviewScroll()
+        val polishedBar = activity.polishedPreviewScroll()
+
+        assertThat(rawBar.isVerticalScrollBarEnabled).isTrue()
+        assertThat(polishedBar.isVerticalScrollBarEnabled).isTrue()
+
+        activity.toggleRaw() // Raw open, Polished collapsed
+        assertThat(polishedBar.isVerticalScrollBarEnabled).isFalse()
+        activity.toggleRaw() // both collapsed again
+        assertThat(rawBar.isVerticalScrollBarEnabled).isTrue()
+        assertThat(polishedBar.isVerticalScrollBarEnabled).isTrue()
+
+        activity.togglePolished() // Polished open, Raw collapsed
+        assertThat(rawBar.isVerticalScrollBarEnabled).isFalse()
+        activity.findViewById<View>(R.id.workbench_polished).performClick() // close
+        assertThat(rawBar.isVerticalScrollBarEnabled).isTrue()
+        assertThat(polishedBar.isVerticalScrollBarEnabled).isTrue()
+    }
+
     // ------------------------------------------- #267: the caret on the page
 
     @Test

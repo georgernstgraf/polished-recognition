@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  #253 — THE access button of the sandwich: a chevron and the field icon in
-  ONE 48-dp target (epic #249, rule 5: "Chevron zuerst, dann Feld-Icon" — the
-  `[> SPR]`/`[> DIA]` legend of the owner's sketch).
+  #253/#303 — THE access button of the sandwich: ONE 48-dp target carrying
+  only the chevron (#303 removed the speech-bubble field icon).
 
   Included as the FIRST child of the Raw pill `raw_bar_one_pill`
   (workbench_bar_raw.xml, #295) — ONCE on the page since #291 (`raw_bar_top`;
   the seam bar is gone) — resolved via ui/FieldToggle, never from an activity
   root.
 
-  Nothing copy-specific lives here: the icon (`ic_field_raw`; the Polished twin
-  is gone with its access button in #288) and the content description come from
-  the bar class (ui/RawBar), the chevron rotation from the ONE rule in
+  #303: the chevron doubles to a 32-dp box and scales to fill it
+  (`scaleType="fitCenter"` — the 24-dp `ic_chevron_down` vector would stay
+  24 dp with `centerInside`). The content description comes from the bar class
+  (ui/RawBar), the chevron rotation from the ONE rule in
   FieldToggle.rotation(). The tint is deliberately NOT declared here — since
   #295 the bar pins `?android:attr/textColorPrimary`, and the colour must stay
   in the layouts: FieldToggle adopts the imageTintList of an action button of
@@ -38,18 +38,9 @@
 
     <ImageView
         android:id="@+id/field_toggle_chevron"
-        android:layout_width="16dp"
-        android:layout_height="16dp"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
         android:importantForAccessibility="no"
-        android:scaleType="centerInside"
+        android:scaleType="fitCenter"
         android:src="@drawable/ic_chevron_down" />
-
-    <ImageView
-        android:id="@+id/field_toggle_icon"
-        android:layout_width="26dp"
-        android:layout_height="26dp"
-        android:layout_marginStart="2dp"
-        android:importantForAccessibility="no"
-        android:scaleType="centerInside"
-        android:src="@drawable/ic_field_raw" />
 </LinearLayout>

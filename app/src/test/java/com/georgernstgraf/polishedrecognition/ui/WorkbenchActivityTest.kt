@@ -787,6 +787,65 @@ class WorkbenchActivityTest {
         assertThat(clipboardText()).isEqualTo("typed while looking at it")
     }
 
+    /**
+     * #303: the opened language dropdown is as wide as its WIDEST option
+     * (plus row and popup-background padding), not the selected entry — and
+     * the closed field keeps its wrap_content/56-dp floor. The text metric
+     * comes from the injected seam (Robolectric measures every string as
+     * 18 px, `pitfalls/testing.md`).
+     */
+    @Test
+    fun `the opened language dropdown is as wide as its widest option`() {
+        SettingsStore(context).targetLanguage = "English"
+        SettingsStore(context).customLanguages = listOf("Deutsch", "Français")
+        val activity = launch()
+        val dropdown = activity.languageInBar(R.id.raw_bar_top)
+        val metrics = activity.resources.displayMetrics
+        val measured = mutableListOf<String>()
+        activity.measureLanguageOptionWidth = { text ->
+            measured += text
+            text.length * 10
+        }
+        fun expectedWidth(): Int {
+            val adapter = dropdown.adapter as LanguageDropdownAdapter
+            val rect = android.graphics.Rect()
+            dropdown.dropDownBackground?.getPadding(rect)
+            val itemPadding = (24f * metrics.density).toInt()
+            val maxWidth = metrics.widthPixels - (16f * metrics.density).toInt()
+            return LanguageDropdownWidthPolicy.maxOptionWidthPx(
+                textWidthsPx = adapter.items().map { it.length * 10 },
+                horizontalPaddingPx = itemPadding + rect.left + rect.right,
+                minWidthPx = dropdown.minWidth,
+                maxScreenWidthPx = maxWidth,
+            )
+        }
+
+        dropdown.performClick()
+        idle()
+
+        val expected = expectedWidth()
+        assertThat(dropdown.dropDownWidth).isEqualTo(expected)
+        // The longest list entry is "LLM, keep language" — the width is NOT
+        // the short selected "English".
+        assertThat(expected).isGreaterThan("English".length * 10)
+        assertThat(measured).containsAtLeastElementsIn(
+            (dropdown.adapter as LanguageDropdownAdapter).items()
+        )
+        // The closed field keeps its wrap_content width and 56-dp floor.
+        assertThat((dropdown.layoutParams as ViewGroup.LayoutParams).width)
+            .isEqualTo(ViewGroup.LayoutParams.WRAP_CONTENT)
+        assertThat(dropdown.minWidth).isAtLeast((56 * metrics.density).toInt())
+
+        // A custom language added and rebuilt is measured on the next click
+        // (the shown list, never a stale copy).
+        SettingsStore(context).customLanguages = listOf("Deutsch", "Français", "Eine sehr lange Sprache")
+        (dropdown.adapter as LanguageDropdownAdapter).rebuild()
+        dropdown.performClick()
+        idle()
+        assertThat(dropdown.dropDownWidth).isEqualTo(expectedWidth())
+        assertThat(dropdown.dropDownWidth).isGreaterThan(expected)
+    }
+
     @Test
     fun `the language spinner is seeded from the global setting`() {
         SettingsStore(context).targetLanguage = "English"
@@ -1952,10 +2011,10 @@ class WorkbenchActivityTest {
     }
 
     /**
-     * #253: the tint comes from the bar's LAYOUT, not from code — the access
-     * button wears exactly the ColorStateList of an action button of its own
-     * bar (`?android:attr/textColorPrimary` since #295), on the chevron and on
-     * the field icon.
+     * #253/#303: the tint comes from the bar's LAYOUT, not from code — the
+     * access button wears exactly the ColorStateList of an action button of
+     * its own bar (`?android:attr/textColorPrimary` since #295), on the
+     * chevron (the only child left since #303).
      */
     @Test
     fun `the access buttons adopt the tint of their own bar`() {
@@ -1965,19 +2024,17 @@ class WorkbenchActivityTest {
         val expected = activity.inBar<ImageView>(barId, R.id.raw_bar_polish).imageTintList
         assertWithMessage("bar $barId: the action button carries no tint — the pin is vacuous")
             .that(expected).isNotNull()
-        assertThat(activity.inBar<ImageView>(barId, R.id.field_toggle_icon).imageTintList)
-            .isSameInstanceAs(expected)
         assertThat(activity.inBar<ImageView>(barId, R.id.field_toggle_chevron).imageTintList)
             .isSameInstanceAs(expected)
     }
 
     /**
-     * #253: the Raw bar's access button carries the Raw field icon (#252) and
-     * the Raw accessible name; both copies share the description (#288: the
-     * Polished twin is gone with its button).
+     * #253/#303: the Raw bar's access button carries the Raw accessible name
+     * and only the doubled chevron (the speech-bubble icon is gone; the
+     * chevron scales to fill its 32-dp box).
      */
     @Test
-    fun `the access buttons carry the field icon and name of their bar`() {
+    fun `the access buttons carry the name of their bar and the doubled chevron`() {
         val activity = launch()
 
         val barId = R.id.raw_bar_top
@@ -1985,14 +2042,16 @@ class WorkbenchActivityTest {
         assertWithMessage("bar $barId: the access button must be announced")
             .that(button.contentDescription?.toString())
             .isEqualTo("Collapse or expand the raw text")
-        assertWithMessage("bar $barId: the field icon must be the bar's own (#252)")
-            .that(iconResOf(activity.inBar(barId, R.id.field_toggle_icon)))
-            .isEqualTo(R.drawable.ic_field_raw)
+        val chevron = activity.inBar<ImageView>(barId, R.id.field_toggle_chevron)
+        assertWithMessage("the chevron scales up to its 32-dp box (#303)")
+            .that(chevron.scaleType).isEqualTo(ImageView.ScaleType.FIT_CENTER)
+        assertWithMessage("the chevron is doubled to 32dp (#303)")
+            .that((chevron.layoutParams as ViewGroup.LayoutParams).width)
+            .isEqualTo((32 * activity.resources.displayMetrics.density).toInt())
+        assertWithMessage("only the chevron remains in the toggle (#303)")
+            .that((activity.inBar<View>(barId, R.id.raw_bar_toggle) as ViewGroup).childCount)
+            .isEqualTo(1)
     }
-
-    /** The resource a drawable was created from (Robolectric records it, #253). */
-    private fun iconResOf(icon: ImageView): Int =
-        org.robolectric.Shadows.shadowOf(icon.drawable).createdFromResId
 
     /**
      * #253: [accessChevron] expectations as the RULE states them, written out

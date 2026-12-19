@@ -101,6 +101,19 @@
             android:tooltipText="@string/workbench_polish"
             android:tint="?android:attr/textColorPrimary" />
 
+        <!-- #303: portrait-only row break — a full-pill-width hairline
+             (1 dp candidate, `@color/recording_divider`, no margins). As a
+             `match_parent` child of the FlexRow it forces the split after
+             polish: row 1 = toggle · language · promote · polish, row 2 =
+             wrap · copy · share pick · share direct. GONE in landscape
+             (RawBar.setPortrait), so the field skips it there. -->
+        <View
+            android:id="@+id/raw_bar_row_line"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/recording_divider"
+            android:visibility="gone" />
+
         <!-- #242/#296: the wrap-width spinner — 80 · 120 · 200 · off, the SAME
              `SettingsStore.wrapWidth` the Settings page writes. 48 dp wide
              (the sketch's fixed slot), no platform arrow. -->

@@ -5,13 +5,24 @@ description: The Workbench pages, the entry model, the polish sites and the reco
 tags: [knowledge, state, workbench]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-16T13:40:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:56Z }
-sources: ["#288", "#291", "#295", "#296", "#302", "#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270", "#271", "#279"]
+sources: ["#288", "#291", "#295", "#296", "#302", "#303", "#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270", "#271", "#279"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #303 — Workbench-Verfeinerungen: Porträt zweizeilig, Dropdown-Breite, Preview-Tipp ohne Tastatur, Chevron-only, Preview-Scrollbar (2026-12-19, umgesetzt — Owner-Gerätecheck offen)
+
+- **UI:** `workbench_bar_raw.xml` hat zwischen `raw_bar_polish` und `raw_bar_wrap` die neue Vollbreiten-Linie `raw_bar_row_line` (`match_parent`, 1 dp als Kandidat, `@color/recording_divider`, keine Margins, Default `gone`); `RawBar.setPortrait` schaltet sie im Porträt `VISIBLE` (`WorkbenchActivity.onCreate` aus `resources.configuration.orientation`), im Landscape bleibt sie `GONE`. `FlexRowPolicy.rows` bricht am Vollbreiten-Kind (eigene Zeile), Porträt: Zeile 1 toggle · language · promote · polish, Zeile 2 wrap · copy · share pick · share direct. `workbench_field_toggle.xml`: `field_toggle_icon`/`ic_field_raw` gelöscht, nur `field_toggle_chevron` 32 dp × 32 dp `fitCenter`; `FieldToggle.setIcon`/`icon` gelöscht, `RawBar` setzt kein Icon mehr.
+- **Sprache:** `LanguageDropdownWidthPolicy.maxOptionWidthPx(textWidthsPx, horizontalPaddingPx, minWidthPx, maxScreenWidthPx)` neu (pure); `LanguageDropdownAdapter.items()` neu (current shown list); `WorkbenchActivity.showLanguageDropDown` misst über den Seam `measureLanguageOptionWidth` (Default: 16-sp-TextView-Paint), addiert 24 dp Zeilen-Padding + `dropDownBackground`-Padding (N1), `minWidth`, Deckel Bildschirmbreite − 16 dp, setzt `setDropDownWidth` vor `showDropDown()`. Zugeklappt unverändert (`wrap_content`, `minWidth 56dp`, `refreshLanguageWidth`).
+- **Preview-Tipp:** `openFromPreview(isRaw = true)` setzt weiter `rawField.requestFocus()`, ruft `requestKeyboard(rawField)` nicht mehr; Leftover unverändert; `revealSoftKeyboard`/`requestKeyboard` bleiben.
+- **Scrollbalken:** `applyPreviewScrollbars()` (Anfang von `applyPreviewHeights`): `rawPreviewScroll.isVerticalScrollBarEnabled = bothCollapsed`, `polishedPreviewScroll.isVerticalScrollBarEnabled = bothCollapsed` (ohne Overflow-Unterscheidung); XML `scrollbars="vertical"`/`fadeScrollbars="false"` unverändert.
+- **Tests:** `WorkbenchBarArrangementTest` (Reihenfolge mit `raw_bar_row_line`, Porträt-Zeilenumbruch, Landscape `GONE`), `WorkbenchLayoutPolicyTest` (Linien-/Toggle-/Id-Pins, `scaleType=fitCenter`, `field_toggle_icon`/`ic_field_raw` weg), `FlexRowPolicyTest` (Vollbreiten-Kind), `LanguageDropdownWidthPolicyTest` neu, `LanguageDropdownAdapterTest` (`items()`), `WorkbenchActivityTest` (Dropdown-Breite mit Seam + Custom-Rebuild, Tint/Name/Chevron), `WorkbenchPreviewTapTest` (requests leer), `FieldIconsTest` (`ic_field_raw`-Test weg), `WorkbenchRawContractTest` (Scrollbar-Zustandswechsel), `WorkbenchWrapSpinnerTest` (Id-Reihenfolge).
+- **Doku:** `docs/help.html`, `docs/design/ui/workbench.html` (`▾`, `raw_bar_row_line`), `docs/design/ui/README.md`, CONVENTIONS/ARCHITECTURE/decisions/state/DECISIONS/HANDOFF/STATE/log.
+- **Verifikation:** erzwungene Zielklassen; volle Suite; `lintDebug`; `assembleRelease`; `check-docs.py`/`check_docs_test.py`/`check-ui-mockup.py`/`check_ui_mockup_test.py`. Kein Version-Bump/Release/Screenshot-Lauf.
+- **Offen:** Owner-Gerätecheck (eine gemeinsame Checkliste auf dem #303-Build inkl. unveränderter #302-Punkte; Liniendicke == Spinner-Unterstreichung, Dropdown-Breite, Preview-Tipp ohne Tastatur, Chevron-Größe, Scrollbar im aufgeklappten Fall).
 
 ## #302 — Workbench-Verfeinerungen: EINE Leiste, Theme-Grund, gemeinsame Preview-Policy, Promote-Icon, Long-Press-Only, sprachunabhängige Summary, Copy/Share, rotierender Stern (2026-12-19, umgesetzt — Owner-Gerätecheck offen)
 

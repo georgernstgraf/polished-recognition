@@ -61,6 +61,13 @@ class LanguageDropdownAdapter(
         notifyDataSetChanged()
     }
 
+    /**
+     * #303: the options currently shown (after any filter/rebuild) — the
+     * activity measures the dropdown width from THIS list, never from a
+     * stale copy.
+     */
+    fun items(): List<String> = shown
+
     override fun getCount(): Int = shown.size
 
     override fun getItem(position: Int): String = shown[position]

@@ -8,6 +8,7 @@ import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.ImageButton
 import android.widget.Spinner
+import androidx.core.view.isVisible
 import com.georgernstgraf.polishedrecognition.R
 
 /**
@@ -18,6 +19,9 @@ import com.georgernstgraf.polishedrecognition.R
  * above and below and exactly ONE pill `raw_bar_one_pill` (`ui/FlexRow`,
  * wrap=true). Its flat children, in sketch order (#302 Q1): access toggle,
  * language, promote, Polish, wrap spinner, copy, share pick, share direct.
+ * #303 adds the portrait-only row-break hairline `raw_bar_row_line` between
+ * Polish and the wrap spinner (`setPortrait`), splitting the eight controls
+ * into two lines in portrait; landscape keeps it GONE.
  *
  * This wrapper stays the module boundary: it resolves all children from its
  * OWN root and is the only handle the activity uses on the bar's children.
@@ -51,6 +55,7 @@ internal class RawBar(
     private val polish: ImageButton = root.findViewById(R.id.raw_bar_polish)
     private val copy: ImageButton = root.findViewById(R.id.raw_bar_copy)
     private val promote: ImageButton = root.findViewById(R.id.raw_bar_promote)
+    private val rowLine: View = root.findViewById(R.id.raw_bar_row_line)
 
     /**
      * #242: the wrap-width spinner of the pill (epic #249, rule 3). Public
@@ -72,8 +77,8 @@ internal class RawBar(
     )
 
     /**
-     * #253: the access button that heads this copy — chevron + Raw field icon
-     * in ONE 48-dp target. It adopts its tint from [polish].
+     * #253/#303: the access button that heads this bar — ONE 48-dp target
+     * carrying only the chevron. It adopts its tint from [polish].
      */
     private val toggle =
         FieldToggle(root.findViewById(R.id.raw_bar_toggle), tintSource = polish)
@@ -98,7 +103,6 @@ internal class RawBar(
         private set
 
     init {
-        toggle.setIcon(R.drawable.ic_field_raw)
         toggle.setContent(root.context.getString(R.string.workbench_raw_toggle_desc))
         // #242: only a DELIBERATE pick writes the store. The render's own
         // selection notifications arrive late (an adapter swap posts one for
@@ -171,6 +175,16 @@ internal class RawBar(
             pick = onShare,
             direct = onShareDirect,
         )
+    }
+
+    /**
+     * #303: portrait shows the row-break hairline inside the pill, which
+     * splits the eight controls into two lines (toggle · language · promote ·
+     * polish / wrap · copy · share pick · share direct); landscape keeps it
+     * GONE, so the fields wrap by width as before.
+     */
+    fun setPortrait(portrait: Boolean) {
+        rowLine.isVisible = portrait
     }
 
     /**

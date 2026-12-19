@@ -11,6 +11,15 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-19: #303 — Workbench-Verfeinerungen: Porträt-Zweizeiligkeit, Dropdown-Breite, Preview-Tipp ohne Tastatur, Chevron-only, Preview-Scrollbar
+
+- **Q1 — Leiste im Porträt zweizeilig:** `raw_bar_row_line` (FlexRow-Kind zwischen `raw_bar_polish` und `raw_bar_wrap`, `match_parent`, 1 dp als Kandidat, `@color/recording_divider`, keine Margins) ist im Porträt `VISIBLE` (`RawBar.setPortrait`, Orientierung aus `resources.configuration`), im Landscape `GONE`; als Vollbreiten-Kind bricht es vorher/nachher, Zeile 1 = toggle · language · promote · polish, Zeile 2 = wrap · copy · share pick · share direct. Landschaft bleibt der bisherige `FlexRow`-Umbruch; `FlexRow` malt weiter nie (`dispatchDraw`-Verbot #296).
+- **Q2 — Sprach-Dropdownbreite:** die GEÖFFNETE Liste ist so breit wie der breiteste aktuelle Optionstext (`LanguageDropdownWidthPolicy.maxOptionWidthPx`, pure) + Zeilen-Padding (24 dp) + Popup-Hintergrund-Padding (N1) — floored auf `minWidth`, gedeckelt auf Bildschirmbreite minus Margin; Messung über den injizierbaren Seam `measureLanguageOptionWidth`, Liste aus `LanguageDropdownAdapter.items()` (filter-/rebuild-aktuell), `setDropDownWidth` vor jedem `showDropDown()`. Zugeklappt bleibt `wrap_content`/56-dp-Untergrenze (`refreshLanguageWidth`), Settings bleibt unverändert.
+- **Q3 — Preview-Tipp beim Raw-Feld:** `openFromPreview(isRaw = true)` setzt weiter Fokus (Feld offen/editierbar), ruft aber nicht mehr `requestKeyboard`; die Tastatur kommt beim Tipp in eine Stelle des Felds. Leftover-Pfad unverändert; `revealSoftKeyboard`/`requestKeyboard` bleiben für Hand-over/Ankunft.
+- **Q4 — Zugriffs-Knopf:** `field_toggle_icon`/`ic_field_raw`/`FieldToggle.setIcon` gelöscht; nur `field_toggle_chevron` bleibt, 32 dp × 32 dp, `android:scaleType="fitCenter"` (der 24-dp-Vektor skaliert in die 32-dp-Box hoch), Root bleibt 48-dp-Ziel mit borderless Ripple.
+- **Q5 — Preview-Scrollbalken:** `isVerticalScrollBarEnabled = bothCollapsed` auf beiden Preview-Scrollern (ohne Overflow-Unterscheidung; `applyPreviewScrollbars` am Anfang von `applyPreviewHeights`), also Balken an nur wenn BEIDE Felder zugeklappt sind; XML `scrollbars="vertical"`/`fadeScrollbars="false"` bleiben Grundausstattung. Annahme „ohne Überlauf kein Thumb“ ist nicht am Gerät geprüft.
+- **Offen:** Owner-Gerätecheck (eine gemeinsame Checkliste auf dem #303-Build inkl. der von #303 unberührten #302-Punkte; Liniendicke == Spinner-Unterstreichung, Dropdown-Breite, Preview-Tipp ohne Tastatur, Chevron-Größe, Scrollbar im aufgeklappten Fall). Kein Version-Bump/Release/Screenshot-Lauf.
+
 ## 2026-12-19: #302 — Workbench-Verfeinerungen: EINE obere Leiste, Theme-Grund, gemeinsame Vorschau-Policy, Promote-Icon, Long-Press-Only, sprachunabhängige Summary, Copy/Share-Textentscheidung, rotierender Stern
 
 Alle Entscheidungen Q1–Q12 aus dem freigegebenen Plan:

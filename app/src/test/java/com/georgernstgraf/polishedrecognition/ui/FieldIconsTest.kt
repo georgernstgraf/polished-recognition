@@ -23,17 +23,13 @@ import org.robolectric.RuntimeEnvironment
  * `ic_field_polished.xml` is deleted — the Polished field toggles on a tap on
  * its own text now, so no bar heads it with a chevron-plus-icon target. The
  * precedent for deleting a drawable whose only caller died is `ic_keyboard.xml`
- * in #155.
+ * in #155. #303: `ic_field_raw.xml` followed — the access button carries only
+ * the chevron.
  */
 @RunWith(RobolectricTestRunner::class)
 class FieldIconsTest {
 
     private val context = RuntimeEnvironment.getApplication()
-
-    @Test
-    fun `the Raw field icon loads as a vector drawable`() {
-        assertVector(R.drawable.ic_field_raw, "Raw")
-    }
 
     /** #302 Q9: the new promote silhouette loads as a 24-dp vector. */
     @Test

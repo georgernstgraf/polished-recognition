@@ -23,6 +23,8 @@ import java.io.File
  * vertical LinearLayout with two 2-dp hairlines and one `ui/FlexRow` pill
  * `raw_bar_one_pill` whose flat 48-dp children are, in sketch order: toggle,
  * language, promote, polish, wrap, copy, share pick, share direct.
+ * #303 adds the portrait-only row-break hairline `raw_bar_row_line` between
+ * polish and wrap: portrait shows it (two lines), landscape keeps it GONE.
  * The wrap/space-between arithmetic itself is pinned with numbers in
  * [FlexRowPolicyTest] (Robolectric cannot measure text, `pitfalls/testing.md`).
  */
@@ -67,6 +69,20 @@ class WorkbenchBarArrangementTest {
     private fun Int.dp(activity: WorkbenchActivity): Int =
         (this * activity.resources.displayMetrics.density).toInt()
 
+    /**
+     * #303: measure the pill at the phone's content width (412 dp window less
+     * the page's 16-dp insets each side, 380 dp) and lay it out, so the
+     * FlexRow's real placements become readable through `child.top`.
+     */
+    private fun measurePill(activity: WorkbenchActivity, pill: FlexRow) {
+        val width = 380.dp(activity)
+        pill.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        pill.layout(0, 0, pill.measuredWidth, pill.measuredHeight)
+    }
+
     private fun View.hasNonZeroWeight(): Boolean {
         val lp = layoutParams
         return lp is LinearLayout.LayoutParams && lp.weight > 0f
@@ -85,6 +101,7 @@ class WorkbenchBarArrangementTest {
             R.id.raw_bar_language,
             R.id.raw_bar_promote,
             R.id.raw_bar_polish,
+            R.id.raw_bar_row_line,
             R.id.raw_bar_wrap,
             R.id.raw_bar_copy,
             R.id.bar_share_pick,
@@ -127,6 +144,48 @@ class WorkbenchBarArrangementTest {
         assertThat((direct as android.widget.ImageView).imageTintList).isNull()
         assertThat(activity.inRaw(R.id.bar_share_pick).fixedSquareDp())
             .isEqualTo(48.dp(activity))
+        assertThat(activity.rawPill().flexWrap).isTrue()
+    }
+
+    /**
+     * #303: in portrait the row-break hairline is visible inside the pill,
+     * and the FlexRow wraps the eight controls into EXACTLY two lines (the
+     * full-width line sits alone between polish and wrap): row 1 = toggle ·
+     * language · promote · polish, row 2 = wrap · copy · share pick · share
+     * direct. Landscape keeps the hairline GONE (one wrapping line as before).
+     */
+    @Test
+    @Config(qualifiers = "w412dp-h892dp-port")
+    fun `portrait shows the row line and splits the pill into two rows`() {
+        val activity = launch()
+        val pill = activity.rawPill()
+        val line = activity.inRaw(R.id.raw_bar_row_line)
+        assertThat(line.visibility).isEqualTo(View.VISIBLE)
+        assertThat((line.layoutParams as ViewGroup.LayoutParams).width)
+            .isEqualTo(ViewGroup.LayoutParams.MATCH_PARENT)
+        assertThat(line.layoutParams.height).isEqualTo(1.dp(activity))
+
+        val children = (0 until pill.childCount).map { pill.getChildAt(it) }
+        // The line shares row 1's y-offset with nobody: the four controls
+        // before it sit on one row, the four after it on the next.
+        measurePill(activity, pill)
+        val tops = children.map { it.top }
+        val row1 = tops.subList(0, 4)
+        assertThat(row1.distinct()).hasSize(1)
+        assertThat(tops[4]).isGreaterThan(row1.first())
+        val row2 = tops.subList(5, 9)
+        assertThat(row2.distinct()).hasSize(1)
+        // The line itself sits alone in its own row between the two control
+        // lines: row 2 starts below it.
+        assertThat(row2.first()).isGreaterThan(tops[4])
+    }
+
+    @Test
+    @Config(qualifiers = "w892dp-h412dp-land")
+    fun `landscape keeps the row line gone`() {
+        val activity = launch()
+
+        assertThat(activity.inRaw(R.id.raw_bar_row_line).visibility).isEqualTo(View.GONE)
         assertThat(activity.rawPill().flexWrap).isTrue()
     }
 

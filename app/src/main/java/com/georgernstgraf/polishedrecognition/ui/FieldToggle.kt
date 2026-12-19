@@ -2,7 +2,6 @@ package com.georgernstgraf.polishedrecognition.ui
 
 import android.view.View
 import android.widget.ImageView
-import androidx.annotation.DrawableRes
 import com.georgernstgraf.polishedrecognition.R
 
 /**
@@ -31,7 +30,6 @@ import com.georgernstgraf.polishedrecognition.R
 internal class FieldToggle(root: View, tintSource: ImageView) {
 
     private val handle: View = root
-    private val icon: ImageView = root.findViewById(R.id.field_toggle_icon)
     private val chevron: ImageView = root.findViewById(R.id.field_toggle_chevron)
 
     /**
@@ -42,14 +40,7 @@ internal class FieldToggle(root: View, tintSource: ImageView) {
     private var appliedExpanded: Boolean? = null
 
     init {
-        val tint = tintSource.imageTintList
-        icon.imageTintList = tint
-        chevron.imageTintList = tint
-    }
-
-    /** The field's own glyph — `ic_field_raw` (#252; the Polished twin is gone since #288). */
-    fun setIcon(@DrawableRes resId: Int) {
-        icon.setImageResource(resId)
+        chevron.imageTintList = tintSource.imageTintList
     }
 
     /**

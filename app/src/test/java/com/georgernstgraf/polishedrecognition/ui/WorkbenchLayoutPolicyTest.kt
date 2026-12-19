@@ -429,17 +429,36 @@ class WorkbenchLayoutPolicyTest {
             .that(rawPill.attributes["android:paddingEnd"]).isEqualTo("4dp")
         val rawPillChildren = childrenOf("raw_bar_one_pill", rawBarLayout)
         assertWithMessage(
-            "the pill's flat children in sketch order (#302 Q1):\n$rawPillChildren"
+            "the pill's flat children in sketch order (#302 Q1, #303 row line):\n$rawPillChildren"
         ).that(rawPillChildren).containsExactly(
             "raw_bar_toggle",
             "raw_bar_language",
             "raw_bar_promote",
             "raw_bar_polish",
+            "raw_bar_row_line",
             "raw_bar_wrap",
             "raw_bar_copy",
             "bar_share_pick",
             "bar_share_direct",
         ).inOrder()
+
+        // #303: the portrait row-break hairline — 1 dp candidate,
+        // recording_divider, full pill width, no margins, GONE by default.
+        val rowLine = parse(rawBarLayout)
+            .firstOrNull { it.attributes["android:id"] == "@+id/raw_bar_row_line" }
+            ?: throw AssertionError("workbench_bar_raw.xml declares no raw_bar_row_line")
+        assertWithMessage("raw_bar_row_line must be a View")
+            .that(rowLine.name).isEqualTo("View")
+        assertWithMessage("raw_bar_row_line is 1dp high (#303)")
+            .that(rowLine.attributes["android:layout_height"]).isEqualTo("1dp")
+        assertWithMessage("raw_bar_row_line spans the pill's inner width (#303)")
+            .that(rowLine.attributes["android:layout_width"]).isEqualTo("match_parent")
+        assertWithMessage("raw_bar_row_line wears recording_divider (#303)")
+            .that(rowLine.attributes["android:background"]).isEqualTo("@color/recording_divider")
+        assertWithMessage("raw_bar_row_line carries no margins (#303)")
+            .that(rowLine.attributes.keys.any { it.startsWith("android:layout_margin") }).isFalse()
+        assertWithMessage("raw_bar_row_line starts GONE (landscape default, #303)")
+            .that(rowLine.attributes["android:visibility"]).isEqualTo("gone")
 
         val shareIncludes = parse(rawBarLayout).filter {
             it.name == "include" &&
@@ -988,14 +1007,13 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #253: the access button is ONE module (`workbench_field_toggle.xml`),
-     * included as the FIRST child of the Raw bar's head row — epic #249 rule 5,
-     * "Chevron zuerst, dann Feld-Icon" (the `[> SPR]` / `[> DIA]` legend of the
-     * owner's sketch): a 48-dp clickable target, the 16-dp chevron and the
-     * 26-dp field icon 2 dp apart, and NO colour of its own — the tint is
-     * adopted per bar in `ui/FieldToggle` (every bar pins the same
-     * `?android:attr/textColorPrimary` since #295, but the adoption rule is what keeps this
-     * file colour-free).
+     * #253/#303: the access button is ONE module
+     * (`workbench_field_toggle.xml`), included as the FIRST child of the Raw
+     * bar's pill: a 48-dp clickable target carrying ONLY the chevron since
+     * #303 (the speech-bubble field icon is gone) — 32 dp square and
+     * `fitCenter`, so the 24-dp `ic_chevron_down` vector scales up to the
+     * doubled visible size (`centerInside` would leave it at 24 dp). No
+     * colour of its own — the tint is adopted per bar in `ui/FieldToggle`.
      *
      * #288 (owner decision Q1): only the RAW field still has this button —
      * the Polished field toggles on a tap on its own text, so
@@ -1034,29 +1052,31 @@ class WorkbenchLayoutPolicyTest {
             .isEqualTo("?android:attr/selectableItemBackgroundBorderless")
 
         val children = elements.filter { it.parent == 0 }
-        assertWithMessage("chevron first, then the field icon (epic #249 rule 5)")
+        assertWithMessage("only the chevron remains in the toggle since #303")
             .that(children.map { it.attributes["android:id"] }).containsExactly(
                 "@+id/field_toggle_chevron",
-                "@+id/field_toggle_icon",
             ).inOrder()
+        assertWithMessage("field_toggle_icon is gone (#303)")
+            .that(elements.none { it.attributes["android:id"] == "@+id/field_toggle_icon" })
+            .isTrue()
+        assertWithMessage("ic_field_raw is gone from the toggle layout (#303)")
+            .that(elements.none { it.attributes.values.any { v -> v.contains("ic_field_raw") } })
+            .isTrue()
 
         val chevron = elements.first { it.attributes["android:id"] == "@+id/field_toggle_chevron" }
-        assertWithMessage("the chevron keeps the 16dp of task 1")
-            .that(chevron.attributes["android:layout_width"]).isEqualTo("16dp")
+        assertWithMessage("the chevron doubles to 32dp width (#303)")
+            .that(chevron.attributes["android:layout_width"]).isEqualTo("32dp")
+        assertWithMessage("the chevron doubles to 32dp height (#303)")
+            .that(chevron.attributes["android:layout_height"]).isEqualTo("32dp")
         assertWithMessage("the chevron starts as ic_chevron_down (points down, rotated by the rule)")
             .that(chevron.attributes["android:src"]).isEqualTo("@drawable/ic_chevron_down")
         assertWithMessage("the chevron must not be announced on its own")
             .that(chevron.attributes["android:importantForAccessibility"]).isEqualTo("no")
-
-        val icon = elements.first { it.attributes["android:id"] == "@+id/field_toggle_icon" }
-        assertWithMessage("the field icon keeps the 26dp of task 1")
-            .that(icon.attributes["android:layout_width"]).isEqualTo("26dp")
-        assertWithMessage("the field icon must not be announced on its own")
-            .that(icon.attributes["android:importantForAccessibility"]).isEqualTo("no")
-        assertWithMessage("the icon scales into its box")
-            .that(icon.attributes["android:scaleType"]).isEqualTo("centerInside")
-        assertWithMessage("chevron and icon sit 2dp apart")
-            .that(icon.attributes["android:layout_marginStart"]).isEqualTo("2dp")
+        assertWithMessage(
+            "the chevron must scale the 24dp vector up to the 32dp box — fitCenter, not centerInside (#303)"
+        ).that(chevron.attributes["android:scaleType"]).isEqualTo("fitCenter")
+        assertWithMessage("the chevron carries no start margin any more (#303)")
+            .that(chevron.attributes).doesNotContainKey("android:layout_marginStart")
 
         val tints = elements.filter { it.attributes.containsKey("android:tint") }
         assertWithMessage(
@@ -1233,6 +1253,7 @@ class WorkbenchLayoutPolicyTest {
         ).that(dividerViews.map { it.attributes["android:id"] }).containsExactly(
             "@+id/workbench_field_divider",
             "@+id/raw_bar_top_line",
+            "@+id/raw_bar_row_line",
             "@+id/raw_bar_bottom_line",
         ).inOrder()
 
@@ -1266,6 +1287,7 @@ class WorkbenchLayoutPolicyTest {
                 "@+id/raw_bar_language",
                 "@+id/raw_bar_promote",
                 "@+id/raw_bar_polish",
+                "@+id/raw_bar_row_line",
                 "@+id/raw_bar_wrap",
                 "@+id/raw_bar_copy",
                 "@+id/bar_share_pick",

@@ -9,6 +9,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
@@ -20,6 +22,7 @@ import android.text.TextWatcher
 import android.util.Log
 import android.view.View
 import android.view.inputmethod.InputMethodManager
+import android.widget.AutoCompleteTextView
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
@@ -464,6 +467,13 @@ class WorkbenchActivity : Activity() {
         newButton = findViewById(R.id.workbench_new)
         settingsButton = findViewById(R.id.workbench_settings)
         rawTop = RawBar(findViewById(R.id.raw_bar_top))
+        // #303: portrait shows the two-row break inside the pill; landscape
+        // keeps the width-wrapping one-row bar. Rotation recreates the
+        // activity (no configChanges in the manifest), so this one bind
+        // suffices.
+        rawTop.setPortrait(
+            resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+        )
         fieldDivider = findViewById(R.id.workbench_field_divider)
         rawPreviewScroll = findViewById(R.id.workbench_raw_preview_scroll)
         polishedPreviewScroll = findViewById(R.id.workbench_polished_preview_scroll)
@@ -872,8 +882,9 @@ class WorkbenchActivity : Activity() {
 
     /**
      * #270 finding 13: the keyboard rides only OWNER actions — ＋ (#173
-     * decision 6) and the preview tap (#258, through [requestKeyboard]
-     * directly). The entry itself no longer asks for it.
+     * decision 6) and, since #303, an owner tap INSIDE the Raw field (a
+     * preview tap opens the field without the keyboard). The entry itself
+     * never asks for it.
      */
     private fun revealSoftKeyboard() = requestKeyboard(rawField)
 
@@ -1100,12 +1111,14 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #258: a tap on the COLLAPSED preview is a door into the field it stands
-     * for (the preview area, the Raw preview, or either "None Yet"
-     * placeholder). Raw opens in EDIT mode — focused, keyboard requested;
-     * Polished is a `TextView` and takes no focus. A leftover page carries no
-     * text: its section opens, but never focus and never a keyboard
-     * (`pitfalls/workbench.md`). An already open section changes nothing.
+     * #258/#303: a tap on the COLLAPSED preview is a door into the field it
+     * stands for (the preview area, the Raw preview, or either "None Yet"
+     * placeholder). Raw opens in EDIT mode — focused and editable, but since
+     * #303 WITHOUT a keyboard request: the keyboard comes when the user taps
+     * a spot in the field itself. Polished is a `TextView` and takes no
+     * focus. A leftover page carries no text: its section opens, but never
+     * focus and never a keyboard (`pitfalls/workbench.md`). An already open
+     * section changes nothing.
      */
     private fun openFromPreview(isRaw: Boolean) {
         val alreadyOpen = if (isRaw) rawExpanded else polishedExpanded
@@ -1116,7 +1129,6 @@ class WorkbenchActivity : Activity() {
         if (!isRaw) return
         if (pages.getOrNull(index) is WorkbenchPage.Leftover) return
         rawField.requestFocus()
-        requestKeyboard(rawField)
     }
 
     /**
@@ -1224,6 +1236,7 @@ class WorkbenchActivity : Activity() {
      * reproduces the same caps (fixed point, #279 lesson / N10).
      */
     private fun applyPreviewHeights() {
+        applyPreviewScrollbars()
         val rawLine = rawPreview.lineHeight
         val rawPad = rawPreview.paddingTop + rawPreview.paddingBottom
         val polishedLine = polishedPreview.lineHeight
@@ -1292,6 +1305,19 @@ class WorkbenchActivity : Activity() {
                 setPreviewCap(polishedPreviewScroll, basePolished)
             }
         }
+    }
+
+    /**
+     * #303: the collapsed previews show their scrollbar only while BOTH fields
+     * are collapsed. With exactly one field open, the page scroll consumes
+     * the gesture, so the closed preview's bar is switched off. No overflow
+     * check on purpose: the simple rule `bar = bothCollapsed` (the `scrollbars`
+     * attribute in XML stays as the base equipment).
+     */
+    private fun applyPreviewScrollbars() {
+        val bothCollapsed = !rawExpanded && !polishedExpanded
+        rawPreviewScroll.isVerticalScrollBarEnabled = bothCollapsed
+        polishedPreviewScroll.isVerticalScrollBarEnabled = bothCollapsed
     }
 
     /** The fixed divider block between the previews: height plus its vertical margins. */
@@ -2278,7 +2304,7 @@ class WorkbenchActivity : Activity() {
                 )
             )
             dropdown.threshold = Int.MAX_VALUE
-            dropdown.setOnClickListener { dropdown.showDropDown() }
+            dropdown.setOnClickListener { showLanguageDropDown(dropdown) }
         } else {
             // A Settings detour may have added custom languages — the
             // displayed list is re-read from the supplier (#37).
@@ -2297,6 +2323,52 @@ class WorkbenchActivity : Activity() {
         // `filter = false`: seeding must not open the dropdown or filter it.
         dropdown.setText(current, false)
         rawTop.refreshLanguageWidth()
+    }
+
+    /**
+     * #303: the label paint of `item_language_dropdown.xml` (16 sp) for the
+     * dropdown width measurement. A seam like [requestKeyboard]: Robolectric
+     * reports the same text width for every string (`pitfalls/testing.md`).
+     */
+    private val languageMeasureProbe: TextView by lazy {
+        TextView(this).apply { textSize = 16f }
+    }
+
+    /** #303: measurable per-option text width, overridable in tests. */
+    internal var measureLanguageOptionWidth: (String) -> Int = { text ->
+        languageMeasureProbe.paint.measureText(text).toInt() + 1
+    }
+
+    /**
+     * #303: opens the language dropdown sized to its WIDEST current option
+     * (the adapter's shown list — filter/rebuild/custom languages are current
+     * at click time), at least the field's floor, capped at the screen width
+     * minus a small margin. Includes the row padding (12 dp each side) AND
+     * the popup background's horizontal padding (ListPopupWindow's
+     * `setContentWidth` adds it; without it the longest item wraps — N1).
+     */
+    private fun showLanguageDropDown(dropdown: AutoCompleteTextView) {
+        val options = (dropdown.adapter as? LanguageDropdownAdapter)?.items().orEmpty()
+        val metrics = resources.displayMetrics
+        val itemPaddingPx = (LANGUAGE_ITEM_HORIZONTAL_PADDING_DP * metrics.density).toInt()
+        val maxWidthPx = metrics.widthPixels -
+            (LANGUAGE_DROPDOWN_SCREEN_MARGIN_DP * metrics.density).toInt()
+        dropdown.setDropDownWidth(
+            LanguageDropdownWidthPolicy.maxOptionWidthPx(
+                textWidthsPx = options.map { measureLanguageOptionWidth(it) },
+                horizontalPaddingPx = itemPaddingPx + dropdownBackgroundPaddingPx(dropdown),
+                minWidthPx = dropdown.minWidth,
+                maxScreenWidthPx = maxWidthPx,
+            )
+        )
+        dropdown.showDropDown()
+    }
+
+    private fun dropdownBackgroundPaddingPx(dropdown: AutoCompleteTextView): Int {
+        val background = dropdown.dropDownBackground ?: return 0
+        val rect = Rect()
+        background.getPadding(rect)
+        return rect.left + rect.right
     }
 
     /**
@@ -2713,5 +2785,11 @@ class WorkbenchActivity : Activity() {
          */
         const val ACTION_SHARE_TARGET_PICKED =
             "com.georgernstgraf.polishedrecognition.action.SHARE_TARGET_PICKED"
+
+        /** #303: `item_language_dropdown.xml` label padding — 12 dp each side. */
+        private const val LANGUAGE_ITEM_HORIZONTAL_PADDING_DP = 24f
+
+        /** #303: the opened list never reaches past the screen minus this. */
+        private const val LANGUAGE_DROPDOWN_SCREEN_MARGIN_DP = 16f
     }
 }
