@@ -3,13 +3,15 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-18T07:42:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
-sources: ["#298", "#302", "#303", "#304", "#305"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-19T22:30:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-19T22:30:00Z }
+sources: ["#298", "#302", "#303", "#304", "#305", "#156", "#237"]
 status: stable
 ---
 
 # Hand Off
+
+**2026-12-19 — #156 (Public-Docs: README/Site-Screenshots und Play/F-Droid-Set) UMGESETZT und GESCHLOSSEN.** Erster `public-docs`-Screenshot-Lauf via `scripts/screenshots.sh`: 15 Zustände × hell/dunkel (30 PNGs, 1080×2400) + `manifest.json` in `docs/img/`; Legacy `ime-recording.png`/`settings.png`/`settings-providers.png` gelöscht (`demo.gif` bleibt). Driver-Fixes: `dismiss_anr()` tappt „Wait" per Koordinaten (vorher `tap_node()`-Rekursion beim Pixel-Launcher-ANR im headless AVD), `SEED_RAW` = Mock-Transkript. README nutzt `<picture>`-Paare für `ime-recording`/`settings`/`settings-providers` plus neue Zeile `workbench-polished-open` + `workbench-leftover` (Owner-bestätigt); Site-Hero `ime-recording`-Paar, `fixUrls()` rewritet auch `picture source[srcset]`. Play/F-Droid (`fastlane/.../phoneScreenshots`): 5 **dunkle** Shots (`1-ime-recording`, `2-workbench`, `3-workbench-recovery`, `4-settings`, `5-settings-providers`) — Owner-Wahl dunkel; die alten 3 ersetzt. Gates grün (check-docs 0 Fehler, check_docs_test 27/27, ui-mockup 6/6, `test`/`lintDebug`/`assembleRelease`, pre-push). Kein Version-Bump/Release. **Offen (separate `public-docs`-Workflows, nicht #156):** Manual-Runde (`docs/help.html`), Sketch-Sync (`docs/design/ui/`), `settings-providers`-Shot zeigt den Mock-Endpunkt `127.0.0.1:8765`. **Owner-Anweisung 2026-12-19: #304 und #237 geschlossen** (#304 ohne Gerätecheck, #237 Design-Matrix verworfen); #305 bleibt als `owner-verdict` offen. Detail: [state/build-release.md](state/build-release.md), Entscheidung: [decisions/build-release.md](decisions/build-release.md).
 
 **2026-12-19 — #306 (IME-Workbench-Icon: Werkzeug-Silhouette ersetzt die Tabelle) AM GERÄT ABGENOMMEN (Owner-Verdikt „passed") und GESCHLOSSEN.** Das vom Owner gelieferte `tools-svgrepo.svg` liegt auf 24×24 normalisiert als `docs/design/ime-workbench-icon/variant-tools.svg` + `ic_workbench-variant-tools.xml`; das aktive `ic_workbench.xml` trägt die Werkzeug-Silhouette mit `android:tint="@color/recording_icon_tint"`; Design-README, `docs/design/ui/ime.html`, CONVENTIONS/decisions/state nachgezogen, FEATURES-Satz ergänzt; Verifikation `test`/`lintDebug`/`assembleRelease` + Doku-/Mockup-Gates grün, Release auf allen drei Geräten installiert. Nichts offen.
 

@@ -13,6 +13,12 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-19: #156 — Public-Docs-Refresh: README/Site-Paare und dunkles Play/F-Droid-Set
+
+- **Entscheidung (Owner, 2026-12-19):** Die Screenshots werden per `public-docs`-Skill und `scripts/screenshots.sh` erfasst (15 Zustände × hell/dunkel, `--out docs/img`-Äquivalent: Temp-Lauf, dann copy inkl. `manifest.json`); README und Site nutzen `<picture>` mit dunkler `source srcset` und hellem `img`-Fallback. Owner-bestätigte README/Site-Auswahl: `ime-recording`, `settings`, `settings-providers`, `demo.gif` + neue Zeile `workbench-polished-open` und `workbench-leftover`; Site-Hero `ime-recording`. `fixUrls()` rewritet auch `picture source[srcset]` (`docs/`→`img/`).
+- **Store-Set:** `fastlane/metadata/android/en-US/images/phoneScreenshots/` enthält 5 **dunkle** Shots (Owner-Wahl): `1-ime-recording`, `2-workbench`, `3-workbench-recovery`, `4-settings`, `5-settings-providers`; die alten 3 Legacy-Shots sind ersetzt. Die Store-Bilder teilen sich die Quelle mit `docs/img/<state>-dark.png`.
+- **Driver-Fixes:** `dismiss_anr()` tappt per Koordinaten (keine `tap_node()`-Rekursion bei ANR-Dialogen); `SEED_RAW` gleicht dem Mock-STT-Transkript, damit Workbench-Raw/-Polished konsistent sind.
+
 ## 2026-12-18: #298 — Public-Docs-Skill, Screenshot-Automatisierung und statisches Doku-Gate (#299/#300/#301)
 
 - **Entscheidung (Owner, 2026-12-18):** Die öffentliche Doku (README, GitHub-Pages-Site, `docs/help.html`, `docs/img/`, `docs/design/ui/`) bekommt einen project-localen Skill `.opencode/skills/public-docs/SKILL.md` (#299, `26418d2`, `6122445`) mit Source-Matrix, Regeln und Workflows (Manual-Änderung nur in `help.html` + `stageHelpAssets`; Screenshots per Skript; Sketch-Sync Code→Sketch→abgeleitetes `workbench.html`, Owner-Edits bleiben); die tatsächliche Screenshot-/Manual-/Sketch-Ausführung bleibt spätere Skilleführung (z. B. #156, bleibt offen). **Owner-Aside 2026-12-18:** Es sind noch ein paar kleine Workbench-Items offen; erst nach deren Erledigung wird `public-docs` erstmals angewendet (Screenshots/Manual/Sketches, z. B. #156) — nicht in #298.

@@ -48,7 +48,8 @@ IME_BUTTONS = {
 }
 
 SEED_RAW = (
-    "we should send the updated schedule to the whole team before monday"
+    "uh so we agreed to move the release to thursday "
+    "and keep the friday review short"
 )
 
 STATE_ORDER = [
@@ -380,9 +381,15 @@ class Driver:
             for node in root.iter("node"):
                 rid = node.attrib.get("resource-id", "")
                 if rid in ("android:id/aerr_wait", "android:id/aerr_close"):
-                    # Prefer Wait.
+                    # Prefer Wait. Tap by coordinates directly: tap_node() calls
+                    # dismiss_anr() when the app is not in front, which would
+                    # recurse while this same dialog is still on screen.
                     if rid == "android:id/aerr_wait" or not tapped:
-                        self.tap_node(node)
+                        bounds = self._bounds(node)
+                        if bounds is not None:
+                            x = (bounds[0] + bounds[2]) // 2
+                            y = (bounds[1] + bounds[3]) // 2
+                            self.shell(f"input tap {x} {y}")
                         tapped = True
                         if rid == "android:id/aerr_wait":
                             break

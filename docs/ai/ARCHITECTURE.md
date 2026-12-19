@@ -220,10 +220,10 @@ Hosted at `https://georgernstgraf.github.io/polished-recognition/`; governed by 
 
 | Surface | Files | Role |
 |---------|-------|------|
-| Site | `docs/index.html`, `docs/_config.yml`, `docs/privacy-policy.html` | Jekyll site from `docs/` (`_config.yml` theme/metadata; `privacy-policy.html` is the public English privacy policy); `index.html` fetches `README.md` from repo root (`RAW_BASE`) and rewrites relative paths in `fixUrls()` (`docs/img/`→`img/`, `docs/help.html`→`help.html`); Help nav link and Mastodon `rel="me"` stay |
+| Site | `docs/index.html`, `docs/_config.yml`, `docs/privacy-policy.html` | Jekyll site from `docs/` (`_config.yml` theme/metadata; `privacy-policy.html` is the public English privacy policy); `index.html` fetches `README.md` from repo root (`RAW_BASE`) and rewrites relative paths in `fixUrls()` (`docs/img/`→`img/` in both `img[src]` and `picture source[srcset]`, `docs/help.html`→`help.html`); Help nav link and Mastodon `rel="me"` stay; hero uses the `ime-recording` light/dark `<picture>` pair |
 | README | `README.md` | IME-first; links to the manual (`## Help` → `docs/help.html`), never copies help text; images from `docs/img/` |
 | Help manual | `docs/help.html` | Single English offline help source (inline CSS/JS only, `?theme=light\|dark` + `prefers-color-scheme`); `StageHelpAssets` stages only `help.html` + `marketing/mastodon-demo.gif` |
-| Images | `docs/img/` | Flat `<name>-light.png`/`<name>-dark.png` + `manifest.json` from `scripts/screenshots.sh`; legacy files (`ime-recording.png`, `settings.png`, `demo.gif`, `social-preview.png`, `design-matrix/`, `baseline/`, `design-proposals/`) stay until a skill execution replaces them (#156) |
+| Images | `docs/img/` | Flat `<name>-light.png`/`<name>-dark.png` + `manifest.json` from `scripts/screenshots.sh` (15 states, captured 2026-12-19 in #156); legacy files (`demo.gif`, `social-preview.png`, `design-matrix/`, `baseline/`, `design-proposals/`) stay untouched; store shots live in `fastlane/metadata/android/en-US/images/phoneScreenshots/` (5 dark shots, #156) |
 | UI sketches | `docs/design/ui/` | `workbench.html.sketch` (structure), `workbench.css.sketch` (layout/color), derived `workbench.html`, `ime.html`, gallery `index.html`; conventions in `docs/design/ui/README.md` |
 
 | Script / tool | Role |

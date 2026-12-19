@@ -3,9 +3,9 @@ type: State
 title: Project State — Build, Release and Distribution
 description: Gradle, CI, lint gates, releases and what shipped in them.
 tags: [knowledge, state, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-18T07:42:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
-sources: ["#298"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-19T22:30:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-19T22:30:00Z }
+sources: ["#298", "#156"]
 status: stable
 ---
 
@@ -13,12 +13,20 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
+## #156 — Public-Docs-Screenshots: README/Site-Refresh und Play/F-Droid-Set (2026-12-19)
+
+- **Erster `public-docs`-Lauf (Screenshots):** `scripts/screenshots.sh` auf dem headless AVD `Medium_Phone_API_35` (Modus `mock`, Fixture `short_O1itPiEfauQ.wav`): 15 Zustände × hell/dunkel = 30 PNGs (1080×2400) + `manifest.json` (30 Einträge), kopiert nach `docs/img/`; die Legacy-Dateien `ime-recording.png`/`settings.png`/`settings-providers.png` sind gelöscht (`demo.gif`, `social-preview.png`, `baseline/`, `design-matrix/`, `design-proposals/` bleiben). Der Emulator-Lauf dauert ~10 min und schreibt zuerst in ein Temp-Dir; Logs in separates `--log-dir`.
+- **Driver-Fixes:** (1) `dismiss_anr()` tappt „Wait" per Koordinaten statt über `tap_node()` — `tap_node()` ruft `dismiss_anr()`, solange die App nicht im Vordergrund ist, was bei einem ANR-Dialog (Pixel Launcher beim Kaltstart des headless AVD) in eine Endlosrekursion lief. (2) `SEED_RAW` entspricht jetzt dem Mock-STT-Transkript („uh so we agreed to move the release to thursday …"), damit Workbench-Raw und -Polished inhaltlich zusammenpassen.
+- **README/Site (Owner-bestätigte Auswahl):** README-Grid nutzt `<picture>`-Paare (dark `source srcset`, light `img`-Fallback): `ime-recording`, `settings`, `settings-providers`, `demo.gif`; neue Zeile `workbench-polished-open` (Summary, Raw, Polished, Aktionsleiste) und `workbench-leftover` (Incomplete-Dictation-Banner + RETRY/SHARE/DISMISS). Site-Hero zeigt das `ime-recording`-Paar; `fixUrls()` schreibt zusätzlich `picture source[srcset]` von `docs/` auf `img/` um.
+- **Store-Set Play/F-Droid (Owner-Entscheid: dunkel):** `fastlane/metadata/android/en-US/images/phoneScreenshots/` mit 5 dunklen Shots: `1-ime-recording.png`, `2-workbench.png` (workbench-polished-open), `3-workbench-recovery.png` (workbench-leftover), `4-settings.png`, `5-settings-providers.png`; ersetzt die alten 3. (Hinweis: `settings-providers` zeigt den Mock-Endpunkt `http://127.0.0.1:8765/v1/`; im dunklen Store-Set sichtbar, im README-Paar ebenfalls.)
+- **Verifikation:** `check-docs.py` (19 README-/5 Site-Verweise, Manifest 30 Einträge, 0 Fehler), `check_docs_test.py` 27/27, `check-ui-mockup.py` + Test 6/6, `./gradlew test lintDebug`, `./gradlew assembleRelease`, `pre-push`-Hook. Kein Version-Bump/Release/Screenshot-Run im CI. Offene separate `public-docs`-Workflows (nicht Teil von #156): Manual-Runde (`docs/help.html`) und Sketch-Sync.
+
 ## #298 — Public-Docs-Skill, Screenshot-Automatisierung, statisches Doku-Gate (2026-12-18)
 
 - **Skill (#299, `26418d2`, `6122445`):** `.opencode/skills/public-docs/SKILL.md` — Source-Matrix (README, `docs/index.html` + `_config.yml`, `docs/help.html` einzige Hilfe, `docs/img/`, `docs/design/ui/`), Regeln (keine doppelte Hilfe, Links/Bilder existieren, Terminologie, nur Geräte-Screenshots, Handbuch englisch/offline) und Workflows (Manual nur in `help.html` + `stageHelpAssets`; Screenshots via `scripts/screenshots.sh`; Sketch-Sync Code→Sketch + abgeleitetes `workbench.html`; Doku-Verifikation). `StageHelpAssets` staged nur `help.html` + `marketing/mastodon-demo.gif` (toter `ime-recording.png`-Eintrag entfernt, Output-Dir wird geleert).
 - **Screenshots (#300, `3246551`, `984be38`):** `scripts/screenshots.sh` + `screenshots_driver.py` + `emu_audio_inject.py` + `mock_stt_llm.py`; AVD `Medium_Phone_API_35` headless; 15 Zustände × hell/dunkel (14 Pflicht + optional `help`) flach als `<name>-light.png`/`<name>-dark.png` + `manifest.json` in `--out` (Default Temp-Dir; `docs/img` unangetastet); echte WAV-Fixtures `samples/screenshot/short_O1itPiEfauQ.wav` (64,3 s) und `short_18s.wav` (18-s-Ausschnitt, Audio des YouTube-Shorts `O1itPiEfauQ`; Telefon-Aufnahmen vom Owner abgelehnt); Provider-Keys aus Env/gitignored `.env` (`SCREENSHOTS_*`), sonst lokaler Mock-STT/LLM via `adb reverse`; Logs in separates `--log-dir`; Emulator-Flags `-feature -VirtioSndCard -grpc` + gRPC `injectAudio` (Virtio-Snd liefert Stille); Provider-Felder werden verifiziert und bei Abweichung (z. B. `hhttp://`) bis zu 3× neu gesetzt.
 - **Doku-Gate (#301, `6182700`, `51d37d5`):** `scripts/check-docs.py` + `scripts/check_docs_test.py` (27 Tests) in `scripts/pre-push`; prüft relative Links/Bilder in README + `docs/index.html` (inkl. Referenz-Links), Help-Erreichbarkeit, `fixUrls()`-Mapping `docs/help.html`→`help.html`, keinen kopierten Hilfe-Block ≥ 200 Zeichen, keine externen CSS/JS/`@import`/`url()` in `help.html`, Manifestvollständigkeit (14 Pflichtzustände + optional `help`, Paare, Dateien). README erhielt minimalen `## Help`-Abschnitt mit Link auf `docs/help.html`.
-- **Status:** Skill + Skripte gebaut und per Emulator-Lauf verifiziert; tatsächlicher Screenshot-Austausch/Manual-Runde/Sketch-Sync bleibt Skilleführung (z. B. #156, offen). **Owner-Aside 2026-12-18:** Es stehen noch ein paar kleine Workbench-Items offen; erst nach deren Erledigung wird `public-docs` zum ersten Mal angewendet (Screenshots/Manual/Sketches, z. B. #156) — in #298 nicht ausführen. Owner-Abnahme von #298/`owner-verdict` steht ggf. noch aus; #298 nicht geschlossen. `docs/img/` trägt weiter den Legacy-Stand (`ime-recording.png` etc.).
+- **Status:** Skill + Skripte gebaut und per Emulator-Lauf verifiziert; #298 ist geschlossen. Der erste `public-docs`-Lauf für die Screenshots ist #156 (2026-12-19, oben); Manual-Runde und Sketch-Sync bleiben spätere Skilleführung. Die Owner-Aside vom 2026-12-18 (erst nach den kleinen Workbench-Items) ist damit erledigt.
 
 ## v1.7.0 release — what shipped (2026-12-17, #296)
 

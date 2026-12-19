@@ -152,7 +152,10 @@
         </p>
     </div>
     <div class="hero-shot">
-        <img src="img/ime-recording.png" alt="The Polished Recognition voice keyboard while recording">
+        <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="img/ime-recording-dark.png">
+            <img src="img/ime-recording-light.png" alt="The Polished Recognition voice keyboard while recording">
+        </picture>
     </div>
 </header>
 
@@ -201,6 +204,10 @@ function fixUrls(root) {
     root.querySelectorAll('img[src]').forEach(function (img) {
         let src = img.getAttribute('src');
         if (src.indexOf('docs/') === 0) img.setAttribute('src', src.slice(5));
+    });
+    root.querySelectorAll('picture source[srcset]').forEach(function (source) {
+        let srcset = source.getAttribute('srcset');
+        if (srcset.indexOf('docs/') === 0) source.setAttribute('srcset', srcset.slice(5));
     });
     root.querySelectorAll('a[href]').forEach(function (a) {
         let href = a.getAttribute('href');

@@ -17,11 +17,13 @@ starts listening immediately — no extra tap, no learning a new typing UI.
 > **AOSP keyboard** (LineageOS and derivatives), **HeliBoard** (F-Droid only),
 > **Fossify Keyboard**, or **OpenBoard**.
 
-| <img src="docs/img/ime-recording.png" alt="Voice keyboard" width="400"> | <img src="docs/img/settings.png" alt="Settings" width="400"> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/ime-recording-dark.png"><img src="docs/img/ime-recording-light.png" alt="Voice keyboard" width="400"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/settings-dark.png"><img src="docs/img/settings-light.png" alt="Settings" width="400"></picture> |
 |:---:|:---:|
 | The voice keyboard — recording | Your pipeline, your prompts |
-| <img src="docs/img/settings-providers.png" alt="Providers" width="400"> | <img src="docs/img/demo.gif" alt="Demo: dictate with filler words, tap send, polished text appears" width="400"> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/settings-providers-dark.png"><img src="docs/img/settings-providers-light.png" alt="Providers" width="400"></picture> | <img src="docs/img/demo.gif" alt="Demo: dictate with filler words, tap send, polished text appears" width="400"> |
 | Your providers, your models | Dictate, send, polished text appears |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/workbench-polished-open-dark.png"><img src="docs/img/workbench-polished-open-light.png" alt="Workbench with a stored dictation, Raw and Polished" width="400"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/workbench-leftover-dark.png"><img src="docs/img/workbench-leftover-light.png" alt="Workbench recovery: incomplete dictation" width="400"></picture> |
+| The Workbench — your dictations, Raw and Polished | Incomplete dictation — recover instead of losing it |
 
 ## How it works
 

@@ -1,0 +1,190 @@
+{
+  "generated_by": "scripts/screenshots.sh",
+  "avd": "Medium_Phone_API_35",
+  "resolution": "1080x2400",
+  "fixture": "samples/screenshot/short_O1itPiEfauQ.wav",
+  "audio_injection": "emulator gRPC injectAudio (HDA card, tracked WAV fixture)",
+  "provider_mode": "mock",
+  "screenshots": [
+    {
+      "state": "ime-idle",
+      "mode": "light",
+      "file": "ime-idle-light.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "ime-idle",
+      "mode": "dark",
+      "file": "ime-idle-dark.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "ime-recording",
+      "mode": "light",
+      "file": "ime-recording-light.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "ime-recording",
+      "mode": "dark",
+      "file": "ime-recording-dark.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "ime-paused",
+      "mode": "light",
+      "file": "ime-paused-light.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "ime-paused",
+      "mode": "dark",
+      "file": "ime-paused-dark.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "ime-processing",
+      "mode": "light",
+      "file": "ime-processing-light.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "ime-processing",
+      "mode": "dark",
+      "file": "ime-processing-dark.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "workbench-empty",
+      "mode": "light",
+      "file": "workbench-empty-light.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "workbench-empty",
+      "mode": "dark",
+      "file": "workbench-empty-dark.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "workbench-stored",
+      "mode": "light",
+      "file": "workbench-stored-light.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "workbench-stored",
+      "mode": "dark",
+      "file": "workbench-stored-dark.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "workbench-raw-open",
+      "mode": "light",
+      "file": "workbench-raw-open-light.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "workbench-raw-open",
+      "mode": "dark",
+      "file": "workbench-raw-open-dark.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "workbench-polished-open",
+      "mode": "light",
+      "file": "workbench-polished-open-light.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "workbench-polished-open",
+      "mode": "dark",
+      "file": "workbench-polished-open-dark.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "workbench-leftover",
+      "mode": "light",
+      "file": "workbench-leftover-light.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "workbench-leftover",
+      "mode": "dark",
+      "file": "workbench-leftover-dark.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "settings",
+      "mode": "light",
+      "file": "settings-light.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "settings",
+      "mode": "dark",
+      "file": "settings-dark.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "settings-providers",
+      "mode": "light",
+      "file": "settings-providers-light.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "settings-providers",
+      "mode": "dark",
+      "file": "settings-providers-dark.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "settings-prompts",
+      "mode": "light",
+      "file": "settings-prompts-light.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "settings-prompts",
+      "mode": "dark",
+      "file": "settings-prompts-dark.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "settings-output",
+      "mode": "light",
+      "file": "settings-output-light.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "settings-output",
+      "mode": "dark",
+      "file": "settings-output-dark.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "settings-advanced",
+      "mode": "light",
+      "file": "settings-advanced-light.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "settings-advanced",
+      "mode": "dark",
+      "file": "settings-advanced-dark.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "help",
+      "mode": "light",
+      "file": "help-light.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "help",
+      "mode": "dark",
+      "file": "help-dark.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    }
+  ]
+}
