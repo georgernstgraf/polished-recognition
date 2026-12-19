@@ -1,4 +1,2 @@
-• Workbench redesigned: flat raw bar, no vertical hairlines, new icons; touch-and-hold trash deletes the whole dictation. Text stays unwrapped and wraps only when copied or shared.
-• The keyboard's Workbench button carries dictation along; Send closes the keyboard; takes under 7 s vanish silently on an app switch.
-• Polish writes a share headline; digit-only fields switch to your typing keyboard.
-• Provider tokens are verified and restored; voice bar clears Samsung 3-button navigation.
+• Workbench: polish now refreshes the summary in one request, and the summary survives edits and promotes. The bar is cleaner (two rows in portrait, fitted language menu, chevron-only toggle), tapping a preview opens Raw without the keyboard, and Copy/Share prefer the polished text.
+• The keyboard bar stays neutral; its pause button shows a ring with a pulsing inner disc while recording. New straight send arrow and Workbench tools icon.
