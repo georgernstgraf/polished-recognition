@@ -3,15 +3,19 @@ type: Pitfalls
 title: Pitfalls — Build, Release and Tooling
 description: Gradle and the toolchain, R8 and lint, CI workflows, signing, F-Droid and Play publishing, versioning and the release process.
 tags: [knowledge, pitfalls, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
-sources: ["#298", "#301"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-20T11:45:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-20T11:45:00Z }
+sources: ["#309", "#298", "#301"]
 status: stable
 ---
 
 # Pitfalls — Build, Release and Tooling
 
 Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this area are appended here.
+
+- **`sudo -n -u ghrunner` ist für georg nicht erlaubt — `sudo -n -l` nennt nur die `(root) NOPASSWD: ALL`-Regel (2026-12-20, #309).** Der Plan setzte `sudo -u ghrunner` als passwordless voraus, `sudo -n -u ghrunner id` scheitert aber mit „a password is required"; der Weg ist `sudo -n runuser -u ghrunner -- …` (oder `sudo -n bash -c 'runuser -u ghrunner -- …'`). Der ghrunner-Audit lief damit im Wegwerf-Checkout `/home/ghrunner/gradle-audit-309` mit `env HOME=/home/ghrunner GRADLE_USER_HOME=/home/ghrunner/.gradle ANDROID_HOME=/home/ghrunner/android-sdk JAVA_HOME=…/Java_Temurin-Hotspot_jdk/21.0.13-100000002.0.LTS/x64` und `--no-daemon`; Runner-Dienst und Runner-Checkout blieben unangetastet. `/tmp/opencode-georg` ist 0700 und für ghrunner nicht lesbar — Audit-Logs erst nach `/home/ghrunner/…` schreiben und danach kopieren.
+
+- **Ein `allWarningsAsErrors`-Negativprobe-Lauf beweist nur den Task, dessen Source-Set die Probe trägt (2026-12-20, #309).** Legt man die Probe-Dateien gleichzeitig in allen Modulen an, scheitert z. B. `:app:compileDebugKotlin` zuerst an `:core:compileKotlin` und der Log nennt nicht den Ziel-Task — die 7/7-Probe ist dann wertlos. **Regel:** vor jedem Task alle Probe-Dateien löschen, nur die eine passende Probe anlegen, `./gradlew <task> --no-build-cache --no-configuration-cache --rerun-tasks` laufen lassen und im Log `> Task <task> FAILED` plus `e: warnings found and -Werror specified` prüfen; danach die Probe wieder löschen und `git status` auf `WarningGateProbe*` prüfen (Build-Klassen-Reste verschwinden mit `clean`).
 
 - **Doku-Gate: Logs gehören nie ins Screenshot-Output-Dir, und ein README-Help-Link braucht das `fixUrls()`-Mapping (2026-12-18, #298/#301).** `scripts/screenshots.sh` schreibt in `--out` ausschließlich die flachen `<name>-light.png`/`<name>-dark.png` + `manifest.json`; `emulator.log`/`mock.log`/`gradle-install.log`/`driver.log` landen in einem getrennten `--log-dir` (Default Temp-Dir, wird am Start/Ende gedruckt) — sonst wird das Output-Dir für das Manifest-Gate unrein. Der statische Checker `scripts/check-docs.py` (in `scripts/pre-push`, nur stdlib) prüft relative `src`/`href`/`srcset` in `README.md` und `docs/index.html` inklusive Referenz-Style-Links, die Help-Erreichbarkeit und das Rewrite `docs/help.html`→`help.html` in `fixUrls()`, kein kopiertes Hilfe-Stück ≥ 200 Zeichen, keine externen Styles/Skripte/`@import`/`url()` in `docs/help.html` sowie das Manifest, sobald `docs/img/manifest.json` existiert (14 Pflichtzustände + optional `help`). Ein neuer Screenshot-Zustand muss also in `REQUIRED/OPTIONAL_SCREENSHOT_STATES` von Checker, Skript und Skill gleichzeitig nachgezogen werden; Emulator-Läufe bleiben on-demand und gehören nie in den pre-push.
 

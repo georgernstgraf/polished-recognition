@@ -173,6 +173,7 @@ The transcription pipeline resolves the following template variables at runtime.
 - **The pre-push hook is required** (`scripts/pre-push`, activated per clone via `ln -sf ../../scripts/pre-push .git/hooks/pre-push`). It blocks red pushes; a fresh clone has it disabled. **Observed drift corrected 2026-12-18 on think:** the hook does not merely run `./gradlew test` — it runs `./gradlew test lintDebug`, `python3 scripts/check-docs.py`, `python3 scripts/check_docs_test.py`, `python3 scripts/check-ui-mockup.py` and `python3 scripts/check_ui_mockup_test.py` (verified against `scripts/pre-push`).
 - **CI runs on the self-hosted runner on think** (`[self-hosted, Linux, X64, think]`, dedicated system user `ghrunner`, systemd service `actions.runner.georgernstgraf-polished-recognition.think-polished.service` plus the hardening drop-in `…service.d/10-hardening.conf`, SDK preinstalled at `/home/ghrunner/android-sdk`); `pull_request` runs stay on GitHub-hosted `ubuntu-latest` (#273). `ANDROID_HOME` is set **only for the think runs** — in `build.yml` via a conditional `$GITHUB_ENV` step (`if: github.event_name != 'pull_request'`), in the tag workflows as static job env; a job-level value would shadow the hosted image's SDK and break PR runs. `build.yml` gets **no** `--no-daemon`: the persistent runner reuses the Gradle daemon and build cache across runs, which keeps a build from starving the owner's daily work on the same workstation (the drop-in dampens it further with `CPUWeight=50`/`MemoryHigh=16G`).
 - The `release.yml` workflow targets the `alpha` track with `status: completed`. Production track is blocked by Play Console preconditions. Switch to `tracks: production` when preconditions are resolved.
+- **No parallel Gradle builds on think (#309).** A build can reach ~20 GB and the self-hosted runner (`ghrunner`) shares the host: before a local or audit build, check that the runner is idle (`gh run list --status in_progress` — all workflows, not only `build.yml`) and that no `GradlewMain`/`GradleDaemon` of the other user is running; audit builds run serially, hold `flock` locally and never `git push` while an audit is in flight (a push starts `build.yml` on the runner). The ghrunner service is not stopped or restarted for this (owner decision F5).
 - GitHub binary assets are pruned by `scripts/cleanup-github-assets.sh`, called from `build.yml` (every `main` push), `release.yml` and `fdroid-apk.yml` (both need `actions: write` + `contents: write`): Actions artifacts keep newest **7 per name** (`app-release`, `release-aab`, `github-pages`); `build-*` releases and orphan `build-*` tags keep newest 7 (release page **and** git tag). **`v*` releases are NEVER pruned** (page or tag) — fdroiddata's `Binaries:` URL is per-version (`releases/download/v%v/polished-recognition.apk`) and `UpdateCheckMode: Tags ^v`; both must stay reachable for F-Droid's reproducible-build verification. `build.yml` sets `make_latest: false` so `v*` releases stay the GitHub "Latest".
 - Test framework: JUnit 4 (`@Test`, `@Before`, `@After`), no JUnit 5
 - Mocking: MockK 1.14.4 (`mockk(relaxed=true)`, `coEvery { ... } returns ...`, `slot<T>()`)
@@ -243,10 +244,11 @@ The transcription pipeline resolves the following template variables at runtime.
 
 ## Build-output warnings (#187)
 
-- **The release build's OUTPUT is part of the acceptance, not just `BUILD SUCCESSFUL`.**
-  Read the log of `./gradlew installRelease`: a new AAPT message, a `w:` line or a new
-  lint finding is a finding. The one exception is the pair of baseline notes described
-  in PITFALLS (`lintVitalRelease` cannot match a global baseline) — those stay.
+- **Every build's OUTPUT is part of the acceptance, not just `BUILD SUCCESSFUL`.**
+  Read the log of `./gradlew installRelease` and of the full warning audit: a new
+  AAPT message, a `w:` line, a Gradle warning or a new lint finding is a finding.
+  The one exception is the pair of baseline notes described in PITFALLS
+  (`lintVitalRelease` cannot match a global baseline) — those stay.
 - **A string with a literal `%` declares `formatted="false"`.** `strings.xml` hints
   carry percentages ("10–60 %"); without the attribute AAPT reads them as format
   strings, prints "Multiple substitutions specified in non-positional format" on every
@@ -264,12 +266,25 @@ The transcription pipeline resolves the following template variables at runtime.
 - **`lint { checkReleaseBuilds }` stays at its default (`true`).** The `lintVitalRelease`
   baseline notes are accepted (owner decision 2026-11-22); the gate remains
   `lintDebug` in CI and in `scripts/pre-push`.
-- **The release compile stays warning-free.** The acceptance is the absence of
-  `w:` lines from `:core:compileKotlin` + `:app:compileReleaseKotlin`, not
-  `BUILD SUCCESSFUL` — a new warning is a finding, not noise. Test-only compile
-  warnings remain outside this claim (three `Unchecked cast` in
-  `VoiceSessionControllerTest`/`TranscriptionPipelineTest` plus a deprecated
-  `ResponseBody.create` call); they never show up in the release compile.
+- **Every Gradle target compiles warning-free (#309).** The claim covers all
+  Kotlin compile tasks of `:app`/`:core`/`:analyzer` (main AND unit-test source
+  sets) plus `tools/testcaller assembleDebug`, `clean`, `test`, `lint`,
+  `assembleDebug`, `assembleRelease` and `bundleRelease`; a `w:` line, an
+  AAPT/R8/lint warning, a Gradle deprecation or a configuration-cache problem is
+  a finding, not noise. `allWarningsAsErrors = true` (Kotlin `compilerOptions`)
+  in all three modules turns a new compiler warning into a failed build — proven
+  per compile task (7/7) with a temporary deprecation probe on think and on the
+  ghrunner stack. `--warning-mode fail` stays out of CI and `scripts/pre-push`
+  (upgrade-only deprecations are documented external).
+- **Test-code warning patterns (#309).** Deprecated `ResponseBody.create` → the
+  `toResponseBody()` extension; `Intent.getParcelableExtra(String)` in tests →
+  `IntentCompat.getParcelableExtra(intent, key, Type::class.java)`; Gson-map
+  assertions → `JsonObject` accesses (no `@Suppress("UNCHECKED_CAST")`);
+  `Resources.getColor(id)` → `Context.getColor(id)`. `@Suppress("DEPRECATION")`
+  stays only where no non-deprecated API exists, visibly justified (the classic
+  `onBackPressed()` test call, #284). The production seams of #187 remain
+  unchanged (`getParcelableExtra` in `WorkbenchActivity`, the `@Deprecated`
+  back-path override marker).
 - **No `@DelicateCoroutinesApi` surface.** `Channel.isClosedForSend` /
   `isClosedForReceive` are off-limits; when the class itself closes the
   channel, own a `@Volatile` flag (`FragmentTranscriber.closed`).

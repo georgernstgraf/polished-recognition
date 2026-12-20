@@ -3,15 +3,46 @@ type: Decisions
 title: Decisions — Build, Release and Distribution
 description: Gradle and toolchain, signing, CI, lint gates, versioning, the Play and F-Droid channels, listing assets and the repo docs.
 tags: [knowledge, decisions, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-18T07:42:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
-sources: ["#298", "#299", "#300", "#301"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-20T11:45:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-20T11:45:00Z }
+sources: ["#309", "#298", "#299", "#300", "#301"]
 status: stable
 ---
 
 # Decisions — Build, Release and Distribution
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-20: #309 — alle Gradle-Targets warnungsfrei; Kotlin `allWarningsAsErrors` als Gate; serielle think/ghrunner-Builds
+
+- **Entscheidung (Owner, F4):** Der Warnungsanspruch gilt für alle Gradle-Targets
+  und beide Build-Orte — `clean`, `test`, `lint` (alle Varianten), `assembleDebug`,
+  `assembleRelease`, `bundleRelease`, `tools/testcaller assembleDebug` auf think,
+  auf think/georg und ghrunner. `allWarningsAsErrors = true` steht in den
+  Kotlin-`compilerOptions` aller drei Module (`:app` nutzt die AGP-9-Built-in-
+  Kotlin-Extension, `:core`/`:analyzer` den `kotlin`-Block); die Wirkung ist für
+  alle sieben Compile-Tasks pro Build-Ort per Negativprobe nachgewiesen (temporäre
+  Deprecation-Datei ⇒ Task `FAILED` mit `-Werror`). `--warning-mode fail` bleibt
+  aus CI und `scripts/pre-push`; Gradle-/AGP-/Kotlin-Upgrades sind nicht Teil des
+  Issues (F6), upgrade-only Deprecations werden als externe Ausnahme geloggt.
+- **Entscheidung (Owner, F2/F3):** Nur Gradle-/Build-Warnungen zählen; Action-/Node-
+  Deprecations (`actions/setup-java@v4`, `punycode`/`url.parse`) sind extern und
+  ein eigenes Follow-up (#310). Test-Deprecations werden an die nicht-deprecatete API
+  migriert (`toResponseBody()`, `IntentCompat.getParcelableExtra(…, Class)`,
+  `Context.getColor`, `JsonObject` statt Gson-Unchecked-Casts); Produktionscode
+  bleibt unverändert (die #187-Seams und der `@Deprecated`-Back-Override-Marker
+  #284 bleiben). Die einzige Test-Suppression ist der begründete klassische
+  `onBackPressed()`-Aufruf in `WorkbenchActivityTest`.
+- **Entscheidung (Owner, F5):** Keine parallelen Gradle-Builds auf think; vor
+  jedem Lauf Idle-Check über alle Workflows (`gh run list --status in_progress`)
+  und `GradlewMain`/`GradleDaemon`; lokale Audit-Schritte serialisiert per `flock`,
+  kein Push während eines Audits, der ghrunner-Audit in einem Wegwerf-Checkout
+  unter `/home/ghrunner` (Runner-Checkout und Runner-Dienst unangetastet, kein
+  Stop/Start).
+- **Verifikation:** kalter Audit auf think (34 Warnungen in 6 Testdateien vor dem
+  Fix, 0 danach; 114 Tasks executed, Lint „No issues found."), ghrunner-Audit im
+  Wegwerf-Checkout, 7/7-Negativprobe auf beiden Build-Orten, `build.yml` grün auf
+  `main`. Details in [state/build-release.md](../state/build-release.md) („#309").
 
 ## 2026-12-19: #156 — Public-Docs-Refresh: README/Site-Paare und dunkles Play/F-Droid-Set
 

@@ -3,15 +3,42 @@ type: State
 title: Project State — Build, Release and Distribution
 description: Gradle, CI, lint gates, releases and what shipped in them.
 tags: [knowledge, state, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-19T22:45:08Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-19T22:45:08Z }
-sources: ["#307", "#298", "#156"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-20T11:45:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-20T11:45:00Z }
+sources: ["#309", "#307", "#298", "#156"]
 status: stable
 ---
 
 # Project State — Build, Release and Distribution
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #309 — Gradle-Warnungsmatrix (2026-12-20, Umsetzung abgeschlossen; Abschluss durch den Orchestrator)
+
+- **Orchestrierung (F5):** keine parallelen Gradle-Builds auf think; vor jedem Lauf Idle-Check über alle Workflows (`gh run list --status in_progress`, nicht nur `build.yml`) und `pgrep -af 'GradlewMain|GradleDaemon|gradlew|gradle-wrapper'`; lokale Audit-Schritte per `flock /tmp/opencode-georg/gradle-think.lock`; kein `git push` während des Audits. Der ghrunner-Audit lief in einem Wegwerf-Checkout `/home/ghrunner/gradle-audit-309` (aus `git archive HEAD`, Besitz `ghrunner:ghrunner`, danach gelöscht) als `ghrunner` via `runuser` (`sudo -n -u ghrunner` ist für georg nicht erlaubt, `sudo` nur als root) mit `HOME=/home/ghrunner`, `GRADLE_USER_HOME=/home/ghrunner/.gradle`, `ANDROID_HOME=/home/ghrunner/android-sdk`, `JAVA_HOME=/home/ghrunner/actions-runner/_work/_tool/Java_Temurin-Hotspot_jdk/21.0.13-100000002.0.LTS/x64`, `--no-daemon`; Runner-Checkout und Runner-Dienst (`active`) unangetastet.
+- **Matrix (F1):** `clean`, `test`, `lint` (alle Varianten, Superset von `lintDebug`), `assembleDebug`, `assembleRelease` (inkl. R8), `bundleRelease` auf beiden Build-Orten; `tools/testcaller assembleDebug` nur auf think; `installRelease`/`connectedAndroidTest` nicht in der Matrix. Die N4-Targets `tools/testcaller assembleRelease` und `:analyzer:installDist` sind bewusste F1-Ausnahmen (CI/Matrix nutzen sie nicht).
+- **Exakte Audit-Kommandos:**
+  ```bash
+  # think/georg (idle Runner, unter flock):
+  rm -rf build app/build core/build analyzer/build
+  ./gradlew clean --warning-mode all --no-build-cache --no-configuration-cache
+  ./gradlew test lint assembleDebug assembleRelease bundleRelease \
+    --warning-mode all --no-build-cache --rerun-tasks --no-configuration-cache
+  ./gradlew -p tools/testcaller assembleDebug \
+    --warning-mode all --no-build-cache --rerun-tasks --no-configuration-cache
+  # ghrunner (Wegwerf-Checkout, env wie oben, --no-daemon):
+  ./gradlew --no-daemon clean --warning-mode all --no-build-cache --no-configuration-cache
+  ./gradlew --no-daemon test lint assembleDebug assembleRelease bundleRelease \
+    --warning-mode all --no-build-cache --rerun-tasks --no-configuration-cache
+  ```
+- **Baseline (kalt, think/georg, Log `all-targets-baseline.log`):** `BUILD SUCCESSFUL in 7m 9s`, 114 Tasks executed, **34 `w:`-Zeilen in 6 Testdateien** — `TranscriptionPipelineTest` (3× `ResponseBody.create`, 1× Unchecked cast `List<Double>`), `VoiceSessionControllerTest` (3× Unchecked cast `Map<String, Any>`), `SessionBundleTest` (6× Unchecked cast), `ImeBlinkScopeTest` (3× `Resources.getColor`), `WorkbenchActivityTest` (1× `onBackPressed`), `WorkbenchShareTest` (17× `getParcelableExtra`); **0** Gradle-Deprecations mit `--warning-mode all`, **0** Configuration-Cache-Probleme, **0** AAPT/R8/javac-Meldungen, Lint „No issues found.". Die bekannten CI-28 (Run `50605407881`, `44f6e0e`) sind darin enthalten; Run `50608145667` (`976b198`) war docs-only und alle Compiles `FROM-CACHE` (kein Beleg). `:core`/`:analyzer`-Test-Compiles liefen kalt, `--warning-mode all` war erstmals gesetzt.
+- **Fixes (Testcode; Produktion unverändert, F3):** `ResponseBody.create(null, "…")` → `"…".toResponseBody()` in `TranscriptionPipelineTest`, `VoiceSessionControllerTest`, `SttRequestRunnerTest` (alte `DEPRECATION`-Suppressions entfernt); 17× `getParcelableExtra` → `IntentCompat.getParcelableExtra(chooser, key, Type::class.java)` in `WorkbenchShareTest`; `Resources.getColor` → `service.getColor` in `ImeBlinkScopeTest`; Gson-Map-Casts → `JsonObject`-Zugriffe in `SessionBundleTest`, `TranscriptionPipelineTest`, `VoiceSessionControllerTest` (kein neues `@Suppress`); einzige Test-Suppression ist das sichtbare begründete `@Suppress("DEPRECATION")` am `onBackPressed()`-Testaufruf in `WorkbenchActivityTest` (#284/F3). Die #187-Production-Seams (`WorkbenchActivity` `getParcelableExtra`, `@Deprecated`-Back-Marker) bleiben unverändert.
+- **Gate (F4):** `allWarningsAsErrors = true` in den Kotlin-`compilerOptions` von `app/build.gradle.kts` (AGP-9-Built-in-Kotlin-Extension, kein `kotlinOptions {}`), `core/build.gradle.kts`, `analyzer/build.gradle.kts`. Negativprobe 7/7 (`:app:compileDebugKotlin`, `:app:compileReleaseKotlin`, `:app:compileDebugUnitTestKotlin`, `:core:compileKotlin`, `:core:compileTestKotlin`, `:analyzer:compileKotlin`, `:analyzer:compileTestKotlin`) auf think **und** im ghrunner-Wegwerf-Checkout: jeder Task `FAILED` mit `e: warnings found and -Werror specified` und der Probe-Deprecation (`WarningGateProbe*.kt`); Probe-Dateien danach gelöscht (`git status` ohne Probe-Einträge). `--warning-mode fail` bleibt aus CI und `scripts/pre-push`.
+- **Verifikation final (think, kalt):** `BUILD SUCCESSFUL in 5m 49s`, 114 Tasks executed (alle sieben Compile-Tasks **ohne** `FROM-CACHE`/`UP-TO-DATE`), **0** Treffer für `^w: |warning:|WARNING:|AGPBI|Deprecated Gradle features|Configuration cache problem|Note:`, Lint-Report `lint-results-debug.txt` = „No issues found." (frisch), Test-Resultate app 1279 (12 skipped) / core 324 / analyzer 55 = **1658 Tests, 0 failures, 0 errors**; `tools/testcaller assembleDebug` 33 executed in 4s, 0 Warnungen. Logs: `/tmp/opencode-georg/gradle-warnings-309/think/{all-targets,testcaller,clean}.log`, Baseline `all-targets-baseline.log`.
+- **Verifikation final (ghrunner):** `BUILD SUCCESSFUL in 7m 49s`, 113 Tasks executed (alle sieben Compile-Tasks **ohne** `FROM-CACHE`/`UP-TO-DATE`), **0** Treffer für `^w: |warning:|WARNING:|AGPBI|Deprecated Gradle features|Configuration cache problem|Note:`, Lint-Report „No issues found." (frisch), Test-Resultate 1658 Tests / 0 failures / 12 skipped; 7/7-Negativprobe im selben Checkout. Logs: `/tmp/opencode-georg/gradle-warnings-309/ghrunner/{all-targets,clean}.log` + `probe/`. Wegwerf-Checkout, Skript und ghrunner-Logs unter `/home/ghrunner` danach gelöscht; Runner-Dienst `active`, kein CI-Lauf angestoßen.
+- **CI-Gegenprobe (`build.yml` auf `main`, ghrunner, Run `50615264151` auf `560b62a`):** `conclusion: success`, Job 8m04s, `BUILD SUCCESSFUL in 6m 47s`; alle sieben Compile-Tasks erscheinen als `> Task :…` **ohne** `FROM-CACHE`/`UP-TO-DATE` (also wirklich ausgeführt); `grep -E ' w: |warning:|WARNING:|AGPBI|Deprecated Gradle features|Configuration cache problem' /tmp/opencode-georg/gradle-warnings-309/ci-final.log` = 0 Gradle-Treffer; die Action-/Node-Zeilen (`setup-java v4`, `punycode`/`url.parse`) sind extern (#310). Log: `/tmp/opencode-georg/gradle-warnings-309/ci-final.log`.
+- **Device install nach dem Push (AGENTS.md):** `adb devices` zeigte Pixel 10a `68251JEA307489`, A03 `R7SRB06XF5K` und OnePlus 7T `f6de166c`; `ANDROID_SERIAL=<serial> ./gradlew installRelease` auf allen drei Geräten „Installed on 1 device." (in place, 1.7.1/10701, kein Version-Bump).
+- **Externe Ausnahmen:** 0 upgrade-only Gradle-/AGP-/Kotlin-Deprecations gefunden (kein Upgrade in #309, F6); GitHub-Action-/Node-Deprecations (`actions/setup-java@v4`, `punycode`/`url.parse`) sind keine Gradle-Warnungen und bleiben extern (F2, Folge-Issue #310). Kein Version-Bump, kein Release, kein `docs/FEATURES.md`-Satz.
 
 ## v1.7.1 release — what shipped (2026-12-19, #307)
 

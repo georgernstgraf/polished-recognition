@@ -3,14 +3,16 @@ type: Pitfalls
 title: Pitfalls — Testing and the Harness
 description: Robolectric, MockK, Truth, the Gradle test tasks, heap and flake behaviour — facts that only exist because of the harness.
 tags: [knowledge, pitfalls, testing]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-01T07:00:00Z }
-sources: ["#219", "#232"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-20T11:45:00Z }
+sources: ["#309", "#219", "#232"]
 status: stable
 ---
 
 # Pitfalls — Testing and the Harness
 
 Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this area are appended here.
+
+- **Warnungen sind nur mit `--warning-mode all --no-build-cache --rerun-tasks --no-configuration-cache` und Task-Status-Check belegbar (2026-12-20, #309).** Ein grüner Lauf mit Cache/Configuration-Cache kann Compile-Tasks als `FROM-CACHE`/`UP-TO-DATE` überspringen und 0 `w:`-Zeilen zeigen, ohne etwas compiliert zu haben — im #309-Audit war der erste CI-Lauf docs-only und alle Compiles `FROM-CACHE`. **Regel:** Build-Dirs vor dem Kalt-Audit löschen, die Flags wie oben setzen und im Log prüfen, dass jeder `compile*Kotlin`-Task **ohne** `FROM-CACHE`/`UP-TO-DATE` erscheint; der Warnungs-Grep allein ist kein Beleg. (`lint`-Report-mtime bleibt die zweite Lehre aus #200.)
 
 - **Ein Test, der `controller.start {}` ohne `finally`/`cancel()` beginnt, füllt Robolectrics `/tmp` bis zum Anschlag — auf dem CI-Runner kostet das die ganze Suite und kann den Runner per OOM killen (2026-12-17, #296).** `VoiceSessionControllerTest > sessionCallerPackage is reset in beginRecording` ließ am Ende ein zweites `controller.start {}` live; der Shadow-`AudioRecord` schrieb während der restlichen Suite GB in `robolectric-*` unter `/tmp`. Auf think ist `/tmp` des Runners ein `PrivateTmp`-tmpfs (Seiten zählen gegen die cgroup, `MemoryHigh=16G`): bei ~2 GB Repro unter tmpfs sichtbar, im CI bis ~16 GB → `java.io.IOException: No space left on device` in 164 Folgetests (Font-Copy, `cacheDir`, `findViewById`-NoSuchElement/NPE als Folgeschäden) und beim ersten Lauf der OOM-Kill des Runner-Dienstes (`failed (Result: oom-kill)`). **Regel:** jeder Test mit `start`/`resume` gehört in `try { … } finally { if (controller.state != IDLE) controller.cancel(); clearSessionFiles() }`; Folge-Läufe immer mit `df`/`du` im Blick, bei „No space left" zuerst die größte `robolectric-*`-Dir während des Laufs identifizieren. Hinweis: auch andere IME-Tests halten Live-Takes kurz am Leben (transient bis ~2 GB unter tmpfs), räumen aber pro Test auf.
 
