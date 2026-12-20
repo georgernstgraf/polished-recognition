@@ -18,7 +18,6 @@ import java.io.File
  * API 30, so the shape under test is the one every device sees.
  */
 @RunWith(RobolectricTestRunner::class)
-@Suppress("DEPRECATION")
 class RecoveryShareTest {
 
     private fun uri(path: String): Uri = Uri.parse("content://pkg.recovery/$path")
@@ -29,8 +28,11 @@ class RecoveryShareTest {
 
         assertThat(intent.action).isEqualTo(Intent.ACTION_SEND)
         assertThat(intent.type).isEqualTo("audio/*")
-        assertThat(intent.extras!!.get(Intent.EXTRA_STREAM) as? Uri)
-            .isEqualTo(uri("one.wav"))
+        // #188/#309/F3: Bundle.get is the API-30 shape under test (typed
+        // accessors are API 33+); the deprecation is visible and intentional.
+        @Suppress("DEPRECATION")
+        val stream = intent.extras!!.get(Intent.EXTRA_STREAM)
+        assertThat(stream as? Uri).isEqualTo(uri("one.wav"))
         assertThat(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
             .isEqualTo(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
@@ -43,8 +45,11 @@ class RecoveryShareTest {
 
         assertThat(intent.action).isEqualTo(Intent.ACTION_SEND_MULTIPLE)
         assertThat(intent.type).isEqualTo("audio/*")
-        assertThat(intent.extras!!.get(Intent.EXTRA_STREAM) as? List<*>)
-            .containsExactlyElementsIn(uris)
+        // #188/#309/F3: see the single-uri test — the plain Bundle.get shape
+        // is the API-30 behaviour under test.
+        @Suppress("DEPRECATION")
+        val stream = intent.extras!!.get(Intent.EXTRA_STREAM)
+        assertThat(stream as? List<*>).containsExactlyElementsIn(uris)
         assertThat(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
             .isEqualTo(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }

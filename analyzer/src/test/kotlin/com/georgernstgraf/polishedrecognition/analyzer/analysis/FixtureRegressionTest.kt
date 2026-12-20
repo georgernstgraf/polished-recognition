@@ -3,6 +3,8 @@ package com.georgernstgraf.polishedrecognition.analyzer.analysis
 import com.georgernstgraf.polishedrecognition.analyzer.analysis.Analysis.FragmentEvidence
 import com.google.common.truth.Truth.assertThat
 import com.google.gson.Gson
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
 import org.junit.Test
 import java.io.File
 
@@ -26,13 +28,17 @@ class FixtureRegressionTest {
         return stream.readBytes().toString(Charsets.UTF_8)
     }
 
-    @Suppress("UNCHECKED_CAST")
-    private fun jsonList(name: String): List<Map<String, Any?>> =
-        gson.fromJson(resource(name), List::class.java) as List<Map<String, Any?>>
+    private fun jsonArray(name: String): JsonArray =
+        gson.fromJson(resource(name), JsonArray::class.java)
 
-    @Suppress("UNCHECKED_CAST")
-    private fun jsonMap(name: String): Map<String, Any?> =
-        gson.fromJson(resource(name), Map::class.java) as Map<String, Any?>
+    private fun jsonObject(name: String): JsonObject =
+        gson.fromJson(resource(name), JsonObject::class.java)
+
+    private fun JsonObject.optString(key: String): String? =
+        if (!has(key) || get(key).isJsonNull) null else get(key).asString
+
+    private fun JsonObject.optBoolean(key: String): Boolean? =
+        if (!has(key) || get(key).isJsonNull) null else get(key).asBoolean
 
     /**
      * Maps the legacy fixture files onto the canonical inputs: the
@@ -43,34 +49,35 @@ class FixtureRegressionTest {
      * join (delivered) and the reference (shadow) text.
      */
     private fun analyzeFixture(): Analysis.Analysis {
-        val harness = jsonMap("harness.json")
-        val frags = jsonList("stt-fragment.json")
-        val prepare = jsonList("prepare_all.json")
+        val harness = jsonObject("harness.json")
+        val frags = jsonArray("stt-fragment.json")
+        val prepare = jsonArray("prepare_all.json").map { it.asJsonObject }
         val qByFragment = prepare
-            .filter { it.containsKey("Q") }
-            .associate { (it["fragment"] as Double).toInt() to (it["Q"] as Double) }
+            .filter { it.has("Q") }
+            .associate { it["fragment"].asDouble.toInt() to it["Q"].asDouble }
         val stitchedByFragment = prepare
-            .filter { it.containsKey("stitched") }
-            .associate { (it["fragment"] as Double).toInt() to (it["stitched"] as Boolean) }
-        val evidence = frags.map { f ->
-            val idx = (f["fragment"] as Double).toInt()
+            .filter { it.has("stitched") }
+            .associate { it["fragment"].asDouble.toInt() to it["stitched"].asBoolean }
+        val evidence = frags.map { element ->
+            val f = element.asJsonObject
+            val idx = f["fragment"].asDouble.toInt()
             FragmentEvidence(
                 index = idx,
-                text = f["text"] as String?,
-                seamForced = f["seamForced"] as Boolean?,
+                text = f.optString("text"),
+                seamForced = f.optBoolean("seamForced"),
                 // The fixture's fragment record carries the START-seam
                 // decision of THIS fragment (uploadWithPreRoll mirrors it);
                 // the prepare record of fragment i-1 is the same cut.
                 stitched = stitchedByFragment[idx - 1],
                 q = qByFragment[idx - 1],
-                echoTokens = (f["echoTokens"] as Double).toInt(),
-                deviceOverlapTokens = (f["seamOverlapTokens"] as Double).toInt()
+                echoTokens = f["echoTokens"].asDouble.toInt(),
+                deviceOverlapTokens = f["seamOverlapTokens"].asDouble.toInt()
             )
         }
         return Analysis.analyze(
             evidence,
-            joinText = harness["deliveredText"] as String,
-            referenceText = harness["shadowFullText"] as String
+            joinText = harness["deliveredText"].asString,
+            referenceText = harness["shadowFullText"].asString
         )
     }
 
