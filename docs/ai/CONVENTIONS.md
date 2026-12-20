@@ -268,10 +268,12 @@ The transcription pipeline resolves the following template variables at runtime.
   `lintDebug` in CI and in `scripts/pre-push`.
 - **Every Gradle target compiles warning-free (#309).** The claim covers all
   Kotlin compile tasks of `:app`/`:core`/`:analyzer` (main AND unit-test source
-  sets) plus `tools/testcaller assembleDebug`, `clean`, `test`, `lint`,
-  `assembleDebug`, `assembleRelease` and `bundleRelease`; a `w:` line, an
-  AAPT/R8/lint warning, a Gradle deprecation or a configuration-cache problem is
-  a finding, not noise. `allWarningsAsErrors = true` (Kotlin `compilerOptions`)
+  sets) plus `tools/testcaller assembleDebug`, `clean`, `test`, `lint` (under
+  AGP 9.1.1 the Debug lint tasks only — `:app:lintRelease` is separate and its
+  three pre-existing test-only `UnusedResources` are a documented exception in
+  `state/build-release.md`, Review B1), `assembleDebug`, `assembleRelease` and
+  `bundleRelease`; a `w:` line, an AAPT/R8/lint warning, a Gradle deprecation or
+  a configuration-cache problem is a finding, not noise. `allWarningsAsErrors = true` (Kotlin `compilerOptions`)
   in all three modules turns a new compiler warning into a failed build — proven
   per compile task (7/7) with a temporary deprecation probe on think and on the
   ghrunner stack. `--warning-mode fail` stays out of CI and `scripts/pre-push`
@@ -281,8 +283,12 @@ The transcription pipeline resolves the following template variables at runtime.
   `IntentCompat.getParcelableExtra(intent, key, Type::class.java)`; Gson-map
   assertions → `JsonObject` accesses (no `@Suppress("UNCHECKED_CAST")`);
   `Resources.getColor(id)` → `Context.getColor(id)`. `@Suppress("DEPRECATION")`
-  stays only where no non-deprecated API exists, visibly justified (the classic
-  `onBackPressed()` test call, #284). The production seams of #187 remain
+  stays only where no non-deprecated API exists and must be visibly justified at
+  the call site — the existing exceptions are the classic `onBackPressed()` path
+  in `WorkbenchActivityTest` and `ImeWorkbenchExitTest` (#284) and the two
+  `Bundle.get` reads in `RecoveryShareTest` (#188, the API-30 shape under test);
+  no `@Suppress("UNCHECKED_CAST")` remains in test sources (`FixtureRegressionTest`
+  uses `JsonObject`/`JsonArray`, Review B2). The production seams of #187 remain
   unchanged (`getParcelableExtra` in `WorkbenchActivity`, the `@Deprecated`
   back-path override marker).
 - **No `@DelicateCoroutinesApi` surface.** `Channel.isClosedForSend` /

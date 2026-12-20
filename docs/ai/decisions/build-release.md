@@ -16,9 +16,12 @@ Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this
 ## 2026-12-20: #309 — alle Gradle-Targets warnungsfrei; Kotlin `allWarningsAsErrors` als Gate; serielle think/ghrunner-Builds
 
 - **Entscheidung (Owner, F4):** Der Warnungsanspruch gilt für alle Gradle-Targets
-  und beide Build-Orte — `clean`, `test`, `lint` (alle Varianten), `assembleDebug`,
-  `assembleRelease`, `bundleRelease`, `tools/testcaller assembleDebug` auf think,
-  auf think/georg und ghrunner. `allWarningsAsErrors = true` steht in den
+  und beide Build-Orte — `clean`, `test`, `lint` (unter AGP 9.1.1 nur die
+  Debug-Lint-Tasks; `:app:lintRelease` ist separat und meldet 3 vorbestehende,
+  test-only gepinnte `UnusedResources` in `colors.xml` — dokumentierte Ausnahme
+  in [state/build-release.md](../state/build-release.md), Review B1),
+  `assembleDebug`, `assembleRelease`, `bundleRelease`,
+  `tools/testcaller assembleDebug` auf think, auf think/georg und ghrunner. `allWarningsAsErrors = true` steht in den
   Kotlin-`compilerOptions` aller drei Module (`:app` nutzt die AGP-9-Built-in-
   Kotlin-Extension, `:core`/`:analyzer` den `kotlin`-Block); die Wirkung ist für
   alle sieben Compile-Tasks pro Build-Ort per Negativprobe nachgewiesen (temporäre
@@ -31,8 +34,15 @@ Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this
   migriert (`toResponseBody()`, `IntentCompat.getParcelableExtra(…, Class)`,
   `Context.getColor`, `JsonObject` statt Gson-Unchecked-Casts); Produktionscode
   bleibt unverändert (die #187-Seams und der `@Deprecated`-Back-Override-Marker
-  #284 bleiben). Die einzige Test-Suppression ist der begründete klassische
-  `onBackPressed()`-Aufruf in `WorkbenchActivityTest`.
+  #284 bleiben). **Klassifizierte Test-Suppressions (Review B2):** dokumentierte
+  Ausnahmen mit sichtbarer Begründung sind `@Suppress("DEPRECATION")` am
+  klassischen `onBackPressed()`-Pfad in `WorkbenchActivityTest` und
+  `ImeWorkbenchExitTest` (#284) sowie an den zwei `Bundle.get`-Aufrufen in
+  `RecoveryShareTest` (#188; die frühere klassenweite Annotation ist auf beide
+  Call-Sites verengt). Die zwei `@Suppress("UNCHECKED_CAST")` in
+  `FixtureRegressionTest` sind durch `JsonObject`/`JsonArray`-Zugriffe ersetzt
+  und entfernt; weitere `DEPRECATION`-/`UNCHECKED_CAST`-Suppressions gibt es in
+  Testquellen nicht.
 - **Entscheidung (Owner, F5):** Keine parallelen Gradle-Builds auf think; vor
   jedem Lauf Idle-Check über alle Workflows (`gh run list --status in_progress`)
   und `GradlewMain`/`GradleDaemon`; lokale Audit-Schritte serialisiert per `flock`,
