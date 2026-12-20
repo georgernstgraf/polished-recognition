@@ -3,13 +3,15 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-20T11:50:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-20T11:50:00Z }
-sources: ["#309", "#308", "#307", "#298", "#302", "#303", "#304", "#305", "#156", "#237"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-20T12:17:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-20T12:17:00Z }
+sources: ["#311", "#309", "#308", "#307", "#298", "#302", "#303", "#304", "#305", "#156", "#237"]
 status: stable
 ---
 
 # Hand Off
+
+**2026-12-20 — Patch-Release 1.7.2/10702 AUSGELIEFERT (#311).** Bump `966d497` (`versionCode 10702`/`versionName 1.7.2` + Whatsnew 193 Zeichen), static `GIT_HASH`-Pin `a393269`, Tag `v1.7.2` auf dem Bump, `main` + Tag gepusht. `build.yml` `50622386234` grün auf `a393269`; `release.yml` `50623311750` grün, Play-Alpha-Log `Successfully committed 08628938301725892795`; `fdroid-apk.yml` `50623311720` grün; GitHub-Release `v1.7.2` mit AAB 2.052.761 B + APK 2.711.844 B. Verifikation: erzwungen `test lintDebug assembleRelease` grün (7m9s), pre-push inkl. Doku-Gates grün. **Geräte:** Pixel 10a `68251JEA307489`, A03 `R7SRB06XF5K` und OnePlus 7T `f6de166c` alle in place auf `1.7.2`/`10702` (`installRelease`, dumpsys verifiziert). **F-Droid:** API am 2026-12-20 noch 1.6.2 (10602); Pickup von 1.7.0/1.7.1/1.7.2 ausstehend (~3–5 Tage nach den Tags), vorgeschlagene Version beim Pickup prüfen. Detail: [state/build-release.md](state/build-release.md) („v1.7.2 release").
 
 **2026-12-20 — #309 (alle Gradle-Warnungen über die volle Matrix auf think und ghrunner) UMGESETZT, Verifikation grün und GESCHLOSSEN (closing).** Kalter Audit (think/georg, `--warning-mode all --no-build-cache --rerun-tasks --no-configuration-cache`, 114 Tasks executed): 34 `w:`-Zeilen in 6 Testdateien (nur `:app:compileDebugUnitTestKotlin` + `:core:compileTestKotlin`), 0 Gradle-Deprecations, 0 Configuration-Cache-Probleme, 0 AAPT/R8-Funde, Lint „No issues found.". Fixes: `ResponseBody.create` -> `toResponseBody()` (TranscriptionPipelineTest, VoiceSessionControllerTest, SttRequestRunnerTest), `getParcelableExtra` -> `IntentCompat.getParcelableExtra(…, Class)` (17 in WorkbenchShareTest), `Resources.getColor` -> `service.getColor` (ImeBlinkScopeTest), Gson-Map-Casts -> `JsonObject` (SessionBundleTest, TranscriptionPipelineTest, VoiceSessionControllerTest), eine sichtbare begründete `@Suppress("DEPRECATION")` am `onBackPressed()`-Testaufruf (#284); Produktion unverändert. Gate: `allWarningsAsErrors = true` in `:app`/`:core`/`:analyzer`, 7/7-Negativprobe auf think und ghrunner (Probe-Dateien gelöscht), `--warning-mode fail` bleibt aus CI/pre-push; ghrunner-Audit im Wegwerf-Checkout grün (0 Warnungen, 7m49s), CI `build.yml` `50615264151` grün (Compiles ausgeführt, 0 Warnungen), Geräte-Push-Install auf allen drei angeschlossenen Geräten, Follow-up für Action-/Node-Deprecations: #310. Details/Logs: [state/build-release.md](state/build-release.md) („#309"), Entscheidung: [decisions/build-release.md](decisions/build-release.md). Kein Version-Bump, kein `docs/FEATURES.md`-Satz (reine Tooling-Änderung).
 

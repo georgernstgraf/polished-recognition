@@ -1,5 +1,13 @@
 # Persistence Log
 
+## 2026-12-20 — #311 Patch release 1.7.2 (10702)
+
+- **Release:** bump `966d497` (versionCode 10702 / versionName 1.7.2 + whatsnew-en-GB 193 chars), static GIT_HASH pin `a393269`, tag `v1.7.2` on the bump; main + tag pushed. Local forced `test lintDebug assembleRelease` (7m9s) and pre-push gates green.
+- **CI:** build.yml `50622386234` green on `a393269`; release.yml `50623311750` green with Play Alpha `Successfully committed 08628938301725892795`; fdroid-apk.yml `50623311720` green; GitHub release `v1.7.2` (AAB 2,052,761 B + APK 2,711,844 B).
+- **Devices:** Pixel 10a, A03 and OnePlus 7T all installed in place on 1.7.2/10702 (dumpsys verified). F-Droid API still suggests 10602 (1.6.2); 1.7.0/1.7.1/1.7.2 pickup pending (~3–5 days).
+- **Update** [state/build-release.md](state/build-release.md) — v1.7.2 release section (bump, CI, devices, F-Droid watch); sections 19, [state/index.md](state/index.md).
+- **Update** [STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md) — status, pending #311 done, F-Droid watch and device notes (all three on 1.7.2).
+
 ## 2026-12-20 — #308 Owner verdict and close
 
 - **Owner verdict:** 2026-12-20 on the OnePlus 7T (`f6de166c`, release 1.7.1 installed with `install -r`): „perfect“. #308 closes with this commit.

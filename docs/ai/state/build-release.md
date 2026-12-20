@@ -3,9 +3,9 @@ type: State
 title: Project State — Build, Release and Distribution
 description: Gradle, CI, lint gates, releases and what shipped in them.
 tags: [knowledge, state, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-20T11:45:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-20T11:45:00Z }
-sources: ["#309", "#307", "#298", "#156"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-20T12:17:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-20T12:17:00Z }
+sources: ["#311", "#309", "#307", "#298", "#156"]
 status: stable
 ---
 
@@ -41,6 +41,14 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
 - **Device install nach dem Push (AGENTS.md):** `adb devices` zeigte Pixel 10a `68251JEA307489`, A03 `R7SRB06XF5K` und OnePlus 7T `f6de166c`; `ANDROID_SERIAL=<serial> ./gradlew installRelease` auf allen drei Geräten „Installed on 1 device." (in place, 1.7.1/10701, kein Version-Bump).
 - **Review-Runde 1 (B1/B2, 2026-12-20):** `:app:lintRelease` kalt auf think geprüft (3 pre-existing `UnusedResources`, documented exception, s. o.); `RecoveryShareTest`-Klassen-Suppression auf die zwei Call-Sites verengt, `FixtureRegressionTest`-`UNCHECKED_CAST`-Suppressions durch `JsonObject`/`JsonArray` ersetzt; erzwungener Gate-Lauf `./gradlew test lintDebug --no-build-cache --no-configuration-cache --rerun-tasks --warning-mode all`: 49 Tasks executed, 0 Warnungen, 1658 Tests / 0 failures, Lint „No issues found.".
 - **Externe Ausnahmen:** 0 upgrade-only Gradle-/AGP-/Kotlin-Deprecations gefunden (kein Upgrade in #309, F6); GitHub-Action-/Node-Deprecations (`actions/setup-java@v4`, `punycode`/`url.parse`) sind keine Gradle-Warnungen und bleiben extern (F2, Folge-Issue #310). Kein Version-Bump, kein Release, kein `docs/FEATURES.md`-Satz.
+
+## v1.7.2 release — what shipped (2026-12-20, #311)
+
+- **Bump:** `versionCode 10702` / `versionName 1.7.2`, bump commit `966d497` (version + Whatsnew) + static `GIT_HASH` pin `a393269` to the bump, tag `v1.7.2` on `966d497`. Whatsnew **193 chars** (Play limit 500): keyboard top row cleaner — no dividers, one-line landscape bar, language menu fits its longest entry; pause ring stays fully opaque. Patch release after v1.7.1; includes #308; #309 is tooling-only (no user-visible delta).
+- **Verifikation:** forced `./gradlew test lintDebug assembleRelease --no-build-cache --no-configuration-cache --rerun-tasks --warning-mode all` → `BUILD SUCCESSFUL in 7m 9s`, 0 warnings; pre-push gates green (tests + lint, docs 0 errors, 27 docs tests, ui-mockup 0 errors/6 tests).
+- **CI:** build.yml `50622386234` green on `a393269` (main); release.yml `50623311750` green, Play Alpha upload verified IN THE LOG: `Successfully committed 08628938301725892795`; fdroid-apk.yml `50623311720` green; GitHub release `v1.7.2` assets AAB 2,052,761 B + APK 2,711,844 B; release is GitHub's latest.
+- **Devices:** Pixel 10a `68251JEA307489` (Android 17), A03 `R7SRB06XF5K` (Android 13) and OnePlus 7T `f6de166c` (Android 12) all on `1.7.2`/`10702` in place (`installRelease`, `versionCode=10702`/`versionName=1.7.2` verified via dumpsys).
+- **F-Droid:** API check on 2026-12-20 still reports `suggestedVersionCode: 10602` (1.6.2; list 1.6.2/1.6.0/1.5.1). 1.7.0 (10700), 1.7.1 (10701) and 1.7.2 (10702) pending; pickup expected ~3–5 days after the tags.
 
 ## v1.7.1 release — what shipped (2026-12-19, #307)
 
