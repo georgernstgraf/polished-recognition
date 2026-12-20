@@ -1,5 +1,12 @@
 # Persistence Log
 
+## 2026-12-20 — #308 Owner verdict and close
+
+- **Owner verdict:** 2026-12-20 on the OnePlus 7T (`f6de166c`, release 1.7.1 installed with `install -r`): „perfect“. #308 closes with this commit.
+- **Update** [STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md) — #308 owner-accepted and closing; pending/verdict queue updated.
+- **Update** [state/ime-field.md](state/ime-field.md)/[state/workbench.md](state/workbench.md) — #308 owner verdict recorded.
+- **Update** [FEATURES.md](../FEATURES.md) — user-visible #308 entry.
+
 ## 2026-12-20 — #308 IME upper row flex spacing, landscape one line, dropdown width, opaque pause ring
 
 - **Code:** `PauseIndicatorDrawable.RING_ALPHA = 0xFF` (ring opaque; inner pulse/PAUSED/PROCESSING/tint-ignore unchanged). New shared `ui/LanguageDropdownLayout` (real row layout measured with `UNSPECIFIED` + 2-dp safety margin, background padding helper, `dropDownWidthPx`); `WorkbenchActivity` paint probe + local constants deleted, seam delegates to the helper. IME: `ime_row_top` = `ui/FlexRow` (no divider strokes, wrap-content `ime_row_head` with Workbench button + stage text), `ime_stage_text` wrap_content; `layout-land/ime_voice_input.xml` with ONE `FlexRow` (`flexWrap=false`, nine controls + stage), bottom buttons fixed 48×72 dp, `ime_row_buttons` absent (lint `InconsistentLayout` suppressed at both roots), `applyTranscriptMaxHeight` measures the single row once; language field = `AutoCompleteTextView` + shared `LanguageDropdownAdapter` over `ime_spinner_dropdown_item.xml` (`language_name` id, black/white, no trash), selection writes `settings.targetLanguage` (null for NONE); `ime_spinner_item.xml` and the Spinner listener removed; `silenceLangListener` only for the LLM checkbox.

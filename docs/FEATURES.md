@@ -3,6 +3,8 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The voice keyboard's top row has no divider bars any more: its controls space themselves evenly, the language list opens wide enough for the longest entry, in landscape all controls sit on one line, and the pause button's ring is fully solid. (2026-12-20, #308)
+
 - The keyboard's Workbench button now wears a wrench/tools symbol instead of the table silhouette. (2026-12-19, #306)
 
 - Editing a dictation no longer touches its summary: a raw edit keeps the headline and the share title; every ✦ re-polish asks for a fresh summary together with the polished text in one single model request. (2026-12-19, #305)
