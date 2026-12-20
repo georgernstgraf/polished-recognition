@@ -225,6 +225,14 @@ java {
     }
 }
 
+// #309: the warning-free baseline is a gate, not a convention — every Kotlin
+// compile task of this module (main and unit-test) fails on a warning.
+kotlin {
+    compilerOptions {
+        allWarningsAsErrors.set(true)
+    }
+}
+
 dependencies {
     // #146: the transcription/audio/API core — shared with :analyzer.
     implementation(project(":core"))

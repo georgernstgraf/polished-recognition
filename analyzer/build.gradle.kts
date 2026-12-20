@@ -16,6 +16,8 @@ java {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+        // #309: the warning-free baseline is a gate, not a convention.
+        allWarningsAsErrors.set(true)
     }
 }
 
