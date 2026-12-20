@@ -1,2 +1,2 @@
-• Workbench: polish now refreshes the summary in one request, and the summary survives edits and promotes. The bar is cleaner (two rows in portrait, fitted language menu, chevron-only toggle), tapping a preview opens Raw without the keyboard, and Copy/Share prefer the polished text.
-• The keyboard bar stays neutral; its pause button shows a ring with a pulsing inner disc while recording. New straight send arrow and Workbench tools icon.
+• The keyboard's top row is cleaner: no dividers, every button stays on one line in landscape, and the language menu fits its longest entry.
+• The pause ring stays fully opaque while recording.
