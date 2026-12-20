@@ -3,7 +3,7 @@ type: Decisions
 title: Decisions
 description: Index of the architectural and technical decisions still in force, grouped into theme concepts.
 tags: [knowledge, decisions]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-20T09:45:00Z }
 status: stable
 ---
 
@@ -34,6 +34,7 @@ body.
 
 ## Newest decisions
 
+* 2026-12-20: #308 — IME-Oberzeile als `FlexRow` ohne Trennstriche (Head-Container mit Stage links hinter dem Knopf), Landscape EINE `FlexRow` (`flexWrap=false`) mit allen neun Kontrollen + Stage (Bottom-Knöpfe fest 48×72 dp, `ime_row_buttons` fehlt, Cap misst die eine Zeile einmal), IME-Sprache als geteilter `AutoCompleteTextView` + `LanguageDropdownAdapter` (schwarz/weiß-Zeile, `settings.targetLanguage`), Pause-Ring volldeckend `0xFF` → [ime-field](decisions/ime-field.md); Sprach-Dropdown-Breite: geteilte echte Zeilenmessung + 2-dp-Marge (`ui/LanguageDropdownLayout`), Policy addiert nur Popup-Hintergrund-Padding → [workbench](decisions/workbench.md)
 * 2026-12-19: #304 — IME-Redesign: die Leiste bleibt durchgehend neutral (kein Rot mehr auf Config-/Aktionsleiste, Icons, Timer, LLM, Mitschrift); nur der vorletzte Button (`ime_pause_resume_button`) zeigt `PauseIndicatorDrawable` — statischer Ring (50 % Vordergrund in #304, dynamisch `Paint.alpha = 0x80`; seit #308 volldeckend 0xFF), innerer Kreis rot mit dem #232-Alpha-Puls (0,3↔1,0, 1333 ms) in RECORDING, ruhige Vordergrund-Kreisscheibe in PAUSED, Vordergrund-Puls mit halber Deckung in PROCESSING; IDLE-↺ unverändert; XML-Tint bleibt für die Glyphen, Drawable ignoriert ihn (B1) → [ime-field](decisions/ime-field.md)
 * 2026-12-19: #305 — Summary überlebt Edits (nur `applyPolish` ersetzt/löscht sie; `storedSummaryFor`-Reuse entfällt), jedes ✦ erzeugt eine frische Summary in EINEM kombinierten Chat-Request (Polish-Prompt + editierbarer Summary-Prompt + sprachneutraler JSON-Contract, Summary-Sprache an `text` gebunden; exakt ein Fallback `polish`+`summarize` nur bei unparsebarer 2xx-Antwort, kein Fallback bei HTTP-/Gate-Fehlern; leerer Summary-Prompt = Aus-Schalter; F1–F5) → [workbench](decisions/workbench.md)
 * 2026-12-19: #303 — Workbench-Verfeinerungen: Porträt zweizeilig (`raw_bar_row_line` 1 dp als FlexRow-Vollbreiten-Kind, `RawBar.setPortrait`), Sprach-Dropdown so breit wie der breiteste Optionstext (`LanguageDropdownWidthPolicy`, Padding inkl. Popup-Hintergrund, Seam), Preview-Tipp öffnet Raw ohne Tastatur, Zugriffs-Knopf nur 32-dp-Chevron `fitCenter` (`ic_field_raw`/`field_toggle_icon` gelöscht), Preview-Scrollbar nur bei beiden Feldern zugeklappt → [workbench](decisions/workbench.md)

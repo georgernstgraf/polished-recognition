@@ -3,13 +3,21 @@ type: Decisions
 title: Decisions — Workbench
 description: The Workbench pages, the entry model, the polish sites, the unfinished-dictation ring and its actions.
 tags: [knowledge, decisions, workbench]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:52Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-20T09:45:00Z }
 status: stable
 ---
 
 # Decisions — Workbench
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-20: #308 — Sprach-Dropdown-Breite: echte Zeilenmessung plus Sicherheitsmarge statt Paint-Probe
+
+- **Choice**: Die #303-Breitenmessung (`languageMeasureProbe.paint.measureText(text).toInt() + 1` + 24-dp-Zeilenpadding-Konstante + Popup-Hintergrund-Padding) ist durch das geteilte `ui/LanguageDropdownLayout` ersetzt: es inflatet das ECHTE Zeilenlayout (`item_language_dropdown.xml` bzw. im IME `ime_spinner_dropdown_item.xml`), setzt den Text auf den `language_name`-Label und misst ihn mit `UNSPECIFIED` (Schriftgröße, Typeface, Letter-Spacing, Font-Scale und Padding der Zeile gelten direkt) plus dokumentierter 2-dp-Sicherheitsmarge. `LanguageDropdownWidthPolicy` bleibt pur/zahlengetestet und addiert nur noch das Popup-Hintergrund-Padding (`ListPopupWindow` verengt die Zeilen um es); Boden `minWidth`, Deckel Bildschirmbreite − 16 dp. Die Konstanten und der `dropdownBackgroundPaddingPx`-Code sind aus `WorkbenchActivity` in den Helfer gewandert (N5); der Seam `measureLanguageOptionWidth` bleibt in der Activity und im IME-Service injizierbar.
+- **Reason**: Der Owner meldete, dass „LLM, keep language" im geöffneten Dropdown umbricht. Empirisch auf dem A03 (720 px, density 320): Popup 332 px = gerenderte Textbreite (~278 px) + 24-dp-Zeilenpadding + Hintergrund-Padding — **null Reserve**; die #303-Messung traf also exakt, jede andere Systemschrift oder ein Pixel Rundung kippt in den Umbruch. Die echte Zeilenmessung beseitigt jede Paint-Drift, die Marge die Null-Reserve.
+- **Tradeoff**: Kein Abschneiden/`singleLine`-Ellipsis als Ersatz (Text bleibt vollständig sichtbar, Q4); erst jenseits des Caps greift die bestehende Ellipsis. `item_language_dropdown.xml` bleibt unverändert (Oberfläche gleich). Kein Version-Bump/Release/Screenshot-Lauf.
+- **Verification**: `LanguageDropdownLayoutTest` (Zeilenmessung = direkte Label-Messung + Marge, für Workbench- und IME-Row; `dropDownWidthPx` = Policy mit injiziertem Seam), `LanguageDropdownWidthPolicyTest` (längster Nicht-Monospace-Eintrag gewinnt + Hintergrund-Padding), `WorkbenchActivityTest` (geöffnete Breite über Seam/Policy/Rebuild), `ImeLanguageDropdownTest`, volle Suite/Lint/Release/Doku-Mockup-Gates.
+- **Offen**: Owner-Gerätecheck (Workbench- und IME-Dropdown so breit wie der längste Eintrag, kein Umbruch).
 
 ## 2026-12-19: #305 — Summary survives edits; re-polish regenerates it in the same LLM request
 

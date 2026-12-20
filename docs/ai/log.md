@@ -1,5 +1,16 @@
 # Persistence Log
 
+## 2026-12-20 — #308 IME upper row flex spacing, landscape one line, dropdown width, opaque pause ring
+
+- **Code:** `PauseIndicatorDrawable.RING_ALPHA = 0xFF` (ring opaque; inner pulse/PAUSED/PROCESSING/tint-ignore unchanged). New shared `ui/LanguageDropdownLayout` (real row layout measured with `UNSPECIFIED` + 2-dp safety margin, background padding helper, `dropDownWidthPx`); `WorkbenchActivity` paint probe + local constants deleted, seam delegates to the helper. IME: `ime_row_top` = `ui/FlexRow` (no divider strokes, wrap-content `ime_row_head` with Workbench button + stage text), `ime_stage_text` wrap_content; `layout-land/ime_voice_input.xml` with ONE `FlexRow` (`flexWrap=false`, nine controls + stage), bottom buttons fixed 48×72 dp, `ime_row_buttons` absent (lint `InconsistentLayout` suppressed at both roots), `applyTranscriptMaxHeight` measures the single row once; language field = `AutoCompleteTextView` + shared `LanguageDropdownAdapter` over `ime_spinner_dropdown_item.xml` (`language_name` id, black/white, no trash), selection writes `settings.targetLanguage` (null for NONE); `ime_spinner_item.xml` and the Spinner listener removed; `silenceLangListener` only for the LLM checkbox.
+- **Empirical cause (A03, 720 px, density 320, v1.7.1):** popup frame 332 px = rendered "LLM, keep language" (~278 px) + 24-dp label padding + background padding — zero slack; hence the #308 real-row measurement + margin.
+- **Tests:** new `ImeLandscapeLayoutTest`, `ImeLanguageDropdownTest`, `ImeTopRowStateTest`, `LanguageDropdownLayoutTest`; updated `PauseIndicatorDrawableTest`/`ImeBlinkScopeTest` (`0xFF`), `LanguageDropdownWidthPolicyTest`, `WorkbenchActivityTest`; targeted classes + full suite + `lintDebug` + `assembleRelease` + the four docs/mockup gates green.
+- **Update** [state/ime-field.md](state/ime-field.md)/[state/workbench.md](state/workbench.md) — #308 sections; theme counters ime-field 25, workbench 38; [state/index.md](state/index.md), [index.md](index.md) 259/302/125.
+- **Update** [CONVENTIONS.md](CONVENTIONS.md)/[ARCHITECTURE.md](ARCHITECTURE.md)/[pitfalls/ime-field.md](pitfalls/ime-field.md) — IME top-row contract (#308), dropdown measurement rule, IME service-context row colours, zero-slack pitfall, missing-`ime_row_buttons` note; pitfalls ime-field 65.
+- **Update** [decisions/ime-field.md](decisions/ime-field.md)/[decisions/workbench.md](decisions/workbench.md)/[DECISIONS.md](DECISIONS.md) — #308 entries + #304 annotation (ring opaque); decisions ime-field 55, workbench 33.
+- **Update** [STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md) — status, pending #308 `owner-verdict`, sources. No version bump/release/screenshot run; `docs/FEATURES.md` left to issue close (Owner Workflow).
+- **Update** `docs/design/ui/ime.html` — divider data-ids removed, FlexRow `space-between` + left-packed stage, ring CSS opaque.
+
 ## 2026-12-19 — #307 Patch release 1.7.1 (10701)
 
 - **Release:** bump `865fabc` (versionCode 10701 / versionName 1.7.1 + whatsnew-en-GB 440 chars), static GIT_HASH pin `991ca09`, tag `v1.7.1` on the bump; main + tag pushed. Local `test lintDebug assembleRelease` and pre-push gates green.

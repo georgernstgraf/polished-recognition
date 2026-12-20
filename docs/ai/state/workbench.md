@@ -5,13 +5,21 @@ description: The Workbench pages, the entry model, the polish sites and the reco
 tags: [knowledge, state, workbench]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-16T13:40:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-10T21:06:56Z }
-sources: ["#288", "#291", "#295", "#296", "#302", "#303", "#305", "#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270", "#271", "#279"]
+sources: ["#308", "#288", "#291", "#295", "#296", "#302", "#303", "#305", "#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270", "#271", "#279"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #308 — Sprach-Dropdown-Breite: echte Zeilenmessung + Sicherheitsmarge (2026-12-20, umgesetzt; Owner-Gerätecheck offen)
+
+- **Was:** neues `ui/LanguageDropdownLayout` (geteilt mit dem IME): misst den `language_name`-Label im echten Zeilenlayout (`item_language_dropdown.xml` bzw. `ime_spinner_dropdown_item.xml`) mit `UNSPECIFIED` (echte Schrift/Padding) + 2-dp-Sicherheitsmarge, `backgroundHorizontalPaddingPx(field)` (Popup-Hintergrund), `dropDownWidthPx(field, options, measureOption)` = `LanguageDropdownWidthPolicy` mit Seam; Konstanten `SCREEN_MARGIN_DP=16`, `SAFETY_MARGIN_DP=2`, `MIN_WIDTH_DP=56` wandern hierher. `WorkbenchActivity`: `languageMeasureProbe` (Paint-Probe `measureText.toInt()+1`), `dropdownBackgroundPaddingPx` und die beiden Padding-/Margin-Konstanten gelöscht; Seam `measureLanguageOptionWidth` defaultet auf `LanguageDropdownLayout.measureItemWidthPx(this, text)`; `showLanguageDropDown` delegiert an `dropDownWidthPx`. Policy unverändert in der Formel, KDoc auf „gemessene Zeilenbreite inkl. eigener Padding + Marge, Policy addiert nur Popup-Hintergrund-Padding" gezogen. `item_language_dropdown.xml` unverändert.
+- **Ursache (am A03 belegt):** installiertes 1.7.1, 720 px / density 320: Popup-Frame 332 px; „LLM, keep language" rendert 243..521 = 278 px, links/rechts je 27 px Rand → Text + 24-dp-Zeilenpadding + Popup-Hintergrund = exakt die Popup-Breite, **null Reserve**. #303 hatte also recht exakt gemessen; jede andere Systemschrift/Rundung kippt in den Umbruch.
+- **Tests:** `LanguageDropdownLayoutTest` neu (Zeilenmessung = direkte Label-Messung + Marge für beide Row-Layouts; `dropDownWidthPx` = Policy mit injiziertem Seam), `LanguageDropdownWidthPolicyTest` (+ Regression „längster Nicht-Monospace-Eintrag gewinnt + Hintergrund-Padding"), `WorkbenchActivityTest` (Erwartung mit Hintergrund-Padding statt Zeilenpadding, Seam-Semantik).
+- **Doku:** `CONVENTIONS.md` (Dropdown-Breite #303/#308), `ARCHITECTURE.md`, `pitfalls/ime-field.md` (Null-Reserve/echte Zeilenmessung), `decisions/workbench.md` (#308), Router, log.
+- **Offen (Owner-Gerätecheck, `owner-verdict`):** Workbench- und IME-Dropdown so breit wie der längste Eintrag, kein Umbruch von „LLM, keep language".
 
 ## #306 — IME-Workbench-Icon: Werkzeug-Silhouette ersetzt die Tabelle (2026-12-19, umgesetzt — am Gerät abgenommen und GESCHLOSSEN 2026-12-19)
 
