@@ -12,10 +12,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * #304: the pause/resume indicator. The ring derives its 50 % alpha from the
- * passed foreground colour (`#xxyyzz` → `#xxyyzz80`, F2 — no second colour
- * role), the inner disc takes the state colour (red in RECORDING, foreground
- * in PAUSED) and the alpha breath; the ring itself is static.
+ * #304/#308: the pause/resume indicator. The ring paints the passed foreground
+ * colour fully opaque (`#xxyyzz`, since #308 — it was `#xxyyzz80` in #304), the
+ * inner disc takes the state colour (red in RECORDING, foreground in PAUSED)
+ * and the alpha breath; the ring itself is static.
  *
  * The draw test records the two `drawCircle` calls through a Canvas subclass
  * (a pure Robolectric shadow run, no NATIVE graphics — a NATIVE sandbox would
@@ -51,17 +51,17 @@ class PauseIndicatorDrawableTest {
     }
 
     @Test
-    fun `the ring derives fifty percent alpha from any foreground colour`() {
+    fun `the ring is fully opaque in any foreground colour`() {
         val drawable = PauseIndicatorDrawable(2f)
         drawable.setRingColour(fg)
         drawable.setRingColour(0xFFABCDEF.toInt())
 
         assertThat(drawable.ringColourValue).isEqualTo(0xFFABCDEF.toInt())
-        assertThat(drawable.ringArgb).isEqualTo(0x80ABCDEF.toInt())
-        // Changing the foreground again follows the derivation.
+        assertThat(drawable.ringArgb).isEqualTo(0xFFABCDEF.toInt())
+        // Changing the foreground again follows the colour.
         drawable.setRingColour(0xFF000000.toInt())
-        assertThat(drawable.ringArgb).isEqualTo(0x80000000.toInt())
-        assertThat(drawable.ringArgb ushr 24).isEqualTo(0x80)
+        assertThat(drawable.ringArgb).isEqualTo(0xFF000000.toInt())
+        assertThat(drawable.ringArgb ushr 24).isEqualTo(0xFF)
     }
 
     @Test
@@ -115,7 +115,7 @@ class PauseIndicatorDrawableTest {
             PauseIndicatorDrawable.INNER_RADIUS_DP * 10f
         )
         // The ring: stroke 1.6 in the 24-dp viewport (16 px at scale 10),
-        // foreground colour at 50 % alpha, static style.
+        // full-opacity foreground colour, static style.
         assertThat(ring.style).isEqualTo(Paint.Style.STROKE)
         assertThat(ring.radius).isGreaterThan(disc.radius)
         // No padding: the disc fills the ring flush to its inner edge.
@@ -123,7 +123,7 @@ class PauseIndicatorDrawableTest {
         assertThat(gap).isWithin(1e-3f).of(0f)
         assertThat(ring.strokeWidth).isWithin(1e-3f).of(16f)
         assertThat(ring.colour).isEqualTo(fg)
-        assertThat(ring.alpha).isEqualTo(0x80)
+        assertThat(ring.alpha).isEqualTo(0xFF)
         // The filled inner disc: red with the breath alpha (0.5 → 128).
         assertThat(disc.style).isEqualTo(Paint.Style.FILL)
         assertThat(disc.colour).isEqualTo(red)
@@ -140,7 +140,7 @@ class PauseIndicatorDrawableTest {
         drawable.setTintList(ColorStateList.valueOf(Color.GREEN))
         drawable.setTint(Color.GREEN)
         drawable.setColorFilter(PorterDuffColorFilter(Color.GREEN, PorterDuff.Mode.SRC_IN))
-        assertThat(drawable.ringArgb).isEqualTo(0x80123456.toInt())
+        assertThat(drawable.ringArgb).isEqualTo(0xFF123456.toInt())
         assertThat(drawable.innerArgb).isEqualTo(0xFF123456.toInt())
 
         drawable.setBounds(0, 0, 240, 240)
@@ -149,7 +149,7 @@ class PauseIndicatorDrawableTest {
         val ring = canvas.circles[0]
         val disc = canvas.circles[1]
         assertThat(ring.colour).isEqualTo(fg)
-        assertThat(ring.alpha).isEqualTo(0x80)
+        assertThat(ring.alpha).isEqualTo(0xFF)
         assertThat(disc.colour).isEqualTo(fg)
         assertThat(disc.alpha).isEqualTo(255)
     }

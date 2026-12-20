@@ -59,9 +59,9 @@ screen.ime{background:var(--ime-bg);color:var(--ime-ink);
 pill.head{display:flex;align-items:center;color:var(--ime-ink);font-size:13px;}
 icon{display:inline-block;font-size:24px;line-height:1;text-align:center;
   color:var(--ime-icon);}
-/* #304: die Leiste bleibt in JEDEM Zustand neutral (kein Rot auf
+/* #304/#308: die Leiste bleibt in JEDEM Zustand neutral (kein Rot auf
    Konfig-/Tastenreihe oder Timer). Im Diktat zeigt der vorletzte Knopf
-   einen statischen Ring (50 % Vordergrund) um einen roten, im Alpha
+   einen statischen, voll deckenden Ring um einen roten, im Alpha
    pulsierenden Innenkreis; pausiert ist der Innenkreis eine ruhige
    Kreisscheibe in der Vordergrundfarbe; beim Verarbeiten pulsiert er
    wieder in der Vordergrundfarbe mit höchstens halber Deckung. */
@@ -69,7 +69,7 @@ icon.pulse, icon.paused, icon.proc-pulse{position:relative;color:transparent;}
 icon.pulse::before, icon.paused::before, icon.proc-pulse::before{content:"";position:absolute;
   left:50%;top:50%;width:31px;height:31px;margin:-15.5px 0 0 -15.5px;
   box-sizing:border-box;border:2.4px solid var(--ime-icon);
-  border-radius:50%;opacity:.5;}
+  border-radius:50%;}
 icon.pulse::after, icon.paused::after, icon.proc-pulse::after{content:"";position:absolute;
   left:50%;top:50%;width:26.2px;height:26.2px;margin:-13.1px 0 0 -13.1px;
   border-radius:50%;}

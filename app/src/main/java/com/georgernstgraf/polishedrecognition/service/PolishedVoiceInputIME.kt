@@ -2066,7 +2066,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * foreground colour otherwise (PAUSED: a calm foreground disc;
      * PROCESSING: foreground pulsing at half opacity) — and the #232 alpha
      * breath (0.3↔1.0 sine #87, alpha ONLY, no colour wave). The ring stays
-     * static at 50 % of the foreground colour. Outside RECORDING/PROCESSING
+     * static in the full foreground colour (opaque since #308). Outside RECORDING/PROCESSING
      * the inner alpha pins to FULL so a pause mid-trough cannot freeze the
      * disc dim (#77). The button's XML tint stays for the IDLE glyph; the
      * custom drawable ignores it (B1).
@@ -2095,8 +2095,8 @@ open class PolishedVoiceInputIME : InputMethodService() {
         switchButton?.imageTintList = iconTint
         deleteWordButton?.imageTintList = iconTint
         flushButton?.imageTintList = iconTint
-        // #304: ONLY the inner disc of the pause indicator pulses; the ring
-        // is static at 50 % foreground. The pause button's own tint is NOT
+        // #304/#308: ONLY the inner disc of the pause indicator pulses; the ring
+        // is static, fully opaque foreground. The pause button's own tint is NOT
         // rewritten here (B1 — the XML foreground tint serves the vector
         // glyphs in IDLE/PROCESSING, the drawable ignores it).
         pauseIndicator?.let { indicator ->

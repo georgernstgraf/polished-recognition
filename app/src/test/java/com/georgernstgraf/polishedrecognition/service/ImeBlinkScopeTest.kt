@@ -31,8 +31,8 @@ import kotlin.math.roundToInt
  * button (`PauseIndicatorDrawable`) carries the state colour: red in
  * RECORDING with the #232 alpha breath (0.3↔1.0 sine), the foreground colour
  * at full opacity in PAUSED, and the foreground colour pulsing at half
- * opacity in PROCESSING. The ring stays static at 50 % of the foreground
- * colour; no red can freeze anywhere (#213/#77).
+ * opacity in PROCESSING. The ring stays static in the full foreground colour
+ * (fully opaque since #308); no red can freeze anywhere (#213/#77).
  *
  * The custom drawable ignores the ImageButton's XML tint (B1) — the tint
  * stays on the button for the IDLE vector glyph (`ic_resume`) and must
@@ -171,7 +171,7 @@ class ImeBlinkScopeTest {
         liveRecording()
         val indicator = indicator()
         assertThat(indicator.ringColourValue).isEqualTo(foreground)
-        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0x80))
+        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0xFF))
         assertThat(indicator.innerColourValue).isEqualTo(pulse)
         // The button's XML tint stays the foreground tint (B1) — it must not
         // become red and the custom drawable ignores it.
@@ -184,7 +184,7 @@ class ImeBlinkScopeTest {
         assertThat(indicator.innerAlphaFactor).isEqualTo(0.3f)
         assertThat(indicator.innerArgb)
             .isEqualTo(argb(pulse, (0.3f * 255f).roundToInt()))
-        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0x80))
+        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0xFF))
         assertThat(rootView.findViewById<View>(R.id.ime_row_buttons).alpha).isEqualTo(1f)
         assertThat(rootView.findViewById<View>(R.id.ime_row_top).alpha).isEqualTo(1f)
         assertBarIsNeutral()
@@ -194,7 +194,7 @@ class ImeBlinkScopeTest {
         service.applyAlpha()
         assertThat(indicator.innerAlphaFactor).isEqualTo(1f)
         assertThat(indicator.innerColourValue).isEqualTo(pulse)
-        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0x80))
+        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0xFF))
         assertThat(rootView.findViewById<View>(R.id.ime_row_buttons).alpha).isEqualTo(1f)
         assertThat(rootView.findViewById<View>(R.id.ime_row_top).alpha).isEqualTo(1f)
         assertBarIsNeutral()
@@ -211,7 +211,7 @@ class ImeBlinkScopeTest {
 
         val indicator = indicator()
         assertThat(indicator.ringColourValue).isEqualTo(foreground)
-        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0x80))
+        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0xFF))
         assertThat(indicator.innerColourValue).isEqualTo(foreground)
         assertThat(indicator.innerAlphaFactor).isEqualTo(1f)
         assertThat(indicator.innerArgb).isEqualTo(argb(foreground, 255))
@@ -231,7 +231,7 @@ class ImeBlinkScopeTest {
 
         val indicator = indicator()
         assertThat(indicator.ringColourValue).isEqualTo(foreground)
-        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0x80))
+        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0xFF))
         assertThat(indicator.innerColourValue).isEqualTo(foreground)
         assertThat(indicator.innerAlphaFactor).isEqualTo(1f)
         assertThat(indicator.innerArgb).isEqualTo(argb(foreground, 255))
@@ -299,7 +299,7 @@ class ImeBlinkScopeTest {
 
         val indicator = indicator()
         assertThat(indicator.ringColourValue).isEqualTo(foreground)
-        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0x80))
+        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0xFF))
         assertThat(indicator.innerColourValue).isEqualTo(foreground)
 
         // Trough: breath 0.3 * PROCESSING_CEIL 0.5 = 0.15 (38/255).
@@ -307,14 +307,14 @@ class ImeBlinkScopeTest {
         service.applyAlpha()
         assertThat(indicator.innerAlphaFactor).isWithin(1e-6f).of(0.15f)
         assertThat(indicator.innerArgb).isEqualTo(argb(foreground, 38))
-        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0x80))
+        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0xFF))
 
         // Peak: half-opaque foreground — never full opacity, never red.
         service.breathAlpha = 1f
         service.applyAlpha()
         assertThat(indicator.innerAlphaFactor).isWithin(1e-6f).of(0.5f)
         assertThat(indicator.innerArgb).isEqualTo(argb(foreground, 128))
-        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0x80))
+        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0xFF))
         assertBarIsNeutral()
     }
 }

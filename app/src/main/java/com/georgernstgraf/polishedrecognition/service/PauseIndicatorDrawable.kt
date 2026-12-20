@@ -10,8 +10,8 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * #304 — the pause/resume indicator of the IME bar: a static concentric ring
- * with 50 % alpha of the foreground colour around a filled inner disc.
+ * #304/#308 — the pause/resume indicator of the IME bar: a static concentric
+ * ring in the full foreground colour around a filled inner disc.
  *
  * The drawable paints in a 24-dp viewport (the ImageButton scales it like its
  * four neighbour icons via `scaleX/Y = 1.5`); the ring keeps the #95 stroke of
@@ -36,7 +36,11 @@ class PauseIndicatorDrawable(private val density: Float) : Drawable() {
         /** #95/#304: the bottom-row stroke (same as the vector icons). */
         const val RING_STROKE_DP = 1.6f
 
-        const val RING_ALPHA = 0x80
+        /**
+         * #308: the ring is fully opaque like the other icons (it was 50 %
+         * alpha in #304).
+         */
+        const val RING_ALPHA = 0xFF
 
         /** Concentric geometry inside the 24-dp viewport. */
         const val RING_RADIUS_DP = 10.4f
@@ -66,7 +70,7 @@ class PauseIndicatorDrawable(private val density: Float) : Drawable() {
     /**
      * The ring colour (the full foreground colour; the ring always paints it
      * at [RING_ALPHA]). The alpha is derived here so the palette needs no
-     * second `#xxyyzz80` role (#304, F2).
+     * second `#xxyyzz..` role (#304, F2; opaque since #308).
      */
     fun setRingColour(colour: Int) {
         ringColour = colour
@@ -98,7 +102,7 @@ class PauseIndicatorDrawable(private val density: Float) : Drawable() {
     internal val innerColourValue: Int get() = innerColour
     internal val innerAlphaFactor: Float get() = innerAlpha
 
-    /** The ring's effective ARGB (`foreground` with alpha 0x80). */
+    /** The ring's effective ARGB (`foreground` at full opacity since #308). */
     internal val ringArgb: Int
         get() = (ringPaint.color and 0x00FFFFFF) or (ringPaint.alpha shl 24)
 
