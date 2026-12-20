@@ -16,10 +16,12 @@ Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this
 ## 2026-12-20: #309 — alle Gradle-Targets warnungsfrei; Kotlin `allWarningsAsErrors` als Gate; serielle think/ghrunner-Builds
 
 - **Entscheidung (Owner, F4):** Der Warnungsanspruch gilt für alle Gradle-Targets
-  und beide Build-Orte — `clean`, `test`, `lint` (unter AGP 9.1.1 nur die
-  Debug-Lint-Tasks; `:app:lintRelease` ist separat und meldet 3 vorbestehende,
-  test-only gepinnte `UnusedResources` in `colors.xml` — dokumentierte Ausnahme
-  in [state/build-release.md](../state/build-release.md), Review B1),
+  und beide Build-Orte — `clean`, `test`, `lint` (alle Varianten inkl.
+  `:app:lintRelease`; die drei `UnusedResources` auf `surface`/`surface_card`/
+  `card_outline` in `colors.xml` tragen eine inline begründete Ausnahme
+  `tools:ignore="UnusedResources"` mit Verweis auf #302 Q4 — die Rollen bleiben
+  bewusst deklariert; das Target ist grün, siehe
+  [state/build-release.md](../state/build-release.md)),
   `assembleDebug`, `assembleRelease`, `bundleRelease`,
   `tools/testcaller assembleDebug` auf think, auf think/georg und ghrunner. `allWarningsAsErrors = true` steht in den
   Kotlin-`compilerOptions` aller drei Module (`:app` nutzt die AGP-9-Built-in-

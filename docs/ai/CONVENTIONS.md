@@ -268,10 +268,12 @@ The transcription pipeline resolves the following template variables at runtime.
   `lintDebug` in CI and in `scripts/pre-push`.
 - **Every Gradle target compiles warning-free (#309).** The claim covers all
   Kotlin compile tasks of `:app`/`:core`/`:analyzer` (main AND unit-test source
-  sets) plus `tools/testcaller assembleDebug`, `clean`, `test`, `lint` (under
-  AGP 9.1.1 the Debug lint tasks only — `:app:lintRelease` is separate and its
-  three pre-existing test-only `UnusedResources` are a documented exception in
-  `state/build-release.md`, Review B1), `assembleDebug`, `assembleRelease` and
+  sets) plus `tools/testcaller assembleDebug`, `clean`, `test`, `lint` (all
+  variants, including `:app:lintRelease`; its three `UnusedResources` on
+  `surface`/`surface_card`/`card_outline` in `colors.xml` carry an inline
+  justified `tools:ignore="UnusedResources"` naming #302 Q4 — the roles stay
+  declared by design; the lint target is green, `state/build-release.md`),
+  `assembleDebug`, `assembleRelease` and
   `bundleRelease`; a `w:` line, an AAPT/R8/lint warning, a Gradle deprecation or
   a configuration-cache problem is a finding, not noise. `allWarningsAsErrors = true` (Kotlin `compilerOptions`)
   in all three modules turns a new compiler warning into a failed build — proven

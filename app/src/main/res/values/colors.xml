@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- #213 correction: the IME BACKGROUND is NEVER tinted — the owner's red
          applies to the FONT only. These stay the neutral palette from before
          the recording-red attempt (white bar in light, black bar in night). -->
@@ -63,7 +63,10 @@
          (#99000000 composited) = 5.69:1 on card. The bar text/icons now
          wear `?android:attr/textColorPrimary` on the opaque `surface` mask.
          SurfacePaletteContrastTest pins the pairs in both modes. -->
-    <color name="surface">#F2EDE3</color>
-    <color name="surface_card">#FBF7ED</color>
-    <color name="card_outline">#E0D5BF</color>
+    <!-- #302 Q4: these three roles stay deliberately declared (the layout
+         palette is pinned by design), so the release lint's UnusedResources
+         notice is a justified inline exception rather than a deleted color. -->
+    <color name="surface" tools:ignore="UnusedResources">#F2EDE3</color>
+    <color name="surface_card" tools:ignore="UnusedResources">#FBF7ED</color>
+    <color name="card_outline" tools:ignore="UnusedResources">#E0D5BF</color>
 </resources>
