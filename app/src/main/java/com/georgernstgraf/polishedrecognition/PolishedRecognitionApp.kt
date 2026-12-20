@@ -431,15 +431,19 @@ class PolishedRecognitionApp : Application() {
     private val sttApiCache = ConcurrentHashMap<String, OpenAiSttApiService>()
     private val chatApiCache = ConcurrentHashMap<String, OpenAiChatApiService>()
 
-    fun getSttApi(baseUrl: String): OpenAiSttApiService =
-        sttApiCache.getOrPut(baseUrl) {
+    fun getSttApi(baseUrl: String): OpenAiSttApiService {
+        // #215 (F3): normalized endpoint = cache key AND Retrofit baseUrl
+        // (always exactly one trailing slash; invalid URLs still rejected).
+        val url = SettingsStore.normalizeBaseUrl(baseUrl)
+        return sttApiCache.getOrPut(url) {
             Retrofit.Builder()
-                .baseUrl(baseUrl)
+                .baseUrl(url)
                 .client(okHttpClient)
                 .addConverterFactory(GsonConverterFactory.create())
                 .build()
                 .create(OpenAiSttApiService::class.java)
         }
+    }
 
     /**
      * #278: the token probe's client — the CHAT client (it carries the
@@ -455,15 +459,18 @@ class PolishedRecognitionApp : Application() {
         .callTimeout(6, TimeUnit.SECONDS)
         .build()
 
-    fun getChatApi(baseUrl: String): OpenAiChatApiService =
-        chatApiCache.getOrPut(baseUrl) {
+    fun getChatApi(baseUrl: String): OpenAiChatApiService {
+        // #215 (F3): same normalized endpoint for the chat client.
+        val url = SettingsStore.normalizeBaseUrl(baseUrl)
+        return chatApiCache.getOrPut(url) {
             Retrofit.Builder()
-                .baseUrl(baseUrl)
+                .baseUrl(url)
                 .client(chatOkHttpClient)
                 .addConverterFactory(GsonConverterFactory.create())
                 .build()
                 .create(OpenAiChatApiService::class.java)
         }
+    }
 
     internal companion object {
         /** #198: logcat tag for the crash-handler line in [onCreate]. */

@@ -3,6 +3,7 @@ package com.georgernstgraf.polishedrecognition.api
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.api.dto.ChatMessage
 import com.georgernstgraf.polishedrecognition.api.dto.ChatRequest
+import com.georgernstgraf.polishedrecognition.config.SettingsStore
 import com.georgernstgraf.polishedrecognition.ui.SavedTokenGuard
 import com.google.gson.GsonBuilder
 import kotlinx.coroutines.Dispatchers
@@ -80,13 +81,16 @@ class HttpTokenProbe(private val app: PolishedRecognitionApp) {
         reasoningEffort = null
     )
 
-    private inline fun <reified T> api(baseUrl: String): T =
-        Retrofit.Builder()
-            .baseUrl(baseUrl)
+    private inline fun <reified T> api(baseUrl: String): T {
+        // #215 (F3): normalized endpoint (exactly one trailing slash).
+        val url = SettingsStore.normalizeBaseUrl(baseUrl)
+        return Retrofit.Builder()
+            .baseUrl(url)
             .client(client)
             .addConverterFactory(GsonConverterFactory.create(GsonBuilder().create()))
             .build()
             .create(T::class.java)
+    }
 
     companion object {
 

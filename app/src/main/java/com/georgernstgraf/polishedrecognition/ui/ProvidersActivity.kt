@@ -17,6 +17,7 @@ import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.api.dto.ChatMessage
 import com.georgernstgraf.polishedrecognition.api.dto.ChatRequest
+import com.georgernstgraf.polishedrecognition.config.SttModelListPolicy
 import com.georgernstgraf.polishedrecognition.network.LocalNetworkGate
 import com.georgernstgraf.polishedrecognition.network.LocalNetworkPermission
 import kotlinx.coroutines.CoroutineScope
@@ -277,16 +278,13 @@ class ProvidersActivity : Activity() {
     }
 
     private fun validateModelField(dropdown: AutoCompleteTextView) {
-        val adapter = dropdown.adapter as? ModelFilterAdapter
         val text = dropdown.text.toString().trim()
-        if (text.isEmpty()) {
-            dropdown.error = getString(R.string.select_or_enter_model)
-            return
-        }
-        if (adapter != null && text !in adapter.allItems) {
-            dropdown.error = getString(R.string.select_model_from_list)
+        // #215 (F1): only an EMPTY model is a field error; a typed name
+        // outside the fetched list is accepted (non-blocking hint on save).
+        dropdown.error = if (text.isEmpty()) {
+            getString(R.string.select_or_enter_model)
         } else {
-            dropdown.error = null
+            null
         }
     }
 
@@ -317,14 +315,17 @@ class ProvidersActivity : Activity() {
                     val models = result.getOrThrow()
                     settings.setSttModels(baseUrl, models)
                     updateModelDropdown(sttModelDropdown, models)
-                    if (sttModelDropdown.text.toString() !in models) {
-                        val currentPresetName = sttProviderDropdown.text.toString()
-                        val defaultModel = presets.findSttPreset(currentPresetName)?.default_model
-                        if (defaultModel != null && defaultModel in models) {
-                            sttModelDropdown.setText(defaultModel, false)
-                        } else {
-                            sttModelDropdown.text.clear()
-                        }
+                    // #215 (F1): a typed model name is preserved across a fetch;
+                    // the preset default applies only to an EMPTY field.
+                    val currentPresetName = sttProviderDropdown.text.toString()
+                    val defaultModel = presets.findSttPreset(currentPresetName)?.default_model
+                    when (val update = SttModelListPolicy.modelFieldAfterFetch(
+                        sttModelDropdown.text.toString(), defaultModel, models
+                    )) {
+                        SttModelListPolicy.ModelFieldUpdate.Keep -> {}
+                        is SttModelListPolicy.ModelFieldUpdate.SetText ->
+                            sttModelDropdown.setText(update.text, false)
+                        SttModelListPolicy.ModelFieldUpdate.Clear -> sttModelDropdown.text.clear()
                     }
                     sttTokenField.error = null
                     Toasts.short(this@ProvidersActivity, getString(R.string.token_valid))
@@ -379,14 +380,16 @@ class ProvidersActivity : Activity() {
                     }.toMap()
                     settings.setLlmModels(baseUrl, models, efforts)
                     updateModelDropdown(llmModelDropdown, models)
-                    if (llmModelDropdown.text.toString() !in models) {
-                        val currentPresetName = llmProviderDropdown.text.toString()
-                        val defaultModel = presets.findLlmPreset(currentPresetName)?.default_model
-                        if (defaultModel != null && defaultModel in models) {
-                            llmModelDropdown.setText(defaultModel, false)
-                        } else {
-                            llmModelDropdown.text.clear()
-                        }
+                    // #215 (F1): same preservation rule for the LLM model.
+                    val currentPresetName = llmProviderDropdown.text.toString()
+                    val defaultModel = presets.findLlmPreset(currentPresetName)?.default_model
+                    when (val update = SttModelListPolicy.modelFieldAfterFetch(
+                        llmModelDropdown.text.toString(), defaultModel, models
+                    )) {
+                        SttModelListPolicy.ModelFieldUpdate.Keep -> {}
+                        is SttModelListPolicy.ModelFieldUpdate.SetText ->
+                            llmModelDropdown.setText(update.text, false)
+                        SttModelListPolicy.ModelFieldUpdate.Clear -> llmModelDropdown.text.clear()
                     }
                     // The model text may be unchanged (watcher silent) while
                     // the capability cache is not — always re-evaluate.
@@ -542,13 +545,20 @@ class ProvidersActivity : Activity() {
         withContext(Dispatchers.IO) {
             try {
                 val api = app.getSttApi(baseUrl)
-                val response = api.listModelsSync("Bearer $token").execute()
+                // #215: OpenRouter gets ?output_modalities=transcription with a
+                // ONE-SHOT fallback to the parameter-less listing on non-2xx;
+                // every other host stays on the parameter-less request.
+                val attempt = SttModelListPolicy.fetchSttModelList(
+                    baseUrl = baseUrl,
+                    fetch = { modality -> api.listModelsSync("Bearer $token", modality).execute() },
+                    isSuccess = { it.isSuccessful && it.body() != null }
+                )
+                val response = attempt.response
                 if (response.isSuccessful && response.body() != null) {
-                    val audioModels = response.body()!!.data
-                        .filter { it.id.contains("whisper", ignoreCase = true) || it.id.contains("asr", ignoreCase = true) }
-                        .map { it.id }
                     val allModels = response.body()!!.data.map { it.id }
-                    Result.success(if (audioModels.isNotEmpty()) audioModels else allModels)
+                    Result.success(
+                        SttModelListPolicy.selectModels(allModels, attempt.transcriptionQuerySucceeded)
+                    )
                 } else {
                     val detail = extractErrorDetail(response.errorBody())
                     val msg = if (detail.isNotEmpty()) "HTTP ${response.code()}: $detail" else "HTTP ${response.code()}"

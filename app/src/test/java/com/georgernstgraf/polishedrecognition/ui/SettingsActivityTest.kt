@@ -262,6 +262,49 @@ class SettingsActivityTest {
     }
 
     @Test
+    fun `backExit with a typed model outside the fetched list saves and shows the hint toast`() {
+        seedProviders()
+        store.setSttModels("https://seed.example/v1", listOf("only-this-one"))
+        SettingsDraft.sttModel = "typed-model"
+        try {
+            ShadowToast.reset()
+            val overview = launch()
+            overview.handleBackExit()
+
+            assertThat(overview.isFinishing).isTrue()
+            assertThat(store.sttProvider!!.model).isEqualTo("typed-model")
+            assertThat(ShadowToast.getTextOfLatestToast()).isEqualTo(
+                RuntimeEnvironment.getApplication().getString(
+                    R.string.model_not_in_fetched_list_saved, "Transcription"
+                )
+            )
+            assertThat(logFile().exists()).isFalse()
+        } finally {
+            store.setSttModels("https://seed.example/v1", emptyList())
+        }
+    }
+
+    @Test
+    fun `blocking check wins over the model hint toast`() {
+        seedProviders()
+        store.setSttModels("https://seed.example/v1", listOf("only-this-one"))
+        SettingsDraft.sttModel = "typed-model"
+        SettingsDraft.wrapWidth = "5"
+        try {
+            ShadowToast.reset()
+            val overview = launch()
+            overview.handleBackExit()
+
+            val toast = ShadowToast.getTextOfLatestToast()
+            assertThat(toast).contains("Not saved")
+            assertThat(toast).contains("wrap-width")
+            assertThat(toast).doesNotContain("fetched list")
+        } finally {
+            store.setSttModels("https://seed.example/v1", emptyList())
+        }
+    }
+
+    @Test
     fun `language dropdown label tap still commits write-through`() {
         val activity = launch()
         val dropdown = activity.findViewById<AutoCompleteTextView>(R.id.target_language)

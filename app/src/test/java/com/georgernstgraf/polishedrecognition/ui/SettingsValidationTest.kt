@@ -75,11 +75,13 @@ class SettingsValidationTest {
     }
 
     @Test
-    fun `sttModelOutsideFetchedList aborts naming the check`() {
+    fun `sttModelOutsideFetchedList is no longer blocking and yields a hint`() {
         seedProviders()
         store.setSttModels("https://seed.example/v1", listOf("only-this-one"))
         try {
             assertThat(SettingsValidation.failedChecks(SettingsDraft, store))
+                .doesNotContain(SettingsValidation.CHECK_STT_MODEL_NOT_IN_LIST)
+            assertThat(SettingsValidation.nonBlockingModelHints(SettingsDraft, store))
                 .contains(SettingsValidation.CHECK_STT_MODEL_NOT_IN_LIST)
         } finally {
             store.setSttModels("https://seed.example/v1", emptyList())
@@ -87,14 +89,27 @@ class SettingsValidationTest {
     }
 
     @Test
-    fun `llmModelOutsideFetchedList aborts naming the check`() {
+    fun `llmModelOutsideFetchedList is no longer blocking and yields a hint`() {
         seedProviders()
         store.setLlmModels("https://seedllm.example/v1", listOf("only-this-one"))
         try {
             assertThat(SettingsValidation.failedChecks(SettingsDraft, store))
+                .doesNotContain(SettingsValidation.CHECK_LLM_MODEL_NOT_IN_LIST)
+            assertThat(SettingsValidation.nonBlockingModelHints(SettingsDraft, store))
                 .contains(SettingsValidation.CHECK_LLM_MODEL_NOT_IN_LIST)
         } finally {
             store.setLlmModels("https://seedllm.example/v1", emptyList())
+        }
+    }
+
+    @Test
+    fun `a model inside the fetched list yields no hint`() {
+        seedProviders()
+        store.setSttModels("https://seed.example/v1", listOf("seed-model"))
+        try {
+            assertThat(SettingsValidation.nonBlockingModelHints(SettingsDraft, store)).isEmpty()
+        } finally {
+            store.setSttModels("https://seed.example/v1", emptyList())
         }
     }
 
@@ -183,7 +198,8 @@ class SettingsValidationTest {
 
         val sttJson = prefs().getString("stt_provider", null)!!
         assertThat(sttJson).contains("whisper-card")
-        assertThat(sttJson).contains("https://stt.example/v1")
+        // #215: the persisted base URL is normalized (one trailing slash).
+        assertThat(sttJson).contains("https://stt.example/v1/")
         // #101: the token never lives in the backed-up settings file.
         assertThat(sttJson).doesNotContain("super-secret-token")
         assertThat(secrets().getString("stt_token", null)).isEqualTo("super-secret-token")
@@ -204,26 +220,56 @@ class SettingsValidationTest {
     }
 
     @Test
-    fun `apply skips a failing provider model but keeps the stored config`() {
+    fun `apply saves a typed stt model outside the fetched list and normalizes the url`() {
         seedProviders()
         store.setSttModels("https://seed.example/v1", listOf("only-this-one"))
-        SettingsDraft.sttModel = "wrong-model"
+        SettingsDraft.sttModel = "typed-model"
+        SettingsDraft.sttUrl = "https://Seed.Example/v1"
         SettingsDraft.wrapWidth = "120"
         try {
             val failed = SettingsValidation.failedChecks(SettingsDraft, store)
-            assertThat(failed).contains(SettingsValidation.CHECK_STT_MODEL_NOT_IN_LIST)
+            assertThat(failed).isEmpty()
+            assertThat(SettingsValidation.nonBlockingModelHints(SettingsDraft, store))
+                .contains(SettingsValidation.CHECK_STT_MODEL_NOT_IN_LIST)
             SettingsValidation.apply(
                 RuntimeEnvironment.getApplication(), SettingsDraft, store, promptStore, failed.toSet()
             )
-            // The failing entry keeps its previous persisted value (the token
-            // may have migrated into the secrets file on the first read — the
-            // #101 behavior): the seed model is still there.
-            assertThat(prefs().getString("stt_provider", null)).contains("seed-model")
-            // ...while the rest applied.
+            val json = prefs().getString("stt_provider", null)!!
+            assertThat(json).contains("typed-model")
+            assertThat(json).contains("https://seed.example/v1/")
             assertThat(store.wrapWidth).isEqualTo(120)
         } finally {
             store.setSttModels("https://seed.example/v1", emptyList())
         }
+    }
+
+    @Test
+    fun `empty stt model still blocks the provider write and keeps the stored config`() {
+        seedProviders()
+        SettingsDraft.sttModel = ""
+        SettingsDraft.wrapWidth = "120"
+        val failed = SettingsValidation.failedChecks(SettingsDraft, store)
+        assertThat(failed).contains(SettingsValidation.CHECK_STT_MODEL_EMPTY)
+        SettingsValidation.apply(
+            RuntimeEnvironment.getApplication(), SettingsDraft, store, promptStore, failed.toSet()
+        )
+        // The failing entry keeps its previous persisted value (the token
+        // may have migrated into the secrets file on the first read — the
+        // #101 behavior): the seed model is still there.
+        assertThat(prefs().getString("stt_provider", null)).contains("seed-model")
+        // ...while the rest applied.
+        assertThat(store.wrapWidth).isEqualTo(120)
+    }
+
+    @Test
+    fun `apply persists the normalized llm base url`() {
+        seedProviders()
+        SettingsDraft.llmUrl = "https://OpenRouter.ai/api/v1/"
+        SettingsValidation.apply(
+            RuntimeEnvironment.getApplication(), SettingsDraft, store, promptStore, emptySet()
+        )
+        val json = prefs().getString("llm_provider", null)!!
+        assertThat(json).contains("https://openrouter.ai/api/v1/")
     }
 
     @Test

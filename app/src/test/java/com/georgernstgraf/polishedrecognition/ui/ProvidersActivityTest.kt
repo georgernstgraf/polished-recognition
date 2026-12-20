@@ -278,6 +278,38 @@ class ProvidersActivityTest {
         assertThat(SettingsDraft.sttToken).isEqualTo("vault-token")
     }
 
+    // ---- #215: typed model names are accepted (no blocking field error) -------
+
+    @Test
+    fun `focus loss on a typed model outside the list sets no error (#215)`() {
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        store.setSttModels("https://seed.example/v1", listOf("seed-model"))
+        try {
+            val activity = launch()
+            val model = activity.findViewById<android.widget.AutoCompleteTextView>(R.id.stt_model)
+            model.setText("typed-model")
+            model.requestFocus()
+            model.clearFocus()
+
+            assertThat(model.error).isNull()
+            assertThat(SettingsDraft.sttModel).isEqualTo("typed-model")
+        } finally {
+            store.setSttModels("https://seed.example/v1", emptyList())
+        }
+    }
+
+    @Test
+    fun `focus loss on an empty model still sets the select-or-enter error (#215)`() {
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        val activity = launch()
+        val model = activity.findViewById<android.widget.AutoCompleteTextView>(R.id.stt_model)
+        model.setText("")
+        model.requestFocus()
+        model.clearFocus()
+
+        assertThat(model.error.toString()).isEqualTo(activity.getString(R.string.select_or_enter_model))
+    }
+
     private companion object {
         const val STT_SEED =
             """{"displayName":"seed","baseUrl":"https://seed.example/v1","apiToken":"t","model":"seed-model"}"""

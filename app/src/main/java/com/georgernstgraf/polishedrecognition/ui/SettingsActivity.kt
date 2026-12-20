@@ -106,7 +106,16 @@ class SettingsActivity : Activity() {
         if (backExitHandled) return
         backExitHandled = true
         val draft = SettingsDraft
-        val failed = if (draft.isEmpty) emptyList() else SettingsValidation.failedChecks(draft, settings)
+        val draftEmpty = draft.isEmpty
+        val failed = if (draftEmpty) emptyList() else SettingsValidation.failedChecks(draft, settings)
+        // #215 (F1): a typed model name outside the fetched list is saved and
+        // only gets a non-blocking hint toast. Only evaluated for a non-empty
+        // draft (untouched Settings must keep showing "Settings saved").
+        val modelHints = if (draftEmpty || failed.isNotEmpty()) {
+            emptyList()
+        } else {
+            SettingsValidation.nonBlockingModelHints(draft, settings)
+        }
         // #278: capture the token intent BEFORE apply writes it — the guard
         // probes afterwards and rolls a provider-rejected token back to the
         // value this save replaced. A provider whose write a model check
@@ -121,6 +130,15 @@ class SettingsActivity : Activity() {
             // previous persisted value.
             failed.forEach { logAbortedCheck(it) }
             Toasts.show(this, getString(R.string.settings_save_blocked, failed.first()))
+        } else if (modelHints.isNotEmpty()) {
+            // #215 (F1): non-blocking advisory — the save still applies.
+            val label = getString(
+                when (modelHints.first()) {
+                    SettingsValidation.CHECK_LLM_MODEL_NOT_IN_LIST -> R.string.settings_token_llm_label
+                    else -> R.string.settings_token_stt_label
+                }
+            )
+            Toasts.show(this, getString(R.string.model_not_in_fetched_list_saved, label))
         } else {
             Toasts.short(this, getString(R.string.saved))
         }

@@ -5,13 +5,20 @@ description: Endpoint configuration, model listing, prompts, failure classificat
 tags: [knowledge, decisions, stt-providers]
 generated: { by: opencode/knowledge-persistence, at: 2026-11-29T09:55:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-11-29T09:55:00Z }
-sources: ["#206", "#214", "#224", "#278"]
+sources: ["#206", "#214", "#224", "#278", "#215"]
 status: stable
 ---
 
 # Decisions — STT, LLM and Providers
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-20: #215 — OpenRouter-Transkriptionsmodelle, getippte Modellnamen, normalisierte Base-URL
+
+- **F2 — `?output_modalities=transcription` nur für Host `openrouter.ai`.** Live-Probe 2026-12-20: der Parameter liefert 40 Transkriptions-Modelle inkl. `assemblyai/universal-3-6-pro`; ohne Parameter (oder mit unbekanntem Parameter wie `?bogus_param=1`) liefert OpenRouter HTTP 200 mit der vollen Chat-Liste (~450), nur ein ungültiger `output_modalities`-Wert HTTP 400 (ZodError). Der Query-Parameter bleibt trotzdem strikt auf `openrouter.ai` gegated (`SttModelListPolicy.wantsTranscriptionModality`, exakter Host via `LocalNetworkGate.hostOf`, case-insensitive, kein Suffix-Match) — schema-strenge Provider können unbekannte Parameter ablehnen (`pitfalls/stt-providers.md`, Groq-400 #224). Bei non-2xx einmaliger Fallback auf `/models` ohne Parameter; eine erfolgreiche Transkriptions-Abfrage wird ungefiltert übernommen, andere Hosts nutzen den erweiterten Client-Filter (`whisper`, `asr`, `transcribe`, `transcription`, `stt`, `scribe`, `deepgram`, `assemblyai`) mit Fallback auf alle IDs.
+- **F1 — die strikte #50-In-List-Regel ist abgelöst.** Für STT UND LLM wird ein getippter, nicht in der Fetch-Liste stehender Modellname beim Speichern akzeptiert; `SettingsValidation.failedChecks` prüft nur noch Empty (`STT_MODEL_EMPTY`/`LLM_MODEL_EMPTY`), `nonBlockingModelHints` liefert den In-List-Verstoß als nicht-blockierenden Hinweis, `SettingsActivity.handleBackExit` zeigt dafür einen Hinweis-Toast statt „Settings saved" (blockierende Fehler haben Vorrang). Kein rotes Feld-Error mehr (`validateModelField` flaggt nur leer). Fetch erhält getippte Namen (`SttModelListPolicy.modelFieldAfterFetch`), Preset-Default/Clear nur bei leerem Feld.
+- **F3 + „small extra" — Base-URL normalisieren.** `SettingsStore.normalizeBaseUrl` = `canonicalProviderUrl` (trimmen, Scheme/Host lowercase, Trailing-Slashes weg) + genau ein `/`; leer bleibt leer, andere ungültige URLs bleiben ungültig. Persistierte `baseUrl` (`SettingsValidation.apply`), Modell-Cache-Schlüssel (STT/LLM/Reasoning-Efforts, Lesen UND Schreiben) und alle drei Retrofit-Builder (`getSttApi`, `getChatApi`, `HttpTokenProbe.api`) nutzen die Normalisierung — `baseUrl must end in /` kann nicht mehr auftreten. Alte Cache-Einträge unter Roh-URLs werden einmal kalt (bewusst keine Migration).
+- **Validate & Fetch bleibt unverändert:** write-through des Modell-Caches, Provider-Werte erst beim Verlassen der Settings, bestehende Toasts/Fehler (`models_fetched`, `token_valid`, `settings_save_blocked`) unangetastet; nur der F1-Hinweis-Toast beim Settings-Save kommt neu hinzu.
 
 ## 2026-12-12: #278 — eine Rückrollung verifiziert sich selbst und prüft ihren Vorgänger
 
@@ -344,6 +351,7 @@ Stellen benutzt: Runner (Versuche), Journal (Grund), UI (Aktion).
 - **Tradeoff**: devices with a **stored** system prompt override keep the old default until Settings → restore default (system prompt). Placeholders `{{source_language_clause}}`/`{{target_language_clause}}` and the pipeline-injected clauses are unchanged; `PromptStoreTest` + `TranscriptionPipelineTest` assertions updated (`doesNotContain("Amara")` regression guard added).
 
 ## 2026-08-30: Model dropdown UX — tap-to-all, noSuggestions, strict+early validation (#50)
+- **SUPERSEDED by #215 (2026-12-20): die strikte In-List-Regel ist gelockert — getippte Modellnamen werden für STT und LLM gespeichert und nur mit einem nicht-blockierenden Hinweis-Toast quittiert; der Rest (Dropdown-UX, noSuggestions, early flag) bleibt gültig.**
 - **Choice**: (1) `ModelFilterAdapter` holds a single `Filter` + synchronous `showAll()`; both model fields get a click hook (`adapter.showAll(); showDropDown()`) and a Toast when no models are fetched. `threshold=1` stays (search-as-you-type). (2) `stt_model`/`llm_model` → `inputType="text|textNoSuggestions"` + `importantForAutofill="no"`. (3) Focus-loss validation: if a fetched list exists and trimmed text isn't in it → `error` immediately (non-blocking); free text allowed when no list exists; save keeps the strict in-list rule with trimmed text.
 - **Reason**: On-device #45 verification found: full list only reachable via clear+space hack (no tap hook; threshold=1 re-filters by current text); typing "." auto-inserted the last active model (IME autocorrect on plain `inputType=text`); invalid field state only flagged at save, blocking it. User-approved: strict list + early flag.
 - **Considered**: threshold=Int.MAX_VALUE (kills search); blocking focus on invalid (hostile, traps the empty-list case); permissive free-text save (user chose strict).
@@ -354,8 +362,10 @@ Stellen benutzt: Runner (Versuche), Journal (Grund), UI (Aktion).
 - **Reason**: Round-1 on-device testing showed a globally-stored list survives provider switches — validation then rejected models valid for the new provider (user's "QN3827B" scenario: every save red-flagged, nothing persisted, restart showed an empty greyed hint). Per-URL keying also makes manual URL edits and "Custom provider…" correct for free. User explicitly chose "cache list per provider, but only 6 week long" over wiping-on-switch and over plain per-provider caching.
 - **Considered**: Wiping the list on provider switch (loses useful caches); unbounded per-provider caching (stale lists linger forever); keying by provider displayName (all "Custom provider…" entries would collide).
 - **Tradeoff**: Same URL typo variants create separate cache entries; provider-URL changes in preset updates cause a one-time refetch; TTL expiry is silent (the tap-toast is the only discovery affordance).
+- **#215 (2026-12-20):** Cache-Schlüssel werden über `SettingsStore.normalizeBaseUrl` normalisiert (`…/v1` ≡ `…/v1/`), beim Lesen UND Schreiben; die TTL-Regel bleibt unverändert. Alte Einträge unter Roh-URLs werden einmal kalt (bewusst keine Migration).
 
 ## 2026-08-30: Model dropdown — exact-match→full-list + symmetric blank validation (#50 round 2)
+- **TEILWEISE SUPERSEDED durch #215 (2026-12-20): der In-List-Feld-Error (`Select a model from the list`) und die blockierende In-List-Save-Prüfung sind entfallen; leer bleibt Pflicht (`Select or enter a model`), der Rest (exact-match→full-list) bleibt gültig.**
 - **Choice**: (1) `performFiltering` returns the **full list when the constraint exactly equals a list entry** (case-insensitive) — because the view's internal focus-triggered filter is async and lands *after* the click handler's `showAll()`, previously shrinking the list to the one matching entry (user: "I only get the model list when I enter a blank entry"). (2) Validation is now symmetric between focus loss and save: blank → "Select or enter a model" (save always blocked — a model is required); non-blank not in the cached list → "Select a model from the list". Hint "Model" → "Select or fetch a model" (greyed hint was mistaken for content).
 - **Reason**: Deterministic full-list display without reimplementing the dropdown machinery; consistency (round 1 flagged non-blank invalid at focus loss but ignored blank, while save blocked both — user called out the inconsistency).
 - **Considered**: Custom AutoCompleteTextView subclass suppressing the focus filter (more invasive); threshold=MAX + fully manual dropdown management (TextWatcher/suppression edge cases); allowing blank saves (user chose block — transcription would fail at runtime).

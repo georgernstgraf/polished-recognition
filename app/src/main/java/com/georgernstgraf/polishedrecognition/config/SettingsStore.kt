@@ -576,9 +576,11 @@ class SettingsStore(
     fun getLlmReasoningEfforts(baseUrl: String): Map<String, List<String>> {
         migrateLegacyModelList(LLM_MODEL_LISTS_KEY)
         val cache = readModelCache(LLM_MODEL_LISTS_KEY)
-        val entry = cache[baseUrl] ?: return emptyMap()
+        // #215: cache keys are normalized on read AND write (`normalizeBaseUrl`).
+        val key = normalizeBaseUrl(baseUrl)
+        val entry = cache[key] ?: return emptyMap()
         if (System.currentTimeMillis() - entry.timestamp > MODEL_CACHE_TTL_MS) {
-            cache.remove(baseUrl)
+            cache.remove(key)
             prefs.edit { putString(LLM_MODEL_LISTS_KEY, gson.toJson(cache)) }
             return emptyMap()
         }
@@ -592,7 +594,8 @@ class SettingsStore(
         reasoningEfforts: Map<String, List<String>> = emptyMap()
     ) {
         val cache = readModelCache(mapKey)
-        cache[baseUrl] = CachedModels(
+        // #215: one normalized key per endpoint (`…/v1` ≡ `…/v1/`).
+        cache[normalizeBaseUrl(baseUrl)] = CachedModels(
             timestamp = System.currentTimeMillis(),
             models = models,
             reasoningEfforts = reasoningEfforts.ifEmpty { null }
@@ -603,9 +606,10 @@ class SettingsStore(
     private fun getCachedModels(mapKey: String, baseUrl: String): List<String> {
         migrateLegacyModelList(mapKey)
         val cache = readModelCache(mapKey)
-        val entry = cache[baseUrl] ?: return emptyList()
+        val key = normalizeBaseUrl(baseUrl)
+        val entry = cache[key] ?: return emptyList()
         if (System.currentTimeMillis() - entry.timestamp > MODEL_CACHE_TTL_MS) {
-            cache.remove(baseUrl)
+            cache.remove(key)
             prefs.edit { putString(mapKey, gson.toJson(cache)) }
             return emptyList()
         }
@@ -632,7 +636,7 @@ class SettingsStore(
         }
         val cache = readModelCache(mapKey)
         if (baseUrl != null && legacyModels.isNotEmpty()) {
-            cache[baseUrl] = CachedModels(System.currentTimeMillis(), legacyModels)
+            cache[normalizeBaseUrl(baseUrl)] = CachedModels(System.currentTimeMillis(), legacyModels)
             prefs.edit { putString(mapKey, gson.toJson(cache)) }
         }
         prefs.edit { remove(legacyKey) }
@@ -770,7 +774,7 @@ class SettingsStore(
     }
 
     private fun sttProfileKey(baseUrl: String, model: String, mediaType: String): String =
-        "$baseUrl|$model|$mediaType"
+        "${normalizeBaseUrl(baseUrl)}|$model|$mediaType"
 
     private fun <T> getJson(key: String, clazz: Class<T>): T? {
         val json = prefs.getString(key, null) ?: return null
@@ -927,6 +931,21 @@ class SettingsStore(
             val authority = (if (pathStart >= 0) rest.substring(0, pathStart) else rest).lowercase()
             val path = if (pathStart >= 0) rest.substring(pathStart) else ""
             return trimmed.substring(0, schemeEnd).lowercase() + "://" + authority + path
+        }
+
+        /**
+         * #215 (F3 + "small extra"): the endpoint URL the app actually uses —
+         * [canonicalProviderUrl] (trimmed, scheme/host lowercased, trailing
+         * slashes stripped) plus exactly ONE trailing slash. Retrofit requires
+         * `baseUrl` to end in `/`; `https://OpenRouter.ai/api/v1` and
+         * `https://openrouter.ai/api/v1/` become the same endpoint. An empty
+         * input stays empty; other invalid URLs stay invalid (no validation
+         * softening — Retrofit still rejects them).
+         */
+        fun normalizeBaseUrl(url: String): String {
+            val canonical = canonicalProviderUrl(url)
+            if (canonical.isEmpty()) return ""
+            return "$canonical/"
         }
 
         /**

@@ -125,17 +125,16 @@ object SavedTokenGuard {
      * [failed] is the save's own abort list: when a model check blocked the
      * provider write, that provider's token was never stored — probing it
      * would report "rejected" about a value nobody kept. Such a kind is
-     * dropped here instead.
+     * dropped here instead. Since #215 (F1) only the EMPTY model check
+     * blocks the provider write; out-of-list names are a non-blocking hint.
      */
     fun attempts(
         draft: SettingsDraft,
         store: SettingsStore,
         failed: Collection<String> = emptyList()
     ): List<Attempt> = buildList {
-        val sttWritten = SettingsValidation.CHECK_STT_MODEL_EMPTY !in failed &&
-            SettingsValidation.CHECK_STT_MODEL_NOT_IN_LIST !in failed
-        val llmWritten = SettingsValidation.CHECK_LLM_MODEL_EMPTY !in failed &&
-            SettingsValidation.CHECK_LLM_MODEL_NOT_IN_LIST !in failed
+        val sttWritten = SettingsValidation.CHECK_STT_MODEL_EMPTY !in failed
+        val llmWritten = SettingsValidation.CHECK_LLM_MODEL_EMPTY !in failed
         if (sttWritten) {
             draft.sttToken?.takeIf { it.isNotBlank() }?.let { token ->
                 val baseUrl = SettingsValidation.sttUrl(draft, store).trim()

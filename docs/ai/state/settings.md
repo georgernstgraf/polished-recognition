@@ -4,7 +4,7 @@ title: Project State — Settings
 description: The settings overview, its four category screens and the draft/apply save model.
 tags: [knowledge, state, settings]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-17T17:20:31Z }
-sources: ["#223", "#219", "#212", "#153", "#214"]
+sources: ["#223", "#219", "#212", "#153", "#214", "#215"]
 verified: { by: opencode/knowledge-persistence, at: 2026-12-17T17:20:31Z }
 status: stable
 ---
@@ -195,6 +195,15 @@ screens). Sections are verbatim, newest first.
   unchecking slice/search auto keeps the resolved value in the draft so back-exit
   validates the displayed value, not an empty manual field; per-app width raw edits
   survive sub-screen hops (`pendingAppWrap` redisplayed).
+- **#215-Nachtrag (2026-12-20) — Modellnamen + normalisierte URL:** höchstens **sieben**
+  Checks können den Save noch blockieren (die In-List-Checks für STT/LLM sind keine Aborts
+  mehr; `nonBlockingModelHints` liefert `stt-model-not-in-list`/`llm-model-not-in-list` als
+  Hinweis). `handleBackExit` hat einen dritten Ausgang: blockierende Fehler
+  (`settings_save_blocked`, Vorrang) → Hinweis-Toast `model_not_in_fetched_list_saved`
+  (Save wird trotzdem angewendet) → „Settings saved"; ein leerer Draft zeigt weiter
+  „Settings saved". `apply` persistiert die über `SettingsStore.normalizeBaseUrl`
+  normalisierte `baseUrl`; `SavedTokenGuard.attempts` bindet die Provider-Schreibung nur
+  noch an `_EMPTY`.
 - **Polish wave after the first device verdicts (4 commits, all owner-approved):**
   `3c24afc` — H1 screen title "Polished Recognition Settings" + the language-section
   heading became **LLM Control** (the reused `processing_section` string said

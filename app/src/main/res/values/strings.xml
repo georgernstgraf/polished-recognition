@@ -104,8 +104,10 @@
         <item quantity="other">%1$d models loaded</item>
     </plurals>
     <string name="no_models_yet">No cached models for this endpoint — validate / fetch first</string>
-    <string name="select_model_from_list">Select a model from the list</string>
     <string name="select_or_enter_model">Select or enter a model — a space shows all</string>
+    <!-- #215 (F1): a typed model name outside the fetched list is saved with
+         this non-blocking hint instead of a blocking field error. -->
+    <string name="model_not_in_fetched_list_saved">%1$s model is not in the fetched list — saved anyway.</string>
     <string name="settings_hint_message">Polished is your active keyboard, so Settings can\'t be edited here. Switch back to your text keyboard and open Polished Recognition from the app launcher.</string>
     <string name="settings_hint_title">Open from launcher</string>
     <string name="custom_provider">Custom provider…</string>

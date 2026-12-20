@@ -4,13 +4,21 @@ title: Project State — STT, LLM and Providers
 description: Failure classification, uploads, provider behaviour.
 tags: [knowledge, state, stt-providers]
 generated: { by: opencode/knowledge-persistence, at: 2026-11-29T09:55:00Z }
-sources: ["#206", "#153", "#224"]
+sources: ["#206", "#153", "#224", "#215"]
 status: stable
 ---
 
 # Project State — STT, LLM and Providers
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #215 — OpenRouter-STT-Modelle wählbar, getippte Modellnamen, normalisierte Base-URL (2026-12-20, implemented — Owner-Gerätecheck ausstehend)
+
+- **F2 (OpenRouter-Listing):** `SttModelListPolicy` (pure): `wantsTranscriptionModality` gatet den Query-Parameter auf exakt `openrouter.ai` (case-insensitive via `LocalNetworkGate.hostOf`, kein Suffix-Match); `fetchSttModelList` macht für OpenRouter EINEN Request mit `?output_modalities=transcription` und bei non-2xx EINEN Fallback ohne Parameter (andere Hosts nur ohne Parameter). `OpenAiSttApiService.listModels`/`listModelsSync` haben dafür einen optionalen `@Query("output_modalities")` mit Default `null` (bestehende Aufrufer unverändert). Eine erfolgreiche Transkriptions-Abfrage wird ungefiltert übernommen; sonst erweiterter STT-Filter (`whisper`, `asr`, `transcribe`, `transcription`, `stt`, `scribe`, `deepgram`, `assemblyai`) mit Fallback auf alle IDs.
+- **F1 (getippte Modellnamen):** `SettingsValidation.failedChecks` prüft für STT/LLM nur noch Empty; `nonBlockingModelHints` liefert `stt-model-not-in-list`/`llm-model-not-in-list` als Hinweis; `SettingsActivity.handleBackExit` zeigt beim Save den Hinweis-Toast `model_not_in_fetched_list_saved` (Save wird angewendet, `settings_save_blocked` hat Vorrang, leerer Draft bleibt „Settings saved"). `ProvidersActivity.validateModelField` setzt nur bei leerem Text einen Feld-Error; `modelFieldAfterFetch` erhält getippte Namen beim Fetch (Default/Clear nur bei leerem Feld). `SavedTokenGuard.attempts` koppelt Provider-Schreibung nur noch an `_EMPTY`. `select_model_from_list` entfernt.
+- **F3 + „small extra" (Base-URL):** `SettingsStore.normalizeBaseUrl` (canonicalProviderUrl + genau ein `/`, leer bleibt leer, ungültige URL bleibt ungültig); Modell-Cache (STT/LLM/Reasoning-Efforts) normalisiert Schlüssel beim Lesen und Schreiben, `sttProfileKey` ebenfalls; `SettingsValidation.apply` persistiert die normalisierte `baseUrl`; alle drei Retrofit-Builder (`PolishedRecognitionApp.getSttApi`/`getChatApi`, `HttpTokenProbe.api`) nutzen sie als Cache-Key und `.baseUrl(...)`.
+- **Bewusst unverändert:** Validate-&-Fetch-Feedback (write-through Modell-Cache, bestehende `models_fetched`/`token_valid`/Feld-Error-Toasts), STT-Upload-Wire-Form (Multipart byte-identisch), kein Version-Bump.
+- **Tests:** neuer `SttModelListPolicyTest` (Host-Gating, Filter, Fallback, Fetch-Erhaltung), erweiterter `SettingsValidationTest`/`SettingsActivityTest`/`ProvidersActivityTest`/`SettingsStoreTest`, neuer `AppRetrofitUrlTest` (Base-URL ohne Slash baut, ungültige URL bleibt abgelehnt). Evidenz der Live-Probe 2026-12-20 in `decisions/stt-providers.md`.
 
 ## #224 — the wire identity fields are dropped; Groq works again (2026-11-29, shipped — GESCHLOSSEN 2026-12-12 im Sammel-Verdikt, Feld-Abwesenheit grep-belegt)
 

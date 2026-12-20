@@ -275,6 +275,40 @@ class SettingsStoreTest {
         assertThat(store.getSttModels("https://b.example.com/v1")).isEmpty()
     }
 
+    // ---- #215: base URL normalization + normalized model-cache keys ----------
+
+    @Test
+    fun `normalizeBaseUrl canonicalizes and appends exactly one trailing slash`() {
+        assertThat(SettingsStore.normalizeBaseUrl("https://OpenRouter.ai/api/v1"))
+            .isEqualTo("https://openrouter.ai/api/v1/")
+        assertThat(SettingsStore.normalizeBaseUrl(" https://openrouter.ai/api/v1/ "))
+            .isEqualTo("https://openrouter.ai/api/v1/")
+        assertThat(SettingsStore.normalizeBaseUrl("https://openrouter.ai/api/v1///"))
+            .isEqualTo("https://openrouter.ai/api/v1/")
+        assertThat(SettingsStore.normalizeBaseUrl("")).isEmpty()
+        assertThat(SettingsStore.normalizeBaseUrl("   ")).isEmpty()
+        // Other invalid URLs stay invalid (Retrofit rejects them).
+        assertThat(SettingsStore.normalizeBaseUrl("not a url")).isEqualTo("not a url/")
+    }
+
+    @Test
+    fun `model cache key is normalized on read and write`() {
+        store.setSttModels("https://OpenRouter.ai/api/v1", listOf("m1"))
+        assertThat(store.getSttModels("https://openrouter.ai/api/v1/")).containsExactly("m1")
+        assertThat(store.getSttModels("https://openrouter.ai/api/v1")).containsExactly("m1")
+        assertThat(settingsPrefs().getString("stt_model_lists", null))
+            .contains("\"https://openrouter.ai/api/v1/\"")
+
+        store.setLlmModels(
+            "https://OpenRouter.ai/api/v1/",
+            listOf("x"),
+            reasoningEfforts = mapOf("x" to listOf("low"))
+        )
+        assertThat(store.getLlmModels("https://openrouter.ai/api/v1")).containsExactly("x")
+        assertThat(store.getLlmReasoningEfforts("https://openrouter.ai/api/v1"))
+            .containsExactlyEntriesIn(mapOf("x" to listOf("low")))
+    }
+
     @Test
     fun `set and get LLM models keyed per URL`() {
         store.setLlmModels("https://llm.example.com/v1", listOf("x", "y", "z"))

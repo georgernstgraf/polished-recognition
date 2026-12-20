@@ -120,24 +120,17 @@ object SettingsValidation {
             if (!isValidPerAppRaw(raw)) failed += CHECK_APP_WRAP_WIDTH
         }
 
+        // #215 (F1): a typed model name outside the fetched list is no
+        // longer a blocking check — only an empty model blocks. The
+        // out-of-list case is a non-blocking hint ([nonBlockingModelHints]).
         val sttModel = sttModel(draft, store).trim()
         if (sttModel.isEmpty()) {
             failed += CHECK_STT_MODEL_EMPTY
-        } else {
-            val sttModels = store.getSttModels(sttUrl(draft, store))
-            if (sttModels.isNotEmpty() && sttModel !in sttModels) {
-                failed += CHECK_STT_MODEL_NOT_IN_LIST
-            }
         }
 
         val llmModel = llmModel(draft, store).trim()
         if (llmModel.isEmpty()) {
             failed += CHECK_LLM_MODEL_EMPTY
-        } else {
-            val llmModels = store.getLlmModels(llmUrl(draft, store))
-            if (llmModels.isNotEmpty() && llmModel !in llmModels) {
-                failed += CHECK_LLM_MODEL_NOT_IN_LIST
-            }
         }
 
         val wrapWidth = wrapWidthText(draft, store).trim().toIntOrNull()
@@ -174,6 +167,32 @@ object SettingsValidation {
         }
 
         return failed
+    }
+
+    /**
+     * #215 (F1): non-blocking advisory checks — a typed model name that is
+     * not in the cached fetch list while that list is non-empty. The save
+     * still applies; the caller shows a hint toast instead of blocking.
+     * Returns the old #50 check names ([CHECK_STT_MODEL_NOT_IN_LIST],
+     * [CHECK_LLM_MODEL_NOT_IN_LIST]).
+     */
+    fun nonBlockingModelHints(draft: SettingsDraft, store: SettingsStore): List<String> {
+        val hints = mutableListOf<String>()
+        val sttModel = sttModel(draft, store).trim()
+        if (sttModel.isNotEmpty()) {
+            val sttModels = store.getSttModels(SettingsStore.normalizeBaseUrl(sttUrl(draft, store)))
+            if (sttModels.isNotEmpty() && sttModel !in sttModels) {
+                hints += CHECK_STT_MODEL_NOT_IN_LIST
+            }
+        }
+        val llmModel = llmModel(draft, store).trim()
+        if (llmModel.isNotEmpty()) {
+            val llmModels = store.getLlmModels(SettingsStore.normalizeBaseUrl(llmUrl(draft, store)))
+            if (llmModels.isNotEmpty() && llmModel !in llmModels) {
+                hints += CHECK_LLM_MODEL_NOT_IN_LIST
+            }
+        }
+        return hints
     }
 
     /** The per-app wrap rule (#100): empty = global, 0 = off, otherwise >= MIN_WRAP_WIDTH. */
@@ -219,10 +238,11 @@ object SettingsValidation {
         // stored config, and never materialises an empty one over a null.
         val sttPending = draft.sttProviderName != null || draft.sttUrl != null ||
             draft.sttToken != null || draft.sttModel != null
-        if (sttPending && CHECK_STT_MODEL_EMPTY !in failed && CHECK_STT_MODEL_NOT_IN_LIST !in failed) {
+        if (sttPending && CHECK_STT_MODEL_EMPTY !in failed) {
             store.sttProvider = SttProviderConfig(
                 displayName = sttName(draft, store),
-                baseUrl = sttUrl(draft, store),
+                // #215 (F3): persist the normalized endpoint URL.
+                baseUrl = SettingsStore.normalizeBaseUrl(sttUrl(draft, store)),
                 apiToken = sttToken(draft, store),
                 model = sttModel(draft, store).trim()
             )
@@ -230,18 +250,19 @@ object SettingsValidation {
         val llmPending = draft.llmProviderName != null || draft.llmUrl != null ||
             draft.llmToken != null || draft.llmModel != null ||
             draft.llmReasoningEffort != null
-        if (llmPending && CHECK_LLM_MODEL_EMPTY !in failed && CHECK_LLM_MODEL_NOT_IN_LIST !in failed) {
+        if (llmPending && CHECK_LLM_MODEL_EMPTY !in failed) {
             // #153: the effort survives the apply only when the configured
             // model's cached capability list still advertises it — a stale
             // value (expired cache, model switched outside the spinner's
             // reach) is normalized to null (nothing sent) instead of going
             // out on the wire against the provider's vocabulary.
-            val effortLevels = store.getLlmReasoningEfforts(llmUrl(draft, store))
+            val llmBaseUrl = SettingsStore.normalizeBaseUrl(llmUrl(draft, store))
+            val effortLevels = store.getLlmReasoningEfforts(llmBaseUrl)
                 .get(llmModel(draft, store).trim())
                 .orEmpty()
             store.llmProvider = LlmProviderConfig(
                 displayName = llmName(draft, store),
-                baseUrl = llmUrl(draft, store),
+                baseUrl = llmBaseUrl,
                 apiToken = llmToken(draft, store),
                 model = llmModel(draft, store).trim(),
                 reasoningEffort = llmReasoningEffort(draft, store)?.takeIf { it in effortLevels }
