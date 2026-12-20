@@ -21,7 +21,6 @@ import io.mockk.verify
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
-import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Before
@@ -148,7 +147,7 @@ class TranscriptionPipelineTest {
         Response.success(ChatResponse(listOf(ChatChoice(ChatMessage("assistant", content)))))
 
     private fun chatError(code: Int = 500): Response<ChatResponse> =
-        Response.error(code, ResponseBody.create(null, "Server Error"))
+        Response.error(code, "Server Error".toResponseBody())
 
     /**
      * Answers successive chat calls from [responses] (the last one repeats)
@@ -284,7 +283,7 @@ class TranscriptionPipelineTest {
     @Test
     fun `manual polish fails loudly on an http error (#171)`() = runBlocking {
         every { chatApi.chatSync(any(), any()) } returns
-            mockCall(Response.error(500, ResponseBody.create(null, "Server Error")))
+            mockCall(Response.error(500, "Server Error".toResponseBody()))
 
         val result = pipeline.polish("Hallo Welt", null)
 
@@ -393,7 +392,7 @@ class TranscriptionPipelineTest {
     @Test
     fun `a refused summarize call carries the http status (#271)`() = runBlocking {
         every { chatApi.chatSync(any(), any()) } returns
-            mockCall(Response.error(500, ResponseBody.create(null, "Server Error")))
+            mockCall(Response.error(500, "Server Error".toResponseBody()))
 
         val result = pipeline.summarize("Hallo Welt")
 
@@ -942,8 +941,7 @@ class TranscriptionPipelineTest {
     @Test
     fun `STT HTTP error returns failure`() = runBlocking {
         every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns
-            @Suppress("DEPRECATION")
-            mockCall(Response.error(500, ResponseBody.create(null, "Server Error")))
+            mockCall(Response.error(500, "Server Error".toResponseBody()))
 
         val result = pipeline.transcribe(listOf(lincolnFile))
 
@@ -986,8 +984,7 @@ class TranscriptionPipelineTest {
         settingsStore.rawMode = false
         mockSttSuccess()
         every { chatApi.chatSync(any(), any<ChatRequest>()) } returns
-            @Suppress("DEPRECATION")
-            mockCall(Response.error(503, ResponseBody.create(null, "Unavailable")))
+            mockCall(Response.error(503, "Unavailable".toResponseBody()))
 
         val result = pipeline.transcribe(listOf(lincolnFile))
 
@@ -1110,8 +1107,7 @@ class TranscriptionPipelineTest {
             listOf(
                 mockCall(Response.success(SttResponse(text = "part one", language = null))),
                 mockCall(
-                    @Suppress("DEPRECATION")
-                    Response.error(500, ResponseBody.create(null, "Server Error"))
+                    Response.error(500, "Server Error".toResponseBody())
                 )
             )
 
@@ -1143,11 +1139,11 @@ class TranscriptionPipelineTest {
         loggingPipeline.transcribe(listOf(file1, file2))
 
         val sttLog = File(logDir, "stt-text.json").readText()
-        @Suppress("UNCHECKED_CAST")
-        val parsed = com.google.gson.Gson().fromJson(sttLog, Map::class.java) as Map<String, Any>
-        assertThat((parsed["chunkCount"] as Double).toInt()).isEqualTo(2)
-        assertThat((parsed["chunkLengths"] as List<Double>).map { it.toInt() }).containsExactly(9, 9)
-        assertThat(parsed["text"] as String).isEqualTo("Part one. Part two.")
+        val parsed = com.google.gson.Gson().fromJson(sttLog, com.google.gson.JsonObject::class.java)
+        assertThat(parsed["chunkCount"].asDouble.toInt()).isEqualTo(2)
+        assertThat(parsed["chunkLengths"].asJsonArray.map { it.asDouble.toInt() })
+            .containsExactly(9, 9)
+        assertThat(parsed["text"].asString).isEqualTo("Part one. Part two.")
     }
 
     /**
@@ -1192,8 +1188,7 @@ class TranscriptionPipelineTest {
         every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returnsMany
             listOf(
                 mockCall(
-                    @Suppress("DEPRECATION")
-                    Response.error(500, ResponseBody.create(null, "Server Error"))
+                    Response.error(500, "Server Error".toResponseBody())
                 ),
                 mockCall(Response.success(SttResponse(text = lincolnGermanText, language = null)))
             )
@@ -1218,8 +1213,7 @@ class TranscriptionPipelineTest {
         every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returnsMany
             listOf(
                 mockCall(
-                    @Suppress("DEPRECATION")
-                    Response.error(500, ResponseBody.create(null, "Server Error"))
+                    Response.error(500, "Server Error".toResponseBody())
                 ),
                 mockCall(Response.success(SttResponse(text = "ok", language = null)))
             )

@@ -2007,6 +2007,9 @@ class WorkbenchActivityTest {
      * is finishing. Without the override the first half still holds and the
      * second fails — Back falls straight through to `finish()`.
      */
+    // #309/F3: the classic back path is the live one in this app (#284) and has
+    // no non-deprecated API — the one justified test suppression.
+    @Suppress("DEPRECATION")
     @Test
     fun `back drops the keyboard before the workbench leaves`() {
         val activity = launch()

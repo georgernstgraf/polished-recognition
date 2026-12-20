@@ -23,7 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.MultipartBody
-import okhttp3.ResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.RequestBody
 import org.junit.After
 import org.junit.Before
@@ -303,10 +303,11 @@ class VoiceSessionControllerTest {
 
         val manifest = File(File(evidenceRoot, "wrapsess"), "session.json")
         assertThat(manifest.isFile).isTrue()
-        val parsed = com.google.gson.Gson().fromJson(manifest.readText(), Map::class.java)
-            as Map<String, Any>
-        val result = parsed["result"] as Map<*, *>
-        assertThat(result["finalText"]).isEqualTo(LineWrapPolicy.wrap(longText, 12))
+        val parsed = com.google.gson.Gson().fromJson(
+            manifest.readText(), com.google.gson.JsonObject::class.java
+        )
+        val result = parsed["result"].asJsonObject
+        assertThat(result["finalText"].asString).isEqualTo(LineWrapPolicy.wrap(longText, 12))
         clearSessionFiles()
     }
 
@@ -524,8 +525,7 @@ class VoiceSessionControllerTest {
         journal.sessionDir(sid).deleteRecursively()
 
         val http401 =
-            @Suppress("DEPRECATION")
-            Response.error<SttResponse>(401, ResponseBody.create(null, "unauthorized"))
+            Response.error<SttResponse>(401, "unauthorized".toResponseBody())
         every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns
             mockSttCall(http401)
 
@@ -630,8 +630,7 @@ class VoiceSessionControllerTest {
         journal.sessionDir(sid).deleteRecursively()
 
         val http401 =
-            @Suppress("DEPRECATION")
-            Response.error<SttResponse>(401, ResponseBody.create(null, "unauthorized"))
+            Response.error<SttResponse>(401, "unauthorized".toResponseBody())
         every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns
             mockSttCall(http401)
 
@@ -685,14 +684,16 @@ class VoiceSessionControllerTest {
         // the manifest: complete forensic record
         val manifest = File(session, "session.json")
         assertThat(manifest.isFile).isTrue()
-        val parsed = com.google.gson.Gson().fromJson(manifest.readText(), Map::class.java) as Map<String, Any>
-        assertThat(parsed["sessionId"]).isEqualTo("testsess")
-        assertThat(parsed["startedAt"]).isNotNull()
-        assertThat(parsed["endedAt"]).isNotNull()
-        val result = parsed["result"] as Map<*, *>
-        assertThat(result["deliveryKind"]).isEqualTo("inserted")
-        assertThat(result["finalText"]).isEqualTo("hi")
-        assertThat(parsed["provider"]).isNotNull()
+        val parsed = com.google.gson.Gson().fromJson(
+            manifest.readText(), com.google.gson.JsonObject::class.java
+        )
+        assertThat(parsed["sessionId"].asString).isEqualTo("testsess")
+        assertThat(parsed["startedAt"].isJsonNull).isFalse()
+        assertThat(parsed["endedAt"].isJsonNull).isFalse()
+        val result = parsed["result"].asJsonObject
+        assertThat(result["deliveryKind"].asString).isEqualTo("inserted")
+        assertThat(result["finalText"].asString).isEqualTo("hi")
+        assertThat(parsed["provider"].isJsonNull).isFalse()
         // uploads/: the actually-uploaded fragment audio (40 kB PCM → several)
         val uploads = File(session, "uploads").listFiles().orEmpty()
         assertThat(uploads).isNotEmpty()
@@ -756,11 +757,11 @@ class VoiceSessionControllerTest {
         val session = File(evidenceRoot, "testsess")
         assertThat(File(session, "session.json").isFile).isTrue()
         val parsed = com.google.gson.Gson().fromJson(
-            File(session, "session.json").readText(), Map::class.java
-        ) as Map<String, Any>
-        val result = parsed["result"] as Map<*, *>
-        assertThat(result["deliveryKind"]).isEqualTo("error")
-        assertThat(result["error"]).isEqualTo("LLM down")
+            File(session, "session.json").readText(), com.google.gson.JsonObject::class.java
+        )
+        val result = parsed["result"].asJsonObject
+        assertThat(result["deliveryKind"].asString).isEqualTo("error")
+        assertThat(result["error"].asString).isEqualTo("LLM down")
         clearSessionFiles()
     }
 
@@ -1357,8 +1358,7 @@ class VoiceSessionControllerTest {
         val cacheDir = RuntimeEnvironment.getApplication().cacheDir
         File(cacheDir, "session.pcm").writeBytes(ByteArray(40_000) { i -> (i % 97).toByte() })
         File(cacheDir, "session.meta").writeText("""{"durationMs":1250,"sessionId":"testsess"}""")
-        @Suppress("DEPRECATION")
-        val http500 = Response.error<SttResponse>(500, ResponseBody.create(null, "boom"))
+        val http500 = Response.error<SttResponse>(500, "boom".toResponseBody())
         every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns
             mockSttCall(http500)
 
@@ -2000,8 +2000,7 @@ class VoiceSessionControllerTest {
         // (400) NOR the auth latch (401/403, which stops the session's
         // remaining fragments and would change what this test measures).
         val http410 =
-            @Suppress("DEPRECATION")
-            Response.error<SttResponse>(410, ResponseBody.create(null, "gone"))
+            Response.error<SttResponse>(410, "gone".toResponseBody())
         every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returnsMany
             listOf(
                 mockSttCall(Response.success(SttResponse(text = "one", language = null))),
@@ -2074,8 +2073,7 @@ class VoiceSessionControllerTest {
         // fragment 1 (0-based) fails permanently: 410 = TERMINAL (#183), no
         // auth latch and no prompt fallback (see the polish/raw test above)
         val http410 =
-            @Suppress("DEPRECATION")
-            Response.error<SttResponse>(410, ResponseBody.create(null, "gone"))
+            Response.error<SttResponse>(410, "gone".toResponseBody())
         every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returnsMany
             listOf(
                 mockSttCall(Response.success(SttResponse(text = "one", language = null))),

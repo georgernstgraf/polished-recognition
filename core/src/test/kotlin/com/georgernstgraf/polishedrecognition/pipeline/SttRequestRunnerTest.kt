@@ -10,7 +10,6 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
-import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Before
 import org.junit.Rule
@@ -84,8 +83,7 @@ class SttRequestRunnerTest {
         Response.success(SttResponse(text = text, language = "de"))
 
     private fun httpError(code: Int) =
-        @Suppress("DEPRECATION")
-        Response.error<SttResponse>(code, ResponseBody.create(null, "error"))
+        Response.error<SttResponse>(code, "error".toResponseBody())
 
     /** 16-bit mono @ 16 kHz: 16000 data bytes = 500 ms (WavWriter layout). */
     private fun wavFile(name: String = "fragment.wav"): File =
@@ -313,8 +311,7 @@ class SttRequestRunnerTest {
 
     /** An HTTP failure WITH headers, so `Retry-After` can be exercised. */
     private fun httpError(code: Int, retryAfter: String? = null): Response<SttResponse> {
-        @Suppress("DEPRECATION")
-        val body = ResponseBody.create(null, "error")
+        val body = "error".toResponseBody()
         val raw = okhttp3.Response.Builder()
             .request(okhttp3.Request.Builder().url("http://localhost/v1/audio/transcriptions").build())
             .protocol(okhttp3.Protocol.HTTP_1_1)
@@ -323,7 +320,6 @@ class SttRequestRunnerTest {
             .apply { if (retryAfter != null) header("Retry-After", retryAfter) }
             .body(body)
             .build()
-        @Suppress("DEPRECATION")
         return Response.error(body, raw)
     }
 
@@ -480,7 +476,6 @@ class SttRequestRunnerTest {
             .apply { headers.forEach { (name, value) -> header(name, value) } }
             .body(responseBody)
             .build()
-        @Suppress("DEPRECATION")
         return Response.error(responseBody, raw)
     }
 

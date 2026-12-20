@@ -2,6 +2,7 @@ package com.georgernstgraf.polishedrecognition.pipeline
 
 import com.google.common.truth.Truth.assertThat
 import com.google.gson.Gson
+import com.google.gson.JsonObject
 import org.junit.Test
 
 /**
@@ -95,13 +96,13 @@ class SessionBundleTest {
         }
 
         val json = bundle.toJson()
-        val parsed = Gson().fromJson(json, Map::class.java) as Map<String, Any>
+        val parsed = Gson().fromJson(json, JsonObject::class.java)
         // the raw text appears ONLY in the fragment record — not as a
         // top-level "pipelineOutcome" blob
-        assertThat(parsed.containsKey("pipelineOutcome")).isFalse()
-        val fragments = parsed["fragments"] as List<Map<String, Any>>
-        assertThat(fragments).hasSize(1)
-        assertThat(fragments[0]["sttRaw"]).isEqualTo("raw transcript")
+        assertThat(parsed.has("pipelineOutcome")).isFalse()
+        val fragments = parsed["fragments"].asJsonArray
+        assertThat(fragments.size()).isEqualTo(1)
+        assertThat(fragments[0].asJsonObject["sttRaw"].asString).isEqualTo("raw transcript")
     }
 
     @Test
@@ -132,17 +133,18 @@ class SessionBundleTest {
             }
         }
 
-        val parsed = Gson().fromJson(bundle.write(), Map::class.java) as Map<String, Any>
-        assertThat(parsed["sessionId"]).isEqualTo("20261014-2115-abcd1234")
-        assertThat(parsed["startedAt"]).isEqualTo(1_000.0)
-        val result = parsed["result"] as Map<*, *>
-        assertThat(result["deliveryKind"]).isEqualTo("inserted")
-        val provider = parsed["provider"] as Map<*, *>
-        assertThat(provider["sttModel"]).isEqualTo("large-v3")
-        val fragments = parsed["fragments"] as List<Map<String, Any>>
-        assertThat(fragments[0]["uploadFile"]).isEqualTo("upload_000000.wav")
+        val parsed = Gson().fromJson(bundle.write(), JsonObject::class.java)
+        assertThat(parsed["sessionId"].asString).isEqualTo("20261014-2115-abcd1234")
+        assertThat(parsed["startedAt"].asDouble).isEqualTo(1_000.0)
+        val result = parsed["result"].asJsonObject
+        assertThat(result["deliveryKind"].asString).isEqualTo("inserted")
+        val provider = parsed["provider"].asJsonObject
+        assertThat(provider["sttModel"].asString).isEqualTo("large-v3")
+        val fragments = parsed["fragments"].asJsonArray
+        assertThat(fragments[0].asJsonObject["uploadFile"].asString)
+            .isEqualTo("upload_000000.wav")
         // nulls are omitted (Gson default) — the analyzer sees a lean shape
-        assertThat(fragments[0].containsKey("preRollMs")).isFalse()
+        assertThat(fragments[0].asJsonObject.has("preRollMs")).isFalse()
     }
 
     @Test
@@ -161,17 +163,18 @@ class SessionBundleTest {
             fragment(1).let { f -> f.sttError = "read timeout" }
         }
 
-        val parsed = Gson().fromJson(bundle.write(), Map::class.java) as Map<String, Any>
-        val fragments = parsed["fragments"] as List<Map<String, Any>>
+        val parsed = Gson().fromJson(bundle.write(), JsonObject::class.java)
+        val fragments = parsed["fragments"].asJsonArray
 
         // #75: additive field — type, message, the limit headers and the code
-        val rateLimit = fragments[0]["rateLimit"] as Map<*, *>
-        assertThat(rateLimit["httpCode"]).isEqualTo(429.0)
-        assertThat(rateLimit["type"]).isEqualTo("budget_exceeded")
-        assertThat(rateLimit["message"]).isEqualTo("ExceededBudget: User=grafg over budget.")
-        assertThat((rateLimit["headers"] as Map<*, *>)["x-ratelimit-remaining-requests"])
+        val rateLimit = fragments[0].asJsonObject["rateLimit"].asJsonObject
+        assertThat(rateLimit["httpCode"].asDouble).isEqualTo(429.0)
+        assertThat(rateLimit["type"].asString).isEqualTo("budget_exceeded")
+        assertThat(rateLimit["message"].asString)
+            .isEqualTo("ExceededBudget: User=grafg over budget.")
+        assertThat(rateLimit["headers"].asJsonObject["x-ratelimit-remaining-requests"].asString)
             .isEqualTo("0")
         // absent (not null) when there was nothing to record — Gson omits nulls
-        assertThat(fragments[1].containsKey("rateLimit")).isFalse()
+        assertThat(fragments[1].asJsonObject.has("rateLimit")).isFalse()
     }
 }

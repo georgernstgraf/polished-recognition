@@ -4,11 +4,13 @@ import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
+import android.content.IntentSender
 import android.os.Bundle
 import android.os.Parcel
 import android.service.chooser.ChooserResult
 import android.view.View
 import android.widget.ImageButton
+import androidx.core.content.IntentCompat
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
@@ -131,16 +133,19 @@ class WorkbenchShareTest {
         // #244 (review B4): the SENDER pin on the LEGACY runtime — the
         // SDK-34 framework writes the IntentSender under the LEGACY extra;
         // the modern extra must be absent here (the split at API 35).
-        assertThat(chooser.getParcelableExtra<android.content.IntentSender>(
-            Intent.EXTRA_CHOSEN_COMPONENT_INTENT_SENDER
-        )).isNotNull()
-        @Suppress("DEPRECATION")
-        assertThat(chooser.getParcelableExtra<android.content.IntentSender>(
-            Intent.EXTRA_CHOOSER_RESULT_INTENT_SENDER
-        )).isNull()
+        assertThat(
+            IntentCompat.getParcelableExtra(
+                chooser, Intent.EXTRA_CHOSEN_COMPONENT_INTENT_SENDER, IntentSender::class.java
+            )
+        ).isNotNull()
+        assertThat(
+            IntentCompat.getParcelableExtra(
+                chooser, Intent.EXTRA_CHOOSER_RESULT_INTENT_SENDER, IntentSender::class.java
+            )
+        ).isNull()
         // The share intent is NESTED under EXTRA_INTENT (the createChooser
         // contract on EVERY API).
-        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
         assertThat(send?.action).isEqualTo(Intent.ACTION_SEND)
         assertThat(send?.type).isEqualTo("text/plain")
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text")
@@ -156,7 +161,7 @@ class WorkbenchShareTest {
         activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
-        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("polished text")
     }
 
@@ -176,7 +181,7 @@ class WorkbenchShareTest {
 
         assertThat(store.loadAll().last().raw).isEqualTo("raw text, edited")
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
-        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text, edited")
     }
 
@@ -327,7 +332,7 @@ class WorkbenchShareTest {
         ).isEqualTo(R.drawable.ic_share_target_placeholder)
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
         assertThat(chooser.action).isEqualTo(Intent.ACTION_CHOOSER)
-        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text")
     }
 
@@ -637,7 +642,7 @@ class WorkbenchShareTest {
         activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
-        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text")
         assertThat(send?.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
     }
@@ -654,7 +659,7 @@ class WorkbenchShareTest {
         activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
-        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("polished text")
         assertThat(send?.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
     }
@@ -705,7 +710,7 @@ class WorkbenchShareTest {
 
         activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
-        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
         assertThat(send?.hasExtra(Intent.EXTRA_SUBJECT)).isFalse()
 
         activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_direct)
@@ -730,7 +735,7 @@ class WorkbenchShareTest {
         activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
-        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
         assertThat(send?.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the german headline")
     }
 
@@ -751,7 +756,7 @@ class WorkbenchShareTest {
         activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
-        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text, edited")
         assertThat(send?.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
     }
@@ -814,7 +819,7 @@ class WorkbenchShareTest {
         // Raw-only page shares Raw.
         activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
         var chooser = Shadows.shadowOf(activity).nextStartedActivity
-        var send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        var send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT))
             .isEqualTo(LineWrapPolicy.wrap(longRaw, 20))
         assertThat(send?.hasExtra(Intent.EXTRA_SUBJECT)).isFalse()
@@ -825,7 +830,7 @@ class WorkbenchShareTest {
         polishedActivity.showNewest()
         polishedActivity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
         chooser = Shadows.shadowOf(polishedActivity).nextStartedActivity
-        send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT))
             .isEqualTo(LineWrapPolicy.wrap(longPolished, 20))
         assertThat(send?.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
@@ -869,7 +874,7 @@ class WorkbenchShareTest {
         SettingsStore(context).lastShareComponent = null
         polishedActivity.clickInBar(R.id.raw_bar_top, R.id.bar_share_direct)
         val chooser = Shadows.shadowOf(polishedActivity).nextStartedActivity
-        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT))
             .isEqualTo(LineWrapPolicy.wrap(longPolished, 20))
     }
@@ -896,7 +901,7 @@ class WorkbenchShareTest {
 
         activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
-        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text, edited")
         assertThat(send?.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("old headline")
     }
@@ -916,7 +921,7 @@ class WorkbenchShareTest {
         activity.clickInBar(R.id.raw_bar_top, R.id.bar_share_pick)
 
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
-        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text")
         assertThat(send?.getStringExtra(Intent.EXTRA_SUBJECT)).isEqualTo("the headline")
     }
@@ -964,15 +969,18 @@ class WorkbenchShareModernPathTest {
         // (Flags.enableChooserResult is on there) — read with the CORRECT
         // type (createChooser stores the IntentSender itself); the legacy
         // extra must be EMPTY on this runtime (never both).
-        assertThat(chooser.getParcelableExtra<android.content.IntentSender>(
-            Intent.EXTRA_CHOOSER_RESULT_INTENT_SENDER
-        )).isNotNull()
-        @Suppress("DEPRECATION")
-        assertThat(chooser.getParcelableExtra<android.content.IntentSender>(
-            Intent.EXTRA_CHOSEN_COMPONENT_INTENT_SENDER
-        )).isNull()
+        assertThat(
+            IntentCompat.getParcelableExtra(
+                chooser, Intent.EXTRA_CHOOSER_RESULT_INTENT_SENDER, IntentSender::class.java
+            )
+        ).isNotNull()
+        assertThat(
+            IntentCompat.getParcelableExtra(
+                chooser, Intent.EXTRA_CHOSEN_COMPONENT_INTENT_SENDER, IntentSender::class.java
+            )
+        ).isNull()
         // The share intent stays NESTED under EXTRA_INTENT on every API.
-        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        val send = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
         assertThat(send?.type).isEqualTo("text/plain")
         assertThat(send?.getStringExtra(Intent.EXTRA_TEXT)).isEqualTo("raw text")
     }

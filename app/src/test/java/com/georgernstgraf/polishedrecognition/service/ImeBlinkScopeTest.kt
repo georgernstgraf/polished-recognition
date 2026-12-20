@@ -119,13 +119,13 @@ class ImeBlinkScopeTest {
     }
 
     private val pulse: Int
-        get() = service.resources.getColor(R.color.recording_pulse_red)
+        get() = service.getColor(R.color.recording_pulse_red)
 
     private val base: Int
-        get() = service.resources.getColor(R.color.recording_text_primary)
+        get() = service.getColor(R.color.recording_text_primary)
 
     private val foreground: Int
-        get() = service.resources.getColor(R.color.recording_icon_tint)
+        get() = service.getColor(R.color.recording_icon_tint)
 
     private fun argb(color: Int, alpha: Int): Int =
         (color and 0x00FFFFFF) or (alpha shl 24)
