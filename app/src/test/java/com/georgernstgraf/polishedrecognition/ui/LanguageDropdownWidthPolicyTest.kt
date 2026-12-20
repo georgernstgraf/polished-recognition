@@ -4,9 +4,9 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
 /**
- * #303 — the pure width rule of the opened language dropdown: the widest
- * option text plus the row/background padding, floored at the field's
- * minimum width and capped at the screen width.
+ * #303/#308 — the pure width rule of the opened language dropdown: the widest
+ * measured option row plus the popup background padding, floored at the
+ * field's minimum width and capped at the screen width.
  */
 class LanguageDropdownWidthPolicyTest {
 
@@ -52,6 +52,20 @@ class LanguageDropdownWidthPolicyTest {
             maxScreenWidthPx = 920,
         )
         assertThat(width).isEqualTo(112)
+    }
+
+    @Test
+    fun `the longest non-monospace entry wins with the measured row and background padding`() {
+        // #308: the row measurement already carries the label's own padding
+        // and the safety margin; the policy adds only the popup background
+        // padding. "LLM, keep language" is the longest built-in option.
+        val width = LanguageDropdownWidthPolicy.maxOptionWidthPx(
+            textWidthsPx = listOf(150, 380, 170),
+            horizontalPaddingPx = 12,
+            minWidthPx = 168,
+            maxScreenWidthPx = 1032,
+        )
+        assertThat(width).isEqualTo(380 + 12)
     }
 
     @Test

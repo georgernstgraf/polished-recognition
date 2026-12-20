@@ -10,7 +10,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
-import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
@@ -2321,49 +2320,32 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #303: the label paint of `item_language_dropdown.xml` (16 sp) for the
-     * dropdown width measurement. A seam like [requestKeyboard]: Robolectric
-     * reports the same text width for every string (`pitfalls/testing.md`).
+     * #303/#308: measurable per-option row width, overridable in tests. The
+     * default measures the REAL dropdown row (`item_language_dropdown.xml`)
+     * with its own paint and padding, plus the safety margin
+     * ([LanguageDropdownLayout], shared with the IME). A seam like
+     * [requestKeyboard]: Robolectric reports the same text width for every
+     * string (`pitfalls/testing.md`).
      */
-    private val languageMeasureProbe: TextView by lazy {
-        TextView(this).apply { textSize = 16f }
-    }
-
-    /** #303: measurable per-option text width, overridable in tests. */
     internal var measureLanguageOptionWidth: (String) -> Int = { text ->
-        languageMeasureProbe.paint.measureText(text).toInt() + 1
+        LanguageDropdownLayout.measureItemWidthPx(this, text)
     }
 
     /**
-     * #303: opens the language dropdown sized to its WIDEST current option
-     * (the adapter's shown list — filter/rebuild/custom languages are current
-     * at click time), at least the field's floor, capped at the screen width
-     * minus a small margin. Includes the row padding (12 dp each side) AND
-     * the popup background's horizontal padding (ListPopupWindow's
-     * `setContentWidth` adds it; without it the longest item wraps — N1).
+     * #303/#308: opens the language dropdown sized to its WIDEST current
+     * option (the adapter's shown list — filter/rebuild/custom languages are
+     * current at click time), at least the field's floor, capped at the
+     * screen width minus a small margin. The measured row width already
+     * includes the label's padding and the #308 safety margin; the popup
+     * background's horizontal padding is added on top (ListPopupWindow
+     * narrows the rows by it; without it the longest item wraps — N1).
      */
     private fun showLanguageDropDown(dropdown: AutoCompleteTextView) {
         val options = (dropdown.adapter as? LanguageDropdownAdapter)?.items().orEmpty()
-        val metrics = resources.displayMetrics
-        val itemPaddingPx = (LANGUAGE_ITEM_HORIZONTAL_PADDING_DP * metrics.density).toInt()
-        val maxWidthPx = metrics.widthPixels -
-            (LANGUAGE_DROPDOWN_SCREEN_MARGIN_DP * metrics.density).toInt()
         dropdown.setDropDownWidth(
-            LanguageDropdownWidthPolicy.maxOptionWidthPx(
-                textWidthsPx = options.map { measureLanguageOptionWidth(it) },
-                horizontalPaddingPx = itemPaddingPx + dropdownBackgroundPaddingPx(dropdown),
-                minWidthPx = dropdown.minWidth,
-                maxScreenWidthPx = maxWidthPx,
-            )
+            LanguageDropdownLayout.dropDownWidthPx(dropdown, options, measureLanguageOptionWidth)
         )
         dropdown.showDropDown()
-    }
-
-    private fun dropdownBackgroundPaddingPx(dropdown: AutoCompleteTextView): Int {
-        val background = dropdown.dropDownBackground ?: return 0
-        val rect = Rect()
-        background.getPadding(rect)
-        return rect.left + rect.right
     }
 
     /**
@@ -2761,10 +2743,5 @@ class WorkbenchActivity : Activity() {
         const val ACTION_SHARE_TARGET_PICKED =
             "com.georgernstgraf.polishedrecognition.action.SHARE_TARGET_PICKED"
 
-        /** #303: `item_language_dropdown.xml` label padding — 12 dp each side. */
-        private const val LANGUAGE_ITEM_HORIZONTAL_PADDING_DP = 24f
-
-        /** #303: the opened list never reaches past the screen minus this. */
-        private const val LANGUAGE_DROPDOWN_SCREEN_MARGIN_DP = 16f
     }
 }

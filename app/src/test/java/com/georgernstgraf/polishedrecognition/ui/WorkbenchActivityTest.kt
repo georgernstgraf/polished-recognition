@@ -790,11 +790,12 @@ class WorkbenchActivityTest {
     }
 
     /**
-     * #303: the opened language dropdown is as wide as its WIDEST option
-     * (plus row and popup-background padding), not the selected entry — and
-     * the closed field keeps its wrap_content/56-dp floor. The text metric
+     * #303/#308: the opened language dropdown is as wide as its WIDEST
+     * option row plus the popup-background padding, not the selected entry —
+     * and the closed field keeps its wrap_content/56-dp floor. The row metric
      * comes from the injected seam (Robolectric measures every string as
-     * 18 px, `pitfalls/testing.md`).
+     * 18 px, `pitfalls/testing.md`); in production the seam measures the real
+     * row layout plus the safety margin ([LanguageDropdownLayout]).
      */
     @Test
     fun `the opened language dropdown is as wide as its widest option`() {
@@ -812,11 +813,10 @@ class WorkbenchActivityTest {
             val adapter = dropdown.adapter as LanguageDropdownAdapter
             val rect = android.graphics.Rect()
             dropdown.dropDownBackground?.getPadding(rect)
-            val itemPadding = (24f * metrics.density).toInt()
             val maxWidth = metrics.widthPixels - (16f * metrics.density).toInt()
             return LanguageDropdownWidthPolicy.maxOptionWidthPx(
                 textWidthsPx = adapter.items().map { it.length * 10 },
-                horizontalPaddingPx = itemPadding + rect.left + rect.right,
+                horizontalPaddingPx = rect.left + rect.right,
                 minWidthPx = dropdown.minWidth,
                 maxScreenWidthPx = maxWidth,
             )
