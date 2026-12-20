@@ -3,8 +3,8 @@ type: Conventions
 title: Conventions
 description: Coding patterns, naming rules, and file-layout rules for this project.
 tags: [knowledge, conventions]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-20T11:50:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-20T11:50:00Z }
 status: stable
 ---
 

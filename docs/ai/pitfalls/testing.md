@@ -4,6 +4,7 @@ title: Pitfalls — Testing and the Harness
 description: Robolectric, MockK, Truth, the Gradle test tasks, heap and flake behaviour — facts that only exist because of the harness.
 tags: [knowledge, pitfalls, testing]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-20T11:45:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-20T11:50:00Z }
 sources: ["#309", "#219", "#232"]
 status: stable
 ---
