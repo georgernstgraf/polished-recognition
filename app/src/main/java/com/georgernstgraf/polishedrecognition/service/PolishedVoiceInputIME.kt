@@ -26,13 +26,11 @@ import android.view.animation.LinearInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputMethodManager
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
+import android.widget.AutoCompleteTextView
 import android.widget.CheckBox
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Spinner
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -51,6 +49,8 @@ import com.georgernstgraf.polishedrecognition.pipeline.SttRequestRunner
 import com.georgernstgraf.polishedrecognition.pipeline.TranscriptionPipeline
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.georgernstgraf.polishedrecognition.ui.ImeToastStripHost
+import com.georgernstgraf.polishedrecognition.ui.LanguageDropdownAdapter
+import com.georgernstgraf.polishedrecognition.ui.LanguageDropdownLayout
 import com.georgernstgraf.polishedrecognition.ui.PermissionTrampolineActivity
 import com.georgernstgraf.polishedrecognition.ui.SettingsHintActivity
 import com.georgernstgraf.polishedrecognition.ui.Toasts
@@ -88,10 +88,10 @@ open class PolishedVoiceInputIME : InputMethodService() {
     private var switchButton: ImageButton? = null
     private var deleteWordButton: ImageButton? = null
     private var flushButton: ImageButton? = null
-    private var languageSpinner: Spinner? = null
+    /** #308: AutoCompleteTextView over the shared [LanguageDropdownAdapter]. */
+    private var languageSpinner: AutoCompleteTextView? = null
     private var llmCheckbox: CheckBox? = null
     private var workbenchButton: ImageButton? = null
-    private var quickSettingsDivider: View? = null
     private var recTimer: TextView? = null
     private var stageText: TextView? = null
     /**
@@ -116,6 +116,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
      */
     internal var breathAlpha = BREATH_CEIL
     private var breathAnimator: ValueAnimator? = null
+    /** Suppresses the LLM checkbox listener during programmatic state writes. */
     private var silenceLangListener = false
     /**
      * Set by [onConfigurationChanged], consumed by [onStartInputView]. Fast
@@ -335,7 +336,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
         languageSpinner = view.findViewById(R.id.ime_language_spinner)
         llmCheckbox = view.findViewById(R.id.ime_llm)
         workbenchButton = view.findViewById(R.id.ime_workbench_button)
-        quickSettingsDivider = view.findViewById(R.id.ime_quick_settings_divider)
         recTimer = view.findViewById(R.id.ime_rec_timer)
         stageText = view.findViewById(R.id.ime_stage_text)
         transcriptView = view.findViewById(R.id.dictation_transcript)
@@ -1162,34 +1162,84 @@ open class PolishedVoiceInputIME : InputMethodService() {
         onKeyboardDismissed()
     }
 
+    /**
+     * #308: the language field is the shared `AutoCompleteTextView` +
+     * `LanguageDropdownAdapter` (the Workbench pattern) instead of a platform
+     * `Spinner`: collapsed it is as wide as the selected entry (`wrap_content`,
+     * 56-dp floor, ellipsis), opened the list is as wide as its widest option
+     * and the filter rule is the #244 one. Same interaction contract as the
+     * Workbench: non-focusable, clickable, `threshold = Int.MAX_VALUE`,
+     * a tap opens the dropdown. The row layout stays the black-on-white
+     * `ime_spinner_dropdown_item.xml` (#44) — the service context cannot read
+     * theme-derived colours.
+     */
     private fun setupLanguageSpinner() {
-        languageSpinner?.let { sp ->
-            sp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(
-                    parent: AdapterView<*>?, view: View?, position: Int, id: Long
-                ) {
-                    if (silenceLangListener) return
-                    val selected = parent?.getItemAtPosition(position) as? String ?: return
-                    settings.targetLanguage =
-                        if (selected == LanguageOptions.NONE_TARGET_LANGUAGE) null else selected
-                }
+        val field = languageSpinner ?: return
+        installLanguageAdapter(field)
+        // pitfalls/ime-field.md: keep the field non-focusable (the XML says
+        // so too; set in code as well because Robolectric's inflation drops
+        // the attribute and a first tap must open the dropdown, not focus).
+        field.isFocusable = false
+        field.isFocusableInTouchMode = false
+        field.threshold = Int.MAX_VALUE
+        field.setOnClickListener { showLanguageDropDown(field) }
+    }
 
-                override fun onNothingSelected(parent: AdapterView<*>?) {}
-            }
-        }
+    private fun installLanguageAdapter(field: AutoCompleteTextView) {
+        field.setAdapter(
+            LanguageDropdownAdapter(
+                listSupplier = ::buildLanguageList,
+                onSelect = { item ->
+                    // #154: the selection writes the global target language;
+                    // NONE_TARGET_LANGUAGE means "keep the source language".
+                    settings.targetLanguage =
+                        if (item == LanguageOptions.NONE_TARGET_LANGUAGE) null else item
+                    field.setText(item, false)
+                    field.dismissDropDown()
+                },
+                onDelete = null,
+                itemLayoutRes = R.layout.ime_spinner_dropdown_item,
+            )
+        )
+    }
+
+    /**
+     * #308: measurable per-option row width, overridable in tests. The
+     * default measures the REAL IME dropdown row with its own paint and
+     * padding plus the safety margin (shared with the Workbench,
+     * [LanguageDropdownLayout]). A seam like `requestKeyboard`: Robolectric
+     * reports the same text width for every string (`pitfalls/testing.md`).
+     */
+    internal var measureLanguageOptionWidth: (String) -> Int = { text ->
+        LanguageDropdownLayout.measureItemWidthPx(
+            this,
+            text,
+            itemLayoutRes = R.layout.ime_spinner_dropdown_item,
+        )
+    }
+
+    /** #308: opens the language list sized to its widest current option. */
+    private fun showLanguageDropDown(field: AutoCompleteTextView) {
+        val options = (field.adapter as? LanguageDropdownAdapter)?.items().orEmpty()
+        field.setDropDownWidth(
+            LanguageDropdownLayout.dropDownWidthPx(field, options, measureLanguageOptionWidth)
+        )
+        field.showDropDown()
     }
 
     private fun refreshQuickSettings(callerPackage: String? = currentCallerPackage()) {
-        val langs = buildLanguageList()
-        languageSpinner?.let { sp ->
-            silenceLangListener = true
-            sp.adapter = ArrayAdapter(
-                this, R.layout.ime_spinner_item, langs
-            ).also { it.setDropDownViewResource(R.layout.ime_spinner_dropdown_item) }
+        languageSpinner?.let { field ->
+            val adapter = field.adapter as? LanguageDropdownAdapter
+            if (adapter == null) {
+                installLanguageAdapter(field)
+            } else {
+                // A Settings detour may have added custom languages — the
+                // displayed list is re-read from the supplier (#37).
+                adapter.rebuild()
+            }
             val current = settings.targetLanguage ?: LanguageOptions.NONE_TARGET_LANGUAGE
-            val idx = langs.indexOf(current).let { if (it >= 0) it else 0 }
-            sp.setSelection(idx)
-            silenceLangListener = false
+            // filter = false: seeding must not open the dropdown or filter it.
+            field.setText(current, false)
         }
         // #168 (epic #166 D7): dictating into our own Workbench always runs
         // raw. #211: the disabled toggle shows the EFFECTIVE state of this
@@ -1629,7 +1679,11 @@ open class PolishedVoiceInputIME : InputMethodService() {
         val scroll = transcriptScroll ?: return
         val root = rootView ?: return
         val top = rowTop ?: return
-        val buttons = rowButtons ?: return
+        // #308: portrait has two fixed rows (top + buttons); landscape has
+        // ONE row (`ime_row_top` carries all nine controls, `ime_row_buttons`
+        // is absent). A missing buttons row is the single-row structure, not
+        // an abort — measuring it twice must never double the cap.
+        val buttons = rowButtons?.takeIf { it !== top }
         val widthSpec = View.MeasureSpec.makeMeasureSpec(
             resources.displayMetrics.widthPixels -
                 root.paddingLeft - root.paddingRight,
@@ -1637,9 +1691,12 @@ open class PolishedVoiceInputIME : InputMethodService() {
         )
         val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         top.measure(widthSpec, heightSpec)
-        buttons.measure(widthSpec, heightSpec)
-        val fixedRowsPx = root.paddingTop + root.paddingBottom +
-            top.measuredHeight + buttons.measuredHeight
+        var fixedHeight = top.measuredHeight
+        if (buttons != null) {
+            buttons.measure(widthSpec, heightSpec)
+            fixedHeight += buttons.measuredHeight
+        }
+        val fixedRowsPx = root.paddingTop + root.paddingBottom + fixedHeight
         scroll.maxHeightPx = ImeTranscriptHeightPolicy.maxHeight(
             resources.displayMetrics.heightPixels, fixedRowsPx
         )
@@ -2087,10 +2144,9 @@ open class PolishedVoiceInputIME : InputMethodService() {
         transcriptView?.setTextColor(base)
         llmCheckbox?.setTextColor(base)
         llmCheckbox?.buttonTintList = android.content.res.ColorStateList.valueOf(base)
-        // #232: the spinner's selected item is a plain TextView from the
-        // item layout — keep it on the neutral reading colour too
-        // (best-effort: an adapter rebind resets it until the next render).
-        (languageSpinner?.selectedView as? TextView)?.setTextColor(base)
+        // #232/#308: the language field is a TextView itself now
+        // (AutoCompleteTextView) — keep it on the neutral reading colour.
+        languageSpinner?.setTextColor(base)
         sendButton?.imageTintList = iconTint
         switchButton?.imageTintList = iconTint
         deleteWordButton?.imageTintList = iconTint
@@ -2109,7 +2165,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
     private fun setQuickSettingsVisible(visible: Boolean) {
         val visibility = if (visible) View.VISIBLE else View.GONE
         languageSpinner?.visibility = visibility
-        quickSettingsDivider?.visibility = visibility
         llmCheckbox?.visibility = visibility
     }
 

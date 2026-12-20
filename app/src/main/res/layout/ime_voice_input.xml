@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+    <!-- #308: layout-land/ime_voice_input.xml intentionally has no
+         `ime_row_buttons` — the five buttons join the single FlexRow there;
+         the code handles the missing row (`applyTranscriptMaxHeight`). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="InconsistentLayout"
     android:id="@+id/ime_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -38,35 +44,56 @@
 
     </com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView>
 
-    <LinearLayout
+    <!-- #308: the top row is a `ui/FlexRow` like the Workbench bar — even
+         `space-between` distribution, no vertical divider strokes (#296
+         precedent); the variable-width language field grows and shrinks
+         with its selected entry and the other controls follow. The
+         wrap-content head keeps the stage text left behind the Workbench
+         button in PROCESSING instead of pushing it to the right edge with
+         only two visible children. `ime_row_top` is also the single fixed
+         row in `layout-land/ime_voice_input.xml`. -->
+    <com.georgernstgraf.polishedrecognition.ui.FlexRow
         android:id="@+id/ime_row_top"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:layout_marginBottom="6dp">
+        android:layout_marginBottom="6dp"
+        app:flexWrap="true">
 
         <!-- #282: the slot that used to be the settings gear opens the
              Workbench and carries a running take over. Since #286 the
              long-press shows the #88 hint (`ime_workbench_hint`); Help
              lives in Settings → About. Settings moved to the Workbench
-             header. -->
-        <ImageButton
-            android:id="@+id/ime_workbench_button"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:src="@drawable/ic_workbench"
-            android:tint="@color/recording_icon_tint"
-            android:background="@null"
-            android:contentDescription="@string/ime_workbench_desc"
-            android:scaleType="centerInside" />
+             header. #308: the head also carries the conditionally visible
+             stage text, packed directly behind the button (PROCESSING). -->
+        <LinearLayout
+            android:id="@+id/ime_row_head"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
 
-        <View
-            android:layout_width="1dp"
-            android:layout_height="20dp"
-            android:background="@color/recording_divider"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp" />
+            <ImageButton
+                android:id="@+id/ime_workbench_button"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:src="@drawable/ic_workbench"
+                android:tint="@color/recording_icon_tint"
+                android:background="@null"
+                android:contentDescription="@string/ime_workbench_desc"
+                android:scaleType="centerInside" />
+
+            <TextView
+                android:id="@+id/ime_stage_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="@color/recording_text_primary"
+                android:textSize="15sp"
+                android:layout_marginStart="8dp"
+                android:visibility="gone"
+                android:gravity="center_vertical" />
+
+        </LinearLayout>
 
         <TextView
             android:id="@+id/ime_rec_timer"
@@ -78,19 +105,30 @@
             android:fontFamily="monospace"
             android:visibility="gone" />
 
-        <View
-            android:id="@+id/ime_quick_settings_divider"
-            android:layout_width="1dp"
-            android:layout_height="20dp"
-            android:background="@color/recording_divider"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp" />
-
-        <Spinner
+        <!-- #308: the same AutoCompleteTextView + shared LanguageDropdownAdapter
+             as the Workbench (collapsed = the selected language, 56-dp floor,
+             ellipsis beyond the cap; opened = the widest option, via
+             LanguageDropdownLayout). The platform Spinner's arrow/underline is
+             dropped in the IME overlay; the colors stay explicit because the
+             service context's theme is not readable (#44). -->
+        <AutoCompleteTextView
             android:id="@+id/ime_language_spinner"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:layout_height="wrap_content" />
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="56dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:clickable="true"
+            android:completionThreshold="1"
+            android:cursorVisible="false"
+            android:ellipsize="end"
+            android:focusable="false"
+            android:gravity="center_vertical"
+            android:inputType="text"
+            android:textColor="@color/recording_text_primary"
+            android:textSize="14sp"
+            android:background="@null"
+            tools:ignore="LabelFor" />
 
         <CheckBox
             android:id="@+id/ime_llm"
@@ -101,19 +139,7 @@
             android:textSize="13sp"
             android:buttonTint="@color/recording_text_primary" />
 
-        <TextView
-            android:id="@+id/ime_stage_text"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:layout_height="wrap_content"
-            android:text=""
-            android:textColor="@color/recording_text_primary"
-            android:textSize="15sp"
-            android:layout_marginStart="8dp"
-            android:visibility="gone"
-            android:gravity="center_vertical" />
-
-    </LinearLayout>
+    </com.georgernstgraf.polishedrecognition.ui.FlexRow>
 
     <LinearLayout
         android:id="@+id/ime_row_buttons"

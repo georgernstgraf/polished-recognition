@@ -13,8 +13,8 @@ import com.georgernstgraf.polishedrecognition.config.CustomLanguages
 import com.georgernstgraf.polishedrecognition.config.LanguageOptions
 
 /**
- * #244 (bugfix wave): the language dropdown adapter, shared by the Workbench
- * and Settings — the Workbench spinner was a plain `ArrayAdapter`, and THAT
+ * #244 (bugfix wave): the language dropdown adapter, shared by the Workbench,
+ * the IME and Settings — the Workbench spinner was a plain `ArrayAdapter`, and THAT
  * is why it "does not work at all" (owner): a plain ArrayAdapter FILTERS the
  * list against the field's own text. The seed sets that text on every visit
  * (`seedLanguageSpinner`), so the popup showed only the already chosen entry.
@@ -45,11 +45,18 @@ import com.georgernstgraf.polishedrecognition.config.LanguageOptions
  *   nothing to delete); Settings passes its `deleteCustomLanguage`. The trash
  *   stays `focusable=false` (`pitfalls/ime-field.md:41` — no focusable
  *   children in dropdown rows).
+ * - `itemLayoutRes` — the row layout (#308). The Workbench uses the themed
+ *   `item_language_dropdown.xml` (label + optional trash); the IME passes the
+ *   black-on-white `ime_spinner_dropdown_item.xml` (a single TextView with
+ *   the `language_name` id — the service context cannot read theme colours,
+ *   #44) and has no trash button. Both layouts carry `language_name`; a
+ *   missing `delete_button` simply means "no trash".
  */
 class LanguageDropdownAdapter(
     private val listSupplier: () -> List<String>,
     private val onSelect: (String) -> Unit,
     private val onDelete: ((String) -> Unit)? = null,
+    private val itemLayoutRes: Int = R.layout.item_language_dropdown,
 ) : BaseAdapter(), Filterable {
 
     /** The rows the dropdown shows right now — refreshed from the supplier. */
@@ -76,29 +83,31 @@ class LanguageDropdownAdapter(
 
     override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
         val item = shown[position]
-        val view = convertView as? ViewGroup
-            ?: LayoutInflater.from(parent.context)
-                .inflate(R.layout.item_language_dropdown, parent, false) as ViewGroup
+        val view = convertView
+            ?: LayoutInflater.from(parent.context).inflate(itemLayoutRes, parent, false)
         val label = view.findViewById<TextView>(R.id.language_name)
-        val delete = view.findViewById<ImageButton>(R.id.delete_button)
+        val delete: ImageButton? = view.findViewById(R.id.delete_button)
         label.text = item
-        // pitfalls/ime-field.md:41 — no focusable children in dropdown rows.
-        // Set in code as well: the XML attribute is verified on-device (#59),
-        // but Robolectric's inflation drops it, and the invariant is the one
-        // that keeps AbsListView's item-click machinery working.
-        delete.isFocusable = false
-        delete.isFocusableInTouchMode = false
         label.setOnClickListener {
             onSelect(item)
         }
-        when {
-            onDelete == null -> delete.visibility = View.GONE
-            CustomLanguages.isBuiltIn(item) -> delete.visibility = View.GONE
-            else -> {
-                delete.visibility = View.VISIBLE
-                delete.imageTintList = label.textColors
-                delete.setOnClickListener {
-                    onDelete(item)
+        if (delete != null) {
+            // pitfalls/ime-field.md:41 — no focusable children in dropdown
+            // rows. Set in code as well: the XML attribute is verified
+            // on-device (#59), but Robolectric's inflation drops it, and the
+            // invariant is the one that keeps AbsListView's item-click
+            // machinery working.
+            delete.isFocusable = false
+            delete.isFocusableInTouchMode = false
+            when {
+                onDelete == null -> delete.visibility = View.GONE
+                CustomLanguages.isBuiltIn(item) -> delete.visibility = View.GONE
+                else -> {
+                    delete.visibility = View.VISIBLE
+                    delete.imageTintList = label.textColors
+                    delete.setOnClickListener {
+                        onDelete(item)
+                    }
                 }
             }
         }

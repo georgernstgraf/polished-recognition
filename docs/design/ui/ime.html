@@ -96,18 +96,21 @@ preview.transcript{margin-bottom:4px;max-height:96px;overflow:hidden;}
 screen.outline preview.transcript{padding-top:12px;}
 preview.transcript preview{padding:0;font-size:13px;}
 
-/* ---------- I2: die obere Zeile (Workbench-Knopf, Timer, Sprache, LLM, Stufe) ---------- */
+/* ---------- I2: die obere Zeile (Workbench-Knopf, Timer, Sprache, LLM, Stufe)
+   #308: FlexRow wie die Workbench-Leiste — gleichmäßiges space-between, keine
+   senkrechten Trennstriche; die Sprache wächst mit der gewählten Auswahl.
+   Beim Verarbeiten bleiben Knopf und Stufen-Text als linkes Paket zusammen. */
+pill.head{justify-content:space-between;}
+.proc pill.head{justify-content:flex-start;gap:8px;}
 icon.wb{flex:0 0 36px;width:36px;height:36px;font-size:22px;}
-bar.divider{display:inline-block;flex:0 0 1px;width:1px;height:20px;margin:0 8px;
-  padding:0;border-radius:0;background:var(--ime-divider);}
 pos.timer{flex:0 0 auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
   font-size:13px;line-height:20px;}
 field{display:block;}
-field.lang{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;
+field.lang{flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;
   text-overflow:ellipsis;font-size:13px;}
 pill.check{display:inline-flex;align-items:center;gap:4px;font-size:13px;
   white-space:nowrap;color:var(--ime-icon);}
-note.stage{display:block;flex:1 1 auto;margin-left:8px;font-size:15px;
+note.stage{display:block;flex:0 1 auto;margin-left:8px;font-size:15px;
   color:var(--ime-ink);}
 
 /* ---------- I3: die Tastenreihe, fünf gleiche Spalten, 72 dp hoch ---------- */
@@ -162,12 +165,11 @@ welchen Block du meinst. Das HTML ist die Absicht, der Code ist die Wahrheit.</p
       <preview data-id="dictation_transcript">Ich wollte nur kurz ausprobieren, ob das Diktat hier oben mitwächst, während ich spreche — und ob der Timer weiterläuft, auch wenn der Text länger wird.</preview>
     </preview>
 
-    <!-- I2: Workbench-Knopf (Werkzeug-Silhouette, öffnet die Workbench) · Timer · Sprache · LLM -->
+    <!-- I2: Workbench-Knopf (Werkzeug-Silhouette, öffnet die Workbench) · Timer · Sprache · LLM
+         #308: FlexRow mit space-between, keine Trennstriche. -->
     <pill class="head" data-block="I2" data-id="ime_row_top">
       <icon class="wb" data-id="ime_workbench_button">🔧</icon>
-      <bar class="divider"></bar>
       <pos class="timer" data-id="ime_rec_timer">0:07</pos>
-      <bar class="divider" data-id="ime_quick_settings_divider"></bar>
       <field class="lang" data-id="ime_language_spinner">LLM, keep language</field>
       <pill class="check" data-id="ime_llm">☑ LLM</pill>
       <!-- kein Stufen-Text beim Diktieren: den zeigt nur die Verarbeitung -->
@@ -202,9 +204,7 @@ welchen Block du meinst. Das HTML ist die Absicht, der Code ist die Wahrheit.</p
 
     <pill class="head" data-block="I2" data-id="ime_row_top">
       <icon class="wb" data-id="ime_workbench_button">🔧</icon>
-      <bar class="divider"></bar>
       <pos class="timer" data-id="ime_rec_timer">0:07</pos>
-      <bar class="divider" data-id="ime_quick_settings_divider"></bar>
       <field class="lang" data-id="ime_language_spinner">LLM, keep language</field>
       <pill class="check" data-id="ime_llm">☑ LLM</pill>
     </pill>
@@ -232,15 +232,15 @@ welchen Block du meinst. Das HTML ist die Absicht, der Code ist die Wahrheit.</p
 <pill class="cell">
   <note class="caption">Beim <b>Verarbeiten</b>: I1 ist verschwunden, ebenso
   Timer, Sprache und LLM-Haken. In der Kopfzeile steht der Stufen-Text („Transcribing
-  (STT)…"), die Tasten sind abgeschaltet — sie sehen aber nicht grau aus, sie
-  reagieren nur nicht.</note>
+  (STT)…") direkt hinter dem Workbench-Knopf, die Tasten sind abgeschaltet — sie
+  sehen aber nicht grau aus, sie reagieren nur nicht.</note>
   <screen class="outline ime proc">
 
-    <!-- I2: nur noch Workbench-Knopf (Werkzeug-Silhouette), ein Trenner und der Stufen-Text -->
+    <!-- I2: nur noch Workbench-Knopf (Werkzeug-Silhouette) und der Stufen-Text
+         direkt dahinter (linkes Paket; #308) -->
     <pill class="head" data-block="I2" data-id="ime_row_top">
       <icon class="wb" data-id="ime_workbench_button">🔧</icon>
-      <bar class="divider"></bar>
-      <!-- Timer, Sprache, LLM und ihr Trenner sind hier GONE -->
+      <!-- Timer, Sprache und LLM sind hier GONE -->
       <note class="stage" data-id="ime_stage_text">Transcribing (STT)…</note>
     </pill>
 

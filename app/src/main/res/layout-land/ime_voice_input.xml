@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+    <!-- #308: this variant intentionally has no `ime_row_buttons` — the five
+         buttons join the single FlexRow above; the code handles the missing
+         row (`applyTranscriptMaxHeight`). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="InconsistentLayout"
+    android:id="@+id/ime_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@color/recording_overlay"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+
+    <!-- #232/#308: the transcript stays at the TOP of the bar, unchanged;
+         only the control row below it becomes ONE line in landscape. -->
+    <com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView
+        android:id="@+id/dictation_transcript_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="vertical"
+        android:fadeScrollbars="false"
+        android:scrollbarThumbVertical="@drawable/ime_scrollbar_thumb"
+        android:layout_marginBottom="4dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/dictation_transcript"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textColor="@color/recording_text_primary"
+            android:textSize="13sp" />
+
+    </com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView>
+
+    <!-- #308 (Q1, owner decision): in landscape ALL NINE controls — the four
+         top-row controls (Workbench button, timer, language, LLM; plus the
+         conditional stage text) and the five bottom-row buttons — sit in ONE
+         `ui/FlexRow` with `flexWrap=false` and `space-between`, "as if
+         flex-wrap had been removed" (the Workbench is the model), while the
+         transcript stays above it. `ime_row_buttons` does not exist in this
+         orientation: `ime_row_top` is the one fixed row (the transcript cap
+         measures it once). The five buttons cannot carry the portrait
+         `0dp`/weight parameters — FlexRow measures `0dp` as 0 — so they get
+         fixed 48-dp widths at the same 72-dp height (touch target and icon
+         scale unchanged). -->
+    <com.georgernstgraf.polishedrecognition.ui.FlexRow
+        android:id="@+id/ime_row_top"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:flexWrap="false">
+
+        <LinearLayout
+            android:id="@+id/ime_row_head"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <ImageButton
+                android:id="@+id/ime_workbench_button"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:src="@drawable/ic_workbench"
+                android:tint="@color/recording_icon_tint"
+                android:background="@null"
+                android:contentDescription="@string/ime_workbench_desc"
+                android:scaleType="centerInside" />
+
+            <TextView
+                android:id="@+id/ime_stage_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="@color/recording_text_primary"
+                android:textSize="15sp"
+                android:layout_marginStart="8dp"
+                android:visibility="gone"
+                android:gravity="center_vertical" />
+
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/ime_rec_timer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textColor="@color/recording_text_primary"
+            android:textSize="13sp"
+            android:fontFamily="monospace"
+            android:visibility="gone" />
+
+        <AutoCompleteTextView
+            android:id="@+id/ime_language_spinner"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="56dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:clickable="true"
+            android:completionThreshold="1"
+            android:cursorVisible="false"
+            android:ellipsize="end"
+            android:focusable="false"
+            android:gravity="center_vertical"
+            android:inputType="text"
+            android:textColor="@color/recording_text_primary"
+            android:textSize="14sp"
+            android:background="@null"
+            tools:ignore="LabelFor" />
+
+        <CheckBox
+            android:id="@+id/ime_llm"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/quick_llm"
+            android:textColor="@color/recording_text_primary"
+            android:textSize="13sp"
+            android:buttonTint="@color/recording_text_primary" />
+
+        <!-- #308: the five bottom-row buttons join the SAME row: fixed 48-dp
+             width (not 0dp/weight — FlexRow would measure 0) at the same
+             72-dp height, same icons, tint, ripple, content descriptions and
+             scale 1.5 as portrait. -->
+        <ImageButton
+            android:id="@+id/ime_switch_button"
+            android:layout_width="48dp"
+            android:layout_height="72dp"
+            android:src="@drawable/ic_keyboard"
+            android:tint="@color/recording_icon_tint"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/ime_switch_keyboard_desc"
+            android:scaleType="centerInside"
+            android:scaleX="1.5"
+            android:scaleY="1.5" />
+
+        <ImageButton
+            android:id="@+id/ime_delete_word_button"
+            android:layout_width="48dp"
+            android:layout_height="72dp"
+            android:src="@drawable/ic_backspace"
+            android:tint="@color/recording_icon_tint"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/ime_delete_word_desc"
+            android:scaleType="centerInside"
+            android:scaleX="1.5"
+            android:scaleY="1.5" />
+
+        <ImageButton
+            android:id="@+id/ime_flush_button"
+            android:layout_width="48dp"
+            android:layout_height="72dp"
+            android:src="@drawable/ic_delete_outline"
+            android:tint="@color/recording_icon_tint"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/ime_flush_desc"
+            android:scaleType="centerInside"
+            android:scaleX="1.5"
+            android:scaleY="1.5" />
+
+        <ImageButton
+            android:id="@+id/ime_pause_resume_button"
+            android:layout_width="48dp"
+            android:layout_height="72dp"
+            android:src="@drawable/ic_pause"
+            android:tint="@color/recording_icon_tint"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/ime_pause_desc"
+            android:scaleType="centerInside"
+            android:scaleX="1.5"
+            android:scaleY="1.5" />
+
+        <ImageButton
+            android:id="@+id/ime_send_button"
+            android:layout_width="48dp"
+            android:layout_height="72dp"
+            android:src="@drawable/ic_send"
+            android:tint="@color/recording_icon_tint"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/ime_send_desc"
+            android:scaleType="centerInside"
+            android:scaleX="1.5"
+            android:scaleY="1.5" />
+
+    </com.georgernstgraf.polishedrecognition.ui.FlexRow>
+</LinearLayout>

@@ -6,7 +6,7 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.CheckBox
 import android.widget.ImageButton
-import android.widget.Spinner
+import android.widget.AutoCompleteTextView
 import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
@@ -159,9 +159,8 @@ class ImeBlinkScopeTest {
         val llm = rootView.findViewById<CheckBox>(R.id.ime_llm)
         assertThat(llm.currentTextColor).isEqualTo(base)
         assertThat(llm.buttonTintList!!.defaultColor).isEqualTo(base)
-        // The spinner's selected view is null in Robolectric until the
-        // Spinner is laid out; its colour is pinned in the dedicated laid-out
-        // test below (applyAlpha guards it with `as? TextView`).
+        // #308: the language field is an AutoCompleteTextView (a TextView
+        // itself); its colour is pinned in the dedicated test below.
     }
 
     // ---------------------------------------------------- recording pulse
@@ -242,7 +241,7 @@ class ImeBlinkScopeTest {
     }
 
     @Test
-    fun `the language spinner selected entry stays neutral once laid out`() {
+    fun `the language field stays neutral`() {
         liveRecording()
         val metrics = service.resources.displayMetrics
         rootView.measure(
@@ -250,12 +249,11 @@ class ImeBlinkScopeTest {
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         )
         rootView.layout(0, 0, rootView.measuredWidth, rootView.measuredHeight)
-        // applyAlpha is the render hook; run it after layout created the view.
+        // applyAlpha is the render hook; #308 the field is an
+        // AutoCompleteTextView (a TextView itself), so the colour is direct.
         service.applyAlpha()
-        val spinner = rootView.findViewById<Spinner>(R.id.ime_language_spinner)
-        val selected = spinner.selectedView
-        assertThat(selected).isInstanceOf(TextView::class.java)
-        assertThat((selected as TextView).currentTextColor).isEqualTo(base)
+        val field = rootView.findViewById<AutoCompleteTextView>(R.id.ime_language_spinner)
+        assertThat(field.currentTextColor).isEqualTo(base)
     }
 
     // ---------------------------------------------------------------- tint
