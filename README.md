@@ -86,6 +86,7 @@ contract works:
 |--------------------|------|-----------------------------------------------------|
 | GROQ Whisper       | STT  | `https://api.groq.com/openai/v1/`                   |
 | OpenAI Whisper     | STT  | `https://api.openai.com/v1/`                        |
+| OpenRouter         | STT  | `https://openrouter.ai/api/v1/`                     |
 | OpenAI             | LLM  | `https://api.openai.com/v1/`                        |
 | OpenRouter         | LLM  | `https://openrouter.ai/api/v1/`                     |
 | Google AI Studio   | LLM  | `https://generativelanguage.googleapis.com/v1beta/openai/` |

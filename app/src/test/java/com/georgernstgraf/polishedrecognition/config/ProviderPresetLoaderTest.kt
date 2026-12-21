@@ -12,10 +12,11 @@ class ProviderPresetLoaderTest {
     private val loader = ProviderPresetLoader(RuntimeEnvironment.getApplication())
 
     @Test
-    fun `sttPresetNames returns GROQ Whisper and OpenAI Whisper`() {
+    fun `sttPresetNames returns GROQ Whisper, OpenAI Whisper and OpenRouter`() {
         val names = loader.sttPresetNames()
         assertThat(names).contains("GROQ Whisper")
         assertThat(names).contains("OpenAI Whisper")
+        assertThat(names).contains("OpenRouter")
     }
 
     @Test
@@ -51,6 +52,15 @@ class ProviderPresetLoaderTest {
         val preset = loader.findSttPreset("GROQ Whisper")
         assertThat(preset).isNotNull()
         assertThat(preset!!.base_url).isEqualTo("https://api.groq.com/openai/v1/")
+    }
+
+    @Test
+    fun `findSttPreset OpenRouter has base_url and the transcription default model (#215)`() {
+        val preset = loader.findSttPreset("OpenRouter")
+        assertThat(preset).isNotNull()
+        assertThat(preset!!.base_url).isEqualTo("https://openrouter.ai/api/v1/")
+        assertThat(preset.models).isEmpty()
+        assertThat(preset.default_model).isEqualTo("openai/whisper-large-v3-turbo")
     }
 
     @Test
