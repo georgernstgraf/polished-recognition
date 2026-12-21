@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# #276: multiple sessions can push from the same checkout — serialize their
+# hooks so concurrent Gradle test workers and result XMLs cannot collide.
+git_common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
+exec 9>"$git_common_dir/pre-push.lock"
+flock 9
+
 echo "=== pre-push: running all tests and lint ==="
 ./gradlew test lintDebug
 python3 scripts/check-docs.py

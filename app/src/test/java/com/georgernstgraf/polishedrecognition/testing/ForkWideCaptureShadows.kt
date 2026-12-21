@@ -1,6 +1,7 @@
 package com.georgernstgraf.polishedrecognition.testing
 
 import org.robolectric.internal.ShadowProvider
+import javax.annotation.Priority
 
 /**
  * #269: the fork-wide install point of [CaptureThreadGuard] — a shadow
@@ -24,15 +25,22 @@ import org.robolectric.internal.ShadowProvider
  * The empty shadow set keeps the sandbox untouched; the constructor installs
  * the guard.
  */
+@Priority(-1)
 class ForkWideCaptureShadows : ShadowProvider {
 
     init {
         CaptureThreadGuard.install()
+        CaptureAudioThrottle.install()
     }
 
     override fun getProvidedPackageNames(): Array<String> = emptyArray()
 
     override fun getShadows(): Collection<Map.Entry<String, String>> = emptyList()
 
-    override fun reset() = Unit
+    override fun reset() {
+        // Robolectric's own ShadowAudioRecord @Resetter clears the source
+        // between tests; reinstall ours after the reset so every test keeps
+        // the throttled capture (#276).
+        CaptureAudioThrottle.install()
+    }
 }
