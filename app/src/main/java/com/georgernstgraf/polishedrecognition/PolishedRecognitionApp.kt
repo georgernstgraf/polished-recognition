@@ -47,7 +47,7 @@ import java.io.StringWriter
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-class PolishedRecognitionApp : Application() {
+open class PolishedRecognitionApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
