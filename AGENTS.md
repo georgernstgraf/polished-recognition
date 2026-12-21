@@ -104,6 +104,7 @@ the issue workflow.
 - The owner reports observations (screenshots + what bothers him); the agent resolves them into issues (duplicate check included) and talks about FEATURES in chats, never ticket numbers — numbers appear only in the final report as the audit trail.
 - The owner gets tester checklists: a short, user-visible checklist WITH the expectation at every checkpoint ("Pause → expect 'Paused…' + pause icon"). Testing yes, documenting no.
 - `docs/FEATURES.md` ("what works") grows automatically: the agent adds one user-visible sentence at every issue close; the owner never writes it.
+- After a plan is finished, ask the owner once more with the final plan state before implementation (Endplanungsstand, owner wish 2026-12-21).
 - Implemented issues waiting on the owner's device check carry the `owner-verdict` label; a weekly automation (`issue-janitor`, cron Mon 09:00 Europe/Vienna) auto-closes them after 30 days of silence (reopenable). Details in `docs/ai/CONVENTIONS.md` ("Owner Workflow").
 
 ## Key Contacts
@@ -136,18 +137,19 @@ and `Nice=5` on every runner process, inherited by all job children
 
 ### Device install after every push — REQUIRED
 
-After every push to `main`, check whether one of the owner's phones is attached
-and install the fresh release APK on it — the owner's device runs the real
+After every push to `main`, check which of the owner's phones are attached
+and install the fresh release APK on EVERY known serial attached (owner aside
+2026-12-21: all three attached devices) — the owner's device runs the real
 verification, so a pushed fix nobody has run is an unverified fix:
 
 ```bash
 adb devices
-# a known serial attached? f6de166c (OnePlus 7T HD1903) / R7SRB06XF5K (SM-A032F)
+# known serials: f6de166c (OnePlus 7T HD1903) / R7SRB06XF5K (SM-A032F) / 68251JEA307489 (Pixel 10a)
 ANDROID_SERIAL=<serial> ./gradlew installRelease
 ```
 
-Done when `installRelease` prints `Installed on 1 device.` — or when no known
-serial is attached (then say so and skip). In-place installs preserve config,
+Done when `installRelease` prints `Installed on 1 device.` for every attached
+known serial — or when no known serial is attached (then say so and skip). In-place installs preserve config,
 permissions and `firstInstallTime`; this needs no version bump.
 
 ### Git Hooks — REQUIRED

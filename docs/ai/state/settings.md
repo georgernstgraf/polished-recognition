@@ -3,9 +3,9 @@ type: State
 title: Project State — Settings
 description: The settings overview, its four category screens and the draft/apply save model.
 tags: [knowledge, state, settings]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-17T17:20:31Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
 sources: ["#314", "#223", "#219", "#212", "#153", "#214", "#215"]
-verified: { by: opencode/knowledge-persistence, at: 2026-12-17T17:20:31Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
 status: stable
 ---
 
@@ -14,12 +14,13 @@ status: stable
 The settings surface as its own theme since #212 (the overview + the four category
 screens). Sections are verbatim, newest first.
 
-## #314 — Settings erben die Systemfarben, Hilfe-Seite transparent (2026-12-21, umgesetzt)
+## #314 — Settings erben die Systemfarben, Hilfe-Seite transparent (2026-12-21, umgesetzt — am Gerät abgenommen und GESCHLOSSEN)
 
 - `Theme.PolishedRecognition.Plain` setzt nur noch `windowNoTitle`/`windowActionBar`; die `res/color/text_*`-Selektoren und `control_quiet` sind gelöscht, Settings-Schrift/Steuerelemente/Checkboxen folgen `Theme.DeviceDefault.DayNight` (Tags + Nacht, OEM + Custom Theme). `SettingsDivider` = `?android:attr/colorForeground` @ 0.3 (Q1). `help_chip` Stroke = `?android:attr/textColorSecondary`; `ic_edit` ist `#FF000000` mit `android:tint="?android:attr/textColorPrimary"` am `edit_button` (behebt den weißen Stift auf heller Zeile).
 - `HelpActivity` setzt den WebView-Hintergrund auf `Color.TRANSPARENT`; `docs/help.html` setzt mit `?theme=` die Seitenfläche transparent (`html.app`), Text/Karten bleiben die Web-Insel mit eigener Hell/Dunkel-CSS-Palette (Website ohne `?theme` behält `--bg`). Nur Stufe 1 (F2), keine CSS-Systemfarben-Bridge.
 - `ThemeColors.kt`: `Color.GRAY`-Rückfall durch Fail-fast ersetzt, KDoc neu. `AdvancedActivity`-Pfad geprüft (`ThemeColorResolutionTest` grün). `TextPaletteContrastTest`/`SurfacePaletteContrastTest` gelöscht; `ContrastGate` schuldet nur Mechanik, `ThemeContrastAudit*` drucken weiter.
-- **Button-Feinschliff (Follow-up 2026-12-21, nach Owner-Gerätecheck):** die vier Settings-Kategorie-Buttons (`category_providers`, `category_prompts`, `category_output`, `category_advanced`) tragen `style="@style/AppButton"` (gleicher ruhiger Rahmen wie `set_recognition_service`, insgesamt 21 AppButton-Buttons); ihre Beschreibungs-`TextView`s haben `layout_marginTop="4dp"` (**vorläufig, N2** — Owner beurteilt 4 vs. 8dp am Gerätecheck; `AppButtonPolicyTest`-Pin als vorläufig kommentiert). `AppButton` (`themes.xml`): `minWidth=0dp` + `minHeight=0dp`, `paddingStart/End/Top/Bottom=12dp`, `includeFontPadding=false`, `app_button_bg.xml` unverändert (kein `<inset>`; Zweig A, Touchziel ~38–40dp bewusst <48dp). `activity_advanced.xml`: `config_export` `layout_marginBottom="8dp"`, `config_import` `layout_marginBottom="4dp"`, `config_hint` unverändert. `activity_output_control.xml`: Preset-Reihe mit 8dp `layout_marginStart` auf `wrap_120`/`wrap_200`/`wrap_off`, `wrap_80` ohne Margin. Neuer statischer Test `ui/AppButtonPolicyTest.kt`; `docs/img/`-Screenshots neu gezogen.
+- **Button-Feinschliff (Follow-up 2026-12-21, nach Owner-Gerätecheck):** die vier Settings-Kategorie-Buttons (`category_providers`, `category_prompts`, `category_output`, `category_advanced`) tragen `style="@style/AppButton"` (gleicher ruhiger Rahmen wie `set_recognition_service`, insgesamt 21 AppButton-Buttons); ihre Beschreibungs-`TextView`s haben `layout_marginTop="4dp"` (N2 — mit dem Owner-Gerätecheck abgenommen, 4dp bleibt; `AppButtonPolicyTest`-Pin entsprechend). `AppButton` (`themes.xml`): `minWidth=0dp` + `minHeight=0dp`, `paddingStart/End/Top/Bottom=12dp`, `includeFontPadding=false`, `app_button_bg.xml` unverändert (kein `<inset>`; Zweig A, Touchziel ~38–40dp bewusst <48dp). `activity_advanced.xml`: `config_export` `layout_marginBottom="8dp"`, `config_import` `layout_marginBottom="4dp"`, `config_hint` unverändert. `activity_output_control.xml`: Preset-Reihe mit 8dp `layout_marginStart` auf `wrap_120`/`wrap_200`/`wrap_off`, `wrap_80` ohne Margin. Neuer statischer Test `ui/AppButtonPolicyTest.kt`; `docs/img/`-Screenshots neu gezogen.
+- **Owner-Verdikt (2026-12-21, OnePlus 7T `f6de166c` + Samsung A03 `R7SRB06XF5K`, hell + dunkel): abgenommen** — die vier Kategorie-Buttons im `AppButton`-Rahmen, der Zweig-A-Rahmen (12dp rundum, `minWidth/minHeight=0dp`), die 4dp-Beschreibungsabstände und die Advanced-/Preset-Abstände (8dp/4dp, 8dp `marginStart`) passen. Schlussbericht 7919907126, `owner-verdict`-Label entfernt, Issue mit diesem Commit geschlossen.
 
 ## #223 — import/export plaintext config (2026-11-28, implemented; owner device check passed 2026-12-17, closed)
 

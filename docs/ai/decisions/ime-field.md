@@ -3,9 +3,9 @@ type: Decisions
 title: Decisions — IME and the Target Field
 description: The keyboard surface: its bar, icons and pulse, keyboard switching, the composing region, insertion, spacing and line wrap.
 tags: [knowledge, decisions, ime-field]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-20T09:45:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-20T09:45:00Z }
-sources: ["#308", "#304", "#232", "#231", "#230", "#229"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
+sources: ["#314", "#308", "#304", "#232", "#231", "#230", "#229"]
 status: stable
 ---
 
@@ -883,3 +883,6 @@ and the `requestHideSelf(0)` that closed that path.**
   (`recording_overlay`/`recording_text_primary`/`recording_icon_tint`/`recording_divider`),
   die expliziten Dropdown-Farben (schwarz auf weiß) und der #44-Pitfall in seiner alten
   Form.
+- **Owner-Abnahme (2026-12-21, OnePlus 7T `f6de166c` + Samsung A03 `R7SRB06XF5K`, hell +
+  dunkel):** abgenommen — inklusive Live-Hell/Dunkel-Wechsel am 7T (kein Stale-Theme);
+  Schlussbericht 7919907126, Issue mit dem Wissens-Commit geschlossen.

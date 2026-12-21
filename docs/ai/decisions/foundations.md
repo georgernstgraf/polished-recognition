@@ -3,7 +3,8 @@ type: Decisions
 title: Decisions — Foundations
 description: Stack, framework and platform choices the whole app rests on: manual DI, SharedPreferences storage, plain platform Views, the app shell and the test infrastructure.
 tags: [knowledge, decisions, foundations]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-25T12:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
 status: stable
 ---
 
@@ -199,3 +200,16 @@ Prefs, wenn **nur der Default aufgelöst** wurde (kein Key, kein Legacy-Toggle):
   der IME seinen Input-View mit einem frischen `ContextThemeWrapper` und ruft `applyAlpha`
   über diesen Kontext. Details: `decisions/ime-field.md`, `pitfalls/ime-field.md`,
   `state/ime-field.md`.
+- **Button-Feinschliff-Follow-up (Owner-Entscheid Zweig A, Plan-Kommentar 7917713929,
+  umgesetzt `c0fd8d5`):** die vier Settings-Kategorie-Buttons (`category_providers`,
+  `category_prompts`, `category_output`, `category_advanced`) tragen `style="@style/AppButton"`;
+  `AppButton` überschreibt die Plattform-Minima (`minWidth`/`minHeight = 0dp`, die
+  `Widget.Material.Button` mit 88dp/48dp setzte) und setzt gleichmäßig 12dp Padding rundum
+  (`includeFontPadding=false`, `app_button_bg.xml` unverändert; Touchziel ~38–40dp bewusst
+  unter 48dp, Owner-Entscheid); Kategorie-Beschreibungen `layout_marginTop=4dp` (N2, mit
+  dem Build abgenommen); `activity_advanced.xml` `config_export` 8dp / `config_import` 4dp;
+  Output-Control-Preset-Reihe (`wrap_120`/`wrap_200`/`wrap_off`) 8dp `layout_marginStart`;
+  `ui/AppButtonPolicyTest.kt` pinnt alles.
+- **Owner-Abnahme (2026-12-21, OnePlus 7T `f6de166c` + Samsung A03 `R7SRB06XF5K`, hell +
+  dunkel):** abgenommen — inklusive Live-Hell/Dunkel-Wechsel am 7T und Button-Review
+  (4dp bleibt); Schlussbericht 7919907126, Issue mit dem Wissens-Commit geschlossen.

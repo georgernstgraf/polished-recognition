@@ -3,8 +3,8 @@ type: State
 title: Project State — STT, LLM and Providers
 description: Failure classification, uploads, provider behaviour.
 tags: [knowledge, state, stt-providers]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-21T01:36:31Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-21T01:36:31Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
 sources: ["#206", "#153", "#224", "#215"]
 status: stable
 ---
@@ -21,7 +21,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
 - **Bewusst unverändert:** Multipart-Feldnamen/Wire-Form, Prompt-400-Fallback in `FragmentTranscriber`/`JournalReplay`, `SttFailureClassifier`, `TranscriptionPipeline`-Aufrufe, kein Version-Bump/Release. `:analyzer`/Batch/Replay profitieren über den geteilten Runner ohne eigene Änderung.
 - **Tests:** neu `ResponseFormatPolicyTest`; `SttRequestRunnerTest` um Format-Pins, erfolgreichen Fallback mit json-förmiger Antwort, abgelehnten json-Versuch (2 Requests, gelerntes Wissen bleibt), gelernten Lauf mit 400 (1 Request, kein Rückwechsel), Key-Trennung/Runner-Neustart, unabhängigen Prompt-400, Prompt-Erhalt und MAX_ATTEMPTS ergänzt; `FragmentTranscriberTest`-Interaktionstest mit echtem Runner (Format-400 kapert Prompt-Fallback nicht, späterer Prompt-400 deaktiviert Prompts weiter); `SettingsStoreTest` um Persistenz über Instanzen, URL-Normalisierung und Endpoint-Invalidierung; neuer `SttResponseFormatPersistenceTest` (Store-/Runner-Generationen, Modell-Listen-Refresh). Bestehender 400-Test und Regressionssuite grün.
 - **Doku:** `DOMAIN.md`-Drift entfernt (die veraltete Behauptung eines zweiten Sprach-Requests mit `response_format=json`); `CONVENTIONS.md` API-Pattern, `ARCHITECTURE.md`-Runner-Zeile, `decisions`/`pitfalls` oben, `FEATURES.md`-Satz mit der Umsetzung.
-- **Device-Status:** Release mit Fix (`3957cc0`) auf OnePlus 7T `f6de166c` (`lastUpdateTime=2026-12-21 02:18:34`) und A03 `R7SRB06XF5K` (`02:18:56`) in place installiert; Pixel 10a `68251JEA307489` ist keine bekannte AGENTS.md-Serial und wurde übersprungen. Tester-Checkliste am Issue hinterlegt; Schließung am 2026-12-21 auf Owner-Anweisung, `owner-verdict` entfernt.
+- **Device-Status:** Release mit Fix (`3957cc0`) auf OnePlus 7T `f6de166c` (`lastUpdateTime=2026-12-21 02:18:34`) und A03 `R7SRB06XF5K` (`02:18:56`) in place installiert; Pixel 10a `68251JEA307489` wurde bei diesem Lauf übersprungen (damals keine bekannte AGENTS.md-Serial; seit dem Owner-Aside in #314 steht sie in AGENTS.md und der Follow-up-Build `c0fd8d5` wurde um 17:57:37 nachinstalliert). Tester-Checkliste am Issue hinterlegt; Schließung am 2026-12-21 auf Owner-Anweisung, `owner-verdict` entfernt.
 
 ## #215 — OpenRouter-STT-Modelle wählbar, getippte Modellnamen, normalisierte Base-URL (2026-12-20, shipped — GESCHLOSSEN 2026-12-21 auf Owner-Anweisung, FEATURES-Satz ergänzt, `owner-verdict`-Label entfernt)
 
