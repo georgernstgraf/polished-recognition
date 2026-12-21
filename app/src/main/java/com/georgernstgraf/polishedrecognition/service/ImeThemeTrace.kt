@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
+import android.view.ContextThemeWrapper
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.get
 import kotlin.math.max
@@ -47,6 +48,20 @@ object ImeThemeTrace {
             append(" colorAccent=").append(colour(context, android.R.attr.colorAccent))
             append(" colorForeground=").append(colour(context, android.R.attr.colorForeground))
             append(" listDivider=").append(divider(context))
+            // The platform baseline the app will inherit once the last four
+            // overrides leave themes.xml (wave 1): what the system itself
+            // resolves, next to what the overriding app theme resolves now.
+            val base = ContextThemeWrapper(context, android.R.style.Theme_DeviceDefault_DayNight)
+            append(" base:colorBackground=").append(colour(base, android.R.attr.colorBackground))
+            append(" base:textColorPrimary=").append(colour(base, android.R.attr.textColorPrimary))
+            append(" base:textColorSecondary=").append(colour(base, android.R.attr.textColorSecondary))
+            append(" base:textColorTertiary=").append(colour(base, android.R.attr.textColorTertiary))
+            append(" base:colorControlNormal=").append(colour(base, android.R.attr.colorControlNormal))
+            append(" base:colorControlActivated=").append(
+                colour(base, android.R.attr.colorControlActivated)
+            )
+            append(" base:colorAccent=").append(colour(base, android.R.attr.colorAccent))
+            append(" base:colorForeground=").append(colour(base, android.R.attr.colorForeground))
         }
         ImeLifecycleTrace.log(context, "theme-colors", details)
     }
