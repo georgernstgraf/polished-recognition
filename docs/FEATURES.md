@@ -3,6 +3,8 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- OpenRouter STT models that reject `verbose_json` now transcribe through an automatic `json` fallback — remembered per model and endpoint across restarts, and reset when you fetch the model list again. (2026-12-21, #215)
+
 - OpenRouter is now a built-in STT provider preset: **Validate & Fetch Models** loads its transcription models (default `openai/whisper-large-v3-turbo`), a model name you type that is not in the fetched list is saved with a gentle hint instead of being blocked, and a provider URL missing its trailing slash is completed automatically. (2026-12-21, #215)
 
 - The voice keyboard's top row has no divider bars any more: its controls space themselves evenly, the language list opens wide enough for the longest entry, in landscape all controls sit on one line, and the pause button's ring is fully solid. (2026-12-20, #308)
