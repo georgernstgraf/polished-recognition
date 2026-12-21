@@ -1,5 +1,12 @@
 # Persistence Log
 
+## 2026-12-21 — #215 owner verdict and close
+
+- **Owner verdict:** 2026-12-21 — #215 closed on owner instruction with a friendly closing comment to reporter `@Cheeks2184`; commits `bd400c1` (OpenRouter transcription fetch, typed model names, normalized base URL) + `ea981fe` (OpenRouter STT preset), tests/lint/release green (1626 tests, 0 failures), release installed on the OnePlus 7T.
+- **Update** [STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md) — #215 closing/closed, pending list and open-verdict queue updated.
+- **Update** [state/stt-providers.md](state/stt-providers.md) — #215 marked shipped/closed.
+- **Update** [FEATURES.md](../FEATURES.md) — user-visible #215 entry (OpenRouter STT preset, transcription model fetch, typed model names with hint, automatic trailing slash).
+
 ## 2026-12-20 — #311 Patch release 1.7.2 (10702)
 
 - **Release:** bump `966d497` (versionCode 10702 / versionName 1.7.2 + whatsnew-en-GB 193 chars), static GIT_HASH pin `a393269`, tag `v1.7.2` on the bump; main + tag pushed. Local forced `test lintDebug assembleRelease` (7m9s) and pre-push gates green.

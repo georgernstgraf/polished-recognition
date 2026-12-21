@@ -3,13 +3,15 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-20T12:17:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-20T12:17:00Z }
-sources: ["#311", "#309", "#308", "#307", "#298", "#302", "#303", "#304", "#305", "#156", "#237"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T00:20:46Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-21T00:20:46Z }
+sources: ["#215", "#311", "#309", "#308", "#307", "#298", "#302", "#303", "#304", "#305", "#156", "#237"]
 status: stable
 ---
 
 # Hand Off
+
+**2026-12-21 — #215 (OpenRouter-STT-Modelle wählbar, getippte Modellnamen, normalisierte Base-URL, OpenRouter-STT-Preset) UMGESETZT, am 2026-12-21 abgenommen und GESCHLOSSEN (closing).** Commits `bd400c1` (Fix: `?output_modalities=transcription` nur für `openrouter.ai`, getippte Modellnamen mit Hinweis-Toast, `normalizeBaseUrl` an allen drei Retrofit-Buildern) + `ea981fe` (STT-Preset `OpenRouter`, Default `openai/whisper-large-v3-turbo`); Tests/Lint/Release erzwungen grün (1626 Tests, 0 Fehler), Release auf dem OnePlus 7T installiert; schließender Kommentar an Reporter `@Cheeks2184`, `docs/FEATURES.md`-Satz ergänzt, `owner-verdict`-Label entfernt. Detail: [state/stt-providers.md](state/stt-providers.md), [state/settings.md](state/settings.md), [decisions/stt-providers.md](decisions/stt-providers.md).
 
 **2026-12-20 — Patch-Release 1.7.2/10702 AUSGELIEFERT (#311).** Bump `966d497` (`versionCode 10702`/`versionName 1.7.2` + Whatsnew 193 Zeichen), static `GIT_HASH`-Pin `a393269`, Tag `v1.7.2` auf dem Bump, `main` + Tag gepusht. `build.yml` `50622386234` grün auf `a393269`; `release.yml` `50623311750` grün, Play-Alpha-Log `Successfully committed 08628938301725892795`; `fdroid-apk.yml` `50623311720` grün; GitHub-Release `v1.7.2` mit AAB 2.052.761 B + APK 2.711.844 B. Verifikation: erzwungen `test lintDebug assembleRelease` grün (7m9s), pre-push inkl. Doku-Gates grün. **Geräte:** Pixel 10a `68251JEA307489`, A03 `R7SRB06XF5K` und OnePlus 7T `f6de166c` alle in place auf `1.7.2`/`10702` (`installRelease`, dumpsys verifiziert). **F-Droid:** API am 2026-12-20 noch 1.6.2 (10602); Pickup von 1.7.0/1.7.1/1.7.2 ausstehend (~3–5 Tage nach den Tags), vorgeschlagene Version beim Pickup prüfen. Detail: [state/build-release.md](state/build-release.md) („v1.7.2 release").
 

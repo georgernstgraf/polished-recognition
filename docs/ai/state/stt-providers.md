@@ -3,7 +3,7 @@ type: State
 title: Project State — STT, LLM and Providers
 description: Failure classification, uploads, provider behaviour.
 tags: [knowledge, state, stt-providers]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T09:55:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T00:20:46Z }
 sources: ["#206", "#153", "#224", "#215"]
 status: stable
 ---
@@ -12,7 +12,7 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
-## #215 — OpenRouter-STT-Modelle wählbar, getippte Modellnamen, normalisierte Base-URL (2026-12-20, implemented — Owner-Gerätecheck ausstehend)
+## #215 — OpenRouter-STT-Modelle wählbar, getippte Modellnamen, normalisierte Base-URL (2026-12-20, shipped — GESCHLOSSEN 2026-12-21 auf Owner-Anweisung, FEATURES-Satz ergänzt, `owner-verdict`-Label entfernt)
 
 - **F2 (OpenRouter-Listing):** `SttModelListPolicy` (pure): `wantsTranscriptionModality` gatet den Query-Parameter auf exakt `openrouter.ai` (case-insensitive via `LocalNetworkGate.hostOf`, kein Suffix-Match); `fetchSttModelList` macht für OpenRouter EINEN Request mit `?output_modalities=transcription` und bei non-2xx EINEN Fallback ohne Parameter (andere Hosts nur ohne Parameter). `OpenAiSttApiService.listModels`/`listModelsSync` haben dafür einen optionalen `@Query("output_modalities")` mit Default `null` (bestehende Aufrufer unverändert). Eine erfolgreiche Transkriptions-Abfrage wird ungefiltert übernommen; sonst erweiterter STT-Filter (`whisper`, `asr`, `transcribe`, `transcription`, `stt`, `scribe`, `deepgram`, `assemblyai`) mit Fallback auf alle IDs.
 - **F1 (getippte Modellnamen):** `SettingsValidation.failedChecks` prüft für STT/LLM nur noch Empty; `nonBlockingModelHints` liefert `stt-model-not-in-list`/`llm-model-not-in-list` als Hinweis; `SettingsActivity.handleBackExit` zeigt beim Save den Hinweis-Toast `model_not_in_fetched_list_saved` (Save wird angewendet, `settings_save_blocked` hat Vorrang, leerer Draft bleibt „Settings saved"). `ProvidersActivity.validateModelField` setzt nur bei leerem Text einen Feld-Error; `modelFieldAfterFetch` erhält getippte Namen beim Fetch (Default/Clear nur bei leerem Feld). `SavedTokenGuard.attempts` koppelt Provider-Schreibung nur noch an `_EMPTY`. `select_model_from_list` entfernt.
