@@ -9,7 +9,7 @@ import java.io.File
  * 72-dp height, weight 1, scale 1.5, borderless ripple and the XML foreground
  * tint — the custom drawable is swapped in at runtime for
  * RECORDING/PAUSED/PROCESSING, and the tint keeps the IDLE vector glyph
- * visible on the light overlay (B1). Static XML guard in the
+ * visible on any overlay (B1; #314: the tint is the theme text role). Static XML guard in the
  * `ImeSwitchGlyphTest` pattern: pure JUnit, no Robolectric.
  */
 class ImePauseButtonLayoutTest {
@@ -41,7 +41,7 @@ class ImePauseButtonLayoutTest {
         assertThat(block).contains("""android:scaleY="1.5"""")
         assertThat(block)
             .contains("""android:background="?android:attr/selectableItemBackgroundBorderless"""")
-        assertThat(block).contains("""android:tint="@color/recording_icon_tint"""")
+        assertThat(block).contains("""android:tint="?android:attr/textColorPrimary"""")
         // XML fallback src stays the pause glyph (replaced at runtime).
         assertThat(block).contains("""android:src="@drawable/ic_pause"""")
     }

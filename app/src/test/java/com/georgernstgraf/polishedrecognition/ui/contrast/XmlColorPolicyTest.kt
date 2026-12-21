@@ -32,8 +32,7 @@ import javax.xml.parsers.SAXParserFactory
  *  2. **No bare theme attribute** (`?attr/…`): only `?android:attr/…`.
  *  3. **No `@color/NAME` reference outside the allow-list** — in the scanned
  *     layouts/xml/drawables and in `values/themes.xml`. [OWNED_COLOURS] is the
- *     final allow-list; [TEMP_IME_ROLES] is the wave-1 boundary B1 (their
- *     consumers move to the IME theme in wave 2 and the roles are deleted).
+ *     allow-list (the recording red and the toast strip).
  *  4. **Palette allow-list parity**: `values/colors.xml` and
  *     `values-night/colors.xml` declare exactly those names (PITFALLS #59).
  *  5. **Theme neutrality**: `Theme.PolishedRecognition.Plain` sets no
@@ -265,11 +264,10 @@ class XmlColorPolicyTest {
                 val where = "$relative:${index + 1}"
                 Regex("""R\.color\.([A-Za-z0-9_]+)""").findAll(line).forEach { match ->
                     val name = match.groupValues[1]
-                    val allowed = name in OWNED_COLOURS ||
-                        name in temporaryKotlinReads[file.name].orEmpty()
+                    val allowed = name in OWNED_COLOURS
                     if (!allowed) {
                         violations += "$where R.color.$name is outside the allow-list " +
-                            "(OWNED_COLOURS $OWNED_COLOURS, temporary $TEMP_IME_ROLES)"
+                            "(OWNED_COLOURS $OWNED_COLOURS)"
                     }
                 }
                 if (line.contains("Color.parseColor")) {
@@ -512,24 +510,7 @@ class XmlColorPolicyTest {
             "toast_strip_text",
         )
 
-        /**
-         * Wave-1 boundary B1: the four legacy IME roles stay declared until wave 2
-         * moves their consumers (ime_voice_input layouts, ime_scrollbar_thumb,
-         * PolishedVoiceInputIME.applyAlpha, ImeBlinkScopeTest) onto the theme.
-         */
-        val TEMP_IME_ROLES = setOf(
-            "recording_overlay",
-            "recording_text_primary",
-            "recording_icon_tint",
-            "recording_divider",
-        )
-
-        val allowedColours: Set<String> get() = OWNED_COLOURS + TEMP_IME_ROLES
-
-        /** Wave-1 temporary Kotlin colour reads (gone in wave 2). */
-        val temporaryKotlinReads = mapOf(
-            "PolishedVoiceInputIME.kt" to setOf("recording_text_primary", "recording_icon_tint"),
-        )
+        val allowedColours: Set<String> get() = OWNED_COLOURS
 
         /** Colour attributes that must resolve identically to DeviceDefault.DayNight. */
         val NEUTRAL_ATTRS = intArrayOf(

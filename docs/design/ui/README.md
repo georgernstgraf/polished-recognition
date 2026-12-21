@@ -33,21 +33,22 @@ Der Owner editiert die Dateien und zeigt auf einen Block; der Agent übersetzt i
 
 ## Farben: Name ↔ Rolle
 
-| Name | Rolle in `colors.xml` | hell | dunkel (`values-night/`) |
+| Name | Rolle in der App (#314: System-Theme) | hell (Beispiel) | dunkel (Beispiel) |
 |---|---|---|---|
 | `theme-background` | `?android:attr/colorBackground` (Theme-Default) | `#F0F0F3` | `#191C1E` |
-| `theme-linie` | `card_outline` | `#E0D5BF` | `#4E463C` |
-| `theme-text` | `textColorPrimary` | `#212121` | `#FFFFFF` |
-| `theme-text-dezent` | `textColorSecondary` | `#4A4A4A` | `#C0C0C0` |
-| `theme-text-grau` | `textColorTertiary` | `#666666` | `#A0A0A0` |
-| `trennstrich` | `recording_divider` | `#4D000000` | `#4DFFFFFF` |
+| `theme-linie` | Galerie-Rahmen (Mockup-eigen, keine App-Rolle) | `#E0D5BF` | `#4E463C` |
+| `theme-text` | `?android:attr/textColorPrimary` | `#212121` | `#FFFFFF` |
+| `theme-text-dezent` | `?android:attr/textColorSecondary` | `#4A4A4A` | `#C0C0C0` |
+| `theme-text-grau` | `?android:attr/textColorTertiary` | `#666666` | `#A0A0A0` |
+| `trennstrich` | `?android:attr/colorForeground` @ 30 % Alpha (#314 Q1) | `#4D191C1E` | `#4DF0F0F3` |
 
-Das Abbild zeigt die Palette hell; ein dunkler Block gehört in das `:root` der css.sketch.
+Das Abbild zeigt die Theme-Farben hell; ein dunkler Block gehört in das `:root` der css.sketch.
 `launcher-gruen` (`pill_accent`) und `pill-text` (`pill_content`) sind mit #295 gelöscht:
 die Leiste maskiert im Theme-Default (`theme-background` = `?android:attr/colorBackground`,
 NICHT mehr im warmen `surface`; #302 Q4) und trägt `theme-text`
 (`?android:attr/textColorPrimary`) als Schrift-/Icon-Farbe. Die Warm-Rollen
-`surface`/`surface_card`/`card_outline` bleiben im Ressourcenbestand deklariert (#302 Q4).
+`surface`/`surface_card`/`card_outline` sind mit #314 aus dem Ressourcenbestand gelöscht;
+die App kennt nur noch die Allow-Liste `recording_pulse_red` + Toast-Palette.
 
 ## CSS ↔ Android
 
@@ -60,7 +61,7 @@ zur Laufzeit entscheidet.
 | `flex-wrap: wrap` an `#raw_bar_one_pill` | `ui/FlexRow` (`app:flexWrap="true"`) + pure `ui/FlexRowPolicy.rows`/`positions` — Zeilenumbruch und `space-between` ohne neue Dependency (#295) |
 | (entfallen) `#polished_bar_bottom` | #302: die untere Polished-Leiste ist gelöscht; alle Aktionen leben in `raw_bar_top` (`ui/RawBar`) |
 | `flex: none; width/height: 48px` (`.bar-icon`/`.bar-field`) | feste 48-dp-Kinder (`WorkbenchIconButton`), `raw_bar_wrap` 48 dp, keine Gewichte; das Sprachfeld ist `wrap_content` mit `minWidth 56dp` (auf die verfügbare Breite geklemmt) (#295). Das geteilte Direct-Logo sitzt in einer 24-dp-Box (ohne Button-Padding, #296) |
-| `#raw_bar_top` → `#raw_bar_one_pill` | äußerer vertikaler `LinearLayout` `raw_bar_top` (Maske `?android:attr/colorBackground`, zwei 2-dp-`recording_divider`-Linien oben/unten ohne Margin, Sticky-Ziel) mit **einer** Pille `raw_bar_one_pill` (`ui/FlexRow`, Padding 8/4 dp), deren flache Kinder in Skizzen-Reihenfolge stehen: `raw_bar_toggle` (nur Chevron, 32 dp, #303), `raw_bar_language`, `raw_bar_promote`, `raw_bar_polish`, `raw_bar_row_line` (Porträt-Zeilenumbruch, 1 dp `trennstrich`, Landschaft `GONE`, #303), `raw_bar_wrap`, `raw_bar_copy`, `bar_share_pick`, `bar_share_direct` (#302 Q1/Q3/Q4) |
+| `#raw_bar_top` → `#raw_bar_one_pill` | äußerer vertikaler `LinearLayout` `raw_bar_top` (Maske `?android:attr/colorBackground`, zwei 2-dp-`?android:attr/colorForeground`-Linien (30 % Alpha, #314 Q1) oben/unten ohne Margin, Sticky-Ziel) mit **einer** Pille `raw_bar_one_pill` (`ui/FlexRow`, Padding 8/4 dp), deren flache Kinder in Skizzen-Reihenfolge stehen: `raw_bar_toggle` (nur Chevron, 32 dp, #303), `raw_bar_language`, `raw_bar_promote`, `raw_bar_polish`, `raw_bar_row_line` (Porträt-Zeilenumbruch, 1 dp `trennstrich`, Landschaft `GONE`, #303), `raw_bar_wrap`, `raw_bar_copy`, `bar_share_pick`, `bar_share_direct` (#302 Q1/Q3/Q4) |
 | `flex: 1 1 0; min-width: 48px` | `0dp` + `layout_weight` in Kopfzeile/Leftover-Zeile; die **Leisten** tragen seit #295 keine Spalten/Gewichte mehr |
 | `position: sticky; top: 0` | `ui/StickyBars` (`translationY`, `heldBars = 1`; die obere Leiste klebt über die ganze Seite `raw_bar_top` bis Unterkante `workbench_content`, #302 Q2); die Maske ist `?android:attr/colorBackground` (#302 Q4) |
 | `max-height: calc(7lh + 16px)` / Sieben-Zeilen-Untergrenze | `WorkbenchPreviewPolicy.capPx` — sieben Zeilen plus Padding; #302 Q5: beide zugeklappt gleich wachsend bis zur natürlichen Texthöhe, eines offen gibt dem zugeklappten den Rest bis zur Fensterunterkante |
@@ -68,7 +69,7 @@ zur Laufzeit entscheidet.
 | keine senkrechten Trennstriche | #296: `ui/RowDividerPainter` und `ui/DividedRow` sind gelöscht; zwischen den Leisten-Icons liegt kein Strich mehr. Der waagrechte `workbench_field_divider` bleibt |
 | `height: 100vh; overflow-y: auto; padding: 16px` | `StableScrollView` + `fillViewport` + `workbench_content` 16 dp |
 | `background: none` am Raw-Feld | `android:background="@null"` (#268) |
-| `divider` (4 dp hoch, 8 dp Margin oben/unten, `background: trennstrich`) | `View` `workbench_field_divider` in `activity_workbench.xml` (`@color/recording_divider`, #291) |
+| `divider` (4 dp hoch, 8 dp Margin oben/unten, `background: trennstrich`) | `View` `workbench_field_divider` in `activity_workbench.xml` (`?android:attr/colorForeground` @ 30 % Alpha, #291/#314 Q1) |
 
 ## Das Abbild ableiten
 

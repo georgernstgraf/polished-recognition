@@ -6,21 +6,22 @@
 <title>Tastatur (IME) — Abbild des Layouts</title>
 <style>
 /* ============================================================
-   Farben: die Rollen aus res/values/colors.xml und values-night.
-   Die Tastatur ist ein eigener Streifen: hell fast weiß, dunkel
-   schwarz — die Leiste bleibt in jedem Zustand neutral; nur der
-   Innenkreis des Pause-Knopfs pulsiert (#304).
+   Farben (#314): die Tastatur nimmt ihre Farben vom System-Theme
+   (Theme.DeviceDefault.DayNight): Hintergrund ?android:attr/colorBackground,
+   Text/Icons ?android:attr/textColorPrimary; nur das Aufnahme-Rot
+   (recording_pulse_red) bleibt eigene Farbe. Die Leiste bleibt in jedem
+   Zustand neutral; nur der Innenkreis des Pause-Knopfs pulsiert (#304).
+   Die Werte hier zeigen die AOSP-nahen Beispielwerte hell/dunkel.
    ============================================================ */
 :root{
   --surface:#F2EDE3;      /* der Papiergrund dieser Seite, nicht die IME */
   --line:#E0D5BF;
   --ink:#212121;
   --ink-2:#4A4A4A;
-  --ime-bg:#FFFFFF;       /* recording_overlay hell */
-  --ime-ink:#000000;      /* recording_text_primary hell */
-  --ime-icon:#000000;     /* recording_icon_tint hell */
-  --ime-divider:#4D000000;/* recording_divider hell */
-  --ime-red:#D50000;      /* recording_pulse_red hell */
+  --ime-bg:#F0F0F3;       /* ?android:attr/colorBackground (hell) */
+  --ime-ink:#212121;      /* ?android:attr/textColorPrimary (hell) */
+  --ime-icon:#212121;     /* ?android:attr/textColorPrimary */
+  --ime-red:#D50000;      /* recording_pulse_red (hell) — Allow-Liste */
   --mark:#8A5A2B;
   --mark-ink:#FFF8EE;
   --width:360px;
@@ -28,11 +29,10 @@
 html:has(#dark:checked){
   --surface:#26221D; --line:#4E463C;
   --ink:#FFFFFF; --ink-2:#C0C0C0;
-  --ime-bg:#000000;       /* recording_overlay dunkel */
-  --ime-ink:#FFFFFF;
-  --ime-icon:#FFFFFF;
-  --ime-divider:#4DFFFFFF;
-  --ime-red:#FF1744;      /* recording_pulse_red dunkel */
+  --ime-bg:#191C1E;       /* ?android:attr/colorBackground (dunkel) */
+  --ime-ink:#F0F0F3;      /* ?android:attr/textColorPrimary (dunkel) */
+  --ime-icon:#F0F0F3;
+  --ime-red:#FF1744;      /* recording_pulse_red (dunkel) */
   --mark:#D9A05B; --mark-ink:#2A2018;
 }
 /* ---------- die Seite um die Abbilder herum ---------- */

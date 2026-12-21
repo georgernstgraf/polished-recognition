@@ -121,11 +121,32 @@ class ImeBlinkScopeTest {
     private val pulse: Int
         get() = service.getColor(R.color.recording_pulse_red)
 
-    private val base: Int
-        get() = service.getColor(R.color.recording_text_primary)
-
+    /** #314: the single foreground role is the system theme's textColorPrimary. */
     private val foreground: Int
-        get() = service.getColor(R.color.recording_icon_tint)
+        get() = themeColor(android.R.attr.textColorPrimary)
+
+    private val base: Int
+        get() = foreground
+
+    private fun themeColor(attr: Int): Int {
+        val attrs = service.obtainStyledAttributes(intArrayOf(attr))
+        return try {
+            attrs.getColorStateList(0)!!.defaultColor
+        } finally {
+            attrs.recycle()
+        }
+    }
+
+    /** The theme text role resolved for the view's own state (disabled dims). */
+    private fun expectedText(view: TextView): Int {
+        val attrs = service.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
+        val list = try {
+            attrs.getColorStateList(0)!!
+        } finally {
+            attrs.recycle()
+        }
+        return list.getColorForState(view.drawableState, list.defaultColor)
+    }
 
     private fun argb(color: Int, alpha: Int): Int =
         (color and 0x00FFFFFF) or (alpha shl 24)
@@ -149,16 +170,16 @@ class ImeBlinkScopeTest {
             assertThat(rootView.findViewById<ImageButton>(id).imageTintList!!.defaultColor)
                 .isEqualTo(foreground)
         }
-        assertThat(rootView.findViewById<TextView>(R.id.ime_rec_timer).currentTextColor)
-            .isEqualTo(base)
-        assertThat(rootView.findViewById<TextView>(R.id.dictation_transcript).currentTextColor)
-            .isEqualTo(base)
-        // F5: the rest of the config row is neutral too — the LLM checkbox
-        // (text + button tint) and the language spinner's selected entry
-        // were red before #304.
+        val timer = rootView.findViewById<TextView>(R.id.ime_rec_timer)
+        assertThat(timer.currentTextColor).isEqualTo(expectedText(timer))
+        val transcript = rootView.findViewById<TextView>(R.id.dictation_transcript)
+        assertThat(transcript.currentTextColor).isEqualTo(expectedText(transcript))
+        // F5/#314 owner decision 4: the rest of the config row is neutral too
+        // — the LLM checkbox label wears the text role for its state, its box
+        // is NATIVE (no own buttonTint; checked shows the system accent).
         val llm = rootView.findViewById<CheckBox>(R.id.ime_llm)
-        assertThat(llm.currentTextColor).isEqualTo(base)
-        assertThat(llm.buttonTintList!!.defaultColor).isEqualTo(base)
+        assertThat(llm.currentTextColor).isEqualTo(expectedText(llm))
+        assertThat(llm.buttonTintList).isNull()
         // #308: the language field is an AutoCompleteTextView (a TextView
         // itself); its colour is pinned in the dedicated test below.
     }
@@ -253,7 +274,7 @@ class ImeBlinkScopeTest {
         // AutoCompleteTextView (a TextView itself), so the colour is direct.
         service.applyAlpha()
         val field = rootView.findViewById<AutoCompleteTextView>(R.id.ime_language_spinner)
-        assertThat(field.currentTextColor).isEqualTo(base)
+        assertThat(field.currentTextColor).isEqualTo(expectedText(field))
     }
 
     // ---------------------------------------------------------------- tint

@@ -18,9 +18,8 @@ import javax.xml.parsers.SAXParserFactory
  * Self-themed vectors (`ic_eye` / `ic_eye_off` paint `?android:attr/…`
  * directly in the path) are excluded: they carry their role inside the file.
  *
- * Wave-1 boundary B1: the IME layouts still wear the temporary
- * `@color/recording_icon_tint`; wave 2 moves them to
- * `?android:attr/textColorPrimary` and removes this allow-list.
+ * #314 wave 2: the temporary IME allow-list (`@color/recording_icon_tint`)
+ * is gone — every usage wears `?android:attr/textColorPrimary`.
  *
  * Pinned code tints (the rule fails if any of these lines disappears):
  *  - `LanguageDropdownAdapter`: delete_button (item_language_dropdown.xml),
@@ -153,10 +152,8 @@ class DeleteIconTintPolicyTest {
                     }
                 }
                 tint.startsWith("?android:attr/") -> Unit
-                tint == TEMP_IME_TINT && usage.file in TEMP_IME_LAYOUTS -> Unit
                 else -> violations += "${usage.file}:${usage.line} ${usage.attributes["android:id"]} " +
-                    "$name wears android:tint=\"$tint\" — only ?android:attr/… is a theme tint" +
-                    " (wave-1 temporary @color/recording_icon_tint in the IME layouts only)"
+                    "$name wears android:tint=\"$tint\" — only ?android:attr/… is a theme tint"
             }
         }
         assertWithMessage("no monochrome vector usage found — the scan is vacuous")
@@ -205,9 +202,5 @@ class DeleteIconTintPolicyTest {
 
     private companion object {
         val MONO_COLOURS = setOf("#FF000000", "@android:color/transparent")
-
-        /** Wave-1 boundary B1: removed in wave 2 with the IME layout rewrite. */
-        const val TEMP_IME_TINT = "@color/recording_icon_tint"
-        val TEMP_IME_LAYOUTS = setOf("ime_voice_input.xml")
     }
 }

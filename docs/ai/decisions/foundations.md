@@ -157,3 +157,45 @@ Prefs, wenn **nur der Default aufgelöst** wurde (kein Key, kein Legacy-Toggle):
 - **Verification**: `SettingsStoreSecretsTest` (7 Robolectric tests: split, read-back, blank-token removal, provider clearing, legacy migration + scrub, secret-wins-over-stale) and `BackupRulesTest` (4 static tests pinning manifest + both rule files + the constant together, `XmlColorPolicyTest` style). 403 `:app` tests green, `lintDebug` green, `assembleRelease` green. Commit for #101.
 - **Pitfall recorded**: `JsonParser().parse(...)` — this project's Gson is **2.8.5** (pulled in by `converter-gson:2.9.0`), so `JsonParser.parseString` (2.8.6+) does NOT exist. And a legacy provider JSON without an `id` member deserializes to a **null `id` field** (Gson bypasses Kotlin defaults), which makes `copy()` throw `NullPointerException: parameter id` — hence the JSON-level implementation.
 
+## 2026-12-21: #314 — Farben gehören dem Betriebssystem
+
+- **Entscheidung (Owner-Entscheide 2026-12-21):** *Die App kennt die Farbnamen des
+  Betriebssystems, aber keine Farbwerte.* (1) Lesbarkeit wird geerbt, nicht garantiert —
+  die App ist so lesbar wie die Systemeinstellungen; die WCAG-Pflichtgates der eigenen
+  Palette entfallen. (2) Die Tastatur steht ganz schlicht in Vorder- und Hintergrundfarbe,
+  der Hintergrund **opak** in `?android:attr/colorBackground` (nichts scheint durch).
+  (3) Das Aufnahme-Rot bleibt (`recording_pulse_red`, hell `#D50000` / nacht `#FF1744`);
+  der Blink bleibt eine Alpha-Welle. (4) Die LLM-Checkbox in der Tastatur ist **nativ**:
+  kein eigener `buttonTint` — angehakt Systemakzent, nicht angehakt leise Kontrollfarbe,
+  Beschriftung in der Vorderfarbe.
+- **Allow-Liste:** nur `recording_pulse_red`, `toast_strip_background`, `toast_strip_text`
+  (Q2 „Bleiben": die dunkle Pille ist auf beiden Geräten in beiden Modi lesbar) sind eigene
+  Farben; alles andere kommt aus `?android:attr/…` des `Theme.DeviceDefault.DayNight`.
+  `Theme.PolishedRecognition.Plain` setzt nur noch `windowNoTitle`/`windowActionBar`.
+- **Abgelöst:** die eigene Textpalette samt Selektoren und 3,0:1-Regel für deaktivierten
+  Text (`decisions/ime-field.md` 2026-11-13/14 `#161–#164`), die ruhige Kontrolllinie
+  (`control_quiet`), die warme Oberflächen-Palette `#238`/`#212` (`surface`, `surface_card`,
+  `card_outline`), die 4,5/3,0-Kontrastgates der Pflicht-Suite (`TextPaletteContrastTest`,
+  `SurfacePaletteContrastTest` gelöscht; `ThemeContrastAudit*` drucken weiter, `ContrastGate`
+  prüft nur Mechanik) und `#302 Q4`-Rollen (Workbench-Maske bleibt `?android:attr/colorBackground`,
+  die Farbrollen sind weg).
+- **Q1 (Trennlinien, nach Welle-0-Protokoll):** Rückfall `colorForeground` + View-Alpha 0,3
+  (`SettingsDivider`, Workbench-Hairlines). `?android:attr/listDivider` wird nicht genommen:
+  A03 bringt 18-dp-Insets je Seite (Geometrie verletzt), 7T/Pixel nur 12 % Alpha (effektiv
+  1,11–1,15:1, praktisch unsichtbar).
+- **Q4 (Scrollbalken-Daumen):** `?android:attr/colorControlNormal`; auf A03 (`#CC8F8F8F`,
+  Alpha 0xCC), 7T (`#FF40484D`/`#FFC0C7CD`) und Pixel (`#FF58404D`/`#FFDEBECD`) deckend
+  (Schwelle Alpha ≥ 0x80), unterscheidbar und sichtbar schwächer als der Vordergrund.
+  „Immer sichtbar / kein Fade" bleibt.
+- **Regelwerk:** `XmlColorPolicyTest` Regeln 1–7 (kein Literal, nur `?android:attr/`,
+  Allow-Liste, Parität, Theme-Neutralität statisch + zur Laufzeit Tag/Nacht, Kotlin-Scan,
+  kein Lint-Baseline) und die generalisierte Icon-Tint-Regel (`DeleteIconTintPolicyTest`);
+  Details in `CONVENTIONS.md` („Farben gehören dem Betriebssystem").
+- **Gerätebeleg (7T `f6de166c`, A03 `R7SRB06XF5K`, Pixel 10a `68251JEA307489`, je hell +
+  dunkel):** `theme-colors`-Trace beider Modi; `setTheme` vor `super.onCreate` macht den
+  IME-Dropdown in beiden Modi lesbar (vorher die #44-Schwarz-auf-Weiß-Krücke). Wichtiger
+  OEM-Befund: auf OxygenOS bleiben nach einem Live-Moduswechsel die Framework-Attribute
+  des IME-`Theme`-Objekts stale, während A03/Pixel sie aktualisieren — deshalb inflatiert
+  der IME seinen Input-View mit einem frischen `ContextThemeWrapper` und ruft `applyAlpha`
+  über diesen Kontext. Details: `decisions/ime-field.md`, `pitfalls/ime-field.md`,
+  `state/ime-field.md`.

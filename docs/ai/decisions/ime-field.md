@@ -581,6 +581,11 @@ and the `requestHideSelf(0)` that closed that path.**
 
 ## 2026-11-13/14: #161–#164 — the app owns its text palette, and only our own palette is gated
 
+> **Abgelöst durch #314 (2026-12-21, „Farben gehören dem Betriebssystem"):** die eigene
+> Textpalette, die Selektoren und die WCAG-Gates sind gelöscht; die Tastatur trägt das
+> App-Theme und erbt die Systemfarben. Siehe den #314-Eintrag unten und
+> `decisions/foundations.md`.
+
 - **The app theme declares its own `textColorPrimary/Secondary/Tertiary` (owner decision).** The audit measured the shipped palette at 16 light-mode failures (secondary `#70777C` on `#F0F0F3` = 4.00:1 in 13 rows, accent-as-text 3.99:1, disabled 1.88:1). Inheriting the platform's translucent greys means every OEM night skin decides our legibility — and #160 proved an OEM skin can even point those attributes at selectors. So the theme owns the palette through `res/color/text_{primary,secondary,tertiary}.xml` selectors over `values`/`values-night` colour pairs (light `#212121`/`#4A4A4A`/`#666666`, night `#FFFFFF`/`#C0C0C0`/`#A0A0A0`), opaque by construction. The alternative — patching individual screens — was rejected: it fixes the 16 rows and leaves the mechanism.
 - **The `_enabled` suffix is a hard naming rule, not taste.** `res/color/text_primary.xml` and `<color name="text_primary">` are the SAME resource id, so the enabled colour is `text_primary_enabled` and the disabled one `text_disabled`. Renaming either back collides at build time.
 - **Disabled text must reach 3.0:1, hence own disabled entries (owner decision).** The platform's 26 % black measured 1.88:1 on the "Forget" button. WCAG exempts disabled controls, but an unreadable button is a defect regardless — so each selector carries an explicit `state_enabled="false"` entry (`#808080` light / `#8A8A8A` night = 3.47 / 5.0) and the gate enforces 3.0 there.
@@ -841,3 +846,40 @@ and the `requestHideSelf(0)` that closed that path.**
 - [audio-pipeline.md](audio-pipeline.md) — „2026-10-08: #116 Phase 1 shipped — no IME field rewrite (Option C), dedicated latency stream, failure-cache retry semantics"
 - [workbench.md](workbench.md) — „2026-09-30: Dictation target recorded at dictation start (#102 amendment)"
 - [audio-pipeline.md](audio-pipeline.md) — „2026-09-01: Compression stage feedback in the IME bar (#60)"
+
+## 2026-12-21: #314 — Die Tastatur trägt das App-Theme
+
+- **Welle-0-Sonde (7T, A03, Pixel 10a; hell + dunkel):** Ein Service ohne eigenes Theme
+  bekam auf dem Gerät den Framework-Default ohne Tag/Nacht-Schaltung — die Ursache des
+  unlesbaren IME-Dropdowns (`pitfalls/ime-field.md`, #44). Mit
+  `setTheme(R.style.Theme_PolishedRecognition_Plain)` als **erster** Anweisung in
+  `onCreate` **vor** `super.onCreate()` (danach wirft `InputMethodService.setTheme()`
+  `IllegalStateException`, SDK-Quelle API 36 Z. 1769–1774; `selectSystemTheme` behält ein
+  gesetztes Theme) ist der Dropdown in beiden Modi lesbar: hell `#212121` auf `#F0F0F3`
+  (14,16:1), dunkel `#FFFFFF` auf `#191C1E` (17,13:1) auf dem 7T; A03/Pixel analog.
+- **Tastatur-Layout und Code:** Wurzel `?android:attr/colorBackground` (opak, Owner-Entscheid
+  2), Text und Icon-Tints `?android:attr/textColorPrimary`, LLM-Checkbox verliert
+  `buttonTint` (nativ, Entscheid 4), Scrollbalken-Daumen `?android:attr/colorControlNormal`
+  (Q4: auf allen drei Geräten deckend, unterscheidbar, schwächer als der Vordergrund;
+  Schwelle Alpha ≥ 0x80), `applyAlpha()` liest nur `textColorPrimary` aus dem Theme-Kontext
+  und `recording_pulse_red` aus `R.color` — die redundanten `setTextColor`/`imageTintList`-
+  Zeilen sind weg. Die vier alten IME-Rollen (`recording_overlay`, `recording_text_primary`,
+  `recording_icon_tint`, `recording_divider`) sind gelöscht; der #44-Dropdown-Row trägt
+  Theme-Textfarbe ohne eigenen Hintergrund.
+- **Live-Moduswechsel (7T-Befund):** Auf OxygenOS bleiben bei lebendem IME-Service
+  (`onConfigurationChanged`, gleiche PID) die Framework-Attribute des Theme-Objekts im
+  alten Modus stehen (colorBackground/colorForeground/colorAccent/listDivider stale),
+  während A03 und Pixel sie aktualisieren. Deshalb wird der Input-View pro
+  `onCreateInputView` mit einem frischen `ContextThemeWrapper(this,
+  R.style.Theme_PolishedRecognition_Plain)` inflatiert (`uiContext`) und `applyAlpha()`
+  liest über diesen Kontext; damit trägt die Owner-Checkliste „Hell/Dunkel im offenen
+  Tastaturwechsel ohne Neustart" auch auf dem 7T.
+- **Q1/Q2/Q4:** Q1 = `colorForeground` + View-Alpha 0,3 für `SettingsDivider` und die
+  Workbench-Hairlines (`listDivider` bringt auf A03 18-dp-Insets und ist auf 7T/Pixel mit
+  12 % Alpha praktisch unsichtbar); Q2 = „Bleiben" (dunkle Toast-Pille in beiden Modi
+  lesbar, kein Widerspruch); Q4 = `colorControlNormal`. Die Entscheidungen stehen im
+  Issue-Kommentar zur Sonde.
+- **Abgelöst:** die eigene Tag/Nacht-Palette vom 2026-06-16
+  (`recording_overlay`/`recording_text_primary`/`recording_icon_tint`/`recording_divider`),
+  die expliziten Dropdown-Farben (schwarz auf weiß) und der #44-Pitfall in seiner alten
+  Form.

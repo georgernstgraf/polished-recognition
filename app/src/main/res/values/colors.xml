@@ -8,17 +8,8 @@
         recording_pulse_red       the recording red (owner decision 3)
         toast_strip_background    the owned toast strip (Q2: stays — the
         toast_strip_text          platform-toast look in both modes)
-        recording_overlay         \  the four legacy IME roles below are
-        recording_text_primary    |  TEMPORARY (wave-1 boundary B1): their
-        recording_icon_tint       |  consumers move to the IME theme in wave 2
-        recording_divider         /  and the roles are deleted with it.
     -->
 
-    <!-- Temporary IME roles (deleted in wave 2). -->
-    <color name="recording_overlay">#E6FFFFFF</color>
-    <color name="recording_text_primary">#000000</color>
-    <color name="recording_divider">#4D000000</color>
-    <color name="recording_icon_tint">#000000</color>
 
     <!-- #232, corrected by the owner's design decision (2026-12-01): the
          blink is an ALPHA wave — this colour stays STATIC while the alpha

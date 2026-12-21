@@ -5,13 +5,19 @@ description: The Workbench pages, the entry model, the polish sites and the reco
 tags: [knowledge, state, workbench]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-20T09:35:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-20T09:35:00Z }
-sources: ["#308", "#288", "#291", "#295", "#296", "#302", "#303", "#305", "#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270", "#271", "#279"]
+sources: ["#314", "#308", "#288", "#291", "#295", "#296", "#302", "#303", "#305", "#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270", "#271", "#279"]
 status: stable
 ---
 
 # Project State — Workbench
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #314 — Farben vom System: Trennlinien, Share-Platzhalter, Palette gelöscht (2026-12-21, umgesetzt)
+
+- `SettingsDivider` + `workbench_field_divider` + `workbench_bar_top_line`/`raw_bar_row_line`/`raw_bar_bottom_line` wechseln von `@color/text_secondary`/`@color/recording_divider` auf `?android:attr/colorForeground` mit `android:alpha="0.3"` (Q1-Rückfall; Höhen/Margins unverändert). `WorkbenchThemeTest` pinnt Maske (`?android:attr/colorBackground`), Rollen und 0,3-Alpha.
+- `ic_share_target_placeholder` ist `#FF000000`; `bar_share_direct` trägt `android:tint="?android:attr/textColorPrimary"` (erste Frame), `SharePair.showTarget` setzt den Theme-Tint für den Platzhalter zurück und `null` für ein echtes Logo; `WorkbenchShareTest` angepasst. `surface`/`surface_card`/`card_outline` aus beiden Paletten gelöscht; `WorkbenchLayoutPolicyTest`/`WorkbenchThemeTest` auf die neuen Rollen gezogen.
+- Doku: `CONVENTIONS.md`, `decisions/foundations.md`, `docs/design/ui/` (Mockup-Rollen).
 
 ## #308 — Sprach-Dropdown-Breite: echte Zeilenmessung + Sicherheitsmarge (2026-12-20, umgesetzt; am 7T abgenommen — Owner-Verdikt „perfect", Schließung mit diesem Commit)
 

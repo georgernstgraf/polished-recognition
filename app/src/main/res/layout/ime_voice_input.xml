@@ -10,7 +10,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:background="@color/recording_overlay"
+    android:background="?android:attr/colorBackground"
     android:paddingStart="12dp"
     android:paddingEnd="12dp"
     android:paddingTop="8dp"
@@ -39,7 +39,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text=""
-            android:textColor="@color/recording_text_primary"
+            android:textColor="?android:attr/textColorPrimary"
             android:textSize="13sp" />
 
     </com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView>
@@ -77,7 +77,7 @@
                 android:layout_width="36dp"
                 android:layout_height="36dp"
                 android:src="@drawable/ic_workbench"
-                android:tint="@color/recording_icon_tint"
+                android:tint="?android:attr/textColorPrimary"
                 android:background="@null"
                 android:contentDescription="@string/ime_workbench_desc"
                 android:scaleType="centerInside" />
@@ -87,7 +87,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text=""
-                android:textColor="@color/recording_text_primary"
+                android:textColor="?android:attr/textColorPrimary"
                 android:textSize="15sp"
                 android:layout_marginStart="8dp"
                 android:visibility="gone"
@@ -100,7 +100,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text=""
-            android:textColor="@color/recording_text_primary"
+            android:textColor="?android:attr/textColorPrimary"
             android:textSize="13sp"
             android:fontFamily="monospace"
             android:visibility="gone" />
@@ -109,8 +109,8 @@
              as the Workbench (collapsed = the selected language, 56-dp floor,
              ellipsis beyond the cap; opened = the widest option, via
              LanguageDropdownLayout). The platform Spinner's arrow/underline is
-             dropped in the IME overlay; the colors stay explicit because the
-             service context's theme is not readable (#44). -->
+             dropped; #314: the colours come from the IME theme (`setTheme`),
+             not from an own palette. -->
         <AutoCompleteTextView
             android:id="@+id/ime_language_spinner"
             android:layout_width="wrap_content"
@@ -125,19 +125,21 @@
             android:focusable="false"
             android:gravity="center_vertical"
             android:inputType="text"
-            android:textColor="@color/recording_text_primary"
+            android:textColor="?android:attr/textColorPrimary"
             android:textSize="14sp"
             android:background="@null"
             tools:ignore="LabelFor" />
 
+        <!-- #314 owner decision 4: the LLM checkbox is NATIVE — no own
+             buttonTint; checked shows the system accent, unchecked the quiet
+             control colour, the label stays the theme text colour. -->
         <CheckBox
             android:id="@+id/ime_llm"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/quick_llm"
-            android:textColor="@color/recording_text_primary"
-            android:textSize="13sp"
-            android:buttonTint="@color/recording_text_primary" />
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="13sp" />
 
     </com.georgernstgraf.polishedrecognition.ui.FlexRow>
 
@@ -154,7 +156,7 @@
             android:layout_weight="1"
             android:layout_height="72dp"
             android:src="@drawable/ic_keyboard"
-            android:tint="@color/recording_icon_tint"
+            android:tint="?android:attr/textColorPrimary"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/ime_switch_keyboard_desc"
             android:scaleType="centerInside"
@@ -167,7 +169,7 @@
             android:layout_weight="1"
             android:layout_height="72dp"
             android:src="@drawable/ic_backspace"
-            android:tint="@color/recording_icon_tint"
+            android:tint="?android:attr/textColorPrimary"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/ime_delete_word_desc"
             android:scaleType="centerInside"
@@ -180,7 +182,7 @@
             android:layout_weight="1"
             android:layout_height="72dp"
             android:src="@drawable/ic_delete_outline"
-            android:tint="@color/recording_icon_tint"
+            android:tint="?android:attr/textColorPrimary"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/ime_flush_desc"
             android:scaleType="centerInside"
@@ -198,7 +200,7 @@
             android:layout_weight="1"
             android:layout_height="72dp"
             android:src="@drawable/ic_pause"
-            android:tint="@color/recording_icon_tint"
+            android:tint="?android:attr/textColorPrimary"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/ime_pause_desc"
             android:scaleType="centerInside"
@@ -211,7 +213,7 @@
             android:layout_weight="1"
             android:layout_height="72dp"
             android:src="@drawable/ic_send"
-            android:tint="@color/recording_icon_tint"
+            android:tint="?android:attr/textColorPrimary"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/ime_send_desc"
             android:scaleType="centerInside"

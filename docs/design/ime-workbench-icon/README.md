@@ -15,7 +15,7 @@ Settings → About.
   choice" below)
 - Wired in: `app/src/main/res/layout/ime_voice_input.xml`
   (`ime_workbench_button`, 36 dp, `scaleType="centerInside"`, tinted by
-  `@color/recording_icon_tint`)
+  `?android:attr/textColorPrimary` (#314))
 - The drawable itself keeps `fillColor #FF000000`; the tint comes from the
   usage site — the `ic_settings.xml` convention it replaces.
 
@@ -85,7 +85,7 @@ pause, trash, backspace, the keyboard X, the old gear and a share glyph.
 | `variant-tools.svg` / `ic_workbench-variant-tools.xml` | #306 · tools | **wrench/tools glyph (shipped)** | owner-supplied SVG Repo tools icon (`tools-svgrepo.svg`), scaled from its 359.211 viewport to 24 dp / 24 viewport; one fill colour, one path |
 
 `preview.html` is the gallery: every variant at 24 dp (in a 36 dp button),
-36 dp and 1.5×, on `recording_overlay` with `recording_icon_tint` in the light
+36 dp and 1.5×, on `?android:attr/colorBackground` with `?android:attr/textColorPrimary` in the light
 and the dark theme, round 1 and round 2 grouped by family, plus the existing
 IME glyphs for the confusion check. `comparison.png` is the rendered light-theme
 strip of round 1 (A–E at 24 and 36 dp); `comparison-f.png`, `comparison-g.png`
@@ -167,13 +167,13 @@ repository root:
 ```bash
 cp docs/design/ime-workbench-icon/ic_workbench-variant-tools.xml \
    app/src/main/res/drawable/ic_workbench.xml
-# then keep android:tint="@color/recording_icon_tint" on the <vector> (the
+# then keep android:tint="?android:attr/textColorPrimary" on the usage <ImageButton> (the
 # variant files carry no tint — copy it back as in the #306 version).
 ./gradlew installRelease   # or assembleRelease
 ```
 
 Any `ic_workbench-variant-*.xml` works, round 1 or round 2. The expectation
-afterwards: 24 dp glyph, one fill colour, `android:tint="@color/recording_icon_tint"`
+afterwards: 24 dp glyph, one fill colour `#FF000000`, `android:tint="?android:attr/textColorPrimary"` at the usage site
 stays on the drawable (copy it back if the variant file has none). The `variant-*.xml`
 files deliberately live **outside** `res/` — inside it AAPT would package all
 fourteen as unused resources (pinned by V11 of the issue work).

@@ -5,12 +5,6 @@
       XmlColorPolicyTest rule 4. Only the allow-listed exceptions live here.
     -->
 
-    <!-- Temporary IME roles (deleted in wave 2). -->
-    <color name="recording_overlay">#E6000000</color>
-    <color name="recording_text_primary">#FFFFFF</color>
-    <color name="recording_divider">#4DFFFFFF</color>
-    <color name="recording_icon_tint">#FFFFFF</color>
-
     <!-- #232, night twin — #FF1744 is the punchy replacement for the #FF8A80
          the owner read as "grausliches Rosa". The blink is an ALPHA wave; the
          colour stays static. Owner decision 3 (#314): the recording red stays

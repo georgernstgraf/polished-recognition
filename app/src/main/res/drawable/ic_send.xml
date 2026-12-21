@@ -3,7 +3,7 @@
   #295/#304: the IME Send button — the #295 dart/arrow shape, rotated so
   its tip points straight right (owner: "dessen Form will ich, aber genau
   nach rechts") in one fill colour `#FF000000`; the IME tints it at the
-  usage site (`android:tint="@color/recording_icon_tint"`).
+  usage site (`android:tint="?android:attr/textColorPrimary"`).
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"

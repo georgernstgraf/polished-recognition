@@ -5,11 +5,18 @@ description: The keyboard surface, its output control, the palette and the dicta
 tags: [knowledge, state, ime-field]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-20T09:35:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-20T09:35:00Z }
-sources: ["#308", "#304", "#232", "#231", "#229", "#222", "#213"]
+sources: ["#314", "#308", "#304", "#232", "#231", "#229", "#222", "#213"]
 status: stable
 ---
 
 # Project State — IME and the Target Field
+
+## #314 — Welle 0/2: Die Tastatur trägt das App-Theme, Systemfarben statt Palette (2026-12-21, umgesetzt; Owner-Check offen)
+
+- **Welle 0:** `PolishedVoiceInputIME.onCreate` ruft `setTheme(R.style.Theme_PolishedRecognition_Plain)` vor `super.onCreate()`; `ImeThemeTrace` schreibt `theme-colors` (Modus, Framework-Rollen, rasterisierter `listDivider`, `Theme.DeviceDefault.DayNight`-Basis) bei Start und `onConfigurationChanged`. Probe auf 7T/A03/Pixel 10a in hell + dunkel (Zahlen und Screenshots in den Issue-Kommentaren). `ImeThemeTest`/`ImeLanguageDropdownTest` decken das Setzen/den Theme-Row; die #44-Schwarz-auf-Weiß-Zeile ist weg.
+- **Welle 2:** `ime_voice_input.xml` + `layout-land` ohne `@color/`-Verweise: Wurzel `?android:attr/colorBackground` (opak), Texte/Icons `?android:attr/textColorPrimary`, LLM-Checkbox ohne `buttonTint` (nativ, Owner-Entscheid 4). `ime_scrollbar_thumb` = `?android:attr/colorControlNormal` (Q4). `applyAlpha()` liest nur `textColorPrimary` aus dem Theme-Kontext und `recording_pulse_red` aus `R.color`; die redundanten `setTextColor`/`imageTintList`-Zeilen sind gelöscht, Puls + PAUSED-Restore bleiben. Die vier IME-Rollen (`recording_overlay`, `recording_text_primary`, `recording_icon_tint`, `recording_divider`) sind aus beiden `colors.xml` gelöscht; Allow-Liste nur noch `recording_pulse_red` + Toast-Palette (Q2 „Bleiben"). **7T-Befund:** OxygenOS hält die Framework-Attribute des Service-Theme nach einem Live-Moduswechsel stale — `onCreateInputView` inflatiert deshalb mit frischem `ContextThemeWrapper` (`uiContext`), `applyAlpha` nutzt ihn; A03/Pixel aktualisieren selbst. `ImeBlinkScopeTest` auf Theme-Auflösung und natives Checkbox umgestellt, `ImePauseButtonLayoutTest` auf `?android:attr/textColorPrimary`.
+- **Beobachtung außerhalb #314 (Pixel 10a, Android 17):** Edge-to-Edge schiebt den Settings-/Advanced-Titel unter die Statusleiste — nicht angefasst, im Issue-Kommentar notiert.
+- **Offen:** Owner-Gerätecheck #314 (7T + A03, hell + dunkel; Checkliste im Issue), `owner-verdict`.
 
 ## #308 — IME-Oberzeile als FlexRow, Landscape-Einzeile, geteilter Sprach-Dropdown, Ring volldeckend (2026-12-20, umgesetzt; am 7T abgenommen — Owner-Verdikt „perfect", Schließung mit diesem Commit)
 

@@ -338,9 +338,9 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #302: ONE bar remains (`raw_bar_top`), its root a vertical container
-     * with a 2-dp `recording_divider` hairline above and below the ONE pill.
-     * The field divider stays the bold 4-dp break between the fields.
+     * #302/#314: ONE bar remains (`raw_bar_top`), its root a vertical container
+     * with a 2-dp foreground hairline (30 % alpha, Q1) above and below the ONE
+     * pill. The field divider stays the bold 4-dp break between the fields.
      */
     @Test
     fun `one top bar carries its lines and the pill in order`() {
@@ -446,8 +446,8 @@ class WorkbenchLayoutPolicyTest {
             "bar_share_direct",
         ).inOrder()
 
-        // #303: the portrait row-break hairline — 1 dp candidate,
-        // recording_divider, full pill width, no margins, GONE by default.
+        // #303/#314: the portrait row-break hairline — 1 dp candidate,
+        // colorForeground @ 30 % alpha, full pill width, no margins, GONE by default.
         val rowLine = parse(rawBarLayout)
             .firstOrNull { it.attributes["android:id"] == "@+id/raw_bar_row_line" }
             ?: throw AssertionError("workbench_bar_raw.xml declares no raw_bar_row_line")

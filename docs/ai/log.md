@@ -826,3 +826,10 @@
 ## 2026-12-21 — #312 Patch-Release 1.7.3 (10703) ausgeliefert
 
 Bump `808ee4e`, Pin `fdc7531`, Tag `v1.7.3`; build.yml `50722565740`, release.yml `50723430813` (Play Alpha `Successfully committed 17741777125648208600`), fdroid-apk.yml `50723430821` grün; #310-Tag-Watch eingelöst (nur `[DEP0040]`/`[DEP0169]` im Play-Upload, kein `'track'`, neue Majors in beiden Logs); GitHub-Release AAB 2.059.050 B + APK 2.724.380 B; drei Geräte in place auf 1.7.3/10703; F-Droid noch 1.6.2 (10602). Details: HANDOFF.md, STATE.md, state/build-release.md.
+
+## 2026-12-21 — #314 System-Theme statt eigener Palette (Wellen 0–2)
+
+- **Update**: `CONVENTIONS.md` — Abschnitt „Contrast gates" durch „Farben gehören dem Betriebssystem" ersetzt (Ein-Zeilen-Regel, Allow-Liste, Tastatur-Theme, Regelwerk 1–7, Icon-Tint-Regel, Q1/Q4/Q2); UI-Patterns/Blink/Workbench/Hilfe/UnusedResources nachgezogen.
+- **Update**: `decisions/foundations.md` (neuer Eintrag „Farben gehören dem Betriebssystem", löst Textpalette/3,0:1/ruhige Kontrolllinie/warme Palette ab), `decisions/ime-field.md` („Die Tastatur trägt das App-Theme", Welle-0-Befund, OxygenOS-Stale-Theme, löst Tag/Nacht-Palette/Dropdown-Farben ab).
+- **Update**: `pitfalls/ime-field.md` (#44-Dropdown-Ursache neu gefasst: fehlendes IME-Theme, `setTheme` vor `super.onCreate`; neue OxygenOS-Stale-Theme-Falle mit frischem `ContextThemeWrapper`; Icon-Tint-Bullets auf `#FF000000` + Theme-Tint gezogen), `ARCHITECTURE.md` (IME-/Workbench-/Theme-Rollen), `STATE.md`, `state/ime-field.md`, `state/workbench.md`, `state/settings.md`, `HANDOFF.md`, `docs/FEATURES.md`-Satz.
+- **Doku/Mockup**: `docs/design/ui/ime.html`, `workbench.html`, `workbench.css.sketch`, `README.md` (gelöschte Rollen → Theme-Rollen), `docs/help.html` (transparente Seitenfläche im App-Kontext). Welle-0-Sonde auf 7T/A03/Pixel 10a dokumentiert in den Issue-Kommentaren 7903990098, 7905761966, 7906093538.

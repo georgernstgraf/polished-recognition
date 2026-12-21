@@ -18,10 +18,12 @@
   ships NO contrast detector (`lint-checks-32.1.1.jar` contains no `*Contrast*`
   class; `TextContrast` is reported as an unknown issue id). The declaration is
   therefore inert today and only takes effect once the toolchain carries the check
-  again. The effective contrast gate in this repository is `XmlColorPolicyTest`
-  (palette parity + `recording_*` pairs, both modes) together with the #161/#162
-  audits. The `UnknownIssueId` ignore below exists solely so that this forward-
-  looking declaration does not turn into a permanent lint config warning.
+  again. #314: readability is inherited from the system theme (owner decision
+  1), so the effective colour gate in this repository is `XmlColorPolicyTest`
+  rules 1-7 (theme-neutral theme, allow-list colours, Kotlin scan) together
+  with the mechanical audit in `ContrastGate`. The `UnknownIssueId` ignore
+  below exists solely so that this forward-looking declaration does not turn
+  into a permanent lint config warning.
 -->
 <lint>
     <issue id="TextContrast" severity="error" />
@@ -58,26 +60,18 @@
       per-domain exceptions.
 
       `Overdraw` — the flagged root of `res/layout/ime_voice_input.xml` paints
-      `@color/recording_overlay`, which is 90 % opaque BY DESIGN (`#E6FFFFFF` /
-      `#E6000000`). Lint infers the shared activity theme
-      `Theme.PolishedRecognition.Plain` (`res/values/themes.xml`), worn by the
-      Workbench, Settings and Help activities; nulling its `windowBackground` would
-      change or blank three activities, and giving the IME its own theme is a visual
-      decision for the owner, not a lint tidy.
+      `?android:attr/colorBackground` OPAQUE on purpose (#314 owner decision 2:
+      the keyboard stands opaque on the system background, nothing shines
+      through). The keyboard window is NOT the activity window: lint infers
+      the shared activity theme and counts the IME root against the app
+      window, but the IME draws its own input-method window, so there is no
+      activity window beneath it to overdraw. The opaque root is the required
+      design ground, not a defect.
     -->
     <issue id="InsecureBaseConfiguration">
         <ignore path="src/main/res/xml/network_security_config.xml" />
     </issue>
     <issue id="Overdraw">
         <ignore path="src/main/res/layout/ime_voice_input.xml" />
-        <!-- #238: the Workbench root paints the palette's `@color/surface`
-             (warm paper / warm charcoal) while the theme keeps its neutral
-             windowBackground for every other activity — the same reasoning
-             as the IME entry above: nulling the THEME background would
-             change three activities that share it, and giving the Workbench
-             its own theme is a visual decision, not a lint tidy. One
-             full-screen overdraw layer is the price of a per-screen palette
-             ground; the owner's design choice wins. -->
-        <ignore path="src/main/res/layout/activity_workbench.xml" />
     </issue>
 </lint>

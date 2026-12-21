@@ -9,6 +9,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
@@ -20,6 +21,8 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.ContextThemeWrapper
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.LinearInterpolator
@@ -55,6 +58,7 @@ import com.georgernstgraf.polishedrecognition.ui.PermissionTrampolineActivity
 import com.georgernstgraf.polishedrecognition.ui.SettingsHintActivity
 import com.georgernstgraf.polishedrecognition.ui.Toasts
 import com.georgernstgraf.polishedrecognition.ui.WorkbenchActivity
+import com.georgernstgraf.polishedrecognition.ui.themeColorStateList
 
 /**
  * Open for the Robolectric tests: they subclass the service to record what it
@@ -67,6 +71,17 @@ open class PolishedVoiceInputIME : InputMethodService() {
     private lateinit var settings: SettingsStore
 
     private var rootView: View? = null
+    /**
+     * #314: the context the input view is inflated with — a FRESH
+     * `ContextThemeWrapper` per [onCreateInputView]. The probe showed that on
+     * OxygenOS the service's own theme keeps its framework colour attributes
+     * from the mode it was resolved in (stale after a day/night switch, while
+     * AOSP/Samsung update them); a fresh wrapper re-resolves them against the
+     * current configuration, so the keyboard, its popup and the pulse paints
+     * follow a live mode switch. Falls back to the service before the view
+     * exists.
+     */
+    private var uiContext: Context? = null
     private var lastInsets: ImeWindowInsets.Paddings? = null
     /** #216: the XML base the inset listener was built with (per-show diagnostic). */
     private var insetBase: ImeWindowInsets.Paddings? = null
@@ -311,7 +326,10 @@ open class PolishedVoiceInputIME : InputMethodService() {
     // attaches it to the input-method window afterwards.
     @SuppressLint("InflateParams")
     override fun onCreateInputView(): View {
-        val view = layoutInflater.inflate(R.layout.ime_voice_input, null)
+        // #314: fresh theme wrapper per view (see [uiContext]).
+        val themed = ContextThemeWrapper(this, R.style.Theme_PolishedRecognition_Plain)
+        uiContext = themed
+        val view = LayoutInflater.from(themed).inflate(R.layout.ime_voice_input, null)
         rootView = view.findViewById(R.id.ime_root)
         applyImeWindowInsets(rootView!!)
         // #222: the owned toast strip — DOCKED as the first child of the bar
@@ -2139,31 +2157,27 @@ open class PolishedVoiceInputIME : InputMethodService() {
      */
     internal fun applyAlpha() {
         val state = controller.state
-        val base = resources.getColor(R.color.recording_text_primary, theme)
-        val foreground = resources.getColor(R.color.recording_icon_tint, theme)
-        val pulse = resources.getColor(R.color.recording_pulse_red, theme)
-        val iconTint = android.content.res.ColorStateList.valueOf(foreground)
+        // #314: the foreground is the system text role of the active IME
+        // theme (fresh wrapper after a config change); only the recording red
+        // stays an own colour (the one R.color read in this class).
+        val themeContext = uiContext ?: this
+        val foreground = themeContext.themeColorStateList(
+            android.R.attr.textColorPrimary
+        ).defaultColor
+        val pulse = themeContext.resources.getColor(
+            R.color.recording_pulse_red, themeContext.theme
+        )
         // The calm rows: full opacity in every state, neutral colours only —
-        // no red on the config row, the action icons or the transcript.
+        // no red on the config row, the action icons or the transcript. The
+        // text/icon colours come from the XML theme roles; nothing here
+        // repeats them (the LLM checkbox is native, owner decision 4).
         rowTop?.alpha = PulseAlphaPolicy.FULL
         rowButtons?.alpha = PulseAlphaPolicy.FULL
-        workbenchButton?.imageTintList = iconTint
-        recTimer?.setTextColor(base)
-        stageText?.setTextColor(base)
-        transcriptView?.setTextColor(base)
-        llmCheckbox?.setTextColor(base)
-        llmCheckbox?.buttonTintList = android.content.res.ColorStateList.valueOf(base)
-        // #232/#308: the language field is a TextView itself now
-        // (AutoCompleteTextView) — keep it on the neutral reading colour.
-        languageSpinner?.setTextColor(base)
-        sendButton?.imageTintList = iconTint
-        switchButton?.imageTintList = iconTint
-        deleteWordButton?.imageTintList = iconTint
-        flushButton?.imageTintList = iconTint
-        // #304/#308: ONLY the inner disc of the pause indicator pulses; the ring
-        // is static, fully opaque foreground. The pause button's own tint is NOT
-        // rewritten here (B1 — the XML foreground tint serves the vector
-        // glyphs in IDLE/PROCESSING, the drawable ignores it).
+        // #304/#308: ONLY the inner disc of the pulse indicator carries the
+        // state colour: red in RECORDING, the foreground otherwise, with the
+        // #232 alpha breath. The ring is static, fully opaque foreground. The
+        // pause button's own theme tint serves the vector glyphs and is not
+        // rewritten here (B1 — the drawable ignores it).
         pauseIndicator?.let { indicator ->
             indicator.setRingColour(foreground)
             indicator.setInnerColour(PulseColorPolicy.target(state, foreground, pulse))

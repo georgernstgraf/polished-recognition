@@ -1,10 +1,10 @@
 :root {
-    --theme-background: #F2EDE3;   /* surface — das Papier der Seite und die Maske der zwei Leisten */
-    --theme-linie: #E0D5BF;        /* card_outline — der Haarstrich (Rahmen der Galerie) */
-    --theme-text: #212121;         /* textColorPrimary — Schrift und Icons der Leisten */
-    --theme-text-dezent: #4A4A4A;  /* textColorSecondary — Stempel, Lesekopie */
-    --theme-text-grau: #666666;    /* textColorTertiary — der Leer-Hinweis */
-    --trennstrich: #4D000000;      /* recording_divider — der Strich zwischen zwei Nachbarn */
+    --theme-background: #F0F0F3;   /* ?android:attr/colorBackground — der Theme-Grund (Seite + Maske der Leiste, #314) */
+    --theme-linie: #E0D5BF;        /* Galerie-Rahmen (Mockup-eigen; keine App-Rolle mehr, #314) */
+    --theme-text: #212121;         /* ?android:attr/textColorPrimary — Schrift und Icons der Leisten */
+    --theme-text-dezent: #4A4A4A;  /* ?android:attr/textColorSecondary — Stempel, Lesekopie */
+    --theme-text-grau: #666666;    /* ?android:attr/textColorTertiary — der Leer-Hinweis */
+    --trennstrich: #4D191C1E;      /* ?android:attr/colorForeground @ 30 % (#314 Q1) — der Strich zwischen zwei Nachbarn */
 }
 
 leftover { display: none; }

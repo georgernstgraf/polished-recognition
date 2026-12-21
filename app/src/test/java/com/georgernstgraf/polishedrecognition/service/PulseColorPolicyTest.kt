@@ -15,7 +15,7 @@ import org.junit.Test
  */
 class PulseColorPolicyTest {
 
-    private val foreground = 0xFF212121.toInt() // neutral foreground, light theme
+    private val foreground = 0xFF212121.toInt() // an arbitrary theme foreground
     private val red = 0xFFD50000.toInt() // recording_pulse_red, light variant
 
     @Test

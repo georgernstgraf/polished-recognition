@@ -4,7 +4,7 @@ title: Project State — Settings
 description: The settings overview, its four category screens and the draft/apply save model.
 tags: [knowledge, state, settings]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-17T17:20:31Z }
-sources: ["#223", "#219", "#212", "#153", "#214", "#215"]
+sources: ["#314", "#223", "#219", "#212", "#153", "#214", "#215"]
 verified: { by: opencode/knowledge-persistence, at: 2026-12-17T17:20:31Z }
 status: stable
 ---
@@ -13,6 +13,12 @@ status: stable
 
 The settings surface as its own theme since #212 (the overview + the four category
 screens). Sections are verbatim, newest first.
+
+## #314 — Settings erben die Systemfarben, Hilfe-Seite transparent (2026-12-21, umgesetzt)
+
+- `Theme.PolishedRecognition.Plain` setzt nur noch `windowNoTitle`/`windowActionBar`; die `res/color/text_*`-Selektoren und `control_quiet` sind gelöscht, Settings-Schrift/Steuerelemente/Checkboxen folgen `Theme.DeviceDefault.DayNight` (Tags + Nacht, OEM + Custom Theme). `SettingsDivider` = `?android:attr/colorForeground` @ 0.3 (Q1). `help_chip` Stroke = `?android:attr/textColorSecondary`; `ic_edit` ist `#FF000000` mit `android:tint="?android:attr/textColorPrimary"` am `edit_button` (behebt den weißen Stift auf heller Zeile).
+- `HelpActivity` setzt den WebView-Hintergrund auf `Color.TRANSPARENT`; `docs/help.html` setzt mit `?theme=` die Seitenfläche transparent (`html.app`), Text/Karten bleiben die Web-Insel mit eigener Hell/Dunkel-CSS-Palette (Website ohne `?theme` behält `--bg`). Nur Stufe 1 (F2), keine CSS-Systemfarben-Bridge.
+- `ThemeColors.kt`: `Color.GRAY`-Rückfall durch Fail-fast ersetzt, KDoc neu. `AdvancedActivity`-Pfad geprüft (`ThemeColorResolutionTest` grün). `TextPaletteContrastTest`/`SurfacePaletteContrastTest` gelöscht; `ContrastGate` schuldet nur Mechanik, `ThemeContrastAudit*` drucken weiter.
 
 ## #223 — import/export plaintext config (2026-11-28, implemented; owner device check passed 2026-12-17, closed)
 

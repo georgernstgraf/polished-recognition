@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- #232: the transcript's scrollbar thumb — always visible (the ScrollView
-     is fadeScrollbars=false), so the owner sees there is more text above
-     while the newest tail stays in view. -->
+<!-- #232/#314 Q4: the transcript's scrollbar thumb — always visible (the
+     ScrollView is fadeScrollbars=false), so the owner sees there is more text
+     above while the newest tail stays in view. The colour is the system
+     control role (`?android:attr/colorControlNormal`; the wave-0 probe showed
+     it opaque and visibly weaker than the foreground on A03, 7T and Pixel). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@color/recording_divider" />
+    <solid android:color="?android:attr/colorControlNormal" />
     <corners android:radius="3dp" />
     <size android:width="3dp" />
 </shape>
