@@ -276,6 +276,12 @@ open class PolishedVoiceInputIME : InputMethodService() {
     }
 
     override fun onCreate() {
+        // #314 wave 0: the theme must stand before the keyboard window and its
+        // views are created. InputMethodService.onCreate() installs the
+        // framework default (Theme.DeviceDefault.InputMethod), and setTheme()
+        // after onCreate() throws IllegalStateException — so the app theme goes
+        // first, derived from Theme.DeviceDefault.DayNight like the activities.
+        setTheme(R.style.Theme_PolishedRecognition_Plain)
         super.onCreate()
         val app = application as PolishedRecognitionApp
         controller = app.voiceSessionController
@@ -287,6 +293,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
             this, "onCreate",
             "state=${controller.state} restored=$restoredSnapshot"
         )
+        ImeThemeTrace.log(this, "onCreate")
     }
 
     /**
@@ -754,6 +761,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
         // instance's onStartInputView recognize the rotation.
         (application as PolishedRecognitionApp).imeConfigChangeMs = SystemClock.uptimeMillis()
         ImeLifecycleTrace.log(this, "onConfigurationChanged")
+        ImeThemeTrace.log(this, "onConfigurationChanged")
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {

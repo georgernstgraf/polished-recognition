@@ -2,8 +2,6 @@ package com.georgernstgraf.polishedrecognition.service
 
 import android.Manifest
 import android.app.Application
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.os.Looper
 import android.text.TextUtils
 import android.view.View
@@ -41,8 +39,9 @@ import org.robolectric.Shadows.shadowOf
  *   option (the seam is overridden for Robolectric's constant text metric);
  * - selection writes the global `settings.targetLanguage` (null for
  *   `NONE_TARGET_LANGUAGE`);
- * - the rows keep the service-context black-on-white layout
- *   (`ime_spinner_dropdown_item.xml`, #44);
+ * - the rows follow the IME theme (`ime_spinner_dropdown_item.xml`: theme
+ *   text colour, no own background — the popup supplies it; #314 wave 0
+ *   retired the #44 black-on-white workaround once the IME had a theme);
  * - disabled/dimmed when the LLM is off or forced raw (unchanged #154/#168).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -182,17 +181,22 @@ class ImeLanguageDropdownTest {
     }
 
     @Test
-    fun `the dropdown rows stay black on white in the service context`() {
+    fun `the dropdown rows follow the IME theme`() {
         val field = openField()
         val adapter = field.adapter as LanguageDropdownAdapter
         val row = adapter.getView(0, null, FrameLayout(service))
 
-        // The IME row layout is the single black-on-white TextView (#44) — not
-        // the theme-coloured Workbench row.
+        // #314 wave 0: the row takes textColorPrimary from the IME theme and
+        // leaves the background to the popup — no baked black-on-white (#44).
         assertThat(row).isInstanceOf(TextView::class.java)
-        assertThat((row as TextView).currentTextColor).isEqualTo(Color.BLACK)
-        val background = row.background as ColorDrawable
-        assertThat(background.color).isEqualTo(Color.WHITE)
+        val attrs = service.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
+        val expected = try {
+            attrs.getColorStateList(0)!!.defaultColor
+        } finally {
+            attrs.recycle()
+        }
+        assertThat((row as TextView).currentTextColor).isEqualTo(expected)
+        assertThat(row.background).isNull()
         assertThat(row.findViewById<TextView>(R.id.language_name)).isSameInstanceAs(row)
     }
 

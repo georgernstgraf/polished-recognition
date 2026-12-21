@@ -389,11 +389,11 @@ class XmlColorPolicyTest {
         val RAW_LITERAL = Regex("#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{3})(?![0-9A-Fa-f])")
 
         /**
-         * The ONE deliberate raw-literal file: the language dropdown must keep black-on-white
-         * regardless of the theme (#44) — a themed dropdown row renders unreadable on the
-         * dark OxygenOS spinner. Pinned here instead of silently tolerated.
+         * Empty since #314 wave 0: the IME language dropdown row takes its text colour from
+         * the theme like every other layout and carries no own background (the popup supplies
+         * it). The probe proved the black-on-white workaround (#44) was a missing IME theme.
          */
-        val RAW_LITERAL_ALLOWED = setOf("ime_spinner_dropdown_item.xml")
+        val RAW_LITERAL_ALLOWED = emptySet<String>()
     }
 
     /** Every layout and xml resource, sorted for a stable failure message. */
