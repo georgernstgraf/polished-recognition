@@ -8,8 +8,7 @@
   `?attr/`. The 6dp radius follows the #191 leftovers-banner precedent.
 
   The text colour itself is NOT set here — buttons inherit the theme's
-  textColorPrimary selector (@color/text_primary), which dims disabled text
-  to the measured #161 palette.
+  textColorPrimary selector from the system theme (#314).
 -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="?android:attr/colorControlHighlight">

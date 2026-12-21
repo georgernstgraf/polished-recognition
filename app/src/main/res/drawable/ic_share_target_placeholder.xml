@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  #295: the share pair's DUMMY — the paper airplane shown until the first
-  direct-share pick (owner: "beim ersten Mal brauchen wir da ein dummy"),
-  in the theme text role (`@color/text_primary_enabled`) and untinted like
-  the real logo it stands in for. ui/SharePair swaps it for the remembered
-  app's logo on the first pick and back on forget/failure.
+  #295/#314: the share pair's DUMMY — the paper airplane shown until the
+  first direct-share pick (owner: "beim ersten Mal brauchen wir da ein
+  dummy"). One colour `#FF000000`; the tint comes from the usage site
+  (`?android:attr/textColorPrimary` on `bar_share_direct`, or the code tint
+  in ui/SharePair), exactly like every other monochrome vector. ui/SharePair
+  swaps it for the remembered app's logo on the first pick and back on
+  forget/failure.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
@@ -12,6 +14,6 @@
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="@color/text_primary_enabled"
+        android:fillColor="#FF000000"
         android:pathData="M21.5,2.5L2.5,11L9.6,13.6ZM21.5,2.5L9.6,13.6L12.3,21.2Z" />
 </vector>

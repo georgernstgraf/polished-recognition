@@ -374,8 +374,10 @@ class WorkbenchLayoutPolicyTest {
             .that(divider.attributes["android:layout_marginTop"]).isEqualTo("8dp")
         assertWithMessage("the divider has 8dp margin below (#291 Q1)")
             .that(divider.attributes["android:layout_marginBottom"]).isEqualTo("8dp")
-        assertWithMessage("the divider wears the recording_divider role (#291 Q1)")
-            .that(divider.attributes["android:background"]).isEqualTo("@color/recording_divider")
+        assertWithMessage("the divider wears the foreground role at 30 % alpha (#291 Q1 / #314 Q1)")
+            .that(divider.attributes["android:background"]).isEqualTo("?android:attr/colorForeground")
+        assertWithMessage("the divider is faded to 30 % alpha (#314 Q1)")
+            .that(divider.attributes["android:alpha"]).isEqualTo("0.3")
 
         val rawRoot = parse(rawBarLayout).first()
         assertWithMessage("the bar's outer root is a vertical LinearLayout (#302)")
@@ -407,8 +409,10 @@ class WorkbenchLayoutPolicyTest {
                 .that(line.attributes["android:layout_height"]).isEqualTo("2dp")
             assertWithMessage("$id spans the mask width (#302 Q3)")
                 .that(line.attributes["android:layout_width"]).isEqualTo("match_parent")
-            assertWithMessage("$id wears recording_divider (#302 Q3)")
-                .that(line.attributes["android:background"]).isEqualTo("@color/recording_divider")
+            assertWithMessage("$id wears the foreground role at 30 % alpha (#302 Q3 / #314 Q1)")
+                .that(line.attributes["android:background"]).isEqualTo("?android:attr/colorForeground")
+            assertWithMessage("$id is faded to 30 % alpha (#314 Q1)")
+                .that(line.attributes["android:alpha"]).isEqualTo("0.3")
             assertWithMessage("$id carries no margins (#302 Q3)")
                 .that(line.attributes.keys.any { it.startsWith("android:layout_margin") })
                 .isFalse()
@@ -453,8 +457,10 @@ class WorkbenchLayoutPolicyTest {
             .that(rowLine.attributes["android:layout_height"]).isEqualTo("1dp")
         assertWithMessage("raw_bar_row_line spans the pill's inner width (#303)")
             .that(rowLine.attributes["android:layout_width"]).isEqualTo("match_parent")
-        assertWithMessage("raw_bar_row_line wears recording_divider (#303)")
-            .that(rowLine.attributes["android:background"]).isEqualTo("@color/recording_divider")
+        assertWithMessage("raw_bar_row_line wears the foreground role at 30 % alpha (#303 / #314 Q1)")
+            .that(rowLine.attributes["android:background"]).isEqualTo("?android:attr/colorForeground")
+        assertWithMessage("raw_bar_row_line is faded to 30 % alpha (#314 Q1)")
+            .that(rowLine.attributes["android:alpha"]).isEqualTo("0.3")
         assertWithMessage("raw_bar_row_line carries no margins (#303)")
             .that(rowLine.attributes.keys.any { it.startsWith("android:layout_margin") }).isFalse()
         assertWithMessage("raw_bar_row_line starts GONE (landscape default, #303)")
@@ -1245,7 +1251,7 @@ class WorkbenchLayoutPolicyTest {
 
         val dividerViews = allWorkbenchLayouts().filter { element ->
             element.name == "View" &&
-                element.attributes["android:background"] == "@color/recording_divider"
+                element.attributes["android:background"] == "?android:attr/colorForeground"
         }
         assertWithMessage(
             "the divider VIEWS are the field divider and the two 2-dp hairlines (#302):\n" +

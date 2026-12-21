@@ -2,6 +2,7 @@ package com.georgernstgraf.polishedrecognition.service
 
 import android.content.res.ColorStateList
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
@@ -21,11 +22,15 @@ import kotlin.math.roundToInt
  * the foreground colour pulsing at half opacity in PROCESSING. The ring
  * itself never pulses or changes colour.
  *
- * **Tint is deliberately ignored** (#304, B1): the ImageButton keeps
- * `android:tint="@color/recording_icon_tint"` for the IDLE/PROCESSING vector
- * glyphs (`ic_resume`/`ic_pause`), but this drawable draws exclusively with
- * its own paints. `setTintList`/`setTint`/`setColorFilter` are no-ops so the
- * XML tint cannot distort the ring or the disc colour.
+ * **Tint is deliberately ignored** (#304, B1): the ImageButton keeps a
+ * theme tint for the IDLE/PROCESSING vector glyphs (`ic_resume`/`ic_pause`),
+ * but this drawable draws exclusively with its own paints.
+ * `setTintList`/`setTint`/`setColorFilter` are no-ops so the XML tint cannot
+ * distort the ring or the disc colour.
+ *
+ * #314: the start colours are [Color.TRANSPARENT] until [setRingColour] /
+ * [setInnerColour] configure them; `applyAlpha()` runs before every draw, so
+ * the unconfigured paints are never on screen.
  */
 class PauseIndicatorDrawable(private val density: Float) : Drawable() {
 
@@ -56,8 +61,8 @@ class PauseIndicatorDrawable(private val density: Float) : Drawable() {
         style = Paint.Style.FILL
     }
 
-    private var ringColour = 0xFFFFFFFF.toInt()
-    private var innerColour = 0xFFFFFFFF.toInt()
+    private var ringColour = Color.TRANSPARENT
+    private var innerColour = Color.TRANSPARENT
     private var innerAlpha = 1f
 
     init {

@@ -9,19 +9,26 @@ import java.io.File
 import javax.xml.parsers.SAXParserFactory
 
 /**
- * #295 (Code-Review B1): `ic_delete_outline` carries no tint of its own
- * (`strokeColor #FF000000` only) — every usage site must tint it, otherwise
- * the outline paints raw black on the dark night dialog. Shared consumers:
- *  - IME flush button (`ime_voice_input.xml`, `@color/recording_icon_tint`),
- *  - the two Workbench bars (`?android:attr/textColorPrimary`),
- *  - the "Manage custom languages" dialog (`item_manage_language.xml`,
- *    `?android:attr/textColorPrimary`),
- *  - the language dropdown row (`item_language_dropdown.xml`; tinted in
- *    code by `LanguageDropdownAdapter`: `delete.imageTintList = label.textColors`).
+ * #295 B1, generalised by #314: every MONOCHROME vector (all path colours are
+ * the canonical `#FF000000` placeholder / `@android:color/transparent`) carries
+ * a theme tint at every usage site — `android:tint="?android:attr/…"` in the
+ * layout, or a documented, pinned code tint (a foreign app's remembered logo
+ * keeps its own colours, so the direct share slot drops the tint for it).
  *
- * Static XML check: every element using the drawable as `android:src` needs
- * an `android:tint` — or it must be the explicit code-tinted dropdown row,
- * and that code tint is pinned to still exist.
+ * Self-themed vectors (`ic_eye` / `ic_eye_off` paint `?android:attr/…`
+ * directly in the path) are excluded: they carry their role inside the file.
+ *
+ * Wave-1 boundary B1: the IME layouts still wear the temporary
+ * `@color/recording_icon_tint`; wave 2 moves them to
+ * `?android:attr/textColorPrimary` and removes this allow-list.
+ *
+ * Pinned code tints (the rule fails if any of these lines disappears):
+ *  - `LanguageDropdownAdapter`: delete_button (item_language_dropdown.xml),
+ *    `delete.imageTintList = label.textColors`
+ *  - `FieldToggle`: chevron (workbench_field_toggle.xml),
+ *    `chevron.imageTintList = tintSource.imageTintList`
+ *  - `SharePair`: glyph (workbench_bar_raw.xml `bar_share_pick`),
+ *    `pick.imageTintList = tintSource.imageTintList`
  */
 class DeleteIconTintPolicyTest {
 
@@ -30,6 +37,7 @@ class DeleteIconTintPolicyTest {
         val line: Int,
         val name: String,
         val attributes: Map<String, String>,
+        val pathColours: MutableList<String> = mutableListOf(),
     )
 
     private fun moduleDir(): File {
@@ -82,51 +90,124 @@ class DeleteIconTintPolicyTest {
         return elements
     }
 
-    @Test
-    fun `every ic_delete_outline usage is tinted at its usage site`() {
-        val layoutDir = File(moduleDir(), "src/main/res/layout")
-        val adapter = File(
-            moduleDir(),
-            "src/main/java/com/georgernstgraf/polishedrecognition/ui/LanguageDropdownAdapter.kt",
-        ).readText()
-        assertWithMessage(
-            "LanguageDropdownAdapter must still tint the dropdown's delete button in code"
-        ).that(adapter).contains("delete.imageTintList = label.textColors")
-
-        val usages = layoutDir.listFiles { f -> f.isFile && f.extension == "xml" }
-            .orEmpty()
-            .flatMap { parse(it) }
-            .filter { it.attributes["android:src"] == "@drawable/ic_delete_outline" }
-        assertWithMessage("no ic_delete_outline usage found — the scan is vacuous")
-            .that(usages).isNotEmpty()
-
-        val violations = mutableListOf<String>()
-        for (usage in usages) {
-            val tint = usage.attributes["android:tint"]
-            if (!tint.isNullOrBlank()) continue
-            val codeTinted = usage.file == "item_language_dropdown.xml" &&
-                usage.attributes["android:id"] == "@+id/delete_button"
-            if (!codeTinted) {
-                violations += "${usage.file}:${usage.line} ${usage.attributes["android:id"]}: " +
-                    "ic_delete_outline has no android:tint and no known code tint"
-            }
+    private fun monochromeVectors(): Map<String, Element> {
+        val drawableDir = File(moduleDir(), "src/main/res/drawable")
+        val out = linkedMapOf<String, Element>()
+        drawableDir.listFiles { f -> f.isFile && f.extension == "xml" }.orEmpty().forEach { file ->
+            val elements = parse(file)
+            val root = elements.firstOrNull() ?: return@forEach
+            if (root.name != "vector") return@forEach
+            if (root.attributes["android:tint"] != null) return@forEach
+            val colours = elements.filter { it.name == "path" }
+                .flatMap { path ->
+                    listOfNotNull(
+                        path.attributes["android:fillColor"],
+                        path.attributes["android:strokeColor"],
+                    )
+                }
+            if (colours.isEmpty()) return@forEach
+            if (colours.any { it !in MONO_COLOURS }) return@forEach
+            out[file.name.removeSuffix(".xml")] = root
         }
-        assertWithMessage(
-            "ic_delete_outline carries no tint of its own (#295 B1) — every usage must " +
-                "tint it at the usage site:\n" + violations.joinToString("\n")
-        ).that(violations).isEmpty()
+        return out
     }
 
     @Test
-    fun `the manage-languages dialog tints its delete button with the theme text role`() {
+    fun `every monochrome vector is tinted at each xml usage site or has a pinned code tint`() {
+        val adapter = source("ui/LanguageDropdownAdapter.kt")
+        val toggle = source("ui/FieldToggle.kt")
+        val share = source("ui/SharePair.kt")
+        assertWithMessage("LanguageDropdownAdapter must still tint the delete glyph in code")
+            .that(adapter).contains("delete.imageTintList = label.textColors")
+        assertWithMessage("FieldToggle must still adopt the bar tint in code")
+            .that(toggle).contains("chevron.imageTintList = tintSource.imageTintList")
+        assertWithMessage("SharePair must still adopt the bar tint for the glyph in code")
+            .that(share).contains("pick.imageTintList = tintSource.imageTintList")
+
+        val vectors = monochromeVectors()
+        assertWithMessage("no monochrome vectors found — the scan is vacuous")
+            .that(vectors).isNotEmpty()
+
+        val layouts = listOf("layout", "layout-land").flatMap { kind ->
+            File(moduleDir(), "src/main/res/$kind")
+                .listFiles { f -> f.isFile && f.extension == "xml" }.orEmpty().toList()
+        }
+        val usages = layouts.flatMap { parse(it) }
+            .filter { element ->
+                element.attributes["android:src"]?.startsWith("@drawable/") == true
+            }
+
+        val violations = mutableListOf<String>()
+        var checked = 0
+        for (usage in usages) {
+            val name = usage.attributes["android:src"]!!.removePrefix("@drawable/")
+            if (name !in vectors) continue
+            checked++
+            val tint = usage.attributes["android:tint"]
+            when {
+                tint == null || tint.isBlank() -> {
+                    val codeTinted = codeTintException(usage, name)
+                    if (!codeTinted) {
+                        violations += "${usage.file}:${usage.line} ${usage.attributes["android:id"]} " +
+                            "$name has no android:tint and no pinned code tint"
+                    }
+                }
+                tint.startsWith("?android:attr/") -> Unit
+                tint == TEMP_IME_TINT && usage.file in TEMP_IME_LAYOUTS -> Unit
+                else -> violations += "${usage.file}:${usage.line} ${usage.attributes["android:id"]} " +
+                    "$name wears android:tint=\"$tint\" — only ?android:attr/… is a theme tint" +
+                    " (wave-1 temporary @color/recording_icon_tint in the IME layouts only)"
+            }
+        }
+        assertWithMessage("no monochrome vector usage found — the scan is vacuous")
+            .that(checked).isGreaterThan(10)
+        assertWithMessage(
+            "monochrome vectors must carry a theme tint at every usage site (#314):\n" +
+                violations.joinToString("\n")
+        ).that(violations).isEmpty()
+    }
+
+    private fun codeTintException(usage: Element, drawable: String): Boolean = when {
+        usage.file == "item_language_dropdown.xml" &&
+            usage.attributes["android:id"] == "@+id/delete_button" &&
+            drawable == "ic_delete_outline" -> true
+        usage.file == "workbench_field_toggle.xml" &&
+            usage.attributes["android:id"] == "@+id/field_toggle_chevron" &&
+            drawable == "ic_chevron_down" -> true
+        usage.file == "workbench_bar_raw.xml" &&
+            usage.attributes["android:id"] == "@+id/bar_share_pick" &&
+            drawable == "ic_share" -> true
+        else -> false
+    }
+
+    private fun source(relative: String): String =
+        File(moduleDir(), "src/main/java/com/georgernstgraf/polishedrecognition/$relative").readText()
+
+    @Test
+    fun `the manage-languages dialog tints its edit and delete buttons with the theme text role`() {
         val file = File(moduleDir(), "src/main/res/layout/item_manage_language.xml")
-        val delete = parse(file).firstOrNull {
+        val elements = parse(file)
+        val edit = elements.firstOrNull {
+            it.attributes["android:id"] == "@+id/edit_button"
+        } ?: throw AssertionError("item_manage_language.xml declares no edit_button")
+        assertWithMessage(
+            "line ${edit.line}: edit_button must tint ic_edit with the theme text role " +
+                "(the white pencil on the light row, #314)"
+        ).that(edit.attributes["android:tint"]).isEqualTo("?android:attr/textColorPrimary")
+        val delete = elements.firstOrNull {
             it.attributes["android:id"] == "@+id/delete_button"
         } ?: throw AssertionError("item_manage_language.xml declares no delete_button")
         assertWithMessage(
             "line ${delete.line}: delete_button must tint ic_delete_outline with the theme " +
                 "text role (the row label wears it too)"
-        ).that(delete.attributes["android:tint"])
-            .isEqualTo("?android:attr/textColorPrimary")
+        ).that(delete.attributes["android:tint"]).isEqualTo("?android:attr/textColorPrimary")
+    }
+
+    private companion object {
+        val MONO_COLOURS = setOf("#FF000000", "@android:color/transparent")
+
+        /** Wave-1 boundary B1: removed in wave 2 with the IME layout rewrite. */
+        const val TEMP_IME_TINT = "@color/recording_icon_tint"
+        val TEMP_IME_LAYOUTS = setOf("ime_voice_input.xml")
     }
 }

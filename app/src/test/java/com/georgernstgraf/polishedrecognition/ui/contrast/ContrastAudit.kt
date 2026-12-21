@@ -7,10 +7,13 @@ import android.widget.Button
 import android.widget.TextView
 
 /**
- * #161: walks a laid-out view tree and measures the WCAG contrast of every painted text.
+ * #161: walks a laid-out view tree and measures the contrast of every painted text.
  *
- * This file measures and formats, it never asserts — the gate lives in [ContrastGate], so
- * the app-theme runs can be enforced while the OEM runs stay report-only.
+ * #314: the ratio is informational (owner checklist); readability is inherited from
+ * the system theme. The only structural violation is an unresolved background on a
+ * non-Button view.
+ *
+ * This file measures and formats, it never asserts — the gate lives in [ContrastGate].
  */
 object ContrastAudit {
 
@@ -144,10 +147,11 @@ object ContrastAudit {
                 )
             }
         }
-        // Two ways to violate: a measured row below its threshold, and an unresolved
-        // background on anything that is not a platform Button (ratio-independent).
+        // #314: readability is inherited — the WCAG ratio is measured and printed for
+        // the owner checklist, never gated. The one structural violation stays: an
+        // unresolved background on anything that is not a platform Button.
         val violations = rows.filter {
-            it.kind == Violation.KIND_UNRESOLVED_BACKGROUND || (!it.passes && it.gated)
+            it.kind == Violation.KIND_UNRESOLVED_BACKGROUND
         }.map {
             Violation(
                 screen = it.screen,
@@ -204,10 +208,12 @@ object ContrastAudit {
             (body.map { it[column] } + header[column]).maxOf { it.length }
         }
         val out = StringBuilder()
-        out.appendLine("# WCAG contrast audit — enforced gate (#161)")
+        out.appendLine("# theme colour audit — numbers for the owner checklist (#314)")
         out.appendLine("# ratio = composited foreground vs. composited background, WCAG 2.1")
-        out.appendLine("# threshold = 3.0 for large/disabled text, else 4.5")
-        out.appendLine("# rows: ${rows.size}, failing: ${rows.count { !it.passes && it.gated }}," +
+        out.appendLine("# threshold = 3.0/4.5 printed for reference only — readability is")
+        out.appendLine("#   inherited from the system theme, no WCAG gate (#314)")
+        out.appendLine("# rows: ${rows.size}, below the old floor (informational): " +
+            "${rows.count { !it.passes && it.gated }}," +
             " unmeasured: ${rows.count { it.unmeasured }}")
         out.appendLine("# UNMEASURED = the host could not resolve the background: Robolectric")
         out.appendLine("#   substitutes opaque white for the theme reference inside the platform")

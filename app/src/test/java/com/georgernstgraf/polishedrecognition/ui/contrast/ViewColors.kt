@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.ColorStateListDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.DrawableWrapper
 import android.graphics.drawable.GradientDrawable
@@ -156,6 +157,11 @@ object ViewColors {
     fun drawableColor(drawable: Drawable?, state: IntArray): Int? = when (drawable) {
         null -> null
         is ColorDrawable -> drawable.color
+        // A theme attribute that is a ColorStateList (e.g. colorForeground) lands here on
+        // API 29+ views.
+        is ColorStateListDrawable -> drawable.colorStateList
+            ?.getColorForState(state, Color.TRANSPARENT)
+            ?.takeIf { Color.alpha(it) != 0 }
         // RippleDrawable IS a LayerDrawable: layer 0 is the CONTENT, the last layer is the
         // MASK. The mask is a stencil (white where the ripple may draw), never a colour —
         // reading it turns every Material button into white-on-white.

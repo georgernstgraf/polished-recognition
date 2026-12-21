@@ -447,8 +447,8 @@ class WorkbenchShareTest {
         val activity = launch()
         activity.showNewest()
 
-        // No target yet: the slot wears the #270 dummy (R2/N2 keeps it
-        // untinted — the placeholder carries its own colour).
+        // No target yet: the slot wears the #270 dummy, tinted with the
+        // theme text role (#314; the placeholder is a mono #FF000000 vector).
         val pick = activity.buttonInBar(R.id.raw_bar_top, R.id.bar_share_pick)
         val barTint = pick.imageTintList
         assertThat(barTint).isNotNull()
@@ -551,7 +551,7 @@ class WorkbenchShareTest {
         }
 
         // (c) nothing remembered: the #270 dummy returns on every bar —
-        // untinted like the logo (its colour lives in the drawable).
+        // tinted with the theme text role again (#314; the logo stays untinted).
         SettingsStore(context).lastShareTarget = null
         SettingsStore(context).lastShareComponent = null
         activity.renderShareTarget()
@@ -559,7 +559,19 @@ class WorkbenchShareTest {
             val direct = activity.buttonInBar(barId, R.id.bar_share_direct)
             assertThat(Shadows.shadowOf(direct.drawable).createdFromResId)
                 .isEqualTo(R.drawable.ic_share_target_placeholder)
-            assertThat(direct.imageTintList).isNull()
+            assertThat(direct.imageTintList).isNotNull()
+            val expected = serviceTint(direct, android.R.attr.textColorPrimary)
+            assertThat(direct.imageTintList!!.defaultColor).isEqualTo(expected)
+        }
+    }
+
+    /** The theme's textColorPrimary in the direct button's context (#314). */
+    private fun serviceTint(view: android.view.View, attr: Int): Int {
+        val attrs = view.context.obtainStyledAttributes(intArrayOf(attr))
+        return try {
+            attrs.getColorStateList(0)!!.defaultColor
+        } finally {
+            attrs.recycle()
         }
     }
 

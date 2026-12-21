@@ -8,16 +8,17 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * #161 — WCAG contrast audit, LIGHT mode, ENFORCED.
+ * #161 — theme colour audit, LIGHT mode, numbers + mechanics. (#314)
  *
  * Measures every painted text view of SettingsActivity, CrashDialogActivity,
  * SettingsHintActivity, the IME layout and MicrophonePermissionActivity under the app theme
  * and under the OEM-shaped platform theme (`Theme_Material_Light`, whose `textColor*`
  * attributes are `@color` selectors — the OxygenOS shape that hid #160).
  *
- * The gate ([ContrastGate]) is asymmetric by owner decision: the app theme must have ZERO
- * rows below its WCAG floor, the OEM theme is measured but not ratio-gated. Rows whose
- * background the host cannot resolve are `UNMEASURED`, and only a platform `Button` may be.
+ * #314 owner decision 1: readability is inherited from the system theme, so the
+ * WCAG ratios are measured and printed for the owner checklist, not gated. The
+ * mechanics stay gated ([ContrastGate]): every text view measured, no invisible
+ * text, an unresolved background excused only on a platform `Button`.
  *
  * The night counterpart is [ThemeContrastAuditNightTest].
  */
@@ -36,7 +37,7 @@ class ThemeContrastAuditTest {
     }
 
     @Test
-    fun `light mode - app theme holds the contrast gate, OEM theme is measured`() {
+    fun `light mode - numbers printed, mechanics gated`() {
         val results = listOf(ContrastMatrix.THEME_APP, ContrastMatrix.THEME_OEM)
             .flatMap { ContrastMatrix.audits(ContrastMatrix.MODE_LIGHT, it) }
 

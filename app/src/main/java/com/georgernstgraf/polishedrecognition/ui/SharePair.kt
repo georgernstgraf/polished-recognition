@@ -29,8 +29,10 @@ import com.georgernstgraf.polishedrecognition.R
  *
  * The tint is the bar's, not this file's: the constructor copies the
  * `imageTintList` of an action button of the bar that owns this copy (the
- * [FieldToggle] rule of #253). Only the glyph is ever tinted: a foreign app's
- * logo — and its placeholder — keep their own colours (rule R2/N2).
+ * [FieldToggle] rule of #253). A foreign app's logo keeps its own colours
+ * (rule R2/N2, `imageTintList = null`); the monochrome placeholder is tinted
+ * with the theme text role (#314: `?android:attr/textColorPrimary`, also
+ * declared on `bar_share_direct` so the first frame is right).
  */
 internal class SharePair(
     private val pick: ImageButton,
@@ -63,9 +65,10 @@ internal class SharePair(
      * Paints the remembered app's logo — or, with [icon] `null` (nothing
      * shared yet, no target, or no icon for the remembered package), the
      * #270 DUMMY (`ic_share_target_placeholder`). #270: the slot NEVER
-     * hides. The placeholder stays untinted like the logo (its colour lives
-     * in the drawable). The glyph is untouched either way: the picker is the
-     * fallback, and it is never the logo.
+     * hides. #314: the mono placeholder takes the theme text role
+     * (`?android:attr/textColorPrimary`); a real logo stays untinted (R2/N2).
+     * The glyph is untouched either way: the picker is the fallback, and it
+     * is never the logo.
      *
      * #270 (finding 14) / #296: a real logo is PINNED to the 24-dp icon box of
      * the 48-dp button (no padding any more). `ImageView` re-bounds the
@@ -79,14 +82,16 @@ internal class SharePair(
     fun showTarget(icon: Drawable?) {
         if (icon == null) {
             direct.setImageResource(R.drawable.ic_share_target_placeholder)
+            direct.imageTintList = direct.context.themeColorStateList(
+                android.R.attr.textColorPrimary
+            )
         } else {
             val iconPx = (ICON_DP * direct.resources.displayMetrics.density).toInt()
             direct.setImageDrawable(BoundedIcon(icon, iconPx))
+            // R2/N2: a foreign app's logo keeps its own colours; the
+            // one-colour silhouette of a tinted icon is never acceptable.
+            direct.imageTintList = null
         }
-        // R2/N2: a foreign app's logo — and its placeholder — keep their own
-        // colours; the one-colour silhouette of a tinted icon is never
-        // acceptable.
-        direct.imageTintList = null
         direct.isVisible = true
     }
 

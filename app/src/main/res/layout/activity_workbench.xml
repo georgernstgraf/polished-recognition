@@ -37,12 +37,12 @@
       expand/collapse: only the chevron and the content change. The bottom
       Polished bar and the spacer are gone (#302 Q2).
     - The two fields are separated by a bold divider (`workbench_field_divider`,
-      4 dp, `@color/recording_divider`, 8 dp margin above and below) that is
+      4 dp, `?android:attr/colorForeground` at 30 % alpha, 8 dp margin above and below) that is
       visible in every state.
     - #302 Q2 — the top bar STICKS over the WHOLE page: its range runs from
       `raw_bar_top` to the bottom edge of `workbench_content` (`ui/StickyBars`,
       `applyStickyBars`, `heldBars = 1`). The ROOT carries ONLY the scroll.
-    - #302 Q3: two 2-dp `recording_divider` hairlines above and below the
+    - #302 Q3: two 2-dp foreground hairlines (30 % alpha, #314 Q1) above and below the
       bar's pill span the full mask width (inside `workbench_bar_raw.xml`).
     - #302 Q4: the root carries NO background (Settings' theme default); the
       bar masks in `?android:attr/colorBackground`, opaque, pixel-identical to
@@ -382,7 +382,7 @@
 
             <!-- ========================================================
                  #291: THE FIELD DIVIDER between the two fields — 4 dp
-                 high, `@color/recording_divider`, full content width
+                 high, `?android:attr/colorForeground` at 30 % alpha, full content width
                  inside the page's 16-dp inset, 8 dp margin above and
                  below (owner decision Q1). It replaces the #288 seam bar
                  and is visible in EVERY state — the page never switches
@@ -394,7 +394,8 @@
                 android:layout_height="4dp"
                 android:layout_marginTop="8dp"
                 android:layout_marginBottom="8dp"
-                android:background="@color/recording_divider" />
+                android:alpha="0.3"
+                android:background="?android:attr/colorForeground" />
 
             <!--
               #302: a TAP on the Polished text toggles the field (no chevron,

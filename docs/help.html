@@ -48,6 +48,11 @@
         line-height: 1.6;
         font-size: 17px;
     }
+    /* #314: inside the app (the query carries ?theme=) the page surface is
+       transparent so the app theme background shows through — no foreign
+       colour flashes. Text and cards stay the web island. On the website
+       (no ?theme=) the light/dark page background stays as before. */
+    html.app, html.app body { background: transparent; }
     a { color: var(--accent); }
     header.hero {
         padding: 2.4rem 1.2rem 1.2rem;
@@ -196,6 +201,7 @@
         document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     }
     if (forced === 'dark' || forced === 'light') {
+        document.documentElement.classList.add('app');
         apply(forced === 'dark');
     } else {
         apply(mq.matches);

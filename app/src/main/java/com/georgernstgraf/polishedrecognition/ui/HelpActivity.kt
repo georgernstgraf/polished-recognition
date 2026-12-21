@@ -3,6 +3,7 @@ package com.georgernstgraf.polishedrecognition.ui
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Bundle
 import android.webkit.WebView
 import com.georgernstgraf.polishedrecognition.R
@@ -19,10 +20,13 @@ import com.georgernstgraf.polishedrecognition.R
  *
  * Light/dark (#107): the app has no theme setting of its own and follows the
  * system. The current night mode is passed to the page explicitly
- * (`?theme=dark|light`) and the WebView background is matched, so the help
- * follows the system with no flash; the page also falls back to
- * `prefers-color-scheme`. The Activity is recreated on a ui-mode change, so it
+ * (`?theme=dark|light`) and the page's CSS follows it (falling back to
+ * `prefers-color-scheme`); the Activity is recreated on a ui-mode change, so it
  * tracks a live system switch.
+ *
+ * #314: the WebView background is transparent — the page's surface shows the
+ * app theme background (no foreign background flashes before the CSS applies);
+ * text and cards remain the web island with their own light/dark CSS palette.
  */
 class HelpActivity : Activity() {
 
@@ -39,9 +43,9 @@ class HelpActivity : Activity() {
         webView = findViewById<WebView>(R.id.help_webview).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = false
-            // Match the page background so there is no light flash before the
-            // CSS variables apply.
-            setBackgroundColor(if (night) 0xFF0E1116.toInt() else 0xFFFFFFFF.toInt())
+            // #314: transparent WebView — the activity theme background shows
+            // through the page's surface, so no foreign colour flashes.
+            setBackgroundColor(Color.TRANSPARENT)
             loadUrl("file:///android_asset/help.html?theme=" + if (night) "dark" else "light")
         }
     }

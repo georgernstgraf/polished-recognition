@@ -1,49 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- #213 correction: the IME background stays black in night mode (the
-         owner's red applies to the FONT only). -->
+    <!--
+      #314: night twin of values/colors.xml — same names, parity enforced by
+      XmlColorPolicyTest rule 4. Only the allow-listed exceptions live here.
+    -->
+
+    <!-- Temporary IME roles (deleted in wave 2). -->
     <color name="recording_overlay">#E6000000</color>
     <color name="recording_text_primary">#FFFFFF</color>
     <color name="recording_divider">#4DFFFFFF</color>
     <color name="recording_icon_tint">#FFFFFF</color>
 
-    <!-- #232, night twin — #FF1744 is the punchy replacement for the
-         #FF8A80 the owner read as "grausliches Rosa" (that colour WAS
-         pink). The blink itself is an ALPHA wave (owner design decision);
-         the colour stays static while the alpha pulses over the black bar —
-         a dim red at the trough, never a transparency mix toward white. -->
+    <!-- #232, night twin — #FF1744 is the punchy replacement for the #FF8A80
+         the owner read as "grausliches Rosa". The blink is an ALPHA wave; the
+         colour stays static. Owner decision 3 (#314): the recording red stays
+         our colour. -->
     <color name="recording_pulse_red">#FF1744</color>
 
-    <!-- #212: the quiet control tint (colorControlNormal) — night twin. -->
-    <color name="control_quiet">#33FFFFFF</color>
-
-    <!-- #161: theme text palette (night). Ratios against the app background #191C1E:
-         primary 17.1:1, secondary 9.4:1, tertiary 6.5:1, disabled 5.0:1. -->
-    <color name="text_primary_enabled">#FFFFFF</color>
-    <color name="text_secondary_enabled">#C0C0C0</color>
-    <color name="text_tertiary_enabled">#A0A0A0</color>
-    <color name="text_disabled">#8A8A8A</color>
-
-    <!-- #222: the owned toast strip — IDENTICAL in both modes: it is the
-         platform-toast look (dark pill, light text), not theme surface. The
-         declaration exists because every colour must exist in both palettes
-         (XmlColorPolicyTest); the values match values/. -->
+    <!-- #222/#314 Q2: the owned toast strip — IDENTICAL in both modes. -->
     <color name="toast_strip_background">#E6212121</color>
     <color name="toast_strip_text">#F0F0F3</color>
-
-    <!-- #238: the WARM palette, night twin — "kohlefarben statt papierwarm"
-         (#238 night brief). Same roles, same structure: a warm charcoal
-         ground and cards one step lighter. Since #295 the sticky Workbench
-         bars carry `surface` as their opaque masking ground (the green
-         pill_accent/pill_content roles are deleted in both palettes).
-
-         Measured (WCAG 2.1): text_primary #FFFFFF = 15.80:1 on surface,
-         14.05:1 on card; secondary #C0C0C0 = 8.69:1 / 7.72:1; tertiary
-         #A0A0A0 = 6.04:1 / 5.37:1; disabled #8A8A8A = 4.58:1 / 4.07:1; the
-         composited hint (#B3FFFFFF) = 7.67:1 on card. The bar text/icons
-         wear `?android:attr/textColorPrimary` on the opaque surface mask.
-         SurfacePaletteContrastTest pins the pairs. -->
-    <color name="surface">#26221D</color>
-    <color name="surface_card">#2F2B26</color>
-    <color name="card_outline">#4E463C</color>
 </resources>

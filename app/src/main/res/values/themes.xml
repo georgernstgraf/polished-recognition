@@ -1,18 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- #314: colours belong to the operating system. The theme sets NO colour,
+         text-colour or control attribute any more — it inherits them all from
+         Theme.DeviceDefault.DayNight like every system screen (owner decision 1:
+         readability is inherited, not guaranteed). Only the window shape remains. -->
     <style name="Theme.PolishedRecognition.Plain" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>
-        <!-- #161: the text palette is ours, not the OEM skin's. The platform defaults
-             measured 4.00:1 (textColorSecondary) and 1.88:1 (disabled text) on the app
-             background; these selectors carry the measured palette from colors.xml. -->
-        <item name="android:textColorPrimary">@color/text_primary</item>
-        <item name="android:textColorSecondary">@color/text_secondary</item>
-        <item name="android:textColorTertiary">@color/text_tertiary</item>
-        <!-- #212: unselected control lines (EditText + spinner underlines) step
-             back to a quiet tint; the focused line keeps colorControlActivated.
-             The settings dividers take over the leading role (SettingsDivider). -->
-        <item name="android:colorControlNormal">@color/control_quiet</item>
     </style>
 
     <style name="Theme.PolishedRecognition.Plain.Transparent" parent="Theme.PolishedRecognition.Plain">
@@ -22,13 +16,15 @@
         <item name="android:backgroundDimEnabled">true</item>
     </style>
 
-    <!-- #212: the settings screens' item separator — a 1dp line in the measured
-         text_secondary palette (light 7.8:1 / night 9.4:1 on the app background),
-         so the divider leads while the control underlines stay quiet. -->
+    <!-- #314 Q1 (wave-0 probe): the settings screens' item separator — a 1dp
+         line in the system foreground colour at 30 % view alpha (the chosen
+         fallback; ?android:attr/listDivider carries OEM insets on the A03 and
+         is nearly invisible on the 7T). Height and margins unchanged. -->
     <style name="SettingsDivider">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">1dp</item>
-        <item name="android:background">@color/text_secondary</item>
+        <item name="android:background">?android:attr/colorForeground</item>
+        <item name="android:alpha">0.3</item>
         <item name="android:layout_marginTop">16dp</item>
         <item name="android:layout_marginBottom">16dp</item>
     </style>

@@ -8,12 +8,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * #161 — WCAG contrast audit, NIGHT mode, ENFORCED.
+ * #161 — theme colour audit, NIGHT mode, numbers + mechanics. (#314)
  *
  * The `night` qualifier flips both theme families: the app theme is DayNight, and the OEM
  * counterpart is `android.R.style.Theme_Material` (dark, selector-based text colours). The
- * same [ContrastGate] applies as in [ThemeContrastAuditTest]: zero app-theme violations, the
- * OEM run is measured but not ratio-gated.
+ * same [ContrastGate] mechanics apply as in [ThemeContrastAuditTest]; the ratios are
+ * printed, not gated (#314).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "night")
@@ -30,7 +30,7 @@ class ThemeContrastAuditNightTest {
     }
 
     @Test
-    fun `night mode - app theme holds the contrast gate, OEM theme is measured`() {
+    fun `night mode - numbers printed, mechanics gated`() {
         val results = listOf(ContrastMatrix.THEME_APP, ContrastMatrix.THEME_OEM)
             .flatMap { ContrastMatrix.audits(ContrastMatrix.MODE_NIGHT, it) }
 

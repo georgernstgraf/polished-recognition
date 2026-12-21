@@ -41,10 +41,9 @@ import java.util.Locale
  * with an AT_MOST height and laid out at its own measured height.
  *
  * **What a box must show**, per visible non-empty text view:
- *  1. at least [MIN_CLUSTERS] distinguishable luminance clusters — a single flat colour means
- *     the text did not render at all;
- *  2. a maximum pixel contrast of at least the #161 WCAG floor (4.5 normal / 3.0 large /
- *     3.0 disabled).
+ *  - at least [MIN_CLUSTERS] distinguishable luminance clusters — a single flat colour means
+ *    the text did not render at all. (#314: the WCAG ratio is printed, not gated —
+ *    readability is inherited from the system theme.)
  *
  * The synthetic tests at the bottom are the proof that the detector detects: each one breaks
  * a text view in exactly one way and expects a flag, plus one healthy tree that must NOT be
@@ -332,16 +331,10 @@ class RenderSmokeTest {
                 maxRatio = pixels.maxRatio,
                 threshold = threshold,
                 measured = true,
-                problem = when {
-                    pixels.clusters < MIN_CLUSTERS ->
-                        "only ${pixels.clusters} luminance cluster(s) - the text did not render"
-                    pixels.maxRatio < threshold ->
-                        String.format(
-                            Locale.ROOT,
-                            "max contrast %.2f is below the %.1f floor",
-                            pixels.maxRatio, threshold
-                        )
-                    else -> null
+                problem = if (pixels.clusters < MIN_CLUSTERS) {
+                    "only ${pixels.clusters} luminance cluster(s) - the text did not render"
+                } else {
+                    null
                 },
             )
         }

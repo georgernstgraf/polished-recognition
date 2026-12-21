@@ -2,7 +2,6 @@ package com.georgernstgraf.polishedrecognition.ui
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
 
 /**
  * #160: resolves a theme attribute to a [ColorStateList] — the only safe way to take a
@@ -19,40 +18,42 @@ import android.graphics.Color
  * [android.content.res.Resources.Theme.obtainStyledAttributes] applies the same
  * resolution rules as a real widget and returns the selector itself, so both the OEM
  * colour and the enabled/disabled states survive.
+ *
+ * #314: a missing colour attribute is a programming error — the fallback to
+ * `Color.GRAY` would paint a colour the theme never chose. Fail fast instead.
  */
 internal fun Context.themeColorStateList(attr: Int): ColorStateList {
     val attrs = obtainStyledAttributes(intArrayOf(attr))
     return try {
-        attrs.getColorStateList(0) ?: ColorStateList.valueOf(Color.GRAY)
+        attrs.getColorStateList(0) ?: error(
+            "theme attribute ${resources.getResourceEntryName(attr)} did not resolve to a colour"
+        )
     } finally {
         attrs.recycle()
     }
 }
 
 /*
- * #238: the app's colour PALETTE LAYER — the Kotlin-side map of a system that lives in
- * the resources, not in code.
+ * #314: the colour model — colours belong to the operating system.
  *
- * **Where the values are.** Every colour the UI paints is a named role in
- * `res/values/colors.xml` (light) and `res/values-night/colors.xml` (night
- * twin — parity is ENFORCED by `XmlColorPolicyTest`, PITFALLS #59). Kotlin never
- * hard-codes a colour; screens and drawables reference the roles:
+ * The app knows the colour NAMES of the platform, not their values: screens and
+ * drawables take text, controls, background and icons from the public framework
+ * attributes (`?android:attr/textColorPrimary`, `…/colorBackground`,
+ * `…/colorControlNormal`, `…/colorForeground`, …) of `Theme.DeviceDefault.DayNight`
+ * (owner decision 1: readability is inherited, not guaranteed). Day/night, OEM skins
+ * and custom themes reach us through those attributes exactly like the system apps.
  *
- *  - `surface` / `surface_card` / `card_outline` — the #238 warm ground (the sticky
- *    Workbench bars mask in `surface` since #295 — the green pill roles are deleted),
- *    the card tone (section cards gone since #257) and the hairline role;
- *  - `text_primary_enabled` / `text_secondary_enabled` / `text_tertiary_enabled` /
- *    `text_disabled` — the #161 text palette, wired through the `res/color/text_*`
- *    selectors by the theme;
- *  - `recording_*` / `toast_strip_*` — the IME overlay, the #232 blink red and the
- *    owned toast strip, all deliberately theme-independent (the IME context carries no
- *    theme guarantee — see PITFALLS: never theme-derived colours in the IME).
+ * The allow-list of own colours is tiny and lives in `values/colors.xml` /
+ * `values-night/colors.xml`: the recording red (`recording_pulse_red`, owner
+ * decision 3) and the toast strip pair (`toast_strip_*`, Q2). The keyboard's LLM
+ * checkbox is native (owner decision 4: checked shows the system accent, unchecked
+ * the quiet control colour).
  *
- * **Why resources and not constants here.** The app is resource-first by design
- * (#163's colour policy): a layout must not be able to name a colour the night palette
- * does not declare, and a palette swap must be a value change in two files, not a
- * hunt through Kotlin. This comment is the layer's map; the pairing gates live in
- * `ui/contrast/` — `TextPaletteContrastTest` (text on the app background),
- * `SurfacePaletteContrastTest` (#238/#270: text on surface/card and on the
- * composited pill), and the `ThemeContrastAudit*` walk of the real screens.
+ * Enforced by `ui/contrast/XmlColorPolicyTest` rules 1-7 (no raw literals, only
+ * `?android:attr/`, the allow-listed `@color/` references, palette allow-list, theme
+ * neutrality against `Theme.DeviceDefault.DayNight` day and night, the Kotlin scan,
+ * and no lint baseline) plus `DeleteIconTintPolicyTest` (every monochrome vector is
+ * tinted at its usage site, XML theme tint or pinned code tint). `ThemeContrastAudit*`
+ * still walk the real screens and print the measured numbers; the WCAG floors are no
+ * longer a gate (the mechanic — measurable ink, no invisible text — stays).
  */

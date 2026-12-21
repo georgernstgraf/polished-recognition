@@ -3,18 +3,20 @@ package com.georgernstgraf.polishedrecognition.ui.contrast
 import com.google.common.truth.Truth.assertWithMessage
 
 /**
- * #161 wave 1B: the ENFORCED contrast gate, shared by the light and the night audit test.
+ * #161 wave 1B, amended by #314: the MECHANIC gate, shared by the light and
+ * the night audit test.
  *
- * The gate is deliberately asymmetric, per the owner's decision:
+ * #314 owner decision 1: readability is inherited from the system theme, not
+ * guaranteed. The WCAG ratio (4.5/3.0) is measured and printed for the owner
+ * checklist but is NO LONGER a gate on either theme family. What stays asserted,
+ * on both themes:
+ *  - every text view is measured (the walk matched);
+ *  - no text is invisible (alpha > 0x20, the #160 class);
+ *  - an unresolved background is only excused on a platform Button;
+ *  - the app theme has no structural violation.
  *
- *  - **app theme** (`Theme.PolishedRecognition.Plain`) — zero violations. This is our theme,
- *    we own its palette, so a ratio below the WCAG floor is a defect.
- *  - **OEM theme** (`Theme_Material` / `Theme_Material_Light`) — no ratio gate. Those are the
- *    platform defaults of a foreign skin; the ratios are printed for triage only. What IS
- *    asserted there is that no text is invisible (#160: an id read as ARGB has alpha 0x01).
- *
- * [ContrastAudit] only measures; every assertion lives here so the two audit tests cannot
- * drift apart.
+ * [ContrastAudit] only measures; every assertion lives here so the two audit
+ * tests cannot drift apart.
  */
 object ContrastGate {
 
@@ -74,12 +76,15 @@ object ContrastGate {
         ).that(structural).isEmpty()
     }
 
-    /** The app-theme gate: not one row below its WCAG floor. */
+    /**
+     * The app-theme structural gate (#314): no unresolved background and (checked
+     * separately) no invisible text. The WCAG ratio is informational only.
+     */
     fun assertAppThemeGate(results: List<ContrastAudit.AuditResult>) {
         val violations = results.filter { it.theme == ContrastMatrix.THEME_APP }
             .flatMap { it.violations }
         assertWithMessage(
-            "app-theme contrast gate: ${violations.size} violation(s)\n" + format(violations)
+            "app-theme structural gate: ${violations.size} violation(s)\n" + format(violations)
         ).that(violations).isEmpty()
     }
 
@@ -100,9 +105,11 @@ object ContrastGate {
     /** The lines the audit tests print — shared so the two reports stay identical. */
     fun report(results: List<ContrastAudit.AuditResult>) {
         results.forEach { result ->
+            val below = result.rows.count { !it.passes && it.gated }
             println(
                 "contrast ${result.mode}/${result.theme} ${result.screen}: " +
-                    "${result.textViews} text views, ${result.violations.size} below threshold, " +
+                    "${result.textViews} text views, $below below old WCAG floor (info), " +
+                    "${result.violations.size} structural, " +
                     "${result.rows.count { it.unmeasured }} unmeasured" +
                     (result.note?.let { " ($it)" } ?: "")
             )

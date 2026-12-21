@@ -15,8 +15,8 @@ import com.georgernstgraf.polishedrecognition.R
  * #302: the ONE (top) bar — `layout/workbench_bar_raw.xml`, included ONCE
  * (`raw_bar_top` above the Raw field). The #288/#291/#295 bottom bar is gone;
  * all actions live in this one bar. It is the outer masking bar (the theme
- * window background, #302 Q4) with two 2-dp `recording_divider` hairlines
- * above and below and exactly ONE pill `raw_bar_one_pill` (`ui/FlexRow`,
+ * window background, #302 Q4) with two 2-dp foreground hairlines (30 % alpha,
+ * #314 Q1) above and below and exactly ONE pill `raw_bar_one_pill` (`ui/FlexRow`,
  * wrap=true). Its flat children, in sketch order (#302 Q1): access toggle,
  * language, promote, Polish, wrap spinner, copy, share pick, share direct.
  * #303 adds the portrait-only row-break hairline `raw_bar_row_line` between
