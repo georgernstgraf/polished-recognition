@@ -3,7 +3,8 @@ type: State
 title: Project State — STT, LLM and Providers
 description: Failure classification, uploads, provider behaviour.
 tags: [knowledge, state, stt-providers]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-21T00:20:46Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T01:36:31Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-21T01:36:31Z }
 sources: ["#206", "#153", "#224", "#215"]
 status: stable
 ---
@@ -12,7 +13,7 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
-## #215 Follow-up — `response_format`-Kompatibilität (2026-12-21, umgesetzt — Owner-Gerätecheck offen, `owner-verdict`)
+## #215 Follow-up — `response_format`-Kompatibilität (2026-12-21, umgesetzt — GESCHLOSSEN auf Owner-Anweisung)
 
 - **Beobachtung (Owner-Geräteuntersuchung 2026-12-21, OnePlus 7T, Release 1.7.2 / 10702):** `meta/muse-voice-transcribe-1.0` auf `https://openrouter.ai/api/v1/` lehnt `response_format=verbose_json` mit HTTP 400 ab (`The selected model does not support response_format "verbose_json". Use "json" instead.`, Sessions `stt-response_5.json`/`stt-response_6.json`); `assemblyai/universal-3-5-pro`, `microsoft/mai-transcribe-2.5` und `cohere/transcribe-2-nano` auf demselben Endpoint akzeptieren `verbose_json`.
 - **Umsetzung:** neue pure `ResponseFormatPolicy` (400 + `response_format`/`verbose_json` im Provider-Satz oder rohen Body, case-insensitiv; `cacheKey` normalisiert Trailing-Slashes) und `ResponseFormatKnowledge`-Seam (`InMemoryResponseFormatKnowledge` als Default für `:analyzer`/Tests). `SttRequestRunner` sendet standardmäßig weiter `verbose_json`, fällt bei genau diesem 400 einmalig und ohne Backoff auf `json` zurück (gleicher Prompt, gleiche Audiodatei, nächster Versuch innerhalb `MAX_ATTEMPTS=3`; `attemptsFor`-Tabelle sonst unverändert), merkt `(baseUrl, model)` und sendet Folgeläufe direkt `json` (nie Rückwechsel auf `verbose_json`). Completion-Records tragen `responseFormat` (`stt-upload` unverändert). `SttRequestLog`/Logs und `SttResponse` (`language == null` akzeptiert) entsprechend.
@@ -20,7 +21,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
 - **Bewusst unverändert:** Multipart-Feldnamen/Wire-Form, Prompt-400-Fallback in `FragmentTranscriber`/`JournalReplay`, `SttFailureClassifier`, `TranscriptionPipeline`-Aufrufe, kein Version-Bump/Release. `:analyzer`/Batch/Replay profitieren über den geteilten Runner ohne eigene Änderung.
 - **Tests:** neu `ResponseFormatPolicyTest`; `SttRequestRunnerTest` um Format-Pins, erfolgreichen Fallback mit json-förmiger Antwort, abgelehnten json-Versuch (2 Requests, gelerntes Wissen bleibt), gelernten Lauf mit 400 (1 Request, kein Rückwechsel), Key-Trennung/Runner-Neustart, unabhängigen Prompt-400, Prompt-Erhalt und MAX_ATTEMPTS ergänzt; `FragmentTranscriberTest`-Interaktionstest mit echtem Runner (Format-400 kapert Prompt-Fallback nicht, späterer Prompt-400 deaktiviert Prompts weiter); `SettingsStoreTest` um Persistenz über Instanzen, URL-Normalisierung und Endpoint-Invalidierung; neuer `SttResponseFormatPersistenceTest` (Store-/Runner-Generationen, Modell-Listen-Refresh). Bestehender 400-Test und Regressionssuite grün.
 - **Doku:** `DOMAIN.md`-Drift entfernt (die veraltete Behauptung eines zweiten Sprach-Requests mit `response_format=json`); `CONVENTIONS.md` API-Pattern, `ARCHITECTURE.md`-Runner-Zeile, `decisions`/`pitfalls` oben, `FEATURES.md`-Satz mit der Umsetzung.
-- **Device-Status:** Geräte-Install nach Push gemäß AGENTS.md (siehe Abschlussbericht); Live-Beweis ausschließlich Owner-Gerätecheck (`owner-verdict`): OpenRouter-STT mit `meta/muse-voice-transcribe-1.0` ⇒ Text kommt an, kein 400; Force-Stop + neues Diktat ⇒ erster Request direkt `json`; Validate & Fetch Models ⇒ nächstes Diktat wieder 400 auf `verbose_json`, dann 200 auf `json`.
+- **Device-Status:** Release mit Fix (`3957cc0`) auf OnePlus 7T `f6de166c` (`lastUpdateTime=2026-12-21 02:18:34`) und A03 `R7SRB06XF5K` (`02:18:56`) in place installiert; Pixel 10a `68251JEA307489` ist keine bekannte AGENTS.md-Serial und wurde übersprungen. Tester-Checkliste am Issue hinterlegt; Schließung am 2026-12-21 auf Owner-Anweisung, `owner-verdict` entfernt.
 
 ## #215 — OpenRouter-STT-Modelle wählbar, getippte Modellnamen, normalisierte Base-URL (2026-12-20, shipped — GESCHLOSSEN 2026-12-21 auf Owner-Anweisung, FEATURES-Satz ergänzt, `owner-verdict`-Label entfernt)
 

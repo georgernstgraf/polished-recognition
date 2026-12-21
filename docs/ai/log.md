@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-21 — #215 Follow-up closed
+
+- **Owner verdict / closure:** 2026-12-21 — reopened #215 follow-up (OpenRouter `response_format` `verbose_json` → `json` fallback, persisted capability) closed on owner instruction; commits `3957cc0` + `4740828`; tests 1703/0, lint clean, release build clean, docs gates green, post-flight `test lintDebug --rerun-tasks` green; release installed on OnePlus 7T `f6de166c` (`lastUpdateTime=2026-12-21 02:18:34`) and A03 `R7SRB06XF5K` (`02:18:56`); tester checklist posted, `owner-verdict` removed.
+- **Update** [STATE.md](STATE.md)/[HANDOFF.md](HANDOFF.md) — #215 follow-up closing/closed, device notes.
+- **Update** [state/stt-providers.md](state/stt-providers.md) — follow-up marked closed, device facts.
+
 ## 2026-12-21 — #215 owner verdict and close
 
 - **Owner verdict:** 2026-12-21 — #215 closed on owner instruction with a friendly closing comment to reporter `@Cheeks2184`; commits `bd400c1` (OpenRouter transcription fetch, typed model names, normalized base URL) + `ea981fe` (OpenRouter STT preset), tests/lint/release green (1626 tests, 0 failures), release installed on the OnePlus 7T.
