@@ -277,10 +277,11 @@ open class PolishedVoiceInputIME : InputMethodService() {
 
     override fun onCreate() {
         // #314 wave 0: the theme must stand before the keyboard window and its
-        // views are created. InputMethodService.onCreate() installs the
-        // framework default (Theme.DeviceDefault.InputMethod), and setTheme()
-        // after onCreate() throws IllegalStateException — so the app theme goes
-        // first, derived from Theme.DeviceDefault.DayNight like the activities.
+        // views are created. InputMethodService.setTheme() only records the
+        // theme for onCreate() — it throws IllegalStateException once the
+        // window exists — and onCreate() applies it to the context theme, so
+        // the app theme goes first (derived from Theme.DeviceDefault.DayNight
+        // like the activities).
         setTheme(R.style.Theme_PolishedRecognition_Plain)
         super.onCreate()
         val app = application as PolishedRecognitionApp

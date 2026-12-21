@@ -86,6 +86,29 @@ class ImeThemeTest {
         assertThat(resolved(service.theme, android.R.attr.colorBackground)).isEqualTo(night)
     }
 
+    @Test
+    @Config(qualifiers = "notnight")
+    fun `onCreate writes a theme-colors trace line with the mode and the resolved roles`() {
+        val dir = java.io.File(service.getExternalFilesDir(null) ?: service.filesDir, "logs")
+        val lines = java.io.File(dir, "ime-lifecycle.log").readLines()
+        val trace = lines.lastOrNull { it.contains(" theme-colors ") }
+        assertThat(trace).isNotNull()
+        assertThat(trace!!).contains("event=onCreate")
+        assertThat(trace).contains("night=no")
+        for (role in listOf(
+            "colorBackground=",
+            "textColorPrimary=",
+            "textColorSecondary=",
+            "textColorTertiary=",
+            "colorControlNormal=",
+            "colorControlActivated=",
+            "colorAccent=",
+            "listDivider=",
+        )) {
+            assertThat(trace).contains(role)
+        }
+    }
+
     private fun themed(base: Context, night: Boolean): Context {
         val config = Configuration(base.resources.configuration)
         config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
