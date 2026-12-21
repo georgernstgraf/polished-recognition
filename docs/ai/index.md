@@ -19,8 +19,8 @@ directories here — this bundle describes one project, not a fleet.
 
 ## Theme Bundles
 * [decisions/](decisions/index.md) - What was decided and why, in eight theme concepts (260 entries)
-* [pitfalls/](pitfalls/index.md) - What does not work and why, in ten theme concepts (304 entries)
-* [state/](state/index.md) - Per-issue shipped work, in eight theme concepts (126 sections)
+* [pitfalls/](pitfalls/index.md) - What does not work and why, in ten theme concepts (305 entries)
+* [state/](state/index.md) - Per-issue shipped work, in eight theme concepts (127 sections)
 
 The three bundles share their slugs where a theme exists, so one theme is one look: `foundations`,
 `build-release`, `ime-field`, `session-lifecycle`, `audio-pipeline`,

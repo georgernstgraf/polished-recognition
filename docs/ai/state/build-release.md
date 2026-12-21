@@ -3,15 +3,23 @@ type: State
 title: Project State — Build, Release and Distribution
 description: Gradle, CI, lint gates, releases and what shipped in them.
 tags: [knowledge, state, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-21T03:56:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-21T03:56:00Z }
-sources: ["#312", "#310", "#311", "#309", "#307", "#298", "#156"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T19:25:51Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-21T19:25:51Z }
+sources: ["#316", "#312", "#310", "#311", "#309", "#307", "#298", "#156"]
 status: stable
 ---
 
 # Project State — Build, Release and Distribution
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #316 — Play-Console-Warnung zu deprecated Edge-to-Edge-APIs (2026-12-21, wrong-repo geklärt, Guard-Test)
+
+- **Befund:** Die Warnung nennt Release `3020300 (3.2.3)` und die Startstellen `com.google.android.material.bottomsheet.BottomSheetDialog.onCreate`, `…internal.EdgeToEdgeUtils.applyEdgeToEdge`, `…sidesheet.SheetDialog.onCreate`; deprecated sind `Window.setStatusBarColor`/`setNavigationBarColor`. Das ist `georgernstgraf/zazentimer` (`versionCode 3020300`/`versionName 3.2.3`, `material:1.13.0`, `enableEdgeToEdge()`), nicht `polished-recognition` (`10703`/`1.7.3`, seit #61 Material-/AppCompat-frei).
+- **Beleg hier:** `grep` über `app/src/main` + `core/src/main` = 0 Treffer; `classes.dex` des frisch gebauten Release-APK = 0 Treffer für `StatusBarColor`, `NavigationBarColor`, `EdgeToEdgeUtils`, `com/google/android/material`; Dependency-Grep = 0. Einziger Edge-to-Edge-Pfad ist `WindowCompat.setDecorFitsSystemWindows(window, false)` (`WorkbenchActivity`), nicht deprecated.
+- **Umsetzung:** Neuer statischer `ui/EdgeToEdgeApiPolicyTest.kt` (6 Tests, pure JUnit): keine deprecated Setter, keine Material-/AppCompat-Dependency in `app/build.gradle.kts`, `WindowCompat`-Pfad app-weit und `service/ImeWindowInsets.kt` vorhanden, je Regel synthetische Positiv-/Negativ-Probe. Commit `ce87213` (`(#316)`). Kein Produktionscode, kein Version-Bump, kein Release, kein `docs/FEATURES.md`-Satz.
+- **Verifikation:** erzwungen `test lintDebug assembleRelease` grün (app 1329 Tests / 0 Fehler / 12 skipped, Lint „No issues found."), Doku-Gates grün; prä-push grün.
+- **Folge-Issue:** `georgernstgraf/zazentimer#295` (Edge-to-Edge-Migration der Material-Dialoge); #317 (Settings-/Advanced-Insets) bleibt eigenständig offen.
 
 ## v1.7.3 release — what shipped (2026-12-21, #312)
 

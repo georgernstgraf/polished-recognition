@@ -3,15 +3,17 @@ type: Pitfalls
 title: Pitfalls — Build, Release and Tooling
 description: Gradle and the toolchain, R8 and lint, CI workflows, signing, F-Droid and Play publishing, versioning and the release process.
 tags: [knowledge, pitfalls, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-21T03:35:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-21T03:35:00Z }
-sources: ["#310", "#309", "#298", "#301"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T19:25:51Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-21T19:25:51Z }
+sources: ["#316", "#310", "#309", "#298", "#301"]
 status: stable
 ---
 
 # Pitfalls — Build, Release and Tooling
 
 Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this area are appended here.
+
+- **Play-Console-Warnung zuerst über den Release-Namen dem Repo zuordnen (2026-12-21, #316).** `versionCode (versionName)` aus der Warnung gegen `app/build.gradle.kts` prüfen: `3020300 (3.2.3)` war `georgernstgraf/zazentimer` (Material 1.13.0, `enableEdgeToEdge()`), nicht `polished-recognition` (`10703`/`1.7.3`, Material-/AppCompat-frei seit #61). Auch die zitierten Startstellen verraten es: `com.google.android.material.*`/`androidx.appcompat.*` gibt es hier nicht; `setStatusBarColor`/`setNavigationBarColor` haben 0 Quelltext- und 0 `classes.dex`-Treffer. Erst nach dieser Zuordnung Code ändern; `EdgeToEdgeApiPolicyTest` pinnt hier die Abwesenheit der deprecated Setter und der Material-/AppCompat-Dependency plus den nicht-deprecated `WindowCompat`-Pfad.
 
 - **CI-Logs nur per REST-Job-Endpunkt belegen — `gh run view <ID> --log` liefert auf think 0 Zeilen (2026-12-21, #310).** Job-ID aus `gh api repos/<o>/<r>/actions/runs/<ID>/jobs --jq '.jobs[].id'`, Log per `gh api repos/<o>/<r>/actions/jobs/<JOB>/logs`; ein leeres Log ist ein Fehlschlag des Verifikationsschritts (`test -s`), und vor dem Warnungs-Grep gehören die Kontrollzeilen geprüft (`Current runner version`, `Download action repository`, `BUILD SUCCESSFUL`). Ein workflow-only-Commit ändert keinen Gradle-Input — `FROM-CACHE`/`UP-TO-DATE` der Compile-Tasks ist normal und kein Fehlersignal; „Lauf ist echt" belegen `headSha` == gepushter SHA, die neuen Action-Versionen im Log und `BUILD SUCCESSFUL` (B3).
 

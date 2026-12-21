@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-21 — #316 Play-Console-Warnung als wrong-repo geklärt, Guard-Test ergänzt und geschlossen
+
+- **Befund:** Play-Console-Warnung zu `setStatusBarColor`/`setNavigationBarColor` nennt Release `3020300 (3.2.3)` = `georgernstgraf/zazentimer` (Material 1.13.0, `enableEdgeToEdge()`), nicht `polished-recognition` (`10703`/`1.7.3`, Material-frei seit #61); Quelltext- und Dex-Scan 0 Treffer. Folge-Issue `georgernstgraf/zazentimer#295` angelegt.
+- **Umsetzung:** neuer statischer `ui/EdgeToEdgeApiPolicyTest.kt` (6 Tests, Probes je Regel), Commit `ce87213`; `test lintDebug assembleRelease` erzwungen grün (app 1329/0, 12 skipped), Lint „No issues found.", Dex-Scan 0, Doku-Gates grün; kein Produktionscode/Version-Bump/Release/FEATURES-Satz.
+- **Update** [pitfalls/build-release.md](pitfalls/build-release.md) — Pitfall zur Release-Namen-Zuordnung einer Play-Warnung; [state/build-release.md](state/build-release.md) — Abschnitt `#316` mit Beleg und Verifikation; [STATE.md](STATE.md) — Status #316 closing; [pitfalls/index.md](pitfalls/index.md) 86 entries, [state/index.md](state/index.md) 21 sections, [index.md](index.md) 305 pitfalls/127 sections.
+
 ## 2026-12-21 — #315 Audio-Fokus (Teil A von #313) umgesetzt, Owner-Gerätecheck offen
 
 - **Update** [state/audio-pipeline.md](state/audio-pipeline.md) — #315: Audio-Fokus-Lebenszyklus am `VoiceSessionController`, Tests, Commits `b86ed37`/`04ac899`, Gerätecheck offen; Teil B verworfen.
