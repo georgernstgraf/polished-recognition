@@ -76,7 +76,8 @@
             android:id="@+id/category_providers"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/settings_category_providers" />
+            android:text="@string/settings_category_providers"
+            style="@style/AppButton" />
 
         <TextView
             android:layout_width="match_parent"
@@ -85,13 +86,15 @@
             android:textSize="12sp"
             android:textColor="?android:attr/textColorTertiary"
             android:layout_marginStart="4dp"
+            android:layout_marginTop="4dp"
             android:layout_marginBottom="12dp" />
 
         <Button
             android:id="@+id/category_prompts"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/settings_category_prompts" />
+            android:text="@string/settings_category_prompts"
+            style="@style/AppButton" />
 
         <TextView
             android:layout_width="match_parent"
@@ -100,13 +103,15 @@
             android:textSize="12sp"
             android:textColor="?android:attr/textColorTertiary"
             android:layout_marginStart="4dp"
+            android:layout_marginTop="4dp"
             android:layout_marginBottom="12dp" />
 
         <Button
             android:id="@+id/category_output"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/settings_category_output" />
+            android:text="@string/settings_category_output"
+            style="@style/AppButton" />
 
         <TextView
             android:layout_width="match_parent"
@@ -115,13 +120,15 @@
             android:textSize="12sp"
             android:textColor="?android:attr/textColorTertiary"
             android:layout_marginStart="4dp"
+            android:layout_marginTop="4dp"
             android:layout_marginBottom="12dp" />
 
         <Button
             android:id="@+id/category_advanced"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/settings_category_advanced" />
+            android:text="@string/settings_category_advanced"
+            style="@style/AppButton" />
 
         <TextView
             android:layout_width="match_parent"
@@ -130,6 +137,7 @@
             android:textSize="12sp"
             android:textColor="?android:attr/textColorTertiary"
             android:layout_marginStart="4dp"
+            android:layout_marginTop="4dp"
             android:layout_marginBottom="16dp" />
 
         <View style="@style/SettingsDivider" />

@@ -3,7 +3,7 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
-- The app takes its colours from the system theme: text, backgrounds, icons, control lines and dividers follow the phone's light/dark mode, OEM skins and custom themes like the system settings themselves. Only the recording red and the dark toast message stay the app's own colours. The keyboard stands opaque on the system background, its language list is readable like the Workbench's, its scrollbar thumb is the quiet system control tone, and its LLM checkbox is a native system checkbox. (2026-12-21, #314)
+- The app takes its colours from the system theme: text, backgrounds, icons, control lines and dividers follow the phone's light/dark mode, OEM skins and custom themes like the system settings themselves. Only the recording red and the dark toast message stay the app's own colours. The keyboard stands opaque on the system background, its language list is readable like the Workbench's, its scrollbar thumb is the quiet system control tone, and its LLM checkbox is a native system checkbox. The settings show their category and action buttons in the same quiet outline with even, compact air around the text, and the output presets sit 8dp apart. (2026-12-21, #314)
 
 - OpenRouter STT models that reject `verbose_json` now transcribe through an automatic `json` fallback — remembered per model and endpoint across restarts, and reset when you fetch the model list again. (2026-12-21, #215)
 

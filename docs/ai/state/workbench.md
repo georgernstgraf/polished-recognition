@@ -967,6 +967,13 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   `includeFontPadding=false`; `ic_polish` schrumpft auf 16dp intrinsisch
   (nur in den beiden Polish-Buttons genutzt). Border-zu-Inhalt liest sich
   jetzt rundherum gleich.
+- **Nachtrag (abgelöst durch #314-Follow-up, 2026-12-21):** die 4dp-Padding-Regel ist
+  durch Zweig A ersetzt — `AppButton` setzt jetzt `minWidth=0dp` + `minHeight=0dp`
+  (überschreibt die Plattform-Minima 88dp/48dp) und **12dp** Padding an allen vier
+  Seiten; `includeFontPadding=false` bleibt, `app_button_bg.xml` unverändert. Die
+  vier Workbench-Leftover-Aktions-Buttons bleiben die dokumentierte Ausnahme ohne
+  `AppButton` (`?android:attr/buttonBarButtonStyle` in der `buttonBarStyle`-Zeile,
+  #191); `ui/AppButtonPolicyTest.kt` pinnt beides.
 
 ## #210 — Rotation erhält die gezeigte Seite; kein neues Diktat (2026-11-25, implementiert — GESCHLOSSEN 2026-12-12, Owner-Verdikt am 7T: „das mit der rotation passt")
 

@@ -33,16 +33,24 @@
          wears the same visible look (app_button_bg: quiet 1dp border, subtle
          rounded corners, ripple). Text colour stays the theme's
          textColorPrimary selector, so disabled dimming keeps working.
-         Padding is EXPLICIT and uniform (4dp all around, owner request after
-         the first device look: the platform default gave much vertical,
-         zero horizontal padding), and includeFontPadding steps aside so the
-         border-to-content distance really reads equal on all four sides. -->
+         Padding is EXPLICIT and uniform (12dp all around since the #314
+         follow-up, branch A), and includeFontPadding steps aside so the
+         border-to-content distance really reads equal on all four sides.
+         The platform default (Widget.Material.Button) carries minWidth=88dp
+         and minHeight=48dp, which gave short buttons ~28dp of side air and
+         tall buttons ~16dp of top/bottom air; minWidth/minHeight=0dp remove
+         that inequality so every button keeps the same 12dp frame around its
+         text. Touch target: ~38-40dp high, deliberately below 48dp (owner
+         decision, branch A); the surrounding layout margins and the 12dp
+         padding keep it tappable. -->
     <style name="AppButton">
         <item name="android:background">@drawable/app_button_bg</item>
-        <item name="android:paddingStart">4dp</item>
-        <item name="android:paddingEnd">4dp</item>
-        <item name="android:paddingTop">4dp</item>
-        <item name="android:paddingBottom">4dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
         <item name="android:includeFontPadding">false</item>
     </style>
 

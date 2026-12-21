@@ -57,6 +57,7 @@
                 android:id="@+id/wrap_120"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
                 android:text="@string/wrap_width_preset_120"
                 style="@style/AppButton" />
 
@@ -64,6 +65,7 @@
                 android:id="@+id/wrap_200"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
                 android:text="@string/wrap_width_preset_200"
                 style="@style/AppButton" />
 
@@ -71,6 +73,7 @@
                 android:id="@+id/wrap_off"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
                 android:text="@string/wrap_width_preset_off"
                 style="@style/AppButton" />
         </LinearLayout>
