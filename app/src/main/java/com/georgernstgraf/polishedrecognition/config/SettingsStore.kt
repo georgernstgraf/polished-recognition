@@ -7,6 +7,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
+import com.georgernstgraf.polishedrecognition.pipeline.ResponseFormatKnowledge
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
@@ -71,7 +72,7 @@ class SettingsStore(
      * `PolishedRecognitionApp`. Injectable so the Settings tests can pin it.
      */
     private val evidenceRetentionDefaultSeconds: Long = 0L
-) {
+) : ResponseFormatKnowledge {
 
     private val appContext = context.applicationContext
     private val prefs =
@@ -547,6 +548,11 @@ class SettingsStore(
 
     fun setSttModels(baseUrl: String, models: List<String>) {
         setCachedModels(STT_MODEL_LISTS_KEY, baseUrl, models)
+        // #215 (follow-up): a successful model-list refresh for this STT
+        // endpoint resets its learned response-format capabilities — fresh
+        // provider data is the authority again. Other endpoints keep theirs;
+        // an LLM refresh (setLlmModels) does not touch STT knowledge.
+        clearResponseFormatKnowledge(baseUrl)
     }
 
     fun getSttModels(baseUrl: String): List<String> = getCachedModels(STT_MODEL_LISTS_KEY, baseUrl)
@@ -748,6 +754,71 @@ class SettingsStore(
     @Synchronized
     fun clearSttProfiles() {
         prefs.edit { remove(STT_PROFILES_KEY) }
+    }
+
+    // ---- #215 (follow-up): learned response-format capability ---------------
+
+    /**
+     * The learned response-format capability, persisted APP-LOCAL in
+     * [SETTINGS_PREFS_NAME] (`MODE_PRIVATE`, not exported/shared): a JSON
+     * `Map<normalizedBaseUrl, List<modelId>>`. A model never changes its
+     * capabilities, so the knowledge survives process restarts; only a fresh
+     * model-list refresh for that endpoint clears it
+     * ([clearResponseFormatKnowledge], called from [setSttModels]).
+     */
+    @Synchronized
+    override fun requiresJson(baseUrl: String, model: String): Boolean {
+        val key = normalizeBaseUrl(baseUrl)
+        if (key.isEmpty()) return false
+        return readResponseFormatKnowledge()[key]?.contains(model) == true
+    }
+
+    /** Files one learned `(baseUrl, model)` pair (normalized URL key). */
+    @Synchronized
+    override fun rememberJson(baseUrl: String, model: String) {
+        val key = normalizeBaseUrl(baseUrl)
+        if (key.isEmpty()) return
+        val map = readResponseFormatKnowledge().toMutableMap()
+        val models = (map[key] ?: emptyList()).toMutableList()
+        if (model in models) return
+        models.add(model)
+        map[key] = models
+        prefs.edit { putString(STT_RESPONSE_FORMAT_JSON_KEY, gson.toJson(map)) }
+    }
+
+    /**
+     * #215 (follow-up): drops the learned response-format knowledge for ONE
+     * endpoint (the URL is normalized like the model cache, so `…/v1` and
+     * `…/v1/` hit the same entry). Other endpoints stay learned. No TTL —
+     * capabilities are static; a successful model-list refresh
+     * ([setSttModels]) is the reset.
+     */
+    @Synchronized
+    fun clearResponseFormatKnowledge(baseUrl: String) {
+        val key = normalizeBaseUrl(baseUrl)
+        val map = readResponseFormatKnowledge()
+        if (!map.containsKey(key)) return
+        val updated = map.toMutableMap().apply { remove(key) }
+        if (updated.isEmpty()) {
+            prefs.edit { remove(STT_RESPONSE_FORMAT_JSON_KEY) }
+        } else {
+            prefs.edit { putString(STT_RESPONSE_FORMAT_JSON_KEY, gson.toJson(updated)) }
+        }
+    }
+
+    /** Defensive read: corrupted JSON or null values read as empty. */
+    private fun readResponseFormatKnowledge(): Map<String, List<String>> {
+        val json = prefs.getString(STT_RESPONSE_FORMAT_JSON_KEY, null) ?: return emptyMap()
+        return try {
+            val parsed: Map<String, List<String>?>? = gson.fromJson(
+                json,
+                object : TypeToken<Map<String, List<String>>>() {}.type
+            )
+            parsed?.entries?.mapNotNull { (url, models) -> models?.let { url to it } }?.toMap()
+                ?: emptyMap()
+        } catch (_: Throwable) {
+            emptyMap()
+        }
     }
 
     private fun readSttProfiles(): MutableMap<String, SttProviderProfile> {
@@ -1011,6 +1082,9 @@ class SettingsStore(
         private const val LEGACY_FRAGMENT_SECONDS_OVERRIDE_KEY = "fragment_seconds_override"
         private const val STT_PROFILES_KEY = "stt_profiles"
         private const val STT_PROFILES_VERSION_KEY = "stt_profiles_version"
+
+        /** #215 (follow-up): learned `response_format=json` capabilities per endpoint. */
+        private const val STT_RESPONSE_FORMAT_JSON_KEY = "stt_response_format_json"
 
         /**
          * Bumped when a measurement fix invalidates stored samples. #119: the

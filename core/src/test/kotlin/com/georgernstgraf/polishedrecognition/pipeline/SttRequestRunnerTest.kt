@@ -47,12 +47,15 @@ class SttRequestRunnerTest {
         delays.clear()
     }
 
-    private fun runner(): SttRequestRunner =
+    private fun runner(
+        responseFormatKnowledge: ResponseFormatKnowledge = InMemoryResponseFormatKnowledge()
+    ): SttRequestRunner =
         SttRequestRunner(
             getSttApi = { sttApi },
             logger = RotatingJsonLogger(logDir),
             backoffMs = listOf(1L, 2L),
-            sleep = { delays.add(it) }
+            sleep = { delays.add(it) },
+            responseFormatKnowledge = responseFormatKnowledge
         )
 
     private fun runner(online: () -> Boolean): SttRequestRunner =
@@ -743,4 +746,224 @@ class SttRequestRunnerTest {
     fun `the local-network class is worth one attempt in the table`() {
         assertThat(runner().attemptsFor(SttFailure.LOCAL_NETWORK)).isEqualTo(1)
     }
+
+    // ---- #215 (follow-up): response_format compatibility -------------------
+
+    /** The observed OpenRouter refusal for meta/muse-voice-transcribe-1.0. */
+    private val openRouterFormatBody =
+        """{"error":{"message":"The selected model does not support response_format \"verbose_json\". Use \"json\" instead.","type":"invalid_request_error"}}"""
+
+    private val jsonFormatRejectedBody =
+        """{"error":{"message":"The selected model does not support response_format \"json\".","type":"invalid_request_error"}}"""
+
+    private data class SentRequest(
+        val responseFormat: String?,
+        val prompt: String?
+    )
+
+    private fun bodyText(body: okhttp3.RequestBody?): String? {
+        if (body == null) return null
+        val buffer = okio.Buffer()
+        body.writeTo(buffer)
+        return buffer.readUtf8()
+    }
+
+    /**
+     * Stubs a sequence of responses and records, per CALL, the multipart
+     * `response_format` (arg 3) and `prompt` (arg 4) actually sent.
+     */
+    private fun mockSttRecording(vararg responses: Response<SttResponse>): List<SentRequest> {
+        val sent = mutableListOf<SentRequest>()
+        val call = mockk<Call<SttResponse>>()
+        every { call.execute() } returnsMany responses.toList()
+        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } answers {
+            sent.add(
+                SentRequest(
+                    responseFormat = bodyText(invocation.args[3] as okhttp3.RequestBody),
+                    prompt = bodyText(invocation.args[4] as okhttp3.RequestBody?)
+                )
+            )
+            call
+        }
+        return sent
+    }
+
+    @Test
+    fun `a standard request carries response_format verbose_json`() =
+        kotlinx.coroutines.runBlocking {
+            val sent = mockSttRecording(success())
+
+            val result = runner().run(wavFile(), config)
+
+            assertThat(result.isSuccess).isTrue()
+            assertThat(sent.single().responseFormat).isEqualTo("verbose_json")
+            assertThat(readLog("stt-latency")["responseFormat"]).isEqualTo("verbose_json")
+            // the upload record keeps its shape: no responseFormat there
+            assertThat(readLog("stt-upload").containsKey("responseFormat")).isFalse()
+        }
+
+    @Test
+    fun `a verbose_json 400 falls back once to json without backoff`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = InMemoryResponseFormatKnowledge()
+            // json-shaped success: text only, no language/language_probability
+            val sent = mockSttRecording(
+                errorWithBody(400, openRouterFormatBody),
+                Response.success(SttResponse(text = "hallo welt"))
+            )
+
+            val result = runner(knowledge).run(wavFile(), config)
+
+            assertThat(result.isSuccess).isTrue()
+            val body = result.getOrThrow()
+            assertThat(body.text).isEqualTo("hallo welt")
+            assertThat(body.language).isNull()
+            assertThat(body.languageProbability).isNull()
+            assertThat(sent.map { it.responseFormat }).containsExactly("verbose_json", "json").inOrder()
+            assertThat(delays).isEmpty()
+            assertThat(knowledge.requiresJson(config.baseUrl, config.model)).isTrue()
+
+            val current = readLog("stt-latency")
+            assertThat((current["httpCode"] as Double).toInt()).isEqualTo(200)
+            assertThat((current["attempt"] as Double).toInt()).isEqualTo(2)
+            assertThat(current["responseFormat"]).isEqualTo("json")
+            val first = readLog("stt-latency_1")
+            assertThat((first["httpCode"] as Double).toInt()).isEqualTo(400)
+            assertThat((first["attempt"] as Double).toInt()).isEqualTo(1)
+            assertThat(first["responseFormat"]).isEqualTo("verbose_json")
+        }
+
+    @Test
+    fun `a rejected json retry ends after two requests and keeps the knowledge`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = InMemoryResponseFormatKnowledge()
+            val sent = mockSttRecording(
+                errorWithBody(400, openRouterFormatBody),
+                errorWithBody(400, jsonFormatRejectedBody)
+            )
+
+            val result = runner(knowledge).run(wavFile(), config)
+
+            assertThat(result.isFailure).isTrue()
+            assertThat(failureOf(result).httpCode).isEqualTo(400)
+            assertThat(sent.map { it.responseFormat }).containsExactly("verbose_json", "json").inOrder()
+            assertThat(delays).isEmpty()
+            verify(exactly = 2) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+
+            val current = readLog("stt-latency")
+            assertThat((current["attempt"] as Double).toInt()).isEqualTo(2)
+            assertThat((current["httpCode"] as Double).toInt()).isEqualTo(400)
+            assertThat(current["responseFormat"]).isEqualTo("json")
+            val first = readLog("stt-latency_1")
+            assertThat((first["attempt"] as Double).toInt()).isEqualTo(1)
+            assertThat((first["httpCode"] as Double).toInt()).isEqualTo(400)
+            assertThat(first["responseFormat"]).isEqualTo("verbose_json")
+
+            // the learned capability stays stored
+            assertThat(knowledge.requiresJson(config.baseUrl, config.model)).isTrue()
+        }
+
+    @Test
+    fun `a learned json run sends json immediately and never switches back on 400`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = InMemoryResponseFormatKnowledge()
+            knowledge.rememberJson(config.baseUrl, config.model)
+            val sent = mockSttRecording(errorWithBody(400, openRouterFormatBody))
+
+            val result = runner(knowledge).run(wavFile(), config)
+
+            assertThat(result.isFailure).isTrue()
+            assertThat(failureOf(result).httpCode).isEqualTo(400)
+            // no second request, no switch back to verbose_json
+            assertThat(sent.map { it.responseFormat }).containsExactly("json")
+            assertThat(delays).isEmpty()
+            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+            assertThat(knowledge.requiresJson(config.baseUrl, config.model)).isTrue()
+        }
+
+    @Test
+    fun `format knowledge is keyed by baseUrl and model and shared across runner instances`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = InMemoryResponseFormatKnowledge()
+            val sharedRunner = runner(knowledge)
+
+            val first = mockSttRecording(errorWithBody(400, openRouterFormatBody), success("erster"))
+            assertThat(sharedRunner.run(wavFile("a.wav"), config).isSuccess).isTrue()
+            assertThat(first.map { it.responseFormat }).containsExactly("verbose_json", "json").inOrder()
+
+            // same runner afterwards: directly json, a single request
+            val second = mockSttRecording(success("zweiter"))
+            assertThat(sharedRunner.run(wavFile("b.wav"), config).isSuccess).isTrue()
+            assertThat(second.map { it.responseFormat }).containsExactly("json")
+
+            // a fresh runner instance sharing the knowledge (restart)
+            val fresh = mockSttRecording(success("dritter"))
+            assertThat(runner(knowledge).run(wavFile("c.wav"), config).isSuccess).isTrue()
+            assertThat(fresh.map { it.responseFormat }).containsExactly("json")
+
+            // another model and another endpoint stay on verbose_json
+            val otherModel = mockSttRecording(success("vierter"))
+            assertThat(
+                runner(knowledge).run(wavFile("d.wav"), config.copy(model = "other-model")).isSuccess
+            ).isTrue()
+            assertThat(otherModel.map { it.responseFormat }).containsExactly("verbose_json")
+
+            val otherEndpoint = mockSttRecording(success("fuenfter"))
+            assertThat(
+                runner(knowledge).run(
+                    wavFile("e.wav"),
+                    config.copy(baseUrl = "https://other.example/v1/")
+                ).isSuccess
+            ).isTrue()
+            assertThat(otherEndpoint.map { it.responseFormat }).containsExactly("verbose_json")
+            Unit
+        }
+
+    @Test
+    fun `a prompt rejection 400 does not switch to json`() = kotlinx.coroutines.runBlocking {
+        val knowledge = InMemoryResponseFormatKnowledge()
+        val promptBody =
+            """{"error":{"message":"unknown param 'prompt'","type":"invalid_request_error"}}"""
+        val sent = mockSttRecording(errorWithBody(400, promptBody))
+
+        val result = runner(knowledge).run(wavFile(), config, prompt = "context tail")
+
+        assertThat(result.isFailure).isTrue()
+        assertThat(failureOf(result).httpCode).isEqualTo(400)
+        assertThat(sent.map { it.responseFormat }).containsExactly("verbose_json")
+        assertThat(delays).isEmpty()
+        verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+        assertThat(knowledge.requiresJson(config.baseUrl, config.model)).isFalse()
+    }
+
+    @Test
+    fun `the prompt is preserved across the format fallback`() = kotlinx.coroutines.runBlocking {
+        val sent = mockSttRecording(errorWithBody(400, openRouterFormatBody), success())
+
+        val result = runner().run(wavFile(), config, prompt = "context tail")
+
+        assertThat(result.isSuccess).isTrue()
+        assertThat(sent.map { it.responseFormat }).containsExactly("verbose_json", "json").inOrder()
+        assertThat(sent.map { it.prompt }).containsExactly("context tail", "context tail").inOrder()
+    }
+
+    @Test
+    fun `format fallback followed by transient 500 stays within MAX_ATTEMPTS`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = InMemoryResponseFormatKnowledge()
+            val sent = mockSttRecording(
+                errorWithBody(400, openRouterFormatBody),
+                errorWithBody(500, "upstream unavailable"),
+                errorWithBody(500, "upstream unavailable")
+            )
+
+            val result = runner(knowledge).run(wavFile(), config)
+
+            assertThat(result.isFailure).isTrue()
+            assertThat(sent.map { it.responseFormat }).containsExactly("verbose_json", "json", "json").inOrder()
+            verify(exactly = 3) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+            // attempt 1 (400) switches format without sleep; attempt 2 (500)
+            // waits the SECOND backoff stage (zeroBased = 1 → 2 ms here).
+            assertThat(delays).containsExactly(2L).inOrder()
+        }
 }

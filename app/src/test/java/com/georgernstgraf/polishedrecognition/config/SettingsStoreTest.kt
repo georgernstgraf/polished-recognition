@@ -316,6 +316,51 @@ class SettingsStoreTest {
         assertThat(store.getLlmModels("https://other.example.com")).isEmpty()
     }
 
+    // ---- #215 (follow-up): persisted response-format capability --------------
+
+    @Test
+    fun `response format knowledge persists across store instances and normalizes urls`() {
+        store.rememberJson("https://OpenRouter.ai/api/v1", "meta/muse-voice-transcribe-1.0")
+
+        assertThat(store.requiresJson("https://openrouter.ai/api/v1/", "meta/muse-voice-transcribe-1.0")).isTrue()
+        assertThat(store.requiresJson("https://openrouter.ai/api/v1", "meta/muse-voice-transcribe-1.0")).isTrue()
+        assertThat(store.requiresJson("https://openrouter.ai/api/v1/", "other-model")).isFalse()
+        assertThat(store.requiresJson("https://other.example/v1/", "meta/muse-voice-transcribe-1.0")).isFalse()
+
+        // a fresh store (app/store restart) reads the persisted knowledge
+        val fresh = freshStore()
+        assertThat(fresh.requiresJson("https://openrouter.ai/api/v1/", "meta/muse-voice-transcribe-1.0")).isTrue()
+        assertThat(settingsPrefs().getString("stt_response_format_json", null)).isNotNull()
+    }
+
+    @Test
+    fun `setSttModels clears the response format knowledge only for that endpoint`() {
+        store.rememberJson("https://a.example/v1", "m1")
+        store.rememberJson("https://b.example/v1", "m2")
+
+        // the normalized URL variants hit the same endpoint entry
+        store.setSttModels("https://A.example/v1/", listOf("m1"))
+
+        assertThat(store.requiresJson("https://a.example/v1", "m1")).isFalse()
+        assertThat(freshStore().requiresJson("https://a.example/v1", "m1")).isFalse()
+        assertThat(store.requiresJson("https://b.example/v1", "m2")).isTrue()
+    }
+
+    @Test
+    fun `LLM model refresh keeps STT response format knowledge`() {
+        store.rememberJson("https://same.example/v1", "m1")
+        store.setLlmModels("https://same.example/v1", listOf("llm-model"))
+        assertThat(store.requiresJson("https://same.example/v1", "m1")).isTrue()
+    }
+
+    @Test
+    fun `corrupted response format knowledge reads as empty and can be rewritten`() {
+        settingsPrefs().edit().putString("stt_response_format_json", "not json{").commit()
+        assertThat(store.requiresJson("https://a.example/v1", "m1")).isFalse()
+        store.rememberJson("https://a.example/v1", "m1")
+        assertThat(store.requiresJson("https://a.example/v1", "m1")).isTrue()
+    }
+
     // ---- #153: the reasoning-effort capability cache --------------------------
 
     @Test

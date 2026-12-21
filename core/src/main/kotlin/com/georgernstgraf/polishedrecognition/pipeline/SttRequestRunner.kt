@@ -71,6 +71,22 @@ import java.io.File
  * Completion records go into a dedicated rotation stream instead of extra
  * `stt-upload.json` entries: [RotatingJsonLogger] shifts history per call,
  * so two entries per request would halve the 9-slot depth of both streams.
+ *
+ * #215 (follow-up): the wire sends `response_format=verbose_json` by default
+ * because it carries `language`/`language_probability` in one call. Some
+ * OpenAI-compatible models (observed: `meta/muse-voice-transcribe-1.0` on
+ * OpenRouter) reject that value with HTTP 400 naming `response_format` /
+ * `verbose_json`. On exactly that 400 — and only while the request actually
+ * carried `verbose_json` — the runner switches ONCE to `json` (no backoff, the
+ * retry costs the next attempt within [MAX_ATTEMPTS]) and remembers the
+ * `(baseUrl, model)` pair in [responseFormatKnowledge]; every later request
+ * for that pair sends `json` directly, across app restarts when the app
+ * persists the knowledge (the app's `SettingsStore`). The alternate attempt
+ * keeps the same prompt and audio; a rejected prompt still falls back through
+ * the transcriber's own 400 path. A `json` answer has no `language` /
+ * `language_probability` — the pipeline treats them as absent like any
+ * provider without them. Each completion record carries the `responseFormat`
+ * it tried; `stt-upload` stays unchanged (field omitted).
  */
 class SttRequestRunner(
     private val getSttApi: (String) -> OpenAiSttApiService,
@@ -113,7 +129,14 @@ class SttRequestRunner(
      * out. Public and loopback targets always return `true` (fail-open), so
      * the default keeps every existing call site unchanged.
      */
-    private val canReach: (String) -> Boolean = { true }
+    private val canReach: (String) -> Boolean = { true },
+    /**
+     * #215 (follow-up): learned `response_format` capabilities per
+     * `(baseUrl, model)`. Default is process-local ([InMemoryResponseFormatKnowledge])
+     * so every existing call site and test keeps compiling; the app passes its
+     * persistent `SettingsStore`.
+     */
+    private val responseFormatKnowledge: ResponseFormatKnowledge = InMemoryResponseFormatKnowledge()
 ) {
 
     /** Successful request measurement (#116 Phase 2 profile sample). */
@@ -254,10 +277,22 @@ class SttRequestRunner(
 
         var lastFailure: SttRequestException? = null
         var waitedMs = 0L
-        repeat(MAX_ATTEMPTS) { zeroBased ->
+        // #215 (follow-up): start from `json` when this endpoint+model was
+        // already learned to reject `verbose_json`; otherwise the default.
+        var responseFormat = if (responseFormatKnowledge.requiresJson(config.baseUrl, config.model)) {
+            ResponseFormatPolicy.JSON
+        } else {
+            ResponseFormatPolicy.VERBOSE_JSON
+        }
+        var zeroBased = 0
+        while (zeroBased < MAX_ATTEMPTS) {
             val attempt = zeroBased + 1
             val startedAt = System.nanoTime()
             var retryAfter: Long? = null
+            // #215 (follow-up): set in the non-2xx branch when a verbose_json
+            // request is refused for its format — decided after the record is
+            // logged, acted on before the attemptsFor/backoff logic.
+            var formatFallback = false
             // The failure is the try-block's VALUE: `val` cannot be assigned
             // from both the try body and the catch clause (Kotlin's definite
             // assignment cannot prove exclusivity).
@@ -268,7 +303,7 @@ class SttRequestRunner(
                         "file", uploadName, audioFile.asRequestBody(mediaType.toMediaTypeOrNull())
                     ),
                     model = config.model.toRequestBody("text/plain".toMediaTypeOrNull()),
-                    responseFormat = "verbose_json".toRequestBody("text/plain".toMediaTypeOrNull()),
+                    responseFormat = responseFormat.toRequestBody("text/plain".toMediaTypeOrNull()),
                     prompt = prompt?.toRequestBody("text/plain".toMediaTypeOrNull())
                 ).execute()
                 val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
@@ -286,7 +321,7 @@ class SttRequestRunner(
                     if (body != null && hasTranscript(body)) {
                         logCompletion(
                             audioFile, config, mediaType, durationMs, attempt, code, elapsedMs,
-                            null, prompt, headers = headers
+                            null, prompt, headers = headers, responseFormat = responseFormat
                         )
                         if (durationMs != null) {
                             onCompletion?.invoke(Completion(config, mediaType, durationMs, elapsedMs, attempt))
@@ -295,7 +330,8 @@ class SttRequestRunner(
                     }
                     logCompletion(
                         audioFile, config, mediaType, durationMs, attempt, code, elapsedMs,
-                        if (body == null) "emptyBody" else "unusableEnvelope", prompt, headers = headers
+                        if (body == null) "emptyBody" else "unusableEnvelope", prompt,
+                        headers = headers, responseFormat = responseFormat
                     )
                     SttRequestException(
                         "HTTP $code (unusable response body)",
@@ -307,11 +343,17 @@ class SttRequestRunner(
                     // #75: the provider's own refusal. Read ONCE, capped, and
                     // carried on the exception so the bundle/journal see the
                     // same value without a second read of a consumed body.
-                    val providerError = ProviderError.parse(ProviderError.bodyOf(response))
+                    val errorBody = ProviderError.bodyOf(response)
+                    val providerError = ProviderError.parse(errorBody)
                     logCompletion(
                         audioFile, config, mediaType, durationMs, attempt, code, elapsedMs,
-                        null, prompt, retryAfter, headers, providerError?.asMap()
+                        null, prompt, retryAfter, headers, providerError?.asMap(),
+                        responseFormat = responseFormat
                     )
+                    // #215 (follow-up): a 400 naming response_format/verbose_json
+                    // while we sent verbose_json → one format switch to `json`.
+                    formatFallback = responseFormat == ResponseFormatPolicy.VERBOSE_JSON &&
+                        ResponseFormatPolicy.isUnsupportedVerboseJson(code, providerError, errorBody)
                     SttRequestException(
                         httpMessage(code, retryAfter, providerError),
                         httpCode = code,
@@ -324,7 +366,10 @@ class SttRequestRunner(
                 throw e
             } catch (e: Exception) {
                 val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
-                logCompletion(audioFile, config, mediaType, durationMs, attempt, null, elapsedMs, e.javaClass.simpleName, prompt)
+                logCompletion(
+                    audioFile, config, mediaType, durationMs, attempt, null, elapsedMs,
+                    e.javaClass.simpleName, prompt, responseFormat = responseFormat
+                )
                 // #186: a connection that died mid-request is only OFFLINE when
                 // the platform agrees the device has no validated network —
                 // otherwise it is exactly the #183 TRANSIENT it always was.
@@ -339,6 +384,18 @@ class SttRequestRunner(
             }
             lastFailure = failure
 
+            // #215 (follow-up): the format switch is a NEXT ATTEMPT, not a
+            // backoff-worthy retry — it is remembered for `(baseUrl, model)`,
+            // carries no sleep, and still honours MAX_ATTEMPTS as the hard
+            // bound. It bypasses the TERMINAL-attempts=1 stop below; every
+            // other failure keeps the #183/#75 table untouched.
+            if (formatFallback) {
+                responseFormatKnowledge.rememberJson(config.baseUrl, config.model)
+                responseFormat = ResponseFormatPolicy.JSON
+                zeroBased += 1
+                continue
+            }
+
             // #75: the class decides the attempts (TRANSIENT 3, everything else
             // ONE) — AUTH must not be hammered, a budget cannot clear, TERMINAL
             // cannot be fixed by asking again, and a broken envelope breaks the
@@ -352,6 +409,7 @@ class SttRequestRunner(
                 sleep(wait)
                 waitedMs += wait
             }
+            zeroBased += 1
         }
         return Result.failure(lastFailure ?: SttRequestException("unknown STT failure"))
     }
@@ -456,7 +514,9 @@ class SttRequestRunner(
         /** #75: the limits-only response headers of this attempt, if any. */
         headers: Map<String, String>? = null,
         /** #75: the provider's parsed refusal (type/code/redacted message), if any. */
-        providerError: Map<String, Any?>? = null
+        providerError: Map<String, Any?>? = null,
+        /** #215 (follow-up): the `response_format` this attempt carried. */
+        responseFormat: String? = null
     ) {
         logger?.log(
             "stt-latency",
@@ -477,6 +537,7 @@ class SttRequestRunner(
                 retryAfterMs = retryAfterMs,
                 headers = headers,
                 providerError = providerError,
+                responseFormat = responseFormat,
                 error = error
             ))
         )
@@ -520,6 +581,12 @@ class SttRequestRunner(
         val headers: Map<String, String>? = null,
         /** #75: the provider's parsed refusal (type/code/redacted message). */
         val providerError: Map<String, Any?>? = null,
+        /**
+         * #215 (follow-up): the `response_format` an attempt carried
+         * (`verbose_json`/`json`). Set on completion records only; omitted on
+         * the `stt-upload` record so its shape stays unchanged.
+         */
+        val responseFormat: String? = null,
         val error: String? = null
     )
 

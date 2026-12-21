@@ -1,5 +1,6 @@
 package com.georgernstgraf.polishedrecognition.pipeline
 
+import com.georgernstgraf.polishedrecognition.api.OpenAiSttApiService
 import com.georgernstgraf.polishedrecognition.api.dto.SttResponse
 import com.georgernstgraf.polishedrecognition.audio.WavReader
 import com.georgernstgraf.polishedrecognition.audio.WavWriter
@@ -7,7 +8,12 @@ import com.georgernstgraf.polishedrecognition.config.SttProviderConfig
 import com.google.common.truth.Truth.assertThat
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.ResponseBody.Companion.toResponseBody
+import retrofit2.Call
+import retrofit2.Response
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -1278,5 +1284,73 @@ class FragmentTranscriberTest {
             assertThat(drained.failure).isNull()
             assertThat(drained.chunkCount).isEqualTo(2)
             assertThat(drained.text).isNotEmpty()
+        }
+
+    // ---- #215 (follow-up): response_format fallback × prompt fallback --------
+
+    private fun multipartText(body: okhttp3.RequestBody?): String? {
+        if (body == null) return null
+        val buffer = okio.Buffer()
+        body.writeTo(buffer)
+        return buffer.readUtf8()
+    }
+
+    private fun errorResponse(code: Int, body: String): Response<SttResponse> =
+        Response.error(code, body.toResponseBody("application/json".toMediaTypeOrNull()))
+
+    /**
+     * #215 (follow-up): a REAL SttRequestRunner + mocked API through the
+     * FragmentTranscriber proves the two fallbacks compose: the format-400 on
+     * fragment 0 switches to json and keeps the transcript, the learned json
+     * is used directly by fragments 1+ (no prompt dropped), and a LATER
+     * prompt-400 still triggers the transcriber's own prompt fallback.
+     */
+    @Test
+    fun `format fallback keeps the prompt and a later prompt 400 still disables prompts`() =
+        runBlocking {
+            val api = mockk<OpenAiSttApiService>()
+            val openRouterBody =
+                """{"error":{"message":"The selected model does not support response_format \"verbose_json\". Use \"json\" instead."}}"""
+            val promptBody =
+                """{"error":{"message":"unknown param 'prompt'","type":"invalid_request_error"}}"""
+            val sent = mutableListOf<Pair<String?, String?>>() // responseFormat to prompt
+            val call = mockk<Call<SttResponse>>()
+            every { call.execute() } returnsMany listOf(
+                errorResponse(400, openRouterBody),
+                Response.success(SttResponse(text = "eins")),
+                Response.success(SttResponse(text = "zwei")),
+                errorResponse(400, promptBody),
+                Response.success(SttResponse(text = "drei"))
+            )
+            every { api.transcribeAudioSync(any(), any(), any(), any(), any()) } answers {
+                sent.add(
+                    multipartText(invocation.args[3] as okhttp3.RequestBody) to
+                        multipartText(invocation.args[4] as okhttp3.RequestBody?)
+                )
+                call
+            }
+            val runner = SttRequestRunner(
+                getSttApi = { api },
+                sleep = { },
+                responseFormatKnowledge = InMemoryResponseFormatKnowledge()
+            )
+            val real = FragmentTranscriber(
+                sttRunner = runner,
+                configProvider = { config },
+                scope = CoroutineScope(Dispatchers.Unconfined)
+            )
+
+            real.start()
+            (0..2).forEach { real.offer(fragment(it)) }
+            val drained = real.drain()
+
+            assertThat(drained.failedIndex).isNull()
+            assertThat(drained.text).isEqualTo("eins zwei drei")
+            // frag 0: verbose_json 400 → json 200; frag 1: json with prompt;
+            // frag 2: json with prompt 400 → prompt fallback without prompt
+            assertThat(sent.map { it.first })
+                .containsExactly("verbose_json", "json", "json", "json", "json").inOrder()
+            assertThat(sent.map { it.second })
+                .containsExactly(null, null, "eins", "zwei", null).inOrder()
         }
 }

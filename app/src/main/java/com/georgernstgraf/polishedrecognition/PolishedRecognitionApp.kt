@@ -302,6 +302,10 @@ class PolishedRecognitionApp : Application() {
                 isOnline = { NetworkGate.shouldAttempt(networkStatus.isValidated()) },
                 // #246: Android 17's ACCESS_LOCAL_NETWORK gate.
                 canReach = canReach,
+                // #215 (follow-up): learned response_format capabilities,
+                // persisted app-local across restarts and reset when the
+                // model list for an endpoint is fetched again.
+                responseFormatKnowledge = settingsStore,
                 // Per-provider latency profile feed (#116 Phase 2): every
                 // successful evidenced request is a (S, t) sample. The
                 // runner invokes this only on success with duration parsed.
