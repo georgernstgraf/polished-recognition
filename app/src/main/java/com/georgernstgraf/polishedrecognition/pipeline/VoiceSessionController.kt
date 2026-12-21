@@ -5,7 +5,9 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import com.georgernstgraf.polishedrecognition.audio.AudioDuration
+import com.georgernstgraf.polishedrecognition.audio.AudioFocus
 import com.georgernstgraf.polishedrecognition.audio.AudioRecorder
+import com.georgernstgraf.polishedrecognition.audio.CaptureAudioFocus
 import com.georgernstgraf.polishedrecognition.audio.AudioTranscoder
 import com.georgernstgraf.polishedrecognition.audio.FragmentPreparer
 import com.georgernstgraf.polishedrecognition.audio.OpusOggTranscoder
@@ -170,7 +172,13 @@ class VoiceSessionController(
      * [FragmentPreparer.DEFAULT_SEARCH_PERCENT]. Production wires it; tests
      * leave it null and inject [searchWindowBytes] directly.
      */
-    private val searchPercentProvider: (() -> Double?)? = null
+    private val searchPercentProvider: (() -> Double?)? = null,
+    /**
+     * #315: audio focus during a RECORDING take — other apps' playback pauses
+     * while this controller captures, and resumes on pause/send/cancel. Default
+     * is the platform implementation; tests inject a fake to observe the calls.
+     */
+    private val audioFocus: AudioFocus = CaptureAudioFocus(context)
 ) {
 
     enum class State { IDLE, RECORDING, PAUSED, PROCESSING }
@@ -415,6 +423,9 @@ class VoiceSessionController(
         // failure can never leave the session without its preparer (#115).
         startFragmentPreparation(newSession = true)
         recorder.start()
+        // #315: pause other apps' audio while the capture actually runs; a
+        // recorder that failed to initialize holds no focus.
+        if (recorder.isCapturing()) audioFocus.acquire()
         emit(Event.StateChanged(state))
     }
 
@@ -676,6 +687,8 @@ class VoiceSessionController(
         state = State.PAUSED
         pausePackage = callerPackage
         recorder.pause()
+        // #315: the capture stopped — other apps' audio may resume.
+        audioFocus.release()
         // Persist the session while it is safely stopped: if the process dies
         // (observed on Oplus across rotation), the next bind restores it via
         // restore() instead of losing the dictation (#67).
@@ -708,6 +721,8 @@ class VoiceSessionController(
         state = State.RECORDING
         clearPauseTarget()
         recorder.resume()
+        // #315: the capture runs again — pause other apps' audio again.
+        if (recorder.isCapturing()) audioFocus.acquire()
         // Fragment encoding resumes with the capture (#115); on a restored
         // session there is no preparer yet — it is created here, recovering
         // whatever the manifest already committed before the process died.
@@ -772,6 +787,8 @@ class VoiceSessionController(
         // snapshot is stale from here on.
         clearSnapshot()
         state = State.PROCESSING
+        // #315: the capture ended — the upload runs without holding focus.
+        audioFocus.release()
         emit(Event.StateChanged(state))
 
         transcribeJob = scope.launch {
@@ -950,6 +967,8 @@ class VoiceSessionController(
         // session.json; the bundle goes so nothing can write into it late.
         sessionBundle = null
         runCatching { recorder.cancel() }
+        // #315: the take is discarded — no focus is held past it.
+        audioFocus.release()
         // #136: the stop WAV of a failed in-flight attempt is garbage now.
         File(appContext.cacheDir, AudioRecorder.SESSION_WAV_NAME).delete()
         clearSnapshot()
@@ -1037,6 +1056,8 @@ class VoiceSessionController(
         sessionBundle = null
         sessionId = null
         runCatching { recorder.cancel() }
+        // #315: the take leaves the controller — release any held focus.
+        audioFocus.release()
         File(appContext.cacheDir, AudioRecorder.SESSION_WAV_NAME).delete()
         clearSnapshot()
         accumulatedMs = 0L

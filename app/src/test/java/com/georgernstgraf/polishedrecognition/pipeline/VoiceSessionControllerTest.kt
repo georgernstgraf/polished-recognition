@@ -3,6 +3,7 @@ package com.georgernstgraf.polishedrecognition.pipeline
 import android.os.Looper
 import com.georgernstgraf.polishedrecognition.api.OpenAiSttApiService
 import com.georgernstgraf.polishedrecognition.api.dto.SttResponse
+import com.georgernstgraf.polishedrecognition.audio.AudioFocus
 import com.georgernstgraf.polishedrecognition.audio.AudioTranscoder
 import com.georgernstgraf.polishedrecognition.audio.FragmentPreparer
 import com.georgernstgraf.polishedrecognition.audio.SeamPolicy
@@ -110,7 +111,9 @@ class VoiceSessionControllerTest {
         audioEvidenceEnabled: () -> Boolean = { false },
         journal: FragmentJournal? = null, // #182 durable fragment journal
         /** #186: the network gate the runner asks before the first request. */
-        online: () -> Boolean = { true }
+        online: () -> Boolean = { true },
+        /** #315: audio focus seam — tests pass a fake to observe acquire/release. */
+        audioFocus: AudioFocus = FakeAudioFocus()
     ): VoiceSessionController = VoiceSessionController(
         RuntimeEnvironment.getApplication(),
         pipeline,
@@ -134,8 +137,29 @@ class VoiceSessionControllerTest {
         searchPercentProvider = searchPercentProvider,
         audioEvidenceStore = audioEvidenceStore,
         audioEvidenceEnabled = audioEvidenceEnabled,
-        journal = journal
+        journal = journal,
+        audioFocus = audioFocus
     )
+
+    /** #315: records the controller's audio-focus lifecycle calls. */
+    private class FakeAudioFocus : AudioFocus {
+        var acquireCalls = 0
+            private set
+        var releaseCalls = 0
+            private set
+        var held = false
+            private set
+
+        override fun acquire() {
+            acquireCalls++
+            held = true
+        }
+
+        override fun release() {
+            releaseCalls++
+            held = false
+        }
+    }
 
     private fun recordAndStop(record: (List<VoiceSessionController.Event>) -> Unit = {}): VoiceSessionController {
         val controller = newController()
@@ -2667,5 +2691,111 @@ class VoiceSessionControllerTest {
         } finally {
             spool.deleteRecursively()
         }
+    }
+
+    // ---- #315: audio focus lifecycle ---------------------------------------
+
+    @Test
+    fun `focus is held while recording, released on pause and re-acquired on resume`() {
+        val focus = FakeAudioFocus()
+        val controller = newController(audioFocus = focus)
+        try {
+            controller.start { }
+            assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+            assertThat(focus.held).isTrue()
+            assertThat(focus.acquireCalls).isEqualTo(1)
+
+            // A second start while RECORDING is a no-op — no second request.
+            controller.start { }
+            assertThat(focus.acquireCalls).isEqualTo(1)
+
+            controller.pause()
+            assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
+            assertThat(focus.held).isFalse()
+            assertThat(focus.releaseCalls).isEqualTo(1)
+
+            // A second pause is a no-op — no second release.
+            controller.pause()
+            assertThat(focus.releaseCalls).isEqualTo(1)
+
+            controller.resume()
+            assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+            assertThat(focus.held).isTrue()
+            assertThat(focus.acquireCalls).isEqualTo(2)
+        } finally {
+            controller.cancel()
+        }
+        assertThat(focus.held).isFalse()
+        assertThat(focus.releaseCalls).isEqualTo(2)
+    }
+
+    @Test
+    fun `focus is released when the recording transitions to PROCESSING`() {
+        val focus = FakeAudioFocus()
+        val controller = newController(audioFocus = focus)
+        controller.start { }
+        assertThat(focus.held).isTrue()
+
+        controller.stopAndTranscribe()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.PROCESSING)
+        assertThat(focus.held).isFalse()
+        assertThat(focus.releaseCalls).isEqualTo(1)
+
+        controller.awaitIdle()
+        assertThat(focus.held).isFalse()
+    }
+
+    @Test
+    fun `flush while recording keeps the focus and cancel releases it`() {
+        val focus = FakeAudioFocus()
+        val controller = newController(audioFocus = focus)
+        controller.start { }
+        assertThat(focus.held).isTrue()
+
+        controller.flush()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+        assertThat(focus.held).isTrue()
+        assertThat(focus.releaseCalls).isEqualTo(0)
+
+        controller.cancel()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
+        assertThat(focus.held).isFalse()
+        assertThat(focus.releaseCalls).isEqualTo(1)
+    }
+
+    @Test
+    fun `a restored take holds no focus until resume and releaseToRecovery frees it`() {
+        clearSessionFiles()
+        settings.compressAudio = false
+        val ctx = RuntimeEnvironment.getApplication()
+        val sid = "20260101-1200-eeeeeeee"
+        File(ctx.cacheDir, "session.pcm").writeBytes(ByteArray(40_000))
+        File(ctx.cacheDir, "session.meta").writeText(
+            """{"durationMs":11976,"sessionId":"$sid","pausePackage":"net.gsantner.markor"}"""
+        )
+        val journal = FragmentJournal(File(ctx.filesDir, FragmentJournal.DIR_NAME))
+        journal.sessionDir(sid).deleteRecursively()
+        val focus = FakeAudioFocus()
+
+        val controller = newController(journal = journal, online = { false }, audioFocus = focus)
+        assertThat(controller.restore()).isTrue()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
+        assertThat(focus.held).isFalse()
+        assertThat(focus.acquireCalls).isEqualTo(0)
+
+        controller.resume()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+        assertThat(focus.held).isTrue()
+
+        controller.pause()
+        assertThat(focus.held).isFalse()
+        val releasesBefore = focus.releaseCalls
+
+        assertThat(controller.releaseToRecovery()).isEqualTo(sid)
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
+        assertThat(focus.releaseCalls).isEqualTo(releasesBefore + 1)
+        assertThat(focus.held).isFalse()
+        journal.sessionDir(sid).deleteRecursively()
+        clearSessionFiles()
     }
 }

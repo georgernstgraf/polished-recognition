@@ -2,6 +2,7 @@ package com.georgernstgraf.polishedrecognition.pipeline
 
 import com.georgernstgraf.polishedrecognition.api.OpenAiSttApiService
 import com.georgernstgraf.polishedrecognition.api.dto.SttResponse
+import com.georgernstgraf.polishedrecognition.audio.AudioFocus
 import com.georgernstgraf.polishedrecognition.audio.AudioTranscoder
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
 import com.georgernstgraf.polishedrecognition.config.SttProviderConfig
@@ -60,14 +61,35 @@ class VoiceSessionControllerSecondaryTest {
         return call
     }
 
-    private fun newController(): VoiceSessionController = VoiceSessionController(
-        RuntimeEnvironment.getApplication(),
-        pipeline,
-        settings,
-        transcoder,
-        scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
-        sttRunnerOverride = SttRequestRunner({ sttApi }, backoffMs = listOf(0L, 0L))
-    )
+    private class FakeAudioFocus : AudioFocus {
+        var acquireCalls = 0
+            private set
+        var releaseCalls = 0
+            private set
+        var held = false
+            private set
+
+        override fun acquire() {
+            acquireCalls++
+            held = true
+        }
+
+        override fun release() {
+            releaseCalls++
+            held = false
+        }
+    }
+
+    private fun newController(audioFocus: AudioFocus = FakeAudioFocus()): VoiceSessionController =
+        VoiceSessionController(
+            RuntimeEnvironment.getApplication(),
+            pipeline,
+            settings,
+            transcoder,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            sttRunnerOverride = SttRequestRunner({ sttApi }, backoffMs = listOf(0L, 0L)),
+            audioFocus = audioFocus
+        )
 
     private fun VoiceSessionController.awaitState(target: VoiceSessionController.State) {
         val deadline = System.currentTimeMillis() + 5000
@@ -252,5 +274,39 @@ class VoiceSessionControllerSecondaryTest {
 
         assertThat(controller.transcriptEnabled).isTrue()
         controller.cancel()
+    }
+
+    /**
+     * #315: audio focus is owned by the controller, so a bound service take
+     * (`startShared`) pauses other apps' audio exactly like the IME take —
+     * and releases it on pause, send and cancel.
+     */
+    @Test
+    fun `startShared acquires audio focus while recording and releases it on pause and cancel`() {
+        val focus = FakeAudioFocus()
+        val controller = newController(focus)
+        try {
+            controller.startShared { }
+        } catch (_: Throwable) {
+        }
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+        assertThat(focus.held).isTrue()
+        assertThat(focus.acquireCalls).isEqualTo(1)
+
+        controller.pause()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
+        assertThat(focus.held).isFalse()
+        assertThat(focus.releaseCalls).isEqualTo(1)
+
+        controller.resume()
+        assertThat(focus.held).isTrue()
+        assertThat(focus.acquireCalls).isEqualTo(2)
+
+        controller.stopAndTranscribe()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.PROCESSING)
+        assertThat(focus.held).isFalse()
+        assertThat(focus.releaseCalls).isEqualTo(2)
+        controller.cancel()
+        assertThat(focus.held).isFalse()
     }
 }
