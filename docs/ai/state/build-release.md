@@ -3,15 +3,39 @@ type: State
 title: Project State — Build, Release and Distribution
 description: Gradle, CI, lint gates, releases and what shipped in them.
 tags: [knowledge, state, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-20T12:17:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-20T12:17:00Z }
-sources: ["#311", "#309", "#307", "#298", "#156"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T03:35:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-21T03:35:00Z }
+sources: ["#310", "#311", "#309", "#307", "#298", "#156"]
 status: stable
 ---
 
 # Project State — Build, Release and Distribution
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #310 — GitHub Actions auf Node 24 angehoben; Action-Logs warnungsfrei bis auf den Play-Upload-Schritt (2026-12-21)
+
+- **Workflow-Commit `6090031`** (`ci: bump GitHub Actions to Node 24 (#310)`), Doku in diesem Commit. Kein App-Code, kein Version-Bump, kein Release/Tag, kein `docs/FEATURES.md`-Satz. `release.yml`: `env: FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'` entfernt (alle Actions sind nativ `node24`).
+- **Versionsmatrix (Q1, minimale Node-24-Majors, Tag-gepinnt):**
+
+  | Action | vorher | nachher | Vorkommen |
+  |---|---|---|---|
+  | `actions/checkout` | `@v4` | `@v5` (+ `fetch-depth: 0` in `build.yml`/`release.yml`, Q2) | build, release, fdroid |
+  | `actions/setup-java` | `@v4` | `@v5` | build, release, fdroid |
+  | `gradle/actions/setup-gradle` | `@v4` | `@v5` (`validate-wrappers: false` bleibt in den Tag-Workflows) | build, release, fdroid |
+  | `actions/cache` | `@v4` | `@v5` | build |
+  | `actions/upload-artifact` | `@v4` | `@v6` (v5 ist noch `node20`) | build, release |
+  | `softprops/action-gh-release` | `@v2` | `@v3` | build, release |
+  | `r0adkll/upload-google-play` | `@v1` (`track: alpha`) | `@v1` (`tracks: alpha`, B1) | release |
+
+  Statisch belegt: 15 `uses:`-Zeilen, keine alten Node-20-Majors (`setup-java@v4|checkout@v4|cache@v4|upload-artifact@v4|setup-gradle@v4|action-gh-release@v2`), `yaml ok`, `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24` weg; `fdroid-apk.yml` trägt weiter `fetch-depth: 0` + `validate-wrappers: false`.
+- **CI `build.yml` (Lauf `50719775374`, Job `156509096953`, `headSha` = `6090031`):** `conclusion: success`; Log per REST-Job-Endpunkt 574 Zeilen (`test -s` grün), `Current runner version: '2.339.0'`, `BUILD SUCCESSFUL` vorhanden, `Download action repository` nennt `actions/checkout@v5`, `actions/setup-java@v5`, `gradle/actions@v5`, `actions/cache@v5`, `actions/upload-artifact@v6`, `softprops/action-gh-release@v3`; Warnungs-Grep `##\[warning\]|DEP0040|DEP0169|deprecated|leaving [0-9]+ commit|setup-java v4` = **0 Treffer**. Log: `/tmp/opencode-georg/run310-build-156509096953.log`.
+- **`release.yml`-Dry-Run (Lauf `50720068766` via `workflow_dispatch -f dry_run=true`, Job `156510006349`, `event: workflow_dispatch`, `headSha` = `6090031`, an den Dispatch gebunden):** `conclusion: success`; Log 381 Zeilen (`test -s` grün), `Current runner version` + `BUILD SUCCESSFUL` vorhanden, `Download action repository` zeigt die neuen Majors (`checkout@v5`, `setup-java@v5`, `gradle/actions@v5`, `action-gh-release@v3`, `upload-artifact@v6`; `upload-google-play@v1` zwar geladen, aber Steps `Create GitHub Release` + `Upload to Play Console` = `skipped`); Warnungs-Grep = **0 Treffer**; Release-Liste vor/nach identisch (7 `build-*` = KEEP, `v*` unberührt), kein „Successfully committed" (Dry-Run). Log: `/tmp/opencode-georg/run310-release-156510006349.log`.
+- **Reviewer-Caveat Q1 bestätigt:** keiner der gewählten minimalen Majors gibt im Live-Log selbst eine Deprecation-/Node-Warnung aus (beide Greps leer). B3: Compile-Cache-Treffer bei workflow-only-Commit normal; Lauf-Echtheit über `headSha`, Action-Versionen im Log und `BUILD SUCCESSFUL` belegt.
+- **`fdroid-apk.yml`:** nicht dispatchen (Tag-Workflow, `--clobber` würde die F-Droid-Referenz-APK überschreiben); statisch geprüft, Live-Watch am nächsten `v*`-Tag.
+- **Tag-Watch (nächster `v*`-Tag, Logs per REST-Job-Endpunkt + `test -s`):** `release.yml` — keine `setup-java v4`-/`DEP0040`/`DEP0169`-Zeilen außerhalb des Play-Upload-Schritts; im Play-Upload-Schritt nur die erwarteten Restzeilen `[DEP0040]` (`The 'punycode' module is deprecated`) und `[DEP0169]` (`'url.parse()' behavior is not standardized`), **keine** `'track' is deprecated`-Warnung mehr, dafür `Validating tracks: 'alpha'` und `Successfully committed <edit-id>` (belegt trotz `continue-on-error: true`, dass der Upload durchlief). `fdroid-apk.yml` — keine `setup-java v4`-/Action-Deprecation-Zeilen, `Download action repository` mit den neuen Majors.
+- **Geräte-Push-Install (AGENTS.md):** `installRelease` auf OnePlus 7T `f6de166c`, A03 `R7SRB06XF5K`, Pixel 10a `68251JEA307489` — „Installed on 1 device.", in place auf `1.7.2`/`10702` (`lastUpdateTime` 2026-12-21 04:21), kein Version-Bump.
+- **Owner-Vorgabe:** kein neues Issue; Kandidat „consider a separate issue to take the newest action majors post-#310" nur in `HANDOFF.md` notiert.
 
 ## #309 — Gradle-Warnungsmatrix (2026-12-20, Umsetzung abgeschlossen; Abschluss durch den Orchestrator)
 

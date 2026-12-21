@@ -1,5 +1,17 @@
 # Persistence Log
 
+## 2026-12-21 — #310 CI-Action-Versionen auf Node 24
+
+- **Workflow-Commit `6090031`:** 15 `uses:` auf minimale Node-24-Majors (`checkout@v5`, `setup-java@v5`, `setup-gradle@v5`, `cache@v5`, `upload-artifact@v6`, `action-gh-release@v3`, `upload-google-play@v1` mit `tracks: alpha`), `fetch-depth: 0` in `build.yml`/`release.yml`, `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24` entfernt.
+- **Verifikation:** `build.yml` Run `50719775374`/Job `156509096953` grün, `release.yml`-Dry-Run `50720068766`/Job `156510006349` grün — beide per REST-Job-Log (nicht leer), Warnungs-Grep 0 Treffer, Release-Liste vor/nach identisch; `fdroid-apk.yml` statisch + Watch `v*`-Tag; Geräte-Install in place. Kein Version-Bump/Release/FEATURES-Satz.
+- **Update** [state/build-release.md](state/build-release.md) — neuer Abschnitt `#310`.
+- **Update** [decisions/build-release.md](decisions/build-release.md) + [DECISIONS.md](DECISIONS.md) — Eintrag 2026-12-21.
+- **Update** [pitfalls/build-release.md](pitfalls/build-release.md) — Versions-/`fetch-depth`-Nachzug + zwei neue Einträge (REST-Job-Log B2, Play-Upload-Restzeilen/`tracks` B1).
+- **Update** [CONVENTIONS.md](CONVENTIONS.md) — Action-Policy als Kriterium (`runs.using: node24`, warnungsfreies Run-Log bis Play-Ausnahme).
+- **Update** [ARCHITECTURE.md](ARCHITECTURE.md) — `action-gh-release@v3`, `tracks: alpha`, Action-Versionen im CI-Abschnitt.
+- **Update** [HANDOFF.md](HANDOFF.md) + [STATE.md](STATE.md) — Status, Tag-Watch, Owner-Kandidatenhinweis.
+- **Update** [index.md](index.md), [decisions/index.md](decisions/index.md), [state/index.md](state/index.md), [pitfalls/index.md](pitfalls/index.md) — Zähler.
+
 ## 2026-12-21 — #215 Follow-up closed
 
 - **Owner verdict / closure:** 2026-12-21 — reopened #215 follow-up (OpenRouter `response_format` `verbose_json` → `json` fallback, persisted capability) closed on owner instruction; commits `3957cc0` + `4740828`; tests 1703/0, lint clean, release build clean, docs gates green, post-flight `test lintDebug --rerun-tasks` green; release installed on OnePlus 7T `f6de166c` (`lastUpdateTime=2026-12-21 02:18:34`) and A03 `R7SRB06XF5K` (`02:18:56`); tester checklist posted, `owner-verdict` removed.

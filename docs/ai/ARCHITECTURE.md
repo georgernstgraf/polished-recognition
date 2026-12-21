@@ -3,8 +3,8 @@ type: Architecture
 title: Architecture
 description: Living structural map of the app — modules, surfaces, and data flows.
 tags: [knowledge, architecture]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T03:35:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-21T03:35:00Z }
 status: stable
 ---
 
@@ -156,7 +156,7 @@ decide — they are recorded as diagnostics only.
 
 ### `build.yml` — CI (push/PR to main)
 
-Builds release APK and AAB signed with the same keystore as local builds for GitHub distribution.
+Builds release APK and AAB signed with the same keystore as local builds for GitHub distribution. Action versions (since #310): `actions/checkout@v5`, `actions/setup-java@v5`, `gradle/actions/setup-gradle@v5`, `actions/cache@v5`, `actions/upload-artifact@v6`, `softprops/action-gh-release@v3` — all Node 24.
 
 ```yaml
 - name: Setup release keystore
@@ -197,8 +197,8 @@ Builds AAB signed with upload keystore from secrets, uploads to Play Console alp
   -Pandroid.injected.signing.key.password=${{ secrets.KEY_PASSWORD }}
 ```
 
-- `r0adkll/upload-google-play@v1` → **alpha** track with `status: completed` (directly live)
-- `softprops/action-gh-release@v2` → AAB artifact on GitHub Release
+- `r0adkll/upload-google-play@v1` → **alpha** track with `status: completed` (directly live), input `tracks: alpha` (since #310, replaces deprecated `track`)
+- `softprops/action-gh-release@v3` → AAB artifact on GitHub Release
 - Secrets: `UPLOAD_KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON`
 - Production track is blocked by Play Console preconditions — switch `tracks` value when resolved
 

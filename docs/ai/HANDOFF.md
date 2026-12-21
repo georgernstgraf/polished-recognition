@@ -3,13 +3,17 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-21T01:36:31Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-21T01:36:31Z }
-sources: ["#215", "#311", "#309", "#308", "#307", "#298", "#302", "#303", "#304", "#305", "#156", "#237"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T03:35:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-21T03:35:00Z }
+sources: ["#310", "#215", "#311", "#309", "#308", "#307", "#298", "#302", "#303", "#304", "#305", "#156", "#237"]
 status: stable
 ---
 
 # Hand Off
+
+**2026-12-21 — #310 (GitHub-Actions auf Node 24, Action-Logs warnungsfrei bis auf den Play-Upload-Schritt) UMGESETZT, Verifikation grün.** Workflow-Commit `6090031`: 15 `uses:`-Einträge auf die minimalen Node-24-Majors (`actions/checkout@v5` + `fetch-depth: 0`, `actions/setup-java@v5`, `gradle/actions/setup-gradle@v5`, `actions/cache@v5`, `actions/upload-artifact@v6`, `softprops/action-gh-release@v3`, `r0adkll/upload-google-play@v1` mit `tracks: alpha`); `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24` aus `release.yml` entfernt. CI-Belege per REST-Job-Endpunkt: `build.yml` `50719775374`/Job `156509096953` grün, `release.yml`-Dry-Run `50720068766`/Job `156510006349` grün (Release-Liste vor/nach identisch, Play-Schritt übersprungen), Warnungs-Grep in beiden Logs **0 Treffer** (Reviewer-Caveat Q1 bestätigt); `fdroid-apk.yml` statisch geprüft. Geräte: `installRelease` in place auf 7T/A03/Pixel 10a (1.7.2/10702 unverändert). Kein Version-Bump, kein Release/Tag, kein `docs/FEATURES.md`-Satz. Detail: [state/build-release.md](state/build-release.md) („#310"), Entscheidung: [decisions/build-release.md](decisions/build-release.md), Fallstricke: [pitfalls/build-release.md](pitfalls/build-release.md).
+- **Watch (#310):** nächster `v*`-Tag — `release.yml`: keine `setup-java v4`/Action-Deprecation-Zeilen außerhalb des Play-Upload-Schritts; im Play-Upload nur `[DEP0040]`/`[DEP0169]` (erwartete Restzeilen), keine `'track'`-Warnung, dafür `Validating tracks: 'alpha'` + `Successfully committed <edit-id>`; `fdroid-apk.yml`: neue Majors im Log. Logs per REST-Job-Endpunkt + `test -s`. Ergebnisse zurück in `state/build-release.md`/`HANDOFF.md`.
+- **Kandidat (Owner-Vorgabe, kein Issue jetzt):** consider a separate issue to take the newest action majors post-#310.
 
 **2026-12-21 — #215 Follow-up (`response_format`-Kompatibilität für OpenRouter-STT-Modelle) UMGESETZT und am 2026-12-21 auf Owner-Anweisung GESCHLOSSEN (closing).** Der Fix `3957cc0` (Doku `4740828`) sendet weiter `verbose_json`, erkennt bei HTTP 400 mit `response_format`/`verbose_json`-Hinweis (`ResponseFormatPolicy`) den Format-Streit, wiederholt einmal mit `json` (ohne Backoff, Prompt/Audio erhalten, innerhalb `MAX_ATTEMPTS=3`) und merkt `(normalizedBaseUrl, model)` **persistiert app-lokal** in `SettingsStore` (`stt_response_format_json`, `MODE_PRIVATE`, URL über `normalizeBaseUrl`); `PolishedRecognitionApp` verdrahtet den Seam in den geteilten Runner, `setSttModels` (Erfolgs-Zweig Validate & Fetch Models) löscht das Wissen nur für diesen Endpoint, `setLlmModels` nicht. Completion-Records tragen `responseFormat`; der Prompt-400-Fallback bleibt eigenständig; `json` ohne `language`/`language_probability` ist Erfolg. Tests erzwungen grün: 1703 Tests (app 1307, core 341, analyzer 55), 12 skipped, 0 Fehler; Lint „No issues found.", Release-Compile warnungsfrei; Doku-Gates grün; Post-Flight `test lintDebug --rerun-tasks` grün. Release mit Fix auf OnePlus 7T `f6de166c` (`lastUpdateTime=2026-12-21 02:18:34`) und A03 `R7SRB06XF5K` installiert; Tester-Checkliste am Issue hinterlegt, `owner-verdict` entfernt. Kein Version-Bump/Release; `docs/FEATURES.md`-Satz mit der Umsetzung ergänzt. Detail: [state/stt-providers.md](state/stt-providers.md), [decisions/stt-providers.md](decisions/stt-providers.md), [pitfalls/stt-providers.md](pitfalls/stt-providers.md).
 

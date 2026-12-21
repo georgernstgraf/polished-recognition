@@ -3,7 +3,7 @@ type: Decisions
 title: Decisions
 description: Index of the architectural and technical decisions still in force, grouped into theme concepts.
 tags: [knowledge, decisions]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-20T09:45:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T03:35:00Z }
 status: stable
 ---
 
@@ -34,6 +34,7 @@ body.
 
 ## Newest decisions
 
+* 2026-12-21: #310 — GitHub-Actions auf minimale Node-24-Majors gehoben (`checkout@v5`, `setup-java@v5`, `cache@v5`, `setup-gradle@v5`, `upload-artifact@v6`, `action-gh-release@v3`, `upload-google-play@v1` mit `tracks: alpha`), `fetch-depth: 0` gegen die checkout-Warnung, `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24` entfernt; Logs per REST-Job-Endpunkt belegt, Action-Logs warnungsfrei bis auf die Play-Upload-Ausnahme (bundle-eigene `DEP0040`/`DEP0169`) → [build-release](decisions/build-release.md)
 * 2026-12-21: #215 (Follow-up) — response-getriebener einmaliger `json`-Fallback nur bei HTTP 400 mit `response_format`/`verbose_json`-Hinweis; gelerntes Wissen pro `(normalizedBaseUrl, model)` **persistiert app-lokal** in den SharedPreferences (`SettingsStore`, `stt_response_format_json`), zurückgesetzt bei erfolgreichem Modell-Listen-Refresh des Endpoints (`setSttModels`), Prompt bleibt beim Format-Fallback erhalten, `json` ohne `language`/`language_probability`; kein Allowlist/Host-Gate/Setting → [stt-providers](decisions/stt-providers.md)
 * 2026-12-20: #309 — alle Gradle-Targets auf think und ghrunner warnungsfrei; `allWarningsAsErrors = true` für Kotlin in `:app`/`:core`/`:analyzer` (7/7-Negativprobe), `--warning-mode fail` bleibt aus CI/pre-push; Test-Deprecations migriert (`toResponseBody`, `IntentCompat`, `Context.getColor`, `JsonObject`), Produktion unverändert; serielle think/ghrunner-Builds mit Idle-Check, kein Push während des Audits, Runner-Dienst unangetastet → [build-release](decisions/build-release.md)
 * 2026-12-20: #308 — IME-Oberzeile als `FlexRow` ohne Trennstriche (Head-Container mit Stage links hinter dem Knopf), Landscape EINE `FlexRow` (`flexWrap=false`) mit allen neun Kontrollen + Stage (Bottom-Knöpfe fest 48×72 dp, `ime_row_buttons` fehlt, Cap misst die eine Zeile einmal), IME-Sprache als geteilter `AutoCompleteTextView` + `LanguageDropdownAdapter` (schwarz/weiß-Zeile, `settings.targetLanguage`), Pause-Ring volldeckend `0xFF` → [ime-field](decisions/ime-field.md); Sprach-Dropdown-Breite: geteilte echte Zeilenmessung + 2-dp-Marge (`ui/LanguageDropdownLayout`), Policy addiert nur Popup-Hintergrund-Padding → [workbench](decisions/workbench.md)

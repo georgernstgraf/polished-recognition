@@ -3,15 +3,57 @@ type: Decisions
 title: Decisions — Build, Release and Distribution
 description: Gradle and toolchain, signing, CI, lint gates, versioning, the Play and F-Droid channels, listing assets and the repo docs.
 tags: [knowledge, decisions, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-20T11:45:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-20T11:45:00Z }
-sources: ["#309", "#298", "#299", "#300", "#301"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T03:35:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-21T03:35:00Z }
+sources: ["#310", "#309", "#298", "#299", "#300", "#301"]
 status: stable
 ---
 
 # Decisions — Build, Release and Distribution
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-21: #310 — Action-Versionen auf Node 24 angehoben, Warnungsfreiheit der Action-Logs bis auf die Play-Upload-Ausnahme
+
+- **Entscheidung (Q1, minimale Node-24-Majors):** `actions/checkout@v5`,
+  `actions/setup-java@v5`, `actions/cache@v5`, `gradle/actions/setup-gradle@v5`,
+  `actions/upload-artifact@v6` (v5 ist noch `node20`), `softprops/action-gh-release@v3`;
+  `r0adkll/upload-google-play@v1` bleibt auf v1 (kein neuerer Major, `node24`).
+  Damit sind alle 15 `uses:`-Einträge nativ Node 24; `env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'` fliegt aus `release.yml` (toter
+  Workaround). Tag-Pinning `@vN` bleibt (Entscheid #273). Die jeweils neuesten
+  Majors (checkout@v7, setup-java@v6, cache@v6, upload-artifact@v7,
+  setup-gradle@v6) werden bewusst nicht genommen — Kandidat für ein separates
+  Issue post-#310 (Owner-Vorgabe, nur Hinweis in `HANDOFF.md`).
+- **Entscheidung (Q2):** `with: fetch-depth: 0` in `build.yml` und `release.yml`
+  (in `fdroid-apk.yml` bereits gesetzt). Die checkout-Git-Warnung „you are
+  leaving 1 commit behind" ist keine Deprecation, sondern der flache
+  `fetch-depth: 1`-Checkout im persistenten Self-hosted-Workspace; der
+  Action-Bump allein behebt sie nicht.
+- **Entscheidung (B1, `tracks: alpha`):** Der deprecated Input `track: alpha`
+  im Play-Upload-Schritt wird auf `tracks: alpha` umgestellt (Variante a).
+  Das behebt die `'track' is deprecated`-Warnung; die bundle-eigenen
+  `[DEP0040]`/`[DEP0169]`-Zeilen dieses Schritts bleiben als dokumentierte
+  Ausnahme (kein Major behebt sie). Weil der Dry-Run den Schritt überspringt
+  (`if: inputs.dry_run != true`) und `continue-on-error: true` einen Fehler
+  verbergen kann, wird die Umstellung am nächsten echten `v*`-Tag über
+  `Validating tracks: 'alpha'` + `Successfully committed <edit-id>` geprüft.
+  Abschlussformulierung daher: **warnungsfrei bis auf den Play-Upload-Schritt**.
+- **Entscheidung (B2, Log-Abruf):** CI-Log-Belege immer per REST-Job-Endpunkt
+  (`gh api …/actions/jobs/<JOB>/logs`, Job-ID aus `…/runs/<ID>/jobs`), `test -s`
+  erzwingen und Kontrollzeilen (`Current runner version`,
+  `Download action repository`, `BUILD SUCCESSFUL`) vor dem Warnungs-Grep
+  prüfen; `gh run view --log` liefert auf think 0 Zeilen und ist kein Beleg.
+- **Entscheidung (B3, Cache-Erwartung):** `FROM-CACHE`/`UP-TO-DATE` der
+  Compile-Tasks ist bei einem workflow-only-Commit normal; „Lauf ist echt" ist
+  nur über `headSha` == gepushter SHA, neue Action-Versionen im Log und
+  `BUILD SUCCESSFUL` belegt.
+- **Verifikation:** `build.yml` Lauf `50719775374`/Job `156509096953` grün,
+  Warnungs-Grep 0 Treffer; `release.yml`-Dry-Run `50720068766`/Job
+  `156510006349` grün, Warnungs-Grep 0 Treffer, Release-Liste vor/nach
+  identisch; `fdroid-apk.yml` statisch + Watch nächster `v*`-Tag. Details in
+  [state/build-release.md](../state/build-release.md). Kein Version-Bump, kein
+  Release/Tag, kein `docs/FEATURES.md`-Satz.
 
 ## 2026-12-20: #309 — alle Gradle-Targets warnungsfrei; Kotlin `allWarningsAsErrors` als Gate; serielle think/ghrunner-Builds
 
