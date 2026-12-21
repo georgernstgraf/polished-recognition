@@ -96,14 +96,38 @@ object ImeThemeTrace {
     }
 
     /**
-     * Rasterises a small drawable (its intrinsic size, or 64×4 px when it has
-     * none) and reports what a viewer would actually see: painted coverage, the
-     * painted row range, the strongest pixel's ARGB and the optical insets.
+     * Reports what a viewer would actually see from the divider drawable: its
+     * intrinsic size and optical insets, plus the painted coverage, row range
+     * and strongest pixel when stretched to the screen width at the three view
+     * heights the app uses (1 dp, 2 dp, 4 dp).
      */
     private fun sample(context: Context, drawable: Drawable): String {
         val density = context.resources.displayMetrics.density
-        val w = drawable.intrinsicWidth.takeIf { it in 1..256 } ?: 64
-        val h = drawable.intrinsicHeight.takeIf { it in 1..64 } ?: 4
+        val intrinsicW = drawable.intrinsicWidth
+        val intrinsicH = drawable.intrinsicHeight
+        val opticalText = try {
+            val o = drawable.opticalInsets
+            "${o.left}/${o.top}/${o.right}/${o.bottom}"
+        } catch (_: Throwable) {
+            "none"
+        }
+        val width = context.resources.displayMetrics.widthPixels
+        val heights = listOf(1, 2, 4).map { dp ->
+            val px = max(1, (dp * density).toInt())
+            "at${dp}dp=" + raster(drawable, width, px, density)
+        }
+        return "intrinsic=${intrinsicW}x${intrinsicH}px" +
+            " dp=${"%.1f".format(intrinsicW / density)}x${"%.1f".format(intrinsicH / density)}" +
+            " optical=$opticalText " + heights.joinToString(" ") +
+            if (drawable is ColorDrawable) " colorDrawable=#%08X".format(drawable.color) else ""
+    }
+
+    private fun raster(
+        drawable: Drawable,
+        w: Int,
+        h: Int,
+        density: Float,
+    ): String {
         val bitmap = createBitmap(w, h)
         drawable.setBounds(0, 0, w, h)
         drawable.draw(Canvas(bitmap))
@@ -111,6 +135,8 @@ object ImeThemeTrace {
         var strongest = 0
         var minRow = h
         var maxRow = -1
+        var minCol = w
+        var maxCol = -1
         for (y in 0 until h) {
             for (x in 0 until w) {
                 val pixel = bitmap[x, y]
@@ -118,23 +144,22 @@ object ImeThemeTrace {
                 painted++
                 minRow = minOf(minRow, y)
                 maxRow = max(maxRow, y)
+                minCol = minOf(minCol, x)
+                maxCol = max(maxCol, x)
                 if (Color.alpha(pixel) > Color.alpha(strongest)) strongest = pixel
             }
         }
         bitmap.recycle()
-        val optical = try {
-            drawable.opticalInsets
-        } catch (_: Throwable) {
-            null
-        }
-        val opticalText = if (optical == null) "none" else "${optical.left}/${optical.top}/${optical.right}/${optical.bottom}"
         val total = w * h
         val coverage = if (total == 0) 0 else (painted * 100) / total
-        return "coverage=${coverage}% rows=${if (painted == 0) "none" else "$minRow..$maxRow"}" +
-            " sample=${if (painted == 0) "none" else argb(strongest)}" +
-            " px=${w}x${h} dp=${"%.1f".format(w / density)}x${"%.1f".format(h / density)}" +
-            " optical=$opticalText" +
-            if (drawable is ColorDrawable) " colorDrawable=#%08X".format(drawable.color) else ""
+        val geometry = if (painted == 0) {
+            "none"
+        } else {
+            "rows=$minRow..$maxRow cols=$minCol..$maxCol of ${w}x$h@" +
+                "%.1fdp".format(h / density)
+        }
+        return "coverage=${coverage}% $geometry" +
+            " sample=${if (painted == 0) "none" else argb(strongest)}"
     }
 
     private fun argb(value: Int): String = "#%08X".format(value)
