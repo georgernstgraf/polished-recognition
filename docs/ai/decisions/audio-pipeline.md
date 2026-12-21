@@ -3,13 +3,22 @@ type: Decisions
 title: Decisions — Audio Pipeline
 description: Capture, spooling, slicing and seams, the silence-quality metric, compression, audio evidence and the forensic session bundle.
 tags: [knowledge, decisions, audio-pipeline]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-25T12:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T17:36:48Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:36:48Z }
+sources: ["#315"]
 status: stable
 ---
 
 # Decisions — Audio Pipeline
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-21: #315 — Audio-Fokus: hart pausieren, nur in RECORDING, für alle Controller-Aufnahmen
+
+- **Fokus-Gewinn `AUDIOFOCUS_GAIN_TRANSIENT`** (hart pausieren, kein Ducking), `AudioAttributes` `USAGE_MEDIA`/`CONTENT_TYPE_SPEECH`, `AudioFocusRequest` (API 26+, minSdk 29). Ein gemerktes Request-Objekt, Freigabe via `abandonAudioFocusRequest` auf genau dieses Objekt; `acquire()`/`release()` idempotent, Fehler best-effort geloggt (Aufnahme scheitert nie am Fokus).
+- **Lebenszyklus zentral im `VoiceSessionController`:** halten nur im Zustand `RECORDING` und nur wenn `recorder.isCapturing()`; freigeben bei `pause`, `stopAndTranscribe` (PROCESSING), `cancel`, `releaseToRecovery` (inkl. `onCaptureFailure` über `pause`); `flush()` im RECORDING und `restore()` (Ziel PAUSED) ändern nichts. Fokusverlust beendet die Aufnahme nicht und wird nicht automatisch neu angefordert.
+- **Geltung:** alle Aufnahmen des app-weiten Controllers (auch gebundener `RecognitionService`/`startShared`), kein Settings-Schalter, keine Manifest-Permission.
+- **Teil B (Telefongespräch beider Parteien) verworfen (Owner-Entscheid 2026-12-21):** `CAPTURE_AUDIO_OUTPUT` ist nicht runtime-erteilbar, Call-Audio ist ab API 29 für Third-Party-Apps gesperrt; kein B-Ticket, keine Settings-Checkbox, kein `CAPTURE_AUDIO_OUTPUT` im Manifest.
 
 ## 2026-11-20: #123 — Loop-Guard läuft NUR hinter einem erzwungenen Bruch, kollabiert statt zu kürzen
 

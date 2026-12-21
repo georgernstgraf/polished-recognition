@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-21 — #315 Audio-Fokus (Teil A von #313) umgesetzt, Owner-Gerätecheck offen
+
+- **Update** [state/audio-pipeline.md](state/audio-pipeline.md) — #315: Audio-Fokus-Lebenszyklus am `VoiceSessionController`, Tests, Commits `b86ed37`/`04ac899`, Gerätecheck offen; Teil B verworfen.
+- **Update** [decisions/audio-pipeline.md](decisions/audio-pipeline.md) — Entscheid Audio-Fokus (`AUDIOFOCUS_GAIN_TRANSIENT`, nur RECORDING, alle Controller-Aufnahmen, kein Schalter) + Owner-Verdikt „Teil B verworfen".
+- **Update** [ARCHITECTURE.md](ARCHITECTURE.md) — `CaptureAudioFocus`-Rolle + Acquire im IME-Pfad; [CONVENTIONS.md](CONVENTIONS.md) — `audio/`-Layout um `CaptureAudioFocus` ergänzt; [STATE.md](STATE.md) + [HANDOFF.md](HANDOFF.md) — #315 Owner-Gerätecheck offen (`owner-verdict`); [state/index.md](state/index.md) 15 sections, [decisions/index.md](decisions/index.md) 31 entries.
+
 ## 2026-12-21 — #314 abgenommen und geschlossen (Wissenspersistenz vor dem Close)
 
 - **Owner-Verdikt:** 2026-12-21 OnePlus 7T `f6de166c` + Samsung A03 `R7SRB06XF5K`, hell + dunkel — **abgenommen** (inkl. Live-Hell/Dunkel-Wechsel am 7T und Button-Review). Issue mit diesem Commit geschlossen, `owner-verdict`-Label entfernt; Plan-Kommentare 7902517214 (Wellen, §11/§12 optionale Hinweise) und 7917713929 (Folgeplan + Review-Hinweise), Schlussbericht 7919907126.

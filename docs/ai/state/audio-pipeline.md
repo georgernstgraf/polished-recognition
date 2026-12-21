@@ -3,13 +3,23 @@ type: State
 title: Project State — Audio Pipeline
 description: Capture and spooling, slicing and seams, compression, audio evidence and the forensic bundle.
 tags: [knowledge, state, audio-pipeline]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-25T12:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T17:36:48Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:36:48Z }
+sources: ["#315"]
 status: stable
 ---
 
 # Project State — Audio Pipeline
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #315 — Audio-Fokus pausiert fremdes Audio während der Aufnahme (2026-12-21, UMGESETZT; Owner-Gerätecheck offen, `owner-verdict`)
+
+- **Was:** `audio/CaptureAudioFocus.kt` (`AudioFocus`-Seam + Plattform-Implementierung, `AudioFocusRequest` mit `AUDIOFOCUS_GAIN_TRANSIENT`, `USAGE_MEDIA`/`CONTENT_TYPE_SPEECH`, idempotentes `acquire()`/`release()`, Logging best-effort) hängt am `VoiceSessionController` (Konstruktor-Parameter `audioFocus: AudioFocus = CaptureAudioFocus(context)`).
+- **Lebenszyklus:** `acquire()` in `beginRecording` und `resume` nur bei `recorder.isCapturing()`; `release()` in `pause`, `stopAndTranscribe` (Übergang PROCESSING), `cancel`, `releaseToRecovery`; `flush()` im RECORDING und `restore()` (Ziel PAUSED) lassen den Fokus in Ruhe; Fokusverlust beendet die Aufnahme nicht. Gilt für alle Controller-Aufnahmen (auch `startShared`), kein Settings-Schalter, keine Manifest-Permission.
+- **Teil B verworfen:** Telefongespräch beider Parteien / Settings-Checkbox / `CAPTURE_AUDIO_OUTPUT` vom Owner am 2026-12-21 abgelehnt (Platform-Restriktion ab API 29) — nicht gebaut.
+- **Tests:** `VoiceSessionControllerTest` + `VoiceSessionControllerSecondaryTest` mit `FakeAudioFocus` (Acquire/Release je Pfad, refused init hält keinen Fokus, capture failure gibt frei) + `CaptureAudioFocusTest` (Robolectric: Attribute, Gain, gleiches Request-Objekt, Idempotenz). Commits `b86ed37`, `04ac899`; volle Suite 1719/0 (12 skipped), `lintDebug` „No issues found.", `assembleRelease` warnungsfrei, Post-Flight `test --rerun-tasks` grün; Release auf Pixel 10a `68251JEA307489` + A03 `R7SRB06XF5K` installiert.
+- **Offen:** Owner-Gerätecheck (`owner-verdict`) auf Pixel 10a + A03, 7T (`f6de166c`) sobald angeschlossen; `docs/FEATURES.md`-Satz und Schließung folgen mit dem Verdikt. Detail: [decisions/audio-pipeline.md](../decisions/audio-pipeline.md).
 
 ## #123 — Loop-Guard am erzwungenen Bruch (2026-11-20, shipped)
 

@@ -3,8 +3,9 @@ type: Conventions
 title: Conventions
 description: Coding patterns, naming rules, and file-layout rules for this project.
 tags: [knowledge, conventions]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T17:36:48Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:36:48Z }
+sources: ["#315"]
 status: stable
 ---
 
@@ -23,7 +24,7 @@ Follow these without question. Do not deviate unless explicitly told.
 
 ## File Layout
 - `api/` — Retrofit interfaces and DTOs
-- `audio/` — audio capture utilities (`AudioRecorder`) plus the upload-transcoding chain: `WavReader` (fail-fast parse of the recorder's 44-byte WAV), `PcmConditioner` (pure-JVM high-pass + peak normalization), `AudioTranscoder` (interface), `OpusOggTranscoder` (MediaCodec/MediaMuxer impl)
+- `audio/` — audio capture utilities (`AudioRecorder`, `CaptureAudioFocus`) plus the upload-transcoding chain: `WavReader` (fail-fast parse of the recorder's 44-byte WAV), `PcmConditioner` (pure-JVM high-pass + peak normalization), `AudioTranscoder` (interface), `OpusOggTranscoder` (MediaCodec/MediaMuxer impl)
 - `config/` — settings, provider presets, language mapping
 - `pipeline/` — transcription orchestration and prompt management
 - `service/` — Android Service subclasses
