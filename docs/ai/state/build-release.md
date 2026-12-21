@@ -3,15 +3,22 @@ type: State
 title: Project State — Build, Release and Distribution
 description: Gradle, CI, lint gates, releases and what shipped in them.
 tags: [knowledge, state, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-21T03:35:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-21T03:35:00Z }
-sources: ["#310", "#311", "#309", "#307", "#298", "#156"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-21T03:56:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-21T03:56:00Z }
+sources: ["#312", "#310", "#311", "#309", "#307", "#298", "#156"]
 status: stable
 ---
 
 # Project State — Build, Release and Distribution
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## v1.7.3 release — what shipped (2026-12-21, #312)
+
+- **Bump:** `versionCode 10703` / `versionName 1.7.3`, bump commit `808ee4e` (version + Whatsnew 228 Zeichen) + static `GIT_HASH` pin `fdc7531` to the bump, tag `v1.7.3` on `808ee4e`. Patch release after v1.7.2 on the post-#310 tooling state (#310 Node-24 actions, #276 test tmpfs); no user-visible app delta, Whatsnew names the current keyboard/Workbench state as a refresher.
+- **CI:** build.yml `50722565740` green on `fdc7531`; release.yml `50723430813` (Job `156520693449`) green — Play Alpha upload verified IN THE LOG: `Successfully committed 17741777125648208600`; **#310 tag-watch resolved**: Download action repository shows `checkout@v5`, `setup-java@v5`, `gradle/actions@v5`, `action-gh-release@v3`, `upload-google-play@v1`, `upload-artifact@v6`; the Play-Upload step carries only the expected `[DEP0040]`/`[DEP0169]` lines, no `'track'` deprecation, `Validating tracks: 'alpha'`; no `setup-java v4`/`##[warning]`/`leaving … commit` line anywhere. fdroid-apk.yml `50723430821` (Job `156520693328`) green — new majors in the log, 0 warnings. GitHub release `v1.7.3` assets AAB 2,059,050 B + APK 2,724,380 B; release is GitHub's latest.
+- **Devices:** Pixel 10a `68251JEA307489` (Android 17), A03 `R7SRB06XF5K` (Android 13) and OnePlus 7T `f6de166c` (Android 12) all on `1.7.3`/`10703` in place (`installRelease`, versionCode/versionName verified via dumpsys).
+- **F-Droid:** API check on 2026-12-21 still reports `suggestedVersionCode: 10602` (1.6.2). 1.7.0 (10700), 1.7.1 (10701), 1.7.2 (10702) and 1.7.3 (10703) pending; pickup expected ~3–5 days after the tags.
 
 ## #310 — GitHub Actions auf Node 24 angehoben; Action-Logs warnungsfrei bis auf den Play-Upload-Schritt (2026-12-21)
 
