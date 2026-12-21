@@ -1,5 +1,6 @@
 package com.georgernstgraf.polishedrecognition.pipeline
 
+import android.media.AudioRecord
 import android.os.Looper
 import com.georgernstgraf.polishedrecognition.api.OpenAiSttApiService
 import com.georgernstgraf.polishedrecognition.api.dto.SttResponse
@@ -18,7 +19,9 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkConstructor
 import io.mockk.slot
+import io.mockk.unmockkConstructor
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -2665,7 +2668,8 @@ class VoiceSessionControllerTest {
         spool.mkdirs()
         File(spool, "keep").writeText("x")
         try {
-            val controller = newController(mainDispatcher = true)
+            val focus = FakeAudioFocus()
+            val controller = newController(mainDispatcher = true, audioFocus = focus)
             val events = mutableListOf<VoiceSessionController.Event>()
 
             controller.start { events += it }
@@ -2683,6 +2687,9 @@ class VoiceSessionControllerTest {
             // parked, not dead — and the audio the capture did get is kept
             assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
             assertThat(controller.isCaptureRunning()).isFalse()
+            // #315: the failure parks through pause(), which releases the focus.
+            assertThat(focus.releaseCalls).isEqualTo(1)
+            assertThat(focus.held).isFalse()
             val completed = events.filterIsInstance<VoiceSessionController.Event.Completed>()
             assertThat(completed).hasSize(1)
             assertThat(completed.single().result.exceptionOrNull())
@@ -2727,6 +2734,27 @@ class VoiceSessionControllerTest {
         }
         assertThat(focus.held).isFalse()
         assertThat(focus.releaseCalls).isEqualTo(2)
+    }
+
+    @Test
+    fun `a refused AudioRecord init holds no audio focus`() {
+        val focus = FakeAudioFocus()
+        mockkConstructor(AudioRecord::class)
+        try {
+            every { anyConstructed<AudioRecord>().state } returns AudioRecord.STATE_UNINITIALIZED
+            val controller = newController(audioFocus = focus)
+            controller.start { }
+
+            assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+            assertThat(controller.isCaptureRunning()).isFalse()
+            assertThat(focus.acquireCalls).isEqualTo(0)
+            assertThat(focus.held).isFalse()
+
+            controller.cancel()
+            assertThat(focus.held).isFalse()
+        } finally {
+            unmockkConstructor(AudioRecord::class)
+        }
     }
 
     @Test
