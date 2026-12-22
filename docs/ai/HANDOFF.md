@@ -3,13 +3,15 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-21T17:36:48Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:36:48Z }
-sources: ["#315", "#314", "#312", "#310", "#215", "#311", "#309", "#308", "#307", "#298", "#302", "#303", "#304", "#305", "#156", "#237"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-22T02:55:49Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-22T02:55:49Z }
+sources: ["#323", "#315", "#314", "#312", "#310", "#215", "#311", "#309", "#308", "#307", "#298", "#302", "#303", "#304", "#305", "#156", "#237"]
 status: stable
 ---
 
 # Hand Off
+
+**2026-12-22 — #323 (veraltete Farb-/Theme-Aussagen in KDoc und docs/ai) UMGESETZT und mit diesem Commit GESCHLOSSEN (closing).** Commit `dbee26c` korrigiert acht Textstellen in acht Dateien (KDocs in `PolishedVoiceInputIME.kt`, `LanguageDropdownAdapter.kt`, `ToastStrip.kt`; Kommentar in `ime_scrollbar_thumb.xml`; `CONVENTIONS.md` um Alpha-Schwelle ≥ 0x80 ergänzt; `decisions/ime-field.md` an `foundations.md` angeglichen; `pitfalls/ime-field.md` Allow-Liste und Zeilenverweis; `state/workbench.md` Id `raw_bar_top_line`), ohne Verhaltensänderung. Verifikation: `./gradlew test lintDebug --rerun-tasks` grün (1329 Tests, 0 Fehler, Lint „No issues found."), alle vier Doku-Gates grün, pre-push grün; Release nach Push auf Pixel 10a `68251JEA307489` und A03 `R7SRB06XF5K` installiert, 7T `f6de166c` nicht angeschlossen. Pipeline: Plan-Kommentar 7934147623 (2 Plan-Review-Runden, 1 Code-Review-Runde, approved), Owner-Freigabe Endplanungsstand 2026-12-21; kein `docs/FEATURES.md`-Satz, kein Version-Bump, kein `owner-verdict`. Detail: [log.md](log.md), [STATE.md](STATE.md).
 
 **2026-12-21 — #315 (Audio-Fokus, Teil A von #313) UMGESETZT, Owner-Gerätecheck offen (`owner-verdict`).** Commits `b86ed37` (`audio/CaptureAudioFocus.kt` + `VoiceSessionController`-Lebenszyklus) + `04ac899` (zwei Review-Testlücken: refused init hält keinen Fokus, capture failure gibt frei); volle Suite 1719/0 (12 skipped), `lintDebug` „No issues found.", `assembleRelease` warnungsfrei, Post-Flight `test --rerun-tasks` grün, pre-push grün; Release auf Pixel 10a `68251JEA307489` + A03 `R7SRB06XF5K` installiert, 7T `f6de166c` war nicht angeschlossen (Check nachholen). **Tester-Checkliste (Erwartung an jedem Punkt):** Hintergrund-App (Spotify/YouTube/anderer Player) spielt → Tastatur öffnen, Diktat starten → Ausgabe pausiert, solange RECORDING läuft; Pause (⏸) → Audio läuft wieder; Fortsetzen (▶) → Audio pausiert wieder; Senden (→, PROCESSING) → Audio läuft nach Aufnahmeende wieder; Verwerfen (×) sowie Feldwechsel/Keyboard-Wechsel während der Aufnahme → Audio läuft wieder (keine dauerhaft pausierte Musik); optional `dumpsys audio` während RECORDING: Fokus-Client des App-Prozesses mit transientem Fokus sichtbar, danach nicht mehr. **Danach:** `docs/FEATURES.md`-Satz ergänzen, `owner-verdict`-Label entfernen, #315 schließen und damit #313 schließen (Teil B vom Owner verworfen). Detail: [state/audio-pipeline.md](state/audio-pipeline.md), [decisions/audio-pipeline.md](decisions/audio-pipeline.md).
 

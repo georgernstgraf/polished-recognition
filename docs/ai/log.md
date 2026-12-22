@@ -1,5 +1,15 @@
 # Persistence Log
 
+## 2026-12-22 — #323 Veraltete Farb-/Theme-Aussagen in KDoc und docs/ai nachgezogen
+
+- **Update** [CONVENTIONS.md](CONVENTIONS.md) — Alpha-Schwelle ≥ 0x80 für den IME-Scrollbalken-Daumen im Q4-Kontext ergänzt (A03 `#CC8F8F8F`/0xCC, 7T/Pixel deckend).
+- **Update** [decisions/ime-field.md](decisions/ime-field.md) — Q4-Zeile an [decisions/foundations.md](decisions/foundations.md) angeglichen (7T/Pixel deckend, A03 0xCC ≥ 0x80).
+- **Update** [pitfalls/ime-field.md](pitfalls/ime-field.md) — `RAW_LITERAL_ALLOWED` enthält `ic_launcher_foreground.xml` + `ic_notification_mic.xml` (nicht leer); Zeilenverweis `ImeToastStripHost` auf `ui/ToastStrip.kt:174-190` korrigiert.
+- **Update** [state/workbench.md](state/workbench.md) — Id `workbench_bar_top_line` → `raw_bar_top_line`.
+- **Update** [STATE.md](STATE.md) + [HANDOFF.md](HANDOFF.md) — #323 closing/geschlossen, Commit `dbee26c`, Verifikation und Geräte-Install (Pixel 10a, A03; 7T nicht angeschlossen).
+- **Umsetzung:** KDoc-/XML-/Doku-Korrekturen in `PolishedVoiceInputIME.kt`, `LanguageDropdownAdapter.kt`, `ToastStrip.kt`, `ime_scrollbar_thumb.xml` (Commit `dbee26c`); erzwungener Lauf `./gradlew test lintDebug --rerun-tasks` grün (1329 Tests, 0 Fehler, 12 skipped, Lint sauber), Doku-Gates grün, pre-push grün; kein Version-Bump/Release/FEATURES-Satz.
+- **No change**: [index.md](index.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DOMAIN.md](DOMAIN.md) — keine neuen Konzepte oder Strukturänderungen.
+
 ## 2026-12-21 — #316 Play-Console-Warnung als wrong-repo geklärt, Guard-Test ergänzt und geschlossen
 
 - **Befund:** Play-Console-Warnung zu `setStatusBarColor`/`setNavigationBarColor` nennt Release `3020300 (3.2.3)` = `georgernstgraf/zazentimer` (Material 1.13.0, `enableEdgeToEdge()`), nicht `polished-recognition` (`10703`/`1.7.3`, Material-frei seit #61); Quelltext- und Dex-Scan 0 Treffer. Folge-Issue `georgernstgraf/zazentimer#295` angelegt.

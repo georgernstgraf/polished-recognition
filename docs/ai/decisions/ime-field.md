@@ -3,9 +3,9 @@ type: Decisions
 title: Decisions — IME and the Target Field
 description: The keyboard surface: its bar, icons and pulse, keyboard switching, the composing region, insertion, spacing and line wrap.
 tags: [knowledge, decisions, ime-field]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-22T02:55:49Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
-sources: ["#314", "#308", "#304", "#232", "#231", "#230", "#229"]
+sources: ["#323", "#314", "#308", "#304", "#232", "#231", "#230", "#229"]
 status: stable
 ---
 
