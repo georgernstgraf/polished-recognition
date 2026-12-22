@@ -3,9 +3,9 @@ type: State
 title: Project State — Settings
 description: The settings overview, its four category screens and the draft/apply save model.
 tags: [knowledge, state, settings]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-22T23:21:33Z }
 sources: ["#317", "#314", "#223", "#219", "#212", "#153", "#214", "#215"]
-verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-22T23:21:33Z }
 status: stable
 ---
 
@@ -14,13 +14,13 @@ status: stable
 The settings surface as its own theme since #212 (the overview + the four category
 screens). Sections are verbatim, newest first.
 
-## #317 — Settings-/Subscreen-/Help-Titel liegen unter der Statusleiste (2026-12-22, umgesetzt — Owner-Gerätecheck offen)
+## #317 — Settings-/Subscreen-/Help-Titel liegen unter der Statusleiste (2026-12-22, umgesetzt — am 2026-12-23 vom Owner ABGENOMMEN und GESCHLOSSEN)
 
 - **Fix:** neuer gemeinsamer reiner Helfer `ui/ActivityInsets` (Workbench-Muster #169) für die sechs Screens: `WindowCompat.setDecorFitsSystemWindows(window, false)` + Root-Padding aus der XML-Basis, `systemBars`/`displayCutout`/`ime` pro Seite `max` (IME schließt den Boden ein), kein SDK-Gate; Extension `Activity.applyActivityInsets(root, onInsetsApplied)` im selben File. Root-IDs in den fünf scrollbaren Layouts (`settings_root`, `advanced_root`, `output_control_root`, `prompts_root`, `providers_root`) liegen auf einem `FrameLayout`, die `ScrollView` liegt `match_parent` darin — sie schrumpft auf den echten Viewport, damit Fokus- und Caret-Bring-into-view (Tippen in wachsenden mehrzeiligen Prompt-Feldern) die Tastatur freihalten (Review Runde 1 B1/B2; Padding direkt auf der ScrollView wäre für `computeScrollDeltaToGetChildRectOnScreen` unsichtbar); `HelpActivity` nutzt `help_webview` direkt (Hintergrund bleibt `Color.TRANSPARENT`, `docs/help.html` unangetastet). `WorkbenchActivity`/`WorkbenchInsets`/`WorkbenchInsetsTest` und das Manifest bleiben unverändert; die drei transparenten Hilfs-Activities bleiben ohne Insets-Behandlung.
 - **Tests:** `ui/ActivityInsetsTest` (6: Basis + systemBars, IME schlägt Nav, max statt Summe, Nav > IME am Boden, `apply`-Padding, Viewport-/`requestChildRectangleOnScreen`-Test am gepolsterten `FrameLayout`-Root), `ui/SettingsInsetsTest` (12 über `@Config(sdk = [34, 35])`: alle sechs Activities, Root-Struktur, Dispatch systemBars → systemBars+IME → ohne IME (unten zurück auf 48) → idempotent).
 - **Screenshots:** `docs/img/` in-issue neu gezogen (15 Zustände × hell/dunkel = 30 PNGs + `manifest.json`); Fastlane-Shots unberührt, #324 nicht angefasst.
 - **Verifikation:** Zielklassen, volle Suite, `lintDebug` „No issues found.", `assembleRelease`, Doku-/Mockup-Gates, AVD-Spotcheck API 29/30, Release auf den angeschlossenen Geräten.
-- **Offen (`owner-verdict`):** Pixel 10a `68251JEA307489` (hell + dunkel, Porträt + Landscape) Settings-Overview, Providers, Prompts, Output Control, Advanced und Help — Titel unter der Statusleiste, bei Help scrollt der Text nicht unter die Status-Icons; Tastatur-Check der vier Eingabe-Screens auf Pixel/A03/7T (Feld über der Tastatur sichtbar, Padding folgt der Tastatur, kein Doppelabstand, letztes Feld über der Nav-Bar erreichbar); A03/7T-Gegencheck „wie heute / wie Workbench" (opake Bars, kein Doppelabstand).
+- **Owner-Verdikt (2026-12-23, „pass"): abgenommen** — die Geräte-Checkliste am Issue (Pixel-10a-Titel-Check inkl. Help, Tastatur-Check der vier Eingabe-Screens auf Pixel/A03/7T, A03/7T-Gegencheck „wie heute / wie Workbench") ist durch; `docs/FEATURES.md`-Satz ergänzt, `owner-verdict`-Label entfernt, mit dem Wissens-Commit geschlossen.
 
 ## #314 — Settings erben die Systemfarben, Hilfe-Seite transparent (2026-12-21, umgesetzt — am Gerät abgenommen und GESCHLOSSEN)
 

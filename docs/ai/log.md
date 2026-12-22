@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-23 — #317 Owner-Verdikt „pass": abgenommen und geschlossen
+
+- **Owner-Verdikt (2026-12-23, „pass"):** die Geräte-Checkliste am Issue (Pixel-10a-Titel-Check hell+dunkel inkl. Help, Tastatur-Check der vier Eingabe-Screens auf Pixel/A03/7T, A03/7T-Gegencheck „wie heute / wie Workbench") ist durch; `docs/FEATURES.md`-Satz ergänzt, `owner-verdict`-Label entfernt, Issue mit diesem Commit geschlossen; Pipeline-State archiviert.
+- **Update** [FEATURES.md](../FEATURES.md) — Satz zu #317 oben eingefügt; [state/settings.md](state/settings.md) — Abschnitt `#317` auf abgenommen/geschlossen gesetzt; [STATE.md](STATE.md) — Statuszeile, Verdikt-Queue und Pending-Eintrag nachgezogen; [HANDOFF.md](HANDOFF.md) — #317-Paragraph auf abgenommen/geschlossen gesetzt.
+- **No change**: [index.md](index.md), [ARCHITECTURE.md](ARCHITECTURE.md), die übrigen Konzepte — keine neuen Konzepte oder Strukturänderungen.
+
 ## 2026-12-22 — #317 Code-Review Runde 1: B1/B2 behoben (FrameLayout-Insets-Root um die ScrollView)
 
 - **Review-Befund (blocking):** B1 — das `revealFocused`-Hilfsmittel rechnete mit falschem Viewport (`visibleTop = scrollY` statt `scrollY + paddingTop`, `visibleBottom = scrollY + height − paddingTop − paddingBottom`) und war ungetestet; B2 — padding-bewusste Arithmetik lief nur bei Insets-Dispatch, der Caret-Pfad beim Tippen (`TextView.bringPointIntoView` → `ScrollView`-Bring-into-view, `computeScrollDeltaToGetChildRectOnScreen` ohne Padding) blieb blind → in den wachsenden mehrzeiligen Prompt-Feldern verschwand der Caret unter der Tastatur (Regression auf A03/7T).
