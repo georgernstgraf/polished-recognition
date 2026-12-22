@@ -12,6 +12,37 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-22: #317 — Activity-Edge-to-Edge auf allen API-Ständen über einen gemeinsamen `ActivityInsets`-Helfer
+
+Auf Android 15+ (targetSdk 37) legt die Plattform die Settings-Activities
+randlos bis unter die Statusleiste; Titel kollidierten mit Uhr und
+Status-Icons (beobachtet auf dem Pixel 10a). Entscheidung: die sechs
+Settings-nahen Screens (`SettingsActivity`, `ProvidersActivity`,
+`PromptsActivity`, `OutputControlActivity`, `AdvancedActivity`,
+`HelpActivity`) übernehmen das #169-Workbench-Muster über einen neuen
+gemeinsamen, reinen Helfer `ui/ActivityInsets` (plus Extension
+`Activity.applyEdgeToEdgeInsets(root, onInsetsApplied)`):
+`WindowCompat.setDecorFitsSystemWindows(window, false)`, Root-Padding aus der
+XML-Basis, `systemBars`/`displayCutout`/`ime` pro Seite `max` (IME schließt
+den Boden ein), kein SDK-Gate. `WorkbenchActivity`/`WorkbenchInsets` bleiben
+unangetastet; die Zusammenführung der beiden kleinen reinen Objekte ist eine
+separate Aufräumrunde. Die drei transparenten Hilfs-Activities bleiben ohne
+Insets-Behandlung. Auf API 29–34 werden die Screens damit ebenfalls
+Edge-to-Edge; das Theme setzt keine Bar-Farben, die Bars bleiben opak wie die
+Workbench („wie heute / wie Workbench", nicht Transparenz). Die vier
+Eingabe-Screens halten das fokussierte Feld über der Tastatur mit
+padding-bewusster Arithmetik (`ActivityInsets.revealFocused`), weil
+`ScrollView.computeScrollDeltaToGetChildRectOnScreen` Padding ignoriert.
+`docs/help.html` bleibt inhaltlich unangetastet (nur Root-Padding); die
+`docs/img/`-Screenshots werden in-issue neu gezogen, Fastlane-Shots bleiben
+außen vor, #324 bleibt ein eigenes Issue.
+- **Verification:** `ActivityInsetsTest` 5, `SettingsInsetsTest` 12 (SDK 34/35),
+  volle Suite 1742 Tests / 0 Fehler (12 skipped), `lintDebug` „No issues
+  found.", `assembleRelease` warnungsfrei, Doku-/Mockup-Gates grün,
+  Screenshot-Lauf 30 PNGs + `manifest.json`, AVD-Spotcheck API 29/30,
+  Release auf den angeschlossenen Geräten. Owner-Check (Pixel 10a inkl. Help,
+  Tastatur-Check Pixel/A03/7T, A03/7T-Gegencheck) steht aus (`owner-verdict`).
+
 ## 2026-11-24: #200 — der Retention-Default wird nicht mehr beim Lesen persistiert
 
 `SettingsStore.evidenceRetentionSeconds` schrieb bisher auch dann einen Wert in die

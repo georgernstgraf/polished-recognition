@@ -8,7 +8,7 @@ Theme concepts of the pitfalls bundle. `PITFALLS.md` in the parent directory is 
 router; entries live here. An entry is a top-level `-` item of the theme body — the
 `**Also stored elsewhere**` pointers at its end are cross-references, not entries.
 
-* [foundations.md](foundations.md) - Pitfalls — Foundations and Language Contracts: Lessons about the language, the libraries and the runtime that hold everywhere: Kotlin and Java gotchas, Gson/OkHttp/coroutine semantics, storage contracts. (14 entries)
+* [foundations.md](foundations.md) - Pitfalls — Foundations and Language Contracts: Lessons about the language, the libraries and the runtime that hold everywhere: Kotlin and Java gotchas, Gson/OkHttp/coroutine semantics, storage contracts. (15 entries)
 * [build-release.md](build-release.md) - Pitfalls — Build, Release and Tooling: Gradle and the toolchain, R8 and lint, CI workflows, signing, F-Droid and Play publishing, versioning and the release process. (86 entries)
 * [ime-field.md](ime-field.md) - Pitfalls — IME and the Target Field: The keyboard surface: its bar, icons, pulse, theme colours, dropdowns, the composing region, insertion, spacing and keyboard switching. (65 entries)
 * [session-lifecycle.md](session-lifecycle.md) - Pitfalls — Session Lifecycle: Recording state machines: pause/resume/cancel, auto-start, rotation and rebind, the journal, the offline/recovery path and the post-send handover. (16 entries)
