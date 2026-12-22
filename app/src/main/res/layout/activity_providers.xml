@@ -2,6 +2,7 @@
 <!-- #212: Providers & Tokens — the STT + LLM provider sections moved here
      verbatim from the old single-screen activity_settings.xml. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/providers_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true">

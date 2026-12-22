@@ -38,6 +38,7 @@ class HelpActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_help)
+        applyEdgeToEdgeInsets(findViewById(R.id.help_webview))
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         webView = findViewById<WebView>(R.id.help_webview).apply {
