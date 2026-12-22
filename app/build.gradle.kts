@@ -66,7 +66,7 @@ android {
         // cache-stable: a per-commit BuildConfig value (the old `git rev-parse HEAD`
         // value source) rebuilt compile → R8 → package on every push. Bump the static
         // GIT_HASH at release time; release.yml always passes the true values.
-        val gitHash = providers.gradleProperty("buildGitHash").orElse("808ee4e").get()
+        val gitHash = providers.gradleProperty("buildGitHash").orElse("b5e6ba6").get()
         buildConfigField("String", "GIT_HASH", "\"$gitHash\"")
 
         val commitCount = providers.gradleProperty("buildCommitCount").orElse("0").get()
