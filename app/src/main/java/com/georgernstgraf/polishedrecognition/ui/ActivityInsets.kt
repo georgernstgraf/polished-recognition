@@ -1,9 +1,7 @@
 package com.georgernstgraf.polishedrecognition.ui
 
 import android.app.Activity
-import android.graphics.Rect
 import android.view.View
-import android.widget.ScrollView
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -27,6 +25,20 @@ import androidx.core.view.WindowInsetsCompat
  * No SDK gate: the Workbench pattern runs on every API level. On API 29–34
  * the bars stay opaque (the theme sets no bar colours; `Theme.DeviceDefault`
  * keeps its defaults), just like the Workbench.
+ *
+ * **Structure (review round 1, B1/B2):** the padded root of the five
+ * scrollable screens is a `FrameLayout` (`*_root`) that carries the insets
+ * padding, with the `ScrollView` `match_parent` inside. The ScrollView
+ * therefore shrinks to the real viewport instead of extending under the
+ * keyboard, so the platform's own bring-into-view — focus, caret while typing
+ * in a growing multiline field (`TextView.bringPointIntoView`), and a size
+ * change — works against `getHeight()` without padding and clears the IME.
+ * Padding on the ScrollView itself would be blind to
+ * `computeScrollDeltaToGetChildRectOnScreen` (which uses `getHeight()` and
+ * ignores padding), and a manual scroll helper would still miss the caret
+ * path; the wrapper is correct by construction. `HelpActivity` has no
+ * scrolling input, so its `WebView` root (`help_webview`) carries the padding
+ * directly (verified: the WebView honours it).
  *
  * [WorkbenchInsets] stays in place for the Workbench until a separate cleanup
  * round merges the two small pure objects.
@@ -67,43 +79,17 @@ object ActivityInsets {
         root.setPadding(target.left, target.top, target.right, target.bottom)
         return target
     }
-
-    /**
-     * #317 (B1): keeps a focused field above the IME. Once
-     * `setDecorFitsSystemWindows(window, false)` is active the platform does
-     * not resize the window for the keyboard, so the IME arrives as root
-     * padding. A `ScrollView` cannot bring the focused field into view on its
-     * own there: `computeScrollDeltaToGetChildRectOnScreen` computes with
-     * `getHeight()` and ignores padding, so a field inside `paddingBottom`
-     * counts as visible. This helper does the padding-aware arithmetic
-     * instead: the visible content bottom is `height - paddingTop -
-     * paddingBottom`, and `ScrollView.scrollBy` clamps to the scroll range.
-     */
-    fun revealFocused(scrollView: ScrollView) {
-        val focus = scrollView.findFocus() ?: return
-        if (focus === scrollView) return
-        val rect = Rect()
-        focus.getDrawingRect(rect)
-        scrollView.offsetDescendantRectToMyCoords(focus, rect)
-        val visibleTop = scrollView.scrollY
-        val visibleBottom = visibleTop + scrollView.height -
-            scrollView.paddingTop - scrollView.paddingBottom
-        val delta = when {
-            rect.bottom > visibleBottom -> rect.bottom - visibleBottom
-            rect.top < visibleTop -> rect.top - visibleTop
-            else -> 0
-        }
-        if (delta != 0) scrollView.scrollBy(0, delta)
-    }
 }
 
 /**
  * #317: installs the Workbench edge-to-edge pattern on a Settings/Help
- * activity root. [onInsetsApplied] runs after every padding update (the four
- * input screens use it to keep the focused field above the keyboard via
- * [ActivityInsets.revealFocused]).
+ * activity root ([root] is the padded root view: the `*_root` FrameLayout on
+ * the five scrollable screens, the WebView on Help). Named
+ * `applyActivityInsets` to stay distinct from the Workbench's private
+ * `applyEdgeToEdgeInsets()` until the two inset objects are merged.
+ * [onInsetsApplied] runs after every padding update.
  */
-fun Activity.applyEdgeToEdgeInsets(root: View, onInsetsApplied: () -> Unit = {}) {
+fun Activity.applyActivityInsets(root: View, onInsetsApplied: () -> Unit = {}) {
     WindowCompat.setDecorFitsSystemWindows(window, false)
     val base = ActivityInsets.baseOf(root)
     ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->

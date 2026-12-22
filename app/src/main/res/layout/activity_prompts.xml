@@ -1,11 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- #212: Manage Prompts — the prompts section moved here verbatim from the
      old single-screen activity_settings.xml. -->
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/prompts_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true">
+    tools:ignore="MergeRootFrame,UselessParent">
+
+    <!-- #317: the root carries the insets padding; the ScrollView shrinks to
+         the real viewport so focus and caret bring-into-view clear the IME. -->
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -187,4 +195,5 @@
             android:layout_marginBottom="16dp" />
 
     </LinearLayout>
-</ScrollView>
+    </ScrollView>
+</FrameLayout>

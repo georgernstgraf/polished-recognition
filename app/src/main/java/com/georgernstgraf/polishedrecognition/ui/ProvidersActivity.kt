@@ -11,7 +11,6 @@ import android.widget.AutoCompleteTextView
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
-import android.widget.ScrollView
 import android.view.View
 import com.google.gson.Gson
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
@@ -66,8 +65,7 @@ class ProvidersActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_providers)
-        val root = findViewById<ScrollView>(R.id.providers_root)
-        applyEdgeToEdgeInsets(root) { ActivityInsets.revealFocused(root) }
+        applyActivityInsets(findViewById(R.id.providers_root))
 
         app = application as PolishedRecognitionApp
         settings = app.settingsStore

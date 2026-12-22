@@ -6,7 +6,6 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.widget.Button
 import android.widget.EditText
-import android.widget.ScrollView
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.pipeline.PromptStore
@@ -34,8 +33,7 @@ class PromptsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_prompts)
-        val root = findViewById<ScrollView>(R.id.prompts_root)
-        applyEdgeToEdgeInsets(root) { ActivityInsets.revealFocused(root) }
+        applyActivityInsets(findViewById(R.id.prompts_root))
 
         promptStore = (application as PolishedRecognitionApp).promptStore
 

@@ -9,7 +9,6 @@ import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.Button
 import android.widget.EditText
-import android.widget.ScrollView
 import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
@@ -44,8 +43,7 @@ class OutputControlActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_output_control)
-        val root = findViewById<ScrollView>(R.id.output_control_root)
-        applyEdgeToEdgeInsets(root) { ActivityInsets.revealFocused(root) }
+        applyActivityInsets(findViewById(R.id.output_control_root))
 
         settings = (application as PolishedRecognitionApp).settingsStore
 

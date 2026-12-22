@@ -2,6 +2,9 @@ package com.georgernstgraf.polishedrecognition.ui
 
 import android.app.Activity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ScrollView
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -43,10 +46,24 @@ class SettingsInsetsTest {
         ViewCompat.dispatchApplyWindowInsets(root, builder.build())
     }
 
-    private fun assertInsetSequence(activityClass: Class<out Activity>, rootId: Int) {
+    private fun assertInsetSequence(
+        activityClass: Class<out Activity>,
+        rootId: Int,
+        scrollable: Boolean = true,
+    ) {
         val activity = Robolectric.buildActivity(activityClass).setup().get()
         val root = activity.findViewById<View>(rootId)
-        // The ScrollView/WebView roots declare no padding in XML.
+        // #317 (review B1/B2): the padded root of the five scrollable screens
+        // is a FrameLayout with the ScrollView match_parent inside, so the
+        // viewport shrinks by the padding (and the platform's own bring-into-
+        // view clears the IME for focus and caret).
+        if (scrollable) {
+            assertThat(root).isInstanceOf(FrameLayout::class.java)
+            val child = (root as ViewGroup).getChildAt(0)
+            assertThat(child).isInstanceOf(ScrollView::class.java)
+            assertThat(child.layoutParams.height).isEqualTo(ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        // The padded roots declare no padding in XML.
         assertThat(root.paddingTop).isEqualTo(0)
         assertThat(root.paddingBottom).isEqualTo(0)
 
@@ -101,6 +118,6 @@ class SettingsInsetsTest {
 
     @Test
     fun `HelpActivity applies the inset contract to its root`() {
-        assertInsetSequence(HelpActivity::class.java, R.id.help_webview)
+        assertInsetSequence(HelpActivity::class.java, R.id.help_webview, scrollable = false)
     }
 }

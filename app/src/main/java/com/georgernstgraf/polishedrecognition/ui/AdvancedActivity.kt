@@ -11,7 +11,6 @@ import android.util.Log
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
-import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
@@ -58,8 +57,7 @@ class AdvancedActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_advanced)
-        val root = findViewById<ScrollView>(R.id.advanced_root)
-        applyEdgeToEdgeInsets(root) { ActivityInsets.revealFocused(root) }
+        applyActivityInsets(findViewById(R.id.advanced_root))
 
         settings = (application as PolishedRecognitionApp).settingsStore
 
