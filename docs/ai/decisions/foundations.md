@@ -21,7 +21,7 @@ Settings-nahen Screens (`SettingsActivity`, `ProvidersActivity`,
 `PromptsActivity`, `OutputControlActivity`, `AdvancedActivity`,
 `HelpActivity`) übernehmen das #169-Workbench-Muster über einen neuen
 gemeinsamen, reinen Helfer `ui/ActivityInsets` (plus Extension
-`Activity.applyEdgeToEdgeInsets(root, onInsetsApplied)`):
+`Activity.applyActivityInsets(root, onInsetsApplied)`):
 `WindowCompat.setDecorFitsSystemWindows(window, false)`, Root-Padding aus der
 XML-Basis, `systemBars`/`displayCutout`/`ime` pro Seite `max` (IME schließt
 den Boden ein), kein SDK-Gate. `WorkbenchActivity`/`WorkbenchInsets` bleiben
@@ -29,19 +29,27 @@ unangetastet; die Zusammenführung der beiden kleinen reinen Objekte ist eine
 separate Aufräumrunde. Die drei transparenten Hilfs-Activities bleiben ohne
 Insets-Behandlung. Auf API 29–34 werden die Screens damit ebenfalls
 Edge-to-Edge; das Theme setzt keine Bar-Farben, die Bars bleiben opak wie die
-Workbench („wie heute / wie Workbench", nicht Transparenz). Die vier
-Eingabe-Screens halten das fokussierte Feld über der Tastatur mit
-padding-bewusster Arithmetik (`ActivityInsets.revealFocused`), weil
-`ScrollView.computeScrollDeltaToGetChildRectOnScreen` Padding ignoriert.
-`docs/help.html` bleibt inhaltlich unangetastet (nur Root-Padding); die
-`docs/img/`-Screenshots werden in-issue neu gezogen, Fastlane-Shots bleiben
-außen vor, #324 bleibt ein eigenes Issue.
-- **Verification:** `ActivityInsetsTest` 5, `SettingsInsetsTest` 12 (SDK 34/35),
-  volle Suite 1742 Tests / 0 Fehler (12 skipped), `lintDebug` „No issues
+Workbench („wie heute / wie Workbench", nicht Transparenz). Der gepolsterte
+Root der fünf scrollbaren Screens ist ein `FrameLayout` (`*_root`), die
+`ScrollView` liegt `match_parent` darin: sie schrumpft auf den echten
+Viewport, sodass das Plattform-Bring-into-view (Fokus und Caret beim Tippen
+in wachsenden mehrzeiligen Feldern) die Tastatur korrekt freihält. Padding
+direkt auf der `ScrollView` wäre blind, weil
+`computeScrollDeltaToGetChildRectOnScreen` mit `getHeight()` ohne Padding
+rechnet und der Caret-Pfad beim Tippen ohne Insets-Dispatch läuft (Review
+Runde 1, B1/B2). `ActivityInsets.revealFocused` aus dem ersten Entwurf ist
+ersatzlos gelöscht. `docs/help.html` bleibt inhaltlich unangetastet (nur
+Root-Padding am WebView); die `docs/img/`-Screenshots werden in-issue neu
+gezogen, Fastlane-Shots bleiben außen vor, #324 bleibt ein eigenes Issue.
+- **Verification:** `ActivityInsetsTest` 6 (inkl. Viewport-/Bring-into-view-Test
+  am gepolsterten `FrameLayout`-Root), `SettingsInsetsTest` 12 (SDK 34/35),
+  volle Suite 1743 Tests / 0 Fehler (12 skipped), `lintDebug` „No issues
   found.", `assembleRelease` warnungsfrei, Doku-/Mockup-Gates grün,
   Screenshot-Lauf 30 PNGs + `manifest.json`, AVD-Spotcheck API 29/30,
-  Release auf den angeschlossenen Geräten. Owner-Check (Pixel 10a inkl. Help,
-  Tastatur-Check Pixel/A03/7T, A03/7T-Gegencheck) steht aus (`owner-verdict`).
+  A03-Caret-Probe (mehrzeiliges `system_prompt`, Tippen am Ende mit offener
+  Tastatur: Caret bleibt sichtbar), Release auf den angeschlossenen Geräten.
+  Owner-Check (Pixel 10a inkl. Help, Tastatur-Check Pixel/A03/7T,
+  A03/7T-Gegencheck) steht aus (`owner-verdict`).
 
 ## 2026-11-24: #200 — der Retention-Default wird nicht mehr beim Lesen persistiert
 
