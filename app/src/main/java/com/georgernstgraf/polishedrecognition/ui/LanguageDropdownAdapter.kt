@@ -47,10 +47,12 @@ import com.georgernstgraf.polishedrecognition.config.LanguageOptions
  *   children in dropdown rows).
  * - `itemLayoutRes` — the row layout (#308). The Workbench uses the themed
  *   `item_language_dropdown.xml` (label + optional trash); the IME passes the
- *   black-on-white `ime_spinner_dropdown_item.xml` (a single TextView with
- *   the `language_name` id — the service context cannot read theme colours,
- *   #44) and has no trash button. Both layouts carry `language_name`; a
- *   missing `delete_button` simply means "no trash".
+ *   theme-coloured `ime_spinner_dropdown_item.xml` (a single TextView with
+ *   the `language_name` id, `?android:attr/textColorPrimary`, no own
+ *   background — the popup supplies it; the old #44 fixed-row workaround is
+ *   retired since the keyboard carries the app theme, #314) and has no trash
+ *   button. Both layouts carry `language_name`; a missing `delete_button`
+ *   simply means "no trash".
  */
 class LanguageDropdownAdapter(
     private val listSupplier: () -> List<String>,

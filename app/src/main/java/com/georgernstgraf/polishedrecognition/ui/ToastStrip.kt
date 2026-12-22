@@ -17,8 +17,10 @@ import com.georgernstgraf.polishedrecognition.R
 /**
  * #222: the owned toast strip view — ONE look for both surfaces, so the
  * message stays recognisable as the same channel the platform toast was.
- * Platform-Toast convention (dark pill, light text in BOTH modes; explicit
- * colours because the IME service context has no theme guarantee), rounded,
+ * Platform-Toast convention (dark pill, light text in BOTH modes; the owned
+ * colours are the documented owner decision Q2 "Bleiben" / #314 allow-list —
+ * `toast_strip_background`/`toast_strip_text`, the IME carries the app theme
+ * since #314), rounded,
  * `GONE` when idle so the host layout is byte-identical to pre-#222 while
  * no toast is shown (and the contrast audit skips it).
  *

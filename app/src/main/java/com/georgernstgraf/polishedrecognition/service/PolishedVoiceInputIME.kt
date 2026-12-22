@@ -1196,9 +1196,11 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * 56-dp floor, ellipsis), opened the list is as wide as its widest option
      * and the filter rule is the #244 one. Same interaction contract as the
      * Workbench: non-focusable, clickable, `threshold = Int.MAX_VALUE`,
-     * a tap opens the dropdown. The row layout stays the black-on-white
-     * `ime_spinner_dropdown_item.xml` (#44) — the service context cannot read
-     * theme-derived colours.
+     * a tap opens the dropdown. The row layout `ime_spinner_dropdown_item.xml`
+     * is theme-coloured (`?android:attr/textColorPrimary`, no own background —
+     * the popup supplies it; #314) — the keyboard carries the app theme
+     * (`R.style.Theme_PolishedRecognition_Plain` in `onCreate`), so the old
+     * #44 fixed-row workaround is retired.
      */
     private fun setupLanguageSpinner() {
         val field = languageSpinner ?: return

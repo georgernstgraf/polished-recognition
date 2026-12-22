@@ -2,8 +2,9 @@
 <!-- #232/#314 Q4: the transcript's scrollbar thumb — always visible (the
      ScrollView is fadeScrollbars=false), so the owner sees there is more text
      above while the newest tail stays in view. The colour is the system
-     control role (`?android:attr/colorControlNormal`; the wave-0 probe showed
-     it opaque and visibly weaker than the foreground on A03, 7T and Pixel). -->
+     control role (`?android:attr/colorControlNormal`; the wave-0 probe measured
+     A03 #CC8F8F8F — alpha 0xCC = 80 % — and opaque on 7T and Pixel; noticeably
+     weaker than the foreground everywhere, threshold alpha >= 0x80). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <solid android:color="?android:attr/colorControlNormal" />

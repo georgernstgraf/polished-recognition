@@ -860,8 +860,9 @@ and the `requestHideSelf(0)` that closed that path.**
 - **Tastatur-Layout und Code:** Wurzel `?android:attr/colorBackground` (opak, Owner-Entscheid
   2), Text und Icon-Tints `?android:attr/textColorPrimary`, LLM-Checkbox verliert
   `buttonTint` (nativ, Entscheid 4), Scrollbalken-Daumen `?android:attr/colorControlNormal`
-  (Q4: auf allen drei Geräten deckend, unterscheidbar, schwächer als der Vordergrund;
-  Schwelle Alpha ≥ 0x80), `applyAlpha()` liest nur `textColorPrimary` aus dem Theme-Kontext
+  (Q4: auf allen drei Geräten Alpha ≥ 0x80 — A03 `#CC8F8F8F`/0xCC, 7T/Pixel deckend;
+  unterscheidbar und sichtbar schwächer als der Vordergrund), `applyAlpha()` liest nur
+  `textColorPrimary` aus dem Theme-Kontext
   und `recording_pulse_red` aus `R.color` — die redundanten `setTextColor`/`imageTintList`-
   Zeilen sind weg. Die vier alten IME-Rollen (`recording_overlay`, `recording_text_primary`,
   `recording_icon_tint`, `recording_divider`) sind gelöscht; der #44-Dropdown-Row trägt
