@@ -1,5 +1,12 @@
 # Persistence Log
 
+## 2026-12-23 — Patch-Release 1.7.4/10704 ausgeliefert (#325)
+
+- **Release:** Bump `b5e6ba6` (`versionCode 10704`/`versionName 1.7.4` + Whatsnew 394 Zeichen), Pin `7edcdf1`, Tag `v1.7.4` auf dem Bump; `build.yml` `51197447903` grün, `release.yml` `51198880207` grün (Play Alpha `Successfully committed 12514311846422005327`, `Validating tracks`, 0 Warnungen), `fdroid-apk.yml` `51198880249` grün; GitHub-Release `v1.7.4` (latest) AAB 2.065.132 B + APK 2.734.401 B.
+- **Geräte:** Pixel 10a `68251JEA307489`, A03 `R7SRB06XF5K`, OnePlus 7T `f6de166c` alle in place auf 1.7.4/10704 (dumpsys). **F-Droid:** API am 2026-12-23 noch 1.6.2 (10602).
+- **Update** [state/build-release.md](state/build-release.md) — Abschnitt „v1.7.4 release"; [STATE.md](STATE.md) — Statuszeile + Pending-Eintrag #325; [HANDOFF.md](HANDOFF.md) — Release-Paragraph; Release-Issue #325 geschlossen.
+- **No change**: [index.md](index.md), [ARCHITECTURE.md](ARCHITECTURE.md), die übrigen Konzepte — keine neuen Konzepte oder Strukturänderungen.
+
 ## 2026-12-23 — #317 Owner-Verdikt „pass": abgenommen und geschlossen
 
 - **Owner-Verdikt (2026-12-23, „pass"):** die Geräte-Checkliste am Issue (Pixel-10a-Titel-Check hell+dunkel inkl. Help, Tastatur-Check der vier Eingabe-Screens auf Pixel/A03/7T, A03/7T-Gegencheck „wie heute / wie Workbench") ist durch; `docs/FEATURES.md`-Satz ergänzt, `owner-verdict`-Label entfernt, Issue mit diesem Commit geschlossen; Pipeline-State archiviert.

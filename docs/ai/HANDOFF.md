@@ -3,13 +3,15 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-22T23:21:33Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-22T23:21:33Z }
-sources: ["#317", "#323", "#315", "#314", "#312", "#310", "#215", "#311", "#309", "#308", "#307", "#298", "#302", "#303", "#304", "#305", "#156", "#237"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-22T23:55:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-22T23:55:00Z }
+sources: ["#325", "#317", "#323", "#315", "#314", "#312", "#310", "#215", "#311", "#309", "#308", "#307", "#298", "#302", "#303", "#304", "#305", "#156", "#237"]
 status: stable
 ---
 
 # Hand Off
+
+**2026-12-23 — Patch-Release 1.7.4/10704 AUSGELIEFERT (#325).** Bump `b5e6ba6` (`versionCode 10704`/`versionName 1.7.4` + Whatsnew 394 Zeichen: System-Theme, Audio-Fokus-Pause, Edge-to-Edge-Einstellungen), static `GIT_HASH`-Pin `7edcdf1`, Tag `v1.7.4` auf dem Bump, `main` + Tag gepusht. `build.yml` `51197447903` grün auf `7edcdf1`; `release.yml` `51198880207` (Job `158136549431`) grün, Play-Alpha-Log `Successfully committed 12514311846422005327`, `Validating tracks`, 0 Warnungen; `fdroid-apk.yml` `51198880249` grün, 0 Warnungen (Logs per REST-Job-Endpunkt); GitHub-Release `v1.7.4` (latest) mit AAB 2.065.132 B + APK 2.734.401 B. Verifikation: pre-push inkl. Doku-Gates grün; `installRelease` in place auf Pixel 10a `68251JEA307489`, A03 `R7SRB06XF5K`, OnePlus 7T `f6de166c`, dumpsys `1.7.4`/`10704`. **F-Droid:** API am 2026-12-23 noch 1.6.2 (10602); Pickup von 1.7.0–1.7.4 ausstehend. Detail: [state/build-release.md](state/build-release.md) („v1.7.4 release"). Offen bleibt #315 (`owner-verdict`, Audio-Fokus am Gerät).
 
 **2026-12-22 — #317 (Edge-to-Edge: Settings-/Advanced-Titel unter der Statusleiste) UMGESETZT; am 2026-12-23 vom Owner ABGENOMMEN („pass") und mit diesem Commit GESCHLOSSEN (closing).** Neuer gemeinsamer `ui/ActivityInsets` (Workbench-Muster #169: `setDecorFitsSystemWindows(false)`, Root-Padding aus XML-Basis, `systemBars`/`displayCutout`/`ime` max pro Seite, kein SDK-Gate) plus Extension `Activity.applyActivityInsets`; die sechs Screens (`SettingsActivity`, `ProvidersActivity`, `PromptsActivity`, `OutputControlActivity`, `AdvancedActivity`, `HelpActivity`) verdrahtet, Root-IDs in den fünf scrollbaren Layouts (`settings_root`, `advanced_root`, `output_control_root`, `prompts_root`, `providers_root`) auf einem `FrameLayout` mit `ScrollView` `match_parent` darin (Viewport schrumpft; Fokus- und Caret-Bring-into-view bleiben korrekt, Review-Runde 1 B1/B2), Help auf `help_webview`; Workbench/`WorkbenchInsets`/Manifest unverändert. Tests `ui/ActivityInsetsTest` (6) + `ui/SettingsInsetsTest` (12, SDK 34/35), volle Suite erzwungen grün, `lintDebug` „No issues found.", `assembleRelease` warnungsfrei, Doku-/Mockup-Gates grün; `docs/img/` neu gezogen (30 PNGs + `manifest.json`, fastlane unberührt), AVD-Spotcheck API 29/30; Release auf den angeschlossenen Geräten installiert. **Owner-Verdikt (2026-12-23, „pass" auf die Geräte-Checkliste am Issue): abgenommen** — Pixel-10a-Titel-Check inkl. Help, Tastatur-Check der vier Eingabe-Screens auf Pixel/A03/7T und A03/7T-Gegencheck „wie heute / wie Workbench" sind durch; `docs/FEATURES.md`-Satz ergänzt, `owner-verdict`-Label entfernt, Schließung mit diesem Commit. Detail: [state/settings.md](state/settings.md) („#317"), [decisions/foundations.md](decisions/foundations.md), [pitfalls/foundations.md](pitfalls/foundations.md).
 

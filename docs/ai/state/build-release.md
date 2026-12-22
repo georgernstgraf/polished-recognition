@@ -3,15 +3,22 @@ type: State
 title: Project State — Build, Release and Distribution
 description: Gradle, CI, lint gates, releases and what shipped in them.
 tags: [knowledge, state, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-21T19:25:51Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-21T19:25:51Z }
-sources: ["#316", "#312", "#310", "#311", "#309", "#307", "#298", "#156"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-22T23:55:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-22T23:55:00Z }
+sources: ["#325", "#316", "#312", "#310", "#311", "#309", "#307", "#298", "#156"]
 status: stable
 ---
 
 # Project State — Build, Release and Distribution
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## v1.7.4 release — what shipped (2026-12-23, #325)
+
+- **Bump:** `versionCode 10704` / `versionName 1.7.4`, bump commit `b5e6ba6` (version + Whatsnew 394 Zeichen: System-Theme, Audio-Fokus-Pause, Edge-to-Edge-Einstellungen) + static `GIT_HASH` pin `7edcdf1` to the bump, tag `v1.7.4` on `b5e6ba6`. Patch release after v1.7.3; user-visible changes since then: System-Theme (#314), Audio-Fokus pausiert fremdes Audio während der Aufnahme (#315), Edge-to-Edge-Insets für Settings/Help (#317); dazu #316 (Guard-Test) und #323 (Docs).
+- **CI:** build.yml `51197447903` grün auf `7edcdf1`; release.yml `51198880207` (Job `158136549431`, 441 Log-Zeilen) grün — Play Alpha `Successfully committed 12514311846422005327`, `Validating tracks`, 0 `##[warning]`-/`'track'`-Zeilen; fdroid-apk.yml `51198880249` (377 Zeilen) grün, 0 Warnungen (Logs per REST-Job-Endpunkt). GitHub-Release `v1.7.4` (latest) mit AAB 2.065.132 B + APK 2.734.401 B.
+- **Devices:** Pixel 10a `68251JEA307489` (`lastUpdateTime` 2026-12-23 00:40:17), A03 `R7SRB06XF5K` (00:40:30) und OnePlus 7T `f6de166c` (00:40:36) alle in place auf `1.7.4`/`10704` (`installRelease`, dumpsys verifiziert).
+- **F-Droid:** API am 2026-12-23 meldet `suggestedVersionCode: 10602` (1.6.2); Pickup von 1.7.0–1.7.4 ausstehend (~3–5 Tage nach den Tags).
 
 ## #316 — Play-Console-Warnung zu deprecated Edge-to-Edge-APIs (2026-12-21, wrong-repo geklärt, Guard-Test)
 
