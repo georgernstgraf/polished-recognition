@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-23 — #322 Owner-Verdikt „fine": abgenommen und geschlossen
+
+- **Owner-Verdikt (2026-12-23, „fine"):** die Geräte-Checkliste am Issue ist durch; `owner-verdict`-Label entfernt, Issue mit diesem Commit geschlossen; Pipeline-State archiviert.
+- **Update** [state/settings.md](state/settings.md) — Abschnitt `#322` auf abgenommen/geschlossen gesetzt; [STATE.md](STATE.md) — Statuszeile, Verdikt-Queue und Pending-Eintrag nachgezogen; [HANDOFF.md](HANDOFF.md) — #322-Paragraph auf abgenommen/geschlossen gesetzt.
+- **No change**: [index.md](index.md), [ARCHITECTURE.md](ARCHITECTURE.md), die übrigen Konzepte — keine neuen Konzepte oder Strukturänderungen.
+
 ## 2026-12-23 — #322 Hinweis-Abstände in Output Control und Advanced
 
 - **Umsetzung:** `app_wrap_hint` `layout_marginTop="4dp"` (8dp gesamt unter dem 4dp-`marginBottom` des Forget-Wrappers), `wrap_width_hint` `layout_marginBottom="8dp"`, `config_hint` in Advanced `layout_marginTop="4dp"` (8dp gesamt unter `config_import`); `AppButtonPolicyTest` um den Output-Control-Pin erweitert und den Advanced-Pin auf 8dp vor dem Hint umbenannt; `docs/img/` per `scripts/screenshots.sh --out docs/img` neu gezogen.

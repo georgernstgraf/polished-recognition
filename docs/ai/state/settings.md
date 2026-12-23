@@ -3,9 +3,9 @@ type: State
 title: Project State — Settings
 description: The settings overview, its four category screens and the draft/apply save model.
 tags: [knowledge, state, settings]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-23T06:20:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-23T06:45:08Z }
 sources: ["#322", "#317", "#314", "#223", "#219", "#212", "#153", "#214", "#215"]
-verified: { by: opencode/knowledge-persistence, at: 2026-12-23T06:20:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-23T06:45:08Z }
 status: stable
 ---
 
@@ -14,7 +14,10 @@ status: stable
 The settings surface as its own theme since #212 (the overview + the four category
 screens). Sections are verbatim, newest first.
 
-## #322 — Hinweis-Abstände in Output Control und Advanced (2026-12-23, umgesetzt, Owner-Gerätecheck offen `owner-verdict`)
+## #322 — Hinweis-Abstände in Output Control und Advanced (2026-12-23, umgesetzt — am 2026-12-23 vom Owner ABGENOMMEN und GESCHLOSSEN)
+
+- **Owner-Verdikt (2026-12-23): „fine" — abgenommen** — die Geräte-Checkliste am Issue (8dp unter Forget-Rahmen, 8dp unter dem Line-wrap-Hinweis, 8dp unter Import-config-Rahmen, hell + dunkel) ist durch; `owner-verdict`-Label entfernt, Issue mit diesem Commit geschlossen.
+- **Empfohlene Folge (kein Issue eröffnet):** `docs/img/` um die drei Hinweis-Abstände verfeinert; ein Screenshot-Lauf nach dem nächsten UI-Batch zieht das Set ohnehin neu.
 
 - **Owner-Entscheid (2026-12-23):** Der Abstand unter `app_wrap_forget` war im Code bereits 4dp (Wrapper-`LinearLayout` `layout_marginBottom="4dp"`); gewählt wurde **Q1 = A** — `app_wrap_hint` bekommt zusätzlich `layout_marginTop="4dp"` (8dp gesamt). Owner-Zusatz: `wrap_width_hint` bekommt `layout_marginBottom="8dp"` (vorher 4dp). **A1 = ja:** der baugleiche Hinweis in Advanced (`config_hint`, unter `config_import` mit 4dp `marginBottom`) bekommt ebenfalls `layout_marginTop="4dp"` (8dp gesamt).
 - **Änderungen:** `activity_output_control.xml` (`wrap_width_hint` marginBottom 8dp, `app_wrap_hint` marginTop 4dp), `activity_advanced.xml` (`config_hint` marginTop 4dp); `AppButtonPolicyTest` pinnt beides (Advanced-Pin umbenannt auf 8dp vor dem Hint; neuer Test `Output Control hints carry the 8dp spacing (#322)`).
