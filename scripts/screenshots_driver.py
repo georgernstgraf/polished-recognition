@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """On-emulator driver for scripts/screenshots.sh (#300).
 
-Drives a clean install of the release APK on the API-35 emulator via adb and
-writes 1080x2400 PNG screenshots for all states in light and dark mode, plus
-a manifest.json. Pure stdlib.
+Drives a clean install of the release APK on the emulator via adb and writes
+PNG screenshots for all states in light and dark mode, plus a manifest.json.
+The logical screen size comes from `--resolution WxH` (default 1080x2400, the
+API-35 phone profile); layout interactions go through view ids and bounds from
+`uiautomator dump`, never fixed pixel coordinates, so foldable sizes work too.
+Pure stdlib.
 
 Exit codes: 0 = all captures verified, 1 = capture/verification failure,
 2 = environment problem (adb/device/resolution/mock unreachable).
@@ -19,6 +22,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shlex
 import struct
 import subprocess
@@ -36,16 +40,7 @@ from emu_audio_inject import AudioInjector, InjectorError
 PACKAGE = "com.georgernstgraf.polishedrecognition"
 IME_COMPONENT = f"{PACKAGE}/.service.PolishedVoiceInputIME"
 WORKBENCH = f"{PACKAGE}/.ui.WorkbenchActivity"
-RESOLUTION = (1080, 2400)
-
-# IME bottom row: 5 equal-weight buttons on a 1080px-wide, 420-dpi screen.
-IME_BUTTONS = {
-    "switch": (133, 2222),
-    "delete_word": (337, 2222),
-    "flush": (540, 2222),
-    "pause_resume": (743, 2222),
-    "send": (947, 2222),
-}
+DEFAULT_RESOLUTION = (1080, 2400)
 
 SEED_RAW = (
     "uh so we agreed to move the release to thursday "
@@ -91,6 +86,7 @@ class Driver:
         grpc_port: int = 8554,
         fixture_path: str = "",
         log_dir: Path | None = None,
+        resolution: tuple[int, int] = DEFAULT_RESOLUTION,
     ) -> None:
         self.serial = serial
         self.out = out
@@ -99,6 +95,12 @@ class Driver:
         self.fixture_path = fixture_path or fixture
         self.avd = avd
         self.grpc_port = grpc_port
+        self.resolution = resolution
+        # On foldable AVDs two physical displays exist and plain `screencap`
+        # prints a "[Warning] Multiple displays ..." line into stdout before
+        # the PNG (and defaults to the inner display even when folded). The
+        # active display's SurfaceFlinger id is resolved in preflight.
+        self.display_id: str | None = None
         self.adb = ["adb", "-s", serial]
         self.entries: list[dict[str, str]] = []
         self.provider_mode = os.environ.get("SCREENSHOTS_PROVIDER_MODE", "mock")
@@ -171,8 +173,12 @@ class Driver:
         size = self.shell("wm size").strip()
         density = self.shell("wm density").strip()
         self.log(f"device {self.serial}: {size}; {density}")
-        if "1080x2400" not in size:
-            raise EnvError(f"expected 1080x2400 screen, got: {size}")
+        want = f"{self.resolution[0]}x{self.resolution[1]}"
+        if want not in size:
+            raise EnvError(f"expected {want} screen, got: {size}")
+        self.display_id = self.active_display_id()
+        if self.display_id:
+            self.log(f"multi-display device: capturing display id {self.display_id}")
         # Keep the emulator awake and animations deterministic.
         self.shell("svc power stayon true", check=False)
         self.shell("settings put system screen_off_timeout 2147483647", check=False)
@@ -180,6 +186,24 @@ class Driver:
             self.shell(f"settings put global {key} 0", check=False)
         self.shell("settings put secure show_ime_with_hard_keyboard 1", check=False)
         self.wake()
+
+    def active_display_id(self) -> str | None:
+        """Return the active display id on a multi-display (foldable) device.
+
+        Plain `screencap` warns on stdout when several displays exist and
+        targets the default one, which is wrong while folded. Returns None on
+        a single-display device so the phone path stays unchanged.
+        """
+        out = self.shell("dumpsys display", check=False)
+        infos = [line for line in out.splitlines() if "DisplayDeviceInfo{" in line]
+        if len(infos) <= 1:
+            return None
+        for line in infos:
+            if " state ON," in line:
+                match = re.search(r'uniqueId="(?:local:)?(\d+)"', line)
+                if match:
+                    return match.group(1)
+        return None
 
     def wake(self) -> None:
         if "mWakefulness=Asleep" in self.shell("dumpsys power", check=False):
@@ -240,12 +264,28 @@ class Driver:
         self.wait_for(check, timeout, description, interval=0.5)
 
     # ------------------------------------------------------------------- UI
-    def dump_xml(self) -> ET.Element:
+    def dump_xml(self, *, windows: bool = False) -> ET.Element:
+        try:
+            return self._dump_xml(windows=windows)
+        except CaptureError:
+            if windows:
+                # Older uiautomator builds may not know --windows.
+                return self._dump_xml(windows=False)
+            raise
+
+    def _dump_xml(self, *, windows: bool) -> ET.Element:
         last_err: Exception | None = None
         remote = "/sdcard/ui_dump.xml"
+        cmd = ["uiautomator", "dump"]
+        if windows:
+            # Without --windows the dump contains only the focused app window;
+            # the IME window (ime_pause_resume_button, ime_send_button) is
+            # missing on API 37.
+            cmd.append("--windows")
+        cmd.append(remote)
         for _ in range(5):
             proc = self.run(
-                self.adb + ["shell", "uiautomator", "dump", remote],
+                self.adb + ["shell", *cmd],
                 timeout=20,
                 check=False,
                 label="uiautomator dump",
@@ -354,6 +394,49 @@ class Driver:
         if settle:
             time.sleep(settle)
 
+    def tap_ime_button(self, id_name: str, *, timeout: float = 12.0) -> None:
+        """Taps an IME-bar button by id, reading bounds from the all-windows dump."""
+        def find() -> ET.Element | None:
+            root = self.dump_xml(windows=True)
+            return self.find_in_root(root, id_name=id_name)
+
+        node = self.wait_for(find, timeout, id_name, interval=0.5)
+        self.tap_node(node)
+
+    def swipe_up(self) -> None:
+        """Scrolls the foreground ScrollView down by roughly a third."""
+        width, height = self.resolution
+        x = width // 2
+        y1 = int(height * 0.72)
+        y2 = int(height * 0.38)
+        self.shell(f"input swipe {x} {y1} {x} {y2} 300")
+        time.sleep(0.5)
+
+    def find_node_scrolled(self, id_name: str, *, max_swipes: int = 8) -> ET.Element | None:
+        """Finds an id in the current dump, scrolling down when it is off-screen.
+
+        uiautomator dump prunes off-screen ScrollView children; on short
+        foldable viewports (4:3 landscape, 1:1) the lower Settings rows and
+        provider fields sit below the fold.
+        """
+        node = self.find_node(id_name=id_name)
+        if node is not None:
+            return node
+        for _ in range(max_swipes):
+            self.swipe_up()
+            node = self.find_node(id_name=id_name)
+            if node is not None:
+                return node
+        return None
+
+    def tap_id_scrolled(self, id_name: str, *, max_swipes: int = 8, settle: float = 0.5) -> None:
+        node = self.find_node_scrolled(id_name, max_swipes=max_swipes)
+        if node is None:
+            raise CaptureError(f"node not found after scrolling: {id_name}")
+        self.tap_node(node)
+        if settle:
+            time.sleep(settle)
+
     def current_focus(self) -> str:
         out = self.shell("dumpsys window", check=False)
         for line in out.splitlines():
@@ -455,8 +538,10 @@ class Driver:
         def current() -> str:
             out = self.shell("dumpsys input_method", check=False)
             for line in out.splitlines():
-                if "mCurMethodId=" in line:
-                    return line.split("mCurMethodId=", 1)[1].strip()
+                # API 35 dumps `mCurMethodId=`, API 37 dumps `mCurImeId=`.
+                for key in ("mCurMethodId=", "mCurImeId="):
+                    if key in line:
+                        return line.split(key, 1)[1].strip().split()[0]
             return ""
 
         for _ in range(20):
@@ -558,9 +643,9 @@ class Driver:
         llm_model = os.environ["SCREENSHOTS_LLM_MODEL"]
 
         self.tap_id("workbench_settings")
-        root = self.wait_root("category_providers", timeout=15)
-        self.tap_node(self.find_in_root(root, "category_providers"))
-        root = self.wait_root("stt_url", timeout=15)
+        self.wait_root("category_providers", timeout=15)
+        self.tap_id_scrolled("category_providers", settle=0.5)
+        self.wait_root("stt_url", timeout=15)
         fields = [
             ("stt_url", stt_url, False),
             ("stt_token", stt_token, True),
@@ -572,8 +657,7 @@ class Driver:
         for field_id, value, secret in fields:
             ok = False
             for attempt in range(3):
-                root = self.dump_xml()
-                node = self.find_in_root(root, field_id)
+                node = self.find_node_scrolled(field_id)
                 if node is None:
                     root = self.wait_root(field_id, timeout=10)
                     node = self.find_in_root(root, field_id)
@@ -617,12 +701,18 @@ class Driver:
         self.dismiss_anr()
         self.wait_foreground(PACKAGE, timeout=10)
         time.sleep(0.35)
-        png = self.adb_exec_out(["screencap", "-p"], timeout=30, label="screencap")
+        args = ["screencap", "-p"]
+        if self.display_id:
+            args += ["-d", self.display_id]
+        png = self.adb_exec_out(args, timeout=30, label="screencap")
         if len(png) < 24 or png[:8] != b"\x89PNG\r\n\x1a\n":
             raise CaptureError(f"{state}-{mode}: screencap did not return a PNG")
         width, height = struct.unpack(">II", png[16:24])
-        if (width, height) != RESOLUTION:
-            raise CaptureError(f"{state}-{mode}: wrong size {width}x{height}, expected 1080x2400")
+        if (width, height) != self.resolution:
+            raise CaptureError(
+                f"{state}-{mode}: wrong size {width}x{height}, "
+                f"expected {self.resolution[0]}x{self.resolution[1]}"
+            )
         target = self.out / f"{state}-{mode}.png"
         target.write_bytes(png)
         self.entries.append(
@@ -630,7 +720,10 @@ class Driver:
                 "state": state,
                 "mode": mode,
                 "file": target.name,
-                "source": f"emulator {self.avd} (headless, 1080x2400, adb screencap)",
+                "source": (
+                    f"emulator {self.avd} (headless, "
+                    f"{self.resolution[0]}x{self.resolution[1]}, adb screencap)"
+                ),
             }
         )
         self.log(f"captured {target.name} ({len(png)} bytes)")
@@ -700,8 +793,7 @@ class Driver:
 
             # Pause via the IME pause/resume button.
             log_before = len(self.ime_log())
-            x, y = IME_BUTTONS["pause_resume"]
-            self.shell(f"input tap {x} {y}")
+            self.tap_ime_button("ime_pause_resume_button")
             self.wait_for(
                 lambda: "state=PAUSED" in self.ime_log()[log_before:] or "pause cause=pause-button" in self.ime_log()[log_before:],
                 8,
@@ -711,15 +803,14 @@ class Driver:
             self.capture("ime-paused", mode)
 
             # Processing: delay the STT response so the stage line stays visible.
-            x, y = IME_BUTTONS["send"]
             if self.real_stt:
-                self.shell(f"input tap {x} {y}")
+                self.tap_ime_button("ime_send_button")
                 time.sleep(0.35)
                 self.capture("ime-processing", mode)
             else:
                 self.mock_control(stt_delay_ms=4000, llm_delay_ms=0)
                 self.mock_reset()
-                self.shell(f"input tap {x} {y}")
+                self.tap_ime_button("ime_send_button")
                 self.wait_stat("stt_requests", 1, 12, "processing STT request")
                 time.sleep(0.5)
                 self.capture("ime-processing", mode)
@@ -801,14 +892,14 @@ class Driver:
             ("settings-advanced", "category_advanced"),
         ]
         for state, button_id in subs:
-            self.tap_id(button_id, settle=0.8)
+            self.tap_id_scrolled(button_id, settle=0.8)
             self.capture(state, mode)
             self.hide_keyboard()
             self.shell("input keyevent 4")
             time.sleep(0.6)
 
         # Help: Settings -> About -> Help (WebView).
-        self.tap_id("about_help", settle=0.6)
+        self.tap_id_scrolled("about_help", settle=0.6)
         self.wait_foreground("HelpActivity", timeout=12)
         time.sleep(2.2)
         self.capture("help", mode)
@@ -859,7 +950,7 @@ class Driver:
         manifest = {
             "generated_by": "scripts/screenshots.sh",
             "avd": self.avd,
-            "resolution": f"{RESOLUTION[0]}x{RESOLUTION[1]}",
+            "resolution": f"{self.resolution[0]}x{self.resolution[1]}",
             "fixture": self.fixture,
             "audio_injection": "emulator gRPC injectAudio (HDA card, tracked WAV fixture)",
             "provider_mode": self.provider_mode,
@@ -883,11 +974,20 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--grpc-port", type=int, default=8554)
     parser.add_argument("--avd", default="Medium_Phone_API_35")
     parser.add_argument("--modes", default="light,dark")
+    parser.add_argument("--resolution", default="1080x2400")
     args = parser.parse_args(argv)
 
     modes = [m.strip() for m in args.modes.split(",") if m.strip()]
     if not modes or any(m not in ("light", "dark") for m in modes):
         print("screenshots_driver: --modes must be light,dark", file=sys.stderr)
+        return 2
+    match = re.fullmatch(r"(\d+)x(\d+)", args.resolution.strip())
+    if not match:
+        print("screenshots_driver: --resolution must be WxH (e.g. 1080x2400)", file=sys.stderr)
+        return 2
+    resolution = (int(match.group(1)), int(match.group(2)))
+    if resolution[0] <= 0 or resolution[1] <= 0:
+        print("screenshots_driver: --resolution must be positive", file=sys.stderr)
         return 2
 
     out = Path(args.out)
@@ -901,6 +1001,7 @@ def main(argv: list[str]) -> int:
         grpc_port=args.grpc_port,
         fixture_path=args.fixture_path,
         log_dir=Path(args.log_dir) if args.log_dir else None,
+        resolution=resolution,
     )
     try:
         driver.preflight()

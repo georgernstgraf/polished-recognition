@@ -62,8 +62,33 @@ skill; emulator runs never go into pre-push). It writes to a fresh temp
 directory by default — pass `--out docs/img` explicitly to replace the real
 image set.
 
-- **Environment:** AVD `Medium_Phone_API_35` (API 35, headless, 1080×2400),
-  JDK 21, Android SDK, `adb`, `emulator`, `python3`. Serial selection via
+Two profiles share the script (`--profile phone|foldable`, default `phone`):
+
+- **`phone`** — the 15 light/dark states for `docs/img/` (manifest gate) and
+  the 5 dark store shots in `fastlane/metadata/android/en-US/images/
+  phoneScreenshots/`. The phone contract below is unchanged.
+- **`foldable`** — the three Play foldable store shots (required from April
+  2027), **dark only**, in
+  `fastlane/metadata/android/en-US/images/foldableScreenshots/`:
+  `1-foldable-1x1-ime-recording.png` (1840×1840), `2-foldable-4x3-workbench.png`
+  (2208×1656, landscape) and `3-foldable-10x16-settings.png` (1080×1728). A
+  foldable run **never writes to `docs/img/`** and emits no manifest in
+  `--out`: exactly the three PNGs. Each target runs the full dark state set
+  via `screenshots_driver.py --modes dark --resolution WxH` into its own temp
+  directory (kept after the run, paths printed at the end), from which the
+  chosen state is copied — the motif can be swapped later without a new
+  capture run. Posture and sizes: `x1` unfolded with `wm size 1840x1840`;
+  `4x3` unfolded with `wm size 2208x1656`; `10x16` folded via `adb emu fold`
+  with `wm size 1080x1728`. Default AVD is `Foldable_API_37` (Pixel Fold,
+  2208×1840, folded 1080×2092; created via `avdmanager create avd --device
+  pixel_fold` when missing, otherwise exit 2 with the `sdkmanager` command).
+  Posture switching uses `adb emu fold` / `adb emu unfold` (emulator ≥
+  37.3.10). The foldable image is multi-display: the driver captures the
+  active display by its SurfaceFlinger id, not the default one.
+
+- **Environment:** phone AVD `Medium_Phone_API_35` (API 35, headless,
+  1080×2400), foldable AVD `Foldable_API_37` (API 37, Pixel Fold), JDK 21,
+  Android SDK, `adb`, `emulator`, `python3`. Serial selection via
   `--serial <serial>` or `ANDROID_SERIAL` (emulator serials only); without
   one the script reuses a running emulator or starts the AVD headless and
   waits for `sys.boot_completed=1`. A reused emulator must have been started
@@ -79,16 +104,23 @@ image set.
   ANDROID_SERIAL=emulator-5554 bash scripts/screenshots.sh --serial emulator-5554
   bash scripts/screenshots.sh --fixture samples/screenshot/short_18s.wav --port 8765
   bash scripts/screenshots.sh --out docs/img --log-dir /tmp/screens-logs
+  bash scripts/screenshots.sh --profile foldable \
+    --out fastlane/metadata/android/en-US/images/foldableScreenshots \
+    --log-dir /tmp/screens-logs                        # real foldable store set
+  bash scripts/screenshots.sh --profile foldable --out /tmp/foldable-check
   ```
 
-  Flags live in `--help` (`--fixture`, `--port`, `--grpc-port`, `--avd`,
-  `--serial`, `--out`, `--log-dir`). Logs (`emulator.log`, `mock.log`,
-  `gradle-install.log`, `driver.log`) go to `--log-dir` (default: a fresh
-  temp directory outside `--out`, printed at start/end), so the output
-  directory holds only PNGs and `manifest.json`. The script builds/installs the release APK
-  (`ANDROID_SERIAL=… ./gradlew installRelease`), captures all states, verifies
-  every PNG is 1080×2400, checks light/dark pairs differ, writes
-  `manifest.json`, and cleans up its mock and any emulator it started.
+  Flags live in `--help` (`--profile`, `--fixture`, `--port`, `--grpc-port`,
+  `--avd`, `--serial`, `--out`, `--log-dir`). Logs (`emulator.log`,
+  `mock.log`, `gradle-install.log`, `driver.log`) go to `--log-dir`
+  (default: a fresh temp directory outside `--out`, printed at start/end),
+  so the output directory holds only PNGs (phone: and `manifest.json`). The
+  script builds/installs the release APK (`ANDROID_SERIAL=… ./gradlew
+  installRelease`), captures all states, verifies the PNGs (phone: every PNG
+  1080×2400 and light/dark pairs differ; foldable: exactly the three store
+  PNGs with the expected sizes and distinct hashes), and cleans up its mock
+  and any emulator it started. In the foldable profile it also resets the
+  posture/`wm size` overrides in the cleanup trap.
 - **Data:** tracked WAV fixtures live in `samples/screenshot/`: default
   `short_O1itPiEfauQ.wav` (64.3 s, audio track of YouTube short `O1itPiEfauQ`,
   16 kHz mono signed PCM) and the 18 s excerpt `short_18s.wav`; override with
@@ -128,9 +160,11 @@ image set.
 - **Light/dark:** switch the real system mode
   (`adb shell cmd uimode night yes|no`) and restart the app/activity — no
   fake in-image toggle.
-- **Capture:** 1080×2400 PNG via `adb exec-out screencap -p`. Embed in README
-  and site via `<picture>` with the dark source and light fallback; keep
-  `fixUrls()`/`StageHelpAssets` consistent with any filename change.
+- **Capture:** 1080×2400 PNG via `adb exec-out screencap -p` (foldable: the
+  active display via `-d <display-id>` and the per-target `--resolution`).
+  Embed in README and site via `<picture>` with the dark source and light
+  fallback; keep `fixUrls()`/`StageHelpAssets` consistent with any filename
+  change.
 
 ### Sketch sync
 

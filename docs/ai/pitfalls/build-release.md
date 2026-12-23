@@ -3,15 +3,17 @@ type: Pitfalls
 title: Pitfalls — Build, Release and Tooling
 description: Gradle and the toolchain, R8 and lint, CI workflows, signing, F-Droid and Play publishing, versioning and the release process.
 tags: [knowledge, pitfalls, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-21T19:25:51Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-21T19:25:51Z }
-sources: ["#316", "#310", "#309", "#298", "#301"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-23T19:15:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-23T19:15:00Z }
+sources: ["#328", "#316", "#310", "#309", "#298", "#301"]
 status: stable
 ---
 
 # Pitfalls — Build, Release and Tooling
 
 Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this area are appended here.
+
+- **Das Foldable-Screenshot-Set (`--profile foldable`) ist kein `docs/img`-Manifest-Thema (2026-12-23, #328).** `scripts/screenshots.sh --profile foldable --out fastlane/metadata/android/en-US/images/foldableScreenshots` schreibt genau drei dunkle PNGs (1840×1840 `1-foldable-1x1-ime-recording.png`, 2208×1656 `2-foldable-4x3-workbench.png`, 1080×1728 `3-foldable-10x16-settings.png`), **kein** Manifest und **keine** Logs (Logs nur `--log-dir`); ein Foldable-Lauf schreibt nie nach `docs/img/`. `scripts/check-docs.py` prüft weiterhin nur `docs/img/manifest.json` (Phone-Set unverändert, 5 dunkle Shots in `phoneScreenshots/`), kein neuer Zustand in `STATE_ORDER`. Die Play-Slot-Grenzen für die Abnahme: 1:1 Breite 320–3840 px, 4:3 (landscape) Breite ≥ 427 px, 10:16 (folded portrait) Breite ≤ 2400 px; Seitenverhältnisse exakt 1:1/4:3/10:16. `settings-providers` wird bewusst nie als Motiv gewählt (der Phone-Shot dort zeigt den Mock-Endpunkt `127.0.0.1:8765`). Je Ziel bleibt ein Temp-Dir mit dem vollständigen dunklen Zustandssatz stehen (Pfade am Ende des Laufs), damit ein anderes Motiv ohne neuen Emulator-Lauf kopiert werden kann. Der Console-Upload ist Owner-Aktion (lokaler Console-Zugang fehlt, s. o.).
 
 - **Play-Console-Warnung zuerst über den Release-Namen dem Repo zuordnen (2026-12-21, #316).** `versionCode (versionName)` aus der Warnung gegen `app/build.gradle.kts` prüfen: `3020300 (3.2.3)` war `georgernstgraf/zazentimer` (Material 1.13.0, `enableEdgeToEdge()`), nicht `polished-recognition` (`10703`/`1.7.3`, Material-/AppCompat-frei seit #61). Auch die zitierten Startstellen verraten es: `com.google.android.material.*`/`androidx.appcompat.*` gibt es hier nicht; `setStatusBarColor`/`setNavigationBarColor` haben 0 Quelltext- und 0 `classes.dex`-Treffer. Erst nach dieser Zuordnung Code ändern; `EdgeToEdgeApiPolicyTest` pinnt hier die Abwesenheit der deprecated Setter und der Material-/AppCompat-Dependency plus den nicht-deprecated `WindowCompat`-Pfad.
 
