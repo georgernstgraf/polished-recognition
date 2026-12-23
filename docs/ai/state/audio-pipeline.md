@@ -5,7 +5,7 @@ description: Capture and spooling, slicing and seams, compression, audio evidenc
 tags: [knowledge, state, audio-pipeline]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-21T17:36:48Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:36:48Z }
-sources: ["#315"]
+sources: ["#327", "#315"]
 status: stable
 ---
 
@@ -13,10 +13,18 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
+## #327 — Audio-Fokus: Ducking-Option in den Advanced Settings (2026-12-23, UMGESETZT — Owner-Gerätecheck ausstehend, `owner-verdict`)
+
+- **Was:** neuer Boolean `SettingsStore.audioFocusDuck` (Key `audio_focus_duck`, Default `false` = harte Pause #315; `true` = `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`), pure Read (#200), Settings-Draft/Validation (`SettingsDraft.audioFocusDuck`, `SettingsValidation.audioFocusDuck`), Advanced-Checkbox `audio_focus_duck` + Hinweis + `SettingsDivider` nach `cross_app_keep`; Strings `audio_focus_duck`/`audio_focus_duck_hint`.
+- **Wiring:** `CaptureAudioFocus(context, duck: () -> Boolean = { false })` löst den Gain bei jedem `acquire()` aus `duck()` auf (kein Live-Wechsel mitten im Take, Pause→Resume liest neu); `VoiceSessionController`-Default `CaptureAudioFocus(context, duck = { settings.audioFocusDuck })` — gilt für alle Controller-Aufnahmen (IME, `startShared`, Workbench). `AudioFocus`-Interface unverändert; `release()` gibt dasselbe Request-Objekt frei; Listener/Idempotenz byte-gleich.
+- **ConfigTransfer:** kein `EXCLUDED_KEYS`-Eintrag — der Key reist mit dem Prefs-Dump automatisch mit.
+- **Tests:** `CaptureAudioFocusTest` (MAY_DUCK + Default GAIN_TRANSIENT), `SettingsStoreTest` (Default pure read + save/load), `AdvancedActivityTest` (Checkbox Default aus, Draft/Apply), `SettingsValidationTest` (effective value + Draft-isEmpty), `VoiceSessionControllerTest` (Verdrahtungstest ohne Fake: Store → `duck()` → Plattform-Request via `ShadowAudioManager`).
+- **Doku:** `docs/FEATURES.md`-Satz; `ARCHITECTURE.md`-Zeile; `decisions/audio-pipeline.md`; `state/settings.md`. Screenshots per `scripts/screenshots.sh --out docs/img` als Satz-Refresh (der ungescrollte Advanced-Shot zeigt die neue Checkbox nicht; gescrollte Config-Sektion bleibt #324).
+
 ## #315 — Audio-Fokus pausiert fremdes Audio während der Aufnahme (2026-12-21, UMGESETZT; 2026-12-23 vom Owner ABGENOMMEN und GESCHLOSSEN)
 
 - **Was:** `audio/CaptureAudioFocus.kt` (`AudioFocus`-Seam + Plattform-Implementierung, `AudioFocusRequest` mit `AUDIOFOCUS_GAIN_TRANSIENT`, `USAGE_MEDIA`/`CONTENT_TYPE_SPEECH`, idempotentes `acquire()`/`release()`, Logging best-effort) hängt am `VoiceSessionController` (Konstruktor-Parameter `audioFocus: AudioFocus = CaptureAudioFocus(context)`).
-- **Lebenszyklus:** `acquire()` in `beginRecording` und `resume` nur bei `recorder.isCapturing()`; `release()` in `pause`, `stopAndTranscribe` (Übergang PROCESSING), `cancel`, `releaseToRecovery`; `flush()` im RECORDING und `restore()` (Ziel PAUSED) lassen den Fokus in Ruhe; Fokusverlust beendet die Aufnahme nicht. Gilt für alle Controller-Aufnahmen (auch `startShared`), kein Settings-Schalter, keine Manifest-Permission.
+- **Lebenszyklus:** `acquire()` in `beginRecording` und `resume` nur bei `recorder.isCapturing()`; `release()` in `pause`, `stopAndTranscribe` (Übergang PROCESSING), `cancel`, `releaseToRecovery`; `flush()` im RECORDING und `restore()` (Ziel PAUSED) lassen den Fokus in Ruhe; Fokusverlust beendet die Aufnahme nicht. Gilt für alle Controller-Aufnahmen (auch `startShared`), kein Settings-Schalter, keine Manifest-Permission. **Supersession (2026-12-23, #327):** „kein Settings-Schalter" gilt nicht mehr — seit #327 optionaler Schalter `audio_focus_duck` (Default OFF); das #315-Verhalten (harte Pause) bleibt Default.
 - **Teil B verworfen:** Telefongespräch beider Parteien / Settings-Checkbox / `CAPTURE_AUDIO_OUTPUT` vom Owner am 2026-12-21 abgelehnt (Platform-Restriktion ab API 29) — nicht gebaut.
 - **Tests:** `VoiceSessionControllerTest` + `VoiceSessionControllerSecondaryTest` mit `FakeAudioFocus` (Acquire/Release je Pfad, refused init hält keinen Fokus, capture failure gibt frei) + `CaptureAudioFocusTest` (Robolectric: Attribute, Gain, gleiches Request-Objekt, Idempotenz). Commits `b86ed37`, `04ac899`; volle Suite 1719/0 (12 skipped), `lintDebug` „No issues found.", `assembleRelease` warnungsfrei, Post-Flight `test --rerun-tasks` grün; Release auf Pixel 10a `68251JEA307489` + A03 `R7SRB06XF5K` installiert.
 - **Abschluss (2026-12-23):** Owner-Verdikt „pause-audio is already implemented"; `docs/FEATURES.md`-Satz ergänzt, `owner-verdict`-Label entfernt, #315 und das Eltern-Issue #313 geschlossen. Die neue Owner-Anforderung (Ducking-Option in den Advanced Settings) läuft als eigenes Issue. Detail: [decisions/audio-pipeline.md](../decisions/audio-pipeline.md).

@@ -4,7 +4,7 @@ title: Project State — Settings
 description: The settings overview, its four category screens and the draft/apply save model.
 tags: [knowledge, state, settings]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-23T06:45:08Z }
-sources: ["#322", "#317", "#314", "#223", "#219", "#212", "#153", "#214", "#215"]
+sources: ["#327", "#322", "#317", "#314", "#223", "#219", "#212", "#153", "#214", "#215"]
 verified: { by: opencode/knowledge-persistence, at: 2026-12-23T06:45:08Z }
 status: stable
 ---
@@ -13,6 +13,12 @@ status: stable
 
 The settings surface as its own theme since #212 (the overview + the four category
 screens). Sections are verbatim, newest first.
+
+## #327 — Audio-Fokus-Ducking-Option in Advanced (2026-12-23, umgesetzt — Owner-Gerätecheck ausstehend, `owner-verdict`)
+
+- **Was:** Checkbox `audio_focus_duck` („Duck other apps' audio instead of pausing it") + Erklärungshinweis `audio_focus_duck_hint` + `SettingsDivider` in `activity_advanced.xml` nach `cross_app_keep`, vor dem Audio-Evidence-Slider; natives `CheckBox`, nur `?android:attr/…`-Farben. Draft `SettingsDraft.audioFocusDuck` (in `isEmpty`/`clear()`), effective value `SettingsValidation.audioFocusDuck`, `apply()` schreibt `SettingsStore.audioFocusDuck` (Key `audio_focus_duck`, Default `false` = harte Pause #315; `true` = `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`).
+- **Tests:** `AdvancedActivityTest` (Checkbox Default aus, Draft ohne Store-Write, Apply persistiert), `SettingsValidationTest` (effective value, Draft-isEmpty), `SettingsStoreTest` (Default pure read, save/load).
+- **Doku/Screenshots:** `docs/FEATURES.md`-Satz; `ARCHITECTURE.md`-Zeile `CaptureAudioFocus`; `decisions/audio-pipeline.md`; `docs/img/` per `scripts/screenshots.sh --out docs/img` als Satz-Refresh (ungescrollter Advanced-Shot zeigt die Checkbox nicht; #324 bleibt offen); `docs/help.html` unangetastet.
 
 ## #322 — Hinweis-Abstände in Output Control und Advanced (2026-12-23, umgesetzt — am 2026-12-23 vom Owner ABGENOMMEN und GESCHLOSSEN)
 

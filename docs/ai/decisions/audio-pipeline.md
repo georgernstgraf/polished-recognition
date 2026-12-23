@@ -5,7 +5,7 @@ description: Capture, spooling, slicing and seams, the silence-quality metric, c
 tags: [knowledge, decisions, audio-pipeline]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-21T17:36:48Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:36:48Z }
-sources: ["#315"]
+sources: ["#327", "#315"]
 status: stable
 ---
 
@@ -13,11 +13,18 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-23: #327 — Ducking opt-in in den Advanced Settings, Default bleibt harte Pause
+
+- **Option statt Ersatz:** `SettingsStore.audioFocusDuck` (Key `audio_focus_duck`, Default `false`) wählt den Fokus-Gewinn: OFF = `AUDIOFOCUS_GAIN_TRANSIENT` (unverändertes #315-Verhalten), ON = `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` (fremdes Audio wird leiser statt pausiert). `AudioAttributes` (`USAGE_MEDIA`/`CONTENT_TYPE_SPEECH`), Listener, Idempotenz und Freigabe bleiben byte-gleich.
+- **Auflösung bei `acquire()`:** `CaptureAudioFocus(context, duck: () -> Boolean = { false })` ruft den Provider pro `acquire()`; kein Live-Wechsel mitten im Take, Pause→Resume liest den aktuellen Stand. Verdrahtung im `VoiceSessionController`-Default `CaptureAudioFocus(context, duck = { settings.audioFocusDuck })` — alle Controller-Aufnahmen (IME, `startShared`, Workbench) und sofort wirksam ohne App-Neustart.
+- **Settings-Pfad:** Advanced-Checkbox `audio_focus_duck` (nach `cross_app_keep`) mit Erklärungshinweis, Draft/Validation/Apply wie #219; kein `EXCLUDED_KEYS`-Eintrag (ConfigTransfer nimmt den Key mit); `docs/help.html` unangetastet (Owner-Entscheid Q4).
+- **Verifikation:** Unit-Tests inkl. Verdrahtungstest Store → `duck()` → Plattform-Request; Wirksamkeitsbeleg ist der Owner-Gerätecheck (Spotify/YouTube, drei Geräte) — der Advanced-Screenshot ist ungescrollt und belegt die Checkbox nicht.
+
 ## 2026-12-21: #315 — Audio-Fokus: hart pausieren, nur in RECORDING, für alle Controller-Aufnahmen
 
-- **Fokus-Gewinn `AUDIOFOCUS_GAIN_TRANSIENT`** (hart pausieren, kein Ducking), `AudioAttributes` `USAGE_MEDIA`/`CONTENT_TYPE_SPEECH`, `AudioFocusRequest` (API 26+, minSdk 29). Ein gemerktes Request-Objekt, Freigabe via `abandonAudioFocusRequest` auf genau dieses Objekt; `acquire()`/`release()` idempotent, Fehler best-effort geloggt (Aufnahme scheitert nie am Fokus).
+- **Fokus-Gewinn `AUDIOFOCUS_GAIN_TRANSIENT`** (hart pausieren, kein Ducking), `AudioAttributes` `USAGE_MEDIA`/`CONTENT_TYPE_SPEECH`, `AudioFocusRequest` (API 26+, minSdk 29). **Supersession (2026-12-23, #327):** Ducking ist seither opt-in (`AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` via `audio_focus_duck`); der Default bleibt die harte Pause. Ein gemerktes Request-Objekt, Freigabe via `abandonAudioFocusRequest` auf genau dieses Objekt; `acquire()`/`release()` idempotent, Fehler best-effort geloggt (Aufnahme scheitert nie am Fokus).
 - **Lebenszyklus zentral im `VoiceSessionController`:** halten nur im Zustand `RECORDING` und nur wenn `recorder.isCapturing()`; freigeben bei `pause`, `stopAndTranscribe` (PROCESSING), `cancel`, `releaseToRecovery` (inkl. `onCaptureFailure` über `pause`); `flush()` im RECORDING und `restore()` (Ziel PAUSED) ändern nichts. Fokusverlust beendet die Aufnahme nicht und wird nicht automatisch neu angefordert.
-- **Geltung:** alle Aufnahmen des app-weiten Controllers (auch gebundener `RecognitionService`/`startShared`), kein Settings-Schalter, keine Manifest-Permission.
+- **Geltung:** alle Aufnahmen des app-weiten Controllers (auch gebundener `RecognitionService`/`startShared`), kein Settings-Schalter, keine Manifest-Permission. **Supersession (2026-12-23, #327):** „kein Settings-Schalter" gilt nicht mehr — seit #327 optionaler Schalter `audio_focus_duck` (Default OFF = #315-Verhalten).
 - **Teil B (Telefongespräch beider Parteien) verworfen (Owner-Entscheid 2026-12-21):** `CAPTURE_AUDIO_OUTPUT` ist nicht runtime-erteilbar, Call-Audio ist ab API 29 für Third-Party-Apps gesperrt; kein B-Ticket, keine Settings-Checkbox, kein `CAPTURE_AUDIO_OUTPUT` im Manifest.
 
 ## 2026-11-20: #123 — Loop-Guard läuft NUR hinter einem erzwungenen Bruch, kollabiert statt zu kürzen
