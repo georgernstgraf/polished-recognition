@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-23 — #324 Owner bestätigt Play-Console-Upload (auf Google Play „in review"), Issue geschlossen (closing)
+
+- **Owner-Bestätigung (2026-12-23):** die 8 dunklen `phoneScreenshots/` (`1-ime-recording`, `2-workbench`, `3-workbench-recovery`, `4-settings`, `5-settings-prompts`, `6-settings-advanced-config`, `7-settings-output`, `8-workbench-raw-open`) sind in die Play Console hochgeladen und stehen auf Google Play **„in review"**; kein offener Upload mehr, kein `owner-verdict`-Label, Issue mit diesem Commit geschlossen (closing; Schließung macht der Orchestrator).
+- **Update** [state/build-release.md](state/build-release.md) — Abschnitt `#324`: Upload-Bestätigung („in review") + Closing, Owner-Asides-Status und v1.8.0-Scope-Zeile nachgezogen; [STATE.md](STATE.md) — Statuszeile und Pending-Eintrag #324 auf BESTÄTIGT/GESCHLOSSEN (closing); [HANDOFF.md](HANDOFF.md) — #324-Paragraph auf Owner-Upload bestätigt/„in review"/geschlossen gesetzt, offene Owner-Upload-Aufgabe entfernt.
+- **No change**: Code, Screenshots, fastlane, Version, FEATURES.md, [index.md](index.md), [state/index.md](state/index.md), [ARCHITECTURE.md](ARCHITECTURE.md), [decisions/build-release.md](decisions/build-release.md), die übrigen Konzepte — keine neuen Konzepte oder Strukturänderungen, Zähler unverändert (build-release 26 sections).
+
 ## 2026-12-23 — #331 Minor-Release 1.8.0 (10800) ausgeliefert, Pre-Close-Persistenz
 
 - **Release:** Bump `84d5ce2` (`versionCode 10800`/`versionName 1.8.0` + Whatsnew 478 Zeichen), static `GIT_HASH`-Pin `7730813` (Fallback `84d5ce2`), annotierter Tag `v1.8.0` auf `84d5ce2`, `main` + Tag gepusht (pre-push grün); Minor statt Patch wegen #327 (neue user-facing Ducking-Option, Default OFF = Pause). Scope seit v1.7.4: #327, #322, #324 (Doku/Screenshots, Upload noch offen), #328 (geschlossen), #248/#315/#326 (Doku/Verifikation). CI: `build.yml` `51432311012` grün auf `7730813`; `release.yml` `51433757564` (Job `158933140259`, 452 Log-Zeilen) grün — `Validating tracks: 'alpha'`, `Successfully committed 02065511347221192112`, 0 `##[warning]`; `fdroid-apk.yml` `51433757499` (368 Zeilen) grün, 0 Warnungen; GitHub-Release `v1.8.0` (not draft) mit AAB 2,066,695 B + APK 2,737,469 B.
