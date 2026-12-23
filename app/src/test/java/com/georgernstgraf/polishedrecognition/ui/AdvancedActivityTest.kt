@@ -152,6 +152,11 @@ class AdvancedActivityTest {
             emptySet()
         )
         assertThat(store.audioFocusDuck).isTrue()
+
+        // #327 review B1: a fresh screen reloads the persisted state (checklist 14).
+        SettingsDraft.clear()
+        val reloaded = launch()
+        assertThat(reloaded.checkbox(R.id.audio_focus_duck).isChecked).isTrue()
     }
 
     /** #172: shrinking the cap prunes the dictation store ON APPLY. */

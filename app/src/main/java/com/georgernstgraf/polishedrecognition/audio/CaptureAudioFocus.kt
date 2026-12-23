@@ -50,7 +50,7 @@ class CaptureAudioFocus(
         synchronized(lock) {
             if (request != null) return
             val manager = appContext.getSystemService(AudioManager::class.java) ?: return
-            val gain = if (duck()) {
+            val gain = if (runCatching { duck() }.getOrDefault(false)) {
                 AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
             } else {
                 AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
