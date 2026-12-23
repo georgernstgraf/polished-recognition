@@ -58,8 +58,8 @@ android {
         // 3. git tag vX.Y.Z && git push origin vX.Y.Z
         // 4. release.yml → signs + uploads to Play Store
         // 5. F-Droid auto-update picks up new tag automatically
-        versionCode = 10704
-        versionName = "1.7.4"
+        versionCode = 10800
+        versionName = "1.8.0"
 
         // The build hash comes from Gradle properties (-PbuildGitHash / -PbuildCommitCount,
         // passed by the CI release build). The STATIC default keeps local installs
