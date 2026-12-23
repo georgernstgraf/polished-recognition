@@ -1,5 +1,6 @@
 package com.georgernstgraf.polishedrecognition.pipeline
 
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.os.Looper
 import com.georgernstgraf.polishedrecognition.api.OpenAiSttApiService
@@ -36,6 +37,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowAudioManager
 import retrofit2.Call
 import retrofit2.Response
 import java.io.File
@@ -142,6 +144,19 @@ class VoiceSessionControllerTest {
         audioEvidenceEnabled = audioEvidenceEnabled,
         journal = journal,
         audioFocus = audioFocus
+    )
+
+    /**
+     * #327: a controller with the PRODUCTION default `audioFocus` (the
+     * platform [com.georgernstgraf.polishedrecognition.audio.CaptureAudioFocus]
+     * wired to `settings.audioFocusDuck`) — no fake injected.
+     */
+    private fun newControllerWithPlatformFocus(): VoiceSessionController = VoiceSessionController(
+        RuntimeEnvironment.getApplication(),
+        pipeline,
+        settings,
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+        sttRunnerOverride = SttRequestRunner({ sttApi }, backoffMs = listOf(0L, 0L), isOnline = { true })
     )
 
     /** #315: records the controller's audio-focus lifecycle calls. */
@@ -2734,6 +2749,29 @@ class VoiceSessionControllerTest {
         }
         assertThat(focus.held).isFalse()
         assertThat(focus.releaseCalls).isEqualTo(2)
+    }
+
+    /** #327: the setting drives the platform request — duck vs hard pause. */
+    @Test
+    fun `the setting drives the platform audio-focus request`() {
+        val context = RuntimeEnvironment.getApplication()
+        val shadow: ShadowAudioManager =
+            shadowOf(context.getSystemService(AudioManager::class.java))
+        val controller = newControllerWithPlatformFocus()
+        try {
+            settings.audioFocusDuck = true
+            controller.start { }
+            assertThat(shadow.lastAudioFocusRequest.audioFocusRequest.focusGain)
+                .isEqualTo(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            controller.cancel()
+
+            settings.audioFocusDuck = false
+            controller.start { }
+            assertThat(shadow.lastAudioFocusRequest.audioFocusRequest.focusGain)
+                .isEqualTo(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+        } finally {
+            controller.cancel()
+        }
     }
 
     @Test

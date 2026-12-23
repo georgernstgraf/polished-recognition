@@ -68,6 +68,8 @@ object SettingsDraft {
     var compressAudio: Boolean? = null
     var imeTranscript: Boolean? = null
     var crossAppKeep: Boolean? = null
+    /** #327: duck other apps' audio instead of pausing it while capturing. */
+    var audioFocusDuck: Boolean? = null
     var evidenceRetentionPosition: Int? = null
 
     /** True while no field carries a pending edit — the overview's back-exit applies nothing. */
@@ -82,7 +84,7 @@ object SettingsDraft {
             sliceAuto == null && sliceSeconds == null && searchAuto == null && searchPercent == null &&
             workbenchFifoSize == null && compressAudio == null &&
             imeTranscript == null &&
-            crossAppKeep == null &&
+            crossAppKeep == null && audioFocusDuck == null &&
             evidenceRetentionPosition == null
 
     /** Discards every pending edit (called after the apply, and by tests between scenarios). */
@@ -111,6 +113,7 @@ object SettingsDraft {
         compressAudio = null
         imeTranscript = null
         crossAppKeep = null
+        audioFocusDuck = null
         evidenceRetentionPosition = null
     }
 }

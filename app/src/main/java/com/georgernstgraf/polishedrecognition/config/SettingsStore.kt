@@ -246,6 +246,19 @@ class SettingsStore(
         set(value) = prefs.edit { putBoolean(COMPRESS_AUDIO_KEY, value) }
 
     /**
+     * #327: audio focus mode while the app captures. OFF (the default): hard
+     * pause of other apps' playback (`AUDIOFOCUS_GAIN_TRANSIENT`, the #315
+     * behaviour). ON: duck instead (`AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`).
+     * Read at every `acquire()`, so a settings change applies on the next
+     * take/Pause→Resume without an app restart. A normal config setting — no
+     * migration, no backup exclusion; [ConfigTransfer] carries it with the
+     * prefs dump automatically.
+     */
+    var audioFocusDuck: Boolean
+        get() = prefs.getBoolean(AUDIO_FOCUS_DUCK_KEY, false)
+        set(value) = prefs.edit { putBoolean(AUDIO_FOCUS_DUCK_KEY, value) }
+
+    /**
      * #229: the dictation transcript in the keyboard bar — the take's text
      * grows in the bar while it is transcribed, and the target field is
      * untouched until Send (#231: the composing preview machinery is removed,
@@ -1068,6 +1081,7 @@ class SettingsStore(
         private const val RAW_MODE_KEY = "raw_mode"
         private const val IME_TRANSCRIPT_KEY = "ime_transcript"
         private const val CROSS_APP_KEEP_KEY = "cross_app_keep"
+        private const val AUDIO_FOCUS_DUCK_KEY = "audio_focus_duck"
         private const val COMPRESS_AUDIO_KEY = "compress_audio"
         private const val WORKBENCH_FIFO_SIZE_KEY = "workbench_fifo_size"
         private const val AUDIO_EVIDENCE_KEY = "audio_evidence"

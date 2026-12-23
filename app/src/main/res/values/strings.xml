@@ -26,6 +26,8 @@
          LABEL stays unchanged (owner). -->
     <string name="cross_app_keep">Keep dictations discarded by an app switch in the Workbench</string>
     <string name="cross_app_keep_hint">When you switch apps while a dictation is paused, takes of seven seconds or longer are secured in the Workbench and transcribed there. Off: they are discarded. Takes under seven seconds are always discarded silently.</string>
+    <string name="audio_focus_duck">Duck other apps\' audio instead of pausing it</string>
+    <string name="audio_focus_duck_hint">While you dictate, music or video playing in another app is turned down instead of paused, and returns to its volume when you pause, send or discard the dictation. Off: background audio pauses during the recording.</string>
     <!-- #212: retired with the old monolithic screen — the Advanced
          sub-screen and its overview row use `settings_category_advanced`. -->
     <string name="slice_auto">Fragment cut: auto</string>

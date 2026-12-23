@@ -7,9 +7,11 @@ import android.media.AudioManager
 import android.util.Log
 
 /**
- * #315: audio focus while the app captures. The platform pauses other apps'
- * playback (music, video) for the duration of the request — a HARD pause
- * (`AUDIOFOCUS_GAIN_TRANSIENT`, no ducking), per owner decision.
+ * #315: audio focus while the app captures. By default the platform pauses
+ * other apps' playback (music, video) for the duration of the request — a
+ * HARD pause (`AUDIOFOCUS_GAIN_TRANSIENT`). #327: ducking is opt-in via the
+ * `duck` provider — when it returns true, the request asks for
+ * `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` instead (quieter playback, not paused).
  *
  * The lifecycle lives in
  * [com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController]:
@@ -30,8 +32,15 @@ interface AudioFocus {
  * refusal (or a platform exception) is logged and never propagates, because a
  * dictation must never fail on the focus result. A focus LOSS from another app
  * is logged only: it does not end the capture and is not re-requested.
+ *
+ * The focus gain is resolved ONCE per [acquire] (#327): an already-held
+ * request is never rebuilt mid-take — the next acquire (next start or
+ * Pause→Resume) picks up the current setting.
  */
-class CaptureAudioFocus(context: Context) : AudioFocus {
+class CaptureAudioFocus(
+    context: Context,
+    private val duck: () -> Boolean = { false }
+) : AudioFocus {
 
     private val appContext = context.applicationContext
     private val lock = Any()
@@ -41,7 +50,12 @@ class CaptureAudioFocus(context: Context) : AudioFocus {
         synchronized(lock) {
             if (request != null) return
             val manager = appContext.getSystemService(AudioManager::class.java) ?: return
-            val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            val gain = if (duck()) {
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+            } else {
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+            }
+            val focusRequest = AudioFocusRequest.Builder(gain)
                 .setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)

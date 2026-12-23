@@ -38,6 +38,8 @@ class AdvancedActivity : Activity() {
     private val transcriptCheckbox: CheckBox by lazy { findViewById(R.id.ime_transcript) }
     /** #219: keep cross-app leftover takes in the Workbench. */
     private val crossAppKeepCheckbox: CheckBox by lazy { findViewById(R.id.cross_app_keep) }
+    /** #327: duck other apps' audio instead of pausing it while capturing. */
+    private val audioFocusDuckCheckbox: CheckBox by lazy { findViewById(R.id.audio_focus_duck) }
     /** #142: the 0→50-years log slider (0 = no retention, complete off). */
     private val evidenceRetentionSlider: SeekBar by lazy { findViewById(R.id.evidence_retention_slider) }
     private val evidenceRetentionLabel: TextView by lazy { findViewById(R.id.evidence_retention_label) }
@@ -89,6 +91,9 @@ class AdvancedActivity : Activity() {
         }
         crossAppKeepCheckbox.setOnCheckedChangeListener { _, checked ->
             if (!silenceDraftWatchers) draft.crossAppKeep = checked
+        }
+        audioFocusDuckCheckbox.setOnCheckedChangeListener { _, checked ->
+            if (!silenceDraftWatchers) draft.audioFocusDuck = checked
         }
 
         evidenceRetentionSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -145,6 +150,7 @@ class AdvancedActivity : Activity() {
         compressAudioCheckbox.isChecked = SettingsValidation.compressAudio(draft, settings)
         transcriptCheckbox.isChecked = SettingsValidation.imeTranscript(draft, settings)
         crossAppKeepCheckbox.isChecked = SettingsValidation.crossAppKeep(draft, settings)
+        audioFocusDuckCheckbox.isChecked = SettingsValidation.audioFocusDuck(draft, settings)
     }
 
     /** #142: the retention slider — the label tracks the position. */

@@ -156,6 +156,26 @@
 
         <View style="@style/SettingsDivider" />
 
+        <!-- #327: duck other apps' audio instead of pausing it while
+             capturing (default OFF = hard pause, #315) -->
+        <CheckBox
+            android:id="@+id/audio_focus_duck"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/audio_focus_duck"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/audio_focus_duck_hint"
+            android:textSize="12sp"
+            android:textColor="?android:attr/textColorTertiary"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="8dp" />
+
+        <View style="@style/SettingsDivider" />
+
         <!-- #142: audio-evidence retention — the 0→50-years log slider
              (0 = "Keine Retention", complete off) -->
         <TextView

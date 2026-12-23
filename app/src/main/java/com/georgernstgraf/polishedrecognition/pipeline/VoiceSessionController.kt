@@ -177,8 +177,9 @@ class VoiceSessionController(
      * #315: audio focus during a RECORDING take — other apps' playback pauses
      * while this controller captures, and resumes on pause/send/cancel. Default
      * is the platform implementation; tests inject a fake to observe the calls.
+     * #327: the duck mode is read from the settings at every acquire().
      */
-    private val audioFocus: AudioFocus = CaptureAudioFocus(context)
+    private val audioFocus: AudioFocus = CaptureAudioFocus(context, duck = { settings.audioFocusDuck })
 ) {
 
     enum class State { IDLE, RECORDING, PAUSED, PROCESSING }

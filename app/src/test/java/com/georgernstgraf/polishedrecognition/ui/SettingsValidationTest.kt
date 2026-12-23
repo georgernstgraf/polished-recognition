@@ -304,6 +304,30 @@ class SettingsValidationTest {
         assertThat(promptStore.get(PromptStore.KEY_SUMMARY)).isEmpty()
     }
 
+    // ---- #327: audio-focus ducking effective value ---------------------------
+
+    @Test
+    fun `audioFocusDuck draft wins over store and null falls back`() {
+        store.audioFocusDuck = false
+        assertThat(SettingsValidation.audioFocusDuck(SettingsDraft, store)).isFalse()
+        SettingsDraft.audioFocusDuck = true
+        assertThat(SettingsValidation.audioFocusDuck(SettingsDraft, store)).isTrue()
+        SettingsDraft.clear()
+        store.audioFocusDuck = true
+        assertThat(SettingsValidation.audioFocusDuck(SettingsDraft, store)).isTrue()
+        SettingsDraft.audioFocusDuck = false
+        assertThat(SettingsValidation.audioFocusDuck(SettingsDraft, store)).isFalse()
+    }
+
+    @Test
+    fun `a pending audio focus duck alone makes the draft non-empty`() {
+        assertThat(SettingsDraft.isEmpty).isTrue()
+        SettingsDraft.audioFocusDuck = true
+        assertThat(SettingsDraft.isEmpty).isFalse()
+        SettingsDraft.clear()
+        assertThat(SettingsDraft.isEmpty).isTrue()
+    }
+
     // ---- #153: the reasoning effort in the draft/apply flow -------------------
 
     @Test

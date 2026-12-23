@@ -131,6 +131,29 @@ class AdvancedActivityTest {
         assertThat(store.crossAppKeep).isFalse()
     }
 
+    /** #327: the audio-focus duck checkbox follows the same draft/apply flow. */
+    @Test
+    fun `audio focus duck writes the draft without touching the store`() {
+        val activity = launch()
+        // Default OFF (hard pause, #315).
+        assertThat(activity.checkbox(R.id.audio_focus_duck).isChecked).isFalse()
+
+        activity.checkbox(R.id.audio_focus_duck).isChecked = true
+
+        assertThat(SettingsDraft.audioFocusDuck).isTrue()
+        assertThat(store.audioFocusDuck).isFalse()
+
+        // And the apply persists it.
+        SettingsValidation.apply(
+            RuntimeEnvironment.getApplication(),
+            SettingsDraft,
+            store,
+            promptStore(),
+            emptySet()
+        )
+        assertThat(store.audioFocusDuck).isTrue()
+    }
+
     /** #172: shrinking the cap prunes the dictation store ON APPLY. */
     @Test
     fun `fifo prune runs on apply when the cap shrinks`() {

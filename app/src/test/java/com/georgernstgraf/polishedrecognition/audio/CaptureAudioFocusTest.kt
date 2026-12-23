@@ -56,4 +56,26 @@ class CaptureAudioFocusTest {
         focus.release()
         assertThat(shadow.lastAbandonedAudioFocusRequest).isSameInstanceAs(abandoned)
     }
+
+    /** #327: ducking is opt-in; the default stays a hard pause. */
+    @Test
+    fun `ducking requests transient duck focus and the default stays a hard pause`() {
+        val ducking = CaptureAudioFocus(context, duck = { true })
+        ducking.acquire()
+        val duckedRequest = shadow.lastAudioFocusRequest.audioFocusRequest
+        assertThat(duckedRequest.focusGain)
+            .isEqualTo(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        assertThat(duckedRequest.audioAttributes.usage).isEqualTo(AudioAttributes.USAGE_MEDIA)
+        assertThat(duckedRequest.audioAttributes.contentType)
+            .isEqualTo(AudioAttributes.CONTENT_TYPE_SPEECH)
+        ducking.release()
+        assertThat(shadow.lastAbandonedAudioFocusRequest).isSameInstanceAs(duckedRequest)
+
+        // Default constructor (no duck provider): a hard pause as in #315.
+        val pausing = CaptureAudioFocus(context)
+        pausing.acquire()
+        val pausedRequest = shadow.lastAudioFocusRequest.audioFocusRequest
+        assertThat(pausedRequest.focusGain).isEqualTo(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+        pausing.release()
+    }
 }

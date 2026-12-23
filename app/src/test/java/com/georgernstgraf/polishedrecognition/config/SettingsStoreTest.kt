@@ -147,6 +147,23 @@ class SettingsStoreTest {
         assertThat(settingsPrefs().getBoolean("cross_app_keep", true)).isFalse()
     }
 
+    // ---- #327: audio-focus ducking ------------------------------------------
+
+    @Test
+    fun `audioFocusDuck defaults to off`() {
+        clearPrefs()
+        assertThat(freshStore().audioFocusDuck).isFalse()
+        // #200: a mere default is a pure read — no key may be materialised.
+        assertThat(settingsPrefs().contains("audio_focus_duck")).isFalse()
+    }
+
+    @Test
+    fun `audioFocusDuck saves and loads on`() {
+        store.audioFocusDuck = true
+        assertThat(store.audioFocusDuck).isTrue()
+        assertThat(settingsPrefs().getBoolean("audio_focus_duck", false)).isTrue()
+    }
+
     // ---- #142: audio-evidence retention (0→50-years slider) -------------------
 
     @Test

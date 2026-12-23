@@ -99,6 +99,9 @@ object SettingsValidation {
     fun crossAppKeep(draft: SettingsDraft, store: SettingsStore): Boolean =
         draft.crossAppKeep ?: store.crossAppKeep
 
+    fun audioFocusDuck(draft: SettingsDraft, store: SettingsStore): Boolean =
+        draft.audioFocusDuck ?: store.audioFocusDuck
+
     fun evidenceRetentionPosition(draft: SettingsDraft, store: SettingsStore): Int =
         draft.evidenceRetentionPosition
             ?: EvidenceRetention.positionFor(store.evidenceRetentionSeconds)
@@ -272,6 +275,7 @@ object SettingsValidation {
         store.compressAudio = compressAudio(draft, store)
         store.imeTranscript = imeTranscript(draft, store)
         store.crossAppKeep = crossAppKeep(draft, store)
+        store.audioFocusDuck = audioFocusDuck(draft, store)
         store.evidenceRetentionSeconds =
             EvidenceRetention.secondsFor(evidenceRetentionPosition(draft, store))
 
