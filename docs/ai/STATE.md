@@ -3,9 +3,9 @@ type: State
 title: Project State
 description: Current project status and pointers to the open threads.
 tags: [knowledge, state]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-23T09:55:53Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-23T09:55:53Z }
-sources: ["#327", "#322", "#325", "#317", "#323", "#316", "#315", "#314", "#312", "#310", "#215", "#311", "#309", "#308", "#307", "#298", "#302", "#303", "#304", "#305", "#156", "#237"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-23T10:45:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-23T10:45:00Z }
+sources: ["#248", "#328", "#329", "#330", "#327", "#322", "#325", "#317", "#323", "#316", "#315", "#314", "#312", "#310", "#215", "#311", "#309", "#308", "#307", "#298", "#302", "#303", "#304", "#305", "#156", "#237"]
 status: stable
 ---
 
@@ -112,7 +112,10 @@ file listed above.
 - [x] **#246 — SDK-Welle B: ABGESCHLOSSEN (1.6.2/10602, 2026-12-11).** targetSdk 37 + ACCESS_LOCAL_NETWORK-Gate, OldTargetApi eingelöst, Update-Notices einmalig gelesen (11 Hinweise, kein Upgrade), API-37-Emulator-Matrix grün; Owner-Punkte: Play-Deklaration 25.08.2027, Geräte-Regression.
 - [x] **#247 — Welle C (Doku-Schatten): ABGESCHLOSSEN (2026-12-11).** targetSdk 37 in `AGENTS.md`/`CONVENTIONS.md`, #245 im DECISIONS-Router, STATE/F-Droid/Device-Notes nachgezogen, FEATURES neu-estens-oben, B3-Lehre in `pitfalls/foundations.md`, #234-Einlösung markiert, N16-Nachtrag im #243-Plan-Kommentar.
 - [x] **#273 — CI auf den Self-hosted Runner: auf think ABGESCHLOSSEN (2026-12-11).** Runner `think-polished` (Nutzer `ghrunner`, systemd-Unit + Härtungs-Drop-in, Label `think`), SDK `/home/ghrunner/android-sdk`, O1-Split (`pull_request` bleibt hosted), `setup-android` entfernt, `timeout-minutes`/`concurrency`; Belege: V5 `48869996866` (`runner_name: think-polished`, success, 6m18s, `build-755`) und V7 `48872244721` (Dry-Run, success), claw-Runner abgebaut (`catchlogx-vps` + 20-G-Swap unangetastet). Die claw-Stufe (`59538c8`) ist Vorgeschichte. Detail in [state/build-release.md](state/build-release.md), Entscheidung/Begründung in [decisions/build-release.md](decisions/build-release.md), Pitfalls in [pitfalls/build-release.md](pitfalls/build-release.md). Watch: F-Droid-Byte-Vergleich beim nächsten `v*`-Tag und der nächste PR-Lauf (V6).
-- [ ] **#248 (Watch)**: Play Large-Screen-Quality Stufe 3 ab April 2027 (Pressebericht, unverifiziert) — gegen die offizielle Quelle verifizieren und mit dem 2027er Release-Timing (#246) zusammenbringen.
+- [ ] **#248 (Watch, verifiziert 2026-12-23)**: Play Adaptive Quality **Tier 3** gilt ab **April 2027** für Apps/Foldables — verifiziert gegen Android-Developers-Blog 18.11.2026 (Primärquelle am 2026-12-23 abgerufen; Quelle/Status im Issue-Kommentar und in [state/build-release.md](state/build-release.md) „#248"): kein Publizieren/Update ohne Tier 3 + **3 Foldable-Screenshots** (1:1, 4:3, 10:16) zusätzlich zu 2 Phone-Shots, reduzierte Sichtbarkeit; bestehende, nicht aktualisierte Apps bleiben herunterladbar; Target API 37 (August 2027) ist mit 1.6.2/10602 erfüllt (Stand 1.7.4/10704). Keine IME-Ausnahme, kein Konsolenformular belegt (Console-/Listing-Aktion = Owner). **Re-Prüfung Februar 2027** (Policy-Änderung), keine neue Automation. Verifikationsbericht + Tester-Checkliste im Issue-Kommentar.
+- [ ] **#328 (Follow-up zu #248)** — 3 Foldable-Screenshots (1:1, 4:3, 10:16, dunkle Auswahl) erzeugen/ablegen, `scripts/screenshots.sh`/Foldable-AVD; Play-Console-Upload = Owner-Aktion (Querweis #324); Auslieferung spätestens **2027-03-31**.
+- [ ] **#329 (Follow-up zu #248)** — Tier-3-Config_Changes-Lücke: Scrollposition der fünf Settings-Screens überlebt Rotation/Fold/Resize nicht (`<ScrollView>` ohne `android:id`; Beleg Foldable-Emulator); Tester-Checkliste an Owner; Auslieferung spätestens **2027-03-31**.
+- [ ] **#330 (Follow-up zu #248)** — Play-Product-Requirements-Gegenprobe Memory-/DEX-Thresholds ab **15.02.2027** (`answer/18852573` prüfen; Zero-Tap Sign-In N/A).
 - [x] **Palette-Ausbreitung (nach der Sandwich-Abnahme): ÜBERHOLT durch Owner-Entscheid #302 Q4** — die Workbench nutzt jetzt wie Settings den Theme-Default-Hintergrund (`?android:attr/colorBackground`), `@color/surface` ist nicht mehr der Seitengrund; die Warm-Rollen bleiben deklariert.
 - [x] **#278 — Token-Validierung beim Verlassen der Settings: ABGESCHLOSSEN (2026-12-12)** — Owner-Verdikt „Works now" auf dem 7T (`1623ce3`): gültiger Vorgänger wird zurückgerollt (Read-back-geprüft), ein toter Vorgänger wird gelöscht, offline „not verified". Geschlossen; Doku in FEATURES/decisions/pitfalls (`355c39d`).
 - [x] **#210 — Rotation: ABGESCHLOSSEN (2026-12-12)** — Owner-Verdikt am 7T („das mit der rotation passt"): Seite bleibt erhalten, Landscape zeigt die Voice-Bar. Geschlossen.

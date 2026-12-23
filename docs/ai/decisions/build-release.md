@@ -3,15 +3,21 @@ type: Decisions
 title: Decisions — Build, Release and Distribution
 description: Gradle and toolchain, signing, CI, lint gates, versioning, the Play and F-Droid channels, listing assets and the repo docs.
 tags: [knowledge, decisions, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-21T03:35:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-21T03:35:00Z }
-sources: ["#310", "#309", "#298", "#299", "#300", "#301"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-23T10:45:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-23T10:45:00Z }
+sources: ["#248", "#328", "#329", "#330", "#310", "#309", "#298", "#299", "#300", "#301"]
 status: stable
 ---
 
 # Decisions — Build, Release and Distribution
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-23: #248 — Play Adaptive Quality Tier 3 ab April 2027 verifiziert; Lücken als eigenständige Follow-ups, Re-Prüfung Februar 2027
+
+- **Befund (Primärquelle abgerufen 2026-12-23):** Android Developers Blog 18.11.2026 „Elevating apps: New adaptive quality standards on Google Play" (`https://developer.android.com/blog/posts/google-play-adaptive-quality-standards.md.txt`) bestätigt die Presseberichte: Ab **April 2027** müssen **Apps** (Spiele ab August 2027) mindestens **Tier 3 (Adaptive ready)** für Foldables erfüllen; sonst kein Publizieren/Update, reduzierte Sichtbarkeit; bestehende, nicht aktualisierte Apps bleiben herunterladbar. Zusätzlich ab April 2027 **3 Foldable-Screenshots** (1:1-Innendisplay, 4:3-Innendisplay, 10:16 gefaltetes Außendisplay) zusätzlich zu 2 Phone-Shots bei Publizieren/Listing-Update. August 2027: Target API 37 (durch #246 = 1.6.2/10602 bereits erfüllt; Stand 1.7.4/10704). Keine IME-/Formfaktor-Ausnahme, kein Konsolenformular im Blog/der Tier-3-Seite belegt; Console-/Listing-Aktion bleibt Owner-Aktion.
+- **Entscheidung/Folge:** Kein Code-Eingriff in #248. Kein Fehlverhalten bei Fläche/Letterboxing, Rotation/Fold-Text-Erhalt (Workbench) oder Multi-Window/Multi-Resume (Mikrofon freigegeben; `released-to-recovery`/`RESUME`). Die eine gefundene Tier-3-Lücke — **Scrollposition der fünf Settings-Screens geht bei Config_Changes verloren** (`<ScrollView>` ohne `android:id`) — wird als eigenständiges Issue **#329** geführt (mit Tester-Checkliste an den Owner). Ebenso eigenständig: **#328** (3 Foldable-Screenshots, Querweis #324) und **#330** (Memory-/DEX-Thresholds ab 15.02.2027 aus der Play-Console-Hilfe 17492799, Zero-Tap Sign-In N/A). Alle ohne Parent-/Sub-Issue-Link (Textbezug „Follow-up zu #248").
+- **Terminierung:** #328/#329 im normalen Release-Fluss spätestens **2027-03-31** ausliefern, kein Sonderzug/Owner-Terminentscheid; **Re-Prüfung Februar 2027** für etwaige Policy-Änderungen, keine neue Automation. Detail: [state/build-release.md](../state/build-release.md) („#248").
 
 ## 2026-12-21: #310 — Action-Versionen auf Node 24 angehoben, Warnungsfreiheit der Action-Logs bis auf die Play-Upload-Ausnahme
 
@@ -159,7 +165,7 @@ Die Owner-Entscheidungen des Evaluationsticks #243 (Bericht = Issue-Kommentar 75
 - **Emulator als Verifikationsfahrzeug für beide Bumps:** kein Android-10-Gerät im Labor (OnePlus läuft OxygenOS 12), Android 17 läuft nirgends in der Flotte (Emulator-Top: API 36.1-Image; Geräte: Android 12/13/16). Der Agent installiert fehlende Images/AVDs selbst (android-37 fehlt; android-29 ist komplett vorhanden inkl. `Medium_Phone_API_29`); die drei Owner-Geräte verifizieren nur Regression.
 - **compress_audio bleibt auf Android 10 unverändert** — kein Verbernen des Settings-Schalters, kein SDK-Gate im Getter: die Issue-Prämisse „OGG erst ab API 30" war falsch (MUXER_OUTPUT_OGG und der Opus-Encoder sind seit API 29 verfügbar; `String.isBlank()` seit 33 mit Extension-Bindung, keine Crash-Welle). Die Hide-the-Button-Entscheidung vom 2026-12-08 beruhte auf der falschen Prämisse und ist supersedet. Kontingenz: schlägt der Emulator-Lauf trotz der vier Vorbedingungen (Schalter ON, Test-Provider, Evidence-Retention > 0, Mikrofon-Grant/PCM-Ausbeute) fehl, kehrt die Frage mit Belegen an den Owner zurück.
 - **`OldTargetApi`-Einlösung gekoppelt an #246:** der Ignore (mit Ablaufdatum, #234) wird entfernt, sobald compileSdk/targetSdk 37 steht; lint muss dann lokal UND in CI grün sein. Play-Console-Deklaration für `ACCESS_LOCAL_NETWORK` ist wirksam ab **25.08.2027** (der 27.01.2027 betrifft nur Location/Contacts — häufige Verwechslung, Quelle: Play-Policy answer/16909972).
-- **Watch:** #248 — Play Large-Screen-Quality Stufe 3 ab April 2027 (Pressebericht, unverifiziert) kann das Release-Timing 2027 beeinflussen.
+- **Watch:** #248 — Play Large-Screen-Quality Stufe 3 ab April 2027 ist am 2026-12-23 **verifiziert** (Tier 3 + 3 Foldable-Screenshots ab April 2027, gilt für Apps; bestehende Apps bleiben herunterladbar; Re-Prüfung Februar 2027; Lücken als eigenständige Follow-ups #328/#329/#330, Auslieferung spätestens 2027-03-31).
 
 ## 2026-12-03: #234 — v1.6.0 trotz 13 offenen Verdikten; Known Issues mitshipped; UI-Redesign in PATCH-Versionen; OldTargetApi ignoriert
 
