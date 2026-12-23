@@ -3,7 +3,7 @@ type: Decisions
 title: Decisions
 description: Index of the architectural and technical decisions still in force, grouped into theme concepts.
 tags: [knowledge, decisions]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-23T11:23:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-23T19:15:00Z }
 status: stable
 ---
 
@@ -34,6 +34,7 @@ body.
 
 ## Newest decisions
 
+* 2026-12-23: #328 — Foldable-Screenshot-Profil `--profile foldable` (AVD `Foldable_API_37`, `adb emu fold/unfold` + `wm size` 1840×1840/2208×1656/1080×1728, driver dark-only je Ziel, Temp-Dirs behalten für Motivwechsel) erzeugt die 3 dunklen Store-PNGs unter `fastlane/.../foldableScreenshots/`; `settings-providers` gemieden, `docs/img/`/`check-docs.py` unverändert, Console-Upload bleibt Owner-Aktion → [build-release](decisions/build-release.md)
 * 2026-12-23: #248 — Play Adaptive Quality Tier 3 ab April 2027 verifiziert (Android-Developers-Blog 18.11.2026): Pflicht für Apps/Foldables ab April 2027 inkl. 3 Foldable-Screenshots (1:1/4:3/10:16), Target API 37 (August 2027) bereits mit 1.6.2/10602 erfüllt; kein Code-Eingriff, Lücken als eigenständige Follow-ups #328/#329/#330 (Auslieferung #328/#329 spätestens 2027-03-31), Re-Prüfung Februar 2027 → [build-release](decisions/build-release.md)
 * 2026-12-23: #327 — Audio-Fokus-Ducking opt-in in den Advanced Settings (`audio_focus_duck`, Default OFF = harte Pause #315); `CaptureAudioFocus(context, duck: () -> Boolean = { false })` löst den Gain bei jedem `acquire()` auf (`AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`), Verdrahtung im `VoiceSessionController`-Default; Settings im Draft/Apply-Modell, kein `EXCLUDED_KEYS`-Eintrag → [audio-pipeline](decisions/audio-pipeline.md)
 * 2026-12-22: #317 — Activity-Edge-to-Edge auf allen API-Ständen über den neuen gemeinsamen `ActivityInsets`-Helfer (XML-Basis, `systemBars`/`displayCutout`/`ime` max pro Seite, kein SDK-Gate) für die sechs Settings/Help-Screens; Help einbezogen, `docs/help.html` unangetastet; Workbench/`WorkbenchInsets` unverändert; ScrollView im gepolsterten `FrameLayout`-Root (Viewport schrumpft, Fokus- und Caret-Bring-into-view bleiben korrekt); Screenshots in-issue neu gezogen → [foundations](decisions/foundations.md)

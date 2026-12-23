@@ -1,5 +1,13 @@
 # Persistence Log
 
+## 2026-12-23 — #328 Foldable-Screenshot-Set (`--profile foldable`) umgesetzt, Console-Upload offen (Owner)
+
+- **Umsetzung:** `scripts/screenshots.sh` neues `--profile phone|foldable` (AVD `Foldable_API_37`, Auto-Anlage nur Default-Name, `adb emu fold/unfold`, `wm size` 1840×1840/2208×1656/1080×1728, Cleanup-Resets, exakt-3-PNG-Verifikation mit Slot-Grenzen, Temp-Dir je Ziel bleibt); `scripts/screenshots_driver.py` `--resolution WxH` (Default 1080x2400), `IME_BUTTONS` entfernt (ID-Tap per `uiautomator dump --windows`), Multi-Display-`screencap -d`, Scroll-Fallback (`find_node_scrolled`), `mCurImeId=`/`mCurMethodId=`.
+- **Artefakte:** 3 dunkle PNGs in `fastlane/metadata/android/en-US/images/foldableScreenshots/` (`1-foldable-1x1-ime-recording.png` 1840×1840, `2-foldable-4x3-workbench.png` 2208×1656, `3-foldable-10x16-settings.png` 1080×1728); Temp-Dirs `/tmp/foldable-shots-1x1.ptmQ6Q`, `/tmp/foldable-shots-4x3.HZ8Ieo`, `/tmp/foldable-shots-10x16.U81uT1`; `docs/img/` und `phoneScreenshots/` unberührt.
+- **Verifikation:** Foldable-Lauf Exit 0; Phone-Regression 30 PNGs 1080×2400 + `manifest.json`; Doku-Gates + UI-Mockup + `./gradlew test lintDebug --rerun-tasks` grün; pre-push grün.
+- **Update** [state/build-release.md](state/build-release.md) („#328"), [decisions/build-release.md](decisions/build-release.md), [DECISIONS.md](DECISIONS.md), [STATE.md](STATE.md), [HANDOFF.md](HANDOFF.md), [CONVENTIONS.md](CONVENTIONS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [pitfalls/build-release.md](pitfalls/build-release.md), [pitfalls/device-lab.md](pitfalls/device-lab.md), `.opencode/skills/public-docs/SKILL.md`; Zähler in [index.md](index.md), [state/index.md](state/index.md), [decisions/index.md](decisions/index.md), [pitfalls/index.md](pitfalls/index.md) (build-release 25/68/87, device-lab 30, Summen 293 decisions / 307 pitfalls / 143 state).
+- **Offen:** Owner-Upload der 3 PNGs in den Foldable-Slots der Play Console + Bestätigung; kein `owner-verdict`-Label, kein Version-Bump, kein Release, kein `docs/FEATURES.md`-Satz.
+
 ## 2026-12-23 — #248 Closing-Persistenz (Play Adaptive Quality Tier 3 verifiziert, Follow-ups #328/#329/#330, Issue closing)
 
 - **Closing (Pre-Close-Pattern):** Plan-Schließbedingung `autonom schließbar` erfüllt — Arbeit vollständig, Verifikation grün, keine Sub-Issues, keine Owner-Asides während der Pipeline; kein Code, kein Version-Bump, kein Release, kein `docs/FEATURES.md`-Satz (#248 wird mit diesem Commit geschlossen, die Issue-Lifecycle-Aktion macht der Orchestrator).

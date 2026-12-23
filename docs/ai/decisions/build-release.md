@@ -3,15 +3,22 @@ type: Decisions
 title: Decisions — Build, Release and Distribution
 description: Gradle and toolchain, signing, CI, lint gates, versioning, the Play and F-Droid channels, listing assets and the repo docs.
 tags: [knowledge, decisions, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-23T10:45:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-23T10:45:00Z }
-sources: ["#248", "#328", "#329", "#330", "#310", "#309", "#298", "#299", "#300", "#301"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-23T19:15:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-23T19:15:00Z }
+sources: ["#328", "#248", "#329", "#330", "#310", "#309", "#298", "#299", "#300", "#301"]
 status: stable
 ---
 
 # Decisions — Build, Release and Distribution
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-23: #328 — Foldable-Screenshot-Profil `--profile foldable` mit drei dunklen Play-Slots; Console-Upload bleibt Owner-Aktion
+
+- **Entscheidung (F2/F3/F4):** Drei dunkle Store-PNGs in `fastlane/metadata/android/en-US/images/foldableScreenshots/`: `1-foldable-1x1-ime-recording.png` (1840×1840, entfaltet `wm size 1840x1840`), `2-foldable-4x3-workbench.png` (2208×1656, entfaltet `wm size 2208x1656`, 4:3 landscape), `3-foldable-10x16-settings.png` (1080×1728, gefaltet `wm size 1080x1728`, 10:16 portrait). `settings-providers` wird nie gewählt (Mock-Endpunkt). Je Ziel bleibt der komplette dunkle Zustandssatz in einem Temp-Dir stehen (Motivwahl ohne neuen Lauf revidierbar). Play-Slot-Grenzen: 1:1 Breite 320–3840 px, 4:3 Breite ≥ 427 px, 10:16 Breite ≤ 2400 px.
+- **Entscheidung (Haltung/AVD/Reviewer-Hinweis):** Haltung über `adb emu fold`/`adb emu unfold` (Emulator 37.3.10.0; verifiziert 2208×1840 ↔ 1080×2092), gRPC-`setPosture`-Fallback nicht nötig. AVD `Foldable_API_37` (Pixel Fold) nur beim Default-Namen automatisch anlegen (`avdmanager … --device pixel_fold`, N4: explizites `--avd` fehlt weiter mit Exit 2, System-Image fehlt mit klarer `sdkmanager`-Meldung; die Anlage selbst ist auf think nicht erprobt, weil der AVD vorhanden ist). Foldable-Lauf schreibt nie nach `docs/img/`, `check-docs.py` bleibt unverändert (kein neuer Zustand). N1 (CI-Upload per Play API) bewusst nicht umgesetzt — Upload bleibt Owner-Aktion; N2 (`fold_lock_behavior_setting`, `KEYCODE_WAKEUP`, `wm dismiss-keyguard`) im Script umgesetzt.
+- **Umsetzungsfunde (Details in [pitfalls/device-lab.md](../pitfalls/device-lab.md)):** `uiautomator dump` ohne `--windows` enthält das IME-Fenster nicht (Pause/Send brauchen `--windows`-Bounds statt fester Koordinaten); API-37-`dumpsys input_method` nennt den IME `mCurImeId=`; `screencap` braucht auf dem Multi-Display-AVD `-d <aktive Display-ID>`; `wm size` wirkt pro physischem Display mit ~1–3 s Nachlauf; kurze Foldable-Viewports brauchen einen Scroll-Fallback (`find_node_scrolled`).
+- **Verifikation:** Foldable-Lauf Exit 0 (3 PNGs, Maße/Hashes geprüft, Temp-Dirs behalten), Phone-Regression 30 PNGs 1080×2400 + Manifest, Doku-/Mockup-Gates grün, `./gradlew test lintDebug --rerun-tasks --no-build-cache --no-configuration-cache` grün (1751 Tests, 0 Fehler, 12 skipped, Lint „No issues found."). Detail: [state/build-release.md](../state/build-release.md) („#328").
 
 ## 2026-12-23: #248 — Play Adaptive Quality Tier 3 ab April 2027 verifiziert; Lücken als eigenständige Follow-ups, Re-Prüfung Februar 2027
 

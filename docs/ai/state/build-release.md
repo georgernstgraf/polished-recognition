@@ -3,15 +3,23 @@ type: State
 title: Project State — Build, Release and Distribution
 description: Gradle, CI, lint gates, releases and what shipped in them.
 tags: [knowledge, state, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-23T10:45:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-23T10:45:00Z }
-sources: ["#248", "#328", "#329", "#330", "#325", "#316", "#312", "#310", "#311", "#309", "#307", "#298", "#156"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-23T19:15:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-23T19:15:00Z }
+sources: ["#328", "#248", "#329", "#330", "#325", "#316", "#312", "#310", "#311", "#309", "#307", "#298", "#156"]
 status: stable
 ---
 
 # Project State — Build, Release and Distribution
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #328 — Foldable-Screenshot-Set (3 dunkle PNGs 1:1/4:3/10:16) erzeugt; Console-Upload = Owner-Aktion (2026-12-23, Umsetzung/Verifikation)
+
+- **Automatik:** `scripts/screenshots.sh --profile foldable` (Default `profile=phone` unverändert, phone-Aufruf ohne neue Flags). AVD-Default `Foldable_API_37` (Pixel Fold); fehlt der Default-AVD, legt das Script ihn mit `avdmanager create avd --name Foldable_API_37 --package "system-images;android-37.0;google_apis;x86_64" --device pixel_fold` an (nur Default-Name; explizites `--avd` fehlt → Exit 2; fehlt das System-Image → Exit 2 mit `sdkmanager`-Befehl). Haltung über `adb emu fold`/`unfold` (Emulator 37.3.10.0, verifiziert; gRPC-`setPosture`-Fallback nicht nötig), je Ziel `wm size reset`/`wm density reset` + Override + `cmd uimode night yes`, Driver dark-only in ein Temp-Dir je Ziel (bleibt stehen, Pfade am Ende), gewählter Zustand nach `--out` kopiert. Cleanup-Trap setzt Overrides/Haltung zurück und beendet Emulator + Mock. `--help`, Header und Exit-Codes (0/1/2) nachgezogen.
+- **Driver (`scripts/screenshots_driver.py`):** `--resolution WxH` (Default `1080x2400`) statt Modulkonstante `RESOLUTION` (preflight/capture/manifest/Source); `IME_BUTTONS`-Pixelkoordinaten gelöscht — Pause/Send per ID (`ime_pause_resume_button`/`ime_send_button`) über `uiautomator dump --windows` (das einfache Dump enthält das IME-Fenster auf API 37 nicht), Bounds per `tap_node`; Multi-Display-`screencap` mit `-d <aktive Display-ID aus dumpsys display>` (sonst schreibt screencap `[Warning] Multiple displays…` vor das PNG und nimmt gefaltet das falsche Display); `find_node_scrolled` (Swipe-Fallback) für `about_help` und Provider-Felder auf kurzen Viewports; `ensure_polished_ime` liest `mCurImeId=` (API 37) und `mCurMethodId=` (API 35).
+- **Store-PNGs (`fastlane/metadata/android/en-US/images/foldableScreenshots/`):** `1-foldable-1x1-ime-recording.png` (1840×1840, `ime-recording`, SHA-256 `04ca9bf6…`), `2-foldable-4x3-workbench.png` (2208×1656, `workbench-polished-open`, `b441e52a…`), `3-foldable-10x16-settings.png` (1080×1728, `settings`, `ee8bef76…`) — dunkel, drei unterschiedliche Hashes, kein `settings-providers` (Mock-Endpunkt), keine Logs/Manifest im Zielordner; `docs/img/` und `phoneScreenshots/` unberührt.
+- **Verifikation:** `bash scripts/screenshots.sh --profile foldable --out fastlane/metadata/android/en-US/images/foldableScreenshots --log-dir /tmp/opencode-georg/issue-328-foldable-logs` → Exit 0; je Ziel 15 dunkle Zustände; Temp-Dirs `/tmp/foldable-shots-1x1.ptmQ6Q`, `/tmp/foldable-shots-4x3.HZ8Ieo`, `/tmp/foldable-shots-10x16.U81uT1`; Sichtprüfung dunkel, kein Overflow/Abschneiden, keine privaten Daten/Mock-URLs; `adb devices` ohne Emulator, kein `qemu-system` danach. Phone-Regression `bash scripts/screenshots.sh --out /tmp/opencode-georg/issue-328-phone-check --log-dir /tmp/opencode-georg/issue-328-phone-logs` → Exit 0, 30 PNGs 1080×2400 + `manifest.json` (15 states, Paare differ). `python3 -m py_compile scripts/screenshots_driver.py`, `bash -n scripts/screenshots.sh`, Doku-Gates (`check-docs.py` 30 Einträge/0 Fehler, 27 Docs-Tests, UI-Mockup 0 Fehler/6 Tests), `./gradlew test lintDebug --rerun-tasks --no-build-cache --no-configuration-cache` grün (1751 Tests, 0 Fehler, 12 skipped, Lint „No issues found."), pre-push grün.
+- **Offen (Owner-Aktion):** Upload der 3 PNGs im Play-Console-Listing (Foldable-Slots) und Konsole-Bestätigung. Kein Version-Bump, kein Release, kein Workflow-Upload, kein neuer `docs/img`-Zustand, `check-docs.py` unverändert. Motivwechsel ohne neuen Lauf: anderes `*-dark.png` aus den Temp-Dirs kopieren.
 
 ## #248 — Play Adaptive Quality Tier 3 ab April 2027 verifiziert; Bewertung und Terminierung (2026-12-23, Verifikation/Bericht/Persistenz; kein Code)
 
