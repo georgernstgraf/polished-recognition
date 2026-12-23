@@ -1,5 +1,12 @@
 # Persistence Log
 
+## 2026-12-23 — #318 Robolectric-Pins für OxygenOS-Theme-Wrapper und opake Tastaturwurzel, Issue geschlossen (closing)
+
+- **Umsetzung:** `ImeThemeTest` um drei Pins erweitert: frischer `ContextThemeWrapper` pro `onCreateInputView()` (nicht der Service-Kontext), `applyAlpha()` liest den Vordergrund aus `uiContext` (PAUSED-`PauseIndicatorDrawable` gegen kontrastierendes Wrapper-Theme), statischer Pin auf `?android:attr/colorBackground` und `ime_root` in beiden Layouts (`layout/` + `layout-land/`). Commit `9da385d`; Plan klassifizierte `trivial`, Pipeline-Bypass, direkte Umsetzung. #319 bleibt eigenständig offen.
+- **Verifikation:** Zieltest `ImeThemeTest` (`--rerun-tasks`) grün; volle Suite `./gradlew test lintDebug --rerun-tasks` grün; `assembleRelease` grün; pre-push grün (Doku-/Mockup-Gates grün).
+- **Update** [state/ime-field.md](state/ime-field.md) — Abschnitt `#318`; [STATE.md](STATE.md) — Statuszeile + Pending-Eintrag `#318`; [state/index.md](state/index.md) (ime-field 27 sections); [index.md](index.md) (state 144 sections).
+- **No change**: Code außer `ImeThemeTest.kt`, Layouts, Version, `docs/FEATURES.md`, [HANDOFF.md](HANDOFF.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md), [PITFALLS.md](PITFALLS.md), [HISTORY.md](HISTORY.md) — keine neuen Konzepte oder Strukturänderungen.
+
 ## 2026-12-23 — #324 Owner bestätigt Play-Console-Upload (auf Google Play „in review"), Issue geschlossen (closing)
 
 - **Owner-Bestätigung (2026-12-23):** die 8 dunklen `phoneScreenshots/` (`1-ime-recording`, `2-workbench`, `3-workbench-recovery`, `4-settings`, `5-settings-prompts`, `6-settings-advanced-config`, `7-settings-output`, `8-workbench-raw-open`) sind in die Play Console hochgeladen und stehen auf Google Play **„in review"**; kein offener Upload mehr, kein `owner-verdict`-Label, Issue mit diesem Commit geschlossen (closing; Schließung macht der Orchestrator).

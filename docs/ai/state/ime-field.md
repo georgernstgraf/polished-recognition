@@ -3,13 +3,18 @@ type: State
 title: Project State — IME and the Target Field
 description: The keyboard surface, its output control, the palette and the dictation transcript.
 tags: [knowledge, state, ime-field]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
-sources: ["#314", "#308", "#304", "#232", "#231", "#229", "#222", "#213"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-23T21:20:42Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-23T21:20:42Z }
+sources: ["#318", "#314", "#308", "#304", "#232", "#231", "#229", "#222", "#213"]
 status: stable
 ---
 
 # Project State — IME and the Target Field
+
+## #318 — Robolectric-Pins für OxygenOS-Wrapper und undurchsichtige Tastaturwurzel (2026-12-23, trivial direkt umgesetzt und GESCHLOSSEN)
+
+- **Pins in `ImeThemeTest.kt`:** der Input-View trägt einen frischen `ContextThemeWrapper` (nicht der Service-Kontext), löst `colorBackground`/`textColorPrimary` wie `Theme.PolishedRecognition.Plain` auf und bekommt pro `onCreateInputView()` ein neues Wrapper-Objekt; `applyAlpha()` nutzt nachweislich den `uiContext` (gegen ein kontrastierendes Wrapper-Theme geprüft, inkl. PAUSED-`PauseIndicatorDrawable`); beide Layout-Wurzeln (`layout/` und `layout-land/`) sind statisch auf `android:id="@+id/ime_root"` und `android:background="?android:attr/colorBackground"` gepinnt.
+- **Verifikation:** Zieltest `ImeThemeTest` (`--rerun-tasks`) grün; volle Suite `./gradlew test lintDebug --rerun-tasks` grün; `assembleRelease` grün; pre-push grün. Commit `9da385d`; keine Produktions-/Layout-Änderung, kein `docs/FEATURES.md`-Satz, kein Release. Plan klassifizierte `trivial`, daher Pipeline-Bypass und direkte Umsetzung; #319 bleibt eigenständig offen.
 
 ## #314 — Welle 0/2: Die Tastatur trägt das App-Theme, Systemfarben statt Palette (2026-12-21, umgesetzt — am Gerät abgenommen und GESCHLOSSEN)
 
