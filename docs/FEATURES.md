@@ -3,6 +3,8 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- While you dictate, music or video playing in the background pauses for the duration of the recording and resumes when you pause, send or discard the dictation — the app only holds the audio focus while it is actually recording. (2026-12-23, #315)
+
 - The Settings screens and Help keep their titles and content below the status bar: the page starts under the clock and status icons, a long help text no longer scrolls beneath them, and typing in a lower-half field keeps the focused field and the caret above the keyboard. (2026-12-23, #317)
 
 - The app takes its colours from the system theme: text, backgrounds, icons, control lines and dividers follow the phone's light/dark mode, OEM skins and custom themes like the system settings themselves. Only the recording red and the dark toast message stay the app's own colours. The keyboard stands opaque on the system background, its language list is readable like the Workbench's, its scrollbar thumb is the quiet system control tone, and its LLM checkbox is a native system checkbox. The settings show their category and action buttons in the same quiet outline with even, compact air around the text, the output presets sit 8dp apart, and the explanatory hints sit 8dp clear of the fields and buttons around them. (2026-12-21, #314)
