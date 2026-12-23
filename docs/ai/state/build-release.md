@@ -3,9 +3,9 @@ type: State
 title: Project State — Build, Release and Distribution
 description: Gradle, CI, lint gates, releases and what shipped in them.
 tags: [knowledge, state, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-23T20:35:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-23T20:35:00Z }
-sources: ["#324", "#328", "#248", "#329", "#330", "#325", "#316", "#312", "#310", "#311", "#309", "#307", "#298", "#156"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-23T20:49:36Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-23T20:49:36Z }
+sources: ["#331", "#324", "#328", "#248", "#327", "#322", "#326", "#315", "#329", "#330", "#325", "#316", "#312", "#310", "#311", "#309", "#307", "#298", "#156"]
 status: stable
 ---
 
@@ -45,6 +45,13 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
 - **Listing/Console:** `fastlane/metadata/android/en-US/images/phoneScreenshots/` nur 5 Phone-Shots, kein Foldable-Set; `scripts/screenshots.sh` auf Phone-Profil (`Medium_Phone_API_35`) → eigenständiges **#328** (3 Foldable-Screenshots 1:1/4:3/10:16, dunkle Auswahl, Console-Upload = Owner-Aktion; Querweis #324). Play-Console-Deklaration für `ACCESS_LOCAL_NETWORK` (25.08.2027, aus #246) bleibt unabhängig; kein neues Formular für Adaptive Quality belegt. Gegenprobe Hilfe 17492799 nennt zusätzlich **Memory- und DEX-Thresholds ab 15.02.2027** und Zero-Tap Sign-In (N/A, kein Sign-in) → eigenständiges **#330**.
 - **Terminierung:** Pflicht ab April 2027 bestätigt; Lücken als eigenständige Issues **#328** (Foldable-Screenshots), **#329** (Settings-Scroll-State), **#330** (Memory/DEX-Gegenprobe) (Textbezug „Follow-up zu #248", **keine** Parent-/Sub-Issue-Links). Auslieferung von #328/#329 über normalen Release-Fluss **spätestens 2027-03-31**; **Re-Prüfung Februar 2027** (Policy kann sich ändern), keine neue Automation. Kein Code, kein Version-Bump, kein Release, kein `docs/FEATURES.md`-Satz; Deliverable = Issue-Kommentar (Verifikationsbericht, Zitate, Tier-3-Tabelle, Terminierung, Tester-Checkliste) + diese Persistenz.
 - **Verifikation/Belege:** `gh issue view 248` (Plan-Kommentar 7988471841), offene Tickets 2026-12-23 [326, 324, 321, 320, 319, 318, 248, 130, 129] plus neu #328/#329/#330 (eigenständig); Doku-Gates (`check-docs.py`, `check_docs_test.py`, `check-ui-mockup.py`, `check_ui_mockup_test.py`) grün; `./gradlew test lintDebug`/pre-push grün; keine Änderung an `app/`/Version.
+
+## v1.8.0 release — what shipped (2026-12-23, #331)
+
+- **Bump:** `versionCode 10800` / `versionName 1.8.0`, bump commit `84d5ce2` (`chore: bump version to 1.8.0 (10800) (#331)`; version + Whatsnew `What's new`/`Whatsnew-en-GB` 478 Zeichen) + static `GIT_HASH` pin `7730813` (`docs: pin GIT_HASH to the 1.8.0 bump (#331)`, static fallback `84d5ce2`) to the bump, annotated tag `v1.8.0` on `84d5ce2`, pushed separately; `main` and the tag pushed (pre-push green). **Minor release** after v1.7.4 (not a patch) because #327 adds a new user-facing setting.
+- **Scope since v1.7.4:** #327 (feat: Ducking-Option für Audio-Fokus in den Advanced Settings; Default OFF = harte Pause, user-visible), #322 (fix: Hinweis-Abstände in Output Control/Advanced), #324 (docs/Screenshots: 16-Zustände-`docs/img/`-Refresh + 8 dunkle Phone-Store-Shots; Issue bleibt OPEN bis zur Owner-Meldung zum Play-Console-Upload), #328 (Foldable-Screenshots hochgeladen/geschlossen), #248/#315/#326 (Doku/Verifikation).
+- **CI:** build.yml `51432311012` grün auf `7730813` (`main`); release.yml `51433757564` (Job `158933140259`, 452 Log-Zeilen) grün — Log enthält `Validating tracks: 'alpha'` und `Successfully committed 02065511347221192112`, 0 `##[warning]`-Zeilen; fdroid-apk.yml `51433757499` (368 Zeilen) grün, 0 Warnungen. GitHub-Release `v1.8.0` (not draft) mit Assets `app-release.aab` 2,066,695 B + `polished-recognition.apk` 2,737,469 B.
+- **Devices:** `adb devices` zeigte Pixel 10a `68251JEA307489` (bekannte Serie) und `d890cc9e`; `ANDROID_SERIAL=68251JEA307489 ./gradlew installRelease` → „Installed on 1 device.", BUILD SUCCESSFUL (in place); `d890cc9e` blieb unangetastet.
 
 ## v1.7.4 release — what shipped (2026-12-23, #325)
 
