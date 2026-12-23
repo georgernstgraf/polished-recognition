@@ -64,9 +64,24 @@ image set.
 
 Two profiles share the script (`--profile phone|foldable`, default `phone`):
 
-- **`phone`** — the 15 light/dark states for `docs/img/` (manifest gate) and
-  the 5 dark store shots in `fastlane/metadata/android/en-US/images/
-  phoneScreenshots/`. The phone contract below is unchanged.
+- **`phone`** — the 16 light/dark states for `docs/img/` (manifest gate) and
+  the 8 dark store shots in `fastlane/metadata/android/en-US/images/
+  phoneScreenshots/`. The phone contract below is unchanged. **Owner
+  constraint (#324):** the phone store folder holds **8 dark shots** covering
+  as much functionality as possible; `settings-providers` never belongs in a
+  store set (mock endpoint URL) — not in phone nor foldable. The 8 store
+  shots are byte-identical copies from the same fresh dark run of
+  `docs/img/<state>-dark.png`:
+  1 `1-ime-recording.png` ← `ime-recording-dark.png`,
+  2 `2-workbench.png` ← `workbench-polished-open-dark.png`,
+  3 `3-workbench-recovery.png` ← `workbench-leftover-dark.png`,
+  4 `4-settings.png` ← `settings-dark.png`,
+  5 `5-settings-prompts.png` ← `settings-prompts-dark.png`,
+  6 `6-settings-advanced-config.png` ← `settings-advanced-config-dark.png`
+  (the Advanced Config export/import section, scrolled),
+  7 `7-settings-output.png` ← `settings-output-dark.png`,
+  8 `8-workbench-raw-open.png` ← `workbench-raw-open-dark.png`.
+  Only the 8 PNGs live in that folder (no manifest, no logs).
 - **`foldable`** — the three Play foldable store shots (required from April
   2027), **dark only**, in
   `fastlane/metadata/android/en-US/images/foldableScreenshots/`:
@@ -145,13 +160,15 @@ Two profiles share the script (`--profile phone|foldable`, default `phone`):
   The Play Store API-35 image is not rootable (`adb root` fails), so state is
   seeded via UI automation (neutral text typed into Workbench); no root is
   required.
-- **States (each light + dark, 15 pairs):**
+- **States (each light + dark, 16 pairs; 15 required + optional `help`):**
   - IME: `ime-idle`, `ime-recording` (Mitschrift + timer), `ime-paused`,
     `ime-processing`
   - Workbench: `workbench-empty`, `workbench-stored`, `workbench-raw-open`,
     `workbench-polished-open`, `workbench-leftover`
   - Settings: `settings`, `settings-providers`, `settings-prompts`,
-    `settings-output`, `settings-advanced`
+    `settings-output`, `settings-advanced`, `settings-advanced-config`
+    (Advanced scrolled to the page end: Config heading, `config_export`,
+    `config_import` anchor + extra swipe, `config_hint`; #324)
   - `help`. No dialogs/choosers.
 - **Layout:** flat `docs/img/<name>-light.png` and
   `docs/img/<name>-dark.png` directly in `docs/img/`, plus a manifest

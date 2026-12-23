@@ -3,15 +3,22 @@ type: Decisions
 title: Decisions — Build, Release and Distribution
 description: Gradle and toolchain, signing, CI, lint gates, versioning, the Play and F-Droid channels, listing assets and the repo docs.
 tags: [knowledge, decisions, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-23T19:15:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-23T19:15:00Z }
-sources: ["#328", "#248", "#329", "#330", "#310", "#309", "#298", "#299", "#300", "#301"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-23T20:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-23T20:00:00Z }
+sources: ["#324", "#328", "#248", "#329", "#330", "#310", "#309", "#298", "#299", "#300", "#301"]
 status: stable
 ---
 
 # Decisions — Build, Release and Distribution
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-23: #324 — `settings-advanced-config` als 16. Screenshot-Zustand (Config-Export/Import-Sektion) und 8 dunkle Phone-Store-Shots
+
+- **Entscheidung (F1/F2):** `settings-advanced` bleibt der obere Advanced-Screen; neu kommt `settings-advanced-config` (hell+dunkel, Pflicht) direkt danach in `STATE_ORDER`. Scroll bis ans Seitenende: Anker ist `config_import` (Überschrift und `config_hint` haben keine `android:id`) über `find_node_scrolled(..., max_swipes=14)`, danach ein zusätzlicher `swipe_up()`, 1 s Beruhigung, dann `capture`; fehlt der Anker → `CaptureError` mit klarer Meldung (kein stilles Weiterlaufen). `check-docs.py` (`REQUIRED_SCREENSHOT_STATES`), `check_docs_test.py` (`REQUIRED_STATES`, 30/32 Einträge, Meldung `Pflichtzustand 'settings-advanced-config' fehlt`), `scripts/screenshots.sh` (Untergrenze 28→32, 16 states) und Skill/Doku-Zahlen (15 Pflichtzustände, 16 pairs) im selben Zug nachgezogen.
+- **Entscheidung (F3/F4):** Voller `docs/img/`-Refresh (16 Zustände × hell/dunkel = 32 PNGs + `manifest.json`), kein README-/Site-Einbau des neuen Paares und kein neuer Pflicht-Link.
+- **Owner-Constraint (F6/F7):** `fastlane/metadata/android/en-US/images/phoneScreenshots/` enthält **8 dunkle Shots** aus demselben frischen Lauf (byte-identische Kopien der `docs/img/<state>-dark.png`), in fester Reihenfolge: 1 `1-ime-recording`, 2 `2-workbench` (`workbench-polished-open`), 3 `3-workbench-recovery` (`workbench-leftover`), 4 `4-settings`, 5 `5-settings-prompts`, 6 `6-settings-advanced-config` (die #324-Config-Export/Import-Sektion), 7 `7-settings-output`, 8 `8-workbench-raw-open`. Die alte `5-settings-providers.png` ist entfernt: `settings-providers` (Mock-Endpunkt `127.0.0.1:8765`) gehört in kein Store-Set — auch nicht im Foldable-Set (#328). Ordner enthält nur die 8 PNGs (kein Manifest, keine Logs); `foldableScreenshots/` unberührt.
+- **Verifikation:** Phone-Lauf Exit 0 (`verified 32 PNGs (1080x2400), 16 states, pairs differ`), Sichtprüfung `settings-advanced-config-light/dark.png` (Überschrift „Config backup / migration", `Export config…`, `Import config…`, Hint vollständig, kein Overflow/Keyboard) und der 7 anderen dunklen Store-Shots (keine Mock-URL); 8 Shots per `sha256sum` byte-identisch mit ihrer `docs/img/<quelle>-dark.png`; `check-docs.py` 32 Einträge/0 Fehler, 27 Docs-Tests, Mockup-Gates grün; `./gradlew test lintDebug --rerun-tasks --no-build-cache --no-configuration-cache` und pre-push grün. Details in [state/build-release.md](../state/build-release.md) („#324").
 
 ## 2026-12-23: #328 — Foldable-Screenshot-Profil `--profile foldable` mit drei dunklen Play-Slots; Console-Upload bleibt Owner-Aktion
 
