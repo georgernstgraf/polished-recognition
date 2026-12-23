@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-23 — #328 Owner bestätigt Play-Console-Upload (Abschnitt „Foldables"), Issue geschlossen (closing)
+
+- **Owner-Bestätigung (2026-12-23):** die drei Foldable-Shots sind in der Play Console im Abschnitt „Foldables" hochgeladen; kein offener Upload mehr, kein `owner-verdict`-Label, Issue mit diesem Commit geschlossen (closing; Schließung macht der Orchestrator).
+- **Update** [state/build-release.md](state/build-release.md) — Abschnitt `#328`: Upload in der Foldable-Sektion der Play Console bestätigt, Issue geschlossen; [STATE.md](STATE.md) — Statuszeile und Pending-Eintrag #328 auf GESCHLOSSEN (closing); [HANDOFF.md](HANDOFF.md) — #328-Paragraph auf Owner-Upload bestätigt/geschlossen, „Nächste Session"-Zeile ohne #328.
+- **No change**: Code, Screenshots, fastlane, Version, FEATURES.md, [index.md](index.md), [ARCHITECTURE.md](ARCHITECTURE.md), die übrigen Konzepte — keine neuen Konzepte oder Strukturänderungen.
+
 ## 2026-12-23 — #328 Foldable-Screenshot-Set (`--profile foldable`) umgesetzt, Console-Upload offen (Owner)
 
 - **Umsetzung:** `scripts/screenshots.sh` neues `--profile phone|foldable` (AVD `Foldable_API_37`, Auto-Anlage nur Default-Name, `adb emu fold/unfold`, `wm size` 1840×1840/2208×1656/1080×1728, Cleanup-Resets, exakt-3-PNG-Verifikation mit Slot-Grenzen, Temp-Dir je Ziel bleibt); `scripts/screenshots_driver.py` `--resolution WxH` (Default 1080x2400), `IME_BUTTONS` entfernt (ID-Tap per `uiautomator dump --windows`), Multi-Display-`screencap -d`, Scroll-Fallback (`find_node_scrolled`), `mCurImeId=`/`mCurMethodId=`.
