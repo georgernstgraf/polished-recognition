@@ -3,7 +3,7 @@ type: Decisions
 title: Decisions
 description: Index of the architectural and technical decisions still in force, grouped into theme concepts.
 tags: [knowledge, decisions]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-21T03:35:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-23T11:23:00Z }
 status: stable
 ---
 
@@ -34,6 +34,7 @@ body.
 
 ## Newest decisions
 
+* 2026-12-23: #248 — Play Adaptive Quality Tier 3 ab April 2027 verifiziert (Android-Developers-Blog 18.11.2026): Pflicht für Apps/Foldables ab April 2027 inkl. 3 Foldable-Screenshots (1:1/4:3/10:16), Target API 37 (August 2027) bereits mit 1.6.2/10602 erfüllt; kein Code-Eingriff, Lücken als eigenständige Follow-ups #328/#329/#330 (Auslieferung #328/#329 spätestens 2027-03-31), Re-Prüfung Februar 2027 → [build-release](decisions/build-release.md)
 * 2026-12-23: #327 — Audio-Fokus-Ducking opt-in in den Advanced Settings (`audio_focus_duck`, Default OFF = harte Pause #315); `CaptureAudioFocus(context, duck: () -> Boolean = { false })` löst den Gain bei jedem `acquire()` auf (`AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`), Verdrahtung im `VoiceSessionController`-Default; Settings im Draft/Apply-Modell, kein `EXCLUDED_KEYS`-Eintrag → [audio-pipeline](decisions/audio-pipeline.md)
 * 2026-12-22: #317 — Activity-Edge-to-Edge auf allen API-Ständen über den neuen gemeinsamen `ActivityInsets`-Helfer (XML-Basis, `systemBars`/`displayCutout`/`ime` max pro Seite, kein SDK-Gate) für die sechs Settings/Help-Screens; Help einbezogen, `docs/help.html` unangetastet; Workbench/`WorkbenchInsets` unverändert; ScrollView im gepolsterten `FrameLayout`-Root (Viewport schrumpft, Fokus- und Caret-Bring-into-view bleiben korrekt); Screenshots in-issue neu gezogen → [foundations](decisions/foundations.md)
 * 2026-12-21: #314 — Farben gehören dem Betriebssystem: `Theme.PolishedRecognition.Plain` setzt nur noch das Fenster, Text/Hintergrund/Kontrolllinien/Icons/Trennlinien kommen aus `?android:attr/…` des `Theme.DeviceDefault.DayNight`; Allow-Liste nur `recording_pulse_red` + Toast-Pille (Q2 „Bleiben"); Q1 `colorForeground`+Alpha 0,3, Q4 `colorControlNormal`; die Tastatur trägt das App-Theme (`setTheme` vor `super.onCreate`, frischer `ContextThemeWrapper` gegen OxygenOS-Stale-Theme), LLM-Checkbox nativ; Regelwerk `XmlColorPolicyTest` 1–7 + `DeleteIconTintPolicyTest` → [foundations](decisions/foundations.md), [ime-field](decisions/ime-field.md)

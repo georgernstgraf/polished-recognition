@@ -1,5 +1,14 @@
 # Persistence Log
 
+## 2026-12-23 — #248 Closing-Persistenz (Play Adaptive Quality Tier 3 verifiziert, Follow-ups #328/#329/#330, Issue closing)
+
+- **Closing (Pre-Close-Pattern):** Plan-Schließbedingung `autonom schließbar` erfüllt — Arbeit vollständig, Verifikation grün, keine Sub-Issues, keine Owner-Asides während der Pipeline; kein Code, kein Version-Bump, kein Release, kein `docs/FEATURES.md`-Satz (#248 wird mit diesem Commit geschlossen, die Issue-Lifecycle-Aktion macht der Orchestrator).
+- **Update** [STATE.md](STATE.md) — Statuszeile: #248 verifiziert/persistiert/closing (`autonom schließbar`) mit Emulator-Belegen und Follow-ups; Pending-Eintrag #248 auf `[x]` ABGESCHLOSSEN (closing), #328/#329/#330 bleiben offen; Shipped-work-Zähler auf Ist-Stand (24/26/19/16/39/10/1/7).
+- **Update** [DECISIONS.md](DECISIONS.md) — #248-Zeile im Abschnitt „Newest decisions" ergänzt (Build/Release-Router-Pflicht, Code-Review N5 nachgeholt).
+- **Update** [HANDOFF.md](HANDOFF.md) — #248-Paragraph und die beiden „Was bleibt"-Stellen auf verifiziert/geschlossen (closing) umgestellt; offene Aufgaben bleiben nur #328/#329/#330 und die übrigen Watch-/Verdict-Punkte.
+- **Update** [decisions/index.md](decisions/index.md) — Ist-Zählerstände nachgezogen (build-release 67, ime-field 58, session-lifecycle 32, stt-providers 37, workbench 40); [state/index.md](state/index.md) — build-release 24, ime-field 26, workbench 39; [index.md](index.md) — Bündel-Summen 292 decisions / 142 state.
+- **No change**: [ARCHITECTURE.md](ARCHITECTURE.md), [CONVENTIONS.md](CONVENTIONS.md), [PITFALLS.md](PITFALLS.md), [DOMAIN.md](DOMAIN.md), [HISTORY.md](HISTORY.md) und die Theme-Konzepte außer den in `8e07111`/`b3d1738` bereits gepflegten (state/build-release, decisions/build-release) — keine neuen Konzepte oder Strukturänderungen.
+
 ## 2026-12-23 — #327 Owner-Verdikt „das Leisermachen während des Diktates funktioniert sehr gut": abgenommen und geschlossen
 
 - **Owner-Verdikt (2026-12-23):** Ducking funktioniert am Gerät sehr gut; `owner-verdict`-Label entfernt, Issue mit diesem Commit geschlossen; Pipeline-State archiviert. Build `a680290` (1.7.4/10704) in place auf Pixel 10a, OnePlus 7T (wireless adb) und S5.
