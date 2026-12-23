@@ -244,6 +244,8 @@ F-Droid build metadata (`com.georgernstgraf.polishedrecognition.yml`) lives **on
 | `fastlane/metadata/android/en-US/title.txt` | App title for F-Droid / Play Store |
 | `fastlane/metadata/android/en-US/short_description.txt` | ~80 char summary |
 | `fastlane/metadata/android/en-US/full_description.txt` | Full app description (HTML; pulled by F-Droid from upstream repo) |
+| `fastlane/metadata/android/en-US/images/phoneScreenshots/` | 5 dark phone store shots (#156) |
+| `fastlane/metadata/android/en-US/images/foldableScreenshots/` | 3 dark foldable store shots (`--profile foldable`, #328); Play slots 1:1/4:3/10:16; `scripts/check-docs.py` prüft nur `docs/img/manifest.json` |
 
 F-Droid MR: [!40029](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/40029)
 Worktree: `~/repos/schurlix/fdroiddata-mr-polished-recognition` (branch `add-polished-recognition` on the `schurlix/fdroiddata` fork).
