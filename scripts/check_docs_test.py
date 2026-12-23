@@ -11,7 +11,7 @@ Die Fälle tragen die Doku-Gates:
   * `help.html` darf keine externen Skripte/Stylesheets/CSS-URLs laden,
   * Markdown-Referenzlinks (`[text][ref]` + `[ref]: path`) werden geprüft,
   * ein Screenshot-Manifest unter `docs/img/` wird nur geprüft, wenn es da ist
-    (dann vollständig mit allen 14 Pflichtzuständen, Help optional, flach und
+    (dann vollständig mit allen 15 Pflichtzuständen, Help optional, flach und
     passend zu den Dateien),
   * der echte Baum ist grün.
 
@@ -48,6 +48,7 @@ REQUIRED_STATES = (
     "settings-prompts",
     "settings-output",
     "settings-advanced",
+    "settings-advanced-config",
 )
 
 LONG_HELP = (
@@ -383,7 +384,7 @@ class CheckDocsTest(unittest.TestCase):
         code, out, err = self.run_check()
 
         self.assertEqual(code, 0, err)
-        self.assertIn("manifest.json (28 Einträge)", out)
+        self.assertIn("manifest.json (30 Einträge)", out)
 
     def test_the_optional_help_pair_passes(self) -> None:
         self.write_full_manifest(with_help=True)
@@ -391,7 +392,7 @@ class CheckDocsTest(unittest.TestCase):
         code, out, err = self.run_check()
 
         self.assertEqual(code, 0, err)
-        self.assertIn("manifest.json (30 Einträge)", out)
+        self.assertIn("manifest.json (32 Einträge)", out)
 
     def test_a_manifest_missing_a_required_state_fails(self) -> None:
         states = list(REQUIRED_STATES[:-1])
@@ -402,7 +403,7 @@ class CheckDocsTest(unittest.TestCase):
         code, _, err = self.run_check()
 
         self.assertEqual(code, 1)
-        self.assertIn("Pflichtzustand 'settings-advanced' fehlt", err)
+        self.assertIn("Pflichtzustand 'settings-advanced-config' fehlt", err)
 
     def test_an_unknown_state_in_the_manifest_fails(self) -> None:
         self.write_full_manifest()

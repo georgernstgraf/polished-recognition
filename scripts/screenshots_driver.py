@@ -62,6 +62,7 @@ STATE_ORDER = [
     "settings-prompts",
     "settings-output",
     "settings-advanced",
+    "settings-advanced-config",
     "help",
 ]
 
@@ -879,6 +880,24 @@ class Driver:
         self.wait_root("workbench_leftover_actions", timeout=12)
         self.capture("workbench-leftover", mode)
 
+    def capture_advanced_config(self, mode: str) -> None:
+        """Captures Advanced scrolled to the Config export/import section (#324).
+
+        The Config heading and hint carry no android:id, so config_import is
+        the scroll anchor; one extra swipe_up() then reaches the page end so
+        heading, both buttons and the hint are fully in frame.
+        """
+        node = self.find_node_scrolled("config_import", max_swipes=14)
+        if node is None:
+            raise CaptureError(
+                "settings-advanced-config: anchor config_import not found after scrolling"
+            )
+        self.swipe_up()  # to the page end
+        time.sleep(1.0)  # let the scroll settle before the capture
+        if self.keyboard_shown():
+            self.hide_keyboard()
+        self.capture("settings-advanced-config", mode)
+
     def capture_settings_states(self, mode: str) -> None:
         self.launch_workbench()
         self.tap_id("workbench_settings", settle=0.7)
@@ -894,6 +913,8 @@ class Driver:
         for state, button_id in subs:
             self.tap_id_scrolled(button_id, settle=0.8)
             self.capture(state, mode)
+            if state == "settings-advanced":
+                self.capture_advanced_config(mode)
             self.hide_keyboard()
             self.shell("input keyevent 4")
             time.sleep(0.6)

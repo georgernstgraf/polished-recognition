@@ -11,7 +11,7 @@
 #
 # Profiles:
 #   --profile phone    (default) Medium_Phone_API_35, 1080x2400, light + dark,
-#                      15 states (14 + help), manifest.json in --out.
+#                      16 states (15 + help), manifest.json in --out.
 #   --profile foldable AVD Foldable_API_37 (Pixel Fold, auto-created when
 #                      missing), three dark-only captures at the Play foldable
 #                      slot sizes: 1:1 1840x1840, 4:3 landscape 2208x1656 and
@@ -82,7 +82,7 @@ Capture public app screenshots on the headless emulator.
   -h, --help       this help
 
 Profiles:
-  phone     API-35 Medium_Phone_API_35, 1080x2400, light + dark, 15 states.
+  phone     API-35 Medium_Phone_API_35, 1080x2400, light + dark, 16 states.
   foldable  AVD Foldable_API_37 (Pixel Fold; created via avdmanager when the
             default AVD is missing) and the three Play foldable slots:
               1x1   unfolded, wm size 1840x1840  -> 1840x1840  ime-recording
@@ -451,7 +451,7 @@ out = Path(sys.argv[1])
 manifest_path = out / "manifest.json"
 data = json.loads(manifest_path.read_text(encoding="utf-8"))
 entries = data.get("screenshots", [])
-if len(entries) < 28:
+if len(entries) < 32:
     raise SystemExit(f"manifest has only {len(entries)} entries")
 files = set()
 states = {}

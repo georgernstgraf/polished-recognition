@@ -175,6 +175,18 @@
       "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
     },
     {
+      "state": "settings-advanced-config",
+      "mode": "light",
+      "file": "settings-advanced-config-light.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
+      "state": "settings-advanced-config",
+      "mode": "dark",
+      "file": "settings-advanced-config-dark.png",
+      "source": "emulator Medium_Phone_API_35 (headless, 1080x2400, adb screencap)"
+    },
+    {
       "state": "help",
       "mode": "light",
       "file": "help-light.png",

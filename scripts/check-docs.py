@@ -15,7 +15,7 @@ Prüft ohne Emulator und ohne Netz:
   5. `docs/help.html` bleibt offline-fähig: kein `<script src>`, kein
      `<link rel="stylesheet">` und keine externe CSS-URL (`@import`/`url()`),
   6. ein Screenshot-Manifest in `docs/img/` (wenn vorhanden) ist vollständig
-     (alle 14 Pflichtzustände, Help optional) und passt zu den flachen
+     (alle 15 Pflichtzustände, Help optional) und passt zu den flachen
      `<name>-light.png`/`<name>-dark.png`-Dateien.
 
 Nur stdlib, damit der pre-push-Hook ohne Umgebung läuft.
@@ -86,6 +86,7 @@ REQUIRED_SCREENSHOT_STATES = (
     "settings-prompts",
     "settings-output",
     "settings-advanced",
+    "settings-advanced-config",
 )
 OPTIONAL_SCREENSHOT_STATES = ("help",)
 
