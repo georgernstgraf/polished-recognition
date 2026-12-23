@@ -3,13 +3,15 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-22T23:55:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-22T23:55:00Z }
-sources: ["#325", "#317", "#323", "#315", "#314", "#312", "#310", "#215", "#311", "#309", "#308", "#307", "#298", "#302", "#303", "#304", "#305", "#156", "#237"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-23T06:20:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-23T06:20:00Z }
+sources: ["#322", "#325", "#317", "#323", "#315", "#314", "#312", "#310", "#215", "#311", "#309", "#308", "#307", "#298", "#302", "#303", "#304", "#305", "#156", "#237"]
 status: stable
 ---
 
 # Hand Off
+
+**2026-12-23 — #322 (Hinweis-Abstände in Output Control und Advanced) UMGESETZT, Owner-Gerätecheck offen (`owner-verdict`).** Owner-Entscheid Q1 = A/A1 = ja: `app_wrap_hint` `layout_marginTop="4dp"` (8dp gesamt unter dem Forget-Wrapper mit 4dp `marginBottom`), `wrap_width_hint` `layout_marginBottom="8dp"` (vorher 4dp), `config_hint` in Advanced `layout_marginTop="4dp"` (8dp gesamt unter `config_import`); `AppButtonPolicyTest` gepinnt (neuer Output-Control-Test, Advanced-Pin auf 8dp vor dem Hint umbenannt). `docs/FEATURES.md` (#314-Satz erweitert), `CONVENTIONS.md` AppButton-Bullet, `state/settings.md`; `docs/img/` per `scripts/screenshots.sh --out docs/img` neu gezogen. Tests/Lint/Release/Doku-Gates grün, pre-push grün; Release auf den angeschlossenen Geräten installiert. **Tester-Checkliste (Erwartung an jedem Punkt):** Settings → Output Control öffnen → zwischen Forget-Rahmen und Hinweistext 8dp Luft (nicht mehr direkt am Rahmen); unter dem Line-wrap-Hinweis „Wrap output lines …" 8dp Luft bis zur Preset-Reihe; Settings → Advanced öffnen → zwischen Import-config-Rahmen und Hinweistext 8dp Luft; hell + dunkel prüfen. **Danach:** `owner-verdict`-Label entfernen, #322 schließen (Detail: [state/settings.md](state/settings.md) „#322").
 
 **2026-12-23 — Patch-Release 1.7.4/10704 AUSGELIEFERT (#325).** Bump `b5e6ba6` (`versionCode 10704`/`versionName 1.7.4` + Whatsnew 394 Zeichen: System-Theme, Audio-Fokus-Pause, Edge-to-Edge-Einstellungen), static `GIT_HASH`-Pin `7edcdf1`, Tag `v1.7.4` auf dem Bump, `main` + Tag gepusht. `build.yml` `51197447903` grün auf `7edcdf1`; `release.yml` `51198880207` (Job `158136549431`) grün, Play-Alpha-Log `Successfully committed 12514311846422005327`, `Validating tracks`, 0 Warnungen; `fdroid-apk.yml` `51198880249` grün, 0 Warnungen (Logs per REST-Job-Endpunkt); GitHub-Release `v1.7.4` (latest) mit AAB 2.065.132 B + APK 2.734.401 B. Verifikation: pre-push inkl. Doku-Gates grün; `installRelease` in place auf Pixel 10a `68251JEA307489`, A03 `R7SRB06XF5K`, OnePlus 7T `f6de166c`, dumpsys `1.7.4`/`10704`. **F-Droid:** API am 2026-12-23 noch 1.6.2 (10602); Pickup von 1.7.0–1.7.4 ausstehend. Detail: [state/build-release.md](state/build-release.md) („v1.7.4 release"). Offen bleibt #315 (`owner-verdict`, Audio-Fokus am Gerät).
 

@@ -229,6 +229,7 @@
             android:textSize="12sp"
             android:textColor="?android:attr/textColorTertiary"
             android:layout_marginStart="4dp"
+            android:layout_marginTop="4dp"
             android:layout_marginBottom="16dp" />
 
     </LinearLayout>

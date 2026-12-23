@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-23 — #322 Hinweis-Abstände in Output Control und Advanced
+
+- **Umsetzung:** `app_wrap_hint` `layout_marginTop="4dp"` (8dp gesamt unter dem 4dp-`marginBottom` des Forget-Wrappers), `wrap_width_hint` `layout_marginBottom="8dp"`, `config_hint` in Advanced `layout_marginTop="4dp"` (8dp gesamt unter `config_import`); `AppButtonPolicyTest` um den Output-Control-Pin erweitert und den Advanced-Pin auf 8dp vor dem Hint umbenannt; `docs/img/` per `scripts/screenshots.sh --out docs/img` neu gezogen.
+- **Update** [state/settings.md](state/settings.md) — Abschnitt „#322"; [CONVENTIONS.md](CONVENTIONS.md) — AppButton-Bullet (Pins: Hint-Abstände); [FEATURES.md](../FEATURES.md) — #314-Satz um die 8dp-Hinweisabstände verlängert; [STATE.md](STATE.md) — Statuszeile + Pending-Eintrag #322; [HANDOFF.md](HANDOFF.md) — #322-Paragraph mit Tester-Checkliste; [state/index.md](state/index.md) — 9 sections.
+- **No change**: [index.md](index.md), [ARCHITECTURE.md](ARCHITECTURE.md), die übrigen Konzepte — keine neuen Konzepte oder Strukturänderungen.
+
 ## 2026-12-23 — Patch-Release 1.7.4/10704 ausgeliefert (#325)
 
 - **Release:** Bump `b5e6ba6` (`versionCode 10704`/`versionName 1.7.4` + Whatsnew 394 Zeichen), Pin `7edcdf1`, Tag `v1.7.4` auf dem Bump; `build.yml` `51197447903` grün, `release.yml` `51198880207` grün (Play Alpha `Successfully committed 12514311846422005327`, `Validating tracks`, 0 Warnungen), `fdroid-apk.yml` `51198880249` grün; GitHub-Release `v1.7.4` (latest) AAB 2.065.132 B + APK 2.734.401 B.

@@ -27,11 +27,14 @@ import javax.xml.parsers.SAXParserFactory
  *     four sides, `includeFontPadding=false`, background `@drawable/app_button_bg`;
  *     the drawable stays `<ripple>`-rooted with NO `<inset>`.
  *  3. Spacing: Advanced `config_export` marginBottom=8dp, `config_import`
- *     marginBottom=4dp; the four Settings category descriptions carry
- *     marginTop=4dp (PROVISIONAL, N2 — the owner decides 4 vs 8dp on the
- *     device check); the Output Control preset row gives 8dp
- *     `layout_marginStart` to `wrap_120`/`wrap_200`/`wrap_off` and none to
- *     `wrap_80` (no marginEnd on the first three).
+ *     marginBottom=4dp with `config_hint` marginTop=4dp (8dp below the
+ *     button, #322); the four Settings category descriptions carry
+ *     marginTop=4dp (N2, owner-accepted 2026-12-21; 4dp stays); the Output
+ *     Control preset row gives 8dp `layout_marginStart` to
+ *     `wrap_120`/`wrap_200`/`wrap_off` and none to `wrap_80` (no marginEnd
+ *     on the first three); `wrap_width_hint` marginBottom=8dp and
+ *     `app_wrap_hint` marginTop=4dp (with the 4dp Forget wrapper
+ *     marginBottom → 8dp total, #322).
  *  4. Vacuum guards: at least the 21 AppButton buttons, the four allow-listed
  *     leftover buttons and the four preset ids must actually be found.
  */
@@ -191,7 +194,7 @@ class AppButtonPolicyTest {
     // ------------------------------------------------------------------ 3
 
     @Test
-    fun `Advanced config spacing is 8dp between the buttons and 4dp before the hint`() {
+    fun `Advanced config spacing is 8dp between the buttons and 8dp before the hint`() {
         val export = elementIn("activity_advanced.xml", "config_export")
             ?: throw AssertionError("activity_advanced.xml is missing config_export")
         val import = elementIn("activity_advanced.xml", "config_import")
@@ -206,8 +209,32 @@ class AppButtonPolicyTest {
         } ?: throw AssertionError("activity_advanced.xml is missing the config_hint TextView")
         assertWithMessage("config_hint layout_marginStart stays 4dp")
             .that(hint.attributes["android:layout_marginStart"]).isEqualTo("4dp")
+        assertWithMessage("config_hint layout_marginTop is 4dp (8dp total below the Import button, #322)")
+            .that(hint.attributes["android:layout_marginTop"]).isEqualTo("4dp")
         assertWithMessage("config_hint layout_marginBottom stays 16dp")
             .that(hint.attributes["android:layout_marginBottom"]).isEqualTo("16dp")
+    }
+
+    @Test
+    fun `Output Control hints carry the 8dp spacing (#322)`() {
+        val output = parse(File(resDir(), "layout/activity_output_control.xml"))
+        val wrapHint = output.firstOrNull {
+            it.name == "TextView" && it.attributes["android:text"] == "@string/wrap_width_hint"
+        } ?: throw AssertionError("activity_output_control.xml is missing the wrap_width_hint TextView")
+        assertWithMessage("wrap_width_hint layout_marginStart stays 4dp")
+            .that(wrapHint.attributes["android:layout_marginStart"]).isEqualTo("4dp")
+        assertWithMessage("wrap_width_hint layout_marginBottom is 8dp (#322)")
+            .that(wrapHint.attributes["android:layout_marginBottom"]).isEqualTo("8dp")
+
+        val hint = output.firstOrNull {
+            it.name == "TextView" && it.attributes["android:text"] == "@string/app_wrap_hint"
+        } ?: throw AssertionError("activity_output_control.xml is missing the app_wrap_hint TextView")
+        assertWithMessage("app_wrap_hint layout_marginStart stays 4dp")
+            .that(hint.attributes["android:layout_marginStart"]).isEqualTo("4dp")
+        assertWithMessage("app_wrap_hint layout_marginTop is 4dp (8dp total below the Forget wrapper's 4dp, #322)")
+            .that(hint.attributes["android:layout_marginTop"]).isEqualTo("4dp")
+        assertWithMessage("app_wrap_hint layout_marginBottom stays 12dp")
+            .that(hint.attributes["android:layout_marginBottom"]).isEqualTo("12dp")
     }
 
     @Test
