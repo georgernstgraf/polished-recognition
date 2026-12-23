@@ -3,8 +3,8 @@ type: State
 title: Project State — Audio Pipeline
 description: Capture and spooling, slicing and seams, compression, audio evidence and the forensic bundle.
 tags: [knowledge, state, audio-pipeline]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-21T17:36:48Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:36:48Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-23T09:55:53Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-23T09:55:53Z }
 sources: ["#327", "#315"]
 status: stable
 ---
@@ -13,8 +13,11 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
-## #327 — Audio-Fokus: Ducking-Option in den Advanced Settings (2026-12-23, UMGESETZT — Owner-Gerätecheck ausstehend, `owner-verdict`)
+## #327 — Audio-Fokus: Ducking-Option in den Advanced Settings (2026-12-23, UMGESETZT; 2026-12-23 vom Owner ABGENOMMEN und GESCHLOSSEN)
 
+- **Owner-Verdikt (2026-12-23): „das Leisermachen während des Diktates funktioniert sehr gut" — abgenommen** — `owner-verdict`-Label entfernt, Issue mit diesem Commit geschlossen, Pipeline-State archiviert; `docs/FEATURES.md`-Satz stand bereits mit der Umsetzung.
+- **Commits:** `fa58641` (Feature + Tests), `53bf7ac` (Doku), `b48f54a` (Screenshots), `a680290` (Code-Review-Fix: Reload-Pin des Checkbox-Ladepfads + `runCatching` um `duck()`). Verifikation: erzwungene Zielklassen + `test --rerun-tasks` (1751 Tests, 0 Fehler, 12 skipped), `lintDebug` „No issues found.", `assembleRelease` warnungsfrei, vier Doku-/Mockup-Gates, `screenshots.sh` (30 PNGs), pre-push grün, Post-Flight `--rerun-tasks` grün. Reviews: Plan 2 Runden (1 Blocker: falsche Screenshot-Behauptung), Code 2 Runden (1 Blocker: unpinned Checkbox-Ladepfad).
+- **Geräte:** Build `a680290` (1.7.4/10704) in place auf Pixel 10a `68251JEA307489`, OnePlus 7T `f6de166c` (wireless adb `10.8.0.28:43265`) und S5 `d890cc9e`; A03 `R7SRB06XF5K` war nicht angeschlossen.
 - **Was:** neuer Boolean `SettingsStore.audioFocusDuck` (Key `audio_focus_duck`, Default `false` = harte Pause #315; `true` = `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`), pure Read (#200), Settings-Draft/Validation (`SettingsDraft.audioFocusDuck`, `SettingsValidation.audioFocusDuck`), Advanced-Checkbox `audio_focus_duck` + Hinweis + `SettingsDivider` nach `cross_app_keep`; Strings `audio_focus_duck`/`audio_focus_duck_hint`.
 - **Wiring:** `CaptureAudioFocus(context, duck: () -> Boolean = { false })` löst den Gain bei jedem `acquire()` aus `duck()` auf (kein Live-Wechsel mitten im Take, Pause→Resume liest neu); `VoiceSessionController`-Default `CaptureAudioFocus(context, duck = { settings.audioFocusDuck })` — gilt für alle Controller-Aufnahmen (IME, `startShared`, Workbench). `AudioFocus`-Interface unverändert; `release()` gibt dasselbe Request-Objekt frei; Listener/Idempotenz byte-gleich.
 - **ConfigTransfer:** kein `EXCLUDED_KEYS`-Eintrag — der Key reist mit dem Prefs-Dump automatisch mit.

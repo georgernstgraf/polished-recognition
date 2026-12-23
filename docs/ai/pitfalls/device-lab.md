@@ -3,9 +3,9 @@ type: Pitfalls
 title: Pitfalls — Devices and the Lab
 description: Oplus/OnePlus and Samsung behaviour, adb and shell tricks, emulators and the on-device capture pipeline.
 tags: [knowledge, pitfalls, device-lab]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-18T07:40:06Z }
-sources: ["#298", "#300"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-23T09:55:53Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-23T09:55:53Z }
+sources: ["#327", "#298", "#300"]
 status: stable
 ---
 
@@ -13,6 +13,7 @@ status: stable
 
 Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this area are appended here.
 
+- **OnePlus 7T remote install works over wireless adb via the VPN — the Termux SSH route cannot install (2026-12-23, #327).** Mit aktiviertem Wireless-Debugging am 7T (`10.8.0.28`, Android 12): `adb connect 10.8.0.28:<port>` + `ANDROID_SERIAL=10.8.0.28:<port> ./gradlew installRelease` → `Installed on 1 device.` (verifiziert mit `versionCode=10704`/`versionName=1.7.4`/`lastUpdateTime`). Der Connect-Port ist zufällig in 30000–49999 und ändert sich beim Umschalten; `adb mdns services` findet über das VPN nichts → mit `nmap -Pn -n -p 30000-49999 --open --min-rate 5000 10.8.0.28` finden. Oft sind ZWEI Ports offen (Connect- + Pairing-Port): der falsche geht auf `offline`, `adb disconnect` ihn. Die Termux-SSH-Route (`ssh onegrg`, `10.8.0.28:8022`) taugt nur zum Nachsehen: `scp` ist dort nicht verfügbar (APK per `ssh onegrg 'cat > /sdcard/Download/x.apk' < apk` streamen), und `pm install` scheitert als App-UID (`uid u0a605 … requires INTERACT_ACROSS_USERS_FULL`); `/data/data/com.termux/...` und `/sdcard/Download` kann `system_server` nicht lesen (`Error: Can't open file`), `termux-open` öffnet nur die Installer-UI (Tap am Gerät nötig).
 - **S5/klte (Android 10 goto device) verliert das Display-Wake nach Screen-off — Suspend/Resume-Schleife (2026-12-23, #326).** Nach Screen-off (Timeout) bleibt der S5 (klte, LineageOS 17.1 `20210418`, Kernel 3.4.113-lineageos-gf6e14b9) mit schwarzem Bild hängen, adb läuft weiter und erst `adb reboot` weckt ihn. `/proc/last_kmsg` des Boots vor dem Reboot zeigt eine enge Suspend/Resume-Schleife (~764× event 7 / ~765× event 8 in Paaren, ~84× `PM: Some devices failed to suspend`), Blocker `alarmtimer failed to suspend: error -16`, `mmc0:0001 failed to suspend async: error -16` und viele `Freezing of user space aborted` (FileObserver/jbd2); kein Panic. Der Wake-Pfad läuft (`RESUME` + `RESET`), aber Display-on vollendet nie: `Error reading LCD NV data count(-19)` (ENODEV), kein `DISPLAY_ON`. Vermutung: Wakeup-Druck (BT-`bluesleep`-hostwake war alle ~0.7 s aktiv); BT ist ausgeschaltet, der Re-Test steht aus. Bei Wiederauftreten `/proc/last_kmsg` vor dem nächsten Boot sichern.
 - **Emulator-Mikrofon (API 35, headless): HDA-Pfad statt virtio-snd, Audio per gRPC `injectAudio` (2026-12-18, #300).** Der headless AVD `Medium_Phone_API_35` liefert mit Virtio-Snd nur digitale Stille (Gast-HAL: `TinyalsaSource … pcm_readi was late delivering frames, inserting silence`). Funktionierender Pfad: Emulator mit `-feature -VirtioSndCard -grpc <port>` starten (HDA-Soundkarte) und das WAV-Fixture über `scripts/emu_audio_inject.py` per `EmulatorController.injectAudio` (HTTP/2+gRPC, nur stdlib, kein Host-PulsAudio) in das Gast-Mikrofon streamen. Ein wiederverwendeter Emulator muss mit diesen Flags gestartet worden sein, sonst endet `scripts/screenshots.sh` mit Exit 2. Das Play-Store-API-35-Image ist nicht rootbar (`adb root` scheitert) — Zustände per UI-Automation seeden; beim Eintippen von Provider-Feldern den Wert zurücklesen und bei Abweichung (z. B. verdoppeltes Schema `hhttp://`) leeren und bis zu 3× neu setzen, sonst wird ein kaputter Endpunkt fotografiert.
 

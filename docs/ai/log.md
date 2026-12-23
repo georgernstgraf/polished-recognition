@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-23 — #327 Owner-Verdikt „das Leisermachen während des Diktates funktioniert sehr gut": abgenommen und geschlossen
+
+- **Owner-Verdikt (2026-12-23):** Ducking funktioniert am Gerät sehr gut; `owner-verdict`-Label entfernt, Issue mit diesem Commit geschlossen; Pipeline-State archiviert. Build `a680290` (1.7.4/10704) in place auf Pixel 10a, OnePlus 7T (wireless adb) und S5.
+- **Update** [state/audio-pipeline.md](state/audio-pipeline.md) — Abschnitt `#327` auf abgenommen/geschlossen gesetzt (Verdikt, Commits, Geräte); [state/settings.md](state/settings.md) — Abschnitt `#327` auf abgenommen/geschlossen; [STATE.md](STATE.md) — Statuszeile, Verdikt-Queue und Pending-Eintrag #327; [HANDOFF.md](HANDOFF.md) — #327-Paragraph, veralteten #315-Offen-Hinweis aus dem #325-Paragraphen entfernt; [pitfalls/device-lab.md](pitfalls/device-lab.md) — Remote-Install über wireless adb am 7T + Termux-Grenzen.
+- **No change**: [index.md](index.md), [ARCHITECTURE.md](ARCHITECTURE.md), die übrigen Konzepte — keine neuen Konzepte oder Strukturänderungen.
+
 ## 2026-12-23 — #322 Owner-Verdikt „fine": abgenommen und geschlossen
 
 - **Owner-Verdikt (2026-12-23, „fine"):** die Geräte-Checkliste am Issue ist durch; `owner-verdict`-Label entfernt, Issue mit diesem Commit geschlossen; Pipeline-State archiviert.
