@@ -5,7 +5,7 @@ description: The Workbench pages, the entry model, the polish sites and the reco
 tags: [knowledge, state, workbench]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-22T02:55:49Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
-sources: ["#323", "#314", "#308", "#288", "#291", "#295", "#296", "#302", "#303", "#305", "#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270", "#271", "#279"]
+sources: ["#333", "#323", "#314", "#308", "#288", "#291", "#295", "#296", "#302", "#303", "#305", "#235", "#236", "#237", "#238", "#239", "#240", "#241", "#242", "#249", "#250", "#251", "#252", "#253", "#254", "#255", "#256", "#257", "#258", "#259", "#260", "#261", "#262", "#263", "#264", "#265", "#266", "#267", "#268", "#270", "#271", "#279"]
 status: stable
 ---
 
@@ -16,6 +16,8 @@ status: stable
 - **Platzhalter:** `workbench_none_yet` ersetzt durch `workbench_placeholder_raw` („Enter Text here.") und `workbench_placeholder_polished` („No polished text available"); View-Ids `workbench_none_yet_raw`/`workbench_none_yet_polished` bleiben, Tap-/Long-Press-Listener unverändert, offener Raw-Hint bleibt „Raw". Dokumentation/Mockup (`docs/help.html`, `docs/design/ui/workbench.html`, `.sketch`) und Tests nachgezogen.
 - **Linien & Rahmen:** `res/color/line.xml` (30 % `colorForeground`) für `workbench_field_divider`, `raw_bar_top_line`/`raw_bar_row_line`/`raw_bar_bottom_line`, `AppButton` und Help-Pille (letztere bleibt Pille); `raw_bar_language` verliert die Plattform-Unterstreichung (`@null`). Voller Screenshot-Lauf `scripts/screenshots.sh --serial emulator-5556 --out docs/img` (32 PNGs/16 Zustände + `manifest.json`, 8 dunkle `phoneScreenshots/` byte-identisch; Sichtprüfung: Platzhalter/Linien sichtbar, kein Toast in Pflichtzuständen).
 - **Toasts:** alle Workbench- und IME-Meldungen sind Android-System-Toasts (eigene Toast-Leiste gelöscht, abgelöst durch #333); `WorkbenchActivityTest` auf `ShadowToast` umgestellt. Screenshot-Treiber: konservative Toasts-Wartezeiten + `wait_toast_gone()`/`assert_no_toast()`-Gate mit Emulator-Selbstprobe.
+- **Review-Fix B1/B2 (`9bd2a4c`):** der manuelle Recovery-Fehler-Toast zeigt nur noch das kurze Label `recovery_failed` („Re-run failed"), `failure.message` geht nur in `Log.w` (die Ursache bleibt auf der Leftover-Seite in `recovery_failed_reason`); `WorkbenchActivityTest` prüft das kurze Label und die Abwesenheit der Ursache; `ToastTextPolicyTest` pinnt die Call-Site; N3-Platzhalter-Kommentare bereinigt.
+- **Pipeline/Offen:** Plan explizit vom Owner freigegeben (Plan-Kommentar `8034970367`); Plan-Review 2/5 approved (R1 3 blocking gefixt, 4 non-blocking); Code-Review 2/5 approved (R1 B1/B2 in `9bd2a4c` gefixt, B3 Orchestrator: `owner-verdict`-Label + Tester-Checkliste Kommentar `8037684706`; R2 6 non-blocking); Post-Flight erzwungene gefilterte Aggregat-Verifikation grün (33 Tasks executed, BUILD SUCCESSFUL), Working Tree clean, `origin/main == HEAD == 9bd2a4c`; Schließung erst nach Owner-Gerätecheck (`owner-verdict`, User-Aktion), Issue bleibt offen.
 
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
