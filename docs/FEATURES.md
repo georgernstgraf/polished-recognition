@@ -3,6 +3,8 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+In pause and in the empty bar the pause button rests as a calm 30 % disc inside its ring; the old circular-arrow symbol is gone. (2026-12-24, #334)
+
 - Toasts are now standard Android system toasts everywhere — kept short so Android 12+ shows them without cutting anything off; an empty Workbench field names its text ("Enter Text here." in Raw, "No polished text available" in Polished); and dividers, field borders and button/help outlines share one quiet 30 % foreground line, with the Workbench language field no longer underlined. (2026-12-24, #333)
 
 - The Settings screens (overview, Providers, Prompts, Output Control, Advanced) and the Help page keep their scroll position when you rotate the phone, fold or unfold it, or resize the window: the page stays where you were reading instead of jumping back to the top. (2026-12-24, #329)
