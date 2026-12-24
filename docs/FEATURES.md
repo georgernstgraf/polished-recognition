@@ -100,8 +100,9 @@ ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
 - Leaving the Workbench with Back no longer starts a dictation: the keyboard
   may stay or come back in the app you land in, but it arrives empty and idle
-  (nothing to send, ↺ live, `0:00`) — ready for pasting or typing; ↺ starts a
-  take deliberately. An ordinary focus anywhere still records as before.
+  (nothing to send, the New-take button live, `0:00`) — ready for pasting or
+  typing; the New-take button starts a take deliberately. An ordinary focus
+  anywhere still records as before.
   (2026-12-12, #284)
 
 - The keyboard's top-row gear is gone: the button there now opens the
@@ -211,7 +212,7 @@ ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
   instead). (2026-11-28, #219)
 - An untouched recording — the keyboard came up, nothing was dictated into it — is
   silently discarded at an app switch: no saved toast, no Workbench entry, in
-  both keep configurations. A recording you touched (⏸/↺/X) or one holding at least
+  both keep configurations. A recording you touched (pause, New-take, X) or one holding at least
   3 s of audio is still secured like before. (2026-12-01, #233)
 - Entering another app while a take is paused no longer stalls the keyboard — the take
   is secured in the Workbench and a fresh recording starts immediately. (2026-11-27, #217)

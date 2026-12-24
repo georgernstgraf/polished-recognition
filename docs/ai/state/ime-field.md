@@ -3,13 +3,22 @@ type: State
 title: Project State — IME and the Target Field
 description: The keyboard surface, its output control, the palette and the dictation transcript.
 tags: [knowledge, state, ime-field]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-24T12:02:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-24T12:02:00Z }
-sources: ["#333", "#319", "#318", "#314", "#308", "#304", "#232", "#231", "#229", "#222", "#213"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-24T18:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-24T18:00:00Z }
+sources: ["#334", "#333", "#319", "#318", "#314", "#308", "#304", "#232", "#231", "#229", "#222", "#213"]
 status: stable
 ---
 
 # Project State — IME and the Target Field
+
+## #334 — IME-Pause-Knopf: ruhige 30-%-Scheibe in IDLE/PAUSED, `ic_resume` entfernt (2026-12-24, umgesetzt; Owner-Gerätecheck offen)
+
+- **Code-Commit:** `3c5e3f9` (Code + Tests + `ic_resume`-Löschung); Doku/Mockup/Screenshots in den folgenden #334-Commits.
+- **Was:** `PulseAlphaPolicy.CALM = 0.3f` — IDLE/PAUSED pinnen die Innen-Scheibe auf 30 % (vorher `FULL`); `PulseColorPolicy.target(state, calmBase, foregroundBase, pulse)` nimmt die getrennte ruhige Basis (`colorForeground` via `themeColorStateList(android.R.attr.colorForeground)`, Q2: am SDK geprüft, nicht als `textColorPrimary` angenommen) und lässt PROCESSING auf `textColorPrimary`/halber Deckung und RECORDING auf `recording_pulse_red` unverändert. `PolishedVoiceInputIME.applyUiState` setzt in IDLE `pr.setImageDrawable(pauseIndicator)` statt `setImageResource(R.drawable.ic_resume)`; `applyAlpha()` konfiguriert den Drawable in allen Zuständen (IDLE == PAUSED byte-gleich: Ring `textColorPrimary` `0xFF`, Scheibe `colorForeground` @ 0,3 = 77/255). `res/drawable/ic_resume.xml` gelöscht; `ic_pause.xml` bleibt XML-Fallback (`android:src`, `android:tint="?android:attr/textColorPrimary"`); Layout-Kommentar, `strings.xml`-Kommentar und alle ↺-/`ic_resume`-Kommentare in `PolishedVoiceInputIME`, `AutoStartPolicy`, `VoiceSessionController`, Tests gesweept. Content-Descriptions/Click-Pfade unverändert (`ime_new_take_desc`/„New take", `ime_resume_desc`/„Resume").
+- **Tests:** `PulseAlphaPolicyTest` (PAUSED/IDLE → `CALM` 0,3, `FULL` 1f), `PulseColorPolicyTest` (4-Argument-Signatur: RECORDING rot, IDLE/PAUSED `calmBase`, PROCESSING `foregroundBase`), `PauseIndicatorDrawableTest` (PAUSED/IDLE-Semantik 30 %), `ImeBlinkScopeTest` (PAUSED/Restored: `innerColour` = `colorForeground`, `innerAlpha` 0,3, `innerArgb` == `@color/line`; IDLE: `PauseIndicatorDrawable`, identischer Zustand wie PAUSED, `ime_new_take_desc`, Tap zählt Start; Tint-Test erwartet `colorForeground`), `ImeThemeTest` (`Theme_Material_Light`-Wrapper, Guard `colorForeground != textColorPrimary`, Ring `textColorPrimary`, Scheibe `colorForeground` @ 0,3), `ImePauseButtonLayoutTest` (Kommentar; XML-Pins unverändert), `PulseColorPolicyTest`-Nachbarn.
+- **Doku/Mockup:** `docs/design/ui/ime.html` (`icon.paused::after` `opacity:.3`, Captions: pausiert/IDLE ruhige 30-%-Scheibe im opaken Ring, kein Resume-Symbol), `README.md`-Puls-Zeile ergänzt, `docs/FEATURES.md` Z. 103/214 ohne ↺-Glyph (der #334-Satz folgt erst beim Issue-Abschluss); `CONVENTIONS.md` (Icon-Liste, Blink-Regel), `ARCHITECTURE.md` (#304/#334-Absatz, `applyAlpha`-Farbrollen), `decisions/ime-field.md` + `DECISIONS.md`, `pitfalls/ime-field.md` (Puls-Pin, Tint, `colorForeground`-Rolle), `HANDOFF`/`STATE`.
+- **Verifikation:** Zielklassen erzwungen grün, volle Suite `./gradlew test lintDebug --rerun-tasks --no-build-cache --no-configuration-cache`, `assembleRelease`, vier Doku-Gates, Grep-Gates (`ic_resume`/↺), pre-push; Screenshot-Lauf `scripts/screenshots.sh --serial emulator-5556 --out docs/img`.
+- **Owner-Check (offen, `owner-verdict`):** hell + dunkel: im Leerlauf bei `0:00` ruhige 30-%-Scheibe im voll deckenden Ring, kein ↺; nach Pause dieselbe ruhige Scheibe, Send aktiv; nach Fortsetzen roter pulsierender Kreis; Verarbeiten pulsierender Vordergrund-Halbkreis.
 
 ## #333 — Alle Toasts = Android-System-Toasts, eine Linien-Rolle, Platzhalter (2026-12-24, umgesetzt — am 2026-12-24 vom Owner abgenommen und GESCHLOSSEN)
 

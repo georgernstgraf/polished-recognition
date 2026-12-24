@@ -3,9 +3,9 @@ type: Decisions
 title: Decisions — IME and the Target Field
 description: The keyboard surface: its bar, icons and pulse, keyboard switching, the composing region, insertion, spacing and line wrap.
 tags: [knowledge, decisions, ime-field]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-22T02:55:49Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
-sources: ["#323", "#314", "#308", "#304", "#232", "#231", "#230", "#229"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-24T18:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-24T18:00:00Z }
+sources: ["#334", "#323", "#314", "#308", "#304", "#232", "#231", "#230", "#229"]
 status: stable
 ---
 
@@ -14,6 +14,14 @@ status: stable
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
 *Für #333 (alle Toasts = Android-System-Toasts, eine Linien-Rolle, neue Platzhalter) siehe [foundations.md](foundations.md).*
+
+## 2026-12-24: #334 — IME-Pause-Knopf: ruhige 30-%-Scheibe in IDLE/PAUSED, `ic_resume` gelöscht
+
+- **Choice**: Die Innen-Scheibe des `PauseIndicatorDrawable` bekommt in den ruhigen Zuständen (IDLE, PAUSED) 30 % Deckung ([PulseAlphaPolicy.CALM]) in der exakten Rolle der #333-Linie: `colorForeground` des Theme-Kontexts (`themeColorStateList(android.R.attr.colorForeground).defaultColor`), nicht angenommen gleich `textColorPrimary` (Q2 am SDK geprüft: DeviceDefault aliast beide, `Theme.Material` trennt sie — das Test-Wrapper-Theme ist deshalb `Theme_Material_Light`, dessen `colorForeground` schwarz und `textColorPrimary` 87 %-Schwarz ist; der Guard `colorForeground != textColorPrimary` macht den Pin nicht vakuos). Der Ring bleibt voll deckend in `textColorPrimary` (`PauseIndicatorDrawable.RING_ALPHA = 0xFF`). IDLE zeichnet denselben Drawable wie PAUSED (byte-gleiche Ring-/Scheibenfarbe und Alpha); `ic_resume.xml` ist gelöscht, `ic_pause.xml` bleibt XML-Fallback (`android:src`, Tint). `PulseColorPolicy.target(state, calmBase, foregroundBase, pulse)`: RECORDING → rot, IDLE/PAUSED → `calmBase`, PROCESSING → `foregroundBase` (unverändert). Content-Descriptions/Click-Pfade (`ime_new_take_desc`/„New take", `ime_resume_desc`/„Resume") unverändert.
+- **Reason**: Owner-Aside/Q1/Q2 (#334): die volle 100-%-Scheibe im opaken Ring „schrie" den Owner an; gewünscht ist exakt die #333-Linienrolle bei 30 % nur für die Innen-Scheibe, der Ring bleibt wie die übrigen IME-Icons opak. Der Schnörkel (Kreis mit Pfeil, `ic_resume`) im IDLE-Zustand verschwindet; IDLE sieht aus wie PAUSED.
+- **Tradeoff**: OEM-Skins können `colorForeground` und `textColorPrimary` unabhängig überschreiben; das Design bleibt exakt `colorForeground` @ 30 % (= `@color/line`), der Ring `textColorPrimary`. `XmlColorPolicyTest` Regel 6 verbietet `R.color.line` in Kotlin — die Farbe wird über `themeColorStateList` aufgelöst, die 30 % leben in `PulseAlphaPolicy.CALM`; die Allowlist bleibt unangetastet.
+- **Verification**: Zielklassen `PulseAlphaPolicyTest`, `PulseColorPolicyTest`, `PauseIndicatorDrawableTest`, `ImeBlinkScopeTest`, `ImeThemeTest`, `ImePauseButtonLayoutTest` erzwungen grün (IDLE/PAUSED-Innenalpha 0,3/77, `innerArgb` == `@color/line`, IDLE-Drawable == PAUSED-Drawable, `Theme_Material_Light`-Guard); volle Suite/Lint/Release, vier Doku-Gates, Grep-Gates (kein `ic_resume`/↺ mehr), Screenshot-Lauf, pre-push.
+- **Owner-Check (offen, `owner-verdict`)**: hell + dunkel: im Leerlauf bei `0:00` ruhige 30-%-Scheibe im voll deckenden Ring, kein ↺; nach Pause dieselbe ruhige Scheibe, Send aktiv; nach Fortsetzen roter pulsierender Kreis; Verarbeiten pulsierender Vordergrund-Halbkreis.
 
 ## 2026-12-20: #308 — IME-Oberzeile als FlexRow, einzeilige Landscape-Leiste, geteilter Sprach-Dropdown, Ring volldeckend
 

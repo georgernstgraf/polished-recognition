@@ -128,7 +128,7 @@ device) never need that permission.
 - **Discard is its own button** — the trash icon clears the audio and timer without leaving the keyboard, so throwing a take away never costs you the way back
 - **Dictation survives keyboard switches** — while you type on the other keyboard the recording is preserved (paused); switching back auto-resumes and appends to the same audio
 - **Live stage display** — shows exactly what's happening: *Recording*, *Transcribing (STT)*, *Polishing (LLM)*
-- **Recording pulse** — the pause button shows a red, pulsing inner circle inside a ring while you dictate
+- **Recording pulse** — the pause button shows a red, pulsing inner circle inside a ring while you dictate; in pause and in the idle bar (`0:00`) it rests as a calm 30 % disc inside the same ring
 - **Works in any app** — any text field, any app, no integration needed; in a numbers-only field (phone, date, time) the typing keyboard comes up instead (switch back to Polished after you leave that field)
 
 ### Your pipeline, your rules
