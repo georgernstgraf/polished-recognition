@@ -3,13 +3,19 @@ type: State
 title: Project State — IME and the Target Field
 description: The keyboard surface, its output control, the palette and the dictation transcript.
 tags: [knowledge, state, ime-field]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-23T21:20:42Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-23T21:20:42Z }
-sources: ["#318", "#314", "#308", "#304", "#232", "#231", "#229", "#222", "#213"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-24T11:44:23Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-24T11:44:23Z }
+sources: ["#319", "#318", "#314", "#308", "#304", "#232", "#231", "#229", "#222", "#213"]
 status: stable
 ---
 
 # Project State — IME and the Target Field
+
+## #319 — ImeThemeTrace auf die Farbrollen aufgeräumt (2026-12-24, umgesetzt)
+
+- **Was:** `ImeThemeTrace.log` schreibt nur noch `event`, `night`, `density` und die Framework-Farbrollen (`colorBackground`, `textColorPrimary`/`Secondary`/`Tertiary`/`PrimaryInverse`, `colorControlNormal`/`Activated`, `colorAccent`, `colorForeground`); die schwere `listDivider`-Rasterdiagnostik (`divider`/`sample`/`raster`, Bitmap-Allokationen, Pixel-Schleifen, `"%.1f".format`) und der `base:`-Vergleich gegen `Theme.DeviceDefault.DayNight` sind gelöscht; `argb()` formatiert mit `String.format(Locale.ROOT, "#%08X", value)`. `PolishedVoiceInputIME.onConfigurationChanged` loggt mit `uiContext ?: this` (dasselbe Muster wie `applyAlpha()`), `onCreate` bleibt beim Service-Kontext. Keine Verhaltensänderung an der Tastatur.
+- **Tests:** `ImeThemeTest` — Rollenliste ohne `listDivider=`, Negativ-Pins gegen `listDivider=`/`coverage=`/`intrinsic=`/`base:`, neuer Locale-Test (`Locale.GERMANY` ⇒ keine Komma-Dezimalzahlen, `finally` restauriert), neuer Theme-Quell-Test (`onConfigurationChanged` trägt die Wrapper-Werte aus `uiContext`) plus Fallback-Test ohne Input-View.
+- **Verifikation:** Zieltest `ImeThemeTest`, volle Suite `./gradlew test lintDebug`, `assembleRelease`, vier Doku-Gates, pre-push grün; kein `docs/FEATURES.md`-Satz, kein Version-Bump/Release.
 
 ## #318 — Robolectric-Pins für OxygenOS-Wrapper und undurchsichtige Tastaturwurzel (2026-12-23, trivial direkt umgesetzt und GESCHLOSSEN)
 
@@ -18,7 +24,7 @@ status: stable
 
 ## #314 — Welle 0/2: Die Tastatur trägt das App-Theme, Systemfarben statt Palette (2026-12-21, umgesetzt — am Gerät abgenommen und GESCHLOSSEN)
 
-- **Welle 0:** `PolishedVoiceInputIME.onCreate` ruft `setTheme(R.style.Theme_PolishedRecognition_Plain)` vor `super.onCreate()`; `ImeThemeTrace` schreibt `theme-colors` (Modus, Framework-Rollen, rasterisierter `listDivider`, `Theme.DeviceDefault.DayNight`-Basis) bei Start und `onConfigurationChanged`. Probe auf 7T/A03/Pixel 10a in hell + dunkel (Zahlen und Screenshots in den Issue-Kommentaren). `ImeThemeTest`/`ImeLanguageDropdownTest` decken das Setzen/den Theme-Row; die #44-Schwarz-auf-Weiß-Zeile ist weg.
+- **Welle 0:** `PolishedVoiceInputIME.onCreate` ruft `setTheme(R.style.Theme_PolishedRecognition_Plain)` vor `super.onCreate()`; `ImeThemeTrace` schrieb `theme-colors` (Modus, Framework-Rollen, damals zusätzlich rasterisierter `listDivider` und `Theme.DeviceDefault.DayNight`-Basis) bei Start und `onConfigurationChanged`; seit #319 nur noch die Farbrollen. Probe auf 7T/A03/Pixel 10a in hell + dunkel (Zahlen und Screenshots in den Issue-Kommentaren). `ImeThemeTest`/`ImeLanguageDropdownTest` decken das Setzen/den Theme-Row; die #44-Schwarz-auf-Weiß-Zeile ist weg.
 - **Welle 2:** `ime_voice_input.xml` + `layout-land` ohne `@color/`-Verweise: Wurzel `?android:attr/colorBackground` (opak), Texte/Icons `?android:attr/textColorPrimary`, LLM-Checkbox ohne `buttonTint` (nativ, Owner-Entscheid 4). `ime_scrollbar_thumb` = `?android:attr/colorControlNormal` (Q4). `applyAlpha()` liest nur `textColorPrimary` aus dem Theme-Kontext und `recording_pulse_red` aus `R.color`; die redundanten `setTextColor`/`imageTintList`-Zeilen sind gelöscht, Puls + PAUSED-Restore bleiben. Die vier IME-Rollen (`recording_overlay`, `recording_text_primary`, `recording_icon_tint`, `recording_divider`) sind aus beiden `colors.xml` gelöscht; Allow-Liste nur noch `recording_pulse_red` + Toast-Palette (Q2 „Bleiben"). **7T-Befund:** OxygenOS hält die Framework-Attribute des Service-Theme nach einem Live-Moduswechsel stale — `onCreateInputView` inflatiert deshalb mit frischem `ContextThemeWrapper` (`uiContext`), `applyAlpha` nutzt ihn; A03/Pixel aktualisieren selbst. `ImeBlinkScopeTest` auf Theme-Auflösung und natives Checkbox umgestellt, `ImePauseButtonLayoutTest` auf `?android:attr/textColorPrimary`.
 - **Beobachtung außerhalb #314 (Pixel 10a, Android 17):** Edge-to-Edge schiebt den Settings-/Advanced-Titel unter die Statusleiste — nicht angefasst, im Issue-Kommentar notiert. (Inzwischen umgesetzt in #317: [settings.md](settings.md) „#317".)
 - **Owner-Verdikt (2026-12-21, OnePlus 7T `f6de166c` + Samsung A03 `R7SRB06XF5K`, hell + dunkel): abgenommen** — die Tastatur trägt das App-Theme, der Sprach-Dropdown ist in beiden Modi lesbar, der Live-Hell/Dunkel-Wechsel am 7T zeigt kein Stale-Theme (frischer `ContextThemeWrapper`), LLM-Checkbox nativ, Scrollbalken-Daumen sichtbar; Checkliste inkl. Live-Wechsel erfüllt. Schlussbericht 7919907126, `owner-verdict`-Label entfernt, Issue mit diesem Commit geschlossen.

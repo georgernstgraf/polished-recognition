@@ -1,5 +1,12 @@
 # Persistence Log
 
+## 2026-12-24 — #319 ImeThemeTrace aufgeräumt (Pre-Close-Persistenz)
+
+- **Umsetzung:** `service/ImeThemeTrace.kt` auf Modus + die neun Farbrollen reduziert: `divider`/`sample`/`raster` gelöscht (keine Bitmap-Allokation mehr), `listDivider=`-Feld und `base:`-Block (Welle-0-Sonde gegen `Theme.DeviceDefault.DayNight`) entfernt, Imports bereinigt (inkl. `android.view.ContextThemeWrapper`, N1), `argb()` via `String.format(Locale.ROOT, "#%08X", value)`, KDoc auf Modus + Farbrollen eingedampft. `PolishedVoiceInputIME.onConfigurationChanged` loggt `uiContext ?: this` (Muster `applyAlpha`), `onCreate` bleibt beim Service-Kontext. `ImeThemeTest` um Negativ-Pins, Locale-Test (`Locale.GERMANY`, `finally` restauriert) und Theme-Quell-Test (Wrapper-`Theme_Material` + Fallback ohne Input-View) erweitert. Keine Verhaltensänderung an der Tastatur.
+- **Verifikation:** Zieltest `ImeThemeTest` (`--rerun-tasks`), `./gradlew test lintDebug --rerun-tasks --no-build-cache --no-configuration-cache`, `assembleRelease`, vier Doku-Gates (`check-docs.py`, `check_docs_test.py`, `check-ui-mockup.py`, `check_ui_mockup_test.py`) und pre-push grün.
+- **Update** [state/ime-field.md](state/ime-field.md) — neuer Abschnitt `#319`, #314-Welle-0-Bullet auf den Trace-Stand korrigiert; [state/index.md](state/index.md) (ime-field 27 → 28 sections); [index.md](index.md) (state 144 → 145 sections); [STATE.md](STATE.md) — Statuszeile + Pending-Eintrag `#319`; [HANDOFF.md](HANDOFF.md) — neuer Tageseintrag.
+- **No change**: `docs/FEATURES.md` (nicht user-visible), Version/Tag/Release, `owner-verdict`, Screenshots, [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md), [PITFALLS.md](PITFALLS.md), [DOMAIN.md](DOMAIN.md), [HISTORY.md](HISTORY.md), `decisions/ime-field.md`/`pitfalls/ime-field.md` (Messbefund bleibt gültig).
+
 ## 2026-12-24 — #329 Owner nimmt ab („Passt, ich habe es mir gerade angeschaut, das ist abgenommen."), Issue geschlossen (closing)
 
 - **Owner-Verdikt (2026-12-24):** #329 ist am OnePlus 7T (Wireless-ADB `10.8.0.28:38921`, Release 1.8.0/10800, `lastUpdateTime` 2026-12-24 12:18:27) abgenommen; `owner-verdict`-Label entfernt, Issue mit diesem Commit geschlossen (closing), Pipeline-State archiviert. Pipeline: Ride-on (leeres Frage-Sieb), Plan-Review Runde 1/5 approved (4 non-blocking), Code-Review Runde 3/5 approved (B1 Tablet-Nachweis per DecorView-Hash-Neuerstellung), Post-Flight erzwungen grün (1766 Tests/0 Fehler, Lint sauber, Doku-Gates grün).
