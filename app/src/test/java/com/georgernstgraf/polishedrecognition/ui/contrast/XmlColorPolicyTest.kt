@@ -540,11 +540,9 @@ class XmlColorPolicyTest {
         /** Files exempt from rule 1 (launcher icon + the status-bar notification icon). */
         val RAW_LITERAL_ALLOWED = setOf("ic_launcher_foreground.xml", "ic_notification_mic.xml")
 
-        /** The final allow-list (#314 owner decision 3, Q2). */
+        /** The final allow-list (#314 owner decision 3; #333 removed the toast strip pair). */
         val OWNED_COLOURS = setOf(
             "recording_pulse_red",
-            "toast_strip_background",
-            "toast_strip_text",
         )
 
         const val LINE_ROLE = "line"

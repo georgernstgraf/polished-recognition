@@ -6,8 +6,10 @@
       XmlColorPolicyTest (rules 1-7):
 
         recording_pulse_red       the recording red (owner decision 3)
-        toast_strip_background    the owned toast strip (Q2: stays — the
-        toast_strip_text          platform-toast look in both modes)
+
+      #333: the toast-strip pair is gone — all toasts are Android system toasts
+      (owner decision Q1), and lines/borders use the theme-derived role
+      res/color/line.xml instead of an own colour.
     -->
 
 
@@ -18,11 +20,4 @@
          (the old #C62828 read washed-out). Owner decision 3 (#314): the
          recording red stays our colour. -->
     <color name="recording_pulse_red">#D50000</color>
-
-    <!-- #222/#314 Q2: the owned toast strip — the platform-toast look (dark
-         pill, light text) in BOTH modes, because it must read as the same
-         message channel on every host. Q2 "stays": the probe showed the pill
-         readable on both devices in both modes. -->
-    <color name="toast_strip_background">#E6212121</color>
-    <color name="toast_strip_text">#F0F0F3</color>
 </resources>

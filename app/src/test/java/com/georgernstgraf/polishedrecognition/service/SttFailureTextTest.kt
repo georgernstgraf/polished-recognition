@@ -54,15 +54,14 @@ class SttFailureTextTest {
             )
         )
 
-        // the hint says what happens next, the detail says what broke — and
-        // neither sentence pretends the dictation is lost
-        assertThat(text).isEqualTo(
-            service.getString(R.string.ime_stt_offline) + "\n" + "No usable network — saved for later"
-        )
+        // #333 (Q6): the toast carries the short error-class label only; the
+        // technical cause goes to the log (not asserted here).
+        assertThat(text).isEqualTo(service.getString(R.string.ime_stt_offline))
+        assertThat(text).doesNotContain("No usable network — saved for later")
     }
 
     @Test
-    fun `a budget refusal shows the hint plus the provider's own sentence`() {
+    fun `a budget refusal shows the short label without the provider sentence`() {
         val text = service.failureText(
             SttRequestRunner.SttRequestException(
                 "HTTP 429 — ExceededBudget: User=grafg over budget. Spend=5.0006, Budget=5.0",
@@ -71,33 +70,28 @@ class SttFailureTextTest {
             )
         )
 
-        // #75: "HTTP 429" alone told the user nothing — the hint names the
-        // action, the detail carries the provider's own words verbatim
-        assertThat(text).isEqualTo(
-            service.getString(R.string.ime_stt_budget_exhausted) +
-                "\n" +
-                "HTTP 429 — ExceededBudget: User=grafg over budget. Spend=5.0006, Budget=5.0"
-        )
+        assertThat(text).isEqualTo(service.getString(R.string.ime_stt_budget_exhausted))
+        assertThat(text).doesNotContain("HTTP 429")
     }
 
     @Test
-    fun `an auth failure shows the hint plus the technical detail`() {
+    fun `an auth failure shows the short label without the technical detail`() {
         val text = service.failureText(
             SttRequestRunner.SttRequestException("fragment 3/7: HTTP 401", 401, SttFailure.AUTH)
         )
 
-        assertThat(text).isEqualTo(
-            service.getString(R.string.ime_stt_token_rejected) + "\n" + "fragment 3/7: HTTP 401"
-        )
+        assertThat(text).isEqualTo(service.getString(R.string.ime_stt_token_rejected))
+        assertThat(text).doesNotContain("fragment 3/7")
     }
 
     @Test
-    fun `a transient failure shows the detail alone`() {
+    fun `a transient failure falls back to the generic label not the detail`() {
         val text = service.failureText(
             SttRequestRunner.SttRequestException("HTTP 503", 503, SttFailure.TRANSIENT)
         )
 
-        assertThat(text).isEqualTo("HTTP 503")
+        assertThat(text).isEqualTo(service.getString(R.string.ime_error))
+        assertThat(text).doesNotContain("HTTP 503")
     }
 
     @Test
@@ -120,12 +114,7 @@ class SttFailureTextTest {
             )
         )
 
-        // hint names the action, detail says the audio is safe — and the text
-        // never claims the dictation failed
-        assertThat(text).isEqualTo(
-            service.getString(R.string.ime_stt_local_network) +
-                "\n" +
-                "Local network access not granted — saved for later"
-        )
+        assertThat(text).isEqualTo(service.getString(R.string.ime_stt_local_network))
+        assertThat(text).doesNotContain("Local network access not granted — saved for later")
     }
 }

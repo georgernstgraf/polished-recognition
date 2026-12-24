@@ -340,13 +340,14 @@ class ImeWorkbenchHandoverTest {
         inputView()
         pauseViaSnapshot("com.example.chat", durationMs = 3400, touched = false)
 
+        ShadowToast.reset()
         val intent = tap()
 
         assertThat(intent.getBooleanExtra(WorkbenchActivity.EXTRA_CONTINUE_TAKE, false)).isTrue()
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
         assertThat(controller.pausedPackage()).isEqualTo("com.example.chat")
         assertThat(service.kickedRecovery).isEmpty()
-        assertThat(service.toastStripText()?.toString() ?: "").isEmpty()
+        assertThat(ShadowToast.getTextOfLatestToast()).isNull()
         // The take is intact (restore() consumed the snapshot pair into the
         // spool): its audio is still there, nothing was salvaged away.
         assertThat(controller.recordedDurationMs()).isEqualTo(3400)

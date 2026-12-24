@@ -259,7 +259,7 @@ class AdvancedActivity : Activity() {
 
     private fun reportExportFailure(cause: Throwable) {
         Log.w(TAG, "config export failed", cause)
-        Toasts.show(this, getString(R.string.config_export_failed, cause.message ?: "unknown error"))
+        Toasts.show(this, getString(R.string.config_export_failed))
     }
 
     /**
@@ -323,7 +323,7 @@ class AdvancedActivity : Activity() {
 
     private fun reportImportFailure(cause: Throwable) {
         Log.w(TAG, "config import failed", cause)
-        Toasts.show(this, getString(R.string.config_import_failed, cause.message ?: "unknown error"))
+        Toasts.show(this, getString(R.string.config_import_failed))
     }
 
     // The classic Activity result route — no androidx ActivityResult API

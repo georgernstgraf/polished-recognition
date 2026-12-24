@@ -18,6 +18,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowToast
 import java.io.File
 
 /**
@@ -143,6 +144,7 @@ class ImeNumberFieldSwitchTest {
     fun `a digit field without a target stays silent - no switch, no settings dialog, no start`() {
         service.target = null
         service.onCreateInputView()
+        ShadowToast.reset()
         service.onStartInput(digitField(), false)
         service.onStartInputView(digitField(), false)
         idle()
@@ -153,7 +155,7 @@ class ImeNumberFieldSwitchTest {
         assertThat(service.lastEntryAction).isEqualTo(EntryAction.NONE)
         assertThat(traceFile().readLines().filter { it.contains("numberField switch=none") })
             .hasSize(1)
-        assertThat(service.toastStripText()?.toString() ?: "").isEmpty()
+        assertThat(ShadowToast.getTextOfLatestToast()).isNull()
     }
 
     /**

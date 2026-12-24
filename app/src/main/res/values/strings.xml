@@ -118,7 +118,7 @@
     <string name="reset_prompt">Reset</string>
     <string name="prompt_variables" translatable="false">Variables:</string>
     <string name="enable_voice_keyboard">Enable Voice Keyboard (IME)</string>
-    <string name="voice_keyboard_hint">Enable “Polished Recognition” in the on-screen keyboard list, then choose it as the voice input in your keyboard’s settings (HeliBoard, Fossify Keyboard, or OpenBoard).</string>
+    <string name="voice_keyboard_hint">Enable Polished as voice keyboard in settings.</string>
     <string name="voice_input_info_message" translatable="false">Polished Recognition works with English prompts, so enter your target language in English (e.g. "German" not "Deutsch").\n\nFull setup guide:\n<a href="https://github.com/georgernstgraf/polished-recognition#readme">github.com/georgernstgraf/polished-recognition#readme</a>\n\nMade with love by Georg Graf 💙</string>
 
     <string name="about_title">About</string>
@@ -154,7 +154,7 @@
     <!-- #219: the quoted words must let the user FIND the checkbox — they are
          a short reference to cross_app_keep ("Keep dictations discarded by an
          app switch in the Workbench"). -->
-    <string name="ime_leftover_discarded">Dictation into %1$s was discarded — enable \u201eKeep dictations discarded by an app switch\u201c in Settings \u2192 Advanced to save them in the future.</string>
+    <string name="ime_leftover_discarded">Dictation from %1$s discarded (keep-off in Advanced).</string>
     <string name="ime_leftover_unknown_app">unknown app</string>
     <string name="ime_pause_resume_hint">Pause / resume — recorded audio is kept</string>
     <string name="ime_flush_hint">Discard — clear audio and timer, stay here</string>
@@ -162,18 +162,18 @@
     <string name="ime_delete_word_desc">Delete last word</string>
     <string name="ime_error">Transcription failed</string>
     <!-- #183: STT failure classes that need a user action, shown before the technical detail. -->
-    <string name="ime_stt_token_rejected">STT token rejected — update it in Settings, then send again</string>
-    <string name="ime_stt_unusable_response">The STT server answered unusably — the audio is kept, send again to retry</string>
+    <string name="ime_stt_token_rejected">Token rejected — update in Settings</string>
+    <string name="ime_stt_unusable_response">Server error — audio kept</string>
     <!-- #75: the provider's own spend/quota refusal — only the user can clear it. -->
-    <string name="ime_stt_budget_exhausted">Provider budget exhausted — top up or switch provider</string>
+    <string name="ime_stt_budget_exhausted">Budget exhausted</string>
     <!-- #186: no request went out — the audio is saved and heals by itself. -->
-    <string name="ime_stt_offline">Offline — saved, will transcribe when online</string>
+    <string name="ime_stt_offline">Offline — saved</string>
     <!-- #246: targeting 37 — LAN endpoints need Android 17's local-network
          permission; the audio is saved and transcribes once granted. Loopback
          (localhost/127.0.0.1) never needs it. -->
-    <string name="ime_stt_local_network">Local network access not granted — allow it in Providers, then send again</string>
+    <string name="ime_stt_local_network">Local network permission missing</string>
     <!-- #186: a raw-mode rescue is not a completion — say where the rest waits. -->
-    <string name="ime_rescue_saved">The recording is saved in the Workbench — Retry STT there.</string>
+    <string name="ime_rescue_saved">Saved — Retry STT in Workbench.</string>
     <string name="ime_mic_blocked">Microphone unavailable — tap the mic to start again</string>
     <!-- #207: an unreadable send holds its result instead of dropping it. The
          first toast says the text is waiting for a readable field; the second
@@ -325,6 +325,6 @@
         <item quantity="one">Config imported — %1$d setting</item>
         <item quantity="other">Config imported — %1$d settings</item>
     </plurals>
-    <string name="config_export_failed">Export failed: %1$s</string>
-    <string name="config_import_failed">Import failed: %1$s</string>
+    <string name="config_export_failed">Export failed</string>
+    <string name="config_import_failed">Import failed</string>
 </resources>

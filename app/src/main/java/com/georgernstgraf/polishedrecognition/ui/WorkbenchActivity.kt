@@ -169,13 +169,6 @@ class WorkbenchActivity : Activity() {
 
     private lateinit var rawField: EditText
 
-    /**
-     * #222: the owned toast strip host — attached in onCreate, detached in
-     * onDestroy. Internal: the test window into the owned toasts (the
-     * ShadowToast shadow never sees a strip message).
-     */
-    internal var toastStripHost: WorkbenchToastStripHost? = null
-
     /** #178: Polished is read-only — the pipeline owns it, the user promotes it. */
     private lateinit var polishedField: TextView
     private lateinit var positionLabel: TextView
@@ -219,7 +212,7 @@ class WorkbenchActivity : Activity() {
      * #244 (share wave): the chooser's callback receiver — a PRIVATE,
      * NOT_EXPORTED broadcast receiver registered once in onCreate and
      * unregistered once in onDestroy (the field-grown pattern of
-     * [toastStripHost]). It reads BOTH callback payload forms with the
+     * [lastShareReceiver]). It reads BOTH callback payload forms with the
      * API-35 guard (see [readChosenComponent]) and persists the chosen
      * app's package name (for the icon) AND its full flattened component
      * (#263, for the direct send of #264) — then repaints the pair.
@@ -496,12 +489,6 @@ class WorkbenchActivity : Activity() {
         // app's logo immediately — the receiver only paints on the NEXT
         // chooser callback.
         renderShareTarget()
-        // #222: the owned toast strip — an overlay on the activity's content
-        // root, anchored by ToastStripPolicy at ~60 % of the usable height.
-        // Attached here (the overlay must exist before any recovery toast),
-        // detached in onDestroy so a recreated instance never inherits a
-        // stale host entry and a visible strip dies with the window.
-        toastStripHost = WorkbenchToastStripHost(this).also { it.attach() }
         wireActions()
     }
 
@@ -618,10 +605,6 @@ class WorkbenchActivity : Activity() {
         // #244 (share wave): the callback receiver dies with the window —
         // exactly once, symmetric to the onCreate registration.
         runCatching { unregisterReceiver(lastShareReceiver) }
-        // #222: the strip overlay dies with the window (detach hides a
-        // visible strip immediately and unregisters the host).
-        toastStripHost?.detach()
-        toastStripHost = null
         draftHandler.removeCallbacks(draftSave)
         polishJob?.cancel()
         rawTop.stopRotation()
@@ -681,12 +664,6 @@ class WorkbenchActivity : Activity() {
         WindowCompat.getInsetsController(window, anchor)
             ?.hide(WindowInsetsCompat.Type.ime())
     }
-
-    /**
-     * #222: the current strip text — the test window into the owned toasts
-     * (the ShadowToast shadow never sees a strip message).
-     */
-    internal fun toastStripText(): CharSequence? = toastStripHost?.currentText
 
     // --- #185/#188: leftover recovery -----------------------------------------
 

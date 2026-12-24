@@ -21,6 +21,7 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -51,7 +52,6 @@ import com.georgernstgraf.polishedrecognition.pipeline.SttFailure
 import com.georgernstgraf.polishedrecognition.pipeline.SttRequestRunner
 import com.georgernstgraf.polishedrecognition.pipeline.TranscriptionPipeline
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
-import com.georgernstgraf.polishedrecognition.ui.ImeToastStripHost
 import com.georgernstgraf.polishedrecognition.ui.LanguageDropdownAdapter
 import com.georgernstgraf.polishedrecognition.ui.LanguageDropdownLayout
 import com.georgernstgraf.polishedrecognition.ui.PermissionTrampolineActivity
@@ -88,12 +88,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
     /** #216: the last insets dispatched to the root (per-show diagnostic). */
     private var lastWindowInsets: WindowInsetsCompat? = null
 
-    /**
-     * #222: the owned toast strip inside the input view — created with the
-     * input view, cancelled when the keyboard hides, detached on destroy.
-     * Test window: [toastStripText].
-     */
-    internal var toastStrip: ImeToastStripHost? = null
     private var rowTop: View? = null
     private var rowButtons: View? = null
     private var sendButton: ImageButton? = null
@@ -332,17 +326,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
         val view = LayoutInflater.from(themed).inflate(R.layout.ime_voice_input, null)
         rootView = view.findViewById(R.id.ime_root)
         applyImeWindowInsets(rootView!!)
-        // #222: the owned toast strip — DOCKED as the first child of the bar
-        // root, so the IME window's position anchors it above the voice bar
-        // (no screen math; see ToastStripPolicy). A re-created input view
-        // orphans the previous strip tree, so the old host is detached first:
-        // that hides a visible strip and unregisters it, and the fresh host
-        // takes over the one-alive slot.
-        toastStrip?.detach()
-        toastStrip = ImeToastStripHost(
-            this,
-            view.findViewById<LinearLayout>(R.id.ime_root),
-        ).also { it.attach() }
         // #165: the first DRAW of the input view is the only reliable "window
         // is on screen" signal — onWindowShown runs before mWindow.show() and
         // isInputViewShown() is mDecorViewVisible, set even earlier. The
@@ -809,11 +792,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
 
     override fun onStartInputView(info: android.view.inputmethod.EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        // #219: the input view is (about to be) visible — the toast host's
-        // attach window opens here again. Idempotent after a fresh
-        // [onCreateInputView] attach; a no-op attach never double-docks the
-        // strip. detachHost already concealed a visible strip.
-        toastStrip?.attach()
         // Rotation (#83 v3): same field, views rebuilt — freeze the session
         // in its state instead of tearing it down. `restarting` alone is
         // unreliable (Oplus rebinds with restarting=false on client-app
@@ -1162,16 +1140,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
-        // #222: a strip must not outlive the keyboard hide — the input view
-        // (and the strip docked inside it) leaves the screen. #219: the host
-        // DETACHES (not merely cancels): it must be registered exactly while
-        // the input view is visible. Staying registered rendered a toast fired
-        // while hidden (the #207 held-delivery/rescue toast can fire long
-        // after the hide) into the strip inside the invisible input view —
-        // the user saw nothing and the promised platform fallback never ran.
-        // A detached host falls back to the platform toast; the re-show
-        // re-attaches in [onStartInputView].
-        toastStrip?.detach()
         // Rotation (#83): the AudioRecord thread is view-independent and keeps
         // capturing — pausing here would punch a hole into the recording.
         // The app-scoped gate covers service recreation (#83 follow-up).
@@ -1453,15 +1421,20 @@ open class PolishedVoiceInputIME : InputMethodService() {
     }
 
     /**
-     * #183: the failure Toast text. The technical detail stays visible (the
-     * user must see WHAT broke — CONVENTIONS), prefixed with the actionable
-     * hint for the classes that have one (a dead token, an unusable response).
+     * #183/#333: the failure Toast text — a SHORT, visible error-class label
+     * (CONVENTIONS: the user must see WHAT broke, not only that something
+     * failed), never the technical detail. #333 (owner Q6): Android 12+ caps
+     * text toasts at two lines, so the technical `error.message` goes to the
+     * log only; the label stays within the short budget (ToastTextPolicyTest).
      */
     internal fun failureText(error: Throwable?): String {
-        val detail = error?.message ?: getString(R.string.ime_error)
+        val detail = error?.message
         val failure = (error as? SttRequestRunner.SttRequestException)?.failure
-        val hint = SttFailureText.resFor(failure) ?: return detail
-        return getString(hint) + "\n" + detail
+        if (detail != null || error != null) {
+            Log.w(TAG, "transcription failed (class=$failure): ${detail ?: "(no message)"}", error)
+        }
+        val hint = SttFailureText.resFor(failure) ?: return getString(R.string.ime_error)
+        return getString(hint)
     }
 
     /**
@@ -1496,9 +1469,10 @@ open class PolishedVoiceInputIME : InputMethodService() {
      *
      * #277: the hide has two exceptions, both about a message the user must
      * read. A HELD result (#207, the field was unreadable) and a RESCUE
-     * (#186, partial or empty) keep the keyboard up: their message lives in
-     * the IME window's toast strip (#222) and dies with the window, so hiding
-     * there would deliver the text (or the news about it) into nothing.
+     * (#186, partial or empty) keep the keyboard up. Since #333 the message
+     * is an Android system toast and would survive a hide — the #277
+     * condition stays deliberately unchanged (no behaviour change in #333;
+     * a later simplification is a separate follow-up).
      */
     internal fun handleCompletedSuccess(
         text: String,
@@ -1545,8 +1519,8 @@ open class PolishedVoiceInputIME : InputMethodService() {
         // #277: a clean send has nothing left to do on screen — close the
         // keyboard. `cancelPendingAutoStart` stays: an armed #165 auto-start
         // must not fire into the hidden window. The exceptions (held result,
-        // rescue message) keep the keyboard, because their message lives in
-        // the IME strip and would die with it.
+        // rescue message) keep the keyboard up — unchanged by #333 even though
+        // system toasts now survive a hide (Tracked as a possible follow-up).
         cancelPendingAutoStart()
         if (inserted && messages.isEmpty()) {
             ImeLifecycleTrace.log(
@@ -1746,22 +1720,20 @@ open class PolishedVoiceInputIME : InputMethodService() {
     }
 
     /**
-     * #222: the current strip text — the test window into the owned toasts
-     * (the ShadowToast shadow never sees a strip message).
-     */
-    internal fun toastStripText(): CharSequence? = toastStrip?.currentText
-
-    /**
-     * #186: the ONE Toast a rescued delivery shows — the actionable hint for
-     * the failure class (when it has one), the technical reason, and where the
-     * recording waits. Never a second, generic failure Toast: the text WAS
-     * saved, just not completely transcribed.
+     * #186/#333: the ONE Toast a rescued delivery shows — the KEY line first
+     * (where the audio waits, short: `ime_rescue_saved`), then the short
+     * error-class label (when there is one). Never a second, generic failure
+     * Toast: the text WAS saved, just not completely transcribed. The
+     * technical `partial.message` is persisted/logged elsewhere and does not
+     * go into the toast (Android 12+ truncates beyond two lines — owner Q6).
      */
     internal fun rescueText(partial: VoiceSessionController.Event.PartialInfo): String {
         val parts = mutableListOf<String>()
-        SttFailureText.resFor(partial.failure)?.let { parts += getString(it) }
-        partial.message?.takeIf { it.isNotBlank() }?.let { parts += it }
         parts += getString(R.string.ime_rescue_saved)
+        SttFailureText.resFor(partial.failure)?.let { parts += getString(it) }
+        partial.message?.takeIf { it.isNotBlank() }?.let {
+            Log.w(TAG, "rescued delivery (class=${partial.failure}): $it")
+        }
         return parts.joinToString("\n")
     }
 
@@ -2425,12 +2397,6 @@ open class PolishedVoiceInputIME : InputMethodService() {
     }
 
     override fun onDestroy() {
-        // #222: detach FIRST — the teardown salvages below (the #113
-        // clipboard toast, the held-delivery salvage) must go to the
-        // PLATFORM toast, because the IME window with the strip inside it
-        // is going away and a strip there would never be seen.
-        toastStrip?.detach()
-        toastStrip = null
         breathAnimator?.cancel()
         breathAnimator = null
         Toasts.cancelAll()
@@ -2481,6 +2447,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
     }
 
     companion object {
+        private const val TAG = "PolishedVoiceInputIME"
         private const val CHANNEL_ID = "voice_recognition_ime"
         private const val NOTIFICATION_ID = 1002
         private const val BREATH_FLOOR = 0.3f

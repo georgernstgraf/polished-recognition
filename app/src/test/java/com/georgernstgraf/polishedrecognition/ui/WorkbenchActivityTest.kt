@@ -1219,8 +1219,13 @@ class WorkbenchActivityTest {
         assertThat(saved.polished).isEqualTo("polished text")
         assertThat(saved.summary).isNull()
         assertThat(saved.summaryLanguage).isNull()
-        // The summary is the optional part — no error message for it.
-        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).isNull()
+        // The summary is the optional part — no error message for it. The
+        // polish result still auto-copies (the legitimate "Copied to
+        // clipboard" confirmation, a system toast since #333).
+        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            .isEqualTo("Copied to clipboard")
+        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            .isNotEqualTo("Polish failed")
         assertThat(activity.stamp()).doesNotContain("(")
     }
 
@@ -1593,9 +1598,11 @@ class WorkbenchActivityTest {
         activity.showNewest()
         activity.retryRunner = { false }
 
+        org.robolectric.shadows.ShadowToast.reset()
         activity.click(R.id.workbench_retry_stt)
 
-        assertThat(activity.toastStripText()).isEqualTo("A recovery is already running")
+        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            .isEqualTo("A recovery is already running")
     }
 
     /**
@@ -1617,13 +1624,15 @@ class WorkbenchActivityTest {
         assertThat(activity.findViewById<TextView>(R.id.workbench_empty_hint).text.toString())
             .isEqualTo("Transcribed — restore the text, share the audio, or dismiss.")
 
+        org.robolectric.shadows.ShadowToast.reset()
         activity.click(R.id.workbench_restore_text)
         idle()
 
         assertThat(DictationStore(context).loadAll().map { it.raw }).containsExactly("fertiger Text")
         assertThat(activity.raw().text()).isEqualTo("fertiger Text")
         assertThat(journal.recoverableSessions()).isEmpty()
-        assertThat(activity.toastStripText()).isEqualTo("Text restored to the Workbench")
+        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            .isEqualTo("Text restored to the Workbench")
     }
 
     /**
@@ -1705,6 +1714,7 @@ class WorkbenchActivityTest {
         val activity = launch()
         activity.showNewest()
 
+        org.robolectric.shadows.ShadowToast.reset()
         context.recoveryCoordinator.onFinished!!.invoke(
             RecoveryCoordinator.Outcome(
                 recovered = 0,
@@ -1715,7 +1725,8 @@ class WorkbenchActivityTest {
         )
         idle()
 
-        assertThat(activity.toastStripText()).isEqualTo("Re-run failed: HTTP 500")
+        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            .isEqualTo("Re-run failed: HTTP 500")
     }
 
     /**
@@ -1730,6 +1741,7 @@ class WorkbenchActivityTest {
         val activity = launch()
         activity.showNewest()
 
+        org.robolectric.shadows.ShadowToast.reset()
         context.recoveryCoordinator.onFinished!!.invoke(
             RecoveryCoordinator.Outcome(
                 recovered = 0,
@@ -1740,7 +1752,7 @@ class WorkbenchActivityTest {
         )
         idle()
 
-        assertThat(activity.toastStripText()).isNull()
+        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).isNull()
         // the page the user was reading stays exactly where it is
         assertThat(activity.position()).isEqualTo("1 / 1")
     }

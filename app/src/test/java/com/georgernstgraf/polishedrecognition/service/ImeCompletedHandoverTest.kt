@@ -253,11 +253,12 @@ class ImeCompletedHandoverTest {
     fun `a bind without the microphone permission explains itself`() {
         shadowOf(app as Application).denyPermissions(Manifest.permission.RECORD_AUDIO)
         service.onCreateInputView()
+        ShadowToast.reset()
 
         service.onStartInputView(field(), false)
 
         assertThat(service.lastEntryAction).isEqualTo(EntryAction.NONE)
-        assertThat(service.toastStripText().toString())
+        assertThat(ShadowToast.getTextOfLatestToast().toString())
             .contains(app.getString(R.string.ime_mic_blocked))
     }
 
@@ -265,12 +266,12 @@ class ImeCompletedHandoverTest {
     @Test
     fun `a bind with the microphone permission stays silent`() {
         service.onCreateInputView()
+        ShadowToast.reset()
 
         service.onStartInputView(field(), false)
 
         assertThat(service.lastEntryAction).isEqualTo(EntryAction.FRESH_START)
-        assertThat(service.toastStripText()?.toString() ?: "")
-            .doesNotContain(app.getString(R.string.ime_mic_blocked))
+        assertThat(ShadowToast.getTextOfLatestToast()).isNull()
     }
 
     /**
@@ -346,9 +347,12 @@ class ImeCompletedHandoverTest {
         assertThat(service.inserted).isEmpty()
         assertThat(ShadowToast.shownToastCount()).isEqualTo(1)
         val toast = ShadowToast.getTextOfLatestToast()
+        // #333: the key line comes first, the short error-class label second;
+        // the technical message is logged, never put into the system toast.
+        assertThat(toast.lines().first()).isEqualTo(app.getString(R.string.ime_rescue_saved))
         assertThat(toast).contains(app.getString(R.string.ime_stt_offline))
-        assertThat(toast).contains("No usable network — saved for later")
-        assertThat(toast).contains(app.getString(R.string.ime_rescue_saved))
+        assertThat(toast).doesNotContain("No usable network — saved for later")
+        assertThat(toast.lines().size).isAtMost(2)
         // #277: a rescue never closes the keyboard — its message is readable.
         assertThat(service.hideCalls).isEqualTo(0)
     }
@@ -366,8 +370,10 @@ class ImeCompletedHandoverTest {
 
         assertThat(service.inserted).containsExactly("erster Teil")
         assertThat(ShadowToast.shownToastCount()).isEqualTo(1)
-        assertThat(ShadowToast.getTextOfLatestToast())
-            .contains(app.getString(R.string.ime_rescue_saved))
+        val toast = ShadowToast.getTextOfLatestToast()
+        assertThat(toast).contains(app.getString(R.string.ime_rescue_saved))
+        assertThat(toast).doesNotContain("No usable network — saved for later")
+        assertThat(toast.lines().size).isAtMost(2)
         assertThat(service.hideCalls).isEqualTo(0)
     }
 }
