@@ -28,13 +28,13 @@
     </bar>
     <scroll id="workbench_raw_preview_scroll">
         <preview id="workbench_raw_preview">…</preview>
-        <preview class="none" id="workbench_none_yet_raw">None Yet</preview>
+        <preview class="none" id="workbench_none_yet_raw">Enter Text here.</preview>
     </scroll>
     <field id="workbench_raw"></field>
     <divider id="workbench_field_divider"></divider>
     <scroll id="workbench_polished_preview_scroll">
         <preview id="workbench_polished_preview">…</preview>
-        <preview class="none" id="workbench_none_yet_polished">None Yet</preview>
+        <preview class="none" id="workbench_none_yet_polished">No polished text available</preview>
     </scroll>
     <field id="workbench_polished"></field>
     <spacer id="workbench_bottom_spacer"></spacer>

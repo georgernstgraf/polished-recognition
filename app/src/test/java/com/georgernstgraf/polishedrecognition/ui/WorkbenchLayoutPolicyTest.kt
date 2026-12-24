@@ -24,7 +24,7 @@ import javax.xml.parsers.SAXParserFactory
  *   between the two fields. #256 deleted the two caption rows: the access
  *   button in the Raw bar is the field's head and its one switch.
  * - The collapsed Raw state is a real PREVIEW area (a greyed read-only
- *   TextView inside its own capped scroller) with the mandatory "None Yet"
+ *   TextView inside its own capped scroller) with the mandatory "placeholder"
  *   placeholder for the empty state.
  *
  * Static XML guard in the [XmlColorPolicyTest] pattern: pure JUnit, no
@@ -479,7 +479,7 @@ class WorkbenchLayoutPolicyTest {
 
     /**
      * #244/#254: the collapsed Raw area — a greyed READ-ONLY preview TextView
-     * (never the EditText, never focusable) and the mandatory "None Yet"
+     * (never the EditText, never focusable) and the mandatory "placeholder"
      * placeholder, mutually exclusive inside the host.
      */
     @Test
@@ -523,8 +523,8 @@ class WorkbenchLayoutPolicyTest {
             .that(preview.attributes["android:visibility"]).isEqualTo("gone")
 
         val placeholder = elementById("workbench_none_yet_raw")
-        assertWithMessage("the placeholder carries the None Yet string")
-            .that(placeholder.attributes["android:text"]).isEqualTo("@string/workbench_none_yet")
+        assertWithMessage("the placeholder carries the Raw placeholder string (#333)")
+            .that(placeholder.attributes["android:text"]).isEqualTo("@string/workbench_placeholder_raw")
         assertWithMessage("the placeholder reads in the tertiary tone (#244, verbindlich)")
             .that(placeholder.attributes["android:textColor"])
             .isEqualTo("?android:attr/textColorTertiary")
@@ -532,8 +532,8 @@ class WorkbenchLayoutPolicyTest {
             .that(placeholder.attributes["android:visibility"]).isEqualTo("gone")
 
         val polishedPlaceholder = elementById("workbench_none_yet_polished")
-        assertWithMessage("the Polished placeholder carries the None Yet string")
-            .that(polishedPlaceholder.attributes["android:text"]).isEqualTo("@string/workbench_none_yet")
+        assertWithMessage("the Polished placeholder carries the Polished placeholder string (#333)")
+            .that(polishedPlaceholder.attributes["android:text"]).isEqualTo("@string/workbench_placeholder_polished")
         assertWithMessage("the Polished placeholder reads in the tertiary tone")
             .that(polishedPlaceholder.attributes["android:textColor"])
             .isEqualTo("?android:attr/textColorTertiary")

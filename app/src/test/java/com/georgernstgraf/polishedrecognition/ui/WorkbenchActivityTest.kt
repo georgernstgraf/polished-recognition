@@ -608,19 +608,19 @@ class WorkbenchActivityTest {
         val activity = launch()
 
         // #244 (R3/B9): on normal pages the collapsed, EMPTY field shows the
-        // "None Yet" placeholder — for BOTH fields, the #189 "no dead row"
+        // "placeholder" placeholder — for BOTH fields, the #189 "no dead row"
         // rule is amended. The compose slot is a normal page, and the entry
         // rests collapsed (#270 finding 13).
         assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isTrue()
         assertThat(activity.visible(R.id.workbench_raw_preview)).isFalse()
-        assertThat(activity.previewText(R.id.workbench_none_yet_raw)).isEqualTo("None Yet")
+        assertThat(activity.previewText(R.id.workbench_none_yet_raw)).isEqualTo("Enter Text here.")
         assertThat(activity.visible(R.id.workbench_raw)).isFalse()
 
         activity.showNewest()
 
         assertThat(activity.visible(R.id.workbench_polished)).isFalse()
         assertThat(activity.visible(R.id.workbench_polished_preview)).isFalse()
-        assertThat(activity.previewText(R.id.workbench_none_yet_polished)).isEqualTo("None Yet")
+        assertThat(activity.previewText(R.id.workbench_none_yet_polished)).isEqualTo("No polished text available")
     }
 
     @Test
@@ -2131,8 +2131,8 @@ class WorkbenchActivityTest {
 
         // #270 finding 13: the entry rests collapsed — the placeholders ARE
         // the entry state of the empty slot.
-        assertThat(activity.previewText(R.id.workbench_none_yet_raw)).isEqualTo("None Yet")
-        assertThat(activity.previewText(R.id.workbench_none_yet_polished)).isEqualTo("None Yet")
+        assertThat(activity.previewText(R.id.workbench_none_yet_raw)).isEqualTo("Enter Text here.")
+        assertThat(activity.previewText(R.id.workbench_none_yet_polished)).isEqualTo("No polished text available")
         assertThat(activity.visible(R.id.workbench_none_yet_raw)).isTrue()
         assertThat(activity.visible(R.id.workbench_none_yet_polished)).isTrue()
     }

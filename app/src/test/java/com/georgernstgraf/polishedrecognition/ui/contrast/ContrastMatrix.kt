@@ -156,7 +156,7 @@ object ContrastMatrix {
 
     /**
      * #244/#256: the collapsed-EMPTY state — both fields collapsed on the
-     * empty compose slot, so BOTH "None Yet" placeholders (tertiary tone) are
+     * empty compose slot, so BOTH "placeholder" placeholders (tertiary tone) are
      * on the page and get measured; the bars are visible too.
      *
      * #288 (V8, an honest correction): the two clicks of the old version

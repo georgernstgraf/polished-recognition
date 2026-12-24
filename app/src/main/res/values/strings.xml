@@ -235,9 +235,11 @@
     <string name="workbench_delivered">Copied to clipboard</string>
     <string name="workbench_fifo_size">Keep last N dictations</string>
     <string name="workbench_fifo_size_hint">How many Workbench dictations are kept (1–10). The least recently edited one is deleted first.</string>
-    <!-- #244: the collapsed-state preview placeholders; the share button
-         opens the Android app chooser (ACTION_SEND). -->
-    <string name="workbench_none_yet">None Yet</string>
+    <!-- #244/#333: the collapsed-state preview placeholders (one per field —
+         the owner's exact wording); the share button opens the Android app
+         chooser (ACTION_SEND). -->
+    <string name="workbench_placeholder_raw">Enter Text here.</string>
+    <string name="workbench_placeholder_polished">No polished text available</string>
     <string name="workbench_share_text">Share the text with another app</string>
     <string name="workbench_share_direct">Send the text to the last used app</string>
     <string name="workbench_share_title">Share text</string>
