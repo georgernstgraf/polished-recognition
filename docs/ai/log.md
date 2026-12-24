@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-24 — #329 Owner nimmt ab („Passt, ich habe es mir gerade angeschaut, das ist abgenommen."), Issue geschlossen (closing)
+
+- **Owner-Verdikt (2026-12-24):** #329 ist am OnePlus 7T (Wireless-ADB `10.8.0.28:38921`, Release 1.8.0/10800, `lastUpdateTime` 2026-12-24 12:18:27) abgenommen; `owner-verdict`-Label entfernt, Issue mit diesem Commit geschlossen (closing), Pipeline-State archiviert. Pipeline: Ride-on (leeres Frage-Sieb), Plan-Review Runde 1/5 approved (4 non-blocking), Code-Review Runde 3/5 approved (B1 Tablet-Nachweis per DecorView-Hash-Neuerstellung), Post-Flight erzwungen grün (1766 Tests/0 Fehler, Lint sauber, Doku-Gates grün).
+- **Update** [state/settings.md](state/settings.md) — Abschnitt `#329`: Owner-Verdikt, Pipeline-Ergebnis, Schließung; [STATE.md](STATE.md) — Statuszeile, Pending-Eintrag #329 auf GESCHLOSSEN (`[x]`) und Device Notes (Pixel 10a, A03, OnePlus 7T 1.8.0/10800); [HANDOFF.md](HANDOFF.md) — #329-Paragraph auf ABGENOMMEN/GESCHLOSSEN und Closing-Details.
+- **No change**: Code, `docs/FEATURES.md` (Satz bereits mit der Umsetzung ergänzt), Version, Screenshots, [index.md](index.md), [state/index.md](state/index.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md), [PITFALLS.md](PITFALLS.md), [HISTORY.md](HISTORY.md), die Theme-Konzepte außer state/settings — keine neuen Konzepte oder Strukturänderungen, Zähler unverändert (settings 10 sections).
+
 ## 2026-12-23 — #318 Robolectric-Pins für OxygenOS-Theme-Wrapper und opake Tastaturwurzel, Issue geschlossen (closing)
 
 - **Umsetzung:** `ImeThemeTest` um drei Pins erweitert: frischer `ContextThemeWrapper` pro `onCreateInputView()` (nicht der Service-Kontext), `applyAlpha()` liest den Vordergrund aus `uiContext` (PAUSED-`PauseIndicatorDrawable` gegen kontrastierendes Wrapper-Theme), statischer Pin auf `?android:attr/colorBackground` und `ime_root` in beiden Layouts (`layout/` + `layout-land/`). Commit `9da385d`; Plan klassifizierte `trivial`, Pipeline-Bypass, direkte Umsetzung. #319 bleibt eigenständig offen.
