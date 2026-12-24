@@ -3,19 +3,20 @@ type: State
 title: Project State — IME and the Target Field
 description: The keyboard surface, its output control, the palette and the dictation transcript.
 tags: [knowledge, state, ime-field]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-24T11:44:23Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-24T11:44:23Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-24T12:02:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-24T12:02:00Z }
 sources: ["#319", "#318", "#314", "#308", "#304", "#232", "#231", "#229", "#222", "#213"]
 status: stable
 ---
 
 # Project State — IME and the Target Field
 
-## #319 — ImeThemeTrace auf die Farbrollen aufgeräumt (2026-12-24, umgesetzt)
+## #319 — ImeThemeTrace auf die Farbrollen aufgeräumt (2026-12-24, umgesetzt — GESCHLOSSEN mit Closing-Commit)
 
 - **Was:** `ImeThemeTrace.log` schreibt nur noch `event`, `night`, `density` und die Framework-Farbrollen (`colorBackground`, `textColorPrimary`/`Secondary`/`Tertiary`/`PrimaryInverse`, `colorControlNormal`/`Activated`, `colorAccent`, `colorForeground`); die schwere `listDivider`-Rasterdiagnostik (`divider`/`sample`/`raster`, Bitmap-Allokationen, Pixel-Schleifen, `"%.1f".format`) und der `base:`-Vergleich gegen `Theme.DeviceDefault.DayNight` sind gelöscht; `argb()` formatiert mit `String.format(Locale.ROOT, "#%08X", value)`. `PolishedVoiceInputIME.onConfigurationChanged` loggt mit `uiContext ?: this` (dasselbe Muster wie `applyAlpha()`), `onCreate` bleibt beim Service-Kontext. Keine Verhaltensänderung an der Tastatur.
 - **Tests:** `ImeThemeTest` — Rollenliste ohne `listDivider=`, Negativ-Pins gegen `listDivider=`/`coverage=`/`intrinsic=`/`base:`, neuer Locale-Test (`Locale.GERMANY` ⇒ keine Komma-Dezimalzahlen, `finally` restauriert), neuer Theme-Quell-Test (`onConfigurationChanged` trägt die Wrapper-Werte aus `uiContext`) plus Fallback-Test ohne Input-View.
 - **Verifikation:** Zieltest `ImeThemeTest`, volle Suite `./gradlew test lintDebug`, `assembleRelease`, vier Doku-Gates, pre-push grün; kein `docs/FEATURES.md`-Satz, kein Version-Bump/Release.
+- **Pipeline/Closing:** Plan-Review Runde 1/5 approved (3 non-blocking), Code-Review Runde 1/5 approved (3 non-blocking), Post-Flight erzwungen grün (1769 Tests/0 Fehler/12 skipped, Lint „No issues found.", vier Doku-Gates grün); Commits `53eb4a7`, `e00248c` + Closing-Commit; Issue mit Closing-Commit geschlossen (autonom schließbar), keine superseded Tickets; kein `docs/FEATURES.md`-Satz, kein Version-Bump/Release.
 
 ## #318 — Robolectric-Pins für OxygenOS-Wrapper und undurchsichtige Tastaturwurzel (2026-12-23, trivial direkt umgesetzt und GESCHLOSSEN)
 
