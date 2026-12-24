@@ -4,7 +4,7 @@
 
 - **Bump/Tag:** Bump-Commit `9569968` (`chore: bump version to 1.8.1 (10801) (#335)`; version 1.8.1/10801 + Whatsnew 434 Zeichen), `GIT_HASH`-Pin `546cc68` (Fallback `9569968`), annotierter Tag `v1.8.1` auf `9569968`, `main` + Tag gepusht.
 - **CI:** `build.yml` `51666101749` grün auf `546cc68`; `release.yml` `51666124094` grün (Play Alpha `Validating tracks: 'alpha'` + `Successfully committed 05500232602041865982`); `fdroid-apk.yml` `51666124382` grün (0 `##[warning]`-Zeilen); GitHub-Release `v1.8.1` (not draft) AAB 2,060,745 B + APK 2,728,941 B.
-- **Devices:** Pixel 10a `68251JEA307489` + A03 `R7SRB06XF5K` auf `1.8.1`/`10801` (`installRelease`, dumpsys versionName `1.8.1`); 7T `f6de166c` nicht erreichbar (`10.8.0.28:38483` connection refused).
+- **Devices:** Pixel 10a `68251JEA307489` + A03 `R7SRB06XF5K` auf `1.8.1`/`10801` (`installRelease`, dumpsys versionName `1.8.1`); 7T `f6de166c` per Wireless-ADB `10.8.0.28:38089` mit `installRelease` nachinstalliert (versionName `1.8.1`).
 - **F-Droid:** API meldet `suggestedVersionCode 10701` (1.7.1); Pickup von 1.7.2–1.8.1 ausstehend.
 - **Update:** [state/build-release.md](state/build-release.md) („v1.8.1 release"), [STATE.md](STATE.md) (Statuszeile + Pending #335), [HANDOFF.md](HANDOFF.md) (#335-Paragraph), [log.md](log.md) (dieser Eintrag); Issue #335 geschlossen.
 - **No change:** Code, Screenshots, [docs/FEATURES.md](../FEATURES.md), History/Konzepte.

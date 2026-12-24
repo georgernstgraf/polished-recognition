@@ -3,8 +3,8 @@ type: State
 title: Project State — Build, Release and Distribution
 description: Gradle, CI, lint gates, releases and what shipped in them.
 tags: [knowledge, state, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-24T21:12:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-24T21:12:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-24T21:25:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-24T21:25:00Z }
 sources: ["#335", "#331", "#324", "#328", "#248", "#327", "#322", "#326", "#315", "#329", "#330", "#325", "#316", "#312", "#310", "#311", "#309", "#307", "#298", "#156"]
 status: stable
 ---
@@ -52,7 +52,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
 - **Bump:** `versionCode 10801` / `versionName 1.8.1`, bump commit `9569968` (`chore: bump version to 1.8.1 (10801) (#335)`; version + Whatsnew 434 Zeichen: ruhiger Pause-Knopf/↺ weg, System-Toasts + Platzhalter + eine Linien-Rolle, Settings/Help-Scrollposition) + static `GIT_HASH` pin `546cc68` (`docs: pin GIT_HASH to the 1.8.1 bump (#335)`, static fallback `9569968`), annotated tag `v1.8.1` on `9569968`, pushed separately; `main` und Tag gepusht (pre-push grün). **Patch release** nach v1.8.0: keine neue Einstellung/kein neues Bedienkonzept.
 - **Scope seit v1.8.0:** #329 (fix: Scrollposition der Settings-Screens und Help-WebView überlebt Rotation/Fold/Resize), #333 (refactor: alle Toasts = Android-System-Toasts mit 70-Zeichen-Zwei-Zeilen-Budget, eine Linien-Rolle `@color/line` 30 % `colorForeground`, Platzhalter „Enter Text here."/„No polished text available"), #334 (feat(ime): ruhige 30-%-Scheibe in IDLE/PAUSED, `ic_resume` gelöscht), #318/#319 (Tests/ImeThemeTrace intern).
 - **CI:** `build.yml` `51666101749` grün auf `546cc68`; `release.yml` `51666124094` grün — Play Alpha `Validating tracks: 'alpha'` + `Successfully committed 05500232602041865982`; `fdroid-apk.yml` `51666124382` grün (0 `##[warning]`-Zeilen). GitHub-Release `v1.8.1` (not draft) mit Assets `app-release.aab` 2,060,745 B + `polished-recognition.apk` 2,728,941 B.
-- **Devices:** Pixel 10a `68251JEA307489` und A03 `R7SRB06XF5K` via `installRelease` auf `1.8.1` (`dumpsys package` versionName `1.8.1`); OnePlus 7T `f6de166c` war nicht erreichbar (`10.8.0.28:38483` connection refused), Nachinstallation offen.
+- **Devices:** Pixel 10a `68251JEA307489` und A03 `R7SRB06XF5K` via `installRelease` auf `1.8.1` (`dumpsys package` versionName `1.8.1`); OnePlus 7T `f6de166c` per Wireless-ADB `10.8.0.28:38089` mit `installRelease` auf `1.8.1` nachinstalliert (`dumpsys package` versionName `1.8.1`).
 - **F-Droid:** API am 2026-12-24 meldet `suggestedVersionCode: 10701` (1.7.1); Pickup von 1.7.2–1.8.1 ausstehend.
 
 ## v1.8.0 release — what shipped (2026-12-23, #331)
