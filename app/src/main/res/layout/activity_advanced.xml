@@ -12,6 +12,7 @@
     <!-- #317: the root carries the insets padding; the ScrollView shrinks to
          the real viewport so focus and caret bring-into-view clear the IME. -->
     <ScrollView
+        android:id="@+id/advanced_scroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:fillViewport="true">

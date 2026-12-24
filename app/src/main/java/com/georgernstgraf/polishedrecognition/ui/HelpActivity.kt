@@ -32,6 +32,9 @@ class HelpActivity : Activity() {
 
     private var webView: WebView? = null
 
+    /** The night mode the current page was loaded with (theme guard, #329). */
+    private var night: Boolean = false
+
     // #194: the only document ever loaded is the bundled local asset
     // `help.html` — no network navigation and no user-supplied content.
     @SuppressLint("SetJavaScriptEnabled")
@@ -39,15 +42,43 @@ class HelpActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_help)
         applyActivityInsets(findViewById(R.id.help_webview))
-        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+        night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
+        val savedWebViewState = savedInstanceState?.getBundle(KEY_WEB_VIEW_STATE)
+        val savedNight = savedInstanceState
+            ?.takeIf { it.containsKey(KEY_NIGHT) }
+            ?.getBoolean(KEY_NIGHT)
+        val restore = HelpStatePolicy.shouldRestore(
+            hasSavedState = savedWebViewState != null,
+            savedNight = savedNight,
+            currentNight = night,
+        )
         webView = findViewById<WebView>(R.id.help_webview).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = false
             // #314: transparent WebView — the activity theme background shows
             // through the page's surface, so no foreign colour flashes.
             setBackgroundColor(Color.TRANSPARENT)
-            loadUrl("file:///android_asset/help.html?theme=" + if (night) "dark" else "light")
+            // #329: the WebView's own state carries the scroll position across
+            // rotation/fold/resize. A null return (nothing to restore) and a
+            // changed night mode fall back to a fresh load of the page.
+            val restored = if (restore && savedWebViewState != null) {
+                restoreState(savedWebViewState)
+            } else {
+                null
+            }
+            if (restored == null) {
+                loadUrl(helpUrl(night))
+            }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_NIGHT, night)
+        val saved = Bundle()
+        if (webView?.saveState(saved) != null) {
+            outState.putBundle(KEY_WEB_VIEW_STATE, saved)
         }
     }
 
@@ -55,5 +86,13 @@ class HelpActivity : Activity() {
         webView?.destroy()
         webView = null
         super.onDestroy()
+    }
+
+    companion object {
+        internal const val KEY_WEB_VIEW_STATE = "help_web_view_state"
+        internal const val KEY_NIGHT = "help_night"
+
+        internal fun helpUrl(night: Boolean): String =
+            "file:///android_asset/help.html?theme=" + if (night) "dark" else "light"
     }
 }
