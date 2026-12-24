@@ -1430,7 +1430,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
     internal fun failureText(error: Throwable?): String {
         val detail = error?.message
         val failure = (error as? SttRequestRunner.SttRequestException)?.failure
-        if (detail != null || error != null) {
+        if (error != null) {
             Log.w(TAG, "transcription failed (class=$failure): ${detail ?: "(no message)"}", error)
         }
         val hint = SttFailureText.resFor(failure) ?: return getString(R.string.ime_error)

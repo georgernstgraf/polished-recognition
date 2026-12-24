@@ -24,7 +24,7 @@ import javax.xml.parsers.SAXParserFactory
  *   between the two fields. #256 deleted the two caption rows: the access
  *   button in the Raw bar is the field's head and its one switch.
  * - The collapsed Raw state is a real PREVIEW area (a greyed read-only
- *   TextView inside its own capped scroller) with the mandatory "placeholder"
+ *   TextView inside its own capped scroller) with the mandatory field
  *   placeholder for the empty state.
  *
  * Static XML guard in the [XmlColorPolicyTest] pattern: pure JUnit, no
@@ -479,7 +479,7 @@ class WorkbenchLayoutPolicyTest {
 
     /**
      * #244/#254: the collapsed Raw area — a greyed READ-ONLY preview TextView
-     * (never the EditText, never focusable) and the mandatory "placeholder"
+     * (never the EditText, never focusable) and the mandatory field
      * placeholder, mutually exclusive inside the host.
      */
     @Test

@@ -314,10 +314,8 @@ class ImePauseEntryTest {
             assertThat(service.kickedRecovery).isEmpty()
             // #333 (Q6): the discard toast is a short system toast naming the
             // app and pointing at Advanced — no long checkbox name.
-            val toast = ShadowToast.getTextOfLatestToast().toString()
-            assertThat(toast).contains("com.example.chat")
-            assertThat(toast).contains("discarded")
-            assertThat(toast).contains("Advanced")
+            assertThat(ShadowToast.getTextOfLatestToast().toString())
+                .isEqualTo(app.getString(R.string.ime_leftover_discarded, "com.example.chat"))
         } finally {
             app.settingsStore.crossAppKeep = true
         }
@@ -443,7 +441,8 @@ class ImePauseEntryTest {
             assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
             assertThat(service.startCalls).isEqualTo(1)
             assertThat(service.kickedRecovery).isEmpty()
-            assertThat(ShadowToast.getTextOfLatestToast().toString()).contains("discarded")
+            assertThat(ShadowToast.getTextOfLatestToast().toString())
+                .isEqualTo(app.getString(R.string.ime_leftover_discarded, "com.example.chat"))
         } finally {
             app.settingsStore.crossAppKeep = true
         }

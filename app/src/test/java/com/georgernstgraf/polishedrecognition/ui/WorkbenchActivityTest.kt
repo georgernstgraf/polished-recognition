@@ -608,7 +608,7 @@ class WorkbenchActivityTest {
         val activity = launch()
 
         // #244 (R3/B9): on normal pages the collapsed, EMPTY field shows the
-        // "placeholder" placeholder — for BOTH fields, the #189 "no dead row"
+        // field placeholder — for BOTH fields, the #189 "no dead row"
         // rule is amended. The compose slot is a normal page, and the entry
         // rests collapsed (#270 finding 13).
         assertThat(activity.visible(R.id.workbench_raw_preview_scroll)).isTrue()
@@ -1224,8 +1224,6 @@ class WorkbenchActivityTest {
         // clipboard" confirmation, a system toast since #333).
         assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
             .isEqualTo("Copied to clipboard")
-        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
-            .isNotEqualTo("Polish failed")
         assertThat(activity.stamp()).doesNotContain("(")
     }
 
@@ -1709,7 +1707,7 @@ class WorkbenchActivityTest {
     }
 
     @Test
-    fun `a failed MANUAL run lands as a toast naming the failure`() {
+    fun `a failed MANUAL run lands as a short toast - the cause stays on the page`() {
         seedLeftover()
         val activity = launch()
         activity.showNewest()
@@ -1726,7 +1724,9 @@ class WorkbenchActivityTest {
         idle()
 
         assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
-            .isEqualTo("Re-run failed: HTTP 500")
+            .isEqualTo("Re-run failed")
+        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            .doesNotContain("HTTP 500")
     }
 
     /**

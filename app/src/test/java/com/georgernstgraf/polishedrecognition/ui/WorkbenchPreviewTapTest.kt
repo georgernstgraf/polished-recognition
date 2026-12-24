@@ -25,7 +25,7 @@ import java.io.File
  *   field. The request seam (`requestKeyboard`) is observed and must stay
  *   empty.
  * - Polished is a `TextView`: opened read-only, no focus, no keyboard.
- * - "placeholder" reacts like the preview it replaces.
+ * - the field placeholder reacts like the preview it replaces.
  * - A leftover page has no text and never takes focus
  *   (`pitfalls/workbench.md`) — its section opens, nothing else.
  *

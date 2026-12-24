@@ -273,7 +273,7 @@ class WorkbenchActivity : Activity() {
 
     /**
      * #244: the raw PREVIEW (a TextView, never the EditText) and the
-     * mandatory "placeholder" placeholders of the collapsed, empty state —
+     * mandatory field placeholders of the collapsed, empty state —
      * shown on every normal page (compose slot, stored dictations) for BOTH
      * fields; a leftover page shows neither (its reason-aware hint is the
      * only empty statement, `pitfalls/workbench.md`).
@@ -787,8 +787,13 @@ class WorkbenchActivity : Activity() {
         val retried = manualSession
         manualSession = null
         val failure = outcome.failures.firstOrNull()
+        if (failure != null) {
+            // #333 (Q6): the short system-toast label only; the technical
+            // cause stays in the log and on the leftover page's when-line.
+            Log.w(TAG, "manual recovery failed session=${failure.sessionId}: ${failure.message}")
+        }
         val message = when {
-            failure != null -> getString(R.string.recovery_failed, failure.message)
+            failure != null -> getString(R.string.recovery_failed)
             outcome.recovered > 0 ->
                 resources.getQuantityString(R.plurals.recovery_recovered, outcome.recovered, outcome.recovered)
             else -> resources.getQuantityString(
@@ -920,7 +925,7 @@ class WorkbenchActivity : Activity() {
         }
         liftOverField(rawTop.view)
         // #258: the collapsed preview (its scroll surface, its greyed text
-        // and its "placeholder") is a door into the field it stands for — the
+        // and its placeholder) is a door into the field it stands for — the
         // text itself is not clickable, so the surface carries the tap.
         for (view in listOf(rawPreviewScroll, rawPreview, noneYetRaw)) {
             view.setOnClickListener { openFromPreview(isRaw = true) }
@@ -1069,7 +1074,7 @@ class WorkbenchActivity : Activity() {
     /**
      * #288 (owner decision Q1) — the Polished field's ONE switch is a tap on
      * its own text: the open, read-only `TextView` collapses, and the
-     * collapsed preview (or "placeholder") opens it again. This replaces the
+     * collapsed preview (or the field placeholder) opens it again. This replaces the
      * bar's access button, which the owner's flattened sketch took away.
      *
      * Nothing else changes: no focus, no keyboard (`workbench_polished` is a
@@ -1083,7 +1088,7 @@ class WorkbenchActivity : Activity() {
 
     /**
      * #258/#303: a tap on the COLLAPSED preview is a door into the field it
-     * stands for (the preview area, the Raw preview, or either "placeholder"
+     * stands for (the preview area, the Raw preview, or either field placeholder
      * placeholder). Raw opens in EDIT mode — focused and editable, but since
      * #303 WITHOUT a keyboard request: the keyboard comes when the user taps
      * a spot in the field itself. Polished is a `TextView` and takes no
@@ -1114,7 +1119,7 @@ class WorkbenchActivity : Activity() {
      * scrollable inside since #270 ([WorkbenchPreviewPolicy]) while Polished
      * carries the same rule. Polished keeps the #189 shape: a greyed
      * collapsed preview when filled (its own capped scroller since #270) and
-     * the mandatory "placeholder" placeholder while collapsed and empty (a
+     * the mandatory field placeholder while collapsed and empty (a
      * leftover page shows neither — its reason-aware hint is the only empty
      * statement there).
      */
@@ -1133,7 +1138,7 @@ class WorkbenchActivity : Activity() {
      * cap. The field is editable only expanded and only on a page
      * that can carry text (`pitfalls/workbench.md`: a leftover page has no
      * text and never takes focus); the preview area shows the greyed text
-     * or the "placeholder" placeholder while collapsed. The collapsed preview
+     * or the field placeholder while collapsed. The collapsed preview
      * starts at the FIRST rows on a fresh page visit (#270) and keeps its
      * scroll position across every collapse/expand of the same visit.
      */
@@ -1167,7 +1172,7 @@ class WorkbenchActivity : Activity() {
     /**
      * #244: the Polished section's state — read-only in ALL four states; the
      * collapsed state shows the greyed preview reading surface when filled
-     * (capped and scrollable inside since #270) and the mandatory "placeholder"
+     * (capped and scrollable inside since #270) and the mandatory field
      * placeholder when empty (never on a leftover page).
      */
     private fun applyPolishedSection() {

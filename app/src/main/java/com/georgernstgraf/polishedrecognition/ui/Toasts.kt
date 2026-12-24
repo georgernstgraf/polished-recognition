@@ -15,11 +15,13 @@ import android.widget.Toast
  * no host surface any more — the platform owns the look, the placement, the
  * duration and the Android 12+ limits (two text lines + app icon in the
  * system toast). System toasts cannot be styled app-side: no border, no app
- * colours, no button look. `Toast.setGravity`/`setMargin` are no-ops for apps
- * targeting SDK 30+ (the #88 hint therefore appears at the system's standard
- * position); an IME-open toast may sit at the bottom edge, device-dependent.
- * Call sites keep their texts short enough that Android 12+ truncates nothing
- * (pinned by `ToastTextPolicyTest`).
+ * colours, no button look. `Toast.setGravity`/`setMargin` are no-ops for text
+ * toasts on API 30+ (the #88 hint's gravity call is kept for older APIs only;
+ * on modern Android the hint appears at the system's standard position); an
+ * IME-open toast may sit at the bottom edge, device-dependent. Every toast
+ * text is pinned to the one two-line character budget by `ToastTextPolicyTest`,
+ * so Android 12+ truncates nothing; technical causes live in the log only
+ * (short error-class labels stay visible, #333 Q6).
  *
  * The default is deliberately LONGER than the platform durations: a
  * LENGTH_LONG toast (≈3.5 s) was unreadable for full-sentence messages (the
@@ -85,9 +87,11 @@ object Toasts {
 
     /**
      * The #88 long-press hint: one reused instance (repeated long-presses
-     * must not churn show/cancel through the notification manager), shown
-     * top-centre, never chained — [dismissHint] ends it when the finger
-     * lifts. Replaces a running message chain: one toast at a time.
+     * must not churn show/cancel through the notification manager), never
+     * chained — [dismissHint] ends it when the finger lifts. The legacy
+     * top-centre gravity is set for older APIs; on API 30+ it is a no-op and
+     * the system places the hint at its standard position (N2 #333). Replaces
+     * a running message chain: one toast at a time.
      */
     fun hint(context: Context, text: CharSequence, yOffsetPx: Int) {
         cancelMessage()

@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.speech.RecognitionService
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -19,6 +20,7 @@ import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
 import com.georgernstgraf.polishedrecognition.ui.Toasts
+import com.georgernstgraf.polishedrecognition.pipeline.SttRequestRunner
 import com.georgernstgraf.polishedrecognition.pipeline.TranscriptionPipeline
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.georgernstgraf.polishedrecognition.ui.PermissionTrampolineActivity
@@ -206,9 +208,22 @@ class PolishedRecognitionService : RecognitionService() {
                                 // session must survive for the Workbench (cancel
                                 // would delete it and the audio with it).
                                 logServiceInsertion(text, event)
-                                val msg = event.partial?.message ?: getString(R.string.ime_error)
-                                Toasts.show(this, msg)
-                                cb.error(mapRecognitionError(msg))
+                                // #333 (Q6): short error-class label in the
+                                // system toast; the technical cause goes to
+                                // the log only. The caller's error mapping may
+                                // still inspect the technical message.
+                                val technical = event.partial?.message
+                                if (technical != null) {
+                                    Log.w(
+                                        TAG,
+                                        "blank rescue (class=${event.partial?.failure}): $technical"
+                                    )
+                                }
+                                val label = SttFailureText.resFor(event.partial?.failure)
+                                    ?.let { getString(it) }
+                                    ?: getString(R.string.ime_error)
+                                Toasts.show(this, label)
+                                cb.error(mapRecognitionError(technical ?: label))
                                 clientCallback = null
                                 stopServiceForeground()
                                 stopSelf()
@@ -226,9 +241,18 @@ class PolishedRecognitionService : RecognitionService() {
                             }
                         },
                         onFailure = { e ->
-                            val msg = e.message ?: getString(R.string.ime_error)
-                            Toasts.show(this, msg)
-                            cb.error(mapRecognitionError(msg))
+                            // #333 (Q6): short error-class label in the
+                            // system toast; the technical cause goes to the
+                            // log only. The caller's error mapping may still
+                            // inspect the technical message.
+                            val technical = e.message
+                            Log.w(TAG, "transcription failed: ${technical ?: "(no message)"}", e)
+                            val failure = (e as? SttRequestRunner.SttRequestException)?.failure
+                            val label = SttFailureText.resFor(failure)
+                                ?.let { getString(it) }
+                                ?: getString(R.string.ime_error)
+                            Toasts.show(this, label)
+                            cb.error(mapRecognitionError(technical ?: label))
                             // Back to IDLE, no PAUSED residue for the IME
                             // (#82, owner decision). This nulls the IME's
                             // primary slot too — harmless in IDLE (no async
@@ -357,6 +381,7 @@ class PolishedRecognitionService : RecognitionService() {
     }
 
     companion object {
+        private const val TAG = "PolishedRecognitionService"
         private const val CHANNEL_ID = "voice_recognition_service"
         private const val NOTIFICATION_ID = 1003
 

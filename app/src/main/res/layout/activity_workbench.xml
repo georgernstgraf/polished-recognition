@@ -20,7 +20,7 @@
                at half of the visible window while Polished carries text, and
                at the full remaining height when it does not (the preview may
                run down to the bottom of the window). No raw text at all shows
-               the mandatory "placeholder" placeholder (a Leftover page is the
+               the mandatory field placeholder (a Leftover page is the
                ONE exception — it keeps its reason-aware hint).
                expanded: the editable EditText DIRECTLY in the section, as
                tall as its text — no cap and no inner scroller (#267, epic
@@ -28,7 +28,7 @@
                und scrollen"). The PAGE scrolls; the bars stick (#266) and
                ui/WorkbenchCaretPolicy keeps the caret line between them.
     Polished   collapsed: the #189/#260 ellipsised preview of up to THREE
-               lines when filled, the "placeholder" placeholder when empty;
+               lines when filled, the field placeholder when empty;
                expanded: the read-only field with the full text.
 
   THE BAR RULES (#255/#288/#291, amended by #302 — ONE top bar plus a divider):
@@ -78,7 +78,7 @@
   page-colour bar.
 
   #257: the five CONTENT surfaces (Raw preview, Raw field, Polished preview,
-  "placeholder", Polished field) carry NO background — the bars are the frame
+  the field placeholders, the Polished field) carry NO background — the bars are the frame
   (epic #249, wireframe B: "nicht noch ein extra Rahmen"). Each one carries
   the same 8dp start/end inset, so every text edge sits 8dp inside the bar
   edge; the #238 section-card drawables are deleted with this ticket. The page
@@ -292,7 +292,7 @@
               #244: the COLLAPSED Raw state is a real preview area — a greyed,
               read-only TextView (never the EditText, never focused) inside
               its own capped scroller. An EMPTY raw shows the mandatory
-              "placeholder" placeholder (a Leftover page shows neither). The two
+              field placeholder (a Leftover page shows neither). The two
               TextViews are mutually exclusive; the host carries them because
               a ScrollView hosts exactly one child.
             -->

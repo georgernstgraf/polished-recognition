@@ -84,32 +84,32 @@
     <!-- #212: the old "← save / back" (`save`) string was retired with the
          Save buttons themselves — leaving Settings saves via the draft. -->
     <string name="saved">Settings saved</string>
-    <string name="settings_save_blocked">Not saved — fix the highlighted field (%1$s). It may be further down the screen.</string>
+    <string name="settings_save_blocked">Not saved — fix highlighted field (%1$s)</string>
     <!-- #278: the save left without blocking (owner decision 2026-12-12), so
          the token verdict arrives afterwards. A rejected token is rolled
          back; an unverified one (offline) stays and says so. -->
     <string name="settings_token_stt_label">Transcription</string>
     <string name="settings_token_llm_label">Polish</string>
-    <string name="settings_token_rejected_reverted">%1$s token rejected by the provider — the previous token is kept.</string>
+    <string name="settings_token_rejected_reverted">%1$s token rejected — previous kept</string>
     <!-- #278 (F4): a predecessor that is itself rejected is REMOVED, and the
          two rollback-failure cases say so instead of pretending. No sentence
          here may claim "kept"/"restored" without a read-back proving it. -->
-    <string name="settings_token_previous_dead">%1$s token rejected by the provider — the previous token does not work either, it was removed. Enter a valid token.</string>
-    <string name="settings_token_previous_unverified">%1$s token rejected by the provider — previous token restored, but not verified.</string>
-    <string name="settings_token_no_previous">%1$s token rejected by the provider — there was no previous token, enter a valid token.</string>
-    <string name="settings_token_rollback_failed">%1$s token rejected by the provider — the rollback failed, check the token.</string>
-    <string name="settings_token_unverified">%1$s token not verified (offline) — saved as entered.</string>
+    <string name="settings_token_previous_dead">%1$s token rejected — previous removed, enter new</string>
+    <string name="settings_token_previous_unverified">%1$s token rejected — previous restored, unverified</string>
+    <string name="settings_token_no_previous">%1$s token rejected — no previous, enter one</string>
+    <string name="settings_token_rollback_failed">%1$s token rejected — rollback failed</string>
+    <string name="settings_token_unverified">%1$s token not verified (offline) — saved</string>
     <string name="token_valid">Token valid</string>
     <string name="token_invalid">Invalid token or no access</string>
     <plurals name="models_fetched">
         <item quantity="one">%1$d model loaded</item>
         <item quantity="other">%1$d models loaded</item>
     </plurals>
-    <string name="no_models_yet">No cached models for this endpoint — validate / fetch first</string>
+    <string name="no_models_yet">No cached models — validate / fetch first</string>
     <string name="select_or_enter_model">Select or enter a model — a space shows all</string>
     <!-- #215 (F1): a typed model name outside the fetched list is saved with
          this non-blocking hint instead of a blocking field error. -->
-    <string name="model_not_in_fetched_list_saved">%1$s model is not in the fetched list — saved anyway.</string>
+    <string name="model_not_in_fetched_list_saved">%1$s model not in list — saved anyway</string>
     <string name="settings_hint_message">Polished is your active keyboard, so Settings can\'t be edited here. Switch back to your text keyboard and open Polished Recognition from the app launcher.</string>
     <string name="settings_hint_title">Open from launcher</string>
     <string name="custom_provider">Custom provider…</string>
@@ -149,12 +149,12 @@
     <!-- #286: the top-row Workbench button carries a hint like the bottom row; its long-press no longer opens Help (Settings → About does). -->
     <string name="ime_workbench_hint">Workbench — open your dictations</string>
     <!-- #217/#219: the cross-app leftover — securing is confirmed with a toast naming the app the take was dictated into. -->
-    <string name="ime_leftover_saved">Dictation from %1$s saved to the Workbench</string>
+    <string name="ime_leftover_saved">Saved to Workbench: %1$s</string>
     <!-- #219: the keep is OFF — the pre-#217 discard, said once with the app name. -->
     <!-- #219: the quoted words must let the user FIND the checkbox — they are
          a short reference to cross_app_keep ("Keep dictations discarded by an
          app switch in the Workbench"). -->
-    <string name="ime_leftover_discarded">Dictation from %1$s discarded (keep-off in Advanced).</string>
+    <string name="ime_leftover_discarded">Discarded %1$s — keep-off in Advanced</string>
     <string name="ime_leftover_unknown_app">unknown app</string>
     <string name="ime_pause_resume_hint">Pause / resume — recorded audio is kept</string>
     <string name="ime_flush_hint">Discard — clear audio and timer, stay here</string>
@@ -171,15 +171,15 @@
     <!-- #246: targeting 37 — LAN endpoints need Android 17's local-network
          permission; the audio is saved and transcribes once granted. Loopback
          (localhost/127.0.0.1) never needs it. -->
-    <string name="ime_stt_local_network">Local network permission missing</string>
+    <string name="ime_stt_local_network">Local network — allow in Providers</string>
     <!-- #186: a raw-mode rescue is not a completion — say where the rest waits. -->
     <string name="ime_rescue_saved">Saved — Retry STT in Workbench.</string>
-    <string name="ime_mic_blocked">Microphone unavailable — tap the mic to start again</string>
+    <string name="ime_mic_blocked">Microphone unavailable — tap to retry</string>
     <!-- #207: an unreadable send holds its result instead of dropping it. The
          first toast says the text is waiting for a readable field; the second
          is the salvage fallback and names where the text is now. -->
-    <string name="ime_delivery_pending">The field could not be read — the polished text will follow when a field is ready</string>
-    <string name="ime_delivery_salvaged">The polished text could not be inserted — it is in the clipboard</string>
+    <string name="ime_delivery_pending">Field unreadable — text follows when ready</string>
+    <string name="ime_delivery_salvaged">Not inserted — polished text in clipboard</string>
     <string name="live_preview_clip">Polished dictation</string>
     <string name="ime_channel_name">Voice input</string>
     <string name="ime_channel_desc">Active voice input session</string>
@@ -190,8 +190,8 @@
     <!-- #113 salvage: cancel destroyed a session with finished transcripts -->
     <string name="cancelled_dictation_clip">Cancelled dictation</string>
     <plurals name="cancelled_dictation_saved">
-        <item quantity="one">Dictation discarded — transcript (%1$d char) copied to clipboard</item>
-        <item quantity="other">Dictation discarded — transcript (%1$d chars) copied to clipboard</item>
+        <item quantity="one">Discarded — transcript (%1$d char) copied</item>
+        <item quantity="other">Discarded — transcript (%1$d chars) copied</item>
     </plurals>
 
     <!--
@@ -283,14 +283,14 @@
     <!-- #246: the leftover row of an Android-17 LAN-permission block. -->
     <string name="recovery_reason_local_network">Local network access not granted — saved, transcribes once allowed</string>
     <plurals name="recovery_recovered">
-        <item quantity="one">Recovered %1$d dictation into the Workbench</item>
-        <item quantity="other">Recovered %1$d dictations into the Workbench</item>
+        <item quantity="one">Recovered %1$d dictation into Workbench</item>
+        <item quantity="other">Recovered %1$d dictations into Workbench</item>
     </plurals>
     <plurals name="recovery_still_pending">
-        <item quantity="one">%1$d pending transcription left — open it in the Workbench for details</item>
-        <item quantity="other">%1$d pending transcriptions left — open them in the Workbench for details</item>
+        <item quantity="one">%1$d pending — open in Workbench</item>
+        <item quantity="other">%1$d pending — open in Workbench</item>
     </plurals>
-    <string name="recovery_failed">Re-run failed: %1$s</string>
+    <string name="recovery_failed">Re-run failed</string>
     <!-- #226: the when-line's reason segment when a replay failed before any
          request — the freshest fact about why the session cannot heal. -->
     <string name="recovery_failed_reason">recovery failed: %1$s</string>
