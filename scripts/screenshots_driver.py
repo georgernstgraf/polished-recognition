@@ -109,6 +109,10 @@ class Driver:
         self.real_llm = os.environ.get("SCREENSHOTS_LLM_REAL", "0") == "1"
         self._provider_configured = False
         self._injector: AudioInjector | None = None
+        # #333: system-toast gate — set by probe_toast_gate(); False keeps
+        # the conservative sleeps as the fallback on API levels whose System
+        # UI does not expose the toast window.
+        self.toast_gate_active = True
         if log_dir is None:
             log_dir = Path(tempfile.mkdtemp(prefix="polished-screenshots-logs."))
         log_dir.mkdir(parents=True, exist_ok=True)
@@ -694,11 +698,90 @@ class Driver:
         self.shell("input keyevent 4")
         self.wait_root("workbench_new", timeout=15)
         self._provider_configured = True
-        # Let the "Settings saved" toast disappear.
-        time.sleep(2.2)
+        # #333: let the "Settings saved" Android system toast (LENGTH_SHORT)
+        # fade before the first capture.
+        time.sleep(3.2)
+
+    # ------------------------------------------------------------ toast gate
+    # #333: ALL app toasts are Android system toasts now; a required state must
+    # never capture a visible toast. The gate polls `dumpsys window` for the
+    # system toast window (`Window{… u0 Toast}`, `ty=TOAST`, window type 2005)
+    # and waits until it is gone, failing the capture when it stays visible.
+    # The all-windows accessibility dump does NOT expose the Android 12+ toast
+    # node on API 35 (it only carries the status-bar clock), so the window
+    # probe is the signal; where the System UI exposes no toast window the
+    # self-probe sets the gate inactive and the conservative waits take over.
+    def _toast_window_visible(self) -> bool:
+        out = self.shell("dumpsys window windows", check=False)
+        for line in out.splitlines():
+            if "Window{" in line and re.search(r"\bToast\}", line):
+                return True
+            if re.search(r"\bty=TOAST\b", line) or re.search(r"\btype=2005\b", line):
+                return True
+        return False
+
+    def toast_visible(self) -> bool:
+        if not self.toast_gate_active:
+            return False
+        return self._toast_window_visible()
+
+    def wait_toast_gone(self, timeout: float = 8.0, label: str = "system toast") -> None:
+        """Polls until no system toast is visible; raises CaptureError on timeout."""
+        if not self.toast_gate_active:
+            return
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if not self.toast_visible():
+                return
+            time.sleep(0.25)
+        if self.toast_visible():
+            raise CaptureError(f"{label}: still visible after {timeout:.1f}s")
+
+    def assert_no_toast(self, state: str) -> None:
+        if not self.toast_gate_active:
+            return
+        self.wait_toast_gone(timeout=8.0, label=f"{state}: system toast")
+
+    def probe_toast_gate(self) -> None:
+        """#333 self-probe: trigger a system toast, prove the gate sees it and
+        turns green after it fades; fall back to the conservative waits when
+        the System UI does not expose the toast at all."""
+        try:
+            self.launch_workbench()
+            self.tap_id("workbench_settings", settle=0.7)
+            self.wait_root("category_providers", timeout=12)
+            # Leaving Settings saves the untouched draft and shows the
+            # short "Settings saved" system toast.
+            self.shell("input keyevent 4")
+            seen = False
+            deadline = time.monotonic() + 3.0
+            while time.monotonic() < deadline:
+                if self.toast_visible():
+                    seen = True
+                    break
+                time.sleep(0.1)
+            if not seen:
+                self.toast_gate_active = False
+                self.log(
+                    "toast gate self-probe: System UI did not expose the toast "
+                    "window — conservative waits are the fallback"
+                )
+                time.sleep(3.0)
+                return
+            self.log("toast gate self-probe: toast detected (positive probe)")
+            self.wait_toast_gone(timeout=8.0, label="toast gate self-probe")
+            self.log("toast gate self-probe: toast gone after waiting (negative probe green)")
+        except CaptureError as exc:
+            self.toast_gate_active = False
+            self.log(
+                f"toast gate self-probe error ({exc}) — conservative waits are the fallback"
+            )
+            time.sleep(3.0)
 
     # -------------------------------------------------------------- capture
     def capture(self, state: str, mode: str) -> None:
+        if state in STATE_ORDER:
+            self.assert_no_toast(state)
         self.dismiss_anr()
         self.wait_foreground(PACKAGE, timeout=10)
         time.sleep(0.35)
@@ -758,7 +841,9 @@ class Driver:
         # Polish via the configured LLM (two calls: polished text + headline).
         self.tap_id("raw_bar_polish", settle=0.6)
         self.wait_root("workbench_polished_preview", timeout=60, description="polished text result")
-        time.sleep(2.8)  # owned "Copied to clipboard" toast strip
+        # #333: the "Copied to clipboard" Android system toast (LENGTH_SHORT)
+        # fades before the capture; the gate below double-checks.
+        time.sleep(3.2)
 
         # Collapse Raw again, then open Polished through its preview tap.
         self.tap_id("raw_bar_toggle", settle=0.6)
@@ -828,7 +913,9 @@ class Driver:
         self.ensure_polished_ime()
         self.tap_id("workbench_new", settle=0.6)
         self.wait_keyboard(True, timeout=8)
-        time.sleep(6.2)  # microphone-unavailable toast strip (5.5 s) fades
+        # #333: the microphone-unavailable system-toast chain (5.5 s target +
+        # one re-show, visible until ~6.75 s) fades; 7.5 s is conservative.
+        time.sleep(7.5)
         self.capture("ime-idle", mode)
         self.hide_keyboard()
 
@@ -1026,6 +1113,7 @@ def main(argv: list[str]) -> int:
     )
     try:
         driver.preflight()
+        driver.probe_toast_gate()
         for mode in modes:
             driver.run_mode(mode)
         driver.verify_and_write_manifest(modes)
