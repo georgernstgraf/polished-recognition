@@ -25,18 +25,20 @@ import java.io.File
 import kotlin.math.roundToInt
 
 /**
- * #304: the blink scope, reduced from #232. The IME bar stays NEUTRAL in
+ * #304/#334: the blink scope, reduced from #232. The IME bar stays NEUTRAL in
  * every state — config row, action icons, timer, stage text and transcript
  * never turn red and never pulse. ONLY the inner disc of the pause/resume
  * button (`PauseIndicatorDrawable`) carries the state colour: red in
- * RECORDING with the #232 alpha breath (0.3↔1.0 sine), the foreground colour
- * at full opacity in PAUSED, and the foreground colour pulsing at half
- * opacity in PROCESSING. The ring stays static in the full foreground colour
- * (fully opaque since #308); no red can freeze anywhere (#213/#77).
+ * RECORDING with the #232 alpha breath (0.3↔1.0 sine), the theme's
+ * `colorForeground` at the calm 30 % in IDLE and PAUSED (#334 — the same
+ * drawable, identical ring/disc colours and alpha), and the foreground colour
+ * pulsing at half opacity in PROCESSING. The ring stays static in the full
+ * foreground colour (fully opaque since #308); no red can freeze anywhere
+ * (#213/#77).
  *
  * The custom drawable ignores the ImageButton's XML tint (B1) — the tint
- * stays on the button for the IDLE vector glyph (`ic_resume`) and must
- * neither recolour the ring nor the disc.
+ * stays on the button for the PROCESSING glyph / XML fallback (`ic_pause`)
+ * and must neither recolour the ring nor the disc.
  */
 @RunWith(RobolectricTestRunner::class)
 class ImeBlinkScopeTest {
@@ -54,8 +56,9 @@ class ImeBlinkScopeTest {
     }
 
     private class RecordingIme : PolishedVoiceInputIME() {
+        var startCalls = 0
         override fun editorPort(): EditorPort = StubEditor
-        override fun startIfPermitted() {}
+        override fun startIfPermitted() { startCalls++ }
         override fun insertResultText(text: String) {}
     }
 
@@ -125,8 +128,9 @@ class ImeBlinkScopeTest {
     private val foreground: Int
         get() = themeColor(android.R.attr.textColorPrimary)
 
-    private val base: Int
-        get() = foreground
+    /** #334: the calm disc takes the theme's colorForeground (the #333 line role). */
+    private val calm: Int
+        get() = themeColor(android.R.attr.colorForeground)
 
     private fun themeColor(attr: Int): Int {
         val attrs = service.obtainStyledAttributes(intArrayOf(attr))
@@ -223,7 +227,7 @@ class ImeBlinkScopeTest {
     // ------------------------------------------------------ pause pins all
 
     @Test
-    fun `a pause pins the calm foreground disc - no red anywhere`() {
+    fun `a pause pins the calm thirty percent disc - no red anywhere`() {
         liveRecording()
         service.breathAlpha = 0.3f // parked mid-trough: the worst case
         controller.pause("com.example.chat")
@@ -232,15 +236,19 @@ class ImeBlinkScopeTest {
         val indicator = indicator()
         assertThat(indicator.ringColourValue).isEqualTo(foreground)
         assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0xFF))
-        assertThat(indicator.innerColourValue).isEqualTo(foreground)
-        assertThat(indicator.innerAlphaFactor).isEqualTo(1f)
-        assertThat(indicator.innerArgb).isEqualTo(argb(foreground, 255))
+        assertThat(indicator.innerColourValue).isEqualTo(calm)
+        assertThat(indicator.innerAlphaFactor).isEqualTo(0.3f)
+        assertThat(indicator.innerArgb).isEqualTo(argb(calm, 77))
+        // #334: the calm disc is exactly the #333 line role on this theme.
+        val lineRole = androidx.core.content.ContextCompat
+            .getColorStateList(service, R.color.line)!!.defaultColor
+        assertThat(indicator.innerArgb).isEqualTo(lineRole)
         assertThat(pauseButton().imageTintList!!.defaultColor).isEqualTo(foreground)
         assertBarIsNeutral()
     }
 
     @Test
-    fun `a restored paused take binds with the configured foreground indicator`() {
+    fun `a restored paused take binds with the configured calm indicator`() {
         // CR-B1: a process-death restore bound directly into PAUSED — no
         // RECORDING before it. Only applyUiState's trailing applyAlpha()
         // configures the drawable here (setFlashing(false) early-returns);
@@ -252,9 +260,9 @@ class ImeBlinkScopeTest {
         val indicator = indicator()
         assertThat(indicator.ringColourValue).isEqualTo(foreground)
         assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0xFF))
-        assertThat(indicator.innerColourValue).isEqualTo(foreground)
-        assertThat(indicator.innerAlphaFactor).isEqualTo(1f)
-        assertThat(indicator.innerArgb).isEqualTo(argb(foreground, 255))
+        assertThat(indicator.innerColourValue).isEqualTo(calm)
+        assertThat(indicator.innerAlphaFactor).isEqualTo(0.3f)
+        assertThat(indicator.innerArgb).isEqualTo(argb(calm, 77))
         assertThat(pauseButton().imageTintList!!.defaultColor).isEqualTo(foreground)
         assertThat(pauseButton().contentDescription)
             .isEqualTo(service.getString(R.string.ime_resume_desc))
@@ -283,25 +291,51 @@ class ImeBlinkScopeTest {
     fun `the custom drawable ignores the button tint in recording and pause`() {
         liveRecording()
         // The button carries the XML foreground tint; the drawable still
-        // paints the red inner disc (RECORDING) and then the foreground disc
-        // (PAUSED) — the ImageView tint never recolours its paints.
+        // paints the red inner disc (RECORDING) and then the calm
+        // colorForeground disc (PAUSED) — the ImageView tint never recolours
+        // its paints.
         assertThat(pauseButton().imageTintList!!.defaultColor).isEqualTo(foreground)
         assertThat(indicator().innerColourValue).isEqualTo(pulse)
 
         controller.pause("com.example.chat")
         assertThat(pauseButton().imageTintList!!.defaultColor).isEqualTo(foreground)
-        assertThat(indicator().innerColourValue).isEqualTo(foreground)
+        assertThat(indicator().innerColourValue).isEqualTo(calm)
         assertThat(indicator().ringColourValue).isEqualTo(foreground)
     }
 
     @Test
-    fun `idle keeps the vector glyph with the foreground tint`() {
+    fun `idle draws the same calm indicator as pause and taps start a take`() {
         inputView() // IDLE
         val button = pauseButton()
         assertThat(button.imageTintList!!.defaultColor).isEqualTo(foreground)
-        assertThat(button.drawable).isNotInstanceOf(PauseIndicatorDrawable::class.java)
+        assertThat(button.drawable).isInstanceOf(PauseIndicatorDrawable::class.java)
         assertThat(button.contentDescription)
             .isEqualTo(service.getString(R.string.ime_new_take_desc))
+        assertThat(button.isEnabled).isTrue()
+
+        val indicator = indicator()
+        assertThat(indicator.ringColourValue).isEqualTo(foreground)
+        assertThat(indicator.ringArgb).isEqualTo(argb(foreground, 0xFF))
+        assertThat(indicator.innerColourValue).isEqualTo(calm)
+        assertThat(indicator.innerAlphaFactor).isEqualTo(0.3f)
+        assertThat(indicator.innerArgb).isEqualTo(argb(calm, 77))
+
+        // The IDLE drawable is byte-identical to PAUSED: same ring colour and
+        // alpha, same disc colour and alpha.
+        liveRecording()
+        controller.pause("com.example.chat")
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
+        val paused = indicator()
+        assertThat(indicator.ringArgb).isEqualTo(paused.ringArgb)
+        assertThat(indicator.innerArgb).isEqualTo(paused.innerArgb)
+        assertThat(indicator.innerAlphaFactor).isEqualTo(paused.innerAlphaFactor)
+
+        // Back to IDLE: a tap on the calm disc starts a take.
+        controller.cancel()
+        inputView()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
+        pauseButton().performClick()
+        assertThat(service.startCalls).isEqualTo(1)
     }
 
     @Test

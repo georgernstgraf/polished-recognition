@@ -130,7 +130,7 @@ class ImeHeldDeliveryTest {
         assertThat(ShadowToast.getTextOfLatestToast())
             .isEqualTo(app.getString(R.string.ime_delivery_pending))
         // #277: nothing was delivered, so nothing may close the keyboard —
-        // the next readable moment (a bind, the ↺ tap) has to come.
+        // the next readable moment (a bind, the new-take tap) has to come.
         assertThat(service.hideCalls).isEqualTo(0)
     }
 

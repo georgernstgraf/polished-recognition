@@ -44,7 +44,7 @@ object AutoStartPolicy {
      * - **Same target app → [EntryAction.RESUME]**, always: the pause button,
      *   the X (#155), a nav-bar close, a keyboard that merely hid — and a take
      *   restored from disk after a process death or a reboot (the #67
-     *   snapshot) behave identically. No explicit ↺ tap, no time window, no restore
+     *   snapshot) behave identically. No explicit new-take tap, no time window, no restore
      *   special case. Why this cannot be "within N seconds": the owner's
      *   "continue even after ten seconds" (and finally "always continue, no
      *   exceptions") means elapsed time never decides anything.
@@ -80,7 +80,7 @@ object AutoStartPolicy {
      *   Workbench, inside [WORKBENCH_EXIT_WINDOW_MS]. It turns the IDLE
      *   auto-start into [EntryAction.NONE] — the keyboard may come back into
      *   the destination app, but it must not record; the owner returns to
-     *   paste or type, and ↺ starts a take deliberately. Deliberately a
+     *   paste or type, and the new-take button starts a take deliberately. Deliberately a
      *   ONE-SHOT bind gate, not a state: the IME marks it armed, the next
      *   bind consumes it, and a stale mark can never leak into a later field.
      *   This is NOT the deleted #177 post-send park (a state that needed its

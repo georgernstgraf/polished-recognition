@@ -367,7 +367,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 VoiceSessionController.State.IDLE -> {
                     // #192: with nothing buffered there is nothing to send; a
                     // tap here is the stale-callback path only — it starts a
-                    // fresh take, exactly like ↺.
+                    // fresh take, exactly like the new-take button.
                     startIfPermitted()
                 }
                 VoiceSessionController.State.RECORDING,
@@ -384,7 +384,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
         pauseResumeButton?.setOnClickListener {
             when (controller.state) {
                 // #192: the owner's own pause — the take continues on a
-                // return into this app, however long ago (↺ appends).
+                // return into this app, however long ago (a new take appends).
                 // #233: the button is the deliberate keep-signal — set BEFORE
                 // the pause so the snapshot carries it.
                 VoiceSessionController.State.RECORDING -> {
@@ -395,10 +395,10 @@ open class PolishedVoiceInputIME : InputMethodService() {
                     controller.markTouched()
                     controller.resume()
                 }
-                // #192/#277: ↺ on the no-take bar starts a fresh take —
-                // nothing is buffered, so there is nothing to resume. Fresh
-                // idle renders ↺ live, and a live control must have an
-                // effect (owner's rule).
+                // #192/#277: the new-take button on the no-take bar starts a
+                // fresh take — nothing is buffered, so there is nothing to
+                // resume. Fresh idle renders it live, and a live control must
+                // have an effect (owner's rule).
                 VoiceSessionController.State.IDLE -> {
                     // #207: the resume tap is a readable moment — an
                     // undeliverable UNREADABLE result is due NOW, before the
@@ -1908,11 +1908,14 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 // #192: with nothing buffered there is exactly ONE bar, and it
                 // is the empty look. Owner's call: "fresh idle should advance
                 // to a parked at 00:00". So the plane is always disabled here
-                // (nothing to send), the ↺ always starts a take, and the
-                // timer always reads 0:00 — no state in which a control is
-                // live without an effect, and no second no-take look.
+                // (nothing to send), the new-take button always starts a take,
+                // and the timer always reads 0:00 — no state in which a
+                // control is live without an effect, and no second no-take
+                // look.
                 ms.isEnabled = false
-                pr.setImageResource(R.drawable.ic_resume)
+                // #334: IDLE draws the same indicator as PAUSED (calm 30 %
+                // disc in the opaque ring); the old resume glyph is gone.
+                pr.setImageDrawable(pauseIndicator)
                 pr.contentDescription = getString(R.string.ime_new_take_desc)
                 pr.isEnabled = true
                 sw.isEnabled = true
@@ -1973,7 +1976,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
         // #201/#204 (owner): a bar with nothing buffered looks like a plain
         // PAUSE at 0:00 — the timer is the only text. The stage line belongs
         // to PROCESSING alone (its events write it); no sentence explains the
-        // ↺, whose content description already says "New take".
+        // new-take button, whose content description already says "New take".
         stageText?.visibility =
             if (s == VoiceSessionController.State.PROCESSING) View.VISIBLE else View.GONE
         // #229: the transcript's VISIBILITY is bar state (a pure function of
@@ -2121,13 +2124,14 @@ open class PolishedVoiceInputIME : InputMethodService() {
      *
      * ONLY the inner disc of the pause indicator ([PauseIndicatorDrawable])
      * carries the state colour — `recording_pulse_red` in RECORDING, the
-     * foreground colour otherwise (PAUSED: a calm foreground disc;
-     * PROCESSING: foreground pulsing at half opacity) — and the #232 alpha
-     * breath (0.3↔1.0 sine #87, alpha ONLY, no colour wave). The ring stays
-     * static in the full foreground colour (opaque since #308). Outside RECORDING/PROCESSING
-     * the inner alpha pins to FULL so a pause mid-trough cannot freeze the
-     * disc dim (#77). The button's XML tint stays for the IDLE glyph; the
-     * custom drawable ignores it (B1).
+     * theme's `colorForeground` at 30 % in IDLE/PAUSED (#334: the #333 line
+     * role, [PulseAlphaPolicy.CALM]), the foreground colour pulsing at half
+     * opacity in PROCESSING — and the #232 alpha breath (0.3↔1.0 sine #87,
+     * alpha ONLY, no colour wave). The ring stays static in the full
+     * foreground colour (opaque since #308). The calm states pin the inner
+     * alpha to [PulseAlphaPolicy.CALM] so a pause mid-trough cannot freeze
+     * the disc dim (#77). The button's XML tint stays for the PROCESSING
+     * glyph / fallback; the custom drawable ignores it (B1).
      */
     internal fun applyAlpha() {
         val state = controller.state
@@ -2138,6 +2142,11 @@ open class PolishedVoiceInputIME : InputMethodService() {
         val foreground = themeContext.themeColorStateList(
             android.R.attr.textColorPrimary
         ).defaultColor
+        // #334: the calm disc takes `colorForeground` (the #333 line role);
+        // resolved explicitly instead of assuming it equals textColorPrimary.
+        val calmBase = themeContext.themeColorStateList(
+            android.R.attr.colorForeground
+        ).defaultColor
         val pulse = themeContext.resources.getColor(
             R.color.recording_pulse_red, themeContext.theme
         )
@@ -2147,14 +2156,17 @@ open class PolishedVoiceInputIME : InputMethodService() {
         // repeats them (the LLM checkbox is native, owner decision 4).
         rowTop?.alpha = PulseAlphaPolicy.FULL
         rowButtons?.alpha = PulseAlphaPolicy.FULL
-        // #304/#308: ONLY the inner disc of the pulse indicator carries the
-        // state colour: red in RECORDING, the foreground otherwise, with the
-        // #232 alpha breath. The ring is static, fully opaque foreground. The
-        // pause button's own theme tint serves the vector glyphs and is not
-        // rewritten here (B1 — the drawable ignores it).
+        // #304/#308/#334: ONLY the inner disc of the pulse indicator carries
+        // the state colour: red in RECORDING, `colorForeground` at 30 % in
+        // IDLE/PAUSED, the foreground pulsing at half opacity in PROCESSING,
+        // with the #232 alpha breath. The ring is static, fully opaque
+        // foreground. The pause button's own theme tint serves the fallback
+        // glyph and is not rewritten here (B1 — the drawable ignores it).
         pauseIndicator?.let { indicator ->
             indicator.setRingColour(foreground)
-            indicator.setInnerColour(PulseColorPolicy.target(state, foreground, pulse))
+            indicator.setInnerColour(
+                PulseColorPolicy.target(state, calmBase, foreground, pulse)
+            )
             indicator.setInnerAlpha(PulseAlphaPolicy.target(state, breathAlpha))
         }
     }

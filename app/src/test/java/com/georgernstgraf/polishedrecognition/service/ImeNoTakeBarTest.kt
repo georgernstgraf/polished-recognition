@@ -23,17 +23,20 @@ import org.robolectric.Shadows.shadowOf
 /**
  * #192 (owner): "fresh idle should advance to a parked at 00:00."
  * #201/#204 (owner): the bar must look like a plain PAUSE at 0:00 — the timer
- * is its only text, no sentence explains the ↺.
+ * is its only text, no sentence explains the new-take button.
  *
  * There is exactly ONE bar with nothing buffered: the EMPTY look — nothing to
- * send, a live ↺ that starts a take, and the timer at `0:00`. #277 removed the
- * #177 post-send park (the keyboard closes after a send instead), so this bar
- * is simply "no take", with no flag and no auto-start suppression behind it.
+ * send, a live new-take button that starts a take, and the timer at `0:00`.
+ * #277 removed the #177 post-send park (the keyboard closes after a send
+ * instead), so this bar is simply "no take", with no flag and no auto-start
+ * suppression behind it.
  *
  * Why one bar and not two: a control may only be live when pressing it has an
  * effect. Before #192, fresh idle had a live-looking plane (disabled) and a
- * pause glyph that did nothing, while the parked bar had ↺ — two looks for the
- * same "nothing buffered" state, one of which read as a deep pause.
+ * pause glyph that did nothing, while the parked bar had the resume glyph —
+ * two looks for the same "nothing buffered" state, one of which read as a
+ * deep pause. #334 converged the look: IDLE draws the same calm indicator as
+ * PAUSED.
  */
 @RunWith(RobolectricTestRunner::class)
 class ImeNoTakeBarTest {
@@ -89,7 +92,7 @@ class ImeNoTakeBarTest {
 
     /**
      * A fresh keyboard: nothing was dictated, nothing was sent — and the bar
-     * IS the empty look: nothing buffered, ↺ live, `0:00`.
+     * IS the empty look: nothing buffered, the new-take button live, `0:00`.
      */
     @Test
     fun `a fresh idle bar looks like a plain pause at 0 00`() {
@@ -105,7 +108,7 @@ class ImeNoTakeBarTest {
         // Nothing to send: the plane is disabled, not merely inert-looking.
         assertThat(send.isEnabled).isFalse()
         assertThat(flush.isEnabled).isFalse()
-        // ↺ is live and says what it does (a content description, not a line).
+        // The new-take button is live and says what it does (a content description, not a line).
         assertThat(resume.isEnabled).isTrue()
         assertThat(resume.contentDescription)
             .isEqualTo(service.getString(R.string.ime_new_take_desc))
@@ -118,7 +121,7 @@ class ImeNoTakeBarTest {
     }
 
     /**
-     * A tap on ↺ in fresh idle really starts a take — the whole point of
+     * A tap on the new-take button in fresh idle really starts a take — the whole point of
      * rendering it live (a live control without an effect is what the owner's
      * rule forbids).
      */

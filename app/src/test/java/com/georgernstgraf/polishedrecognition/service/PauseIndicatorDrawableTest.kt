@@ -14,7 +14,8 @@ import org.robolectric.RobolectricTestRunner
 /**
  * #304/#308: the pause/resume indicator. The ring paints the passed foreground
  * colour fully opaque (`#xxyyzz`, since #308 — it was `#xxyyzz80` in #304), the
- * inner disc takes the state colour (red in RECORDING, foreground in PAUSED)
+ * inner disc takes the state colour (red in RECORDING, `colorForeground` at
+ * 30 % in IDLE/PAUSED since #334, foreground at half opacity in PROCESSING)
  * and the alpha breath; the ring itself is static.
  *
  * The draw test records the two `drawCircle` calls through a Canvas subclass
@@ -73,11 +74,13 @@ class PauseIndicatorDrawableTest {
         assertThat(drawable.innerAlphaFactor).isEqualTo(0.3f)
         assertThat(drawable.innerArgb ushr 24).isEqualTo(77)
 
-        // PAUSED: foreground colour at full opacity.
+        // PAUSED/IDLE (#334): the calm disc — foreground colour at 30 %.
+        // The policy supplies the 0.3 factor; the drawable API stays the same.
         drawable.setInnerColour(fg)
-        drawable.setInnerAlpha(1f)
+        drawable.setInnerAlpha(0.3f)
         assertThat(drawable.innerColourValue).isEqualTo(fg)
-        assertThat(drawable.innerArgb).isEqualTo(fg)
+        assertThat(drawable.innerAlphaFactor).isEqualTo(0.3f)
+        assertThat(drawable.innerArgb).isEqualTo((fg and 0x00FFFFFF) or (77 shl 24))
     }
 
     @Test

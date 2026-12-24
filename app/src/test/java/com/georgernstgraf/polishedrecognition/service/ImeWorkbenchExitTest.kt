@@ -33,8 +33,8 @@ import java.io.File
  * never asked for, while he only wanted to paste. The rule is one one-shot
  * gate: [WorkbenchActivity.onBackPressed] arms an app-scoped mark, the next
  * bind consumes it ([AutoStartPolicy.workbenchExitFresh]) and suppresses the
- * IDLE auto-start. The band stays the empty look (↺ live, Send off), so ↺ is
- * still the deliberate way into a take.
+ * IDLE auto-start. The band stays the empty look (new-take button live, Send
+ * off), so the new-take button is still the deliberate way into a take.
  *
  * These tests drive the REAL activity for the arming (no test-side
  * hand-arming of the owner path) and pin the counter-probes that keep the gate

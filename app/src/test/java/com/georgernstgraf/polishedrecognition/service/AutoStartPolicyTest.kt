@@ -19,8 +19,9 @@ import org.junit.Test
  *
  * #284 adds exactly one time input, and it does not decide about a pause: the
  * Workbench-exit mark suppresses the IDLE auto-start for a short window after
- * a Back out of the Workbench (the owner left to paste or type, and ↺ starts a
- * take deliberately). One-shot, consumed by the next bind.
+ * a Back out of the Workbench (the owner left to paste or type, and the
+ * new-take button starts a take deliberately). One-shot, consumed by the next
+ * bind.
  */
 class AutoStartPolicyTest {
 

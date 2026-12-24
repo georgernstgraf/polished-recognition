@@ -174,7 +174,7 @@ class ImePauseEntryTest {
         service.onStartInputView(field(), false) // learns the field
         pauseViaSnapshot("com.example.chat")
 
-        // Back into the same app — no time limit, no ↺ requirement.
+        // Back into the same app — no time limit, no new-take tap requirement.
         service.onStartInputView(field(), false)
 
         assertThat(service.lastEntryAction).isEqualTo(EntryAction.RESUME)
@@ -184,7 +184,7 @@ class ImePauseEntryTest {
     /**
      * "Always continue, no exceptions": a snapshot that came back from disk
      * (process death, reboot) is not a special case — the same app continues it
-     * on the FIRST bind, without an ↺ tap.
+     * on the FIRST bind, without a new-take tap.
      */
     @Test
     fun `a take restored after process death continues in the same app`() {
@@ -591,11 +591,12 @@ class ImePauseEntryTest {
 
     /**
      * The no-take bar must not read as "a pause that is too deep". #192: it is
-     * the empty look — send disabled (nothing to send), ↺ live as "New take",
-     * the timer visible and pinned to `0:00`. #201/#204 (owner): the bar
-     * carries no stage line, exactly like a real pause. A real pause therefore
-     * differs only where it matters: send is LIVE, ↺ says "Resume", and the
-     * timer shows the BUFFERED time.
+     * the empty look — send disabled (nothing to send), the new-take button
+     * live as "New take", the timer visible and pinned to `0:00`. #201/#204
+     * (owner): the bar carries no stage line, exactly like a real pause. A
+     * real pause therefore differs only where it matters: send is LIVE, the
+     * button says "Resume", and the timer shows the BUFFERED time. #334 even
+     * the look matches (both draw the calm indicator disc).
      */
     @Test
     fun `the empty bar differs from a paused one in state only`() {

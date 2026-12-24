@@ -187,9 +187,10 @@ class ImeCompletedHandoverTest {
 
     /**
      * #277 (F6, owner: "we record again right away"): after the send-hide the
-     * re-opened keyboard records on the same field without an ↺ tap — that is
-     * the #192 owner line ("tap to edit text, it should just start a new
-     * dictation") and the whole point of removing the park.
+     * re-opened keyboard records on the same field without tapping the
+     * new-take button — that is the #192 owner line ("tap to edit text, it
+     * should just start a new dictation") and the whole point of removing the
+     * park.
      */
     @Test
     fun `the re-opened keyboard records again - no tap needed`() {
@@ -275,12 +276,12 @@ class ImeCompletedHandoverTest {
     }
 
     /**
-     * #277: the empty bar is the no-take bar — ↺ (`ic_resume`, "New take")
-     * live, send and flush inert, the timer at `0:00`, no stage line (a plain
-     * pause look). A tap on ↺ requests a fresh take and the bar stays
-     * identical: with nothing buffered the plane is dead, so there is no
-     * "normal idle" form with a live send any more (owner: a control is live
-     * only when pressing it has an effect).
+     * #277/#334: the empty bar is the no-take bar — the new-take button
+     * (calm `PauseIndicatorDrawable`, "New take") live, send and flush inert,
+     * the timer at `0:00`, no stage line (a plain pause look). A tap on it
+     * requests a fresh take and the bar stays identical: with nothing buffered
+     * the plane is dead, so there is no "normal idle" form with a live send
+     * any more (owner: a control is live only when pressing it has an effect).
      */
     @Test
     fun `the empty bar shows resume and a tap on it asks for a fresh take`() {
@@ -307,7 +308,7 @@ class ImeCompletedHandoverTest {
         assertThat(service.startCalls).isEqualTo(1)
         // The fresh take is not RUNNING in this test (the start is counted,
         // not executed) — so the bar is the same empty bar: still no plane,
-        // still ↺, still no stage line.
+        // still the new-take button, still no stage line.
         assertThat(send.isEnabled).isFalse()
         assertThat(resume.contentDescription)
             .isEqualTo(service.getString(R.string.ime_new_take_desc))

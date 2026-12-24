@@ -18,12 +18,12 @@ import kotlin.math.roundToInt
  * four neighbour icons via `scaleX/Y = 1.5`); the ring keeps the #95 stroke of
  * 1.6 dp. The inner disc carries the state colour and the #232 alpha pulse:
  * red ([PolishedVoiceInputIME] passes `recording_pulse_red`) with the breath
- * alpha in RECORDING, the foreground colour at full opacity in PAUSED, and
- * the foreground colour pulsing at half opacity in PROCESSING. The ring
- * itself never pulses or changes colour.
+ * alpha in RECORDING, the `colorForeground` calm disc at 30 % in IDLE and
+ * PAUSED (#334), and the foreground colour pulsing at half opacity in
+ * PROCESSING. The ring itself never pulses or changes colour.
  *
  * **Tint is deliberately ignored** (#304, B1): the ImageButton keeps a
- * theme tint for the IDLE/PROCESSING vector glyphs (`ic_resume`/`ic_pause`),
+ * theme tint for the PROCESSING vector glyph / XML fallback (`ic_pause`),
  * but this drawable draws exclusively with its own paints.
  * `setTintList`/`setTint`/`setColorFilter` are no-ops so the XML tint cannot
  * distort the ring or the disc colour.
@@ -132,7 +132,7 @@ class PauseIndicatorDrawable(private val density: Float) : Drawable() {
         canvas.drawCircle(cx, cy, INNER_RADIUS_DP * scale, discPaint)
     }
 
-    // #304 (B1): the ImageView tint applies to the vector glyphs only; the
+    // #304 (B1): the ImageView tint applies to the vector glyph only; the
     // indicator owns its paints and must never be recoloured from outside.
     override fun setTintList(tint: ColorStateList?) = Unit
 

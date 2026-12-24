@@ -208,26 +208,35 @@ class ImeThemeTest {
 
     @Test
     @Config(qualifiers = "notnight")
-    fun `applyAlpha takes the foreground from the input view wrapper context`() {
+    fun `applyAlpha takes the foreground and calm base from the input view wrapper context`() {
         pauseViaSnapshot()
         val root = service.onCreateInputView()
         service.onStartInputView(field(), false)
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
 
         val wrapper = root.context as ContextThemeWrapper
-        wrapper.setTheme(android.R.style.Theme_Material)
+        // Light Material: colorForeground is black while textColorPrimary is
+        // black at the 87 % primaryContentAlpha — the two roles differ here
+        // (dark Material has primaryContentAlpha 1, both roles white).
+        wrapper.setTheme(android.R.style.Theme_Material_Light)
         val wrapperForeground = resolved(wrapper, android.R.attr.textColorPrimary)
+        val wrapperCalm = resolved(wrapper, android.R.attr.colorForeground)
         val serviceForeground = resolved(service, android.R.attr.textColorPrimary)
         assertWithMessage("the test theme must differ from the service theme")
             .that(wrapperForeground).isNotEqualTo(serviceForeground)
+        assertWithMessage(
+            "the test theme must separate colorForeground from textColorPrimary (#334) — " +
+                "otherwise the calm-disc pin would be vacuous"
+        ).that(wrapperCalm).isNotEqualTo(wrapperForeground)
 
         service.applyAlpha()
         val indicator = root.findViewById<ImageButton>(R.id.ime_pause_resume_button)
             .drawable as PauseIndicatorDrawable
         assertThat(indicator.ringColourValue).isEqualTo(wrapperForeground)
-        assertThat(indicator.innerColourValue).isEqualTo(wrapperForeground)
+        assertThat(indicator.innerColourValue).isEqualTo(wrapperCalm)
         assertThat(indicator.ringArgb).isEqualTo(argb(wrapperForeground, 0xFF))
-        assertThat(indicator.innerAlphaFactor).isEqualTo(1f)
+        assertThat(indicator.innerAlphaFactor).isEqualTo(0.3f)
+        assertThat(indicator.innerArgb).isEqualTo(argb(wrapperCalm, 77))
     }
 
     @Test

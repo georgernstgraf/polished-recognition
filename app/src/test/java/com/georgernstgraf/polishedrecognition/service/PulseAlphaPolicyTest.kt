@@ -10,8 +10,8 @@ import kotlin.math.PI
  * #304 is the pause indicator's inner disc only: alpha changes ONLY — the
  * colour stays static while the alpha pulses. Pinned here: the alpha follows
  * the breath in RECORDING, scaled to half opacity in PROCESSING, and pins to
- * FULL in the calm states (a pause in the dim phase cannot freeze the disc
- * dim, #77); the sine maps the animator phase into [floor, ceil].
+ * the calm 30 % in IDLE/PAUSED (#334 — a pause in the dim phase cannot freeze
+ * the disc dim, #77); the sine maps the animator phase into [floor, ceil].
  */
 class PulseAlphaPolicyTest {
 
@@ -40,16 +40,17 @@ class PulseAlphaPolicyTest {
     }
 
     @Test
-    fun `every other state pins full opacity - a pause cannot freeze the dim`() {
+    fun `calm states pin thirty percent - a pause cannot freeze the dim`() {
         assertThat(
             PulseAlphaPolicy.target(VoiceSessionController.State.PAUSED, floor)
-        ).isEqualTo(PulseAlphaPolicy.FULL)
+        ).isEqualTo(PulseAlphaPolicy.CALM)
         assertThat(
             PulseAlphaPolicy.target(VoiceSessionController.State.PAUSED, 0.42f)
-        ).isEqualTo(PulseAlphaPolicy.FULL)
+        ).isEqualTo(PulseAlphaPolicy.CALM)
         assertThat(
             PulseAlphaPolicy.target(VoiceSessionController.State.IDLE, floor)
-        ).isEqualTo(PulseAlphaPolicy.FULL)
+        ).isEqualTo(PulseAlphaPolicy.CALM)
+        assertThat(PulseAlphaPolicy.CALM).isEqualTo(0.3f)
         assertThat(PulseAlphaPolicy.FULL).isEqualTo(1f)
     }
 

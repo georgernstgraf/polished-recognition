@@ -318,7 +318,7 @@ class VoiceSessionController(
     private var pausePackage: String? = null
 
     /**
-     * #233: the take saw a deliberate bar button (⏸/↺/X). `false` at every
+     * #233: the take saw a deliberate bar button (pause/resume, X). `false` at every
      * fresh take — an auto-start bind is the keyboard's own doing, not the
      * user's — and set by the IME's button handlers BEFORE the action, so a
      * pause button press is inside the snapshot the pause() writes. Persists in
@@ -706,7 +706,7 @@ class VoiceSessionController(
     fun pausedPackage(): String? = pausePackage
 
     /**
-     * #233: a deliberate bar button (⏸/↺/X) saw the take — it becomes part of
+     * #233: a deliberate bar button (pause/resume, X) saw the take — it becomes part of
      * the take record. Called by the IME's button handlers BEFORE the
      * pause/resume, so a pause button press rides in the snapshot the pause()
      * writes. Inert for the cross-app leftover decision since #281 (the flat
@@ -1421,7 +1421,7 @@ class VoiceSessionController(
      * **Stage memoization (#115, owner request after the first on-device
      * long dictation):** every prepared upload file is committed under
      * `cacheDir/prepared/<sha256-of-wav>/` with a `manifest.json`. A failed
-     * pipeline parks the session as PAUSED (the ↺ bar) and a retry recomputes
+     * pipeline parks the session as PAUSED (the paused bar) and a retry recomputes
      * only the hash — matching prepared files are REUSED instead of being
      * re-encoded (a 3×400 s Opus transcode costs minutes of CPU; re-doing it
      * on every retry was pure waste). Files are reused only when the PCM is

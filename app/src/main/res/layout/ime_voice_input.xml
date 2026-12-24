@@ -189,11 +189,11 @@
             android:scaleX="1.5"
             android:scaleY="1.5" />
 
-        <!-- #304: RECORDING/PAUSED swap in the custom PauseIndicatorDrawable
-             (static ring + inner disc); ic_pause/ic_resume remain the
-             IDLE/PROCESSING glyphs. The XML tint stays for those glyphs — the
-             custom drawable paints with its own colours and ignores the tint
-             (B1), so the light-mode overlay keeps the glyphs visible. -->
+        <!-- #304/#334: ALL states swap in the custom PauseIndicatorDrawable
+             (static ring + inner disc); ic_pause remains only as the XML
+             fallback src. The XML tint stays for that fallback — the custom
+             drawable paints with its own colours and ignores the tint (B1),
+             so the light-mode overlay keeps the fallback glyph visible. -->
         <ImageButton
             android:id="@+id/ime_pause_resume_button"
             android:layout_width="0dp"
