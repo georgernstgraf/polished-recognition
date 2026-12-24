@@ -60,7 +60,8 @@ class WorkbenchThemeTest {
         assertWithMessage("the root's ground equals the bar mask")
             .that(ViewColors.effectiveBackground(root)).isEqualTo(mask)
 
-        // #314 Q1: the divider/hairline views paint the system foreground at 30 % alpha.
+        // #333: the divider/hairline views paint the ONE line role — the system
+        // foreground at 30 % alpha (the alpha lives in the role, not on the view).
         val themed = ContextThemeWrapper(context, R.style.Theme_PolishedRecognition_Plain)
         val attrs = themed.obtainStyledAttributes(intArrayOf(android.R.attr.colorForeground))
         val foreground = try {
@@ -68,17 +69,28 @@ class WorkbenchThemeTest {
         } finally {
             attrs.recycle()
         }
+        val expectedLine = android.graphics.Color.argb(
+            Math.round(0.3f * 255),
+            android.graphics.Color.red(foreground),
+            android.graphics.Color.green(foreground),
+            android.graphics.Color.blue(foreground),
+        )
+        val lineRole = androidx.core.content.ContextCompat.getColorStateList(
+            context, R.color.line,
+        )!!.defaultColor
+        assertWithMessage("R.color.line resolves to the theme foreground at 30 % alpha (#333)")
+            .that(lineRole).isEqualTo(expectedLine)
         for (id in listOf(
             R.id.workbench_field_divider,
             R.id.raw_bar_top_line,
             R.id.raw_bar_bottom_line,
         )) {
             val line = activity.findViewById<View>(id)
-            assertWithMessage("$id paints the theme foreground")
+            assertWithMessage("$id paints the ONE line role (#333)")
                 .that(ViewColors.drawableColor(line.background, line.drawableState))
-                .isEqualTo(foreground)
-            assertWithMessage("$id is faded to 30 % alpha (Q1)")
-                .that(line.alpha).isWithin(1e-4f).of(0.3f)
+                .isEqualTo(expectedLine)
+            assertWithMessage("$id carries no extra view alpha — the role owns the 30 % (#333)")
+                .that(line.alpha).isWithin(1e-4f).of(1f)
         }
     }
 
@@ -101,15 +113,20 @@ class WorkbenchThemeTest {
         assertWithMessage("the theme text role is still wired")
             .that(text).contains("?android:attr/textColorPrimary")
 
-        // #314 Q1: the three Workbench dividers are the system foreground at 30 % alpha.
-        assertWithMessage("the field divider is the Q1 fallback role")
-            .that(page).contains("android:background=\"?android:attr/colorForeground\"")
-        assertWithMessage("the bar hairlines are the Q1 fallback role")
-            .that(rawBar).contains("android:background=\"?android:attr/colorForeground\"")
+        // #333: the three Workbench dividers wear the ONE line role (@color/line =
+        // the system foreground at 30 % alpha), with no extra view alpha.
+        assertWithMessage("the field divider wears the line role")
+            .that(page).contains("android:background=\"@color/line\"")
+        assertWithMessage("the bar hairlines wear the line role")
+            .that(rawBar).contains("android:background=\"@color/line\"")
         assertWithMessage("no Workbench divider references the deleted IME divider role")
             .that(text).doesNotContain("@color/recording_divider")
-        assertWithMessage("no palette role is referenced in the Workbench layouts")
-            .that(text).doesNotContain("@color/")
+        val colourRefs = Regex("@color/([A-Za-z0-9_]+)").findAll(text)
+            .map { it.groupValues[1] }.toSet()
+        assertWithMessage("the Workbench layouts reference only the line role (#333)")
+            .that(colourRefs).containsExactly("line")
+        assertWithMessage("the raw language field drops the platform underline (#333)")
+            .that(rawBar).contains("android:background=\"@null\"")
 
         // #314: the share placeholder is a mono vector; the bar's direct slot tints it.
         val placeholder = File(res, "drawable/ic_share_target_placeholder.xml").readText()

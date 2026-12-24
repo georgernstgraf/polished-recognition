@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  #333: the ONE line role of the app — dividers, hairlines and the button/help
+  borders all take the system foreground at 30 % alpha. Derived from the theme
+  (no own colour, not part of the allow-list in values/colors.xml); pinned by
+  XmlColorPolicyTest and WorkbenchThemeTest.
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:color="?android:attr/colorForeground"
+        android:alpha="0.3" />
+</selector>

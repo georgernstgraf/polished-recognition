@@ -2,7 +2,7 @@
 <!--
   #302 — THE ONE Workbench bar (the bottom Polished bar is gone): a vertical
   LinearLayout carrying the sticky masking surface (the theme window
-  background, Q4), two 2-dp hairlines (`?android:attr/colorForeground` at 30 % alpha, #314 Q1) above
+  background, Q4), two 2-dp hairlines in the ONE line role `@color/line` (theme foreground at 30 % alpha) above
   and below the ONE pill `raw_bar_one_pill`, and the pill itself.
 
   The outer bar (`raw_bar_top`, the id lives at the <include> site) masks in
@@ -42,8 +42,7 @@
         android:id="@+id/raw_bar_top_line"
         android:layout_width="match_parent"
         android:layout_height="2dp"
-        android:alpha="0.3"
-        android:background="?android:attr/colorForeground" />
+        android:background="@color/line" />
 
     <com.georgernstgraf.polishedrecognition.ui.FlexRow
         android:id="@+id/raw_bar_one_pill"
@@ -67,6 +66,7 @@
             android:id="@+id/raw_bar_language"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
+            android:background="@null"
             android:clickable="true"
             android:completionThreshold="1"
             android:contentDescription="@string/workbench_language"
@@ -103,7 +103,7 @@
             android:tint="?android:attr/textColorPrimary" />
 
         <!-- #303: portrait-only row break — a full-pill-width hairline
-             (1 dp candidate, `?android:attr/colorForeground` at 30 % alpha, no margins). As a
+             (1 dp candidate, the ONE line role `@color/line` at 30 % alpha, no margins). As a
              `match_parent` child of the FlexRow it forces the split after
              polish: row 1 = toggle · language · promote · polish, row 2 =
              wrap · copy · share pick · share direct. GONE in landscape
@@ -112,8 +112,7 @@
             android:id="@+id/raw_bar_row_line"
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:alpha="0.3"
-            android:background="?android:attr/colorForeground"
+            android:background="@color/line"
             android:visibility="gone" />
 
         <!-- #242/#296: the wrap-width spinner — 80 · 120 · 200 · off, the SAME
@@ -167,6 +166,5 @@
         android:id="@+id/raw_bar_bottom_line"
         android:layout_width="match_parent"
         android:layout_height="2dp"
-        android:alpha="0.3"
-        android:background="?android:attr/colorForeground" />
+        android:background="@color/line" />
 </LinearLayout>

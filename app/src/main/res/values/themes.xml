@@ -16,15 +16,15 @@
         <item name="android:backgroundDimEnabled">true</item>
     </style>
 
-    <!-- #314 Q1 (wave-0 probe): the settings screens' item separator — a 1dp
-         line in the system foreground colour at 30 % view alpha (the chosen
-         fallback; ?android:attr/listDivider carries OEM insets on the A03 and
-         is nearly invisible on the 7T). Height and margins unchanged. -->
+    <!-- #314 Q1 / #333: the settings screens' item separator — the ONE line
+         role @color/line (system foreground at 30 % alpha; the chosen fallback;
+         ?android:attr/listDivider carries OEM insets on the A03 and is nearly
+         invisible on the 7T). Height and margins unchanged; the alpha lives in
+         the role, not on the view. -->
     <style name="SettingsDivider">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">1dp</item>
-        <item name="android:background">?android:attr/colorForeground</item>
-        <item name="android:alpha">0.3</item>
+        <item name="android:background">@color/line</item>
         <item name="android:layout_marginTop">16dp</item>
         <item name="android:layout_marginBottom">16dp</item>
     </style>

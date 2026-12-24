@@ -189,6 +189,24 @@ class AppButtonPolicyTest {
             .that(background.first().name).isEqualTo("ripple")
         assertWithMessage("app_button_bg.xml must contain no <inset> element")
             .that(background.none { it.name == "inset" }).isTrue()
+        val corner = background.firstOrNull { it.name == "corners" }
+            ?: throw AssertionError("app_button_bg.xml is missing <corners>")
+        assertWithMessage("AppButton keeps its 6dp corners")
+            .that(corner.attributes["android:radius"]).isEqualTo("6dp")
+        val stroke = background.firstOrNull { it.name == "stroke" }
+            ?: throw AssertionError("app_button_bg.xml is missing <stroke>")
+        assertWithMessage("the button border wears the ONE line role (#333)")
+            .that(stroke.attributes["android:color"]).isEqualTo("@color/line")
+
+        val chip = parse(File(resDir(), "drawable/help_chip.xml"))
+        val chipCorner = chip.firstOrNull { it.name == "corners" }
+            ?: throw AssertionError("help_chip.xml is missing <corners>")
+        assertWithMessage("the help chip stays a pill (#333)")
+            .that(chipCorner.attributes["android:radius"]).isEqualTo("999dp")
+        val chipStroke = chip.firstOrNull { it.name == "stroke" }
+            ?: throw AssertionError("help_chip.xml is missing <stroke>")
+        assertWithMessage("the help pill border wears the ONE line role (#333)")
+            .that(chipStroke.attributes["android:color"]).isEqualTo("@color/line")
     }
 
     // ------------------------------------------------------------------ 3

@@ -32,7 +32,9 @@ import javax.xml.parsers.SAXParserFactory
  *  2. **No bare theme attribute** (`?attr/…`): only `?android:attr/…`.
  *  3. **No `@color/NAME` reference outside the allow-list** — in the scanned
  *     layouts/xml/drawables and in `values/themes.xml`. [OWNED_COLOURS] is the
- *     allow-list (the recording red and the toast strip).
+ *     own-colour allow-list (the recording red); the theme-derived line role
+ *     `@color/line` (#333, `res/color/line.xml`) is allowed alongside it
+ *     without becoming part of the palette.
  *  4. **Palette allow-list parity**: `values/colors.xml` and
  *     `values-night/colors.xml` declare exactly those names (PITFALLS #59).
  *  5. **Theme neutrality**: `Theme.PolishedRecognition.Plain` sets no
@@ -167,12 +169,12 @@ class XmlColorPolicyTest {
         val night = palette(NIGHT_DIR)
 
         assertWithMessage(
-            "$LIGHT_DIR/colors.xml must declare exactly $allowedColours, found $light"
-        ).that(light).containsExactlyElementsIn(allowedColours)
+            "$LIGHT_DIR/colors.xml must declare exactly $OWNED_COLOURS, found $light"
+        ).that(light).containsExactlyElementsIn(OWNED_COLOURS)
 
         assertWithMessage(
-            "$NIGHT_DIR/colors.xml must declare exactly $allowedColours, found $night"
-        ).that(night).containsExactlyElementsIn(allowedColours)
+            "$NIGHT_DIR/colors.xml must declare exactly $OWNED_COLOURS, found $night"
+        ).that(night).containsExactlyElementsIn(OWNED_COLOURS)
 
         val lightOnly = (light - night).sorted()
         val nightOnly = (night - light).sorted()
@@ -382,14 +384,14 @@ class XmlColorPolicyTest {
     // ------------------------------------------------------------------ scanning
 
     /**
-     * Every layout, layout-land, xml and drawable resource must have been read,
-     * so a renamed directory or a swallowed parse error cannot silently shrink
-     * the policy's reach.
+     * Every layout, layout-land, xml, drawable and color resource must have been
+     * read, so a renamed directory or a swallowed parse error cannot silently
+     * shrink the policy's reach.
      */
     @Test
     fun `the scan covers every layout, layout-land, xml and drawable resource`() {
         val res = File(moduleDir(), "src/main/res")
-        listOf("layout", "layout-land", "xml", "drawable").forEach { kind ->
+        listOf("layout", "layout-land", "xml", "drawable", "color").forEach { kind ->
             val expected = File(res, kind).listFiles { f -> f.isFile && f.extension == "xml" }
                 .orEmpty().map { it.name }.sorted()
             val scanned = scannedFiles.filter { it.parentFile?.name == kind }.map { it.name }
@@ -400,6 +402,41 @@ class XmlColorPolicyTest {
         }
         assertWithMessage("res/layout must hold the known layouts")
             .that(scannedFiles.count { it.parentFile?.name == "layout" }).isAtLeast(8)
+    }
+
+    /**
+     * #333: the one line role is derived from the theme (system foreground at
+     * 30 % alpha, `android:alpha` on the selector item since API 23; minSdk 29)
+     * and resolves that way on API 29 and 34 alike.
+     */
+    @Test
+    fun `the line role is the theme foreground at 30 percent`() {
+        val line = File(resDir(), "color/line.xml")
+        assertWithMessage("res/color/line.xml must exist (#333)").that(line.isFile).isTrue()
+        val item = parse(line).firstOrNull { it.name == "item" }
+            ?: throw AssertionError("res/color/line.xml declares no <item>")
+        assertWithMessage("the line role takes the theme foreground (#333)")
+            .that(item.attributes["android:color"]).isEqualTo("?android:attr/colorForeground")
+        assertWithMessage("the line role carries the 30 % alpha (#333)")
+            .that(item.attributes["android:alpha"]).isEqualTo("0.3")
+    }
+
+    @Test
+    @Config(sdk = [29, 34])
+    fun `the line role resolves to 30 percent of the theme foreground on API 29 and 34`() {
+        val app = RuntimeEnvironment.getApplication()
+        val themed = ContextThemeWrapper(app, R.style.Theme_PolishedRecognition_Plain)
+        val foreground = resolved(themed, android.R.attr.colorForeground)
+        val line = androidx.core.content.ContextCompat.getColorStateList(themed, R.color.line)!!
+            .defaultColor
+        val expected = android.graphics.Color.argb(
+            Math.round(0.3f * 255),
+            android.graphics.Color.red(foreground),
+            android.graphics.Color.green(foreground),
+            android.graphics.Color.blue(foreground),
+        )
+        assertWithMessage("R.color.line must be the 30 % foreground on SDK ${android.os.Build.VERSION.SDK_INT}")
+            .that(line).isEqualTo(expected)
     }
 
     // ------------------------------------------------------------------ plumbing
@@ -510,7 +547,10 @@ class XmlColorPolicyTest {
             "toast_strip_text",
         )
 
-        val allowedColours: Set<String> get() = OWNED_COLOURS
+        const val LINE_ROLE = "line"
+
+        /** Own colours (palettes) plus the one theme-derived role `res/color/line.xml`. */
+        val allowedColours: Set<String> get() = OWNED_COLOURS + LINE_ROLE
 
         /** Colour attributes that must resolve identically to DeviceDefault.DayNight. */
         val NEUTRAL_ATTRS = intArrayOf(
@@ -526,10 +566,10 @@ class XmlColorPolicyTest {
         )
     }
 
-    /** Every layout, layout-land, xml and drawable resource, sorted for stable messages. */
+    /** Every layout, layout-land, xml, drawable and color resource, sorted for stable messages. */
     private val scannedFiles: List<File> by lazy {
         val res = resDir()
-        listOf("layout", "layout-land", "xml", "drawable").flatMap { kind ->
+        listOf("layout", "layout-land", "xml", "drawable", "color").flatMap { kind ->
             File(res, kind).listFiles { f -> f.isFile && f.extension == "xml" }.orEmpty().toList()
         }.sortedBy { it.path }
     }
