@@ -780,7 +780,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
         // instance's onStartInputView recognize the rotation.
         (application as PolishedRecognitionApp).imeConfigChangeMs = SystemClock.uptimeMillis()
         ImeLifecycleTrace.log(this, "onConfigurationChanged")
-        ImeThemeTrace.log(this, "onConfigurationChanged")
+        ImeThemeTrace.log(uiContext ?: this, "onConfigurationChanged")
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {

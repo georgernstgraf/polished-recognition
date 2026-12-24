@@ -24,6 +24,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
+import java.util.Locale
 
 /**
  * #314 wave 0: the keyboard gets the app theme (`setTheme` before
@@ -112,10 +113,71 @@ class ImeThemeTest {
             "colorControlNormal=",
             "colorControlActivated=",
             "colorAccent=",
-            "listDivider=",
         )) {
             assertThat(trace).contains(role)
         }
+        for (gone in listOf("listDivider=", "coverage=", "intrinsic=", "base:")) {
+            assertWithMessage("the trimmed trace line has no $gone field (#319)")
+                .that(trace).doesNotContain(gone)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "notnight")
+    fun `the theme-colors trace is locale independent`() {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMANY)
+            ImeThemeTrace.log(service, "locale-probe")
+            val trace = lastThemeTrace()
+            assertThat(trace).isNotNull()
+            assertWithMessage("no comma decimal separators in the trace line (#319)")
+                .that(trace!!).doesNotContain(",")
+            assertWithMessage("density stays dot-decimal under a comma locale")
+                .that(Regex("density=[0-9]+\\.[0-9]+").containsMatchIn(trace)).isTrue()
+        } finally {
+            Locale.setDefault(previous)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "notnight")
+    fun `onConfigurationChanged logs the theme the input view wrapper draws`() {
+        val root = service.onCreateInputView()
+        val wrapper = root.context as ContextThemeWrapper
+        wrapper.setTheme(android.R.style.Theme_Material)
+        val wrapperBackground = resolved(wrapper, android.R.attr.colorBackground)
+        val serviceBackground = resolved(service, android.R.attr.colorBackground)
+        assertWithMessage("the test theme must differ from the service theme")
+            .that(wrapperBackground).isNotEqualTo(serviceBackground)
+
+        service.onConfigurationChanged(Configuration())
+        val trace = lastThemeTrace()
+        assertThat(trace).isNotNull()
+        assertThat(trace!!).contains("event=onConfigurationChanged")
+        for (attr in TRACED_ATTRS) {
+            val name = service.resources.getResourceEntryName(attr)
+            val wrapperValue = hex(resolved(wrapper, attr))
+            val serviceValue = hex(resolved(service, attr))
+            assertWithMessage("onConfigurationChanged $name comes from uiContext")
+                .that(trace).contains(" $name=$wrapperValue")
+            if (wrapperValue != serviceValue) {
+                assertWithMessage("onConfigurationChanged $name is not the stale service value")
+                    .that(trace).doesNotContain(" $name=$serviceValue")
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "notnight")
+    fun `onConfigurationChanged falls back to the service theme before any input view`() {
+        service.onConfigurationChanged(Configuration())
+        val trace = lastThemeTrace()
+        assertThat(trace).isNotNull()
+        assertThat(trace!!).contains("event=onConfigurationChanged")
+        assertThat(trace).contains(
+            " colorBackground=" + hex(resolved(service, android.R.attr.colorBackground))
+        )
     }
 
     @Test
@@ -187,6 +249,14 @@ class ImeThemeTest {
                 .isEqualTo("?android:attr/colorBackground")
         }
     }
+
+    private fun lastThemeTrace(): String? {
+        val dir = File(service.getExternalFilesDir(null) ?: service.filesDir, "logs")
+        return File(dir, "ime-lifecycle.log").readLines()
+            .lastOrNull { it.contains(" theme-colors ") }
+    }
+
+    private fun hex(color: Int): String = String.format(Locale.ROOT, "#%08X", color)
 
     private fun sessionFile(name: String) = File(app.cacheDir, name)
 
