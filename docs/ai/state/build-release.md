@@ -3,9 +3,9 @@ type: State
 title: Project State — Build, Release and Distribution
 description: Gradle, CI, lint gates, releases and what shipped in them.
 tags: [knowledge, state, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-23T20:58:37Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-23T20:49:36Z }
-sources: ["#331", "#324", "#328", "#248", "#327", "#322", "#326", "#315", "#329", "#330", "#325", "#316", "#312", "#310", "#311", "#309", "#307", "#298", "#156"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-24T21:12:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-24T21:12:00Z }
+sources: ["#335", "#331", "#324", "#328", "#248", "#327", "#322", "#326", "#315", "#329", "#330", "#325", "#316", "#312", "#310", "#311", "#309", "#307", "#298", "#156"]
 status: stable
 ---
 
@@ -46,6 +46,14 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
 - **Listing/Console:** `fastlane/metadata/android/en-US/images/phoneScreenshots/` nur 5 Phone-Shots, kein Foldable-Set; `scripts/screenshots.sh` auf Phone-Profil (`Medium_Phone_API_35`) → eigenständiges **#328** (3 Foldable-Screenshots 1:1/4:3/10:16, dunkle Auswahl, Console-Upload = Owner-Aktion; Querweis #324). Play-Console-Deklaration für `ACCESS_LOCAL_NETWORK` (25.08.2027, aus #246) bleibt unabhängig; kein neues Formular für Adaptive Quality belegt. Gegenprobe Hilfe 17492799 nennt zusätzlich **Memory- und DEX-Thresholds ab 15.02.2027** und Zero-Tap Sign-In (N/A, kein Sign-in) → eigenständiges **#330**.
 - **Terminierung:** Pflicht ab April 2027 bestätigt; Lücken als eigenständige Issues **#328** (Foldable-Screenshots), **#329** (Settings-Scroll-State), **#330** (Memory/DEX-Gegenprobe) (Textbezug „Follow-up zu #248", **keine** Parent-/Sub-Issue-Links). Auslieferung von #328/#329 über normalen Release-Fluss **spätestens 2027-03-31**; **Re-Prüfung Februar 2027** (Policy kann sich ändern), keine neue Automation. Kein Code, kein Version-Bump, kein Release, kein `docs/FEATURES.md`-Satz; Deliverable = Issue-Kommentar (Verifikationsbericht, Zitate, Tier-3-Tabelle, Terminierung, Tester-Checkliste) + diese Persistenz.
 - **Verifikation/Belege:** `gh issue view 248` (Plan-Kommentar 7988471841), offene Tickets 2026-12-23 [326, 324, 321, 320, 319, 318, 248, 130, 129] plus neu #328/#329/#330 (eigenständig); Doku-Gates (`check-docs.py`, `check_docs_test.py`, `check-ui-mockup.py`, `check_ui_mockup_test.py`) grün; `./gradlew test lintDebug`/pre-push grün; keine Änderung an `app/`/Version.
+
+## v1.8.1 release — what shipped (2026-12-24, #335)
+
+- **Bump:** `versionCode 10801` / `versionName 1.8.1`, bump commit `9569968` (`chore: bump version to 1.8.1 (10801) (#335)`; version + Whatsnew 434 Zeichen: ruhiger Pause-Knopf/↺ weg, System-Toasts + Platzhalter + eine Linien-Rolle, Settings/Help-Scrollposition) + static `GIT_HASH` pin `546cc68` (`docs: pin GIT_HASH to the 1.8.1 bump (#335)`, static fallback `9569968`), annotated tag `v1.8.1` on `9569968`, pushed separately; `main` und Tag gepusht (pre-push grün). **Patch release** nach v1.8.0: keine neue Einstellung/kein neues Bedienkonzept.
+- **Scope seit v1.8.0:** #329 (fix: Scrollposition der Settings-Screens und Help-WebView überlebt Rotation/Fold/Resize), #333 (refactor: alle Toasts = Android-System-Toasts mit 70-Zeichen-Zwei-Zeilen-Budget, eine Linien-Rolle `@color/line` 30 % `colorForeground`, Platzhalter „Enter Text here."/„No polished text available"), #334 (feat(ime): ruhige 30-%-Scheibe in IDLE/PAUSED, `ic_resume` gelöscht), #318/#319 (Tests/ImeThemeTrace intern).
+- **CI:** `build.yml` `51666101749` grün auf `546cc68`; `release.yml` `51666124094` grün — Play Alpha `Validating tracks: 'alpha'` + `Successfully committed 05500232602041865982`; `fdroid-apk.yml` `51666124382` grün (0 `##[warning]`-Zeilen). GitHub-Release `v1.8.1` (not draft) mit Assets `app-release.aab` 2,060,745 B + `polished-recognition.apk` 2,728,941 B.
+- **Devices:** Pixel 10a `68251JEA307489` und A03 `R7SRB06XF5K` via `installRelease` auf `1.8.1` (`dumpsys package` versionName `1.8.1`); OnePlus 7T `f6de166c` war nicht erreichbar (`10.8.0.28:38483` connection refused), Nachinstallation offen.
+- **F-Droid:** API am 2026-12-24 meldet `suggestedVersionCode: 10701` (1.7.1); Pickup von 1.7.2–1.8.1 ausstehend.
 
 ## v1.8.0 release — what shipped (2026-12-23, #331)
 
