@@ -157,7 +157,7 @@ ob ein fremd-app-Leftover überhaupt gesichert wird.
   er kann nichts journaled (Transcriber gecancelt, Kanal zu) und heilt sich beim nächsten
   `startFragmentPreparation`.
 - Wellen: `40ddfdc` (Keep-Checkbox + App-Namen-Toasts), `5c766a4` (Zombie-Pruning +
-  reason-aware Hint), `7bcbcca` (owned Toast-Strip, #222), `a4d4890` (racy-Test-Fix),
+  reason-aware Hint), `7bcbcca` (owned Toast-Strip, #222 — abgelöst durch #333), `a4d4890` (racy-Test-Fix),
   `9bb3cb9` (review-fix). Tests: `ImeLeftoverPolicyTest` +1 Matrixfall, `ImePauseEntryTest`
   +2; 876 `:app` grün, lint 0, Release auf BEIDEN Geräten (2026-11-28).
 

@@ -12,6 +12,26 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-24: #333 — Alle Toasts sind Android-System-Toasts; eine Linien-Rolle; neue Workbench-Platzhalter
+
+Owner-Entscheide Q1/Q3/Q4/Q5/Q6 (2026-12-24). **(Q1) Alle Toasts der App sind
+Android-System-Toasts** — die frühere eigene Toast-Leiste samt IME-/Workbench-Hosts,
+ihren Farben, Tests und Policy ist gelöscht (abgelöst durch #333); `Toasts` ist eine
+reine System-Toast-Fassade (`show` mit Re-Show-Kette bis `DEFAULT_TARGET_MS`, `short`,
+`hint`/`dismissHint`, `cancelAll`, `reshows`, Ein-Toast-alive-Invariante). **(Q3) Eine
+Linien-Rolle:** `res/color/line.xml` (`?android:attr/colorForeground`, `android:alpha="0.3"`)
+für `SettingsDivider`, Workbench-Divider/Hairlines, `AppButton`- und Help-Pillen-Rand
+(ohne zusätzliches View-Alpha; Help bleibt Pille, AppButton behält 6dp/Ripple).
+**(Q4)** `raw_bar_language` bekommt `android:background="@null"`; Settings-Unterstriche
+bleiben. **(Q5)** Platzhalter: Raw „Enter Text here.", Polished „No polished text
+available", Hint im offenen Raw-Feld bleibt „Raw", View-Ids unverändert. **(Q6)** Alle
+langen Toast-Texte sind so komprimiert, dass Android 12+ (2-Zeilen-Limit) nichts kürzt;
+die technische Ursache geht nur ins Log, ein kurzes Fehlerklassen-Label bleibt sichtbar
+(`ToastTextPolicyTest`; `CONVENTIONS.md` Z. 84 angepasst). Die #277-Hide-Bedingung
+(`inserted && messages.isEmpty()`) bleibt unverändert. Plattform-Grenzen: System-Toasts
+sind OS-UI (kein Rahmen/Button-Look), `setGravity` ist ab targetSdk 30 ein No-op, auf
+Android 12+ max. zwei Zeilen + App-Icon.
+
 ## 2026-12-24: #329 — Scroll-State über View-Ids und WebView-SavedState, kein `configChanges`
 
 Tier 3 (Play Adaptive Quality, Config_Changes ab April 2027) verlangt, dass
@@ -231,10 +251,11 @@ Prefs, wenn **nur der Default aufgelöst** wurde (kein Key, kein Legacy-Toggle):
   der Blink bleibt eine Alpha-Welle. (4) Die LLM-Checkbox in der Tastatur ist **nativ**:
   kein eigener `buttonTint` — angehakt Systemakzent, nicht angehakt leise Kontrollfarbe,
   Beschriftung in der Vorderfarbe.
-- **Allow-Liste:** nur `recording_pulse_red`, `toast_strip_background`, `toast_strip_text`
-  (Q2 „Bleiben": die dunkle Pille ist auf beiden Geräten in beiden Modi lesbar) sind eigene
-  Farben; alles andere kommt aus `?android:attr/…` des `Theme.DeviceDefault.DayNight`.
-  `Theme.PolishedRecognition.Plain` setzt nur noch `windowNoTitle`/`windowActionBar`.
+- **Allow-Liste:** seit #333 nur `recording_pulse_red` (Abblende durch System-Toasts und die
+  theme-abgeleitete Linien-Rolle `res/color/line.xml`; die frühere Q2-Farbe ist abgelöst
+  durch #333) sind eigene Farben; alles andere kommt aus `?android:attr/…` des
+  `Theme.DeviceDefault.DayNight`. `Theme.PolishedRecognition.Plain` setzt nur noch
+  `windowNoTitle`/`windowActionBar`.
 - **Abgelöst:** die eigene Textpalette samt Selektoren und 3,0:1-Regel für deaktivierten
   Text (`decisions/ime-field.md` 2026-11-13/14 `#161–#164`), die ruhige Kontrolllinie
   (`control_quiet`), die warme Oberflächen-Palette `#238`/`#212` (`surface`, `surface_card`,
@@ -242,8 +263,10 @@ Prefs, wenn **nur der Default aufgelöst** wurde (kein Key, kein Legacy-Toggle):
   `SurfacePaletteContrastTest` gelöscht; `ThemeContrastAudit*` drucken weiter, `ContrastGate`
   prüft nur Mechanik) und `#302 Q4`-Rollen (Workbench-Maske bleibt `?android:attr/colorBackground`,
   die Farbrollen sind weg).
-- **Q1 (Trennlinien, nach Welle-0-Protokoll):** Rückfall `colorForeground` + View-Alpha 0,3
-  (`SettingsDivider`, Workbench-Hairlines). `?android:attr/listDivider` wird nicht genommen:
+- **Q1 (Trennlinien, nach Welle-0-Protokoll; #333: eine Rolle `res/color/line.xml` mit
+  `colorForeground` + 30 % Alpha, View-Alpha entfällt):** `SettingsDivider`,
+  Workbench-Hairlines und Button-/Help-Ränder teilen diese Rolle. `?android:attr/listDivider`
+  wird nicht genommen:
   A03 bringt 18-dp-Insets je Seite (Geometrie verletzt), 7T/Pixel nur 12 % Alpha (effektiv
   1,11–1,15:1, praktisch unsichtbar).
 - **Q4 (Scrollbalken-Daumen):** `?android:attr/colorControlNormal`; auf A03 (`#CC8F8F8F`,

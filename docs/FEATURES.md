@@ -3,6 +3,8 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- Toasts are now standard Android system toasts everywhere — kept short so Android 12+ shows them without cutting anything off; an empty Workbench field names its text ("Enter Text here." in Raw, "No polished text available" in Polished); and dividers, field borders and button/help outlines share one quiet 30 % foreground line, with the Workbench language field no longer underlined. (2026-12-24, #333)
+
 - The Settings screens (overview, Providers, Prompts, Output Control, Advanced) and the Help page keep their scroll position when you rotate the phone, fold or unfold it, or resize the window: the page stays where you were reading instead of jumping back to the top. (2026-12-24, #329)
 
 - Settings → Advanced can duck background music and video while you dictate instead of pausing it — the audio turns down during the recording and returns when you pause, send or discard. (2026-12-23, #327)
@@ -11,7 +13,7 @@ ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
 - The Settings screens and Help keep their titles and content below the status bar: the page starts under the clock and status icons, a long help text no longer scrolls beneath them, and typing in a lower-half field keeps the focused field and the caret above the keyboard. (2026-12-23, #317)
 
-- The app takes its colours from the system theme: text, backgrounds, icons, control lines and dividers follow the phone's light/dark mode, OEM skins and custom themes like the system settings themselves. Only the recording red and the dark toast message stay the app's own colours. The keyboard stands opaque on the system background, its language list is readable like the Workbench's, its scrollbar thumb is the quiet system control tone, and its LLM checkbox is a native system checkbox. The settings show their category and action buttons in the same quiet outline with even, compact air around the text, the output presets sit 8dp apart, and the explanatory hints sit 8dp clear of the fields and buttons around them. (2026-12-21, #314)
+- The app takes its colours from the system theme: text, backgrounds, icons, control lines and dividers follow the phone's light/dark mode, OEM skins and custom themes like the system settings themselves. Only the recording red stays the app's own colour. The keyboard stands opaque on the system background, its language list is readable like the Workbench's, its scrollbar thumb is the quiet system control tone, and its LLM checkbox is a native system checkbox. The settings show their category and action buttons in the same quiet outline with even, compact air around the text, the output presets sit 8dp apart, and the explanatory hints sit 8dp clear of the fields and buttons around them. (2026-12-21, #314)
 
 - OpenRouter STT models that reject `verbose_json` now transcribe through an automatic `json` fallback — remembered per model and endpoint across restarts, and reset when you fetch the model list again. (2026-12-21, #215)
 
@@ -207,8 +209,6 @@ ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 - Discarded cross-app dictations land in the Workbench automatically — one toast
   confirms it; an Advanced checkbox turns the feature off (then every discard says so
   instead). (2026-11-28, #219)
-- Toasts appear above the lower third of the screen — over the keyboard and in the
-  Workbench — instead of hugging the bottom edge. (2026-11-28, #219)
 - An untouched recording — the keyboard came up, nothing was dictated into it — is
   silently discarded at an app switch: no saved toast, no Workbench entry, in
   both keep configurations. A recording you touched (⏸/↺/X) or one holding at least

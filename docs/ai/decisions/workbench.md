@@ -506,7 +506,7 @@ revidiert Sandwich-Regel 7 (dort inline markiert):
 
 - **Eine Regel für beide Felder (Owner: „beide gleich — eine Regel").** Zugeklappt zeigt
   jedes Feld seine graue Vorschau, gedeckelt auf **7 umbrochene Layout-Zeilen** (Wrap-Zeilen,
-  keine harten Newlines), kürzerer Text natürliche Höhe, leer „None Yet". EIN Konstanten-Ort
+  keine harten Newlines), kürzerer Text natürliche Höhe, leer „None Yet". EIN Konstanten-Ort (abgelöst durch #333)
   (`WorkbenchPreviewPolicy.PREVIEW_MAX_LINES`, die Arithmetik `capPx`), EIN Test-Pin
   (`WorkbenchPreviewPolicyTest`, rein arithmetisch — `pitfalls/testing.md` verbietet die
   Textmessung) — KEIN zweiter Knopf pro Feld. **(*#279: gilt für die OBERE Vorschau; die
@@ -649,7 +649,7 @@ Die 14 Regeln (Owner-Entscheidungen, Epik #249):
    zugeklappt, ist ihr Deckel der freie Platz zwischen ihrem Oberrand und der Unterkante
    der unteren Leiste, mit einem Boden von zwei Zeilen (nicht mehr abgeschnitten hinter der
    Leiste, kein toter Streifen davor — der Eintrag #279 oben trägt die Formel), in jedem
-   anderen Zustand sieben Zeilen wie zuvor. leer zeigt „None Yet". Tippen auf die Vorschau
+   anderen Zustand sieben Zeilen wie zuvor. leer zeigt „None Yet". Tippen auf die Vorschau (abgelöst durch #333)
    oder den Platzhalter
    öffnet das Feld, bei Raw zusätzlich im Editiermodus mit Tastatur. Die Stufe „Collapse
    Preview" entfällt.
@@ -901,7 +901,7 @@ der Tint-Satz bleiben unverändert:
 Der Owner (Wireframe B im Epik): „nicht noch ein extra Rahmen, hier einfach editierbar sein" und
 „dem text soviel platz machen, wie er braucht". Bis hierher waren die zwei Inhalts-Karten des
 #238-Entwurfs gestapelte `card_section_*`-ShapeDrawables auf den Inhalts-Views (Vorschau,
-Felder, „None Yet"). Sie sind ersatzlos weg: die vier Leisten (je Feld oben und unten) rahmen den
+Felder, „None Yet"). Sie sind ersatzlos weg: die vier Leisten (je Feld oben und unten) rahmen den (abgelöst durch #333)
 Inhalt, dazwischen liegt der Seitengrund `surface`.
 
 - **Die eine Regel:** eine INHALTSFLÄCHE bekommt nie einen Hintergrund. Die einzigen bemalten
@@ -958,7 +958,7 @@ Der Owner (korrigiertes Wireframe A) zugeklappt: BEIDE Raw-Pillen und BEIDE Poli
 bleiben stehen. Die Seite zeigt immer vier Leisten; beim Auf- und Zuklappen wandert nichts,
 nur die Chevrons und der Inhalt ändern sich. Das ersetzt verbindlich die Regel vom 2026-12-08
 („ein zugeklapptes Feld trägt genau eine Leiste", unten als Geschichte) — #244 bleibt
-gültig für alles andere (Vorschau, „None Yet", Sticky-Leiste, Chooser-Share), seine
+gültig für alles andere (Vorschau, „None Yet", Sticky-Leiste, Chooser-Share), seine (abgelöst durch #333)
 Leisten-Zahl nicht.
 
 - **Produktion:** die zwei Sichtbarkeitszeilen aus `updateChrome()`
@@ -1035,13 +1035,13 @@ existieren ZWEIMAL — ein Lookup vom Activity-Root trifft immer Kopie 1, also l
 Zugriffe über `ui/RawBar`; `shareTints` ist darum per View-Identität geschlüsselt. Verhalten
 und Aussehen unverändert.
 
-## 2026-12-08: #244 — der #239-Vertrag ist AMENDIERT: die Vorschau ist zurück, die Leisten-Regeln, „None Yet" verbindlich, der Spinner repariert, Share über den Chooser
+## 2026-12-08: #244 — der #239-Vertrag ist AMENDIERT: die Vorschau ist zurück, die Leisten-Regeln, „None Yet" verbindlich, der Spinner repariert, Share über den Chooser (abgelöst durch #333)
 
 > **ABGELÖST (#267, 2026-12-10): der DECKEL des offenen Raw.** „ausgeklappt editierbar in
 > einem höhengedeckelten Gebiet", `expandedCapPx`, `expandedCapFloorPx` und die
 > 30-%-Mindesthöhe sind mit `workbench_raw_scroll` gelöscht (siehe Eintrag oben). Weiter
 > gelten: der Vorschau-Deckel, das #244-Gate des Caret-Snaps (nur echte Text-/Cursor-Änderung),
-> „None Yet", der Spinner-Fix, der Seed-Guard und der Share-Weg.
+> „None Yet", der Spinner-Fix, der Seed-Guard und der Share-Weg. (abgelöst durch #333)
 
 Owner-Diktat zur soeben ausgelieferten Workbench-Neugestaltung (#239/#240 + #238): „Bei der
 Neugestaltung der Workbench sind Fehler passiert." Drei Wellen, alle verbindlich:
@@ -1062,7 +1062,7 @@ Neugestaltung der Workbench sind Fehler passiert." Drei Wellen, alle verbindlich
   haben identische Kinder und identische Enabled-Zustände (gebunden in updateChrome). (#255
   löste die Leisten-ZAHL ab, #266 die Geschwister-Rolle der unteren Leiste: sie liegt jetzt im
   Abschnitt und klebt dort.)
-- **„None Yet" ist verbindlich (R3/B9):** auf normalen Seiten (Compose-Slot, gespeicherte
+- **„None Yet" ist verbindlich (R3/B9):** auf normalen Seiten (Compose-Slot, gespeicherte (abgelöst durch #333)
   Diktate) zeigt jedes ZUgeklappte, LEERE Feld den Platzhalter in `textColorTertiary` — für
   Raw wie Polished, eigene Resource-IDs (`workbench_none_yet_raw`/`workbench_none_yet_polished`,
   Pixel-Gate-Anker). **Die Leftover-Seite ist die einzige Ausnahme** — ihr reason-aware

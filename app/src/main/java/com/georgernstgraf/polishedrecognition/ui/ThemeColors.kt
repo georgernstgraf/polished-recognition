@@ -45,7 +45,7 @@ internal fun Context.themeColorStateList(attr: Int): ColorStateList {
  *
  * The allow-list of own colours is tiny and lives in `values/colors.xml` /
  * `values-night/colors.xml`: the recording red (`recording_pulse_red`, owner
- * decision 3). #333: the toast strip pair is gone (all toasts are system
+ * decision 3). #333: the former toast colour pair is gone (all toasts are system
  * toasts, owner Q1); dividers and borders use the theme-derived role
  * `res/color/line.xml` (foreground at 30 % alpha). The keyboard's LLM
  * checkbox is native (owner decision 4: checked shows the system accent,

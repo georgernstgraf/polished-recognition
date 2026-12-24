@@ -48,7 +48,7 @@ die Leiste maskiert im Theme-Default (`theme-background` = `?android:attr/colorB
 NICHT mehr im warmen `surface`; #302 Q4) und trägt `theme-text`
 (`?android:attr/textColorPrimary`) als Schrift-/Icon-Farbe. Die Warm-Rollen
 `surface`/`surface_card`/`card_outline` sind mit #314 aus dem Ressourcenbestand gelöscht;
-die App kennt nur noch die Allow-Liste `recording_pulse_red` + Toast-Palette.
+die App kennt nur noch die Allow-Liste `recording_pulse_red` (der Linien-Rahmen ist die theme-abgeleitete Rolle `res/color/line.xml`, 30 % `colorForeground`; #333).
 
 ## CSS ↔ Android
 

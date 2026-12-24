@@ -266,8 +266,9 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   Delete behält die Page (best-effort-Vertrag des Journals).
 - **Reason-aware Hint:** `workbench_leftover_hint_completed` („Transcribed — restore
   the text, share the audio, or dismiss."); die Failure-Arten behalten den alten Hint.
-- **Toast-Dauer 5,5 s bleibt** (#207); die Recovery-Toasts laufen über den owned
-  Toast-Strip (siehe [state/ime-field.md](ime-field.md) + [state/workbench.md](workbench.md)).
+- **Toast-Dauer 5,5 s bleibt** (#207); die Recovery-Toasts laufen seit #333 über
+  Android-System-Toasts (die frühere owned Toast-Leiste ist abgelöst durch #333; siehe
+  [state/ime-field.md](ime-field.md) + [state/workbench.md](workbench.md)).
 - **Review/Tests:** `ImeLeftoverPolicyTest` +1 Matrixfall, `ImePauseEntryTest` +2,
   876 `:app` grün, lint 0, Release auf BEIDEN Geräten (2026-11-28). Zwei-Achsen-Review
   (Standards + Spec): keine harten Verstöße; Befunde gefixt oder entschieden

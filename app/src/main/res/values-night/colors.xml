@@ -8,6 +8,6 @@
     <!-- #232, night twin — #FF1744 is the punchy replacement for the #FF8A80
          the owner read as "grausliches Rosa". The blink is an ALPHA wave; the
          colour stays static. Owner decision 3 (#314): the recording red stays
-         our colour. #333: the toast-strip pair is gone (system toasts). -->
+         our colour. #333: the former toast colour pair is gone (system toasts). -->
     <color name="recording_pulse_red">#FF1744</color>
 </resources>

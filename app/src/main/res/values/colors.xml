@@ -7,7 +7,7 @@
 
         recording_pulse_red       the recording red (owner decision 3)
 
-      #333: the toast-strip pair is gone — all toasts are Android system toasts
+      #333: the former toast colour pair is gone — all toasts are Android system toasts
       (owner decision Q1), and lines/borders use the theme-derived role
       res/color/line.xml instead of an own colour.
     -->

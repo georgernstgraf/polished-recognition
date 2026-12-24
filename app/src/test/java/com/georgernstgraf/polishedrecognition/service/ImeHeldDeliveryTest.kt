@@ -34,7 +34,8 @@ import org.robolectric.shadows.ShadowToast
  *   a field the user has repurposed is not auto-written);
  * - an unreadable bind keeps the hold, and the teardown salvages it;
  * - #277: a held result never closes the keyboard — the next readable moment
- *   must still come, and the hold's message lives in the IME strip.
+ *   must still come, and the hold's message is shown (an Android system toast
+ *   since #333; the #277 condition stays unchanged).
  */
 @RunWith(RobolectricTestRunner::class)
 class ImeHeldDeliveryTest {

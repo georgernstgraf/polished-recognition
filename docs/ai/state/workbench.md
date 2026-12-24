@@ -11,6 +11,13 @@ status: stable
 
 # Project State — Workbench
 
+## #333 — Platzhalter, eine Linien-Rolle, System-Toasts im Workbench (2026-12-24, umgesetzt — Owner-Verdict offen)
+
+- **Platzhalter:** `workbench_none_yet` ersetzt durch `workbench_placeholder_raw` („Enter Text here.") und `workbench_placeholder_polished` („No polished text available"); View-Ids `workbench_none_yet_raw`/`workbench_none_yet_polished` bleiben, Tap-/Long-Press-Listener unverändert, offener Raw-Hint bleibt „Raw". Dokumentation/Mockup (`docs/help.html`, `docs/design/ui/workbench.html`, `.sketch`) und Tests nachgezogen.
+- **Linien & Rahmen:** `res/color/line.xml` (30 % `colorForeground`) für `workbench_field_divider`, `raw_bar_top_line`/`raw_bar_row_line`/`raw_bar_bottom_line`, `AppButton` und Help-Pille (letztere bleibt Pille); `raw_bar_language` verliert die Plattform-Unterstreichung (`@null`). Voller Screenshot-Lauf `scripts/screenshots.sh --serial emulator-5556 --out docs/img` (32 PNGs/16 Zustände + `manifest.json`, 8 dunkle `phoneScreenshots/` byte-identisch; Sichtprüfung: Platzhalter/Linien sichtbar, kein Toast in Pflichtzuständen).
+- **Toasts:** alle Workbench- und IME-Meldungen sind Android-System-Toasts (eigene Toast-Leiste gelöscht, abgelöst durch #333); `WorkbenchActivityTest` auf `ShadowToast` umgestellt. Screenshot-Treiber: konservative Toasts-Wartezeiten + `wait_toast_gone()`/`assert_no_toast()`-Gate mit Emulator-Selbstprobe.
+
+
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
 ## #314 — Farben vom System: Trennlinien, Share-Platzhalter, Palette gelöscht (2026-12-21, umgesetzt — am Gerät abgenommen und GESCHLOSSEN)
@@ -362,7 +369,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   (`:app` 1023 davon 12 opt-in-Skips, `:core` 316, `:analyzer` 55), `lintDebug` „No issues
   found.". Die drei Kontrast-Gates (`ThemeContrastAuditTest`, `ThemeContrastAuditNightTest`,
   `SurfacePaletteContrastTest`) sind im Lauf grün; der OEM-Fall-Through-Report zeigt
-  unverändert nur die vorbestehenden, ungegateten Zeilen („Forget" 1.88/2.59, „None Yet"
+  unverändert nur die vorbestehenden, ungegateten Zeilen („Forget" 1.88/2.59, „None Yet" (abgelöst durch #333)
   4.48 ×2 im hellen OEM-Lauf).
 - **Geräte:** Release auf `R7SRB06XF5K` (SM-A032F) und `68251JEA307489` (Pixel 10a)
   installiert; `f6de166c` (OnePlus 7T) war beim Lauf nicht an USB.
@@ -565,7 +572,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
 - **Produktion:** `res/layout/activity_workbench.xml` — die fünf Inhaltsflächen
   (`workbench_raw_preview_scroll`, `workbench_raw_scroll`, `workbench_polished_preview`,
   `workbench_none_yet_polished`, `workbench_polished`) verlieren ihren `android:background` und
-  tragen `paddingStart`/`paddingEnd` = 8 dp (Polished-Preview/„None Yet" von 12 dp auf 8 dp).
+  tragen `paddingStart`/`paddingEnd` = 8 dp (Polished-Preview/„None Yet" von 12 dp auf 8 dp). (abgelöst durch #333)
   Der horizontale Einzug wanderte von den Text-Views auf die Fläche (deren `paddingTop`/
   `paddingBottom` 8 dp bleiben) — sonst hätte er sich auf 16 dp verdoppelt. Die Textkante liegt
   damit überall 8 dp innerhalb der Leistenkante (24 dp ab Bildschirmrand beim 16-dp-Seiten-Padding
@@ -583,7 +590,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
 - **Verifikation:** `./gradlew test lintDebug --rerun-tasks` grün (app 942, core 316,
   analyzer 55, 0 Failures; Lint „No issues found"), die drei Kontrast-Audits bei null
   Verletzungen (App-Theme-Gate).
-- **Randnotiz OEM-Lauf (nicht gegated, per Owner-Entscheid):** die zwei „None Yet"-Zeilen des
+- **Randnotiz OEM-Lauf (nicht gegated, per Owner-Entscheid):** die zwei „None Yet"-Zeilen des (abgelöst durch #333)
   `collapsed empty`-Screens fallen im OEM-Theme von 4.55:1 (auf `surface_card`) auf 4.48:1 (auf
   `surface`) und stehen dort als FAIL; das App-Theme misst 4.92:1 und besteht. Ursache ist der
   Grundwechsel, nicht eine Textfarbe — `text_tertiary` ist unangetastet.
@@ -759,7 +766,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   `workbench_actions_polished_top` + die Sticky-Bar; „beide Kopien identisch"); die Raw-
   Vorschau als eigene TextView im eigenen gedeckelten Scroller
   (`workbench_raw_preview_scroll`, Cap `WorkbenchRawHeights.previewCapPx`: ½ Resthöhe bei
-  Polished-Text, volle Resthöhe ohne); „None Yet"-Platzhalter
+  Polished-Text, volle Resthöhe ohne); „None Yet"-Platzhalter (abgelöst durch #333)
   (`workbench_none_yet_raw`/`workbench_none_yet_polished`, textColorTertiary, verbindlich,
   Leftover-Ausnahme); ein Collapse-Preview-Button in der Raw-Zeile
   (`workbench_collapse_preview`, zweiseitig „Show Preview") — **seit #254 entfernt**
@@ -853,7 +860,7 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   When-line zieht sie dem Klassen-Grund vor. Die volle Entscheidung:
   [decisions/session-lifecycle.md](../decisions/session-lifecycle.md) (2026-11-29, #226).
 
-## #219-Welle (2026-11-28): Zombie-Pruning im Scan, reason-aware Hint, der Toast-Strip-Overlay
+## #219-Welle (2026-11-28): Zombie-Pruning im Scan, reason-aware Hint, der Toast-Strip-Overlay — abgelöst durch #333
 
 - **Zombie-Pruning im Scan:** `scanLeftovers()` löscht eine COMPLETED Journal-Session
   ohne gespeicherten Text (`RecoveryRestore.textOf(records).isBlank()`) statt sie nur
@@ -866,11 +873,10 @@ Moved out of `STATE.md` in #206; sections are verbatim, newest first. The curren
   Handlungs-Guidance — COMPLETED liest `workbench_leftover_hint_completed`
   („Transcribed — restore the text, share the audio, or dismiss."), die Failure-Arten
   behalten den alten Hint.
-- **Der Toast-Strip-Overlay:** `WorkbenchToastStripHost` rendert die Recovery-Toasts
-  (Recovery-Beginn, Reconnect, ...) als owned Strip statt des Plattform-Toasts,
-  anchored via `ToastStripPolicy.overlayTop` — **ANCHOR_FRACTION 0.6**: die Unterkante
-  des Strips liegt auf 60 % der Content-Höhe, also über der unteren Bildschirmhälfte.
-  Details zur Strip-Mechanik: [state/ime-field.md](ime-field.md) (#219/#222).
+- **Der frühere Toast-Overlay (abgelöst durch #333):** der Workbench-Host rendert die
+  Recovery-Toasts (Recovery-Beginn, Reconnect, ...) nicht mehr selbst — seit #333 sind
+  alle Toasts Android-System-Toasts am System-Standardort; Host, Policy und Farben sind
+  gelöscht. Details zur alten Mechanik: [state/ime-field.md](ime-field.md) (#219/#222).
 
 ### #213-Icon-Welle (2026-11-26, `b5cefbd`): rahmenlose, größere Icons, Tooltips, Header space-around
 
