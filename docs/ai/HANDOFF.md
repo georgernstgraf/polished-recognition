@@ -3,13 +3,15 @@ type: Handoff
 title: Handoff
 description: Open tasks for the next agent session.
 tags: [knowledge, handoff]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-23T20:58:37Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-23T20:49:36Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-24T09:20:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-24T09:20:00Z }
 sources: ["#331", "#324", "#328", "#248", "#329", "#330", "#327", "#322", "#325", "#317", "#323", "#315", "#314", "#312", "#310", "#215", "#311", "#309", "#308", "#307", "#298", "#302", "#303", "#304", "#305", "#156", "#237"]
 status: stable
 ---
 
 # Hand Off
+
+**2026-12-24 — #329 (Tier 3 Config_Changes: Scrollposition der fünf Settings-Screens und der Help-WebView überlebt Rotation/Fold/Resize) UMGESETZT — offen: Owner-Gerätecheck (`owner-verdict`).** Feature+Tests-Commit und Doku/Wissens-Commit auf `main` (Details in [state/settings.md](state/settings.md) „#329"); die fünf `ScrollView`en tragen eigene Ids (`settings_scroll`, `providers_scroll`, `prompts_scroll`, `output_control_scroll`, `advanced_scroll`), `HelpActivity` sichert den WebView-State per `saveState`/`restoreState` mit reinem `ui/HelpStatePolicy`-Theme-Guard (`KEY_WEB_VIEW_STATE`/`KEY_NIGHT`); kein `android:configChanges`, Theme-Wechsel und `restoreState == null` fallen auf frisches `loadUrl` zurück. Tests: `ui/ScrollStateRestoreTest` (4), `ui/HelpStatePolicyTest` (4), `ui/HelpActivityStateTest` (4); `./gradlew test lintDebug --rerun-tasks --no-build-cache --no-configuration-cache` grün (1766 Tests, 12 skipped, 0 Fehler, Lint „No issues found."), `assembleRelease` warnungsfrei, Doku-Gates grün. Emulator `Foldable_API_37`: alle fünf Settings-Screens + Help Scroll-Round-trip bei Rotation (`wm size 1840x1840`, Anker-Bounds identisch), Resize (`1600x1600`→reset) und Fold/Unfold (scroll-Erhalt), Workbench-Text `Hello foldable state` erhalten; F1-JS-Fallback nicht nötig. Owner-Tester-Checkliste steht im Issue; kein Version-Bump/Release. Entscheidung: [decisions/foundations.md](decisions/foundations.md) (2026-12-24), Fallstricke: [pitfalls/testing.md](pitfalls/testing.md), [pitfalls/device-lab.md](pitfalls/device-lab.md).
 
 **2026-12-23 — Minor-Release 1.8.0/10800 AUSGELIEFERT (#331).** Bump `84d5ce2` (`versionCode 10800`/`versionName 1.8.0` + Whatsnew 478 Zeichen), static `GIT_HASH`-Pin `7730813` (Fallback `84d5ce2`), annotierter Tag `v1.8.0` auf `84d5ce2`, `main` + Tag gepusht (pre-push grün). Minor wegen #327 (neue user-facing Ducking-Option). Scope seit v1.7.4: #327, #322, #324 (Doku/Screenshots), #328, #248/#315/#326 (Doku/Verifikation). `build.yml` `51432311012` grün auf `7730813`; `release.yml` `51433757564` (Job `158933140259`, 452 Zeilen) grün, `Validating tracks: 'alpha'` + `Successfully committed 02065511347221192112`, 0 `##[warning]`; `fdroid-apk.yml` `51433757499` (368 Zeilen) grün, 0 Warnungen; GitHub-Release `v1.8.0` (not draft) mit AAB 2,066,695 B + APK 2,737,469 B. Geräte-Install: `adb devices` zeigte Pixel 10a `68251JEA307489` und `d890cc9e`; installiert nur auf `68251JEA307489` („Installed on 1 device.", in place), `d890cc9e` unangetastet. Detail: [state/build-release.md](state/build-release.md) („v1.8.0 release").
 

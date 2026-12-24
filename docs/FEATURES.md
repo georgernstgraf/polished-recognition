@@ -3,6 +3,8 @@
 Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
 ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
 
+- The Settings screens (overview, Providers, Prompts, Output Control, Advanced) and the Help page keep their scroll position when you rotate the phone, fold or unfold it, or resize the window: the page stays where you were reading instead of jumping back to the top. (2026-12-24, #329)
+
 - Settings → Advanced can duck background music and video while you dictate instead of pausing it — the audio turns down during the recording and returns when you pause, send or discard. (2026-12-23, #327)
 
 - While you dictate, music or video playing in the background pauses for the duration of the recording and resumes when you pause, send or discard the dictation — the app only holds the audio focus while it is actually recording. (2026-12-23, #315)

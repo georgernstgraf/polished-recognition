@@ -3,9 +3,9 @@ type: State
 title: Project State — Settings
 description: The settings overview, its four category screens and the draft/apply save model.
 tags: [knowledge, state, settings]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-23T09:55:53Z }
-sources: ["#327", "#322", "#317", "#314", "#223", "#219", "#212", "#153", "#214", "#215"]
-verified: { by: opencode/knowledge-persistence, at: 2026-12-23T09:55:53Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-24T09:20:00Z }
+sources: ["#329", "#327", "#322", "#317", "#314", "#223", "#219", "#212", "#153", "#214", "#215"]
+verified: { by: opencode/knowledge-persistence, at: 2026-12-24T09:20:00Z }
 status: stable
 ---
 
@@ -13,6 +13,13 @@ status: stable
 
 The settings surface as its own theme since #212 (the overview + the four category
 screens). Sections are verbatim, newest first.
+
+## #329 — Scroll-State der Settings-Screens und der Help-WebView überlebt Rotation/Fold/Resize (2026-12-24, umgesetzt — offen: Owner-Gerätecheck, `owner-verdict`)
+
+- **Was:** die fünf `<ScrollView>`en in `activity_settings.xml`, `activity_providers.xml`, `activity_prompts.xml`, `activity_output_control.xml`, `activity_advanced.xml` tragen eigene Ids (`settings_scroll`, `providers_scroll`, `prompts_scroll`, `output_control_scroll`, `advanced_scroll`) — der Plattform-View-State (ScrollY) wird damit über die Recreation gesichert/restauriert; kein `android:configChanges`. `HelpActivity` sichert den WebView-State per `WebView.saveState` in `onSaveInstanceState` (`KEY_WEB_VIEW_STATE`, `KEY_NIGHT`) und entscheidet in `ui/HelpStatePolicy.shouldRestore(hasSavedState, savedNight, currentNight)` (rein): `restoreState` nur bei vorhandenem State mit unverändertem Nacht-Modus; `restoreState == null` oder Theme-Wechsel → frisches `loadUrl(…?theme=…)` (F1–F6).
+- **Tests:** `ui/ScrollStateRestoreTest` (4: Scroll-Round-trip über alle fünf Activities mit synthetischer Inhaltshöhe, Kaltstart bei 0, statischer SAX-Pin der ScrollView-Ids als direkte `*_root`-Kinder, `help_webview`-Id), `ui/HelpStatePolicyTest` (4, Wahrheitstabelle), `ui/HelpActivityStateTest` (4, Robolectric-Bundle-Verdrahtung inkl. Sentinel-History für Restore vs. `loadUrl` und Theme-Wechsel; `ShadowWebView` schattet `saveState`/`restoreState` nur für die History, kein Scroll).
+- **Verifikation:** `./gradlew test lintDebug --rerun-tasks --no-build-cache --no-configuration-cache` grün (1766 Tests, 12 skipped, 0 Fehler; Lint „No issues found."), `./gradlew assembleRelease` warnungsfrei, Doku-Gates grün. Emulator `Foldable_API_37` (API 37): alle fünf Settings-Screens Scroll-Round-trip bei Rotation (`user_rotation 0→1→0`, `wm size 1840x1840` Square, Anker-Bounds identisch), Help-WebView über Rotation exakt identisch (Anker-Bounds), Help + Settings über Resize (`wm size 1600x1600` → reset) und Fold/Unfold (`adb emu fold`/`unfold`) scroll-Erhalt (nicht an den Seitenanfang), Workbench-Raw-Text `Hello foldable state` über Rotation/Fold/Unfold erhalten. F1-Fallback (JS-`window.scrollTo`) nicht nötig — `restoreState` stellt den Scroll-Stand wieder her.
+- **Doku:** `docs/FEATURES.md`-Satz, `ARCHITECTURE.md` (Settings-/Help-Zeilen), `decisions/foundations.md` + Router, `pitfalls/testing.md`, `pitfalls/device-lab.md`; `docs/help.html`/`docs/img/`/Fastlane unberührt; kein Version-Bump/Release.
 
 ## #327 — Audio-Fokus-Ducking-Option in Advanced (2026-12-23, umgesetzt — am 2026-12-23 vom Owner ABGENOMMEN und GESCHLOSSEN)
 

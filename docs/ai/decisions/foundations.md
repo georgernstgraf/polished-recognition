@@ -12,6 +12,29 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-24: #329 — Scroll-State über View-Ids und WebView-SavedState, kein `configChanges`
+
+Tier 3 (Play Adaptive Quality, Config_Changes ab April 2027) verlangt, dass
+der UI-Zustand Rotation/Fold/Resize überlebt. Zwei Lücken (Befund aus #248):
+die fünf Settings-`<ScrollView>`en hatten keine `android:id` (Android speichert
+View-State nur für Views mit Id), und die `HelpActivity`-WebView lud bei jeder
+Recreation neu, ohne SavedState. Entscheidung: die fünf ScrollViews bekommen
+eigene Ids (`settings_scroll`, `providers_scroll`, `prompts_scroll`,
+`output_control_scroll`, `advanced_scroll`) — der Plattform-View-State sichert
+die ScrollY, **kein `android:configChanges`** im Manifest (die Screens werden
+weiter recreated; Insets/Theme/Layout bauen frisch auf). `HelpActivity` nutzt
+`WebView.saveState` in `onSaveInstanceState` und `restoreState` in `onCreate`,
+gesteuert von der reinen `ui/HelpStatePolicy.shouldRestore(hasSavedState,
+savedNight, currentNight)`: nur bei unverändertem Nacht-Modus; ein Live-
+Tag/Nacht-Wechsel lädt frisch mit neuem `?theme=` (keine alte Theme-Seite),
+ein `null`-Restore fällt auf `loadUrl` zurück (einheitlich über das Bundle,
+auch nach Prozess-Tod). Der JS-`window.scrollTo`-Fallback ist nur Plan B,
+falls der Emulator zeigt, dass `restoreState` den Scroll nicht wiederherstellt
+(er tat es). Pins: `ui/ScrollStateRestoreTest` (5 Activities + SAX-Id-Pin),
+`ui/HelpStatePolicyTest`, `ui/HelpActivityStateTest` (Robolectric 4.14.1
+`ShadowWebView` schattet `saveState`/`restoreState` nur für die History, kein
+Scroll — der echte Scroll-Restore ist Emulator-belegt).
+
 ## 2026-12-22: #317 — Activity-Edge-to-Edge auf allen API-Ständen über einen gemeinsamen `ActivityInsets`-Helfer
 
 Auf Android 15+ (targetSdk 37) legt die Plattform die Settings-Activities
