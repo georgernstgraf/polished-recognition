@@ -13,200 +13,195 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
-## 2026-12-21: #215 (Follow-up) — `response_format`-Kompatibilität für OpenRouter-STT-Modelle
+## 2026-12-21: #215 (Follow-up) — `response_format` compatibility for OpenRouter STT models
 
-- **Response-getriebener, einmaliger `json`-Fallback nur bei HTTP 400 mit Format-Hinweis.** STT sendet standardmäßig `response_format=verbose_json` (liefert `text` + `language` in einem Call). Manche OpenAI-kompatiblen Modelle — beobachtet an `meta/muse-voice-transcribe-1.0` auf `https://openrouter.ai/api/v1/` (Sessions `stt-response_5/6.json`, Release 1.7.2 / OnePlus 7T) — lehnen den Wert mit HTTP 400 ab: „The selected model does not support response_format \"verbose_json\". Use \"json\" instead.“; andere Modelle auf demselben Endpoint (`assemblyai/universal-3-5-pro`, `microsoft/mai-transcribe-2.5`, `cohere/transcribe-2-nano`) akzeptieren `verbose_json`. Der Server bleibt die Autorität: **kein** Modell-Allowlist-Code, **kein** Host-Gate, **kein** neues Setting. `ResponseFormatPolicy` (pure) erkennt die Lage nur bei `httpCode == 400`, wenn der Provider-Satz (`ProviderError.message`) oder — falls der Body nicht parste — der rohe Fehler-Body `response_format` oder `verbose_json` case-insensitiv nennt. Ein Prompt-400 (`unknown param 'prompt'`) fällt nicht darunter.
-- **Der Fallback kostet keinen Backoff, behält Prompt und Audio und bleibt in `MAX_ATTEMPTS`.** Der `SttRequestRunner` merkt sich das Paar, wiederholt einmal mit `json` als nächster Versuch (Attempt-Nummer im `stt-latency`-Log bleibt ehrlich fortlaufend), umgeht für genau diese Format-Umstellung das `TERMINAL`-Attempts=1, aber nie `MAX_ATTEMPTS = 3`. Die `attemptsFor`-Tabelle bleibt für alle anderen Fehler unverändert. Der Prompt wird nicht fallengelassen; der eigenständige Prompt-400-Fallback in `FragmentTranscriber`/`JournalReplay` bleibt unverändert wirksam. Ein `json`-Versuch, der wieder 400 ist, endet nach genau zwei Requests und wechselt nie zurück auf `verbose_json`.
-- **Owner-Entscheid F3 (2026-12-21, nachgeschärft): Wissen wird persistiert, nicht nur im Prozess gehalten.** „Ein Modell ändert seine Fähigkeiten nie, schon ein Extra-400 pro App-Lebenszyklus ist zu teuer.“ Der Seam `ResponseFormatKnowledge` (`:core`) hält `:core` frei von Android-Typen; Default ist `InMemoryResponseFormatKnowledge` (Tests, `:analyzer`). Die App reicht `SettingsStore` ein: `polished_recognition_settings` (`MODE_PRIVATE`, app-lokal, nicht geteilt/exportiert), Schlüssel `stt_response_format_json` mit JSON `Map<normalizedBaseUrl, List<modelId>>`, URL-Schlüssel über `normalizeBaseUrl` (`…/v1` ≡ `…/v1/`), `@Synchronized` read-modify-write, kein TTL, korrupte Daten lesen als leer.
-- **Invalidierung beim erfolgreichen Modell-Listen-Refresh.** `setSttModels(baseUrl, models)` (der Erfolgs-Zweig von Validate & Fetch Models in `ProvidersActivity`) ruft `clearResponseFormatKnowledge(baseUrl)` und löscht das gelernte Wissen **nur für diesen Endpoint**; andere Endpoints bleiben unberührt, ein fehlgeschlagener Fetch lässt es stehen, ein LLM-Refresh (`setLlmModels`) fasst STT-Wissen nicht an. Danach sendet der nächste Lauf wieder zuerst `verbose_json`.
-- **`json` liefert kein `language`/`language_probability`.** Die Source-Language-Clause entfällt wie bei jedem Provider ohne Sprachfeld (akzeptiert, F2); kein zusätzlicher Sprach-Erkennungs-Request. `SttResponse`/`TranscriptionPipeline` behandeln `null` bereits korrekt.
-- **Evidenz.** `SttRequestLog` bekommt ein nullbares Feld `responseFormat` (nur Completion-Records; der `stt-upload`-Record bleibt shape-gleich). Kein Multipart-Feldname geändert, kein LLM-Chat-Pfad berührt.
-- **Belege/Tests:** neuer `ResponseFormatPolicyTest`, erweiterte `SttRequestRunnerTest` (Format-Pins, Fallback mit json-förmiger Antwort, abgelehnter json-Versuch, gelernter Lauf mit 400, Key-Trennung, Prompt-Erhalt, unabhängiger Prompt-400, MAX_ATTEMPTS), Interaktionstest in `FragmentTranscriberTest` mit echtem Runner, `SettingsStoreTest` (Persistenz über Instanzen, URL-Normalisierung, Endpoint-Invalidierung), neuer `SttResponseFormatPersistenceTest` (Store-/Runner-Generationen + Modell-Listen-Refresh). Die veraltete Behauptung in `DOMAIN.md` (zweiter Sprach-Request mit `response_format=json`) ist entfernt.
+- **Response-driven, one-time `json` fallback only on HTTP 400 with a format hint.** STT sends `response_format=verbose_json` by default (returns `text` + `language` in one call). Some OpenAI-compatible models — observed on `meta/muse-voice-transcribe-1.0` at `https://openrouter.ai/api/v1/` (sessions `stt-response_5/6.json`, Release 1.7.2 / OnePlus 7T) — reject the value with HTTP 400: "The selected model does not support response_format \"verbose_json\". Use \"json\" instead."; other models on the same endpoint (`assemblyai/universal-3-5-pro`, `microsoft/mai-transcribe-2.5`, `cohere/transcribe-2-nano`) accept `verbose_json`. The server remains the authority: **no** model allowlist code, **no** host gate, **no** new setting. `ResponseFormatPolicy` (pure) recognises the situation only when `httpCode == 400` and the provider sentence (`ProviderError.message`) or — if the body did not parse — the raw error body mentions `response_format` or `verbose_json` case-insensitively. A prompt 400 (`unknown param 'prompt'`) does not fall under this.
+- **The fallback costs no backoff, keeps prompt and audio, and stays within `MAX_ATTEMPTS`.** The `SttRequestRunner` remembers the pair, retries once with `json` as the next attempt (the attempt number in the `stt-latency` log stays honestly consecutive), bypasses the `TERMINAL` attempts=1 for exactly this format switch, but never `MAX_ATTEMPTS = 3`. The `attemptsFor` table remains unchanged for all other errors. The prompt is not dropped; the independent prompt-400 fallback in `FragmentTranscriber`/`JournalReplay` remains effective unchanged. A `json` attempt that is 400 again ends after exactly two requests and never switches back to `verbose_json`.
+- **Owner decision F3 (2026-12-21, sharpened): knowledge is persisted, not only held in the process.** "Ein Modell ändert seine Fähigkeiten nie, schon ein Extra-400 pro App-Lebenszyklus ist zu teuer." ("A model never changes its capabilities; even one extra 400 per app lifecycle is too expensive.") The `ResponseFormatKnowledge` seam (`:core`) keeps `:core` free of Android types; the default is `InMemoryResponseFormatKnowledge` (tests, `:analyzer`). The app passes in `SettingsStore`: `polished_recognition_settings` (`MODE_PRIVATE`, app-local, not shared/exported), key `stt_response_format_json` with JSON `Map<normalizedBaseUrl, List<modelId>>`, URL keys via `normalizeBaseUrl` (`…/v1` ≡ `…/v1/`), `@Synchronized` read-modify-write, no TTL, corrupt data reads as empty.
+- **Invalidation on a successful model-list refresh.** `setSttModels(baseUrl, models)` (the success branch of Validate & Fetch Models in `ProvidersActivity`) calls `clearResponseFormatKnowledge(baseUrl)` and deletes the learned knowledge **only for this endpoint**; other endpoints remain untouched, a failed fetch leaves it in place, an LLM refresh (`setLlmModels`) does not touch STT knowledge. Afterwards the next run sends `verbose_json` first again.
+- **`json` returns no `language`/`language_probability`.** The source-language clause is dropped as for any provider without a language field (accepted, F2); no additional language-detection request. `SttResponse`/`TranscriptionPipeline` already handle `null` correctly.
+- **Evidence.** `SttRequestLog` gets a nullable field `responseFormat` (completion records only; the `stt-upload` record keeps the same shape). No multipart field name changed, no LLM chat path touched.
+- **Evidence/tests:** new `ResponseFormatPolicyTest`, extended `SttRequestRunnerTest` (format pins, fallback with json-shaped response, rejected json attempt, learned run with 400, key separation, prompt preservation, independent prompt 400, MAX_ATTEMPTS), interaction test in `FragmentTranscriberTest` with the real runner, `SettingsStoreTest` (persistence across instances, URL normalisation, endpoint invalidation), new `SttResponseFormatPersistenceTest` (store/runner generations + model-list refresh). The outdated claim in `DOMAIN.md` (second language request with `response_format=json`) is removed.
 
-## 2026-12-20: #215 — OpenRouter-Transkriptionsmodelle, getippte Modellnamen, normalisierte Base-URL
+## 2026-12-20: #215 — OpenRouter transcription models, typed model names, normalised base URL
 
-- **F2 — `?output_modalities=transcription` nur für Host `openrouter.ai`.** Live-Probe 2026-12-20: der Parameter liefert 40 Transkriptions-Modelle inkl. `assemblyai/universal-3-6-pro`; ohne Parameter (oder mit unbekanntem Parameter wie `?bogus_param=1`) liefert OpenRouter HTTP 200 mit der vollen Chat-Liste (~450), nur ein ungültiger `output_modalities`-Wert HTTP 400 (ZodError). Der Query-Parameter bleibt trotzdem strikt auf `openrouter.ai` gegated (`SttModelListPolicy.wantsTranscriptionModality`, exakter Host via `LocalNetworkGate.hostOf`, case-insensitive, kein Suffix-Match) — schema-strenge Provider können unbekannte Parameter ablehnen (`pitfalls/stt-providers.md`, Groq-400 #224). Bei non-2xx einmaliger Fallback auf `/models` ohne Parameter; eine erfolgreiche Transkriptions-Abfrage wird ungefiltert übernommen, andere Hosts nutzen den erweiterten Client-Filter (`whisper`, `asr`, `transcribe`, `transcription`, `stt`, `scribe`, `deepgram`, `assemblyai`) mit Fallback auf alle IDs.
-- **F1 — die strikte #50-In-List-Regel ist abgelöst.** Für STT UND LLM wird ein getippter, nicht in der Fetch-Liste stehender Modellname beim Speichern akzeptiert; `SettingsValidation.failedChecks` prüft nur noch Empty (`STT_MODEL_EMPTY`/`LLM_MODEL_EMPTY`), `nonBlockingModelHints` liefert den In-List-Verstoß als nicht-blockierenden Hinweis, `SettingsActivity.handleBackExit` zeigt dafür einen Hinweis-Toast statt „Settings saved" (blockierende Fehler haben Vorrang). Kein rotes Feld-Error mehr (`validateModelField` flaggt nur leer). Fetch erhält getippte Namen (`SttModelListPolicy.modelFieldAfterFetch`), Preset-Default/Clear nur bei leerem Feld.
-- **F3 + „small extra" — Base-URL normalisieren.** `SettingsStore.normalizeBaseUrl` = `canonicalProviderUrl` (trimmen, Scheme/Host lowercase, Trailing-Slashes weg) + genau ein `/`; leer bleibt leer, andere ungültige URLs bleiben ungültig. Persistierte `baseUrl` (`SettingsValidation.apply`), Modell-Cache-Schlüssel (STT/LLM/Reasoning-Efforts, Lesen UND Schreiben) und alle drei Retrofit-Builder (`getSttApi`, `getChatApi`, `HttpTokenProbe.api`) nutzen die Normalisierung — `baseUrl must end in /` kann nicht mehr auftreten. Alte Cache-Einträge unter Roh-URLs werden einmal kalt (bewusst keine Migration).
-- **Validate & Fetch bleibt unverändert:** write-through des Modell-Caches, Provider-Werte erst beim Verlassen der Settings, bestehende Toasts/Fehler (`models_fetched`, `token_valid`, `settings_save_blocked`) unangetastet; nur der F1-Hinweis-Toast beim Settings-Save kommt neu hinzu.
-- **Owner-Follow-up 2026-12-21 — OpenRouter als STT-Preset:** `provider_presets.json` `stt_presets` enthält jetzt `OpenRouter` (`https://openrouter.ai/api/v1/`, `models: []`, `default_model: openai/whisper-large-v3-turbo`, Modell in der OpenRouter-Transkriptionsliste belegt) — der Weg zum Reporter-Setup ohne manuelle URL-/Modell-Eingabe; README-Preset-Tabelle nachgezogen.
-- **Owner-Follow-up 2026-12-21 — `response_format`-Kompatibilität (Wiedereröffnung, eigener Eintrag oben):** Modelle, die `verbose_json` ablehnen, bekommen einen einmaligen, persistiert gelernten `json`-Fallback; siehe „2026-12-21: #215 (Follow-up)“.
+- **F2 — `?output_modalities=transcription` only for host `openrouter.ai`.** Live probe 2026-12-20: the parameter returns 40 transcription models incl. `assemblyai/universal-3-6-pro`; without the parameter (or with an unknown parameter such as `?bogus_param=1`) OpenRouter returns HTTP 200 with the full chat list (~450), only an invalid `output_modalities` value returns HTTP 400 (ZodError). The query parameter nevertheless remains strictly gated to `openrouter.ai` (`SttModelListPolicy.wantsTranscriptionModality`, exact host via `LocalNetworkGate.hostOf`, case-insensitive, no suffix match) — schema-strict providers may reject unknown parameters (`pitfalls/stt-providers.md`, Groq 400 #224). On non-2xx a one-time fallback to `/models` without the parameter; a successful transcription query is adopted unfiltered, other hosts use the extended client filter (`whisper`, `asr`, `transcribe`, `transcription`, `stt`, `scribe`, `deepgram`, `assemblyai`) with fallback to all IDs.
+- **F1 — the strict #50 in-list rule is retired.** For STT AND LLM a typed model name not in the fetch list is accepted on save; `SettingsValidation.failedChecks` only checks Empty (`STT_MODEL_EMPTY`/`LLM_MODEL_EMPTY`), `nonBlockingModelHints` returns the in-list violation as a non-blocking hint, `SettingsActivity.handleBackExit` shows a hint toast for it instead of "Settings saved" (blocking errors take precedence). No red field error any more (`validateModelField` only flags empty). Fetch preserves typed names (`SttModelListPolicy.modelFieldAfterFetch`), preset default/clear only on an empty field.
+- **F3 + "small extra" — normalise the base URL.** `SettingsStore.normalizeBaseUrl` = `canonicalProviderUrl` (trim, scheme/host lowercase, trailing slashes removed) + exactly one `/`; empty stays empty, other invalid URLs stay invalid. Persisted `baseUrl` (`SettingsValidation.apply`), model-cache keys (STT/LLM/reasoning efforts, reading AND writing) and all three Retrofit builders (`getSttApi`, `getChatApi`, `HttpTokenProbe.api`) use the normalisation — `baseUrl must end in /` can no longer occur. Old cache entries under raw URLs go cold once (deliberately no migration).
+- **Validate & Fetch stays unchanged:** write-through of the model cache, provider values only when leaving Settings, existing toasts/errors (`models_fetched`, `token_valid`, `settings_save_blocked`) untouched; only the F1 hint toast on Settings save is new.
+- **Owner follow-up 2026-12-21 — OpenRouter as STT preset:** `provider_presets.json` `stt_presets` now contains `OpenRouter` (`https://openrouter.ai/api/v1/`, `models: []`, `default_model: openai/whisper-large-v3-turbo`, model confirmed in the OpenRouter transcription list) — the path to the reporter's setup without manual URL/model entry; README preset table updated.
+- **Owner follow-up 2026-12-21 — `response_format` compatibility (reopening, separate entry above):** models that reject `verbose_json` get a one-time, persistently learned `json` fallback; see "2026-12-21: #215 (Follow-up)".
 
-## 2026-12-12: #278 — eine Rückrollung verifiziert sich selbst und prüft ihren Vorgänger
+## 2026-12-12: #278 — a rollback verifies itself and checks its predecessor
 
-- **Der Rückgabewert ist ein Beweis, keine Absicht.** `rollbackSttToken`/`rollbackLlmToken` schreiben
-  in EINEM `@Synchronized`-Block und lesen danach über `readProvider` zurück; `RollbackResult`
-  (APPLIED/SUPERSEDED/FAILED) sagt, was der Store JETZT auflöst. Die Meldung hängt am verifizierten
-  Endzustand — der ausgelieferte Build `8ded45c` behauptete „the previous token is kept", weil er
-  den Rückgabewert eines Setters als Erfolg las, während der abgelehnte Token weiter wirksam war.
-- **Bewusste Abweichung von der #214-Tresorregel in `writeProvider`.** Die Rückrollung schreibt den
-  Tresor UNBEDINGT — auch bei leerem Vorgänger und geteiltem Endpunkt. Genau der
-  `canonical != otherCanonical`-Skipp ließ den abgelehnten Token als Tresoreintrag überleben, den
-  `readProvider` dann wieder auflöste. Die Umschalt-Erinnerung des anderen Typs ist verzichtbar
-  (sein AKTIVER Token gewinnt beim Lesen, der nächste Apply legt sie neu an); ein abgelehnter Token
-  ist es nirgends.
-- **Der Vorgänger wird geprüft, nicht geglaubt (Owner-Entscheidung F4).** Genau EIN Follow-up-Probe
-  entscheidet: 2xx hält ihn, 401/403 löscht ihn (Secret und Tresor, read-back-geprüft) und fordert
-  einen gültigen Token an, alles andere hält ihn als ausdrücklich „nicht verifiziert". Bei
-  geändertem Endpunkt ist der Vorgänger der Tresoreintrag der NEUEN URL, nie der aktive Token des
-  alten Providers (#214).
-- **LLM per Mini-Chat (F5), STT beim Listing.** Ein `/models`-2xx beweist für den LLM-Token nichts
-  (bei OpenRouter unauthentifiziert) und liest deshalb als „nicht verifiziert", nie als VERIFIED;
-  der Ping (`max_tokens=1`) läuft auf dem Chat-Client, damit der Go-Endpunkt seinen
-  `x-opencode-session`-Header bekommt (#153).
+- **The return value is proof, not intent.** `rollbackSttToken`/`rollbackLlmToken` write
+  in ONE `@Synchronized` block and then read back via `readProvider`; `RollbackResult`
+  (APPLIED/SUPERSEDED/FAILED) says what the store resolves NOW. The message depends on the verified
+  final state — the shipped build `8ded45c` claimed "the previous token is kept" because it
+  read a setter's return value as success while the rejected token remained effective.
+- **Deliberate deviation from the #214 vault rule in `writeProvider`.** The rollback writes the
+  vault UNCONDITIONALLY — even with an empty predecessor and a shared endpoint. Precisely the
+  `canonical != otherCanonical` skip let the rejected token survive as a vault entry, which
+  `readProvider` then resolved again. The switch reminder of the other type is dispensable
+  (its ACTIVE token wins on read, the next Apply recreates it); a rejected token
+  is nowhere.
+- **The predecessor is checked, not believed (owner decision F4).** Exactly ONE follow-up probe
+  decides: 2xx keeps it, 401/403 deletes it (secret and vault, read-back-verified) and requests
+  a valid token, everything else keeps it as explicitly "not verified". With a
+  changed endpoint the predecessor is the vault entry of the NEW URL, never the active token of the
+  old provider (#214).
+- **LLM via mini chat (F5), STT on listing.** A `/models` 2xx proves nothing for the LLM token
+  (unauthenticated on OpenRouter) and therefore reads as "not verified", never as VERIFIED;
+  the ping (`max_tokens=1`) runs on the chat client so that the Go endpoint gets its
+  `x-opencode-session` header (#153).
 
-## 2026-11-29: #224 — Die Request↔Fragment-Kopplung ist LOKAL; die Leitung trägt keine Identität
+## 2026-11-29: #224 — the request↔fragment coupling is LOCAL; the wire carries no identity
 
-#184s wire copy (`session_id`, `fragment_index`, `attempt` als multipart-Felder) ist REVERTIERT
-(6fb6e87): Groq antwortet auf jedes unbekannte multipart-Feld mit HTTP 400 `unknown param` —
-„unknown fields are ignored" war eine Annahme über OpenAI-kompatible Server, die schema-strenge
-Provider brechen. Owner-Prinzip, das die Entscheidung trägt:
+#184's wire copy (`session_id`, `fragment_index`, `attempt` as multipart fields) is REVERTED
+(6fb6e87): Groq answers every unknown multipart field with HTTP 400 `unknown param` —
+"unknown fields are ignored" was an assumption about OpenAI-compatible servers that schema-strict
+providers break. Owner principle that carries the decision:
 
-- **Ein spezifisches Request-Objekt gehört zu einem spezifischen Fragment — und diese Zuordnung
-  lebt in den eigenen Code-Objekten, nie auf der Leitung.** Der Runner erhält `sessionId`/
-  `fragmentIndex`/`attempt` weiter und schreibt sie in die LOKALEN `stt-upload`/`stt-latency`-
-  Records; Journal und `SessionBundle` tragen die Identität ohnehin. Die Zuordnung ist damit
-  lokal vollständig und kann niemals ein Provider-Kompatibilitätsproblem werden.
-- **Der multipart-Body ist wieder byte-identisch zu pre-#184** (file / model / response_format /
-  prompt). `OpenAiSttApiService` hat den `@PartMap extraFields`-Parameter ganz verloren — die
-  kompilierte Fünffach-Signatur ist selbst die „nichts Extra auf die Leitung"-Garantie.
-- **Bewusst aufgegeben:** serverseitiges Dedupe wiederholter Uploads. Nur das eigene
-  aitranscribe-Gateway hat die Felder je gesehen; der Client (`offer()`/Worker-Sortierung,
-  `transcripts.putIfAbsent`) war ohnehin die erste Garantie.
-- **Testbild verschoben, nicht gelöscht:** die drei #184-Wire-Assertions in
-  `SttRequestRunnerTest` sind invertiert — die lokalen Records MÜSSEN die Identität tragen
-  (sessionId/fragmentIndex im Upload-Record, attempt 1→2→3 über die Rotation), während der
-  Wire keine Extra-Felder mehr haben kann.
+- **A specific request object belongs to a specific fragment — and this assignment
+  lives in our own code objects, never on the wire.** The runner still receives `sessionId`/
+  `fragmentIndex`/`attempt` and writes them into the LOCAL `stt-upload`/`stt-latency`
+  records; journal and `SessionBundle` carry the identity anyway. The assignment is thus
+  locally complete and can never become a provider-compatibility problem.
+- **The multipart body is again byte-identical to pre-#184** (file / model / response_format /
+  prompt). `OpenAiSttApiService` has lost the `@PartMap extraFields` parameter entirely — the
+  compiled five-argument signature is itself the "nothing extra on the wire" guarantee.
+- **Deliberately given up:** server-side dedupe of repeated uploads. Only our own
+  aitranscribe gateway ever saw the fields; the client (`offer()`/worker sorting,
+  `transcripts.putIfAbsent`) was the first guarantee anyway.
+- **Test picture shifted, not deleted:** the three #184 wire assertions in
+  `SttRequestRunnerTest` are inverted — the local records MUST carry the identity
+  (sessionId/fragmentIndex in the upload record, attempt 1→2→3 across the rotation), while the
+  wire can no longer have any extra fields.
 
-## 2026-11-26: #214 — Tokens gehören zur URL: geteilter Tresor, aktiv schlägt Tresor, Unvalidiertes ist wertlos
+## 2026-11-26: #214 — tokens belong to the URL: shared vault, active beats vault, unvalidated is worthless
 
-Drei Regeln, Owner-entschieden (Nachtrag zum geschlossenen #214, wieder geöffnet):
+Three rules, owner-decided (addendum to the closed #214, reopened):
 
-- **Der Token wird pro Provider-URL gemerkt** (`canonicalUrl → token`, ein gemeinsamer Tresor für
-  STT und LLM im Secrets-File — gleicher Endpoint = gleiche Credential). `canonicalProviderUrl`
-  trimmt, lowercased Scheme+Host und entfernt Slashes am Ende: `…/v1` ≡ `…/v1/`; der Pfad bleibt
-  wörtlich (self-hosted Endpoints können case-sensitive sein).
-- **Aktiv schlägt Tresor.** Der pro Typ zuletzt angewandte Token gewinnt zur Request-Zeit — ein
-  älterer Tresoreintrag überschreibt nie das faktisch Angewandte; der Tresor ist nur das
-  Erinnerungsnetz für Providerwechsel. Jeder Apply legt seinen Token unter seiner URL ab; wer einen
-  Token bewusst leert, wirft den Eintrag weg — außer der ANDERE Typ zeigt noch auf denselben Endpoint.
-- **Unvalidiertes Fummelei ist wertlos.** Bei einem URL-Wechsel (Fokusverlust oder Presetwahl) wird
-  das Token-Feld IMMER aus dem Tresor gefüllt — oder geleert, wenn der Tresor nichts hat. Die
-  „Feld unberührt“-Prüfung war owner-seitig übervorsichtig und falsch; der Validierungszustand
-  entscheidet, nicht die Berührung. Die geleerte Variante draftet `""`, damit der Apply nie den
-  Token des VORHERIGEN Providers unter die neue URL schreibt (das ursprüngliche Leck).
+- **The token is remembered per provider URL** (`canonicalUrl → token`, one shared vault for
+  STT and LLM in the secrets file — same endpoint = same credential). `canonicalProviderUrl`
+  trims, lowercases scheme+host and removes trailing slashes: `…/v1` ≡ `…/v1/`; the path stays
+  literal (self-hosted endpoints can be case-sensitive).
+- **Active beats vault.** The last token applied per type wins at request time — an
+  older vault entry never overwrites what is actually applied; the vault is only the
+  memory net for provider switches. Every Apply stores its token under its URL; whoever
+  deliberately clears a token discards the entry — unless the OTHER type still points to the same endpoint.
+- **Unvalidated fiddling is worthless.** On a URL switch (focus loss or preset choice) the
+  token field is ALWAYS filled from the vault — or emptied if the vault has nothing. The
+  "field untouched" check was over-cautious and wrong on the owner's side; the validation state
+  decides, not the touch. The emptied variant drafts `""` so that Apply never writes the
+  token of the PREVIOUS provider under the new URL (the original leak).
 
-Backup bleibt unangetastet: der Tresor liegt in `polished_recognition_secrets.xml`, das beide
-Regeldateien exkludieren — kein Tresoreintrag erreicht die Google-Cloud-Sicherung oder den
-Gerätetransfer.
+Backup stays untouched: the vault lives in `polished_recognition_secrets.xml`, which both
+rule files exclude — no vault entry reaches the Google Cloud backup or the device transfer.
 
-## 2026-11-22: #75 — die Refusal-BODY entscheidet; ein Budget-Wall wird genau EINMAL gefragt
+## 2026-11-22: #75 — the refusal BODY decides; a budget wall is asked exactly ONCE
 
-Die einzige Fehlerart, die das Gerät je erzeugt hat, ist eine Kostengrenze, die
-kein Retry aufhebt: LiteLLM antwortet `429` mit
+The only kind of error the device has ever produced is a spending limit that
+no retry clears: LiteLLM answers `429` with
 `{"type":"budget_exceeded","message":"ExceededBudget: … Spend=5.0006, Budget=5.0"}`,
-die #183-Matrix liest daraus „transient", der Runner verbraucht drei Versuche
-pro Fragment, #185 versucht es beim nächsten Workbench-Eintritt erneut — und der
-Nutzer liest „HTTP 429". 9 von 100 gemessenen Request-Records waren genau das.
+the #183 matrix reads that as "transient", the runner consumes three attempts
+per fragment, #185 tries again on the next Workbench visit — and the
+user reads "HTTP 429". 9 of 100 measured request records were exactly that.
 
-- **Der Body entscheidet, nicht der Status und nicht die Header.** `ProviderError`
-  (`:core`, pure) liest den Fehler-Envelope defensiv (`{"error":{…}}` ODER flach,
-  `type`/`code` als String ODER Zahl, HTML/leer → kein Provider-Fehler), macht
-  aus der Provider-Sentence EINE Zeile, schickt sie durch `LogRedaction` und
-  kappt sie bei 300 Zeichen. `isBudget` gilt nur für `budget_exceeded`,
-  `insufficient_quota`, `quota_exceeded` (case-insensitive, gegen `type` UND
-  `code`). **Header sind Diagnose, nie Entscheidung:** das School-Gateway
-  (nginx + LiteLLM) darf `x-ratelimit-*`/`retry-after` strippen oder ersetzen —
-  wir haben sie nie gesehen; der Body war immer da. Ein blanker `429`, ein
-  `rate_limit_exceeded` oder ein unparsebarer Body bleiben `TRANSIENT`.
-- **`SttFailure.BUDGET`** ist die fünfte Klasse. 4xx mit Budget-Body → BUDGET;
-  401/403 bleiben AUTH (die spezifischere Tatsache, und Retry ist so oder so
-  falsch); 5xx bleiben bei der Matrix (ein Gateway-Fehler ist ein
-  Gateway-Fehler, auch wenn er den Provider-Body weiterreicht).
-- **Versuche pro Klasse (`SttRequestRunner.attemptsFor`):** TRANSIENT 3
-  (`MAX_ATTEMPTS` bleibt die harte Obergrenze), BUDGET 1, AUTH 1, TERMINAL 1,
-  **PROTOCOL 1 — das ersetzt #183s „wiederholt byte-identisch genau einmal".**
-  Begründung: PROTOCOL ist in den Gerätelogs nie aufgetreten, und der manuelle
-  Retry STT (#188) deckt den Einzelfall ab. BUDGET 1 ist die eigentliche
-  Korrektur: eine Kostengrenze kann sich zwischen zwei Versuchen nicht ändern.
-- **Ein Budget-Request pro Session:** das #183-AUTH-Latch heißt jetzt
-  `FragmentTranscriber.blockedFailure` und deckt AUTH + BUDGET. Jedes spätere
-  Fragment wird ohne Request als Fehler verbucht (Klasse bleibt im Record, das
-  komponierte Upload landet weiter im Journal, PENDING), `resetFailures()`
-  löscht das Latch — der Moment, in dem der Nutzer aufgeladen oder den Token
-  getauscht hat. Eine Diktatrunde von 40 Fragmenten kostet gegen eine leere Kasse
-  also genau EINEN Request.
-- **Der Provider-Satz erreicht den Nutzer:** die Exception trägt
-  `"HTTP 429 — ExceededBudget: … Spend=5.0006, Budget=5.0"` (Status/Retry-After
-  zuerst, Provider-Satz angehängt, nur wenn vorhanden), `SttFailureText` mappt
-  BUDGET auf „Provider budget exhausted — top up or switch provider", die IME
-  stellt den Hinweis VOR den technischen Detailtext. Kein neuer Event, kein
-  neuer Screen.
-- **Die LLM-Strecke ist dieselbe Strecke:** beide Chat-Aufrufe parsen denselben
-  Envelope und werfen denselben Träger (`SttRequestException`, `failure =
-  BUDGET`), Nachricht `"LLM post-processing failed: HTTP 429 — …"`. Der RAW-Text
-  wird unverändert gespeichert (`PipelineOutcome.rawText`) — ein gescheiterter
-  Polish kostet nie die Diktatur.
-- **Diagnose in den BESTEHENDEN Behältern:** der `stt-latency`-Record bekommt
-  `headers` (nur `retry-after` + `x-ratelimit-*`, lowercased, 64 Zeichen pro
-  Wert) und `providerError` (type/code/message) — auch auf dem Erfolgspfad, denn
-  „wie viel Budget war um 14:12 übrig" ist nur so beantwortbar. Beide Felder
-  sind `null` und damit omittiert, wenn nichts da ist: pre-#75-Records behalten
-  ihre Form. `session.json` bekommt pro Fragment `rateLimit` (httpCode, type,
-  message, headers), geschrieben wo `sttError` schon geschrieben wird — kein
-  neues File, kein neuer Stream, retention-gated wie alles dort.
-  **Die Gate-Skip-Zeile aus dem Issue-Text** (ein ohne Request verbuchtes
-  Fragment zusätzlich als Skip-Record loggen) ist NICHT gebaut: das Fragment
-  steht mit Klasse und Text im Journal und im Bundle, ein zweiter Datensatz
-  hätte keinen Leser.
-- **Kein Usage-UI.** Die ursprüngliche Idee (Settings-Panel über
-  `x-ratelimit-*`) ist gestrichen: die Header waren nie das Problem, und ein
-  Panel wäre ein zweiter Ort für Daten, die die Diagnose schon hat.
+- **The body decides, not the status and not the headers.** `ProviderError`
+  (`:core`, pure) reads the error envelope defensively (`{"error":{…}}` OR flat,
+  `type`/`code` as string OR number, HTML/empty → no provider error), turns
+  the provider sentence into ONE line, sends it through `LogRedaction` and
+  caps it at 300 characters. `isBudget` applies only to `budget_exceeded`,
+  `insufficient_quota`, `quota_exceeded` (case-insensitive, against `type` AND
+  `code`). **Headers are diagnostics, never decision:** the school gateway
+  (nginx + LiteLLM) may strip or replace `x-ratelimit-*`/`retry-after` —
+  we never saw them; the body was always there. A bare `429`, a
+  `rate_limit_exceeded` or an unparseable body stays `TRANSIENT`.
+- **`SttFailure.BUDGET`** is the fifth class. 4xx with budget body → BUDGET;
+  401/403 stay AUTH (the more specific fact, and retry is wrong either way);
+  5xx stay with the matrix (a gateway error is a
+  gateway error, even if it passes the provider body through).
+- **Attempts per class (`SttRequestRunner.attemptsFor`):** TRANSIENT 3
+  (`MAX_ATTEMPTS` stays the hard upper bound), BUDGET 1, AUTH 1, TERMINAL 1,
+  **PROTOCOL 1 — this replaces #183's "repeats byte-identically exactly once".**
+  Rationale: PROTOCOL never occurred in the device logs, and the manual
+  Retry STT (#188) covers a one-off. BUDGET 1 is the actual
+  correction: a spending limit cannot change between two attempts.
+- **One budget request per session:** the #183 AUTH latch is now called
+  `FragmentTranscriber.blockedFailure` and covers AUTH + BUDGET. Every later
+  fragment is recorded as failed without a request (class stays in the record, the
+  composed upload still lands in the journal, PENDING), `resetFailures()`
+  deletes the latch — the moment the user has topped up or swapped the token.
+  A dictation round of 40 fragments against an empty till therefore costs exactly ONE request.
+- **The provider sentence reaches the user:** the exception carries
+  `"HTTP 429 — ExceededBudget: … Spend=5.0006, Budget=5.0"` (status/Retry-After
+  first, provider sentence appended, only if present), `SttFailureText` maps
+  BUDGET to "Provider budget exhausted — top up or switch provider", the IME
+  places the hint BEFORE the technical detail text. No new event, no
+  new screen.
+- **The LLM path is the same path:** both chat calls parse the same
+  envelope and throw the same carrier (`SttRequestException`, `failure =
+  BUDGET`), message `"LLM post-processing failed: HTTP 429 — …"`. The RAW text
+  is stored unchanged (`PipelineOutcome.rawText`) — a failed
+  polish never costs the dictation.
+- **Diagnostics in the EXISTING containers:** the `stt-latency` record gets
+  `headers` (only `retry-after` + `x-ratelimit-*`, lowercased, 64 characters per
+  value) and `providerError` (type/code/message) — also on the success path, because
+  "how much budget was left at 14:12" can only be answered that way. Both fields
+  are `null` and therefore omitted when nothing is there: pre-#75 records keep
+  their shape. `session.json` gets per fragment `rateLimit` (httpCode, type,
+  message, headers), written where `sttError` is already written — no
+  new file, no new stream, retention-gated like everything there.
+  **The gate skip line from the issue text** (additionally logging a fragment recorded without a request as a skip record) is NOT built: the fragment
+  stands with class and text in the journal and in the bundle, a second record
+  would have no reader.
+- **No usage UI.** The original idea (Settings panel over
+  `x-ratelimit-*`) is dropped: the headers were never the problem, and a
+  panel would be a second place for data the diagnostics already has.
 
-## 2026-11-20: #183 — Fehlerklasse vor Aktion; der PROTOCOL-Retry wiederholt BYTE-IDENTISCH
+## 2026-11-20: #183 — failure class before action; the PROTOCOL retry repeats BYTE-IDENTICALLY
 
-Die #116-Retry-Politik kannte nur „transient" und „alles andere" — damit waren
-ein toter Token und eine kaputte 2xx-Antwort dieselbe Kategorie. Die Klasse wird
-jetzt VOR jeder Aktion bestimmt (`SttFailureClassifier`, pure) und von drei
-Stellen benutzt: Runner (Versuche), Journal (Grund), UI (Aktion).
+The #116 retry policy only knew "transient" and "everything else" — so a
+dead token and a broken 2xx response were the same category. The class is
+now determined BEFORE every action (`SttFailureClassifier`, pure) and used by three
+places: runner (attempts), journal (reason), UI (action).
 
-- **AUTH hält die SESSION an, nicht nur das Fragment:** 401/403 setzen im
-  `FragmentTranscriber` ein Latch; jedes spätere Fragment wird ohne Request als
-  Fehler verbucht. Der School-Gateway-Vorfall (fünf 401er in einer Session) ist
-  der Beleg: weiterzuhämmern kostet nur Provider-Quota und Zeit. Das Latch wird
-  von `resetFailures()` gelöscht — genau der Moment, in dem der Nutzer den Token
-  geändert und erneut gesendet hat (der Token wird pro Fragment ohnehin live aus
-  `SettingsStore` gelesen, also braucht „resume after a token change" KEINEN
-  neuen Mechanismus, nur das Latch).
-- **PROTOCOL wiederholt byte-identisch, ohne Formänderung:** Der einzige
-  optionale Request-Teil ist der Whisper-Prompt, und ein Prompt-Problem antwortet
-  mit 4xx, nicht mit einem kaputten 2xx. Ein Envelope-Fehler kommt von
-  Truncation oder einem Proxy — der Retry ist die Wiederholung, nicht eine
-  andere Form. Das hält `Result<SttResponse>` unverändert (kein neues
-  `promptDropped`-Signal in den Transcriber) und ist durch #184 idempotent.
-  Abweichung vom Issue-Text („conservative request shape") bewusst und hier
-  festgehalten.
-- **`Retry-After` wird respektiert, indem man AUFGIBT statt früher zu wiederholen:**
-  Wer 60 s verlangt und nach 2 s erneut anklopft, verletzt genau die Empfehlung,
-  die er befolgen will. Deshalb: 10 s pro Wartezeit, 20 s pro Request — darüber
-  hinaus scheitert der Request (TRANSIENT, wiederholbar beim nächsten Send),
-  statt den Worker zu blockieren. `Retry-After` kann Sekunden ODER ein
-  HTTP-Datum sein (`RetryAfter`, mit injizierbarer Uhr getestet).
-- **Die Klasse reist mit:** `SttRequestException.failure` (Default `TERMINAL` —
-  ein unklassifizierter Fehler ist nicht wiederholungswürdig), im Journal als
-  `failureClass` + `failureHttpCode`, und durch den Controller bis in die IME,
-  die AUTH/PROTOCOL in einen Hinweis übersetzt (`SttFailureText`) und den
-  technischen Detailtext ANHÄNGT statt ihn zu ersetzen (CONVENTIONS: der Nutzer
-  muss sehen, was kaputt ist).
-- **Kein Wire-Feld für die Klasse:** die Klasse reist nur in Journal/Bundle/Exception (#224
-  reverting sogar #184s ganze `@PartMap` — die Leitung trägt gar keine Extra-Felder mehr). Ein
-  Server, der eine Fehlerklasse vom Client braucht, existiert nicht; das Journal
-  ist der Ort, an dem die Klasse gebraucht wird (#185).
-- **Redaction statt Verzicht auf den Body:** `LogRedaction` (Bearer, `sk-`/`gsk_`
-  artige Keys) läuft im `ResponseLoggerInterceptor` VOR dem Log. Der Body bleibt
-  forensisch (10-MB-Cap unverändert), nur Credentials werden ersetzt — die
-  Token-Zeichenklasse schließt `"`/`'` aus, sonst frisst sie das schließende
-  Quote und macht das JSON ungültig.
+- **AUTH stops the SESSION, not just the fragment:** 401/403 set a latch in
+  `FragmentTranscriber`; every later fragment is recorded as failed without a request.
+  The school gateway incident (five 401s in one session) is
+  the proof: hammering on only costs provider quota and time. The latch is
+  deleted by `resetFailures()` — exactly the moment the user has changed the token
+  and sent again (the token is read live from `SettingsStore` per fragment anyway, so
+  "resume after a token change" needs NO new mechanism, only the latch).
+- **PROTOCOL repeats byte-identically, without a shape change:** The only
+  optional request part is the Whisper prompt, and a prompt problem answers
+  with 4xx, not with a broken 2xx. An envelope error comes from
+  truncation or a proxy — the retry is the repetition, not a
+  different shape. This keeps `Result<SttResponse>` unchanged (no new
+  `promptDropped` signal in the transcriber) and is idempotent through #184.
+  Deviation from the issue text ("conservative request shape") deliberate and noted here.
+- **`Retry-After` is respected by GIVING UP instead of retrying earlier:**
+  Whoever demands 60 s and knocks again after 2 s violates exactly the recommendation
+  they intend to follow. Therefore: 10 s per wait, 20 s per request — beyond
+  that the request fails (TRANSIENT, retryable on the next Send),
+  instead of blocking the worker. `Retry-After` can be seconds OR an
+  HTTP date (`RetryAfter`, tested with an injectable clock).
+- **The class travels along:** `SttRequestException.failure` (default `TERMINAL` —
+  an unclassified error is not worth repeating), in the journal as
+  `failureClass` + `failureHttpCode`, and through the controller into the IME,
+  which translates AUTH/PROTOCOL into a hint (`SttFailureText`) and APPENDS the
+  technical detail text instead of replacing it (CONVENTIONS: the user
+  must see what is broken).
+- **No wire field for the class:** the class travels only in journal/bundle/exception (#224
+  reverting even #184's whole `@PartMap` — the wire carries no extra fields at all any more). A
+  server that needs an error class from the client does not exist; the journal
+  is the place where the class is needed (#185).
+- **Redaction instead of dropping the body:** `LogRedaction` (Bearer, `sk-`/`gsk_`
+  style keys) runs in `ResponseLoggerInterceptor` BEFORE the log. The body stays
+  forensic (10 MB cap unchanged), only credentials are replaced — the
+  token character class excludes `"`/`'`, otherwise it would eat the closing
+  quote and make the JSON invalid.
 
 ## 2026-10-07: Source-language clause carries Whisper language probability; ISO codes mapped via LanguageMapper (#105, CLOSED)
 - **Choice**: `SttResponse`/`SttResult` gained `languageProbability: Float?` (Gson `@SerializedName("language_probability")`). The clause has three branches: probability present → `"The Whisper service detected the recognized language as <Name> with a probability of X percent."` (owner wording variant B, `Math.round(prob * 100)`); absent (e.g. GROQ) → the old `"The STT service transcribed audio spoken in <Name>."`; language null/blank/`"unknown"` → clause dropped (unchanged). No confidence threshold, no preferred-language setting — the owner decided the LLM should see the number and judge for itself. New `config/LanguageMapper` (complete 100-entry Whisper `LANGUAGES` table) maps ISO codes (`"de"`) and full names (`"German"`, case-insensitive) to display names with a capitalized-words fallback; both clause branches use it (replacing the private `capitalizeWords`).
@@ -363,7 +358,7 @@ Stellen benutzt: Runner (Versuche), Journal (Grund), UI (Aktion).
 - **Tradeoff**: devices with a **stored** system prompt override keep the old default until Settings → restore default (system prompt). Placeholders `{{source_language_clause}}`/`{{target_language_clause}}` and the pipeline-injected clauses are unchanged; `PromptStoreTest` + `TranscriptionPipelineTest` assertions updated (`doesNotContain("Amara")` regression guard added).
 
 ## 2026-08-30: Model dropdown UX — tap-to-all, noSuggestions, strict+early validation (#50)
-- **SUPERSEDED by #215 (2026-12-20): die strikte In-List-Regel ist gelockert — getippte Modellnamen werden für STT und LLM gespeichert und nur mit einem nicht-blockierenden Hinweis-Toast quittiert; der Rest (Dropdown-UX, noSuggestions, early flag) bleibt gültig.**
+- **SUPERSEDED by #215 (2026-12-20): the strict in-list rule is relaxed — typed model names are saved for STT and LLM and only acknowledged with a non-blocking hint toast; the rest (dropdown UX, noSuggestions, early flag) stays valid.**
 - **Choice**: (1) `ModelFilterAdapter` holds a single `Filter` + synchronous `showAll()`; both model fields get a click hook (`adapter.showAll(); showDropDown()`) and a Toast when no models are fetched. `threshold=1` stays (search-as-you-type). (2) `stt_model`/`llm_model` → `inputType="text|textNoSuggestions"` + `importantForAutofill="no"`. (3) Focus-loss validation: if a fetched list exists and trimmed text isn't in it → `error` immediately (non-blocking); free text allowed when no list exists; save keeps the strict in-list rule with trimmed text.
 - **Reason**: On-device #45 verification found: full list only reachable via clear+space hack (no tap hook; threshold=1 re-filters by current text); typing "." auto-inserted the last active model (IME autocorrect on plain `inputType=text`); invalid field state only flagged at save, blocking it. User-approved: strict list + early flag.
 - **Considered**: threshold=Int.MAX_VALUE (kills search); blocking focus on invalid (hostile, traps the empty-list case); permissive free-text save (user chose strict).
@@ -374,10 +369,10 @@ Stellen benutzt: Runner (Versuche), Journal (Grund), UI (Aktion).
 - **Reason**: Round-1 on-device testing showed a globally-stored list survives provider switches — validation then rejected models valid for the new provider (user's "QN3827B" scenario: every save red-flagged, nothing persisted, restart showed an empty greyed hint). Per-URL keying also makes manual URL edits and "Custom provider…" correct for free. User explicitly chose "cache list per provider, but only 6 week long" over wiping-on-switch and over plain per-provider caching.
 - **Considered**: Wiping the list on provider switch (loses useful caches); unbounded per-provider caching (stale lists linger forever); keying by provider displayName (all "Custom provider…" entries would collide).
 - **Tradeoff**: Same URL typo variants create separate cache entries; provider-URL changes in preset updates cause a one-time refetch; TTL expiry is silent (the tap-toast is the only discovery affordance).
-- **#215 (2026-12-20):** Cache-Schlüssel werden über `SettingsStore.normalizeBaseUrl` normalisiert (`…/v1` ≡ `…/v1/`), beim Lesen UND Schreiben; die TTL-Regel bleibt unverändert. Alte Einträge unter Roh-URLs werden einmal kalt (bewusst keine Migration).
+- **#215 (2026-12-20):** Cache keys are normalised via `SettingsStore.normalizeBaseUrl` (`…/v1` ≡ `…/v1/`), on reading AND writing; the TTL rule stays unchanged. Old entries under raw URLs go cold once (deliberately no migration).
 
 ## 2026-08-30: Model dropdown — exact-match→full-list + symmetric blank validation (#50 round 2)
-- **TEILWEISE SUPERSEDED durch #215 (2026-12-20): der In-List-Feld-Error (`Select a model from the list`) und die blockierende In-List-Save-Prüfung sind entfallen; leer bleibt Pflicht (`Select or enter a model`), der Rest (exact-match→full-list) bleibt gültig.**
+- **PARTIALLY SUPERSEDED by #215 (2026-12-20): the in-list field error (`Select a model from the list`) and the blocking in-list save check are gone; empty remains mandatory (`Select or enter a model`), the rest (exact-match→full-list) stays valid.**
 - **Choice**: (1) `performFiltering` returns the **full list when the constraint exactly equals a list entry** (case-insensitive) — because the view's internal focus-triggered filter is async and lands *after* the click handler's `showAll()`, previously shrinking the list to the one matching entry (user: "I only get the model list when I enter a blank entry"). (2) Validation is now symmetric between focus loss and save: blank → "Select or enter a model" (save always blocked — a model is required); non-blank not in the cached list → "Select a model from the list". Hint "Model" → "Select or fetch a model" (greyed hint was mistaken for content).
 - **Reason**: Deterministic full-list display without reimplementing the dropdown machinery; consistency (round 1 flagged non-blank invalid at focus loss but ignored blank, while save blocked both — user called out the inconsistency).
 - **Considered**: Custom AutoCompleteTextView subclass suppressing the focus filter (more invasive); threshold=MAX + fully manual dropdown management (TextWatcher/suppression edge cases); allowing blank saves (user chose block — transcription would fail at runtime).
@@ -396,8 +391,8 @@ Stellen benutzt: Runner (Versuche), Journal (Grund), UI (Aktion).
 
 
 **Also stored elsewhere** (ambiguous placement, cross-referenced per #206):
-- [audio-pipeline.md](audio-pipeline.md) — „2026-10-08: Parallel chunk uploads rejected by measurement; successor = live fragment transcription (#64 CLOSED, #116)"
-- [ime-field.md](ime-field.md) — „2026-06-01: Dynamic language dropdown with persistent custom languages"
-- [ime-field.md](ime-field.md) — „2026-08-30: Editable + deletable custom target languages (#48, #53)"
-- [ime-field.md](ime-field.md) — „2026-08-31 (round 5): Clause wording hardened + gear divider; user-message purity locked (#56, #57)"
-- [audio-pipeline.md](audio-pipeline.md) — „2026-10-08: #115 — stt-text.json evidence log alongside the interceptor's stt-response.json"
+- [audio-pipeline.md](audio-pipeline.md) — "2026-10-08: Parallel chunk uploads rejected by measurement; successor = live fragment transcription (#64 CLOSED, #116)"
+- [ime-field.md](ime-field.md) — "2026-06-01: Dynamic language dropdown with persistent custom languages"
+- [ime-field.md](ime-field.md) — "2026-08-30: Editable + deletable custom target languages (#48, #53)"
+- [ime-field.md](ime-field.md) — "2026-08-31 (round 5): Clause wording hardened + gear divider; user-message purity locked (#56, #57)"
+- [audio-pipeline.md](audio-pipeline.md) — "2026-10-08: #115 — stt-text.json evidence log alongside the interceptor's stt-response.json"
