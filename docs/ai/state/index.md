@@ -7,7 +7,7 @@ okf_version: "0.2"
 Per-area shipped-work sections of the project state. `STATE.md` in the parent directory
 carries the live status line, the focus and the pending list.
 
-* [foundations.md](foundations.md) - Project State — Foundations: Stack, storage and app-shell state. (1 sections)
+* [foundations.md](foundations.md) - Project State — Foundations: Stack, storage and app-shell state. (2 sections)
 * [build-release.md](build-release.md) - Project State — Build, Release and Distribution: Gradle, CI, lint gates, releases and what shipped in them. (26 sections)
 * [ime-field.md](ime-field.md) - Project State — IME and the Target Field: The keyboard surface, its output control, the recording-red palette and the dictation transcript. (29 sections)
 * [session-lifecycle.md](session-lifecycle.md) - Project State — Session Lifecycle: Pause/resume/cancel, auto-start, rotation resilience, the journal and recovery. (19 sections)

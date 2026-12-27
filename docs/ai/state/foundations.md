@@ -3,13 +3,23 @@ type: State
 title: Project State — Foundations
 description: Stack, storage and app-shell state.
 tags: [knowledge, state, foundations]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-25T12:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-27T21:40:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-27T21:40:00Z }
+sources: ["#342", "#200"]
 status: stable
 ---
 
 # Project State — Foundations
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #342 — Repo-wide English conventions + reporter-verdict workflow (2026-12-27, implemented, verified — closing)
+
+- **Language rule:** all durable repository artifacts are English from now on (code, comments, KDoc, docs, `docs/ai/`, commit messages, issue titles/bodies/comments, pipeline plans); the owner chat may stay German; exceptions `docs/marketing/**`, `docs/ai/HISTORY.md`, `docs/ai/log.md` (new log entries English). Recorded in `AGENTS.md` and [CONVENTIONS.md](../CONVENTIONS.md) ("Language").
+- **Translation:** prose-only; identifiers, string literals (except the doc-gate messages, N1), test names, XML ids, logic, issue refs, SHAs and dates stay verbatim; German owner quotes/UI data kept verbatim. Commits `54f3fbe` (rule), `27a5a65` (doc-gate scripts + pinned assertions), `d59614a`, `a36578f`, `be37ed9`, `d186a71`, `fd5535a`, `b67746e`, `fcc2b73`, `bb8ec25` (theme bundles), `f1ed10a` (remaining docs/design mockups), `a130ea4` (entry docs).
+- **`reporter-verdict` workflow:** external reporter issues carry `reporter-verdict` instead of `owner-verdict` plus a reporter checklist comment; same 30-day `issue-janitor` auto-close; convention in `CONVENTIONS.md` ("Owner Workflow") and `AGENTS.md`; label `reporter-verdict` created (`d4c5f9`); #339 reopened, labelled and given an English reporter checklist comment (`a3afb8f`).
+- **opencode-helpers:** one commit `1e31204` (janitor scans both labels with two queries, complaint check covers the reporter/any commenter, pipeline phase 5 label logic, triage/labeler exclusions, README/ARCHITECTURE rows) + code-review fix `f3ea0b9` (English complaint sentence).
+- **Verification:** forced full suite + lint green (49 tasks executed, lint "No issues found."), `assembleRelease` warning-free, four doc gates green, leftover sweep only reviewed false positives, opencode-helpers `Ran 264 tests ... OK`; no version bump/release/screenshots; no known adb serial attached.
 
 ## #200 — a settings getter must not write: the flake had a thread (2026-11-24, shipped)
 

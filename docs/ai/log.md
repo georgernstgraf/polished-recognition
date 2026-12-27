@@ -1,5 +1,14 @@
 # Persistence Log
 
+## 2026-12-27 — #342 Repo-wide English conventions + reporter-verdict workflow (implemented, verified, closing)
+
+- **Language rule:** `AGENTS.md` and [CONVENTIONS.md](CONVENTIONS.md) ("Language") declare English for all durable artifacts; exceptions `docs/marketing/**`, `docs/ai/HISTORY.md`, `docs/ai/log.md` (new log entries English). `reporter-verdict` convention added to `CONVENTIONS.md` ("Owner Workflow") and `AGENTS.md` (`54f3fbe`).
+- **Translation (prose only):** entry docs, theme bundles B1–B8, remaining docs/design mockups, doc-gate scripts incl. output messages + pinned assertions (N1); commits `27a5a65`, `d59614a`, `f1ed10a`, `a36578f`, `be37ed9`, `d186a71`, `fd5535a`, `b67746e`, `fcc2b73`, `bb8ec25`, `a130ea4`; exceptions and data quotes untouched; sweep only reviewed false positives.
+- **GitHub/workflow:** label `reporter-verdict` created (`d4c5f9`); #339 reopened, labelled and given an English reporter checklist comment for @pmchloekingscxh; `docs/ai/` #339 state flipped to open (`a3afb8f`); `opencode-helpers` `1e31204` + review fix `f3ea0b9` pushed before the reopen (N2).
+- **Verification:** forced full suite + lint green (49 tasks executed, lint "No issues found."), `assembleRelease` warning-free, four doc gates green, opencode-helpers `Ran 264 tests ... OK`; no version bump/release/screenshots; no known adb serial attached (N4).
+- **Update:** [STATE.md](STATE.md) (status line, focus, pending #342), [HANDOFF.md](HANDOFF.md) (#342 paragraph), [state/foundations.md](state/foundations.md) (#342 section), [state/index.md](state/index.md), [index.md](index.md), [log.md](log.md) (this entry).
+- **No change:** code/version/tag/release, screenshots/`docs/img/`, [FEATURES.md](../FEATURES.md), [HISTORY.md](HISTORY.md).
+
 ## 2026-12-24 — Patch-Release 1.8.1 (10801) ausgeliefert (#335)
 
 - **Bump/Tag:** Bump-Commit `9569968` (`chore: bump version to 1.8.1 (10801) (#335)`; version 1.8.1/10801 + Whatsnew 434 Zeichen), `GIT_HASH`-Pin `546cc68` (Fallback `9569968`), annotierter Tag `v1.8.1` auf `9569968`, `main` + Tag gepusht.
