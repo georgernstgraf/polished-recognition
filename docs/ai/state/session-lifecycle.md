@@ -11,334 +11,332 @@ status: stable
 
 # Project State — Session Lifecycle
 
-## #284 — Back aus der Workbench startet kein Diktat: ein Ein-Schuss-Bind-Gate (2026-12-12, `24871c9` — GESCHLOSSEN, Owner-Verdikt „ist abgenommen, funktioniert")
+## #284 — Back from the Workbench starts no dictation: a one-shot bind gate (2026-12-12, `24871c9` — CLOSED, owner verdict "ist abgenommen, funktioniert")
 
-- **Was:** `WorkbenchActivity.onBackPressed()` schaltet als erste Anweisung den
-  app-scopen Merker `PolishedRecognitionApp.workbenchExitMs` scharf; der nächste
-  IME-Bind liest ihn, prüft `AutoStartPolicy.workbenchExitFresh`
-  (`WORKBENCH_EXIT_WINDOW_MS = 2_000L`, inklusive Grenze, Sentinel `0`) und
-  übergibt `suppressFreshStart` an `entryAction(...)` — danach `0L` (Ein-Schuss).
-  Nur der `IDLE`-Zweig wird zu `NONE`; `PAUSED`/`RECORDING`/`PROCESSING` und der
-  Permission-Vorlauf sind byte-gleich. Die `onStartInputView`-Trace-Zeile trägt
-  `workbenchExit=<bool>` (vor dem Zurücksetzen gelesen).
-- **Warum:** Der Owner landet mit Back korrekt in Markor, die Tastatur kommt mit
-  — und nahm einen frischen Take auf, obwohl er nur einfügen wollte. Der
-  Issue-Body („keine Tastatur") war überholt; `0c3b6ee` (Fenster-Hide) bleibt
-  richtig, reicht aber nicht.
-- **Nicht berührt:** `ImeLeftoverPolicy`/#281-Floor (Back ohne Send = normaler
-  App-Wechsel), `scheduleProvisionalResume` (nur PAUSED), die F5-Meldung
-  (hängt an `!hasMicPermission()`, ein unterdrückter `NONE` bei erteilter
-  Berechtigung bleibt still), `PolishedRecognitionService`, kein Manifest-, kein
-  Layout- und kein String-Eingriff.
-- **Tests:** `AutoStartPolicyTest` +4 (IDLE unterdrückt in beide `sameTarget`,
-  PAUSED unverändert, RECORDING/PROCESSING/Permission unverändert,
-  Fenstergrenzen 0/0/1999/2000/2001), neue `ImeWorkbenchExitTest` (4 — echter
-  Activity-Back → `NONE` + leerer Look + Merker verbraucht; Gegenprobe
-  `FRESH_START` + `startIfPermitted` läuft; abgelaufenes Fenster; PAUSED in
-  eigener/fremder App), `WorkbenchActivityTest` pinnt den scharfen Merker nach
-  Back zusätzlich zum Fenster-Hide.
-- **Verifikation:** V1 gezielte Klassen erzwungen (161 Tests, 0 Fehler), V2 volle
-  Suite erzwungen (1535 Tests: app 1156, core 324, analyzer 55; 0 Fehler, 12
-  übersprungen), V3 `lintDebug` „No issues found", V4 `assembleRelease` ohne
-  `w:`-Zeile.
-- **Geräte-Check (2026-12-12, bestanden):** Markor → Diktat → Workbench → Send →
-  Back → Leiste leer/`0:00`/`Send` aus/`↺` live; Einfügen funktioniert; `↺`
-  startet bewusst; Gegenprobe normaler Fokus startet weiter; Back ohne Send =
-  normaler App-Wechsel. Owner: „ist abgenommen, funktioniert." Issue
-  geschlossen.
+- **What:** `WorkbenchActivity.onBackPressed()` arms the app-scoped marker
+  `PolishedRecognitionApp.workbenchExitMs` as its first statement; the next
+  IME bind reads it, checks `AutoStartPolicy.workbenchExitFresh`
+  (`WORKBENCH_EXIT_WINDOW_MS = 2_000L`, inclusive boundary, sentinel `0`) and
+  passes `suppressFreshStart` to `entryAction(...)` — then resets it to `0L` (one-shot).
+  Only the `IDLE` branch becomes `NONE`; `PAUSED`/`RECORDING`/`PROCESSING` and the
+  permission prelude are byte-identical. The `onStartInputView` trace line carries
+  `workbenchExit=<bool>` (read before the reset).
+- **Why:** with Back the owner correctly lands in Markor, the keyboard comes up
+  — and it took a fresh take although he only wanted to insert. The
+  issue body ("keine Tastatur") was outdated; `0c3b6ee` (window hide) remains
+  correct but is not enough.
+- **Not touched:** `ImeLeftoverPolicy`/#281 floor (Back without send = normal
+  app switch), `scheduleProvisionalResume` (PAUSED only), the F5 message
+  (hangs on `!hasMicPermission()`, a suppressed `NONE` with permission granted stays silent),
+  `PolishedRecognitionService`, no manifest, no layout and no string change.
+- **Tests:** `AutoStartPolicyTest` +4 (IDLE suppressed in both `sameTarget`,
+  PAUSED unchanged, RECORDING/PROCESSING/permission unchanged,
+  window boundaries 0/0/1999/2000/2001), new `ImeWorkbenchExitTest` (4 — real
+  Activity Back → `NONE` + empty look + marker consumed; counter-check
+  `FRESH_START` + `startIfPermitted` runs; expired window; PAUSED in
+  own/foreign app), `WorkbenchActivityTest` pins the armed marker after
+  Back in addition to the window hide.
+- **Verification:** V1 targeted classes forced (161 tests, 0 failures), V2 full
+  suite forced (1535 tests: app 1156, core 324, analyzer 55; 0 failures, 12
+  skipped), V3 `lintDebug` "No issues found", V4 `assembleRelease` without a
+  `w:` line.
+- **Device check (2026-12-12, passed):** Markor → dictation → Workbench → Send →
+  Back → bar empty/`0:00`/`Send` off/`↺` live; insertion works; `↺`
+  deliberately starts; counter-check normal focus still starts; Back without send =
+  normal app switch. Owner: "ist abgenommen, funktioniert." Issue
+  closed.
 
-## #281 — die flache 7-Sekunden-Regel: jeder Sub-7-s-Take stirbt still beim App-Wechsel (2026-12-12, `61d3c72` — Owner-Gerätecheck offen, `owner-verdict`)
+## #281 — the flat 7-second rule: every sub-7-s take dies silently on an app switch (2026-12-12, `61d3c72` — owner device check pending, `owner-verdict`)
 
-- **Was:** `ImeLeftoverPolicy` prüft jetzt **einen** Floor —
-  `pausedDurationMs < SHORT_TAKE_FLOOR_MS (7000)` → `CANCEL_BELOW_FLOOR`, **vor**
-  dem #219-Keep-Short-Circuit und ohne `touched` (der Parameter ist aus
-  `decide(...)` entfernt). Der IME-Zweig ruft `controller.cancel(silent = true)`
-  und loggt `cause=foreign-app cancelled-below-floor pausedMs=…`. Ab 7000 ms
-  ist die #217/#219-Matrix byte-gleich (Keep AUS → Verwerfungs-Toast, Keep AN →
-  Text-Append bzw. Release in die Recovery).
-- **Warum:** der Owner verließ einen ~4-s-Take per App-Geste und sah noch den
-  Verwerfungs-Toast — die #233-Regel („unberührt **und** < 3 s") war zu eng.
-  Die Owner-Anordnung: jeder begonnene Take unter 7 s wird beim App-Wechsel
-  still verworfen, in beiden Keep-Stellungen, Datenverlust bewusst akzeptiert.
-- **Stille ist Konstruktion (F5):** `cancel(silent = true)` überspringt
-  `Event.CancelledWithTranscripts` (Clipboard + `cancelled_dictation_saved`),
-  die `stt-text`-Zeile bleibt; `cancel()` ohne Flag ist byte-gleich
-  (Papierkorb, `onDestroy`, Fehlerpfade).
-- **Inert, nicht entfernt (F4):** `VoiceSessionController.markTouched()` /
-  `touched` / `SessionMeta.touched` bleiben der Take-Record
-  (`VoiceSessionControllerTest` pinnt sie), KDoc sagt „inert seit #281".
-- **F8 (Owner):** `cross_app_keep_hint` nennt die Grenze und die Stille
-  darunter; das Label `cross_app_keep` ist unverändert. Im Release-Artefakt
-  geprüft (V-C: `aapt2 dump strings` enthält „seven seconds", das Label
-  unverändert).
-- **Tests:** `ImeLeftoverPolicyTest` (6999 still / 7000 alte Matrix, beide
-  Keep-Stellungen, 0 ms und der 2320-ms-Zombie still), `ImePauseEntryTest`
-  (Default 7200, touched-1-s-Take **umgedreht** zum stillen Verwerfen,
-  Zombie-Token + Notification-Leere), `VoiceSessionControllerTest` +1
-  (silent-Cancel ohne Salvage-Event).
-- **Verifikation:** V5 gezielt grün (89 Tests), V6 volle Suite erzwungen grün,
-  `lintDebug` sauber, `assembleRelease` ohne `w:` und ohne AAPT-Hinweis zu
-  `cross_app_keep_hint`. **Offen: die Geräte-Checkpoints** (a) 4-s-Take still,
-  (b) ≥ 7 s Keep AUS → Toast, (c) ≥ 7 s Keep AN → Workbench, (d) Zombie still,
-  (h) der Hint in Settings → Advanced — alle im Owner-Durchgang, weil beide
-  Diagnosegeräte PIN-gesperrt waren.
+- **What:** `ImeLeftoverPolicy` now checks **one** floor —
+  `pausedDurationMs < SHORT_TAKE_FLOOR_MS (7000)` → `CANCEL_BELOW_FLOOR`, **before**
+  the #219 keep short-circuit and without `touched` (the parameter is removed from
+  `decide(...)`). The IME branch calls `controller.cancel(silent = true)`
+  and logs `cause=foreign-app cancelled-below-floor pausedMs=…`. From 7000 ms
+  the #217/#219 matrix is byte-identical (Keep OFF → discard toast, Keep ON →
+  text append or release into recovery).
+- **Why:** the owner left a ~4-s take via app gesture and still saw the
+  discard toast — the #233 rule ("untouched **and** < 3 s") was too narrow.
+  The owner's instruction: every started take under 7 s is silently
+  discarded on an app switch, in both Keep positions, data loss consciously accepted.
+- **Silence is by construction (F5):** `cancel(silent = true)` skips
+  `Event.CancelledWithTranscripts` (clipboard + `cancelled_dictation_saved`),
+  the `stt-text` line remains; `cancel()` without the flag is byte-identical
+  (trash, `onDestroy`, error paths).
+- **Inert, not removed (F4):** `VoiceSessionController.markTouched()` /
+  `touched` / `SessionMeta.touched` remain the take record
+  (`VoiceSessionControllerTest` pins them), KDoc says "inert since #281".
+- **F8 (owner):** `cross_app_keep_hint` names the boundary and the silence
+  below it; the label `cross_app_keep` is unchanged. Checked in the release artifact
+  (V-C: `aapt2 dump strings` contains "seven seconds", the label
+  unchanged).
+- **Tests:** `ImeLeftoverPolicyTest` (6999 silent / 7000 old matrix, both
+  Keep positions, 0 ms and the 2320-ms zombie silent), `ImePauseEntryTest`
+  (default 7200, touched 1-s take **flipped** to silent discard,
+  zombie token + notification emptiness), `VoiceSessionControllerTest` +1
+  (silent cancel without salvage event).
+- **Verification:** V5 targeted green (89 tests), V6 full suite forced green,
+  `lintDebug` clean, `assembleRelease` without `w:` and without AAPT hint about
+  `cross_app_keep_hint`. **Pending: the device checkpoints** (a) 4-s take silent,
+  (b) ≥ 7 s Keep OFF → toast, (c) ≥ 7 s Keep ON → Workbench, (d) zombie silent,
+  (h) the hint in Settings → Advanced — all in the owner's run, because both
+  diagnostic devices were PIN-locked.
 
-## #280 — die FGS-Meldung stirbt mit dem Take: explizites Cancel + Flag-Reset beim Dismissal (2026-12-12, `30d016c` — Owner-Gerätecheck offen, `owner-verdict`)
+## #280 — the FGS notification dies with the take: explicit cancel + flag reset on dismissal (2026-12-12, `30d016c` — owner device check pending, `owner-verdict`)
 
-- **Was:** `PolishedVoiceInputIME.stopMicForeground()` und
-  `PolishedRecognitionService.stopServiceForeground()` canceln ihre
-  Notification-Id (1002 bzw. 1003) **explizit** über den `NotificationManager`,
-  nach dem `ServiceCompat.stopForeground(REMOVE)`; `onWindowHidden` setzt im
-  `dismisses`-Zweig zusätzlich `foregroundAsserted = false`.
-- **Warum:** der Owner sah nach dem Send (Tastatur versteckt, kein Take mehr)
-  „Processing voice input…" in der Leiste stehen. Drei Mechanismen sind mit dem
-  Code vereinbar und enden alle gleich: (a) der PROCESSING-Text geht als
-  einfaches `notify()` raus (#118 Phase C) und `stopForeground` entfernt nur,
-  was der Dienst als **FGS-Meldung** hält; (b) `requestHideSelf` (#277) nimmt
-  dem Dienst die While-in-use-Typen (#165: `FGS logic changed: [WIU changed] …
-  New WIU:DENIED`), er ist danach faktisch kein Mikrofon-FGS mehr; (c)
-  `foregroundAsserted` blieb nach dem Hide `true`, der nächste
-  `startMicForeground()` übersprang den echten Assert und postete nur den Text
-  (#165 „silent recording"). Der Fix ist gegen alle drei gerüstet: explizites,
-  idempotentes Cancel **nach** der Freigabe und ein Flag, das nach einem echten
-  Dismissal nicht mehr lügt. **Keiner dieser Pfade ist auf unseren Geräten
-  reproduziert** — die Messung unten fiel auf beiden Geräten negativ aus; der
-  Fix ist damit defensiv, nicht bewiesen.
-- **Nicht geändert (F1, Plan-Review N1):** kein Umbau des PROCESSING-Zweigs auf
-  `startForeground`, kein Eingriff in `RebindChurn`/`UiSignature` — der
-  Churn-Pin (`ImeRebindChurnTest` „an identical notification and foreground
-  assert are skipped") bleibt unverändert; der FREEZE-Zweig behält `fgs:0`
-  (#118 Phase C), der Rotationssturm erreicht den Reset nie.
-- **Tests:** `ImeRebindChurnTest` +2 — „a dismissal drops the foreground flag
-  so the next take re-asserts" (fällt ohne den Reset: erwartet 2 Asserts, ist
-  1 — geprüft durch temporäres Entfernen der Zeile) und „processing then idle
-  leaves no notification behind" (Regressionsnetz; Robolectric cancelt in
-  `stopForeground` selbst — und die Gerätemessung hat den Mechanismus NICHT
-  bestätigt, siehe unten).
-- **Verifikation:** V1 gezielt grün (30 Tests), V2 volle Suite erzwungen grün,
-  `lintDebug` sauber, `assembleRelease` ohne `w:`.
-- **Die Gerätemessung ist NICHT mehr offen — sie wurde auf BEIDEN Geräten
-  gefahren und fiel NEGATIV aus (2026-12-12):** der Zustand ist auf Pre-Fix-Code
-  nirgends reproduziert, der Fix ist damit **defensiv, nicht bewiesen**.
-  Pixel 10a (`68251JEA307489`): `POST_NOTIFICATIONS` nie erteilt (Meldung
-  unsichtbar) und ein Provider, der in ~1,8 s auch für 2:40 Audio antwortet —
-  in 7 Sends kein Fall (`numPostedByApp=7`, `numRemovedByApp=7`). OnePlus 7T
-  (`f6de166c`, Pre-Fix-`1.6.2` per `dexdump` als gemessener Build bewiesen):
-  Flugmodus-Send → Meldung ≤ 1 s weg, Netz-Send mit Einfügung → 0,2 s nach dem
-  FGS-Step-down; `dumpsys notification` zeigt, dass eine same-id-`notify()` auf
-  Android 12/ColorOS die FGS-Ownership behält, `stopForeground(REMOVE)` sie also
-  korrekt entfernt. Auch der `foregroundAsserted`-Reset ist über den normalen
-  Dismissal-Pfad unerreichbar (das Dismissal pausiert den Take und
-  `stopMicForeground()` hatte das Flag schon fallen lassen). Der 15:10-Screenshot
-  des Owners bleibt der einzige Beleg, dass der Zustand existiert. **Der Fix ist
-  auf dem 7T in-place installiert (`lastUpdateTime` 2026-12-12 18:22:40,
-  `firstInstallTime` unverändert); das Issue bleibt offen für ein
-  Wiederauftreten.** Messverfahren, Lauf-Tabelle und die zwei widerlegten
-  Annahmen: [pitfalls/device-lab.md](../pitfalls/device-lab.md).
+- **What:** `PolishedVoiceInputIME.stopMicForeground()` and
+  `PolishedRecognitionService.stopServiceForeground()` cancel their
+  notification id (1002 or 1003) **explicitly** via the `NotificationManager`,
+  after the `ServiceCompat.stopForeground(REMOVE)`; `onWindowHidden` sets, in the
+  `dismisses` branch, additionally `foregroundAsserted = false`.
+- **Why:** after Send (keyboard hidden, no take left) the owner saw
+  "Processing voice input…" in the bar. Three mechanisms are compatible with
+  the code and all end the same: (a) the PROCESSING text goes out as a
+  simple `notify()` (#118 Phase C) and `stopForeground` only removes
+  what the service holds as its **FGS notification**; (b) `requestHideSelf` (#277) takes
+  the while-in-use types away from the service (#165: `FGS logic changed: [WIU changed] …
+  New WIU:DENIED`), it is then de facto no longer a microphone FGS; (c)
+  `foregroundAsserted` stayed `true` after the hide, the next
+  `startMicForeground()` skipped the real assert and only posted the text
+  (#165 "silent recording"). The fix is armed against all three: explicit,
+  idempotent cancel **after** the release and a flag that no longer lies after a real
+  dismissal. **None of these paths is reproduced on our devices**
+  — the measurement below came out negative on both devices; the
+  fix is therefore defensive, not proven.
+- **Not changed (F1, plan review N1):** no rework of the PROCESSING branch to
+  `startForeground`, no change to `RebindChurn`/`UiSignature` — the
+  churn pin (`ImeRebindChurnTest` "an identical notification and foreground
+  assert are skipped") remains unchanged; the FREEZE branch keeps `fgs:0`
+  (#118 Phase C), the rotation storm never reaches the reset.
+- **Tests:** `ImeRebindChurnTest` +2 — "a dismissal drops the foreground flag
+  so the next take re-asserts" (fails without the reset: expects 2 asserts, is
+  1 — verified by temporary removal of the line) and "processing then idle
+  leaves no notification behind" (regression net; Robolectric cancels in
+  `stopForeground` itself — and the device measurement did NOT confirm the
+  mechanism, see below).
+- **Verification:** V1 targeted green (30 tests), V2 full suite forced green,
+  `lintDebug` clean, `assembleRelease` without `w:`.
+- **The device measurement is NO LONGER pending — it was run on BOTH devices
+  and came out NEGATIVE (2026-12-12):** the state is nowhere reproduced on pre-fix code,
+  so the fix is **defensive, not proven**.
+  Pixel 10a (`68251JEA307489`): `POST_NOTIFICATIONS` never granted (notification
+  invisible) and a provider that responds in ~1.8 s even for 2:40 audio —
+  in 7 sends no case (`numPostedByApp=7`, `numRemovedByApp=7`). OnePlus 7T
+  (`f6de166c`, pre-fix `1.6.2` proven by `dexdump` as the measured build):
+  airplane-mode send → notification gone ≤ 1 s, network send with insertion → 0.2 s after the
+  FGS step-down; `dumpsys notification` shows that a same-id `notify()` on
+  Android 12/ColorOS keeps the FGS ownership, `stopForeground(REMOVE)` thus removes it
+  correctly. Also the `foregroundAsserted` reset is unreachable via the normal
+  dismissal path (the dismissal pauses the take and
+  `stopMicForeground()` had already dropped the flag). The owner's 15:10 screenshot
+  remains the only evidence that the state exists. **The fix is
+  installed in-place on the 7T (`lastUpdateTime` 2026-12-12 18:22:40,
+  `firstInstallTime` unchanged); the issue stays open for a
+  recurrence.** Measurement procedure, run table and the two refuted
+  assumptions: [pitfalls/device-lab.md](../pitfalls/device-lab.md).
 
-## #277 — der Post-Send-Park ist weg: der nächste Bind nimmt auf (F6) (2026-12-12, `44390ec` — GESCHLOSSEN, Owner-Verdikt am Gerät: „es funktioniert eigentlich alles sehr sehr gut")
+## #277 — post-send parking is gone: the next bind records (F6) (2026-12-12, `44390ec` — CLOSED, owner verdict on device: "es funktioniert eigentlich alles sehr sehr gut")
 
-- **Was:** `service/PostSendParkingPolicy`, das IME-Flag `postSendParked`, der
-  Auto-Start-Gate in `requestAutoStart`, die `FIELD_CHANGED`/`DISMISSED`-
-  Aufhebung und `PostSendParkingPolicyTest` sind gelöscht. Ein erfolgreicher
-  Send schließt die Tastatur (`requestHideSelf(0)`, kein IME-Wechsel) — es gibt
-  also keine stehende Tastatur mehr, die eine geparkte Leiste zeigen könnte.
-- **F6 (Owner-Entscheid):** der Wiedereintritt IST die Aufnahme — `IDLE` +
-  Berechtigung ⇒ `FRESH_START` (kein ↺-Tipp), `PAUSED` **derselben** App ⇒
-  `RESUME` (Audio hängt an, keine Zeitgrenze), `PAUSED` einer **fremden** App ⇒
-  Leftover-Politik (#217/#233) und eine frische Aufnahme. `AutoStartPolicy`,
-  `ImeStartDecision` und `ImeLeftoverPolicy` sind unangetastet — #277 entfernt
-  nur den Gate davor; die Matrix ist jetzt wieder wirksam.
-- **#233:** unverändert (der untouched Take < 3 s wird weiter still gekillt) —
-  der Re-Show nach dem Hide erzeugt aber genau diese Konstellation. Der
-  Owner-Verdikt-Durchgang zu #277 hat den 0-s-Fall nicht ausdrücklich
-  angesprochen; #233 bleibt mit `owner-verdict` in der Verdikt-Queue.
-- **Tests:** `ImePauseEntryTest` (Rebind ohne Dismissal nimmt auf, fremde App
-  bleibt `FRESH_START`), `ImeCompletedHandoverTest` (F6-Resume unmittelbar
-  hinter dem Send-Hide, `startCalls == 0`).
+- **What:** `service/PostSendParkingPolicy`, the IME flag `postSendParked`, the
+  auto-start gate in `requestAutoStart`, the `FIELD_CHANGED`/`DISMISSED`
+  clearing and `PostSendParkingPolicyTest` are deleted. A successful
+  send closes the keyboard (`requestHideSelf(0)`, no IME switch) — there is
+  therefore no standing keyboard left that could show a parked bar.
+- **F6 (owner decision):** re-entry IS the recording — `IDLE` +
+  permission ⇒ `FRESH_START` (no ↺ tap), `PAUSED` of the **same** app ⇒
+  `RESUME` (audio continues, no time limit), `PAUSED` of a **foreign** app ⇒
+  leftover policy (#217/#233) and a fresh recording. `AutoStartPolicy`,
+  `ImeStartDecision` and `ImeLeftoverPolicy` are untouched — #277 removes
+  only the gate in front of them; the matrix is now effective again.
+- **#233:** unchanged (the untouched take < 3 s is still silently killed) —
+  the re-show after the hide produces exactly this constellation, though. The
+  owner verdict run for #277 did not explicitly address the 0-s case; #233 remains
+  with `owner-verdict` in the verdict queue.
+- **Tests:** `ImePauseEntryTest` (rebind without dismissal records, foreign app
+  stays `FRESH_START`), `ImeCompletedHandoverTest` (F6 resume immediately
+  after the send hide, `startCalls == 0`).
 
-## #233 — der untouched Zombie wird still gekillt (2026-12-01, `db2e420` — ÜBERHOLT 2026-12-12 durch die flache 7-Sekunden-Regel #281)
+## #233 — the untouched zombie is silently killed (2026-12-01, `db2e420` — SUPERSEDED 2026-12-12 by the flat 7-second rule #281)
 
-- **Der Befund:** nach jedem Send parkt die Leiste (#177), der Auto-Start-Bind (#192) startet
-  einen frischen Take, der SOFORT pausiert (`keyboard-switch`/`keyboard-dismissed` — 0–2,3 s
-  Raumschall, keine Fragmente); beim nächsten Fremd-App-Bind reichte `hasBufferedAudio` für
-  `RELEASE_TO_RECOVERY` → der Recovery transkribierte den Raumschall als „Thank you."-Entry,
-  der Ring füllte sich (Owner: Position 4/5).
-- **Die Regel (Owner-Entscheidung, Details in `decisions/session-lifecycle.md`):**
-  `!touched && Dauer < 3 s` → `ImeLeftoverPolicy.CANCEL_UNTOUCHED`, entschieden VOR dem #219-Keep-Short-Circuit
-  — still in BEIDEN Keep-Konfigurationen. `touched` (`VoiceSessionController`, false bei jedem frischen
-  Take, `markTouched()` von ⏸/↺/X VOR der Aktion, im `session.meta`-Snapshot, pre-#233-Feld → default `true`).
-- **`runAutoStart`:** `controller.cancel()` (das Journal stirbt mit), Trace
+- **The finding:** after every send the bar parks (#177), the auto-start bind (#192) starts
+  a fresh take that immediately pauses (`keyboard-switch`/`keyboard-dismissed` — 0–2.3 s
+  room noise, no fragments); on the next foreign-app bind `hasBufferedAudio` was enough for
+  `RELEASE_TO_RECOVERY` → recovery transcribed the room noise as a "Thank you." entry,
+  the ring filled up (owner: position 4/5).
+- **The rule (owner decision, details in `decisions/session-lifecycle.md`):**
+  `!touched && duration < 3 s` → `ImeLeftoverPolicy.CANCEL_UNTOUCHED`, decided BEFORE the #219 keep short-circuit
+  — silently in BOTH Keep configurations. `touched` (`VoiceSessionController`, false on every fresh
+  take, `markTouched()` from ⏸/↺/X BEFORE the action, in the `session.meta` snapshot, pre-#233 field → default `true`).
+- **`runAutoStart`:** `controller.cancel()` (the journal dies with it), trace
   `cause=foreign-app cancelled-untouched pausedMs=… touched=false`, normal `startIfPermitted()` —
-  kein Toast, kein Journal-Write, kein Workbench-Append. Kein neuer String nötig.
-- **Tests:** `ImeLeftoverPolicyTest` +2 (Zombie still in beiden Keep-Stellungen, Floor-Grenze
-  2999/3000), `VoiceSessionControllerTest` +3 (Flag-Lebenszyklus, Snapshot-Roundtrip beide Wege,
-  pre-#233-Default), `ImePauseEntryTest` +4 (der gemessene 2320-ms-Zombie still mit Keep ON und
-  OFF, touched 1-s-Take weiterhin gesichert, untouched ≥ Floor-Take weiterhin Discard-Toast).
-  Suite forced grün (`test lintDebug --rerun-tasks`), lint 0, Release auf dem A03 installiert
-  (`R7SRB06XF5K`, „Installed on 1 device." — das Gerät des gemessenen Zombies); OnePlus + Pixel pending.
-- **Owner-Check (offen):** (a) Diktieren → Send → App-Wechsel → KEIN „Gesichert"-Toast, der Ring
-  wächst NICHT; (b) eine echte ≥ 3 s-Diktation per Geste verlassen → weiterhin gesichert; (c) „Ja."
-  per ⏸ geparkt → weiterhin gesichert; (d) `cross_app_keep` OFF → der Zombie tostet trotzdem nicht.
-- **Offener Nebenfaden (diagnostisch):** WARUM pausiert der frische Take nach Send sofort?
-  Verdacht: die Ziel-App (Telegram) schließt die Tastatur nach dem Senden. `ime-lifecycle.log`
-  vom OnePlus beim nächsten USB-Besuch ziehen — die Regel steht unabhängig davon.
+  no toast, no journal write, no Workbench append. No new string needed.
+- **Tests:** `ImeLeftoverPolicyTest` +2 (zombie silent in both Keep positions, floor boundary
+  2999/3000), `VoiceSessionControllerTest` +3 (flag lifecycle, snapshot round-trip both ways,
+  pre-#233 default), `ImePauseEntryTest` +4 (the measured 2320-ms zombie silent with Keep ON and
+  OFF, touched 1-s take still saved, untouched ≥ floor take still discard toast).
+  Suite forced green (`test lintDebug --rerun-tasks`), lint 0, release installed on the A03
+  (`R7SRB06XF5K`, "Installed on 1 device." — the device of the measured zombie); OnePlus + Pixel pending.
+- **Owner check (pending):** (a) dictate → Send → app switch → NO "Gesichert" toast, the ring
+  does NOT grow; (b) leave a real ≥ 3 s dictation via gesture → still saved; (c) "Ja."
+  parked via ⏸ → still saved; (d) `cross_app_keep` OFF → the zombie still does not toast.
+- **Open side thread (diagnostic):** WHY does the fresh take pause immediately after Send?
+  Suspicion: the target app (Telegram) closes the keyboard after sending. Pull `ime-lifecycle.log`
+  from the OnePlus on the next USB visit — the rule stands regardless.
 
-## #230 (Welle 2b) — der stille Park: PAUSED hält kein FGS mehr (2026-11-29, `ca635d9` — GESCHLOSSEN 2026-12-12 im Sammel-Verdikt)
+## #230 (wave 2b) — silent parking: PAUSED no longer holds an FGS (2026-11-29, `ca635d9` — CLOSED 2026-12-12 in the collective verdict)
 
-- **Verhalten:** FGS-Landkarte (Owner-Beschluss): RECORDING → mic FGS „Listening…" bleibt; PROCESSING → FGS bleibt (Upload in flight); **PAUSED → FGS AUS, Statusleiste schweigt, immer** (auch bei sichtbarer Tastatur); IDLE → aus. Beide `StateChanged`-Handler (IME + `PolishedRecognitionService`) mappen PAUSED auf `stopMicForeground()`/`stopServiceForeground()`; der IME-`onDestroy`-PAUSED-Zweig ruft `stopMicForeground()` neben `snapshot()` + `detach()`. Die #218-Pausen-Notification (`paused_notification`, `ic_notification_pause`) ist gelöscht; Rebind in PAUSED mit gleichem Ziel startet RESUME → RECORDING → FGS wieder an; `AutoStartPolicy`/`ImeStartDecision` (#192) unverändert.
-- **Der eingekaufte Vertrag (im Handler-Kommentar dokumentiert):** ohne FGS kann der Prozess mid-pause gereapt werden — der Snapshot (`pause()` schreibt synchron auf Platte), das Fragment-Journal und `restore()` sind der ganze Vertrag. Die #83-FGS-Retention gilt nur noch für RECORDING/PROCESSING.
-- **Tests:** `ImeRebindChurnTest` — `a parked take drops the foreground service - the status bar goes silent` (PAUSED → FGS weg + Notification gecancelt, genau-idempotent, Resume re-assertet) + `a rebind storm while recording keeps the foreground service up` (Rotation mid-RECORDING, churn `fgs:0`, FGS bleibt). Suite forced grün, `lintDebug` 0.
-- **Owner-Check (offen):** Pause → Statusleiste leer, Leiste zeigt „Paused…"; NAV-Close mid-take → nirgends ein Pausezeichen; gleiche App → Resume aus dem Buffer; andere App → Leftover-Pfad wie heute (#219).
+- **Behaviour:** FGS map (owner decision): RECORDING → mic FGS "Listening…" stays; PROCESSING → FGS stays (upload in flight); **PAUSED → FGS OFF, status bar silent, always** (also with visible keyboard); IDLE → off. Both `StateChanged` handlers (IME + `PolishedRecognitionService`) map PAUSED to `stopMicForeground()`/`stopServiceForeground()`; the IME `onDestroy` PAUSED branch calls `stopMicForeground()` next to `snapshot()` + `detach()`. The #218 pause notification (`paused_notification`, `ic_notification_pause`) is deleted; rebind in PAUSED with the same target starts RESUME → RECORDING → FGS back on; `AutoStartPolicy`/`ImeStartDecision` (#192) unchanged.
+- **The contract bought in (documented in the handler comment):** without FGS the process can be reaped mid-pause — the snapshot (`pause()` writes synchronously to disk), the fragment journal and `restore()` are the whole contract. The #83 FGS retention applies only to RECORDING/PROCESSING anymore.
+- **Tests:** `ImeRebindChurnTest` — `a parked take drops the foreground service - the status bar goes silent` (PAUSED → FGS gone + notification cancelled, exactly idempotent, resume re-asserts) + `a rebind storm while recording keeps the foreground service up` (rotation mid-RECORDING, churn `fgs:0`, FGS stays). Suite forced green, `lintDebug` 0.
+- **Owner check (pending):** pause → status bar empty, bar shows "Paused…"; NAV close mid-take → no pause sign anywhere; same app → resume from the buffer; other app → leftover path as today (#219).
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
-## #226 — Leftovers never announce themselves (2026-11-29, implemented `bd63136` — GESCHLOSSEN 2026-12-12 im Sammel-Verdikt, Banner-Abwesenheit statisch belegt)
+## #226 — Leftovers never announce themselves (2026-11-29, implemented `bd63136` — CLOSED 2026-12-12 in the collective verdict, banner absence statically proven)
 
-- **Der Banner (#188/#191) ist gelöscht** — View, Bind, Tap, Strings, Drawable,
-  `WorkbenchRecoveryBannerTest`, `newestLeftoverIndex` (nur sein Sprungziel);
-  der Layout-Order-Test prüft jetzt When-line → Aktionen → Zone A OHNE Banner.
-- **Prozessstart ist der erste Recovery-Trigger** (`PolishedRecognitionApp.startBackgroundRecovery`,
-  einmal pro Prozess, App-Scope) — gleicher Filter, gleiche `autoAttempted`-Menge
-  wie der Workbench-Pfad; Eintritt + Reconnect bleiben Trigger, aber ohne Toast.
-- **Der Auto-Pfad ist stumm**: `Outcome.manual` entscheidet — nur der manuelle
-  Retry STT toastet; ein Auto-Outcome rescanst still. Die einzige sichtbare
-  Wirkung einer Heilung ist die verschwindende Seite.
-- **Blockierte Replay-Failures sind ehrlich**: `JournalReplay.ReplayBlocked`
-  (keine Provider-Konfig / keine Fragmente / fehlendes Journal-Audio — nie ein
-  Request, nie ein Fragment-Record) → `FragmentJournal.markReplayFailure`
-  (`lastReplayFailure` in `session.json`) → die When-line zieht ihn dem
-  Klassen-Grund vor. Diagnose-Befund vom Pixel: DREI INTERRUPTED-Sessions von
-  00:33, der #225-Auto-Lauf feuerte und scheiterte an einem Blockierungspfad —
-  genaue Ursache zeigt jetzt die When-line (Steckbrief: „STT provider not
-  configured" oder „journal audio is missing").
-- **Verifikation**: forced grün (`:core` + `:app`), lint 0, pre-push grün,
-  Release `bd63136` auf OnePlus + Pixel; der A03 fiel mid-Run vom USB
-  (Nachholfeile). **Owner-Check**: nie wieder ein Banner; die drei
-  Pixel-Leftover-Seiten benennen ihren echten Grund; eine heilbare Session
-  verschwindet lautlos nach einem Prozess-Neustart.
+- **The banner (#188/#191) is deleted** — view, bind, tap, strings, drawable,
+  `WorkbenchRecoveryBannerTest`, `newestLeftoverIndex` (only its jump target);
+  the layout order test now checks When-line → actions → Zone A WITHOUT the banner.
+- **Process start is the first recovery trigger** (`PolishedRecognitionApp.startBackgroundRecovery`,
+  once per process, app scope) — same filter, same `autoAttempted` set
+  as the Workbench path; entry + reconnect remain triggers, but without toast.
+- **The auto path is silent**: `Outcome.manual` decides — only the manual
+  Retry STT toasts; an auto outcome rescans silently. The only visible
+  effect of a healing is the disappearing page.
+- **Blocked replay failures are honest**: `JournalReplay.ReplayBlocked`
+  (no provider config / no fragments / missing journal audio — never a
+  request, never a fragment record) → `FragmentJournal.markReplayFailure`
+  (`lastReplayFailure` in `session.json`) → the When-line prefers it over the
+  class reason. Diagnostic finding from the Pixel: THREE INTERRUPTED sessions from
+  00:33, the #225 auto run fired and failed on a blocked path —
+  the exact cause is now shown by the When-line (profile: "STT provider not
+  configured" or "journal audio is missing").
+- **Verification**: forced green (`:core` + `:app`), lint 0, pre-push green,
+  release `bd63136` on OnePlus + Pixel; the A03 fell off USB mid-run
+  (catch-up file). **Owner check**: never a banner again; the three
+  Pixel leftover pages name their real reason; a healable session
+  disappears silently after a process restart.
 
-## #225 — Auto-Retry als Ausschlussliste: eine behobene Ursache heilt ihren eigenen Rückstand (2026-11-29, implemented `525779c` — GESCHLOSSEN 2026-12-12 im Sammel-Verdikt; unsichtbar by design, testgepinnt)
+## #225 — Auto-retry as an exclusion list: a fixed cause heals its own backlog (2026-11-29, implemented `525779c` — CLOSED 2026-12-12 in the collective verdict; invisible by design, test-pinned)
 
-- **`RecoveryReason.autoRetryable` ist jetzt eine Ausschlussliste**: nur `AUTH`,
-  `BUDGET` und `COMPLETED` bleiben draußen — neu auto-attempted werden
-  `PROTOCOL` und `TERMINAL` (einmal pro Prozess, Grenze bleibt das unveränderte
+- **`RecoveryReason.autoRetryable` is now an exclusion list**: only `AUTH`,
+  `BUDGET` and `COMPLETED` stay out — newly auto-attempted are
+  `PROTOCOL` and `TERMINAL` (once per process, the limit remains the unchanged
   `autoAttempted`).
-- **Motiv (der lebende Gegenbeweis):** die zwei Groq-400-Diktate von 09:25
-  (#224) zeigten 09:53 — nach Fix und Installation — noch immer das Banner
-  „2 incomplete dictations · 09:25 — tap to open" über dem frischen Blatt, weil
-  ein 400 als `TERMINAL` klassifiziert und nie auto-geheilt wurde. Der Owner
-  hätte manuelles Retry STT leisten müssen — genau die bleibende Störung, die
-  das neue Prinzip ausschließt.
-- **Die 1:1-Retry-Regel ist UNBERÜHRT** (Owner, bindend): HTTP 4xx ist ein
-  Clientfehler und wird nie 1:1 wiederholt; `attemptsFor` bleibt
-  byte-identisch (TRANSIENT 3, sonst 1), #75-Body-Gate und #122-Prompt-Drop
-  stehen. Die Änderung lebt auf der Session-Ebene — ein Replay durch den
-  AKTUELLEN Code ist ein neues Request-Shape, keine Wiederholung.
-- **Dokumentation**: CONVENTIONS.md — die 4xx-Prinzip-Sentence oben in „STT
-  failure classes", die Recovery-Regel auf „Auto-retry what may heal
-  (exclusion list, #225)" umgeschrieben; FEATURES.md ein Nutzersatz.
-  Leftover-Reason-Strings geprüft — alle faktisch, keiner behauptet
-  TERMINAL sei manuell.
-- **Verifikation**: Suite forced grün, lint 0, pre-push grün,
-  `assembleRelease` grün, kein Version Bump; Release auf ALLEN DREI Geräten
+- **Motive (the living counter-proof):** the two Groq 400 dictations from 09:25
+  (#224) still showed at 09:53 — after fix and installation — the banner
+  "2 incomplete dictations · 09:25 — tap to open" above the fresh sheet, because
+  a 400 was classified as `TERMINAL` and never auto-healed. The owner
+  would have had to do a manual Retry STT — exactly the persistent disruption that
+  the new principle excludes.
+- **The 1:1 retry rule is UNTOUCHED** (owner, binding): HTTP 4xx is a
+  client error and is never retried 1:1; `attemptsFor` remains
+  byte-identical (TRANSIENT 3, otherwise 1), #75 body gate and #122 prompt drop
+  stand. The change lives at the session level — a replay through the
+  CURRENT code is a new request shape, not a repetition.
+- **Documentation**: CONVENTIONS.md — the 4xx principle sentence above in "STT
+  failure classes", the recovery rule rewritten to "Auto-retry what may heal
+  (exclusion list, #225)"; FEATURES.md one user sentence.
+  Leftover reason strings checked — all factual, none claims
+  TERMINAL is manual.
+- **Verification**: suite forced green, lint 0, pre-push green,
+  `assembleRelease` green, no version bump; release on ALL THREE devices
   (OnePlus `f6de166c`, A03 `R7SRB06XF5K`, Pixel `68251JEA307489`).
-- **Owner-Check**: Workbench EINMAL öffnen (OnePlus) → die zwei 09:25-Diktate
-  heilen SELBST durch Groq (ein „Recovering 2 pending dictations…"-Toast),
-  Text geliefert, Journal gelöscht, Banner WEG ohne Retry STT. Worst Case:
-  ein Replay pro Session pro Prozess, Klasse neu aufgezeichnet, Banner bleibt.
+- **Owner check**: open Workbench ONCE (OnePlus) → the two 09:25 dictations
+  heal THEMSELVES via Groq (one "Recovering 2 pending dictations…" toast),
+  text delivered, journal deleted, banner GONE without Retry STT. Worst case:
+  one replay per session per process, class re-recorded, banner stays.
 
-## #219 — Cross-App-Leftovers automatisch + Keep-Checkbox (2026-11-28, implemented `40ddfdc`/`5c766a4`/`9bb3cb9` — OPEN bis Owner-Gerätecheck, `owner-verdict`)
+## #219 — Cross-app leftovers automatically + Keep checkbox (2026-11-28, implemented `40ddfdc`/`5c766a4`/`9bb3cb9` — OPEN until owner device check, `owner-verdict`)
 
-- **`ImeLeftoverPolicy.decide` trägt `keepInWorkbench: Boolean = true`**; `false` →
-  `CANCEL_ONLY` in jedem Fall (pure, getestet). Die Einstellung: `cross_app_keep`
-  („Keep dictations discarded by an app switch in the Workbench", Standard AN,
+- **`ImeLeftoverPolicy.decide` takes `keepInWorkbench: Boolean = true`**; `false` →
+  `CANCEL_ONLY` in every case (pure, tested). The setting: `cross_app_keep`
+  ("Keep dictations discarded by an app switch in the Workbench", default ON,
   AdvancedActivity).
-- **IME `FRESH_START`-Zweig:** die Einstellung wird VOR dem Cancel gelesen (der
-  Cancel löscht `pausedPackage()`); OFF → ein `ime_leftover_discarded`-Toast, der die
-  echte Checkbox-Benennung zitiert; ON → `ime_leftover_saved` mit App-Label NACH
-  `controller.cancel()` (gewinnt die #113-Salvage-Toast-Fläche, „one toast alive").
-  Das Label: `SettingsStore.appDisplayName(pausedPackage(), ime_leftover_unknown_app)`.
-- **Zombie-Pruning in `WorkbenchActivity.scanLeftovers()`:** `completed` +
-  `RecoveryRestore.textOf(records).isBlank()` → `deleteSession` + Log-Zeile
-  `prune: zombie session …` (eigenes Tag `WorkbenchActivity`); der Live-Take-Filter
-  läuft VOR dem Prune; COMPLETED-mit-Text und Interrupted bleiben; ein fehlgeschlagener
-  Delete behält die Page (best-effort-Vertrag des Journals).
-- **Reason-aware Hint:** `workbench_leftover_hint_completed` („Transcribed — restore
-  the text, share the audio, or dismiss."); die Failure-Arten behalten den alten Hint.
-- **Toast-Dauer 5,5 s bleibt** (#207); die Recovery-Toasts laufen seit #333 über
-  Android-System-Toasts (die frühere owned Toast-Leiste ist abgelöst durch #333; siehe
+- **IME `FRESH_START` branch:** the setting is read BEFORE the cancel (the
+  cancel deletes `pausedPackage()`); OFF → an `ime_leftover_discarded` toast that quotes the
+  real checkbox wording; ON → `ime_leftover_saved` with app label AFTER
+  `controller.cancel()` (wins the #113 salvage toast slot, "one toast alive").
+  The label: `SettingsStore.appDisplayName(pausedPackage(), ime_leftover_unknown_app)`.
+- **Zombie pruning in `WorkbenchActivity.scanLeftovers()`:** `completed` +
+  `RecoveryRestore.textOf(records).isBlank()` → `deleteSession` + log line
+  `prune: zombie session …` (own tag `WorkbenchActivity`); the live-take filter
+  runs BEFORE the prune; COMPLETED-with-text and Interrupted remain; a failed
+  delete keeps the page (best-effort contract of the journal).
+- **Reason-aware hint:** `workbench_leftover_hint_completed` ("Transcribed — restore
+  the text, share the audio, or dismiss."); the failure kinds keep the old hint.
+- **Toast duration 5.5 s remains** (#207); recovery toasts have run over
+  Android system toasts since #333 (the earlier owned toast bar is replaced by #333; see
   [state/ime-field.md](ime-field.md) + [state/workbench.md](workbench.md)).
-- **Review/Tests:** `ImeLeftoverPolicyTest` +1 Matrixfall, `ImePauseEntryTest` +2,
-  876 `:app` grün, lint 0, Release auf BEIDEN Geräten (2026-11-28). Zwei-Achsen-Review
-  (Standards + Spec): keine harten Verstöße; Befunde gefixt oder entschieden
-  (review-fix `9bb3cb9`: IME-Host-Attach-Fenster, Toast-Copy, Log-Tag).
-- **Owner-Check:** (a) Checkbox OFF → Diktat in App A, App wechseln → kein
-  Workbench-Eintrag, aber der Discard-Toast mit dem App-Namen bei jedem frischen
-  Diktat; (b) ON → EIN Eintrag in der Workbench, SAVED-Toast, kein Banner/keine
-  Leftover-Page für diesen Pfad; (c) die Toasts erscheinen über der unteren
-  Bildschirmhälfte (~60 %), nicht am unteren Rand.
-- **Deferred decisions:** siehe Issue-Kommentar zu #219 vom 2026-11-28 (u. a. der
-  Preparer-Worker im Idle-Poll nach `releaseToRecovery` — dokumentiert, nicht gefixt).
+- **Review/Tests:** `ImeLeftoverPolicyTest` +1 matrix case, `ImePauseEntryTest` +2,
+  876 `:app` green, lint 0, release on BOTH devices (2026-11-28). Two-axis review
+  (standards + spec): no hard violations; findings fixed or decided
+  (review fix `9bb3cb9`: IME host attach window, toast copy, log tag).
+- **Owner check:** (a) checkbox OFF → dictation in app A, switch app → no
+  Workbench entry, but the discard toast with the app name on every fresh
+  dictation; (b) ON → ONE entry in the Workbench, SAVED toast, no banner/no
+  leftover page for this path; (c) the toasts appear above the lower
+  half of the screen (~60 %), not at the bottom edge.
+- **Deferred decisions:** see the issue comment on #219 from 2026-11-28 (among others the
+  preparer worker in the idle poll after `releaseToRecovery` — documented, not fixed).
 
-## #218 — der PAUSED-Take zeigt „Pausiert…" statt „Listening…" (2026-11-28, shipped `a23f9d4`)
+## #218 — the PAUSED take shows "Pausiert…" instead of "Listening…" (2026-11-28, shipped `a23f9d4`)
 
-- **Der Befund (Owner-Screenshot):** die Tastatur stand im Pausezustand
-  (Take bei 0:05), aber die FGS-Notification las sich weiter „Listening… ·
-  2m" und das Statusleisten-Icon blieb das Mikro. Wurzel: beide
-  `StateChanged`-Handler (IME + `PolishedRecognitionService`) mappten nur
-  RECORDING/PROCESSING/IDLE — `State.PAUSED` fiel in `else -> Unit`; der
-  „2m"-Zeitstempel war die #118-Churn-Suppression, die identischen Text nie
-  neu postet.
-- **Die Regel (Owner-Entscheidung, Text + Icon):** im PAUSED-Zustand
-  zeigt die Notification den Text `paused_notification` („Paused…") mit
-  dem neuen Small-Icon `ic_notification_pause`. Das FGS selbst BLEIBT UP —
-  der #83-Pitfall (Oplus reaped den Prozess ohne Mic-FGS mitten in der
-  Rotation) ist unangetastet; korrigiert wird nur die Anzeige. Der
-  Pause/Resume-Wechsel ist jetzt ein echter Textwechsel und bekommt damit
-  ehrliche, frische Zeitstempel unter der Churn-Suppression.
-- **Umsetzung:** `buildNotification`/`updateNotification`/`postNotification`
-  tragen einen Icon-Parameter (Default `ic_notification_mic`) in beiden
-  Services; der `PAUSED`-Zweig postet den Paused-Look. `onDestroy`
-  unverändert (FGS-Release nur bei IDLE).
-- **Tests:** neuer Fall in `ImeRebindChurnTest` — PAUSED postet
-  „Paused…" + Pause-Icon (über `ShadowIcon.resId`), Wiederholung ist
-  suppressed, Resume repariert den Text zurück zum Mikro-Look; der erste
-  „Listening…"-Post reitet auf dem FGS-Assert und zählt als `fgs`, nie als
-  `notify`. Suite + `lintDebug` grün (forced), Release auf beiden Geräten
-  (OnePlus `f6de166c`, A03 `R7SRB06XF5K`). **Owner-Check offen:** Take
-  pausieren → „Paused…" mit Pause-Icon, kein Mikro-Symbol in der
-  Statusleiste; Resume → „Listening…" mit frischem Zeitstempel.
+- **The finding (owner screenshot):** the keyboard was in the paused state
+  (take at 0:05), but the FGS notification still read "Listening… ·
+  2m" and the status bar icon remained the mic. Root: both
+  `StateChanged` handlers (IME + `PolishedRecognitionService`) mapped only
+  RECORDING/PROCESSING/IDLE — `State.PAUSED` fell into `else -> Unit`; the
+  "2m" timestamp was the #118 churn suppression, which never reposts identical text.
+- **The rule (owner decision, text + icon):** in the PAUSED state
+  the notification shows the text `paused_notification` ("Paused…") with
+  the new small icon `ic_notification_pause`. The FGS itself STAYS UP —
+  the #83 pitfall (Oplus reaps the process without mic FGS mid-rotation) is
+  untouched; only the display is corrected. The
+  pause/resume switch is now a real text change and thus gets honest, fresh
+  timestamps under the churn suppression.
+- **Implementation:** `buildNotification`/`updateNotification`/`postNotification`
+  carry an icon parameter (default `ic_notification_mic`) in both
+  services; the `PAUSED` branch posts the paused look. `onDestroy`
+  unchanged (FGS release only on IDLE).
+- **Tests:** new case in `ImeRebindChurnTest` — PAUSED posts
+  "Paused…" + pause icon (via `ShadowIcon.resId`), repetition is
+  suppressed, resume repairs the text back to the mic look; the first
+  "Listening…" post rides on the FGS assert and counts as `fgs`, never as
+  `notify`. Suite + `lintDebug` green (forced), release on both devices
+  (OnePlus `f6de166c`, A03 `R7SRB06XF5K`). **Owner check pending:** pause
+  take → "Paused…" with pause icon, no mic symbol in the
+  status bar; resume → "Listening…" with fresh timestamp.
 
-## #217 — der Cross-App-Einstieg released einen uncommitteten Take an die Werkstatt (2026-11-27, shipped `1edb349`)
+## #217 — cross-app entry releases an uncommitted take to the Workbench (2026-11-27, shipped `1edb349`)
 
-- **Der Befund (Owner-Report + Device-Logs):** in Markor kam das IME im
-  Pause-Look hoch und blieb dort (länger als 1 s, nicht reproduzierbar). Die
-  `ime-lifecycle.log`-Episode (f6de166c, 2026-11-26) bewies den Pfad: der
-  #152-Kept-Zweig hielt einen fremden PAUSED-Take (11,976-s-Keyboard-Switch-Rest
-  aus der eigenen Workbench) fest und unterdrückte den Auto-Start — dreimal
-  hintereinander über ~1 min. Nichts war kaputt; die Regel stallte nur.
-- **Die Regel (Owner, 2026-11-26):** in die Workbench wird gesichert, was der
-  Take hergibt — immer der rohe Text, beziehungsweise das Audio, wenn noch
-  ein untranskribiertes Fragment in der Kette ist. Umgesetzt als reines
-  `ImeLeftoverPolicy`-Matrix + `VoiceSessionController.releaseToRecovery()`
-  (Tail-Flush + Backlog-Journaling + Journal-Überleben; `cancel()` unangetastet).
+- **The finding (owner report + device logs):** in Markor the IME came up in the
+  pause look and stayed there (longer than 1 s, not reproducible). The
+  `ime-lifecycle.log` episode (f6de166c, 2026-11-26) proved the path: the
+  #152 kept branch held on to a foreign PAUSED take (11.976-s keyboard switch remainder
+  from the own Workbench) and suppressed the auto-start — three times
+  in a row over ~1 min. Nothing was broken; the rule only stalled.
+- **The rule (owner, 2026-11-26):** what the take yields is saved into the Workbench —
+  always the raw text, or the audio if there is still
+  an untranscribed fragment in the chain. Implemented as a pure
+  `ImeLeftoverPolicy` matrix + `VoiceSessionController.releaseToRecovery()`
+  (tail flush + backlog journaling + journal survival; `cancel()` untouched).
   Details: [decisions/session-lifecycle.md](../decisions/session-lifecycle.md)
   (2026-11-27).
-- **Der Toast** („Leftover take (%s) saved — the Workbench will transcribe
-  it", `Toasts.show`, 5,5 s) erscheint, während das neue Diktat schon
-  recordet; die Out-of-band-Transkription läuft über
-  `RecoveryCoordinator.startManual` und weicht dem Live-Diktat an
-  Fragmentgrenzen aus. Der Workbench-Eintrag kommt als EIN voller Rohtext aus
-  der Recovery (inkl. des provisorisch gestreamten Texts).
-- **Der zweite Befund im selben Zug:** der Owner las das Switch-X als
-  „alles verwerfen" — der Button trägt wieder das #65-Tastatur-Icon
-  (`ic_close` entfernt, #195-Regel; statischer XML-Guard `ImeSwitchGlyphTest`).
+- **The toast** ("Leftover take (%s) saved — the Workbench will transcribe
+  it", `Toasts.show`, 5.5 s) appears while the new dictation is already
+  recording; the out-of-band transcription runs via
+  `RecoveryCoordinator.startManual` and yields to the live dictation at
+  fragment boundaries. The Workbench entry comes as ONE full raw text from
+  the recovery (including the provisionally streamed text).
+- **The second finding in the same train:** the owner read the switch X as
+  "discard everything" — the button carries the #65 keyboard icon again
+  (`ic_close` removed, #195 rule; static XML guard `ImeSwitchGlyphTest`).
 - **Tests:** +3 (`ImeLeftoverPolicyTest`), +2 (`VoiceSessionControllerTest`:
-  Release hält Journal, kein Downgrade), `ImePauseEntryTest` umgeschrieben
-  (Release + frischer Start + Kick + Trace), +2 (`ImeSwitchGlyphTest`).
-  Suite + `lintDebug` grün; Release auf der A03 installiert (OnePlus beim
-  nächsten Anstecken). **Offen:** Owner-Gerätecheck (HANDOFF.md).
+  release keeps journal, no downgrade), `ImePauseEntryTest` rewritten
+  (release + fresh start + kick + trace), +2 (`ImeSwitchGlyphTest`).
+  Suite + `lintDebug` green; release installed on the A03 (OnePlus on
+  next plug-in). **Pending:** owner device check (HANDOFF.md).
 
 ## #207 — an UNREADABLE delivery is HELD, never silently dropped (2026-11-25, shipped `7e0b244`)
 

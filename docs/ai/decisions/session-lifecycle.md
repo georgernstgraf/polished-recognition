@@ -13,667 +13,665 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
-## 2026-12-12: #284 — der Workbench-Back ist ein EIN-SCHUSS-Bind-Gate auf den IDLE-Zweig (~2 s), kein Zustand
+## 2026-12-12: #284 — the Workbench back is a ONE-SHOT bind gate on the IDLE branch (~2 s), not a state
 
-Owner-Korrektur (2026-12-12, verbatim): „I DO correctly land in markor, but with an open
-soft-keyboard." Die Tastatur DARF also zurückkommen — sie darf nur nicht aufnehmen. Der Body
-des Issues („Back soll keine Tastatur hinterlassen") war damit überholt; `0c3b6ee` (Back räumt
-das IME-Fenster ab) bleibt richtig, löst das Issue aber nicht.
+Owner correction (2026-12-12, verbatim): "I DO correctly land in markor, but with an open
+soft-keyboard." The keyboard MAY therefore come back — it just must not start recording. The body
+of the issue ("Back must not leave a keyboard behind") was outdated by that; `0c3b6ee` (Back clears
+the IME window) remains right, but does not resolve the issue.
 
-- **Was:** `WorkbenchActivity.onBackPressed()` schaltet als ERSTE Anweisung
-  `PolishedRecognitionApp.workbenchExitMs = SystemClock.uptimeMillis()` scharf (app-scope, weil
-  die IME-Service-Instanz zwischen Workbench und Ziel-App sterben kann — dieselbe Begründung wie
-  `imeConfigChangeMs`); der NÄCHSTE Bind liest den Merker, prüft ihn mit
+- **What:** `WorkbenchActivity.onBackPressed()` arms `PolishedRecognitionApp.workbenchExitMs = SystemClock.uptimeMillis()` as the FIRST statement (app-scope, because
+  the IME service instance can die between Workbench and target app — the same rationale as
+  `imeConfigChangeMs`); the NEXT bind reads the marker, checks it with
   `AutoStartPolicy.workbenchExitFresh(armedAt, now)` (`WORKBENCH_EXIT_WINDOW_MS = 2_000L`,
-  inklusive Grenze, Sentinel `0` = nicht scharf — der Spiegel von `RotationGate.isFresh`) und
-  übergibt das Ergebnis als `suppressFreshStart` an `entryAction(...)`. Danach steht der Merker
-  auf `0L` — Ein-Schuss.
-- **Nur der IDLE-Zweig:** `suppressFreshStart` macht `FRESH_START` zu `NONE`; `PAUSED`
-  (#192/#281), `RECORDING`/`PROCESSING` und der Permission-Vorlauf bleiben byte-gleich. Back
-  OHNE Send ist damit ein normaler App-Wechsel — die Owner-Entscheidung im Re-Scoping.
-- **Zielzustand am Gerät:** die Leiste erscheint LEER (`Send` aus, `↺` live, Timer `0:00` — der
-  bestehende #192-Look, kein neues UI, kein neuer String), Einfügen funktioniert, `↺` startet
-  bewusst einen Take (`startIfPermitted`).
-- **Abgrenzung zu #177:** ausdrücklich NICHT der gelöschte Post-Send-Park. Der war ein ZUSTAND
-  mit eigenen Aufhebungsregeln; hier ist es ein Bind-Gate, das ohne Konsum durch das Fenster
-  selbst verfällt. Ein konsumierender `FREEZE`/`CANCEL`-Bind ist folgenlos (dort startet
-  ohnehin kein Take), und die F5-Mikrofonmeldung feuert bei unterdrücktem `NONE` nicht — sie
-  hängt an `!hasMicPermission()`.
-- **Trace:** die bestehende `onStartInputView`-Zeile trägt `workbenchExit=<bool>` (kein neuer
-  Stream); gelesen wird VOR dem Zurücksetzen, sonst meldete der Trace immer `false`.
-- **Tests:** `AutoStartPolicyTest` +4 (IDLE beide `sameTarget`, PAUSED unverändert in beide
-  Richtungen, RECORDING/PROCESSING/Permission unverändert, Fenstergrenzen 0/0 ms/1999/2000/2001);
-  neue `ImeWorkbenchExitTest` (4: der Owner-Weg durch die ECHTE `WorkbenchActivity` → `NONE` +
-  leerer Look + Merker verbraucht, Gegenprobe „nächster Bind entscheidet `FRESH_START` und
-  startet", abgelaufenes Fenster, PAUSED in eigener/fremder App unverändert);
-  `WorkbenchActivityTest` pinnt zusätzlich den scharfen Merker nach Back.
-- **Verifikation:** gezielte Klassen erzwungen grün (161 Tests), volle Suite erzwungen grün
-  (`:app` 1156, `:core` 324, `:analyzer` 55 — 0 Fehler), `lintDebug` „No issues found",
-  `assembleRelease` ohne `w:`. **Offen: der Gerätecheck des Owners** (`owner-verdict`).
+  boundary inclusive, sentinel `0` = not armed — the mirror of `RotationGate.isFresh`) and
+  passes the result as `suppressFreshStart` to `entryAction(...)`. After that the marker sits
+  at `0L` — one-shot.
+- **IDLE branch only:** `suppressFreshStart` turns `FRESH_START` into `NONE`; `PAUSED`
+  (#192/#281), `RECORDING`/`PROCESSING` and the permission pre-run remain byte-identical. Back
+  WITHOUT send is therefore a normal app switch — the owner decision in the re-scoping.
+- **Target state on device:** the bar appears EMPTY (`Send` off, `↺` live, timer `0:00` — the
+  existing #192 look, no new UI, no new string), insertion works, `↺` deliberately starts
+  a take (`startIfPermitted`).
+- **Contrast with #177:** expressly NOT the deleted post-send park. That was a STATE
+  with its own clearing rules; here it is a bind gate that expires through the window
+  itself without consumption. A consuming `FREEZE`/`CANCEL` bind has no consequence (no take starts
+  there anyway), and the F5 microphone message does not fire when `NONE` is suppressed — it
+  hangs on `!hasMicPermission()`.
+- **Trace:** the existing `onStartInputView` line carries `workbenchExit=<bool>` (no new
+  stream); it is read BEFORE the reset, otherwise the trace would always report `false`.
+- **Tests:** `AutoStartPolicyTest` +4 (IDLE both `sameTarget`, PAUSED unchanged in both
+  directions, RECORDING/PROCESSING/permission unchanged, window boundaries 0/0 ms/1999/2000/2001);
+  new `ImeWorkbenchExitTest` (4: the owner path through the REAL `WorkbenchActivity` → `NONE` +
+  empty look + marker consumed, counter-check "next bind decides `FRESH_START` and
+  starts", expired window, PAUSED in own/foreign app unchanged);
+  `WorkbenchActivityTest` additionally pins the armed marker after Back.
+- **Verification:** targeted classes forced green (161 tests), full suite forced green
+  (`:app` 1156, `:core` 324, `:analyzer` 55 — 0 failures), `lintDebug` "No issues found",
+  `assembleRelease` without `w:`. **Open: the owner's device check** (`owner-verdict`).
 
-## 2026-12-12: #281 — die FLACHE 7-Sekunden-Regel (ersetzt das #233-Kombikriterium; F8: der Hint nennt die Grenze)
+## 2026-12-12: #281 — the FLAT 7-second rule (replaces the #233 combined criterion; F8: the hint states the limit)
 
-Owner-Entscheidung (2026-12-12, im Issue verbatim): **jeder begonnene Take unter 7 Sekunden
-aufgenommener Dauer wird beim App-Wechsel STILL verworfen** — kein Toast in **beiden**
-`cross_app_keep`-Stellungen, kein Journal-Write, kein Workbench-Append, `touched` egal. Echte
-Takes ab 7 s behalten den #217/#219-Vertrag byte-gleich (Keep AUS → Verwerfungs-Toast, Keep AN →
-Release in die Recovery).
+Owner decision (2026-12-12, verbatim in the issue): **every started take under 7 seconds
+of recorded duration is SILENTLY discarded on an app switch** — no toast in **both**
+`cross_app_keep` settings, no journal write, no Workbench append, `touched` irrelevant. Real
+takes from 7 s keep the #217/#219 contract byte-identically (Keep OFF → discard toast, Keep ON →
+release into recovery).
 
-- **Anlass:** der Owner verließ einen ~4-s-Take per App-Geste und sah noch den Verwerfungs-Toast
-  (Screenshot im Issue). Die #233-Regel („unberührt **und** < 3 s") war zu eng: sie kannte den
-  Unterschied zwischen „nichts diktiert" und „kurz diktiert" nur über den Button-Kontakt, und der
-  Button ist im Geste-Fall nie berührt.
-- **Das Kriterium ist entkoppelt:** `!touched && pausedDurationMs < 3 s` → `pausedDurationMs <
-  SHORT_TAKE_FLOOR_MS (7000)`. `touched` ist KEIN Eingabeparameter mehr (`decide(...)` hat ihn
-  verloren, der Parameter, der nichts entscheidet, darf nicht existieren); `markTouched()` /
-  `touched` / `SessionMeta.touched` bleiben als Take-Record (von
-  `VoiceSessionControllerTest` gepinnt) und sind seit #281 für die Leftover-Entscheidung inert.
-- **Umbenannt, weil der alte Name lügen würde:** `UNTOUCHED_FLOOR_MS` → `SHORT_TAKE_FLOOR_MS`,
-  `Action.CANCEL_UNTOUCHED` → `CANCEL_BELOW_FLOOR`, Trace-Token `cancelled-untouched` →
-  `cancelled-below-floor` (Code + `ImePauseEntryTest` synchron).
-- **„Still" ist absolut (F5):** der Zweig ruft `VoiceSessionController.cancel(silent = true)` —
-  das überspringt `Event.CancelledWithTranscripts` (Clipboard + `cancelled_dictation_saved`-Toast
-  der #113-Salvage), die `stt-text`-Evidenzzeile bleibt. Ein Sub-7-s-Take füllt heute geometrisch
-  keine 21-s-Slice, also gäbe es nichts zu retten — die Stille ist damit aber Konstruktion, nicht
-  Zufall. `cancel()` ohne Flag bleibt byte-gleich (Papierkorb, `onDestroy`, Fehlerpfade).
-- **Datenverlust bewusst akzeptiert (Owner):** jeder Take < 7 s ist auf dem App-Wechsel-Pfad
-  verloren. Die Regel gilt in beiden Keep-Stellungen; die Checkbox verspricht mit Keep AN nicht
-  mehr, als die Regel hält, weil F8 den Hint nachzieht.
-- **F8 (Owner-Entscheidung, nachträglich):** `cross_app_keep_hint` nennt die Grenze („takes of
+- **Cause:** the owner left a ~4 s take via app gesture and still saw the discard toast
+  (screenshot in the issue). The #233 rule ("untouched **and** < 3 s") was too narrow: it knew the
+  difference between "nothing dictated" and "briefly dictated" only via button contact, and the
+  button is never touched in the gesture case.
+- **The criterion is decoupled:** `!touched && pausedDurationMs < 3 s` → `pausedDurationMs <
+  SHORT_TAKE_FLOOR_MS (7000)`. `touched` is NO LONGER an input parameter (`decide(...)` has lost
+  it, the parameter that decides nothing must not exist); `markTouched()` /
+  `touched` / `SessionMeta.touched` remain as the take record (pinned by
+  `VoiceSessionControllerTest`) and have been inert for the leftover decision since #281.
+- **Renamed because the old name would lie:** `UNTOUCHED_FLOOR_MS` → `SHORT_TAKE_FLOOR_MS`,
+  `Action.CANCEL_UNTOUCHED` → `CANCEL_BELOW_FLOOR`, trace token `cancelled-untouched` →
+  `cancelled-below-floor` (code + `ImePauseEntryTest` in sync).
+- **"Silent" is absolute (F5):** the branch calls `VoiceSessionController.cancel(silent = true)` —
+  this skips `Event.CancelledWithTranscripts` (clipboard + `cancelled_dictation_saved` toast
+  of the #113 salvage), the `stt-text` evidence line remains. A sub-7 s take geometrically fills
+  no 21 s slice today, so there would be nothing to salvage — but that makes the silence
+  construction, not accident. `cancel()` without the flag remains byte-identical (trash, `onDestroy`, error paths).
+- **Data loss deliberately accepted (owner):** every take < 7 s is lost on the app-switch path.
+  The rule applies in both keep settings; with Keep ON the checkbox no longer promises
+  more than the rule keeps because F8 updates the hint.
+- **F8 (owner decision, added later):** `cross_app_keep_hint` states the limit ("takes of
   seven seconds or longer are secured … Takes under seven seconds are always discarded
-  silently."); das **Label** `cross_app_keep` bleibt unverändert. Das **amended #281s Zeile „No
-  new strings needed"** — jene Zeile meinte die **Toasts** (`ime_leftover_discarded`,
-  `ime_leftover_saved`, `ime_leftover_unknown_app` bleiben unverändert); der Hint ist eine
-  owner-autorisierte Ergänzung, **keine Scope-Drift**. `docs/help.html` wiederholt die
-  Checkbox-Regel nicht (per grep geprüft).
-- **Tests:** `ImeLeftoverPolicyTest` neu geschnitten (Grenze 6999/7000 in beiden
-  Keep-Stellungen, 0 ms und der 2320-ms-Zombie still, ≥ 7000 unveränderte Matrix);
-  `ImePauseEntryTest` (Default-Dauer 7200, der touched-1-s-Take **umgedreht** zum stillen
-  Verwerfen, Zombie-Trace-Token nachgezogen, Zombie zusätzlich ohne Notification);
-  `VoiceSessionControllerTest` +1 (`cancel(silent = true)` emittiert kein Salvage-Event, das
-  flag-lose `cancel()` weiterhin schon). Suite forced grün, Lint sauber, Release warnungsfrei.
+  silently."); the **label** `cross_app_keep` remains unchanged. This **amends #281's line "No
+  new strings needed"** — that line meant the **toasts** (`ime_leftover_discarded`,
+  `ime_leftover_saved`, `ime_leftover_unknown_app` remain unchanged); the hint is an
+  owner-authorised addition, **not scope drift**. `docs/help.html` does not repeat the
+  checkbox rule (checked via grep).
+- **Tests:** `ImeLeftoverPolicyTest` re-cut (boundary 6999/7000 in both
+  keep settings, 0 ms and the 2320 ms zombie silent, ≥ 7000 unchanged matrix);
+  `ImePauseEntryTest` (default duration 7200, the touched 1 s take **flipped** to silent
+  discarding, zombie trace token updated, zombie additionally without notification);
+  `VoiceSessionControllerTest` +1 (`cancel(silent = true)` emits no salvage event, the
+  flag-less `cancel()` still does). Suite forced green, lint clean, release warning-free.
 
-## 2026-12-01: #233 — der untouched Take wird NIE gesichert (Kombikriterium: Button ist das Keep-Signal, 3-s-Floor als Netz) — ÜBERHOLT 2026-12-12 durch die flache 7-Sekunden-Regel (#281)
+## 2026-12-01: #233 — the untouched take is NEVER secured (combined criterion: button is the keep signal, 3 s floor as net) — SUPERSEDED 2026-12-12 by the flat 7-second rule (#281)
 
-Owner-Designentscheidung (2026-12-01, zweistufig): (a) **Grundsatz** — ein Take, in den quasi
-nichts diktiert wurde, ist per se NICHT securing-worthy: *„weil sie quasi untouched ist, kann
+Owner design decision (2026-12-01, two-stage): (a) **Principle** — a take into which virtually
+nothing was dictated is per se NOT securing-worthy: *„weil sie quasi untouched ist, kann
 man eigentlich schon entscheiden, dass diese nicht in die Workbench gerettet werden muss — auch
 nicht wenn das IME plötzlich in einer anderen App erscheint und auch nicht wenn dieser
-Kill-Switch abgedreht ist, also in Wahrheit nie."* (b) **Kriterium** — aus drei Kandidaten
-wählt der Owner das KOMBINIERTEN: `!touched && Dauer < Floor` → stiller Kill. Der Button (⏸/↺/X)
-ist das bewusste Keep-Signal; der Floor ist das Netz für alles nicht Button-getriebene.
-- **Floor = 3 s, NICHT die 2 s des Issues:** der gemessene A03-Zombie (2026-11-29) hatte
-  `pausedMs=2320` Raumschall — ein 2-s-Floor hätte GENAU diesen Zombie durchgelassen. 3 s fängt
-  beide beobachteten Zombies (OnePlus ~0 s, A03 2,32 s); Preis: eine echte < 3 s-Diktation OHNE
-  Button-Kontakt (per Geste verlassen) wird still verworfen — akzeptierter Loss (per ⏸ geparkt
-  bleibt sie gesichert, weil `touched=true`).
-- **Mechanik:** `VoiceSessionController.touched` (false bei jedem frischen Take — der Auto-Start-Bind
-  ist des Keyboards eigenes Tun, nicht des Users; `markTouched()` rufen die Bar-Buttons VOR der
-  Aktion, damit der Snapshot der `pause()` es trägt; Auto-Pfade `keyboard-dismissed`/`onDestroy`-Pause/
-  Auto-Start-Bind setzen es NICHT). Es reitet im `session.meta`-Snapshot; ein pre-#233-Snapshot
-  (Feld fehlt) defaultet auf `true` — alte geparkte Takes bleiben securing-worthy.
-- **`ImeLeftoverPolicy.CANCEL_UNTOUCHED` wird VOR dem #219-Keep-Short-Circuit entschieden** — der
-  Kill ist STILL in BEIDEN Keep-Konfigurationen: kein Toast (weder `ime_leftover_saved` noch
-  `ime_leftover_discarded`), kein Journal-Write, kein Workbench-Append, Trace
-  `cause=foreign-app cancelled-untouched pausedMs=… touched=false`. Der Rest der Matrix ist
-  byte-identisch: touched Takes umgehen den Floor komplett („Ja." per ⏸ → gesichert), ein
-  untouched Take ≥ 3 s sichert wie heute (das Netz für App-Gesten-Abandon).
-- **Residual Risk (dokumentiert, bewusst offen):** ein ≥ 3 s-Take aus purem Raumschall (Tastatur
-  offen liegen gelassen, Geste weg) wird weiterhin gesichert und kann weiterhin ein „Thank you."-
-  Entry erzeugen. Mitigation wäre ein Silence/Energy-Check am Tail — bewusst NICHT im Scope (#233).
-- **Kandidaten, verworfen:** Kandidat 1 (nur `touched`) ließe jeden normalen Diktier-Flow born-untouched —
-  eine per Geste verlassene echte Diktation ginge still verloren; Kandidat 2 (nur Floor) verwirft
-  eine bewusst per ⏸ geparkte Kurzdiktation. Das Kombinierte deckt die Lücken des jeweils anderen.
+Kill-Switch abgedreht ist, also in Wahrheit nie."* (b) **Criterion** — from three candidates
+the owner chooses the COMBINED one: `!touched && duration < floor` → silent kill. The button (⏸/↺/X)
+is the deliberate keep signal; the floor is the net for everything not button-driven.
+- **Floor = 3 s, NOT the issue's 2 s:** the measured A03 zombie (2026-11-29) had
+  `pausedMs=2320` of room noise — a 2 s floor would have let EXACTLY this zombie through. 3 s catches
+  both observed zombies (OnePlus ~0 s, A03 2.32 s); price: a real < 3 s dictation WITHOUT
+  button contact (left via gesture) is silently discarded — accepted loss (parked via ⏸
+  it stays secured because `touched=true`).
+- **Mechanics:** `VoiceSessionController.touched` (false on every fresh take — the auto-start bind
+  is the keyboard's own action, not the user's; `markTouched()` is called by the bar buttons BEFORE the
+  action so `pause()`'s snapshot carries it; auto paths `keyboard-dismissed`/`onDestroy` pause/
+  auto-start bind do NOT set it). It rides in the `session.meta` snapshot; a pre-#233 snapshot
+  (field missing) defaults to `true` — old parked takes remain securing-worthy.
+- **`ImeLeftoverPolicy.CANCEL_UNTOUCHED` is decided BEFORE the #219 keep short-circuit** — the
+  kill is SILENT in BOTH keep configurations: no toast (neither `ime_leftover_saved` nor
+  `ime_leftover_discarded`), no journal write, no Workbench append, trace
+  `cause=foreign-app cancelled-untouched pausedMs=… touched=false`. The rest of the matrix is
+  byte-identical: touched takes bypass the floor completely ("Ja." via ⏸ → secured), an
+  untouched take ≥ 3 s secures as today (the net for app-gesture abandon).
+- **Residual risk (documented, deliberately open):** a ≥ 3 s take of pure room noise (keyboard
+  left open, gesture away) is still secured and can still produce a "Thank you."
+  entry. Mitigation would be a silence/energy check at the tail — deliberately NOT in scope (#233).
+- **Candidates, rejected:** candidate 1 (only `touched`) would leave every normal dictation flow born-untouched —
+  a real dictation left via gesture would be silently lost; candidate 2 (only floor) discards
+  a short dictation deliberately parked via ⏸. The combined one covers the gaps of each other.
 - Tests: `ImeLeftoverPolicyTest` +2, `VoiceSessionControllerTest` +3, `ImePauseEntryTest` +4
-  (der gemessene 2320-ms-Zombie still mit Keep ON und OFF, der touched 1-s-Take weiterhin gesichert,
-  der untouched ≥ Floor-Take weiterhin mit Discard-Toast). Suite forced grün, lint 0.
+  (the measured 2320 ms zombie silent with Keep ON and OFF, the touched 1 s take still secured,
+  the untouched ≥ floor take still with discard toast). Suite forced green, lint 0.
 
-## 2026-11-28: #219 — Cross-App-Leftovers werden automatisch zu Workbench-Diktaten (Keep-Checkbox)
+## 2026-11-28: #219 — cross-app leftovers automatically become Workbench dictations (keep checkbox)
 
-Owner-Neuinterpretation von #217: ein App-Wechsel-Leftover ist KEIN Failure — die
-incomplete-dictation-UI (Banner, Leftover-Page, Restore/Share/Dismiss) war für ihn
-eine ungewollte Last. Neue Regel: eine Advanced-Checkbox `cross_app_keep`
-(„Keep dictations discarded by an app switch in the Workbench", Standard AN) entscheidet,
-ob ein fremd-app-Leftover überhaupt gesichert wird.
+Owner reinterpretation of #217: an app-switch leftover is NO failure — the
+incomplete-dictation UI (banner, leftover page, restore/share/dismiss) was
+an unwanted burden for him. New rule: an Advanced checkbox `cross_app_keep`
+("Keep dictations discarded by an app switch in the Workbench", default ON) decides
+whether a foreign-app leftover is secured at all.
 
-- **ON:** beide Sicherungs-Zweige bestätigen mit EINEM Toast mit App-Namen
-  („Dictation from <app> saved to the Workbench"); das App-Label kommt über
-  `SettingsStore.appDisplayName` (known-apps-Label → PackageManager-Label → Paketname,
-  `ime_leftover_unknown_app` als Fallback) und ersetzt die #217-Dauerangabe.
-- **OFF:** gar keine Sicherung (pre-#217-Discard) und beim JEDEM frischen Diktat-Zustand
-  ein Toast, der die echte Checkbox-Benennung zitiert — der erste Wortlaut nannte eine
-  nicht existierende Einstellung (review-fix `9bb3cb9`).
-- **Zombie-Löschung ist Owner-gesegnet (Orchestrator-Entscheidung):** eine COMPLETED
-  Journal-Session ohne gespeicherten Text wird GELÖSCHT (nicht nur ausgeblendet) —
-  der Text war längst zugestellt, das Audio hat keinen wiedererlangbaren Wert; eine
-  nur versteckte Zombie-Session würde Banner/Page-Navigation weiter belasten. Log-Zeile
-  `prune: zombie session …` unter dem Tag `WorkbenchActivity`.
-- **Der Hint bleibt zweiwegig** (COMPLETED vs. Failure-Arten): die When-Line über dem
-  Hint nennt den konkreten Grund; der Hint ist Handlungs-Guidance.
-- **Toast-Dauer 5,5 s bleibt** (#207-Lesbarkeitsentscheidung; „one brief toast" meint
-  die Ein-Toast-Regel, nicht die Dauer).
-- Dokumentiert, nicht gefixt: `releaseToRecovery()` lässt bei einem fortgesetzten Take
-  den Preparer-Worker-Thread im Idle-Poll (50 ms) bis zum nächsten frischen Take leben —
-  er kann nichts journaled (Transcriber gecancelt, Kanal zu) und heilt sich beim nächsten
+- **ON:** both securing branches confirm with ONE toast including the app name
+  ("Dictation from <app> saved to the Workbench"); the app label comes via
+  `SettingsStore.appDisplayName` (known-apps label → PackageManager label → package name,
+  `ime_leftover_unknown_app` as fallback) and replaces the #217 duration statement.
+- **OFF:** no securing at all (pre-#217 discard) and on EVERY fresh dictation state
+  a toast that quotes the real checkbox name — the first wording named a
+  non-existent setting (review fix `9bb3cb9`).
+- **Zombie deletion is owner-blessed (orchestrator decision):** a COMPLETED
+  journal session without stored text is DELETED (not merely hidden) —
+  the text had long been delivered, the audio has no recoverable value; a
+  merely hidden zombie session would keep burdening banner/page navigation. Log line
+  `prune: zombie session …` under the tag `WorkbenchActivity`.
+- **The hint remains two-way** (COMPLETED vs. failure kinds): the when-line above the
+  hint names the concrete reason; the hint is action guidance.
+- **Toast duration 5.5 s remains** (#207 readability decision; "one brief toast" means
+  the one-toast rule, not the duration).
+- Documented, not fixed: on a continued take, `releaseToRecovery()` keeps
+  the preparer worker thread alive in an idle poll (50 ms) until the next fresh take —
+  it cannot journal anything (transcriber cancelled, channel closed) and heals itself on the next
   `startFragmentPreparation`.
-- Wellen: `40ddfdc` (Keep-Checkbox + App-Namen-Toasts), `5c766a4` (Zombie-Pruning +
-  reason-aware Hint), `7bcbcca` (owned Toast-Strip, #222 — abgelöst durch #333), `a4d4890` (racy-Test-Fix),
-  `9bb3cb9` (review-fix). Tests: `ImeLeftoverPolicyTest` +1 Matrixfall, `ImePauseEntryTest`
-  +2; 876 `:app` grün, lint 0, Release auf BEIDEN Geräten (2026-11-28).
+- Waves: `40ddfdc` (keep checkbox + app-name toasts), `5c766a4` (zombie pruning +
+  reason-aware hint), `7bcbcca` (owned toast strip, #222 — superseded by #333), `a4d4890` (racy test fix),
+  `9bb3cb9` (review fix). Tests: `ImeLeftoverPolicyTest` +1 matrix case, `ImePauseEntryTest`
+  +2; 876 `:app` green, lint 0, release on BOTH devices (2026-11-28).
 
-- (2026-11-28: „#218 — Pause korrigiert nur die Notification, nie das FGS" — **SUPERSEDED 2026-11-29 by #230**: der geparkte Take hält kein FGS mehr; der Entry lebt in HISTORY.md, die Nachfolge-Entscheidung steht unten.)
+- (2026-11-28: "#218 — Pause corrects only the notification, never the FGS" — **SUPERSEDED 2026-11-29 by #230**: the parked take no longer holds an FGS; the entry lives in HISTORY.md, the successor decision is below.)
 
-## 2026-11-29: #230 — Vertrag C, Welle 2b: der stille Park — PAUSED hält KEIN FGS mehr (die bewusste #83-Abweichung)
+## 2026-11-29: #230 — Contract C, wave 2b: the silent park — PAUSED holds NO FGS any more (the deliberate #83 deviation)
 
-- **Choice**: Die FGS-Ziel-Landkarte (Owner-Beschluss): RECORDING → mic FGS „Listening…" BLEIBT; PROCESSING → FGS bleibt (Upload in flight); **PAUSED → FGS AUS, Statusleiste schweigt, immer** (auch bei sichtbarer Tastatur); IDLE → aus. Beide `StateChanged`-Handler (IME + gebundener `PolishedRecognitionService`) mappen PAUSED jetzt auf `stopMicForeground()`/`stopServiceForeground()` statt auf die #218-Pausen-Notification; der PAUSED-Zweig des IME-`onDestroy`-Teardowns ruft `stopMicForeground()` neben `snapshot()` + `detach()`. Die #218-Darstellung (`paused_notification`, `ic_notification_pause`) ist unerreichbar und gelöscht (Strings, Icon, Test-Pins); die Notification-Politik behält „Listening…" (RECORDING) und die PROCESSING-Zeile. Churn: Rebind in RECORDING re-assertet weiterhin nicht (FREEZE-Zweig, `foregroundAssertions`-Zähler unverändert korrekt); Rebind in PAUSED mit gleichem Ziel startet RESUME → RECORDING → FGS wieder an. NAV-Close parkt über `onKeyboardDismissed()` und ist damit automatisch unsichtbar; `AutoStartPolicy`/`ImeStartDecision` (#192) sind UNVERÄNDERT.
-- **Reason**: Owner-Beschluss zum stillen Park: eine pausierte Tastatur soll in der Statusleiste NICHTS behaupten — kein Mikro, kein Pausezeichen, auch nicht bei sichtbarer Leiste. Das kauft bewusst die #83-Abweichung: **ohne FGS kann der Prozess mid-pause gereapt werden** — der Snapshot (`pause()` schreibt synchron auf Platte), das Fragment-Journal und `restore()` sind jetzt der ganze Vertrag; die pausierte Session ist nicht mehr auf das FGS als Reaping-Schutz angewiesen.
-- **Tradeoff**: Das Oplus-Reaping-Fenster mid-pause ist offen (dokumentiert im Handler-Kommentar); ein Reap kostet die RAM-Session, nicht die Daten — Snapshot + Journal decken den Restore. Die #118-„Paused…"-Zeile in der Leiste bleibt (RecTimeFormatter), nur die Statusleiste schweigt.
-- **Verification**: Pins umgebaut/neu in `ImeRebindChurnTest`: `a parked take drops the foreground service - the status bar goes silent` (RECORDING → FGS an, PAUSED → FGS weg + Notification gecancelt, Repeat-PAUSED no-op, Resume re-assertet frisch), `a rebind storm while recording keeps the foreground service up` (Rotation mid-RECORDING, churn `fgs:0`-Linie, FGS bleibt). Suite forced grün, `lintDebug` grün, Release auf dem Pixel 10a; OnePlus + A03 nicht angeschlossen — Reinstall-Pending.
-- **Owner-Check (offen)**: Pause → Statusleiste leer, Leiste zeigt „Paused…"; NAV-Close mid-take → nirgends ein Pausezeichen; gleiche App → Resume aus dem Buffer; andere App → Leftover-Pfad wie heute (#219).
-- **Supersedes**: die #218-Entscheidung „Pause korrigiert nur die Notification, nie das FGS" (2026-11-28 — nach HISTORY.md verlagert); die #83-FGS-Retention gilt nur noch für RECORDING/PROCESSING.
+- **Choice**: The FGS target map (owner decision): RECORDING → mic FGS "Listening…" STAYS; PROCESSING → FGS stays (upload in flight); **PAUSED → FGS OFF, status bar silent, always** (even with keyboard visible); IDLE → off. Both `StateChanged` handlers (IME + bound `PolishedRecognitionService`) now map PAUSED to `stopMicForeground()`/`stopServiceForeground()` instead of the #218 pause notification; the PAUSED branch of the IME `onDestroy` teardown calls `stopMicForeground()` alongside `snapshot()` + `detach()`. The #218 presentation (`paused_notification`, `ic_notification_pause`) is unreachable and deleted (strings, icon, test pins); notification policy keeps "Listening…" (RECORDING) and the PROCESSING line. Churn: rebind in RECORDING still re-asserts nothing (FREEZE branch, `foregroundAssertions` counter still correct); rebind in PAUSED with the same target starts RESUME → RECORDING → FGS again. NAV close parks via `onKeyboardDismissed()` and is thus automatically invisible; `AutoStartPolicy`/`ImeStartDecision` (#192) are UNCHANGED.
+- **Reason**: Owner decision on the silent park: a paused keyboard must claim NOTHING in the status bar — no microphone, no pause sign, not even with the bar visible. This deliberately buys the #83 deviation: **without FGS the process can be reaped mid-pause** — the snapshot (`pause()` writes synchronously to disk), the fragment journal and `restore()` are now the whole contract; the paused session no longer depends on the FGS as reaping protection.
+- **Tradeoff**: The Oplus reaping window mid-pause is open (documented in the handler comment); a reap costs the RAM session, not the data — snapshot + journal cover restore. The #118 "Paused…" line in the bar remains (`RecTimeFormatter`), only the status bar is silent.
+- **Verification**: Pins rebuilt/new in `ImeRebindChurnTest`: `a parked take drops the foreground service - the status bar goes silent` (RECORDING → FGS on, PAUSED → FGS gone + notification cancelled, repeat PAUSED no-op, resume re-asserts fresh), `a rebind storm while recording keeps the foreground service up` (rotation mid-RECORDING, churn `fgs:0` line, FGS stays). Suite forced green, `lintDebug` green, release on the Pixel 10a; OnePlus + A03 not connected — reinstall pending.
+- **Owner check (open)**: pause → status bar empty, bar shows "Paused…"; NAV close mid-take → no pause sign anywhere; same app → resume from the buffer; other app → leftover path as today (#219).
+- **Supersedes**: the #218 decision "Pause corrects only the notification, never the FGS" (2026-11-28 — moved to HISTORY.md); the #83 FGS retention applies only to RECORDING/PROCESSING any more.
 
-## 2026-11-27: #217 — der Cross-App-Einstieg sichert den Take, statt zu stallen (Release statt Kept)
+## 2026-11-27: #217 — the cross-app entry secures the take instead of stalling (release instead of kept)
 
-Owner-Report (Markor): die Tastatur kam im Pause-Look hoch und blieb dort —
-nicht reproduzierbar, länger als 1 s. Die Device-Logs (f6de166c, Episode
-2026-11-26) bewiesen den Pfad: der #152-Kept-Zweig
-(`kept=audio-without-transcripts`) hielt einen fremden PAUSED-Take fest und
-unterdrückte den Auto-Start (eine Episode >1 min, dreimal hintereinander;
-das Audio war der 11,976-s-Keyboard-Switch-Rest aus der eigenen Workbench).
-Der Owner-Satz als Regel: **„Was wir in die Workbench sichern wollen, ist
+Owner report (Markor): the keyboard came up in the pause look and stayed there —
+not reproducible, longer than 1 s. The device logs (f6de166c, episode
+2026-11-26) proved the path: the #152 kept branch
+(`kept=audio-without-transcripts`) held a foreign PAUSED take and
+suppressed auto-start (one episode >1 min, three times in a row;
+the audio was the 11.976 s keyboard-switch remainder from its own Workbench).
+The owner's sentence as a rule: **„Was wir in die Workbench sichern wollen, ist
 immer der rohe Text — beziehungsweise das Audio, wenn noch ein
-untranskribiertes Fragment in der Kette vorhanden ist."** Er revidiert
-bewusst #113s „in-flight fragments are not counted" für diesen Pfad.
+untranskribiertes Fragment in der Kette vorhanden ist."** He deliberately
+revises #113's "in-flight fragments are not counted" for this path.
 
-- **`ImeLeftoverPolicy`** (rein, neben `AutoStartPolicy`): Transkripte UND
-  kein untranskribiertes Audio → `SAVE_TEXT_AND_CANCEL` (roher Text per
-  `DictationStore.append` in die Werkstatt, dann der unveränderte #113-Cancel:
-  Clipboard + Toast, Journal geht — nichts Untranskribiertes bleibt).
-  Untranskribiertes Audio (Queued-Backlog, PENDING im Journal oder
-  ungeschnittener Tail) → `RELEASE_TO_RECOVERY`. Kein Audio → `CANCEL_ONLY`
-  (verlustfrei wie vor dem Guard).
-- **`VoiceSessionController.releaseToRecovery()`**: beendet den Take OHNE
-  Zerstörung — `ensureFragmentPreparer` (Restored-Fall, Manifest-Präfix),
-  `prepareTailSync` (der Spool-Rest nach dem letzten Schnitt wird letztes
-  Fragment), dann JEDES committed Fragment ohne Journal-Record synchron
-  PENDING (der Queued-Backlog erreicht die Write-ahead-Schchrift des Workers
-  nie; der `readRecord`-Guard verhindert das Downgrade eines DONE). Danach:
-  `transcriber?.cancel()`, Session vergessen, Snapshot cleared, IDLE — die
-  Journal-Session überlebt als Recovery-Vertrag. `null` (der Take bleibt,
-  alter Kept-Zustand), wenn NICHTS journales wurde — das Release wird nie
-  zum stillen Verlust.
-- **IME-Seite**: Frisch-Start SOFORT in jedem Zweig (die Tastatur kommt nie
-  mehr im Stillstand hoch); Toast (#207, 5,5 s, „Leftover take (0:12) saved —
-  the Workbench will transcribe it") WÄHREND das neue Diktat schon recordet;
-  `kickRecovery` → `RecoveryCoordinator.startManual(releasedSid)` — die
-  Out-of-band-Transkription startet im Cross-Moment und weicht an
-  Fragmentgrenzen dem Live-Diktat aus (#185-Verdrahtung); `onFinished` bleibt
-  im Besitz des sichtbaren Screens, der IME setzt es nie.
-- **Duplikat-frei konstruktiv**: der Text-Zweig löscht das Journal (nichts zu
-  recovern), der Release-Zweig appendiert NICHT — die Recovery erzeugt EINEN
-  vollen Rohtext-Eintrag, inklusive des provisorisch in die Ursprungs-App
-  gestreamten Texts (das ist derselbe Transkript-Pool, kein eigener Vorrat).
-  Die Commit-Grenze („sofern nicht in die Ursprungs-App committed") ist die
-  Existenzbedingung des Pfads: ein committed Take existiert nie als
-  PAUSED-Leiche.
-- **Unverändert**: der Mistkübel (`flush` + #113-Clipboard-Salvage), das X
-  (pausiert + wechselt, #155 — es verwarf nie; der Owner las es als Verwerfen
-  — genau diese Fehllesbarkeit war der zweite Befund), `ImeStartDecision`,
-  die #185-Recovery-Semantik. Glyphen-Tausch: der Switch-Button trägt wieder
-  das #65-Tastatur-Icon; `ic_close` war nach dem Tausch tot und ist entfernt
-  (#195-Regel).
+- **`ImeLeftoverPolicy`** (pure, beside `AutoStartPolicy`): transcripts AND
+  no untranscribed audio → `SAVE_TEXT_AND_CANCEL` (raw text via
+  `DictationStore.append` into the Workbench, then the unchanged #113 cancel:
+  clipboard + toast, journal goes — nothing untranscribed remains).
+  Untranscribed audio (queued backlog, PENDING in the journal or
+  uncut tail) → `RELEASE_TO_RECOVERY`. No audio → `CANCEL_ONLY`
+  (lossless as before the guard).
+- **`VoiceSessionController.releaseToRecovery()`**: ends the take WITHOUT
+  destruction — `ensureFragmentPreparer` (restored case, manifest prefix),
+  `prepareTailSync` (the spool remainder after the last cut becomes the last
+  fragment), then EVERY committed fragment without a journal record becomes synchronous
+  PENDING (the queued backlog never reaches the worker's write-ahead log;
+  the `readRecord` guard prevents a DONE downgrade). Then:
+  `transcriber?.cancel()`, forget session, clear snapshot, IDLE — the
+  journal session survives as the recovery contract. `null` (the take stays,
+  old kept state) if NOTHING was journaled — the release never becomes
+  a silent loss.
+- **IME side**: fresh start IMMEDIATELY in every branch (the keyboard never comes
+  up stalled again); toast (#207, 5.5 s, "Leftover take (0:12) saved —
+  the Workbench will transcribe it") WHILE the new dictation is already recording;
+  `kickRecovery` → `RecoveryCoordinator.startManual(releasedSid)` — the
+  out-of-band transcription starts at the cross moment and yields to the live dictation at
+  fragment boundaries (#185 wiring); `onFinished` stays
+  owned by the visible screen, the IME never sets it.
+- **Constructively duplicate-free**: the text branch deletes the journal (nothing to
+  recover), the release branch does NOT append — recovery creates ONE
+  full raw-text entry, including the text provisionally streamed into the
+  origin app (that is the same transcript pool, not a separate store).
+  The commit boundary ("unless committed into the origin app") is the
+  path's condition of existence: a committed take never exists as a
+  PAUSED corpse.
+- **Unchanged**: the trash (`flush` + #113 clipboard salvage), the X
+  (pauses + switches, #155 — it never discarded; the owner read it as discard
+  — exactly this misreadability was the second finding), `ImeStartDecision`,
+  the #185 recovery semantics. Glyph swap: the switch button carries the
+  #65 keyboard icon again; `ic_close` was dead after the swap and is removed
+  (#195 rule).
 - **Tests**: `ImeLeftoverPolicyTest` (3), `VoiceSessionControllerTest` +2
-  (Release hält Journal; kein Downgrade eines AUTH-PENDING), `ImePauseEntryTest`
-  (Release + frischer Start + Kick + Trace; kein-Audio-Cancel),
-  `ImeSwitchGlyphTest` (2, statischer XML-Guard). Suite + `lintDebug` grün,
-  Release auf der A03 installiert; der OnePlus bekommt es beim nächsten
-  Anstecken. Known probe bias: `untranscribedAudioPending()` einem
-  restored-ohne-Preparer-Take gegenüber über-approximiert (ganzer Spool) —
-  die sichere Richtung.
+  (release keeps journal; no downgrade of an AUTH-PENDING), `ImePauseEntryTest`
+  (release + fresh start + kick + trace; no-audio cancel),
+  `ImeSwitchGlyphTest` (2, static XML guard). Suite + `lintDebug` green,
+  release installed on the A03; the OnePlus gets it on next
+  plug-in. Known probe bias: `untranscribedAudioPending()` over-approximates
+  against a restored-without-preparer take (whole spool) —
+  the safe direction.
 
-## 2026-11-24: #201/#204 — die Leiste ohne Aufnahme ist ein ganz normaler Pausezustand bei 0:00
+## 2026-11-24: #201/#204 — the bar without a recording is a perfectly normal pause state at 0:00
 
-Owner-Report: nach dem Senden stand rechts neben der Checkbox „Sent — ↺ starts a
-new take" (bzw. „↺ starts a new take" im frischen IDLE). „Das brauche ich
+Owner report: after sending, to the right of the checkbox stood "Sent — ↺ starts a
+new take" (or "↺ starts a new take" in fresh IDLE). „Das brauche ich
 überhaupt nicht. Es soll ein ganz normaler Pausezustand bei 00:00 Minuten sein."
 
-- **Entscheidung: keine Stage-Zeile ohne Aufnahme.** `applyUiState` zeigt die
-  Stage-Zeile nur noch in `PROCESSING` (dort schreiben die Events sie). In `IDLE`
-  ist sie GONE — der Timer (`0:00`) ist der einzige Text. Die Strings
-  `ime_no_take`/`ime_post_send_parked` sind gelöscht (lint hätte sie als
-  unbenutzt gemeldet).
-- **Unverändert:** die Form der Leiste (Send disabled, ↺ live mit
-  `ime_new_take_desc`, Gear/X live, Timer sichtbar auf `0:00`) und die Wirkung des
-  Parks (#177: unterdrückt den Auto-Start nach einem Send). Der Unterschied
-  zwischen „gerade gesendet" und „noch nie gesendet" ist damit ausschließlich
-  unsichtbar — er lebt nur noch im Flag.
-- **Warum kein Ersatztext.** Eine Erklärung, was ↺ tut, ist eine dritte Aussage
-  über einen Zustand, den der Nutzer als Pause liest. Die Bedeutung trägt der
-  Content-Description („New take") für Screenreader; auf dem Schirm bleibt die
-  Pause eine Pause. Bewusst in Kauf genommen: ein frischer IDLE und ein frisch
-  geparkter IDLE sind pixelgleich — unterscheidbar nur durch das Verhalten
-  (kein Auto-Start nach dem Send, Feldwechsel beendet den Park).
+- **Decision: no stage line without a recording.** `applyUiState` shows the
+  stage line only in `PROCESSING` any more (there the events write it). In `IDLE`
+  it is GONE — the timer (`0:00`) is the only text. The strings
+  `ime_no_take`/`ime_post_send_parked` are deleted (lint would have reported them as
+  unused).
+- **Unchanged:** the bar's shape (Send disabled, ↺ live with
+  `ime_new_take_desc`, Gear/X live, timer visible at `0:00`) and the park's effect
+  (#177: suppresses auto-start after a send). The difference
+  between "just sent" and "never sent" is therefore exclusively
+  invisible — it lives only in the flag any more.
+- **Why no replacement text.** An explanation of what ↺ does is a third statement
+  about a state the user reads as pause. The content description ("New take")
+  carries the meaning for screen readers; on screen the pause stays a pause.
+  Deliberately accepted: a fresh IDLE and a freshly
+  parked IDLE are pixel-identical — distinguishable only by behaviour
+  (no auto-start after the send, field switch ends the park).
 
-## 2026-11-24: #198 — ein Throwable im Capture-/Worker-Thread parkt PAUSED, es killt den Prozess nicht
+## 2026-11-24: #198 — a Throwable in the capture/worker thread parks PAUSED, it does not kill the process
 
-Aufgefallen über die Test-Suite: ein Fork starb mit `exit value 2` und **ohne**
-Testfehler. Ursache war kein Heap-Problem (das behauptete der Kommentar in
-`build.gradle.kts` seit #86/#131), sondern der App-eigene, JVM-globale
-`Thread.setDefaultUncaughtExceptionHandler` in `PolishedRecognitionApp`, der mit
-`Process.killProcess(...)` + `System.exit(2)` endet — in Robolectric lebt die
-Application im Test-JVM, also tötet **ein** unbehandeltes Throwable auf einem
-Hintergrund-Thread den ganzen Fork, lautlos.
+Noticed via the test suite: a fork died with `exit value 2` and **without** a
+test failure. The cause was no heap problem (which the comment in
+`build.gradle.kts` had claimed since #86/#131), but the app's own, JVM-global
+`Thread.setDefaultUncaughtExceptionHandler` in `PolishedRecognitionApp`, which ends with
+`Process.killProcess(...)` + `System.exit(2)` — in Robolectric the
+application lives in the test JVM, so **one** unhandled Throwable on a
+background thread kills the whole fork, silently.
 
-Das Throwable war echt: `IllegalArgumentException: PCM range […] beyond buffer (0B)`,
-geworfen vom `FragmentPreparer`-Worker, während `VoiceSessionController.flush()`
-den Spool unter ihm truncatete.
+The Throwable was real: `IllegalArgumentException: PCM range […] beyond buffer (0B)`,
+thrown by the `FragmentPreparer` worker while `VoiceSessionController.flush()`
+truncated the spool under it.
 
-- **Reihenfolge:** `flush()` stoppt und joint den Worker **vor** dem Truncaten.
-- **Worker/AudioRecorder:** kein Throwable verlässt den Worker-Loop bzw. den
-  Capture-Thread; ein Fehler meldet `onCaptureFailure`, und der Controller parkt
-  die Aufnahme PAUSED mit ihrem Audio (#84-Park) statt Crash-Dialog + App-Kill.
-- **Handler:** loggt das Throwable vor dem Prozessende (`Log.e`) — ein
-  Exit-2-Fork ist ab jetzt diagnostizierbar statt stumm.
-- **Tests:** `CaptureThreadGuard` stellt in den Live-Take-Klassen den Handler um
-  und macht ein gefangenes Throwable zu einem lesbaren Testfehler.
+- **Order:** `flush()` stops and joins the worker **before** truncating.
+- **Worker/AudioRecorder:** no Throwable leaves the worker loop or the
+  capture thread; an error reports `onCaptureFailure`, and the controller parks
+  the recording PAUSED with its audio (#84 park) instead of crash dialog + app kill.
+- **Handler:** logs the Throwable before the process ends (`Log.e`) — an
+  exit-2 fork is now diagnosable instead of silent.
+- **Tests:** `CaptureThreadGuard` replaces the handler in the live-take classes
+  and turns a caught Throwable into a readable test failure.
 
-## 2026-11-23: #192 (Nachtrag) — EINE Leiste ohne Aufnahme (geparkt bei 0:00), und ein Cancel zerstört nur, was er hergeben kann
+## 2026-11-23: #192 (addendum) — ONE bar without a recording (parked at 0:00), and a cancel destroys only what it can yield
 
-Zwei Owner-Entscheidungen nach dem ersten #192-Commit. Beide sind klein und
-ändern nur den „nichts gepuffert"-Zustand und den automatischen Cancel.
+Two owner decisions after the first #192 commit. Both are small and
+change only the "nothing buffered" state and the automatic cancel.
 
-### „fresh idle should advance to a parked at 00:00"
+### "fresh idle should advance to a parked at 00:00"
 
-Es gibt nur noch EINE Leiste ohne Aufnahme. `State.IDLE` rendert immer die
-geparkte Form: Ebene (Send) disabled — es gibt nichts zu senden —, ↺ live mit
-`ime_new_take_desc` („New take"), Timer sichtbar und auf `0:00` gepinnt.
-~~Stage-Zeile entweder `ime_post_send_parked` oder `ime_no_take`~~ — **die
-Stage-Zeile ist seit #201/#204 in IDLE weg** (siehe den neueren Eintrag oben).
+There is only ONE bar without a recording any more. `State.IDLE` always renders the
+parked form: layer (Send) disabled — there is nothing to send —, ↺ live with
+`ime_new_take_desc` ("New take"), timer visible and pinned at `0:00`.
+~~Stage line either `ime_post_send_parked` or `ime_no_take`~~ — **the
+stage line has been gone in IDLE since #201/#204** (see the newer entry above).
 
-- **Warum.** Zwei Looks für denselben Zustand („nichts gepuffert") waren einer
-  zu viel, und der frische IDLE las sich als normaler, toter Leerlauf. Die Regel
-  dahinter ist die des Owners: **ein Control ist nur dann live, wenn das
-  Drücken etwas bewirkt.** Deshalb ist die Ebene in IDLE immer disabled
-  (drücken würde nichts senden) und ↺ immer live (drücken startet eine
-  Aufnahme). ~~Der Unterschied zwischen „gerade gesendet" und „noch nie etwas
-  gesendet" ist nur der SATZ, nicht die Form — der Park-Flag steuert weiterhin
-  die Auto-Start-Unterdrückung nach einem Send (#177) und die Stage-Zeile.~~
-  **Seit #201/#204 gibt es auch keinen Satz mehr** (Owner: „ein ganz normaler
-  Pausezustand bei 00:00"); der Park-Flag steuert nur noch die
-  Auto-Start-Unterdrückung nach einem Send (#177).
-- **Der ↺-Tap musste mitziehen.** Der Klick-Handler startete bisher nur
-  `if (postSendParked)`; im frischen IDLE war ↺ damit live ohne Wirkung — genau
-  der Zustand, den die Regel verbietet. Jetzt räumt der Tap den Park-Flag (falls
-  gesetzt) und ruft immer `startIfPermitted()`.
-- **Kein zweiter Zustand, kein Controller-Wissen.** Der Park bleibt reine
-  IME-UI (`service/PostSendParkingPolicy`, Controller ist echt IDLE): PAUSED
-  heißt weiter „Audio gepuffert, Resume hängt an" (#67/#84/#134), und ein Park
-  dort würde eine bereits gelieferte Diktat-Aufnahme wiederauferstehen lassen.
-- **Sichtbare Folge für #192 (b) auf dem Gerät:** eine echte Pause zeigt
-  gepufferte Zeit und aktives Send, die No-Take-Leiste `0:00` und eine tote
-  Ebene — der Unterschied ist ohne Layout-Änderung lesbar.
+- **Why.** Two looks for the same state ("nothing buffered") was one
+  too many, and fresh IDLE read as a normal, dead idle. The rule
+  behind it is the owner's: **a control is live only when
+  pressing it does something.** Therefore the layer is always disabled in IDLE
+  (pressing would send nothing) and ↺ is always live (pressing starts a
+  recording). ~~The difference between "just sent" and "never sent anything"
+  is only the SENTENCE, not the shape — the park flag still controls
+  auto-start suppression after a send (#177) and the stage line.~~
+  **Since #201/#204 there is no sentence any more either** (owner: „ein ganz normaler
+  Pausezustand bei 00:00"); the park flag controls only
+  auto-start suppression after a send (#177).
+- **The ↺ tap had to follow suit.** The click handler previously started only
+  `if (postSendParked)`; in fresh IDLE ↺ was thus live without effect — exactly
+  the state the rule forbids. Now the tap clears the park flag (if
+  set) and always calls `startIfPermitted()`.
+- **No second state, no controller knowledge.** The park remains pure
+  IME UI (`service/PostSendParkingPolicy`, controller is really IDLE): PAUSED
+  still means "audio buffered, resume pending" (#67/#84/#134), and a park
+  there would resurrect an already delivered dictation recording.
+- **Visible consequence for #192 (b) on the device:** a real pause shows
+  buffered time and active Send, the no-take bar `0:00` and a dead
+  layer — the difference is readable without layout change.
 
-### Ein Cancel darf nur zerstören, was er hergibt
+### A cancel may destroy only what it can yield
 
-Der Fremd-App-Pfad (`AutoStartPolicy.FRESH_START`) cancellte jede PAUSED-Aufnahme
-über den #113-Weg. Bei einer aus dem Snapshot wiederhergestellten Aufnahme ist
-der `FragmentTranscriber` aber noch gar nicht gelaufen: es gibt Audio, aber
-keine Transkripte — `cancel()` löscht dann die Journal-Session, ohne Clipboard
-und ohne Toast. Genau die stille Vernichtung, gegen die #152 existiert.
+The foreign-app path (`AutoStartPolicy.FRESH_START`) cancelled every PAUSED recording
+via the #113 path. But with a recording restored from the snapshot, the
+`FragmentTranscriber` has not run at all yet: there is audio but
+no transcripts — `cancel()` then deletes the journal session without clipboard
+and without toast. Exactly the silent destruction that #152 exists against.
 
-- **Die Frage vor dem Cancel.** `FragmentTranscriber.peek()` ist ein
-  NICHT-destruktiver Blick auf das, was `cancel()` zurückgeben würde (`null`,
-  solange nichts transkribiert ist); `VoiceSessionController.salvageableText()`
-  ist derselbe Blick auf Controller-Ebene (plus `isNotBlank`). Ein zweiter
-  Aufruf liefert dasselbe, und der folgende `cancel()` liefert es weiterhin —
-  ein konsumierender Blick würde den Guard in genau den Verlust verwandeln, den
-  er verhindert (Tests auf beiden Ebenen).
-- **Die Regel.** Fremde App + PAUSED + gepuffertes Audio + keine Transkripte ⇒
-  **kein Cancel und kein frischer Start**: die Aufnahme bleibt PAUSED (in ihrer
-  App, gepufferte Zeit sichtbar, Papierkorb = ausdrückliches Verwerfen), die
-  Trace-Zeile lautet
-  `pause cause=foreign-app kept=audio-without-transcripts pausedMs=<n>`. Gibt es
-  Text zu retten, läuft der #113-Weg unverändert (Clipboard + Toast + frisch);
-  hält die Pause gar kein Audio, ist der Cancel ebenfalls erlaubt — er zerstört
-  dann nichts.
-- **Bewusste Konsequenz:** eine fremde App kann eine pausierte Aufnahme NICHT
-  mehr stillschweigend wegräumen. Der Preis ist ein bewusster Tap (Papierkorb)
-  oder ein Send in der eigenen App — der einzige Weg, den #152 zulässt.
+- **The question before the cancel.** `FragmentTranscriber.peek()` is a
+  NON-destructive look at what `cancel()` would return (`null`
+  as long as nothing is transcribed); `VoiceSessionController.salvageableText()`
+  is the same look at controller level (plus `isNotBlank`). A second
+  call yields the same, and the following `cancel()` still yields it —
+  a consuming look would turn the guard into exactly the loss it
+  prevents (tests on both levels).
+- **The rule.** Foreign app + PAUSED + buffered audio + no transcripts ⇒
+  **no cancel and no fresh start**: the recording stays PAUSED (in its
+  app, buffered time visible, trash = explicit discard), the
+  trace line reads
+  `pause cause=foreign-app kept=audio-without-transcripts pausedMs=<n>`. If there is
+  text to salvage, the #113 path runs unchanged (clipboard + toast + fresh);
+  if the pause holds no audio at all, the cancel is permitted as well — it destroys
+  nothing then.
+- **Deliberate consequence:** a foreign app can NO LONGER silently
+  sweep away a paused recording. The price is a deliberate tap (trash)
+  or a send in the own app — the only way #152 allows.
 
-- **Tests:** `ImeNoTakeBarTest` (3: frischer IDLE = geparkt bei 0:00; ↺-Tap
-  startet; ~~nach Send nur die Stage-Zeile anders~~ — seit #201/#204 gibt es
-  auch den Satz nicht mehr, Park und frischer IDLE sind pixelgleich),
-  `ImePauseEntryTest` umgeschrieben
-  (Park vs. Pause mit `0:00`/gepufferter Zeit; fremde App mit Audio ohne
-  Transkripte bleibt PAUSED + Trace-Zeile; Pause ohne Audio wird beendet),
-  `FragmentTranscriberTest` +2 (`peek` nicht-destruktiv, `peek` null ohne
-  Transkripte), `VoiceSessionControllerTest` +2 (`salvageableText` = was der
-  Cancel hergibt und konsumiert nichts; null bei Audio ohne Transkripte).
-  **Kein Version bump** — die App bleibt 1.5.1 / 10501.
+- **Tests:** `ImeNoTakeBarTest` (3: fresh IDLE = parked at 0:00; ↺ tap
+  starts; ~~after send only the stage line differs~~ — since #201/#204
+  the sentence is gone too, park and fresh IDLE are pixel-identical),
+  `ImePauseEntryTest` rewritten
+  (park vs. pause with `0:00`/buffered time; foreign app with audio without
+  transcripts stays PAUSED + trace line; pause without audio is ended),
+  `FragmentTranscriberTest` +2 (`peek` non-destructive, `peek` null without
+  transcripts), `VoiceSessionControllerTest` +2 (`salvageableText` = what the
+  cancel yields and consumes nothing; null with audio without transcripts).
+  **No version bump** — the app stays 1.5.1 / 10501.
 
-### Owner-Antwort 2026-11-24 — der Post-Send-Look war nie gewollt (Variante „A")
+### Owner answer 2026-11-24 — the post-send look was never wanted (variant "A")
 
-Zur letzten offenen Frage des Issues (muss die Post-Send-Leiste von einer Pause
-*unterscheidbar* sein?) kam die Antwort in zwei Schritten. Der Owner wollte
-diesen Zustand überhaupt nicht: „ein ganz normaler Pausezustand bei 00:00"
-(#201/#204, kein Satz mehr). Und auf die Nachfrage, ob damit nur die **Optik**
-gemeint war (A) oder auch das **Verhalten** — also der Auto-Start nach einem
-Send nicht mehr unterdrückt werden soll (B) — kam **A**.
+To the issue's last open question (must the post-send bar be *distinguishable*
+from a pause?) the answer came in two steps. The owner did not want
+this state at all: „ein ganz normaler Pausezustand bei 00:00"
+(#201/#204, no sentence any more). And on the follow-up whether this meant only the **looks**
+(A) or also the **behaviour** — that is, auto-start after a
+send should no longer be suppressed (B) — came **A**.
 
-- **Konsequenz:** `postSendParked` bleibt unverändert (reine IME-UI, unterdrückt
-  nur den Auto-Start; Feldwechsel und Keyboard-Dismiss räumen ihn). Kein Ticket
-  für B, keine Code-Änderung.
-- **Konsequenz für das Issue:** der Acceptance-Punkt „visuell unterscheidbar" ist
-  **ersetzt, nicht umgesetzt** — es gibt nichts zu unterscheiden, weil es die
-  „zu tiefe Pause" nicht mehr gibt. #192 ist damit device-verifiziert
-  (`f6de166c`, 2026-11-24) und geschlossen.
+- **Consequence:** `postSendParked` stays unchanged (pure IME UI, suppresses
+  only auto-start; field switch and keyboard dismiss clear it). No ticket
+  for B, no code change.
+- **Consequence for the issue:** the acceptance point "visually distinguishable" is
+  **replaced, not implemented** — there is nothing to distinguish because the
+  "too deep pause" no longer exists. #192 is thereby device-verified
+  (`f6de166c`, 2026-11-24) and closed.
 
-## 2026-11-23: #192 — Eine Pause gehört zu EINER App: dieselbe setzt immer fort, eine fremde rettet und ersetzt
+## 2026-11-23: #192 — a pause belongs to ONE app: the same one always continues, a foreign one salvages and replaces
 
-Eine Pause war anonym: `pause()` setzte PAUSED, und der nächste Bind entschied
-„PAUSED + gleiches Feld → weiter" — unabhängig davon, WER pausiert hat. Auf dem
-OnePlus des Owners hat das eine Aufnahme zerstört: X (Tastaturwechsel) um 20:17
-pausiert, 3,6 Minuten später automatisch fortgesetzt, und der nächste Send trug
-das alte Audio mit (`INSERTION length=1125` um 20:23:44; das Audio stammte von
-vor 20:17). Die entscheidende Frage ist nicht „ist pausiert?", sondern „gehört
-diese Aufnahme in die App, die jetzt die Tastatur bindet?".
+A pause was anonymous: `pause()` set PAUSED, and the next bind decided
+"PAUSED + same field → continue" — regardless of WHO paused. On the
+owner's OnePlus this destroyed a recording: X (keyboard switch) paused at 20:17,
+automatically continued 3.6 minutes later, and the next send carried
+the old audio along (`INSERTION length=1125` at 20:23:44; the audio was from
+before 20:17). The decisive question is not "is it paused?" but "does
+this recording belong in the app that now binds the keyboard?".
 
-- **Die Regel ist die kürzestmögliche: dieselbe Ziel-App setzt IMMER fort.**
-  Pause-Knopf, X (#155), Nav-Bar-Schließen, ein verstecktes Tastaturfenster und
-  eine nach Prozess-Tod/Reboot aus dem #67-Snapshot wiederhergestellte Aufnahme
-  verhalten sich identisch: Rückkehr in dieselbe App → `RESUME` (Audio wird
-  angehängt). **Kein Zeitfenster, kein „braucht ↺", kein Sonderfall für
-  Restore** — Owner, nach zwei Korrekturen an einem ersten Entwurf mit
-  10-s-Fenster: „continue even after ten seconds", dann „always continue, no
-  exceptions". Eine verstrichene Zeit darf nie über eine Aufnahme entscheiden. **Ausnahme seit #290 (2026-12-15):** gilt **nicht** auf einem Ziffernfeld
-   (`TYPE_CLASS_NUMBER|PHONE|DATETIME`): der Bind gibt das Feld per
-   `switchInputMethod` ab, `AutoStartPolicy.entryAction` bekommt
-   `fieldAcceptsDictation = false` und liefert `NONE` in jedem Zustand — der Take
-   bleibt PAUSED und wird beim nächsten Textfeld derselben App fortgesetzt.
-- **Eine fremde App beendet die Aufnahme über den bestehenden #113-Weg.**
-  Anderes Zielpaket → `FRESH_START`: `cancel()` (kopiert bereits transkribierte
-  Fragmente in die Zwischenablage + Toast) und eine frische leere Aufnahme.
-  Das ersetzt #134s FELD-Vergleich für PAUSED: ein anderes Feld DERSELBEN App
-  ist weiterhin „mein eigenes Diktat" und wird fortgesetzt.
-- **Der einzige verbleibende Zustand ist das Zielpaket.** Der Controller merkt
-  sich beim Pausieren `callerPackage` (`pausedPackage()`), löscht es in
-  `resume()`/`cancel()`/`stopAndTranscribe()` und schreibt es in den
-  BESTEHENDEN Prozess-Tod-Snapshot (`cacheDir/session.meta`, additiv und
-  nullable — ein pre-#192-Snapshot parst weiter und fällt auf das zuletzt
-  bediente Feld zurück). Kein Workbench-Eintrag, keine Journal-Session, kein
-  weiterer Zustand.
-- **Bewusst KEINE `PauseReason`-Taxonomie.** Ein erster Entwurf hatte ein Enum
+- **The rule is the shortest possible: the same target app ALWAYS continues.**
+  Pause button, X (#155), nav-bar close, a hidden keyboard window and
+  a recording restored from the #67 snapshot after process death/reboot
+  behave identically: return to the same app → `RESUME` (audio is
+  appended). **No time window, no "needs ↺", no special case for
+  restore** — owner, after two corrections to a first draft with
+  a 10 s window: "continue even after ten seconds", then "always continue, no
+  exceptions". Elapsed time must never decide over a recording. **Exception since #290 (2026-12-15):** does **not** apply on a numeric field
+   (`TYPE_CLASS_NUMBER|PHONE|DATETIME`): the bind hands the field over via
+   `switchInputMethod`, `AutoStartPolicy.entryAction` gets
+   `fieldAcceptsDictation = false` and returns `NONE` in every state — the take
+   stays PAUSED and is continued on the next text field of the same app.
+- **A foreign app ends the recording via the existing #113 path.**
+  Different target package → `FRESH_START`: `cancel()` (copies already transcribed
+  fragments to the clipboard + toast) and a fresh empty recording.
+  That replaces #134's FIELD comparison for PAUSED: a different field of the SAME app
+  is still "my own dictation" and is continued.
+- **The only remaining state is the target package.** When pausing, the controller remembers
+  `callerPackage` (`pausedPackage()`), clears it in
+  `resume()`/`cancel()`/`stopAndTranscribe()` and writes it into the
+  EXISTING process-death snapshot (`cacheDir/session.meta`, additive and
+  nullable — a pre-#192 snapshot still parses and falls back to the last
+  served field). No Workbench entry, no journal session, no
+  further state.
+- **Deliberately NO `PauseReason` taxonomy.** A first draft had an enum
   (`USER_PAUSE`/`KEYBOARD_SWITCH`/`KEYBOARD_DISMISSED`) plus
-  `SALVAGE_AND_FRESH`. Nach der finalen Regel entscheidet der Grund NICHTS
-  mehr — „dieselbe App → weiter, fremde App → retten" gilt für jeden Pause-Pfad
-  — und ein Typ ohne Entscheidung ist totes Gewicht. Entfernt (Owner: „do not
-  keep a taxonomy that carries no decision"). Was bleibt: `AutoStartPolicy`
-  bekommt nur noch `(state, sameTarget, permission)` → `RESUME` /
-  `FRESH_START` / `NONE`; der Grund steht als reines Label in der bestehenden
-  `pause cause=… pkg=…`-Zeile in `ime-lifecycle.log` (kein neuer Stream).
-- **Ein verschwindendes Tastaturfenster pausiert eine laufende Aufnahme.**
-  Bisher lief sie unsichtbar weiter (gemessen `20:13:36 onWindowHidden
-  state=RECORDING`); jetzt pausiert `onWindowHidden`/`onFinishInputView` — aber
-  nur ohne Rotationssignal (`configChangeInProgress`, frisches `RotationGate`),
-  sonst würde jedes Drehen die Aufnahme anhalten (#83, Oplus-Rebind-Sturm).
-  `ImeStartDecision` bleibt unverändert; der verzögerte PROVISIONAL_FREEZE-
-  Resume (500 ms) ruft jetzt DIESELBE Entscheidung statt unbedingt `resume()`.
-- **Restore ist kein FREEZE-Fall mehr.** `ImeStartDecision` verliert den
-  `restored`-Parameter: „always continue, no exceptions" heißt, dass auch eine
-  aus dem Snapshot wiederhergestellte Aufnahme beim ERSTEN Bind entschieden wird
-  (gleiche App → weiter). Nur die Rotation friert weiter ein — dort ist die
-  Session lebendig und der Bind eine Neuerzeugung, keine Rückkehr.
-- **Der Post-Send-Park endet mit der Tastatur.** „if after send I close the IME
+  `SALVAGE_AND_FRESH`. After the final rule the reason decides NOTHING
+  any more — "same app → continue, foreign app → salvage" applies to every pause path
+  — and a type without a decision is dead weight. Removed (owner: "do not
+  keep a taxonomy that carries no decision"). What remains: `AutoStartPolicy`
+  gets only `(state, sameTarget, permission)` → `RESUME` /
+  `FRESH_START` / `NONE`; the reason stands as a pure label in the existing
+  `pause cause=… pkg=…` line in `ime-lifecycle.log` (no new stream).
+- **A disappearing keyboard window pauses a running recording.**
+  Previously it kept running invisibly (measured `20:13:36 onWindowHidden
+  state=RECORDING`); now `onWindowHidden`/`onFinishInputView` pauses — but
+  only without rotation signal (`configChangeInProgress`, fresh `RotationGate`),
+  otherwise every rotation would stop the recording (#83, Oplus rebind storm).
+  `ImeStartDecision` remains unchanged; the delayed PROVISIONAL_FREEZE
+  resume (500 ms) now calls the SAME decision instead of unconditionally `resume()`.
+- **Restore is no longer a FREEZE case.** `ImeStartDecision` loses the
+  `restored` parameter: "always continue, no exceptions" means that a
+  recording restored from the snapshot is also decided on the FIRST bind
+  (same app → continue). Only rotation still freezes — there the
+  session is alive and the bind is a re-creation, not a return.
+- **The post-send park ends with the keyboard.** "if after send I close the IME
   with nav, and then tap to edit text, it should just start a new dictation" —
-  `PostSendParkingPolicy.Event.DISMISSED` hebt den Park auf (vorher hielt er
-  ihn); für die stehende Tastatur bleibt #177 unverändert.
-- **Der Park sieht nicht mehr wie eine tiefe Pause aus.** ↺ trägt
-  `ime_new_take_desc` („New take"), Send bleibt disabled, der Timer bleibt
-  versteckt; eine echte Pause zeigt gepufferte Zeit und aktives Send. Keine
-  Layout-Änderung, keine Farbe. (**Am 2026-11-24 durch #201/#204 überholt:** der
-  Timer ist seit dem #192-Nachtrag sichtbar auf `0:00`, und eine Stage-Zeile gibt
-  es nicht mehr.)
-- **Bewusste Konsequenz (Owner-Entscheid, kein Versehen):** eine am Vortag
-  pausierte Aufnahme kann an eine viel spätere Diktat-Session in derselben App
-  anschließen. Das ist der Preis von „always continue, no exceptions".
-- **Tests:** +18 (`:app` 642 → 660): `AutoStartPolicyTest` als Matrix,
-  `ImePauseEntryTest` (11: Schließen → gleiche App; fremde App → Rettung +
-  frisch; Restore → gleiche App; anderes Feld derselben App; X × Pause-Knopf;
-  Rotationssturm; Hide-RECORDING; Park-Ende beim Schließen; Park vs. Pause),
-  `VoiceSessionControllerTest` +5 (Ziel gemerkt/gelöscht/Snapshot-Roundtrip),
-  `ImeStartDecisionTest` (Restore fällt nicht mehr unter FREEZE),
-  `PostSendParkingPolicyTest` (DISMISSED hebt auf). **Kein Version bump** — die
-  App bleibt 1.5.1 / 10501.
+  `PostSendParkingPolicy.Event.DISMISSED` clears the park (previously it held
+  it); for the standing keyboard #177 remains unchanged.
+- **The park no longer looks like a deep pause.** ↺ carries
+  `ime_new_take_desc` ("New take"), Send stays disabled, the timer stays
+  hidden; a real pause shows buffered time and active Send. No
+  layout change, no colour. (**Superseded on 2026-11-24 by #201/#204:** since
+  the #192 addendum the timer is visible at `0:00`, and there is
+  no stage line any more.)
+- **Deliberate consequence (owner decision, not an oversight):** a recording
+  paused the day before can join a much later dictation session in the same app.
+  That is the price of "always continue, no exceptions".
+- **Tests:** +18 (`:app` 642 → 660): `AutoStartPolicyTest` as matrix,
+  `ImePauseEntryTest` (11: closing → same app; foreign app → salvage +
+  fresh; restore → same app; different field of the same app; X × pause button;
+  rotation storm; hide RECORDING; park end on close; park vs. pause),
+  `VoiceSessionControllerTest` +5 (target remembered/deleted/snapshot round-trip),
+  `ImeStartDecisionTest` (restore no longer falls under FREEZE),
+  `PostSendParkingPolicyTest` (DISMISSED clears). **No version bump** — the
+  app stays 1.5.1 / 10501.
 
-## 2026-11-23: #118 Phase C — ein Rebind überspringt identische Arbeit, statt sie zu wiederholen
+## 2026-11-23: #118 Phase C — a rebind skips identical work instead of repeating it
 
-Eine Drehung liefert auf Oplus einen Rebind-**Sturm** (mehrere
-`onStartInputView → onConfigurationChanged → onFinishInputView`-Zyklen auf
-derselben Instanz; PITFALLS). Die Session übersteht ihn seit #113
-(`ImeStartDecision` FREEZE) — sichtbar unschön blieb die ARBEIT pro Zyklus:
-`applyUiState` malte jeden Knopf neu, `startMicForeground` betrat erneut
-`startForeground`, `updateNotification` schrieb die Notification neu, und
-`setFlashing` startete die Atem-Animation des Mic-Knopfs neu — `startBreathing()`
-cancelt den `ValueAnimator` und erzeugt ihn neu, die Phase sprang also auf
-jedem Zyklus zurück. Das war der auffälligste Koller („far from clean").
-Phase C ist reines Koaleszieren: identische Arbeit wird übersprungen. Am
-TEXT-Einfügen ändert sich nichts (`commitWithSpacing`, `pendingResult`, die
-#113-Salvage und die #186-Rescue-Pfade sind unberührt) und daran, WAS
-gerendert wird, ebenfalls nicht — nur ob eine identische Wiederholung läuft.
+A rotation delivers a rebind **storm** on Oplus (several
+`onStartInputView → onConfigurationChanged → onFinishInputView` cycles on
+the same instance; PITFALLS). The session has survived it since #113
+(`ImeStartDecision` FREEZE) — what remained visibly ugly was the WORK per cycle:
+`applyUiState` repainted every button, `startMicForeground` entered
+`startForeground` again, `updateNotification` rewrote the notification, and
+`setFlashing` restarted the mic button's breathing animation — `startBreathing()`
+cancels the `ValueAnimator` and creates a new one, so the phase jumped
+back on every cycle. That was the most conspicuous hitch ("far from clean").
+Phase C is pure coalescing: identical work is skipped. Nothing changes at
+TEXT insertion (`commitWithSpacing`, `pendingResult`, the
+#113 salvage and the #186 rescue paths are untouched), nor in WHAT is
+rendered — only in whether an identical repetition runs.
 
-- **Eine reine Policy, vier Fragen.** `service/RebindChurn` (Android-frei,
-  Tabellentest `RebindChurnTest`): `render(previous, next)` über eine
-  `UiSignature` (`state`, `postSendParked`, `llmForcedOff` — genau die Eingaben,
-  die `applyUiState` liest), `notify(previousText, nextText)`,
-  `assertForeground(alreadyAsserted)` und `startBreath(currentlyFlashing,
-  nextFlashing)`. Jede Funktion antwortet für eine UNVERÄNDERTE Eingabe `false`;
-  übersprungen werden kann also nur die identische Wiederholung, nie eine echte
-  Änderung.
-- **Der Render hängt an einer Signatur, eine neue View malt immer.** In
-  `onCreateInputView` läuft `invalidateUiRender()` vor dem terminalen
-  `applyUiState()`, deshalb malt jede neu erzeugte View genau einmal (auch nach
-  einer Rotation). Der Preis: beim Skip laufen `updateRecTimer` und
-  `updateLanguageEnabled` nicht mit — der Tick postet sich selbst weiter (er
-  kehrt nur bei nicht-RECORDING zurück), und `refreshQuickSettings` (jeder Bind)
-  ruft `updateLanguageEnabled` ohnehin auf.
-- **Der FREEZE-Re-Assert ist jetzt per-Instanz.** `startMicForeground`
-  überspringt `ServiceCompat.startForeground`, wenn DIESE Instanz den
-  Mikrofon-FGS schon hält (`foregroundAsserted`, gesetzt NACH dem erfolgreichen
-  Call, gelöscht im `catch` und in `stopMicForeground`). Die alte Begründung
-  („die vorige Instanz kann gestorben sein") gilt genau für eine NEUE Instanz —
-  deren Flag startet `false`. Weil ein Assert seine eigene Notification
-  mitbringt, zählt er als `fgs` und nie zusätzlich als `notify`.
-- **Die Notification folgt dem TEXT, nicht dem Ereignis.**
-  `lastNotificationText` (gelöscht in `stopMicForeground`) verhindert den
-  identischen Post; der Skip-Pfad des FGS repariert nur den Text — nach einer
-  gescheiterten Session stünde sonst „processing" über einer erneuten Aufnahme.
-- **Die Atem-Animation wird nur bei echter Zustandsänderung angefasst.**
-  `startBreathing()` erhöht `breathStarts`; der Zähler ist der Beweis, dass ein
-  Zyklus sie NICHT neu startet.
-- **Gemessen im BESTEHENDEN Strom — kein neuer Kanal.** Die
-  `onStartInputView`-Zeile in `ime-lifecycle.log` endet jetzt auf
-  `churn=render:<r> fgs:<f> notify:<n> breath:<b>`; die vier `internal var`-
-  Zähler werden direkt nach dem Log genullt, jede Zeile beschreibt also das
-  Intervall, das gerade endete. Eine identische Wiederholung schreibt
-  `churn=render:0 fgs:0 notify:0 breath:0`; die erste Zeile nach einer neuen
-  View trägt `render:1` (der Pflicht-Anstrich).
-- **Abgrenzung.** Eine IME kann die Drehung nicht verhindern (siehe „Rotation
-  cannot be blocked by an IME" unten) — Phase C macht den Sturm billig, nicht
-  unsichtbar. Phase B ist an #190 übergeben (Nachtrag im Phase-A-Eintrag).
-- **Tests:** +14 (`RebindChurnTest` ×11 Tabellenfälle; `ImeRebindChurnTest` ×3 —
-  die Trace-Zeile mit `churn=render:0 …` für die zweite Bindung, die
-  `fgs`/`notify`-Koaleszenz samt echter Textänderung, und ein ECHTER
-  RECORDING-Rebind, der die Atem-Animation nicht neu startet). Suite 1001 grün
-  (12 skipped), `lintDebug` sauber, `assembleRelease` grün, kein Versions-Bump.
+- **One pure policy, four questions.** `service/RebindChurn` (Android-free,
+  table test `RebindChurnTest`): `render(previous, next)` over a
+  `UiSignature` (`state`, `postSendParked`, `llmForcedOff` — exactly the inputs
+  `applyUiState` reads), `notify(previousText, nextText)`,
+  `assertForeground(alreadyAsserted)` and `startBreath(currentlyFlashing,
+  nextFlashing)`. Every function answers `false` for an UNCHANGED input;
+  so only identical repetition can be skipped, never a real
+  change.
+- **Render hangs on a signature, a new view always paints.** In
+  `onCreateInputView`, `invalidateUiRender()` runs before the terminal
+  `applyUiState()`, so every newly created view paints exactly once (also after
+  a rotation). The price: on skip, `updateRecTimer` and
+  `updateLanguageEnabled` do not run along — the tick keeps posting itself (it
+  returns only when not RECORDING), and `refreshQuickSettings` (every bind)
+  calls `updateLanguageEnabled` anyway.
+- **The FREEZE re-assert is now per-instance.** `startMicForeground`
+  skips `ServiceCompat.startForeground` when THIS instance already holds the
+  microphone FGS (`foregroundAsserted`, set AFTER the successful
+  call, cleared in `catch` and in `stopMicForeground`). The old rationale
+  ("the previous instance may have died") applies exactly to a NEW instance —
+  its flag starts `false`. Because an assert brings its own notification,
+  it counts as `fgs` and never additionally as `notify`.
+- **The notification follows the TEXT, not the event.**
+  `lastNotificationText` (cleared in `stopMicForeground`) prevents the
+  identical post; the FGS skip path only repairs the text — after a
+  failed session "processing" would otherwise stand over a new recording.
+- **The breathing animation is touched only on a real state change.**
+  `startBreathing()` increments `breathStarts`; the counter is the proof that a
+  cycle does NOT restart it.
+- **Measured in the EXISTING stream — no new channel.** The
+  `onStartInputView` line in `ime-lifecycle.log` now ends with
+  `churn=render:<r> fgs:<f> notify:<n> breath:<b>`; the four `internal var`
+  counters are zeroed directly after the log, so every line describes
+  the interval that just ended. An identical repetition writes
+  `churn=render:0 fgs:0 notify:0 breath:0`; the first line after a new
+  view carries `render:1` (the mandatory paint).
+- **Boundary.** An IME cannot prevent rotation (see "Rotation
+  cannot be blocked by an IME" below) — Phase C makes the storm cheap, not
+  invisible. Phase B is handed over to #190 (addendum in the Phase A entry).
+- **Tests:** +14 (`RebindChurnTest` ×11 table cases; `ImeRebindChurnTest` ×3 —
+  the trace line with `churn=render:0 …` for the second bind, the
+  `fgs`/`notify` coalescing including a real text change, and a REAL
+  RECORDING rebind that does not restart the breathing animation). Suite 1001 green
+  (12 skipped), `lintDebug` clean, `assembleRelease` green, no version bump.
 
-## 2026-11-22: #186 — ein Raw-Rescue ist KEINE Fertigstellung; ein leeres Rescue wird nie eingefügt
+## 2026-11-22: #186 — a raw rescue is NO completion; an empty rescue is never inserted
 
-Der Gerätetest des #186-Fluges (Samsung SM-A032F, Flugmodus an, Raw-Modus an,
-Release `147d404`) hat den Kern des Features widerlegt: die Session war komplett
-offline, alle Fragmente scheiterten — und `runTranscription` lieferte trotzdem
-`Result.success("")`. Der Erfolgs-Zweig von `stopAndTranscribe` markierte die
-Journal-Session als fertig und löschte sie; die IME fügte einen leeren String ein
-und sagte nichts. Weder Workbench noch Toast: das Diktat war weg, obwohl das
-Feature „nichts geht verloren" heißt. Vier Regeln, die daraus folgen.
+The device test of the #186 flight (Samsung SM-A032F, aeroplane mode on, raw mode on,
+release `147d404`) refuted the core of the feature: the session was completely
+offline, all fragments failed — and `runTranscription` still returned
+`Result.success("")`. The success branch of `stopAndTranscribe` marked the
+journal session as done and deleted it; the IME inserted an empty string
+and said nothing. Neither Workbench nor toast: the dictation was gone, although the
+feature is called "nothing gets lost". Four rules follow from this.
 
-- **Completed + Delete nur ohne Rescue.** `journal.markCompleted(sid)` und
-  `discardFragmentSession()` laufen im Erfolgs-Zweig nur, wenn
-  `rescuePartial == null` ist. Ein Rescue behält seine Journal-Session (alle
-  Fragmente bleiben PENDING mit ihrer aufgezeichneten Fehlerklasse), damit
-  `recoverableSessions()` sie als unfertiges Diktat listet und der Grund sichtbar
-  bleibt. Der Speicher-Cache (Transcriber/Preparer) fällt wie bisher — die
-  Journalkopie ist die dauerhafte, nicht `cacheDir`. Damit ist ein Rescue
-  ausdrücklich KEIN `completedAtMs`-Fall, obwohl Text geliefert wurde: geliefert
-  ≠ fertig.
-- **Der Grund reist mit dem Event.** `Event.PartialInfo` trägt additiv und
-  defaulted `failure: SttFailure?` und `message: String?` (beide mit Default,
-  jede bestehende Konstruktion kompiliert unverändert). Ein Beobachter kann
-  dadurch sagen, WARUM gerettet wurde (OFFLINE vs. 410), statt nur „irgendwas
-  fehlt". `deliver()` konsumiert das Feld weiterhin genau einmal.
-- **Ein leeres Rescue wird NIE eingefügt — und ist nie stumm.** Die IME fügt
-  den Text nur ein, wenn er nicht leer ist, und zeigt IMMER genau EINEN Toast:
-  Hinweis der Fehlerklasse (`SttFailureText.resFor`) + technischer Grund +
-  `ime_rescue_saved` („The recording is saved in the Workbench — Retry STT
-  there."). Kein zusätzlicher generischer Fehler-Toast — das Diktat ist
-  gespeichert, nur nicht vollständig transkribiert.
-- **Der delegierte Mic-Pfad stimmt zu.** `PolishedRecognitionService` meldet ein
-  Rescue mit leerem Text als `error` (Grund über `mapRecognitionError`) statt als
-  leeren `results`-Erfolg — und ruft dabei ausdrücklich NICHT
-  `controller.cancel()`: das würde über `discardFragmentSession()` genau das
-  Journal löschen, das der Rescue gerettet hat.
-- **Die Workbench-Retry-STT ist der Fertigstellungsweg.** Ein gerettetes Diktat
-  kann nur dort vollständig werden (bzw. nach dem nächsten Netzanlauf
-  automatisch), weil die IME-Session mit dem Rescue endet. Der saubere Erfolg
-  bleibt unverändert (Completed + Delete) — beide Hälften sind durch
-  Controller-Tests gepinnt, nicht nur die neue.
+- **Completed + delete only without rescue.** `journal.markCompleted(sid)` and
+  `discardFragmentSession()` run in the success branch only when
+  `rescuePartial == null`. A rescue keeps its journal session (all
+  fragments remain PENDING with their recorded failure class), so
+  `recoverableSessions()` lists it as an unfinished dictation and the reason stays visible.
+  The memory cache (transcriber/preparer) drops as before — the
+  journal copy is the durable one, not `cacheDir`. Thus a rescue is
+  expressly NOT a `completedAtMs` case, although text was delivered: delivered
+  ≠ done.
+- **The reason travels with the event.** `Event.PartialInfo` carries additively and
+  defaulted `failure: SttFailure?` and `message: String?` (both with default,
+  every existing construction compiles unchanged). An observer can
+  thus say WHY a rescue happened (OFFLINE vs. 410) instead of only "something
+  is missing". `deliver()` still consumes the field exactly once.
+- **An empty rescue is NEVER inserted — and is never silent.** The IME inserts
+  the text only if it is not empty, and ALWAYS shows exactly ONE toast:
+  failure-class hint (`SttFailureText.resFor`) + technical reason +
+  `ime_rescue_saved` ("The recording is saved in the Workbench — Retry STT
+  there."). No additional generic error toast — the dictation is
+  saved, just not fully transcribed.
+- **The delegated mic path agrees.** `PolishedRecognitionService` reports a
+  rescue with empty text as `error` (reason via `mapRecognitionError`) instead of as
+  an empty `results` success — and expressly does NOT call
+  `controller.cancel()`: that would delete, via `discardFragmentSession()`, exactly the
+  journal the rescue saved.
+- **The Workbench Retry STT is the completion path.** A rescued dictation
+  can become complete only there (or automatically after the next network run),
+  because the IME session ends with the rescue. Clean success
+  remains unchanged (Completed + delete) — both halves are pinned by
+  controller tests, not only the new one.
 
-## 2026-11-22: #186 — das Gate liest VALIDATED, der Reconnect ist Vordergrund-only, und ein Offline-Diktat ist ein Zustand, kein Fehler
+## 2026-11-22: #186 — the gate reads VALIDATED, reconnect is foreground-only, and an offline dictation is a state, not an error
 
-Ein Diktat, das ohne benutzbares Netz aufgenommen wurde, ist kein Fehlschlag: es
-wird nicht gefragt, das Fragment wird als `OFFLINE` festgehalten, die Session
-bleibt als unfertiges Diktat mit Grund im Ring — und sie transkribiert, sobald
-das Netz zurück ist. Sechs Entscheidungen, alle mit dem Owner abgestimmt
-(Datenschutz und Akku: nichts lädt im Hintergrund).
+A dictation recorded without usable network is not a failure: nothing is
+asked, the fragment is recorded as `OFFLINE`, the session
+remains in the ring as an unfinished dictation with a reason — and it transcribes once
+the network is back. Six decisions, all agreed with the owner
+(privacy and battery: nothing uploads in the background).
 
-- **Das Gate liest `NET_CAPABILITY_VALIDATED`, nicht „connected".** Ein
-  Captive Portal oder ein WLAN ohne Upstream ist verbunden und trotzdem nicht
-  benutzbar; VALIDATED ist genau das Signal, mit dem auch das OS routet. Die
-  Abfrage (`network/AndroidNetworkStatus`) ist ein reiner Lesezugriff über
-  `activeNetwork → getNetworkCapabilities`, jeder `null`-Schritt ist `false` —
-  im Zweifel wird gespeichert statt gesendet. Kein neuer Permission:
-  `ACCESS_NETWORK_STATE` steht seit immer im Manifest.
-- **Ein Ort, zwei Konsumenten.** `SttRequestRunner` und
-  `TranscriptionPipeline` bekommen `isOnline: () -> Boolean = { true }` (Default
-  hält jeden bestehenden Aufrufer unverändert); `PolishedRecognitionApp` injiziert
-  EINEN Lambda, den Live-Pfad, `JournalReplay` und den Legacy-Chunk-Pfad
-  gemeinsam teilen. Geprüft wird mit `NetworkGate.shouldAttempt` — eine
-  nicht-suspendierende Momentaufnahme, keine Callback-Registrierung pro Fragment
-  (siehe PITFALLS).
-- **`OFFLINE` ist eine Klasse, kein Fehlertext.** `SttFailure.OFFLINE` schlägt
-  jeden anderen Input (kein Request ging raus, also beschreibt kein Status und
-  keine Exception die Lage besser); `attemptsFor(OFFLINE) = 1` ist per Vertrag
-  unerreichbar und existiert nur, damit die Tabelle total bleibt. Der Runner gibt
-  die Klasse VOR jedem Log/Record zurück — ein gated Fragment erzeugt weder
-  `stt-upload` noch `stt-latency`, weil nichts rausging. Stirbt eine Verbindung
-  MITTEN im Request, wird das Gate erneut gelesen: Netz weg → OFFLINE, sonst
-  bleibt es das #183-TRANSIENT.
-- **Der Session-Latch zählt OFFLINE mit.** `FragmentTranscriber.blockedFailure`
-  kennt jetzt AUTH, BUDGET und OFFLINE: ein 3-Fragment-Diktat offline kostet
-  NULL Requests, jedes Fragment landet PENDING mit Klasse `OFFLINE` und seinem
-  komponierten Upload im Journal — nichts wird still verworfen.
-- **Reconnect ist Vordergrund-only.** Kein Service, kein WorkManager, kein
-  Hintergrund-Upload: `network/ReconnectMonitor` (`registerDefaultNetworkCallback`)
-  wird von der Workbench in `onResume` gestartet und in `onPause` gestoppt.
-  Gefeuert wird nur auf der KANTE (`reconnectFires(validated,
-  previouslyValidated) = validated && !previouslyValidated`), weil
-  `onCapabilitiesChanged` für dasselbe Netz mehrfach kommt — sonst startet jeder
-  Wiederholungs-Callback einen Recovery-Lauf. Die Edge-Regel ist pur und liegt in
-  `NetworkGate`, damit Test und Produktion dieselbe Regel benutzen. Dazu die
-  beiden anderen Wege: der nächste Workbench-Eintritt und der manuelle
-  Retry STT — auch ohne Callback heilt also jede Session.
-- **KEINE Altersregel im Journal.** Das 256-MB-Cap hält alles, nichts läuft ab,
-  also kann nichts still verschwinden — die Forderung des Issues („entweder
-  behalten oder mit dokumentiertem Grund verwerfen") ist durch BEHALTEN erfüllt.
-  Ein `offline_expired`-Grund existiert bewusst nicht: er hätte eine zweite
-  Verwerfungsart eingeführt, für die es keinen Anlass gibt.
-- **Kein neues UI.** Der Ring aus #188 rendert den Grund aus `RecoveryReason`;
-  #186 liefert nur `Kind.OFFLINE` (auto-retryable, „Offline — saved, will
-  transcribe when online") und die IME-Zeile `ime_stt_offline`. Der geparkte
-  IME-Zustand nach einem Fehlschlag bleibt unverändert — kein neuer
-  Controller-State.
-- **Der LLM-Call ist genauso gated.** Offline liefert die Pipeline
-  `SttFailure.OFFLINE` und speichert den ROHEN Text (`PipelineOutcome.rawText`) —
-  die Hälfte, die die Aufnahme gekostet hat, geht nie verloren; beides,
-  `finishTranscription` und das manuelle `polish`.
-- **Verworfen:** ein Hintergrund-Upload (Datenschutz/Akku und ein zweiter,
-  unsichtbarer Schreiber auf denselben Provider), eine persistierte
-  Offline-Queue (das Journal IST die Queue), und eine Altersregel für unfertige
-  Sessions.
+- **The gate reads `NET_CAPABILITY_VALIDATED`, not "connected".** A
+  captive portal or a Wi-Fi without upstream is connected and still not
+  usable; VALIDATED is exactly the signal with which the OS routes too. The
+  query (`network/AndroidNetworkStatus`) is a pure read via
+  `activeNetwork → getNetworkCapabilities`, every `null` step is `false` —
+  in doubt it is saved instead of sent. No new permission:
+  `ACCESS_NETWORK_STATE` has been in the manifest since forever.
+- **One place, two consumers.** `SttRequestRunner` and
+  `TranscriptionPipeline` get `isOnline: () -> Boolean = { true }` (the default
+  keeps every existing caller unchanged); `PolishedRecognitionApp` injects
+  ONE lambda that live path, `JournalReplay` and the legacy chunk path
+  share. It is checked with `NetworkGate.shouldAttempt` — a
+  non-suspending snapshot, no callback registration per fragment
+  (see PITFALLS).
+- **`OFFLINE` is a class, not an error text.** `SttFailure.OFFLINE` beats
+  every other input (no request went out, so no status and
+  no exception describes the situation better); `attemptsFor(OFFLINE) = 1` is unreachable by contract
+  and exists only so the table stays total. The runner returns
+  the class BEFORE every log/record — a gated fragment creates neither
+  `stt-upload` nor `stt-latency`, because nothing went out. If a connection
+  dies MID-request, the gate is read again: network gone → OFFLINE, otherwise
+  it remains the #183 TRANSIENT.
+- **The session latch counts OFFLINE too.** `FragmentTranscriber.blockedFailure`
+  now knows AUTH, BUDGET and OFFLINE: a 3-fragment dictation offline costs
+  ZERO requests, every fragment ends up PENDING with class `OFFLINE` and its
+  composed upload in the journal — nothing is silently discarded.
+- **Reconnect is foreground-only.** No service, no WorkManager, no
+  background upload: `network/ReconnectMonitor` (`registerDefaultNetworkCallback`)
+  is started by the Workbench in `onResume` and stopped in `onPause`.
+  It fires only on the EDGE (`reconnectFires(validated,
+  previouslyValidated) = validated && !previouslyValidated`), because
+  `onCapabilitiesChanged` arrives several times for the same network — otherwise every
+  repeat callback would start a recovery run. The edge rule is pure and lives in
+  `NetworkGate`, so test and production use the same rule. Plus the
+  two other paths: the next Workbench entry and the manual
+  Retry STT — so even without callback every session heals.
+- **NO age rule in the journal.** The 256 MB cap holds everything, nothing expires,
+  so nothing can silently disappear — the issue's demand ("either
+  keep or discard with documented reason") is fulfilled by KEEPING.
+  An `offline_expired` reason deliberately does not exist: it would have introduced a second
+  discard kind for which there is no occasion.
+- **No new UI.** The ring from #188 renders the reason from `RecoveryReason`;
+  #186 supplies only `Kind.OFFLINE` (auto-retryable, "Offline — saved, will
+  transcribe when online") and the IME line `ime_stt_offline`. The parked
+  IME state after a failure remains unchanged — no new
+  controller state.
+- **The LLM call is gated just the same.** Offline, the pipeline returns
+  `SttFailure.OFFLINE` and saves the RAW text (`PipelineOutcome.rawText`) —
+  the half that the recording cost is never lost; both
+  `finishTranscription` and the manual `polish`.
+- **Rejected:** a background upload (privacy/battery and a second,
+  invisible writer to the same provider), a persisted
+  offline queue (the journal IS the queue), and an age rule for unfinished
+  sessions.
 
-## 2026-11-20: #182 — Das Journal hält den KOMPONIERTEN Upload, nicht das nackte Fragment
+## 2026-11-20: #182 — the journal holds the COMPOSED upload, not the bare fragment
 
-Ein Diktat ist unwiederbringliche Arbeit; der Recovery-Vertrag darf nicht am
-Retention-Slider oder an `cacheDir` hängen. Das Journal ist deshalb ein eigener
-Store unter `filesDir/journal/<sessionId>/`, kein Anhängsel des Evidence-Stores.
+A dictation is irrecoverable work; the recovery contract must not depend on the
+retention slider or on `cacheDir`. The journal is therefore its own
+store under `filesDir/journal/<sessionId>/`, not an appendage of the evidence store.
 
-- **Komponierter Upload statt nacktem Fragment:** Der Pre-roll kostet ~1 s pro
-  Fragment (~2 %), macht aber jeden Retry **byte-identisch** zum ersten Versuch
-  — genau die Eigenschaft, auf der #184 (idempotente Uploads) aufsetzt — und
-  befreit ein späteres Re-Run (#185) von Pre-rolls, die im Cache nicht mehr
-  existieren.
-- **Journal ≠ Evidence-Store:** `AudioEvidenceStore` ist ein forensisches
-  Archiv, gesteuert vom Slider, kopiert nach `externalFilesDir` (adb-lesbar).
-  Das Journal ist der Recovery-Vertrag, immer an, in `filesDir`. Zwei Zwecke,
-  zwei Stores — kein gemeinsames Retention-Modell.
-- **Der Fragment-Root bleibt in `cacheDir`:** Ein Umzug des Preparers nach
-  `filesDir` wäre billiger (keine Doppelkopie), würde aber den Working Set mit
-  dem Durability-Record mischen; `startFragmentPreparation` prunt das
-  Verzeichnis auf **eine** Session und würde damit eine unfertige Diktatur
-  löschen.
-- **Kein Age-Cap, nur ein Size-Cap (256 MB):** Unfertige Arbeit nach Alter zu
-  löschen ist genau das Fenster, in dem der Nutzer handeln müsste; die
-  Reihenfolge ist oldest-first, die neueste (und eine benannte Live-)Session
-  überlebt immer, jede Räumung wird geloggt.
-- **Kein Scanner in #182:** `unfinishedSessions()` ist bewusst NICHT gebaut —
-  die Kaltstart-Erkennung gehört zur Recovery-UI (#185), die als einzige weiß,
-  was sie anzeigen will.
-- **`SessionDirTime` extrahiert:** Evidence-Store und Journal ordnen ihre
-  Session-Verzeichnisse nach derselben #132-Regel; die private Kopie im
-  Evidence-Store wurde zur gemeinsamen Klasse, `AudioEvidenceStoreTest` blieb
-  als Regressionsbeweis grün.
+- **Composed upload instead of bare fragment:** the pre-roll costs ~1 s per
+  fragment (~2%) but makes every retry **byte-identical** to the first attempt
+  — exactly the property #184 (idempotent uploads) builds on — and
+  frees a later re-run (#185) from pre-rolls that no longer exist in the cache.
+- **Journal ≠ evidence store:** `AudioEvidenceStore` is a forensic
+  archive, controlled by the slider, copied to `externalFilesDir` (adb-readable).
+  The journal is the recovery contract, always on, in `filesDir`. Two purposes,
+  two stores — no shared retention model.
+- **The fragment root stays in `cacheDir`:** moving the preparer to
+  `filesDir` would be cheaper (no double copy) but would mix the working set with
+  the durability record; `startFragmentPreparation` prunes the
+  directory to **one** session and would thereby delete an unfinished
+  dictation.
+- **No age cap, only a size cap (256 MB):** deleting unfinished work by age
+  is exactly the window in which the user would have to act; order
+  is oldest-first, the newest (and a named live) session
+  always survives, every cleanup is logged.
+- **No scanner in #182:** `unfinishedSessions()` is deliberately NOT built —
+  cold-start detection belongs to the recovery UI (#185), which alone knows
+  what it wants to display.
+- **`SessionDirTime` extracted:** evidence store and journal sort their
+  session directories by the same #132 rule; the private copy in the
+  evidence store became the shared class, `AudioEvidenceStoreTest` stayed
+  green as regression proof.
 
-## 2026-11-20: #174/#177 — Post-Send ist ein UI-Parkzustand, kein Controller-State
+## 2026-11-20: #174/#177 — post-send is a UI park state, not a controller state
 
-**[abgelöst durch #277: der Park ist GELÖSCHT (`PostSendParkingPolicy`,
-`postSendParked`, der Auto-Start-Gate). Ein erfolgreicher Send schließt die
-Tastatur per `requestHideSelf(0)`; der nächste Bind nimmt auf (F6). Der
-Controller-State-Teil unten („warum kein PAUSED") bleibt gültig.]**
+**[superseded by #277: the park is DELETED (`PostSendParkingPolicy`,
+`postSendParked`, the auto-start gate). A successful send closes the
+keyboard via `requestHideSelf(0)`; the next bind records (F6). The
+controller-state part below ("why no PAUSED") remains valid.]**
 
-Nach dem erfolgreichen Senden bleibt die Tastatur stehen (#174) — aber der
-nächste Bind startete sofort eine frische Aufnahme, weil der Auto-Start (#165)
-unverändert ansprang. #177 löst das in der IME, nicht im Controller.
+After a successful send the keyboard stays standing (#174) — but the
+next bind immediately started a fresh recording because auto-start (#165)
+kicked in unchanged. #177 solves this in the IME, not in the controller.
 
-- **Entscheidung:** die reine `service/PostSendParkingPolicy.decide(state,
-  parked, event)` plus das IME-Flag `postSendParked`, gesetzt in
-  `handleCompletedSuccess`. Die geparkte Leiste rendert ▶ (`ic_resume`,
-  enabled), Send und Flush disabled, Gear/X enabled, Timer ausgeblendet.
-- **Der Auto-Start wird ganz unterdrückt:** `requestAutoStart` steigt beim
-  geparkten Flag vor dem gesamten #165-Pfad aus, inklusive des verzögerten
-  First-Draw-Starts. ▶/Send löschen das Parken und starten eine frische
-  Aufnahme.
-- **Feldwechsel hebt das Parken auf** (`onStartInputView` löscht das Flag);
-  dasselbe Feld (Rotation, Ausblenden/Einblenden) bleibt geparkt; `DISMISSED`
-  ändert nichts.
-- **Warum kein Controller-State:** der Controller ist nach dem Senden echt
-  IDLE. Ein erzwungenes PAUSED würde die repo-weite Bedeutung von PAUSED
-  brechen ("Audio bereit, Resume ausstehend", #67/#84/#134) und könnte eine
-  bereits ausgelieferte Diktierung wiederbeleben.
-- **Verworfen:** (a) Controller-Zustand PAUSED — verworfen; (b) IDLE lassen
-  und nur den Auto-Start gaten — verworfen, weil die Leiste dann "senden/
-  aufnehmen" statt "▶ startet neu" suggeriert.
-- **Preis:** das Flag ist Instance-State und stirbt mit dem IME-Service — ein
-  Service-Tod nach dem Senden verhält sich beim nächsten Bind wie vor #177.
-  ▶ ist akustisch ein Neustart; die Content-Description bleibt
+- **Decision:** the pure `service/PostSendParkingPolicy.decide(state,
+  parked, event)` plus the IME flag `postSendParked`, set in
+  `handleCompletedSuccess`. The parked bar renders ▶ (`ic_resume`,
+  enabled), Send and Flush disabled, Gear/X enabled, timer hidden.
+- **Auto-start is suppressed entirely:** `requestAutoStart` exits with the
+  parked flag before the entire #165 path, including the delayed
+  first-draw starts. ▶/Send clear the park and start a fresh
+  recording.
+- **Field change clears the park** (`onStartInputView` clears the flag);
+  the same field (rotation, hide/show) stays parked; `DISMISSED`
+  changes nothing.
+- **Why no controller state:** after sending, the controller is really
+  IDLE. A forced PAUSED would break the repo-wide meaning of PAUSED
+  ("audio ready, resume pending", #67/#84/#134) and could revive
+  an already delivered dictation.
+- **Rejected:** (a) controller state PAUSED — rejected; (b) leave IDLE
+  and gate only auto-start — rejected, because the bar would then suggest "send/
+  record" instead of "▶ starts new".
+- **Price:** the flag is instance state and dies with the IME service — a
+  service death after sending behaves on the next bind as before #177.
+  ▶ is a restart in effect; the content description remains
   `ime_resume_desc`.
 - **Tests:** `PostSendParkingPolicyTest` (12), `ImeCompletedHandoverTest`
   (3→6). **NO version bump (owner policy).**
@@ -695,7 +693,7 @@ unverändert ansprang. #177 löst das in der IME, nicht im Controller.
 ## 2026-10-10: #118 Phase A shipped — insertion breadcrumb + tagged deliveries (`99b2e46`)
 - **Choice**: The rotation partial-insertion investigation ships INSTRUMENTATION first (no behaviour change), because the owner's answer — "no send, text appeared on rotate" — has NO code path: `commitWithSpacing()` is the only editor-insertion site, and `Event.Completed` is emitted only from the live `deliver()` or the `pendingResult` re-emit in `attach()`. (a) `Event.Completed` gained `redelivered: Boolean` (came from the `pendingResult` hold after rotation, #83) and `partial: PartialInfo?` (`failedIndex`, `chunkCount` — a raw-mode rescue delivery whose joined text is incomplete by construction). (b) `pendingResult` now holds the whole `Event.Completed`, so `attach()` re-emits it with `redelivered = true`. (c) A new evidence stream `insertion.json` records every insertion: `surface` (`ime`|`service`), `reason` (`LIVE`|`REDELIVERED`|`RAW_RESCUE_PARTIAL` via the pure `service/InsertionTrace`), text `length`, origin-vs-current `FieldId` (captured at send in app-scoped `PolishedRecognitionApp.imeSessionField`) and `InputConnection` presence. The `RecognitionService` surface logs the same stream because the caller (Gboard etc.) inserts our returned result itself — the IME site cannot see that flow. (d) `rescuePartial` in the controller carries the rescue detail from `runTranscription` to `deliver`, reset per run so it cannot leak.
 - **Reason**: the owner's four answers (flow unsure; perceived no-send; raw mode varies; partial → clipboard + toast, retry = paste) leave the MECHANISM unpinned — both ranked causes (raw-rescue partial, `pendingResult` re-delivery) require a send, so shipping the Phase B delivery policy first would risk fixing the wrong thing. Phase A is cheap and makes the next repro conclusive.
-- **~~Planned next (Phase B)~~ — SUPERSEDED 2026-11-23 by #190, do not build.** Der geplante reine `InsertionDecision` am Einfügepunkt (LIVE success → COMMIT; REDELIVERED + same field → COMMIT, um #83 zu erhalten; REDELIVERED + changed field → clipboard + Toast; RAW_RESCUE_PARTIAL → clipboard + Toast) IST #190s Endklassifikation `MISMATCH` (geändertes Feld ⇒ Zwischenablage, kein Auto-Commit) plus deren Before-Window-Guard — ihn hier zu bauen würde dieselbe Policy zweimal schreiben (siehe den #190-Eintrag). Die Raw-Rescue-Hälfte von Phase B ist mit **#186** ausgeliefert (ein leeres Rescue fügt nichts ein und erklärt sich immer; ein nicht-leeres fügt ein *mit* einem Toast, der den Grund nennt). Der damals vermutete Defekt war ohnehin keine Delivery-Policy-Frage: die Berichte „partieller Text / viel fehlt" waren die #119-WAV-Pre-Roll-Regression (`580cc38`), und Phase As Breadcrumb zeigte für jede Einfügung `reason: LIVE`. **Phase C (Storm-UX) ist am 2026-11-23 ausgeliefert — siehe den `#118 Phase C`-Eintrag oben**; Phase D (On-Device-Matrix) bleibt Owner-Arbeit.
+- **~~Planned next (Phase B)~~ — SUPERSEDED 2026-11-23 by #190, do not build.** The planned pure `InsertionDecision` at the insertion point (LIVE success → COMMIT; REDELIVERED + same field → COMMIT, to preserve #83; REDELIVERED + changed field → clipboard + toast; RAW_RESCUE_PARTIAL → clipboard + toast) IS #190's final classification `MISMATCH` (changed field ⇒ clipboard, no auto-commit) plus its before-window guard — building it here would write the same policy twice (see the #190 entry). The raw-rescue half of Phase B shipped with **#186** (an empty rescue inserts nothing and always explains itself; a non-empty one inserts *with* a toast that names the reason). The defect suspected then was no delivery-policy question anyway: the reports "partial text / much missing" were the #119 WAV pre-roll regression (`580cc38`), and Phase A's breadcrumb showed `reason: LIVE` for every insertion. **Phase C (storm UX) shipped on 2026-11-23 — see the `#118 Phase C` entry above**; Phase D (on-device matrix) remains owner work.
 - **Tests**: +5 (`InsertionTraceTest` ×4; `VoiceSessionControllerTest` ×1 raw-mode rescue partial marker, plus the `redelivered` assertion in the existing stash test). Full suite green; `pre-push` hook passed.
 
 ## 2026-09-19: Pipeline failure parks as ordinary PAUSED, PCM preserved (#84, OPEN)
@@ -767,21 +765,21 @@ unverändert ansprang. #177 löst das in der IME, nicht im Controller.
 - **Not verified**: the force-stop acceptance criterion needs a device (claw has none) — owner check in HANDOFF.
 
 
-## 2026-11-29: #225 — A fixed cause heals its own residue: Auto-Retry als Ausschlussliste (AUTH/BUDGET draußen), einmal pro Prozess
+## 2026-11-29: #225 — a fixed cause heals its own residue: auto-retry as an exclusion list (AUTH/BUDGET out), once per process
 
-- **Choice**: `RecoveryReason.autoRetryable` wird von der Erlaubnisliste (`NETWORK`/`INTERRUPTED`/`OFFLINE`) zur **Ausschlussliste**: jede Failure-Klasse wird pro Prozess EINMAL auto-attempted — neu auch `PROTOCOL` und `TERMINAL`; ausgenommen bleiben nur `AUTH` (totes Token — nochmal fragen ist falsch), `BUDGET` (Spend-Wall, #75 — nochmal fragen füllt das Guthaben nicht) und `COMPLETED` (kein Fehler). Die Grenze ist das unveränderte `RecoveryCoordinator.autoAttempted` (ein Auto-Versuch pro Sitzung pro Prozess; ein App-Restart ist eine neue Chance).
-- **Reason**: Owner-Prinzip (2026-11-29, bindend): **Ein unvollständiges Diktat darf keinen bleibenden Störzustand hinterlassen, den die App selbst beseitigen kann.** Der lebende Gegenbeweis: die zwei Groq-400-Diktate von 09:25 (#224, unser eigener Bug) waren 09:53 — nach Fix und Installation — immer noch als Banner auf dem frischen Workbench-Blatt, weil `TERMINAL` nie auto-heilt und der Owner manuelles Retry-STT abgeben musste. Ein `TERMINAL`/`PROTOCOL`-Fehler kann durch unseren eigenen ausgelieferten Code geformt sein — nach dem Fix ist die Ursache obsolät, also wird die Session mit dem CURRENT Code/settings wieder abgespielt.
-- **Nicht berührt — die Ein-Auftrag-Regel (Owner, 2026-11-29, bindend):** HTTP 4xx ist ein Clientfehler und wird NIE 1:1 wiederholt. `SttRequestRunner.attemptsFor` bleibt byte-identisch (TRANSIENT 3 Versuche, alles andere 1); die #75-Body-Klassifikation und die #122-Prompt-Drop-Ausnahme (der einzige 4xx-Re-Send ist ein MODIFIZIERTER Request) stehen. Was sich ändert, ist die Session-Ebene: ein Replay durch den aktuellen Code ist ein NEUES Request-Shape nach einem Fix, keine Wiederholung eines scheiternden. Worst Case eines wirklich weiterhin kaputten Requests: ein Replay-Versuch pro Session pro Prozess, die Klasse wird neu aufgezeichnet, das Banner bleibt.
-- **Verification**: `RecoveryReasonTest` (PROTOCOL/TERMINAL → true; AUTH/BUDGET/COMPLETED → false), `RecoveryCoordinatorTest` (TERMINAL genau einmal pro Prozess, BUDGET nie), Suite forced grün, lint 0, Release auf allen drei Geräten (`525779c`). Owner-Check: Workbench öffnen → die zwei 09:25-Diktate heilen selbst durch Groq, Banner weg.
+- **Choice**: `RecoveryReason.autoRetryable` changes from an allow list (`NETWORK`/`INTERRUPTED`/`OFFLINE`) to an **exclusion list**: every failure class is auto-attempted ONCE per process — now also `PROTOCOL` and `TERMINAL`; excluded remain only `AUTH` (dead token — asking again is wrong), `BUDGET` (spend wall, #75 — asking again does not fill the balance) and `COMPLETED` (not an error). The limit is the unchanged `RecoveryCoordinator.autoAttempted` (one auto attempt per session per process; an app restart is a new chance).
+- **Reason**: Owner principle (2026-11-29, binding): **An incomplete dictation must not leave a persistent fault state that the app itself can remove.** The living counter-proof: the two Groq-400 dictations from 09:25 (#224, our own bug) were still on the fresh Workbench sheet as a banner at 09:53 — after fix and installation — because `TERMINAL` never auto-heals and the owner had to do manual Retry STT. A `TERMINAL`/`PROTOCOL` error can be shaped by our own shipped code — after the fix the cause is obsolete, so the session is replayed with the CURRENT code/settings.
+- **Untouched — the one-request rule (owner, 2026-11-29, binding):** HTTP 4xx is a client error and is NEVER repeated 1:1. `SttRequestRunner.attemptsFor` remains byte-identical (TRANSIENT 3 attempts, everything else 1); the #75 body classification and the #122 prompt-drop exception (the only 4xx re-send is a MODIFIED request) stand. What changes is the session level: a replay through the current code is a NEW request shape after a fix, not a repetition of a failing one. Worst case of a truly still-broken request: one replay attempt per session per process, the class is recorded anew, the banner stays.
+- **Verification**: `RecoveryReasonTest` (PROTOCOL/TERMINAL → true; AUTH/BUDGET/COMPLETED → false), `RecoveryCoordinatorTest` (TERMINAL exactly once per process, BUDGET never), suite forced green, lint 0, release on all three devices (`525779c`). Owner check: open Workbench → the two 09:25 dictations heal themselves through Groq, banner gone.
 
-## 2026-11-29: #226 — Leftovers never announce themselves: der Banner stirbt, Recovery läuft lautlos ab Prozessstart, eine blockierte Replay-Failure wird ehrlich benannt
+## 2026-11-29: #226 — leftovers never announce themselves: the banner dies, recovery runs silently from process start, a blocked replay failure is named honestly
 
-- **Choice**: (a) **Der Banner (#188/#191) ist GELÖSCHT** — View, Bind, Tap, Strings (`recovery_banner`, `recovery_banner_tap_to_open`, `recovery_started`), Drawable, Test; `newestLeftoverIndex` war nur sein Sprungziel und starb mit. Ein Leftover ist NUR noch eine stille Ring-Seite (erreichbar nur durch Blättern). (b) **Prozessstart ist der ERSTE Recovery-Trigger**: `PolishedRecognitionApp.startBackgroundRecovery()` (einmal pro Prozess, App-Scope, gleicher `shouldAutoRecover`-Filter und gleiche `autoAttempted`-Menge wie der Workbench-Pfad — ein Versuch pro Session pro Prozess über ALLE Trigger); Workbench-Eintritt (`onResume`) und Reconnect-Kante bleiben Trigger, aber ohne Toast. (c) **Der Auto-Pfad ist VOLLSTÄNDIG lautlos**: `Outcome` trägt `manual: Boolean`; nur der manuelle Retry STT redet (heutige Toasts unverändert), ein Auto-Outcome rescanst still — die einzige sichtbare Wirkung einer Heilung ist die verschwindende Seite. (d) **Eine blockierte Replay-Failure wird auf der Session benannt**: `JournalReplay.ReplayBlocked` (keine Provider-Konfig, keine Fragmente, fehlendes Journal-Audio — die Pfade, die NIEMALS einen Request erreichen und keinen Fragment-Record schreiben) wird vom Coordinator über das neue `FragmentJournal.markReplayFailure` in `session.json` vermerkt (`lastReplayFailure` + Zeitstempel, latest win); die When-line zieht ihn dem Klassen-Grund vor („recovery failed: fragment 0: journal audio is missing" statt einem lügenden „interrupted"). Ein Request-Failure braucht das nicht — sein Fragment-Record ist die frischere Tatsache.
-- **Reason**: Der Owner sah auf dem Pixel (aktueller #225-Stand!) das Banner „3 incomplete dictations · 00:33" — der Auto-Lauf HAT gefeuert und war an den frühen Replay-Pfaden gescheitert, ohne den Journal zu berühren: die When-line log weiter „interrupted", `autoAttempted` verbrauchte den einen Versuch still. Owner-Entscheidung (2026-11-29, bindend): **Ein unvollständiges Diktat darf sich nie als UI-Störung melden** — die #191-„unmissable"-Rule (damals richtig: die Aktionen waren unten versteckt) kippt, weil die Aktionen seit #188 auf der Seite stehen und der Banner nur noch das Störfeuer ist. Und: eine ehrliche Heilung ist stumm; wer sie toastet, stört für etwas, das der Nutzer nie bestellt hat.
-- **Tradeoff**: Ohne Banner ist eine nicht-heilbare Session nur noch durch Blättern finding — akzeptiert, der Banner war die Störung, nicht der Weg. Der Prozessstart-Trigger läuft auch, wenn die Tastatur den Prozess startet (kein Workbench-Besuch nötig); Offline schreibt er OFFLINE-Klassen bei null Requests (ehrlich, #186-Shape). Im Robolectric-Test (provider-los) blockt jeder Replay — `recordReplayFailures` ist der Test-Seam, damit die Display-Tests ihre Klassen-Gründe behalten.
-- **Verification**: `:core:test` + `:app:testDebugUnitTest` forced grün, lint 0, pre-push grün; Release auf OnePlus + Pixel (der A03 fiel mid-Run vom USB — Nachholfeile); Release `bd63136`. Owner-Check: nie wieder ein Banner; die drei Pixel-Seiten benennen ihren echten Grund.
-- **Supersedes**: die Banner-Klauseln aus #188 (D6) und #191 (#226); gebaut auf der #225-Ausschlussliste.
+- **Choice**: (a) **The banner (#188/#191) is DELETED** — view, bind, tap, strings (`recovery_banner`, `recovery_banner_tap_to_open`, `recovery_started`), drawable, test; `newestLeftoverIndex` was only its jump target and died with it. A leftover is ONLY a silent ring page any more (reachable only by paging). (b) **Process start is the FIRST recovery trigger**: `PolishedRecognitionApp.startBackgroundRecovery()` (once per process, app scope, same `shouldAutoRecover` filter and same `autoAttempted` set as the Workbench path — one attempt per session per process across ALL triggers); Workbench entry (`onResume`) and reconnect edge remain triggers, but without toast. (c) **The auto path is COMPLETELY silent**: `Outcome` carries `manual: Boolean`; only the manual Retry STT talks (today's toasts unchanged), an auto outcome rescans silently — the only visible effect of a healing is the disappearing page. (d) **A blocked replay failure is named on the session**: `JournalReplay.ReplayBlocked` (no provider config, no fragments, missing journal audio — the paths that NEVER reach a request and write no fragment record) is noted by the coordinator via the new `FragmentJournal.markReplayFailure` in `session.json` (`lastReplayFailure` + timestamp, latest wins); the when-line prefers it over the class reason ("recovery failed: fragment 0: journal audio is missing" instead of a lying "interrupted"). A request failure does not need this — its fragment record is the fresher fact.
+- **Reason**: On the Pixel (current #225 state!) the owner saw the banner "3 incomplete dictations · 00:33" — the auto run HAD fired and failed on the early replay paths without touching the journal: the when-line still logged "interrupted", `autoAttempted` silently spent the one attempt. Owner decision (2026-11-29, binding): **An incomplete dictation must never report itself as a UI disturbance** — the #191 "unmissable" rule (correct then: the actions were hidden below) flips because the actions have been on the page since #188 and the banner is only noise now. And: an honest healing is silent; whoever toasts it disturbs for something the user never ordered.
+- **Tradeoff**: Without a banner a non-healable session is findable only by paging — accepted, the banner was the disturbance, not the path. The process-start trigger also runs when the keyboard starts the process (no Workbench visit needed); offline it writes OFFLINE classes with zero requests (honest, #186 shape). In the Robolectric test (provider-less) every replay blocks — `recordReplayFailures` is the test seam so the display tests keep their class reasons.
+- **Verification**: `:core:test` + `:app:testDebugUnitTest` forced green, lint 0, pre-push green; release on OnePlus + Pixel (the A03 dropped off USB mid-run — catch-up pending); release `bd63136`. Owner check: never a banner again; the three Pixel pages name their real reason.
+- **Supersedes**: the banner clauses from #188 (D6) and #191 (#226); built on the #225 exclusion list.
 
 **Also stored elsewhere** (ambiguous placement, cross-referenced per #206):
-- [ime-field.md](ime-field.md) — „2026-12-15: #290 — der Feld-Bind gibt Ziffernfelder ab (Zahl/Telefon/Datum)"
-- [foundations.md](foundations.md) — „2026-11-24: #200 — der Retention-Default wird nicht mehr beim Lesen persistiert"
+- [ime-field.md](ime-field.md) — "2026-12-15: #290 — the field bind hands off numeric fields (number/phone/date)"
+- [foundations.md](foundations.md) — "2026-11-24: #200 — the retention default is no longer persisted on read"
