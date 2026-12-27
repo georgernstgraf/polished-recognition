@@ -13,497 +13,492 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
-*Für #333 (alle Toasts = Android-System-Toasts, eine Linien-Rolle, neue Platzhalter) siehe [foundations.md](foundations.md).*
+*For #333 (all toasts = Android system toasts, one line role, new placeholders) see [foundations.md](foundations.md).*
 
-## 2026-12-24: #334 — IME-Pause-Knopf: ruhige 30-%-Scheibe in IDLE/PAUSED, `ic_resume` gelöscht
+## 2026-12-24: #334 — IME pause button: calm 30 % disc in IDLE/PAUSED, `ic_resume` deleted
 
-- **Choice**: Die Innen-Scheibe des `PauseIndicatorDrawable` bekommt in den ruhigen Zuständen (IDLE, PAUSED) 30 % Deckung ([PulseAlphaPolicy.CALM]) in der exakten Rolle der #333-Linie: `colorForeground` des Theme-Kontexts (`themeColorStateList(android.R.attr.colorForeground).defaultColor`), nicht angenommen gleich `textColorPrimary` (Q2 am SDK geprüft: DeviceDefault aliast beide, `Theme.Material` trennt sie — das Test-Wrapper-Theme ist deshalb `Theme_Material_Light`, dessen `colorForeground` schwarz und `textColorPrimary` 87 %-Schwarz ist; der Guard `colorForeground != textColorPrimary` macht den Pin nicht vakuos). Der Ring bleibt voll deckend in `textColorPrimary` (`PauseIndicatorDrawable.RING_ALPHA = 0xFF`). IDLE zeichnet denselben Drawable wie PAUSED (byte-gleiche Ring-/Scheibenfarbe und Alpha); `ic_resume.xml` ist gelöscht, `ic_pause.xml` bleibt XML-Fallback (`android:src`, Tint). `PulseColorPolicy.target(state, calmBase, foregroundBase, pulse)`: RECORDING → rot, IDLE/PAUSED → `calmBase`, PROCESSING → `foregroundBase` (unverändert). Content-Descriptions/Click-Pfade (`ime_new_take_desc`/„New take", `ime_resume_desc`/„Resume") unverändert.
-- **Reason**: Owner-Aside/Q1/Q2 (#334): die volle 100-%-Scheibe im opaken Ring „schrie" den Owner an; gewünscht ist exakt die #333-Linienrolle bei 30 % nur für die Innen-Scheibe, der Ring bleibt wie die übrigen IME-Icons opak. Der Schnörkel (Kreis mit Pfeil, `ic_resume`) im IDLE-Zustand verschwindet; IDLE sieht aus wie PAUSED.
-- **Tradeoff**: OEM-Skins können `colorForeground` und `textColorPrimary` unabhängig überschreiben; das Design bleibt exakt `colorForeground` @ 30 % (= `@color/line`), der Ring `textColorPrimary`. `XmlColorPolicyTest` Regel 6 verbietet `R.color.line` in Kotlin — die Farbe wird über `themeColorStateList` aufgelöst, die 30 % leben in `PulseAlphaPolicy.CALM`; die Allowlist bleibt unangetastet.
-- **Verification**: Zielklassen `PulseAlphaPolicyTest`, `PulseColorPolicyTest`, `PauseIndicatorDrawableTest`, `ImeBlinkScopeTest`, `ImeThemeTest`, `ImePauseButtonLayoutTest` erzwungen grün (IDLE/PAUSED-Innenalpha 0,3/77, `innerArgb` == `@color/line`, IDLE-Drawable == PAUSED-Drawable, `Theme_Material_Light`-Guard); volle Suite/Lint/Release, vier Doku-Gates, Grep-Gates (kein `ic_resume`/↺ mehr), Screenshot-Lauf, pre-push.
-- **Owner-Check (offen, `owner-verdict`)**: hell + dunkel: im Leerlauf bei `0:00` ruhige 30-%-Scheibe im voll deckenden Ring, kein ↺; nach Pause dieselbe ruhige Scheibe, Send aktiv; nach Fortsetzen roter pulsierender Kreis; Verarbeiten pulsierender Vordergrund-Halbkreis.
+- **Choice**: The inner disc of `PauseIndicatorDrawable` gets 30 % opacity ([PulseAlphaPolicy.CALM]) in the calm states (IDLE, PAUSED) in the exact role of the #333 line: `colorForeground` of the theme context (`themeColorStateList(android.R.attr.colorForeground).defaultColor`), not assumed equal to `textColorPrimary` (Q2 checked on the SDK: DeviceDefault aliases both, `Theme.Material` separates them — the test wrapper theme is therefore `Theme_Material_Light`, whose `colorForeground` is black and `textColorPrimary` is 87 % black; the guard `colorForeground != textColorPrimary` makes the pin non-vacuous). The ring stays fully opaque in `textColorPrimary` (`PauseIndicatorDrawable.RING_ALPHA = 0xFF`). IDLE draws the same drawable as PAUSED (byte-identical ring/disc colour and alpha); `ic_resume.xml` is deleted, `ic_pause.xml` stays as XML fallback (`android:src`, tint). `PulseColorPolicy.target(state, calmBase, foregroundBase, pulse)`: RECORDING → red, IDLE/PAUSED → `calmBase`, PROCESSING → `foregroundBase` (unchanged). Content descriptions/click paths (`ime_new_take_desc`/"New take", `ime_resume_desc`/"Resume") unchanged.
+- **Reason**: Owner aside/Q1/Q2 (#334): the full 100 % disc inside the opaque ring "screamed" at the owner; desired is exactly the #333 line role at 30 % only for the inner disc, the ring stays opaque like the other IME icons. The flourish (circle with arrow, `ic_resume`) in the IDLE state disappears; IDLE looks like PAUSED.
+- **Tradeoff**: OEM skins can override `colorForeground` and `textColorPrimary` independently; the design stays exactly `colorForeground` @ 30 % (= `@color/line`), the ring `textColorPrimary`. `XmlColorPolicyTest` rule 6 forbids `R.color.line` in Kotlin — the colour is resolved via `themeColorStateList`, the 30 % live in `PulseAlphaPolicy.CALM`; the allowlist stays untouched.
+- **Verification**: Target classes `PulseAlphaPolicyTest`, `PulseColorPolicyTest`, `PauseIndicatorDrawableTest`, `ImeBlinkScopeTest`, `ImeThemeTest`, `ImePauseButtonLayoutTest` forced green (IDLE/PAUSED inner alpha 0.3/77, `innerArgb` == `@color/line`, IDLE drawable == PAUSED drawable, `Theme_Material_Light` guard); full suite/lint/release, four doc gates, grep gates (no `ic_resume`/↺ anymore), screenshot run, pre-push.
+- **Owner check (open, `owner-verdict`)**: light + dark: idle at `0:00` calm 30 % disc inside the fully opaque ring, no ↺; after pause the same calm disc, Send active; after resume red pulsing circle; processing pulsing foreground half-circle.
 
-## 2026-12-20: #308 — IME-Oberzeile als FlexRow, einzeilige Landscape-Leiste, geteilter Sprach-Dropdown, Ring volldeckend
+## 2026-12-20: #308 — IME top row as FlexRow, single-row landscape bar, shared language dropdown, fully opaque ring
 
-- **Choice**: vier Punkte aus dem Issue, Workbench als Vorbild. **(1) Oberzeile:** `ime_row_top` ist ein `ui/FlexRow` (`app:flexWrap="true"`, `space-between`); beide senkrechten Trennstriche (der anonyme nach dem Workbench-Knopf und `ime_quick_settings_divider` samt Feld/`findViewById`/Set-Visibility-Zeile) sind gelöscht. Kinder: ein `wrap_content`-Container `ime_row_head` (Workbench-Knopf + `ime_stage_text`), `ime_rec_timer`, `ime_language_spinner` (`AutoCompleteTextView`), `ime_llm`. Der Head hält den Stage-Text in PROCESSING links hinter dem Knopf — `FlexRowPolicy.positions` würde zwei sichtbare Kinder sonst an die Zeilenenden setzen; in IDLE/RECORDING/PAUSED (Head = nur Knopf, Timer sichtbar mit `0:00`/Zeit, Sprache, LLM, Stage GONE) verteilt `space-between` die vier sichtbaren Kinder. `ime_stage_text` ist `wrap_content` (nicht mehr `0dp`/weight — FlexRow misst `0dp` als 0). **(2) Landscape (Owner Q1):** neues `layout-land/ime_voice_input.xml` mit EINEM `FlexRow` (`app:flexWrap="false"`, `id ime_row_top`) über den unveränderten Transcript; alle neun Kontrollen plus Stage sind Nachkommen dieser Zeile, die fünf Bottom-Knöpfe tragen feste 48×72 dp statt `0dp`/weight, `ime_row_buttons` existiert nicht (Lint `InconsistentLayout` an beiden Wurzeln per `tools:ignore` mit Begründung). `applyTranscriptMaxHeight` misst die eine Zeile einmal (fehlendes `rowButtons` ist die Einzeilen-Struktur, kein Abbruch; nie 0/uncapped, nie doppelt). **(3) Sprache:** das IME nutzt jetzt denselben `AutoCompleteTextView` + geteilten `LanguageDropdownAdapter` wie die Workbench (Id `ime_language_spinner` behalten; `focusable=false`+`focusableInTouchMode=false` im Code UND XML, `clickable`, `cursorVisible=false`, `threshold=Int.MAX_VALUE`, Klick→`showDropDown`, `wrap_content` + `minWidth 56dp` + `ellipsize=end`, `@null` Hintergrund, explizite `@color/recording_text_primary`); Adapter-Layout ist `itemLayoutRes = ime_spinner_dropdown_item.xml` (weiß/schwarz, `language_name`-Id, kein Papierkorb) — die Workbench behält `item_language_dropdown.xml`; `ime_spinner_item.xml` ist gelöscht. Auswahl schreibt weiter `settings.targetLanguage` (`null` für `NONE_TARGET_LANGUAGE`), `refreshQuickSettings` rebuildet/seedet ohne Dropdown, `updateLanguageEnabled`/`setQuickSettingsEnabled`/`setQuickSettingsVisible` unverändert, `applyAlpha` setzt `languageSpinner?.setTextColor(base)` direkt; `silenceLangListener` bleibt nur für den LLM-Haken. **(4) Ring:** `PauseIndicatorDrawable.RING_ALPHA = 0xFF` — der Außenring ist volldeckend wie die anderen Symbole; Innenkreis-Puls (RECORDING rot 0,3↔1,0; PAUSED ruhig; PROCESSING ×0,5), Tint-Ignoranz (B1), 24-dp-Viewport und Stroke 1,6 unverändert. Kein Version-Bump/Release/Screenshot-Lauf; `docs/FEATURES.md` erst beim Issue-Abschluss.
-- **Reason**: Owner-Request (#308) mit der Workbench als verbindlichem Muster (#295/#296/#303): Trennstriche raus, `FlexRow`-Verteilung, Sprachfeld so breit wie die Auswahl, Landscape „als ob flex-wrap entfernt wäre", Ring wie die Nachbar-Symbole voll deckend.
-- **Tradeoff**: Die Workbench-AutoCompleteTextView-Unterstreckung/Pfeil entfällt im IME (`@null`), wie schon im Mockup `ime.html` ohne Trennstrich; das Sprachfeld hat keine eigene Dropdown-Affordanz außer dem Tipp (Workbench-Muster). `AutoCompleteTextView` im IME-Service-Kontext ist auf dem echten Gerät zu prüfen (Fallback: Width-Adapter an der Spinner-Mechanik, laut Plan-Risiko); die Service-Farben sind explizit gepinnt. Der Stage-Text sitzt in einem zusätzlichen Wrap-Content-Container (N1-Alternative statt eines FlexRow-`start-packed`-Modus, der in Landscape-PROCESSING auch die fünf Knöpfe links gepackt hätte).
-- **Verification**: `ImeLandscapeLayoutTest` (`@Config(w892dp-h412dp-land)`: neun Ids + Stage auflösbar, genau EINE `FlexRow` mit `flexWrap=false`, keine `ime_row_buttons`/Divider-Id, feste Buttonmaße, Transcript darüber, Einzeilen-Ausrichtung, Cap aus EINER gemessenen Zeile, nicht 0, nicht doppelt), `ImeLanguageDropdownTest` (closed `wrap_content`/56 dp/Ellipsis/Focus/Threshold, geöffnete Breite über geteilte Policy+Seam, Auswahl schreibt `settings.targetLanguage` inkl. `null` für NONE, Service-Zeilen schwarz auf weiß, disabled+alpha 0.4 bei LLM aus/eigenem App), `ImeTopRowStateTest` (IDLE/RECORDING/PAUSED vs. PROCESSING, Portrait `space-between`-Positionen + Stage links hinter dem Knopf, Landscape Einzeilen-PROCESSING mit fünf Knöpfen, N2: Wort-löschen aktiv), `PauseIndicatorDrawableTest`/`ImeBlinkScopeTest` (`0xFF`), `ImePauseButtonLayoutTest`/`ImeSwitchGlyphTest` (Portrait-XML), `ImeTranscriptTest` (Portrait-Cap, Transcript oben), `LanguageDropdownLayoutTest` (echte Zeilenmessung + Marge), `LanguageDropdownWidthPolicyTest`, `WorkbenchActivityTest`, volle Suite, `lintDebug`, `assembleRelease`, vier Doku-/Mockup-Gates — siehe state/ime-field und state/workbench.
-- **Owner-Check (offen, `owner-verdict`):** Portrait: obere Zeile ohne Striche, Knopf/Timer/Sprache/LLM gleichmäßig verteilt, Sprachwechsel kurz ↔ „LLM, keep language" sauber; IME- und Workbench-Dropdown so breit wie der längste Eintrag ohne Umbruch; Landscape: alle neun Elemente in EINER Zeile, Transcript unverändert darüber, gut tappbar; Pause-Ring voll deckend hell+dunkel, Innenkreis-Puls unverändert; PROCESSING: nur Knopf + Stage links dahinter (ohne Überlappung), Timer/Sprache/LLM weg, in Landscape Prozess-Folge in derselben Zeile.
+- **Choice**: four points from the issue, Workbench as model. **(1) Top row:** `ime_row_top` is a `ui/FlexRow` (`app:flexWrap="true"`, `space-between`); both vertical dividers (the anonymous one after the Workbench button and `ime_quick_settings_divider` including field/`findViewById`/set-visibility line) are deleted. Children: a `wrap_content` container `ime_row_head` (Workbench button + `ime_stage_text`), `ime_rec_timer`, `ime_language_spinner` (`AutoCompleteTextView`), `ime_llm`. The head keeps the stage text in PROCESSING on the left behind the button — `FlexRowPolicy.positions` would otherwise place two visible children at the row ends; in IDLE/RECORDING/PAUSED (head = button only, timer visible with `0:00`/time, language, LLM, stage GONE) `space-between` distributes the four visible children. `ime_stage_text` is `wrap_content` (no longer `0dp`/weight — FlexRow measures `0dp` as 0). **(2) Landscape (owner Q1):** new `layout-land/ime_voice_input.xml` with ONE `FlexRow` (`app:flexWrap="false"`, `id ime_row_top`) over the unchanged transcript; all nine controls plus stage are descendants of this row, the five bottom buttons carry fixed 48×72 dp instead of `0dp`/weight, `ime_row_buttons` does not exist (lint `InconsistentLayout` at both roots via `tools:ignore` with rationale). `applyTranscriptMaxHeight` measures the one row once (a missing `rowButtons` is the single-row structure, not an abort; never 0/uncapped, never double). **(3) Language:** the IME now uses the same `AutoCompleteTextView` + shared `LanguageDropdownAdapter` as the Workbench (id `ime_language_spinner` kept; `focusable=false`+`focusableInTouchMode=false` in code AND XML, `clickable`, `cursorVisible=false`, `threshold=Int.MAX_VALUE`, click→`showDropDown`, `wrap_content` + `minWidth 56dp` + `ellipsize=end`, `@null` background, explicit `@color/recording_text_primary`); adapter layout is `itemLayoutRes = ime_spinner_dropdown_item.xml` (white/black, `language_name` id, no trash) — the Workbench keeps `item_language_dropdown.xml`; `ime_spinner_item.xml` is deleted. Selection still writes `settings.targetLanguage` (`null` for `NONE_TARGET_LANGUAGE`), `refreshQuickSettings` rebuilds/seeds without a dropdown, `updateLanguageEnabled`/`setQuickSettingsEnabled`/`setQuickSettingsVisible` unchanged, `applyAlpha` sets `languageSpinner?.setTextColor(base)` directly; `silenceLangListener` stays only for the LLM checkbox. **(4) Ring:** `PauseIndicatorDrawable.RING_ALPHA = 0xFF` — the outer ring is fully opaque like the other symbols; inner disc pulse (RECORDING red 0.3↔1.0; PAUSED calm; PROCESSING ×0.5), tint ignorance (B1), 24 dp viewport and stroke 1.6 unchanged. No version bump/release/screenshot run; `docs/FEATURES.md` only on issue closure.
+- **Reason**: Owner request (#308) with the Workbench as binding pattern (#295/#296/#303): dividers out, `FlexRow` distribution, language field as wide as the selection, landscape "as if flex-wrap were removed", ring fully opaque like the neighbouring symbols.
+- **Tradeoff**: The Workbench AutoCompleteTextView underline/arrow is dropped in the IME (`@null`), as already in the `ime.html` mockup without a divider; the language field has no own dropdown affordance besides the tap (Workbench pattern). `AutoCompleteTextView` in the IME service context must be checked on the real device (fallback: width adapter on the spinner mechanism, per plan risk); the service colours are explicitly pinned. The stage text sits in an additional wrap-content container (N1 alternative to a FlexRow `start-packed` mode, which in landscape PROCESSING would also have packed the five buttons on the left).
+- **Verification**: `ImeLandscapeLayoutTest` (`@Config(w892dp-h412dp-land)`: nine ids + stage resolvable, exactly ONE `FlexRow` with `flexWrap=false`, no `ime_row_buttons`/divider id, fixed button sizes, transcript above, single-row alignment, cap from ONE measured row, not 0, not double), `ImeLanguageDropdownTest` (closed `wrap_content`/56 dp/ellipsis/focus/threshold, opened width via shared policy+seam, selection writes `settings.targetLanguage` incl. `null` for NONE, service rows black on white, disabled+alpha 0.4 with LLM off/own app), `ImeTopRowStateTest` (IDLE/RECORDING/PAUSED vs. PROCESSING, portrait `space-between` positions + stage left behind the button, landscape single-row PROCESSING with five buttons, N2: delete word active), `PauseIndicatorDrawableTest`/`ImeBlinkScopeTest` (`0xFF`), `ImePauseButtonLayoutTest`/`ImeSwitchGlyphTest` (portrait XML), `ImeTranscriptTest` (portrait cap, transcript on top), `LanguageDropdownLayoutTest` (real row measurement + margin), `LanguageDropdownWidthPolicyTest`, `WorkbenchActivityTest`, full suite, `lintDebug`, `assembleRelease`, four doc/mockup gates — see state/ime-field and state/workbench.
+- **Owner check (open, `owner-verdict`):** portrait: top row without dividers, button/timer/language/LLM evenly distributed, language switch short ↔ "LLM, keep language" clean; IME and Workbench dropdown as wide as the longest entry without wrapping; landscape: all nine elements in ONE row, transcript unchanged above, easy to tap; pause ring fully opaque light+dark, inner disc pulse unchanged; PROCESSING: only button + stage left behind it (no overlap), timer/language/LLM gone, in landscape progress sequence in the same row.
 
-## 2026-12-19: #304 — IME-Redesign: die Leiste bleibt durchgehend neutral, nur der Innenkreis des Pause-Knopfs pulsiert
+## 2026-12-19: #304 — IME redesign: the bar stays neutral throughout, only the inner circle of the pause button pulses
 
-- **Choice**: der Owner verlangte das IME-Redesign: die Tastaturleiste bleibt **durchgehend in der Vordergrundfarbe (neutral)** — im Diktat pulsiert nicht mehr die ganze Aktionsleiste, und Timer, Sprache, LLM-Haken, Stufen-Text wie die übrigen Icons werden nie mehr rot. Ein laufendes Diktat zeigt **nur noch der vorletzte Button** (`ime_pause_resume_button`): ein neues `service/PauseIndicatorDrawable` zeichnet im 24-dp-Viewport (wie die Nachbar-Icons per `scaleX/Y=1.5`, Ring-Stroke 1.6 wie #95, F7) einen **statischen konzentrischen Außenring** (50 % Alpha der Vordergrundfarbe in #304 — dynamisch im Drawable abgeleitet, `Paint.color = foreground`, `Paint.alpha = 0x80`, F2 „#xxyyzz80", **keine neue Farbrolle**; die Palette bleibt resource-first; **seit #308 voll deckend `RING_ALPHA = 0xFF`**) um eine **gefüllte innere Kreisscheibe**. RECORDING: innere Scheibe `recording_pulse_red` (#D50000 hell / #FF1744 nacht) mit dem exakt bisherigen Alpha-Puls (`PulseAlphaPolicy.blinkAlpha`, `BREATH_FLOOR=0.3f`, `BREATH_CEIL=1f`, `BREATH_CYCLE_MS=1333L`, linearer Phase-Animator 0..2π, infinite RESTART, F6 — keine Farb-/Skalenwelle, #232-Alpha-Regel); der Ring bleibt statisch. PAUSED: ruhige Kreisscheibe in der Vordergrundfarbe (`recording_icon_tint`/`recording_text_primary`, hell schwarz, nacht weiß, F1), Alpha = 1, kein Pfeil-/Strichsymbol, kein Rot. F3: IDLE (`ic_resume`/↺ + `ime_new_take_desc`) bleibt auf dem Vektorglyph. F4 (Owner-Follow-up 2026-12-19): PROCESSING zeigt nicht mehr das deaktivierte `ic_pause`, sondern den Drawable deaktiviert mit `ime_pause_desc`; der Vordergrund-Innenkreis pulsiert wieder mit halber Deckung (Breath × 0,5, `PulseAlphaPolicy.PROCESSING_CEIL`, `setFlashing` läuft in RECORDING und PROCESSING). Ring und Innenkreis stoßen ohne Padding aneinander (`INNER_RADIUS_DP = RING_RADIUS_DP − RING_STROKE_DP/2`; Owner-Korrektur). F5: kein Element der `ime_row_top` und kein anderes Bottom-Icon wird rot; `rowTop.alpha = rowButtons.alpha = 1f`; der Tint-Block schreibt `pauseResumeButton` nicht mehr. **B1 (Tint, Option a):** `android:tint="@color/recording_icon_tint"` bleibt im XML (die Glyphen sind `#FFFFFF` und wären im hellen Modus sonst unsichtbar, PITFALL `pitfalls/ime-field.md`); das Custom-Drawable ignoriert den ImageView-Tint (`setTintList`/`setTint`/`setColorFilter` als No-ops) und malt nur seine eigenen Paint-Farben. Click-/Long-Press-Hint-/Content-Description-Semantik unverändert; `ImageButton` bleibt (alle `findViewById<ImageButton>`-Tests kompilieren weiter). Die gestapelten veralteten KDoc-Blöcke über `applyAlpha` sind ersetzt (N3); `applyUiState` ruft `applyAlpha()` am Ende jedes Render-Signaturwechsels, damit auch ein wiederhergestellter PAUSED-Take (wo `setFlashing(false)` früh zurückkehrt) den Drawable konfiguriert bekommt.
-- **Reason**: Owner-Designvorgabe; der Blink bleibt Alpha-only (#232), aber sein Scope schrumpft auf den Innenkreis. Der Ring ist abgeleitet statt als Farbrolle dupliziert, damit er jeder Palettenänderung folgt; die XML-Tint-Regel bleibt aus dem Lichtmodus-Grund (B1).
-- **Tradeoff**: der Ring bei 50 % Alpha kann auf dem Overlay je Theme schwach wirken (Gerätecheck; Stellhebel am Drawable, nicht an der Mechanik; **seit #308 auf voll deckend `0xFF` gestellt**). F8: #304 fasst keine Bilder an; #156 bleibt offen und nimmt den neuen IME-Look im Capture-Lauf auf (Hinweis-Kommentar unter #156). Kein Version-Bump/Release/Screenshot-Lauf.
-- **Verification**: Zielklassen erzwungen grün (`ImeBlinkScopeTest`, `PulseAlphaPolicyTest`, `PulseColorPolicyTest`, `PauseIndicatorDrawableTest`, `ImePauseButtonLayoutTest`, `ImePauseEntryTest`, `ImeNoTakeBarTest`, `ImeTranscriptTest`); volle Suite/Lint/Release/Doku-Mockup-Gates nach dem Umbau — siehe state/ime-field; `PauseIndicatorDrawableTest` zeichnet in eine `RecordingCanvas` (N2-Variante ohne `@GraphicsMode(NATIVE)` — ein zweiter Robolectric-Sandbox-Modus würde den fork-weiten `CaptureThreadGuard` verlieren) und pinnt Ring `#xxyyzz80`, Scheibe `#xxyyzz`/rot, 24-dp-Viewport, Stroke 1.6 und Tint-Ignoranz.
-- **Owner-Check (offen, `owner-verdict`):** hell + dunkel; Diktat ⇒ Leiste neutral, vorletzter Knopf roter pulsierender Innenkreis mit Ring; Pause ⇒ ruhige Kreisscheibe, kein Rot; PROCESSING ⇒ Ring mit halb-opakem Vordergrund-Puls (nicht klickbar); IDLE-↺ im hellen Modus sichtbar; Klick/Long-Press unverändert.
+- **Choice**: the owner demanded the IME redesign: the keyboard bar stays **in the foreground colour (neutral) throughout** — during dictation the whole action bar no longer pulses, and timer, language, LLM checkbox, stage text like the other icons never turn red again. A running dictation is now shown **only by the penultimate button** (`ime_pause_resume_button`): a new `service/PauseIndicatorDrawable` draws in the 24 dp viewport (like the neighbouring icons via `scaleX/Y=1.5`, ring stroke 1.6 as in #95, F7) a **static concentric outer ring** (50 % alpha of the foreground colour in #304 — derived dynamically in the drawable, `Paint.color = foreground`, `Paint.alpha = 0x80`, F2 "#xxyyzz80", **no new colour role**; the palette stays resource-first; **since #308 fully opaque `RING_ALPHA = 0xFF`**) around a **filled inner circle disc**. RECORDING: inner disc `recording_pulse_red` (#D50000 light / #FF1744 night) with the exact previous alpha pulse (`PulseAlphaPolicy.blinkAlpha`, `BREATH_FLOOR=0.3f`, `BREATH_CEIL=1f`, `BREATH_CYCLE_MS=1333L`, linear phase animator 0..2π, infinite RESTART, F6 — no colour/scale wave, #232 alpha rule); the ring stays static. PAUSED: calm circle disc in the foreground colour (`recording_icon_tint`/`recording_text_primary`, light black, night white, F1), alpha = 1, no arrow/line symbol, no red. F3: IDLE (`ic_resume`/↺ + `ime_new_take_desc`) stays on the vector glyph. F4 (owner follow-up 2026-12-19): PROCESSING no longer shows the disabled `ic_pause`, but the drawable disabled with `ime_pause_desc`; the foreground inner circle pulses again at half opacity (breath × 0.5, `PulseAlphaPolicy.PROCESSING_CEIL`, `setFlashing` runs in RECORDING and PROCESSING). Ring and inner circle touch without padding (`INNER_RADIUS_DP = RING_RADIUS_DP − RING_STROKE_DP/2`; owner correction). F5: no element of `ime_row_top` and no other bottom icon turns red; `rowTop.alpha = rowButtons.alpha = 1f`; the tint block no longer writes `pauseResumeButton`. **B1 (tint, option a):** `android:tint="@color/recording_icon_tint"` stays in the XML (the glyphs are `#FFFFFF` and would otherwise be invisible in light mode, PITFALL `pitfalls/ime-field.md`); the custom drawable ignores the ImageView tint (`setTintList`/`setTint`/`setColorFilter` as no-ops) and paints only its own paint colours. Click/long-press-hint/content-description semantics unchanged; `ImageButton` stays (all `findViewById<ImageButton>` tests still compile). The stacked outdated KDoc blocks above `applyAlpha` are replaced (N3); `applyUiState` calls `applyAlpha()` at the end of every render signature change, so that a restored PAUSED take (where `setFlashing(false)` returns early) also gets the drawable configured.
+- **Reason**: Owner design specification; the blink stays alpha-only (#232), but its scope shrinks to the inner circle. The ring is derived instead of duplicated as a colour role, so that it follows every palette change; the XML tint rule stays for the light-mode reason (B1).
+- **Tradeoff**: the ring at 50 % alpha can look weak on the overlay depending on the theme (device check; lever at the drawable, not at the mechanism; **since #308 set to fully opaque `0xFF`**). F8: #304 touches no images; #156 stays open and picks up the new IME look in the capture run (note comment under #156). No version bump/release/screenshot run.
+- **Verification**: target classes forced green (`ImeBlinkScopeTest`, `PulseAlphaPolicyTest`, `PulseColorPolicyTest`, `PauseIndicatorDrawableTest`, `ImePauseButtonLayoutTest`, `ImePauseEntryTest`, `ImeNoTakeBarTest`, `ImeTranscriptTest`); full suite/lint/release/doc-mockup gates after the rebuild — see state/ime-field; `PauseIndicatorDrawableTest` draws into a `RecordingCanvas` (N2 variant without `@GraphicsMode(NATIVE)` — a second Robolectric sandbox mode would lose the fork-wide `CaptureThreadGuard`) and pins ring `#xxyyzz80`, disc `#xxyyzz`/red, 24 dp viewport, stroke 1.6 and tint ignorance.
+- **Owner check (open, `owner-verdict`):** light + dark; dictation ⇒ bar neutral, penultimate button red pulsing inner circle with ring; pause ⇒ calm circle disc, no red; PROCESSING ⇒ ring with half-opaque foreground pulse (not clickable); IDLE ↺ visible in light mode; click/long-press unchanged.
 
-## 2026-12-16: #216 — der IME-Boden ist der fensterbezogene Ignoring-Visibility-Nav-Inset
+## 2026-12-16: #216 — the IME bottom is the window-relative ignoring-visibility nav inset
 
-- **Was der Reporter meldete:** Samsung Galaxy S23, aktuelle One UI (Android 15+), 3-Tasten-Navigation,
-  Polished als HeliBoard-Stimmeingabe: die untere Knopfreihe (X / Wort löschen / Papierkorb / Pause / Send)
-  liegt teilweise unter Samsungs Navigationsleiste (Tastaturwechsel-, Ausblenden-, Home- und Recents-Knopf
-  überlappen sie); Gesten-Navigation macht die Knöpfe tappbar. Das ist dieselbe Symptomklasse wie #157.
-  Die Vermutung des Reporters (nicht auf einem Laburgerät verifizierbar — die S23 ist sein Gerät):
-  der Inset, der den IME-Inhalt erreicht, ist null oder kleiner als die Leiste, die One UI bei
-  gezeigter Tastatur zeichnet. **Muster #165:** fixen + Diagnose jetzt, Reporter-Retest auf dem S23
-  mit dem CI-`build-<run>`-Release-APK (kein Version-Bump), Issue bleibt bis zum Reporter-Verdikt
-  mit `owner-verdict` offen (30-Tage-Janitor, `CONVENTIONS.md:363–367`).
-- **Entscheidung:** Die Padding-Regel ist `base + max(navigationBars(), getInsetsIgnoringVisibility(
-  navigationBars()), displayCutout())` pro Seite. Der Boden kommt aus demselben Dispatch wie der
-  sichtbare Inset, aber mit `getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())` —
-  fensterbezogen: AOSP rechnet ihn aus demselben Quell-Frame wie den sichtbaren Inset und überspringt
-  nur die Sichtbarkeitsprüfung (`InsetsState.java:128, 145–159`, `relativeFrameMax = window frame,
-  ignoreVisibility = true`). Porträt 3-Taste 126 (No-op gegen den sichtbaren 126), Gesten 63,
-  Landscape 3-Taste bzw. „Fenster liegt schon über der Leiste" 0. Kein `config_navBarInteractionMode` /
-  Porträt / `config_navBarCanMove`-Guard, keine `getIdentifier`-Reflexion im Padding, kein SDK-Gate
-  (die #157-Regel „kein Gate" hält; unter API 30 ist der Compat-Fallback allerdings KEIN
-  fensterbezogener Nav-Wert, siehe #157-Eintrag — die neuen Fälle sind auf `@Config(sdk = [34, 35])`
-  begrenzt).
-- **Abgelehnte Alternativen (diagnose-only, nie Padding-Eingaben):**
-  - **Ressourcen-Untergrenze (`navigation_bar_height`/`_landscape`) + OEM-Guards:** hinterlässt 48 dp
-    toten Raum, wenn ein OEM das Fenster über die Leiste setzt und Nuller dispatcht; braucht
-    OEM-Reflexion, die keine Messung deckt.
-  - **`mandatorySystemGestures`:** im Gesten-Modus gemessen 84 px > Nav 63 px — würde 21 px toten Raum
-    addieren.
-  - **`tappableElement`:** würde über den Gesten-Inset hinauswachsen.
-  - **`currentWindowMetrics.windowInsets`:** displayweit (der Inset, den ein MATCH_PARENT-Fenster hätte)
-    — Landscape: Cutout links 136 / Nav rechts 126 gegen dispatchte Nuller → `max` würde die Seiten
-    doppelt padden. Wird im Diagnose-Pfad nur bedarfsweise gelesen, wenn der Listener nie feuerte oder
-    keinen Boden beitrug (synchroner WMS-Binder-Aufruf auf dem Cold-Start-Main-Thread, #165: 1,1 s bis
-    zum ersten Draw — N5), nie als Padding-Quelle.
-- **Diagnose (kein neuer Log-Strom):** die deduplizierte `insets`-Zeile trägt zusätzlich
-  `ignoreNav=l/r/b` (`insets sdk=… nav=… ignoreNav=… cutout=… base=… applied=…`). Am ersten Draw je
-  Show schreibt `onInputViewDrawn()` (nicht `onStartInputView`: dort ist `rootWindowInsets` null, weil
-  `mWindow.show()` erst danach läuft — die Repo-Regel `PolishedVoiceInputIME.kt:312–316`) eine
-  `insetSources`-Zeile mit allen Kandidaten: dispatchte `navigationBars`, `ignoreNav`, `tappableElement`,
+- **What the reporter reported:** Samsung Galaxy S23, current One UI (Android 15+), 3-button navigation,
+  Polished as HeliBoard voice input: the bottom button row (X / delete word / trash / pause / send)
+  lies partly under Samsung's navigation bar (keyboard-switch, hide, home and recents buttons
+  overlap it); gesture navigation makes the buttons tappable. This is the same symptom class as #157.
+  The reporter's guess (not verifiable on a lab device — the S23 is his device):
+  the inset reaching the IME content is zero or smaller than the bar that One UI draws with the
+  keyboard shown. **Pattern #165:** fix + diagnosis now, reporter retest on the S23
+  with the CI `build-<run>` release APK (no version bump), issue stays open until the reporter verdict
+  with `owner-verdict` (30-day janitor, `CONVENTIONS.md:363–367`).
+- **Decision:** The padding rule is `base + max(navigationBars(), getInsetsIgnoringVisibility(
+  navigationBars()), displayCutout())` per side. The bottom comes from the same dispatch as the
+  visible inset, but with `getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())` —
+  window-relative: AOSP computes it from the same source frame as the visible inset and skips
+  only the visibility check (`InsetsState.java:128, 145–159`, `relativeFrameMax = window frame,
+  ignoreVisibility = true`). Portrait 3-button 126 (no-op against the visible 126), gestures 63,
+  landscape 3-button or "window already sits above the bar" 0. No `config_navBarInteractionMode` /
+  portrait / `config_navBarCanMove` guard, no `getIdentifier` reflection in the padding, no SDK gate
+  (the #157 rule "no gate" holds; below API 30 the compat fallback is however NO
+  window-relative nav value, see #157 entry — the new cases are limited to `@Config(sdk = [34, 35])`).
+- **Rejected alternatives (diagnosis-only, never padding inputs):**
+  - **Resource lower bound (`navigation_bar_height`/`_landscape`) + OEM guards:** leaves 48 dp
+    dead space when an OEM places the window over the bar and dispatches zeros; needs
+    OEM reflection that no measurement covers.
+  - **`mandatorySystemGestures`:** measured in gesture mode 84 px > nav 63 px — would add 21 px dead space.
+  - **`tappableElement`:** would grow beyond the gesture inset.
+  - **`currentWindowMetrics.windowInsets`:** display-wide (the inset a MATCH_PARENT window would have)
+    — landscape: cutout left 136 / nav right 126 against dispatched zeros → `max` would
+    double-pad the sides. Read in the diagnosis path only on demand, when the listener never fired or
+    contributed no bottom (synchronous WMS binder call on the cold-start main thread, #165: 1.1 s until
+    first draw — N5), never as a padding source.
+- **Diagnosis (no new log stream):** the deduplicated `insets` line additionally carries
+  `ignoreNav=l/r/b` (`insets sdk=… nav=… ignoreNav=… cutout=… base=… applied=…`). On the first draw per
+  show `onInputViewDrawn()` writes (not `onStartInputView`: there `rootWindowInsets` is null because
+  `mWindow.show()` runs only afterwards — the repo rule `PolishedVoiceInputIME.kt:312–316`) an
+  `insetSources` line with all candidates: dispatched `navigationBars`, `ignoreNav`, `tappableElement`,
   `mandatorySystemGestures`, `systemGestures`, `displayCutout`, `rootWindowInsets` (`ViewCompat.getRootWindowInsets`,
-  gleicher Controller-Wert wie der Dispatch, `InsetsController.java:935–946`; kein zweiter Listener),
-  die aufgelösten `navigation_bar_height`/`_landscape`-Werte und die finalen `applied`-Paddings + base.
-  `ImeLifecycleTrace` bleibt best-effort, 200-Zeilen-Kappe.
-- **Bewusste Risiken / offen:** (N8) `ignoring-visibility` deckt nur „Quelle als unsichtbar gemeldet,
-  Frame schneidet das Fenster" — nicht „gleicher Frame, aber zu klein" und nicht „gar kein Dispatch";
-  der S23-Trace (`insetSources`) zeigt das. Ist One UIs Tastatur-Leiste höher als der Plattform-Nav-Inset,
-  bleibt der Wert zu klein (öffentlicher Befund: HeliBoard #1519, Galaxy S23+, One UI 7, 156 px statt
-  AOSP-126) — ein Folge-Fix bräuchte einen gemessenen, bewachten Wert, nicht jetzt geraten. Immersiver
-  Modus auf API ≥ 35: `getInsetsIgnoringVisibility` meldet die Leiste auch versteckt → toter Boden
-  akzeptiert und in `pitfalls/ime-field.md` dokumentiert.
-- **Tests:** `ImeWindowInsetsTest` (+5: ignoring-only 126, Gesten 63+63→63, Landscape-Nuller→base,
-  max-nicht-Summe über Cutout/Nav/Ignoring, Idempotenz; 11 gesamt); `ImeInputViewInsetsTest` (+4
-  `@Config(sdk = [34, 35])`: Dispatch mit sichtbar 0 / ignoring 126 hebt `paddingBottom`, wiederholter
-  Dispatch wächst nicht, Landscape-Nuller lassen base, Basis kehrt zurück; +1 `@Config(sdk = [35])`
-  Service-Verdrahtung `Robolectric.buildService` + `onCreateInputView` + `dispatchApplyWindowInsets`
-  prüft Padding und Trace; 18 gesamt mit SDK-Bein). API-29/34-Legs bleiben grün.
-- **Kein Version-Bump** (Owner-Politik, `decisions/session-lifecycle.md:687`,
-  `decisions/ime-field.md:533`); #216 ist ein 1.6.x-Kandidat (`decisions/build-release.md:48/:68`).
+  same controller value as the dispatch, `InsetsController.java:935–946`; no second listener),
+  the resolved `navigation_bar_height`/`_landscape` values and the final `applied` paddings + base.
+  `ImeLifecycleTrace` stays best-effort, 200-line cap.
+- **Deliberate risks / open:** (N8) `ignoring-visibility` covers only "source reported as invisible,
+  frame clips the window" — not "same frame, but too small" and not "no dispatch at all";
+  the S23 trace (`insetSources`) shows this. If One UI's keyboard bar is taller than the platform nav inset,
+  the value stays too small (public finding: HeliBoard #1519, Galaxy S23+, One UI 7, 156 px instead of
+  AOSP 126) — a follow-up fix would need a measured, guarded value, not guessed now. Immersive
+  mode on API ≥ 35: `getInsetsIgnoringVisibility` reports the bar even when hidden → dead bottom
+  accepted and documented in `pitfalls/ime-field.md`.
+- **Tests:** `ImeWindowInsetsTest` (+5: ignoring-only 126, gestures 63+63→63, landscape zeros→base,
+  max-not-sum over cutout/nav/ignoring, idempotency; 11 total); `ImeInputViewInsetsTest` (+4
+  `@Config(sdk = [34, 35])`: dispatch with visible 0 / ignoring 126 lifts `paddingBottom`, repeated
+  dispatch does not grow, landscape zeros leave base, base returns; +1 `@Config(sdk = [35])`
+  service wiring `Robolectric.buildService` + `onCreateInputView` + `dispatchApplyWindowInsets`
+  checks padding and trace; 18 total with SDK leg). API 29/34 legs stay green.
+- **No version bump** (owner policy, `decisions/session-lifecycle.md:687`,
+  `decisions/ime-field.md:533`); #216 is a 1.6.x candidate (`decisions/build-release.md:48/:68`).
 
-## 2026-12-15: #290 — der Feld-Bind gibt Ziffernfelder ab (Zahl/Telefon/Datum)
+## 2026-12-15: #290 — the field bind hands off digit fields (number/phone/date)
 
-- **Entscheidung (Owner, 2026-12-15):** Wird die Sprach-Tastatur auf ein Feld gebunden, das
-  nur Ziffern aufnimmt (`EditorInfo.inputType` = `TYPE_CLASS_NUMBER`, `TYPE_CLASS_PHONE` oder
-  `TYPE_CLASS_DATETIME`, klassifiziert über `TYPE_MASK_CLASS`), gibt sie das Feld
-  **automatisch** per `switchInputMethod` an die letzte Tipp-Tastatur ab (`FieldTypePolicy`,
-  gepostet aus `onStartInput` über den Main-Looper, ein Wechsel pro Ziffernfeld). Mechanik
-  wie der X, aber still und ohne bewussten Balken-Kontakt (kein `markTouched()`): ein
-  laufender Take wird mit `cause=number-field` pausiert, nicht gecancelt. **Einbahnig** — der
-  Rückweg ist manuell über ein Textfeld; wer im Ziffernfeld auf Polished zurückschaltet,
-  wird sofort wieder abgegeben (das **Abprallen** ist die definierte Wirkung).
-- **Keine Paket-Ausnahme:** auch die eigenen Zahlen-Settings-Felder (`wrap_width`,
-  `app_wrap_width`, `slice_seconds`, `search_percent`, `workbench_fifo_size`) geben ab; danach
-  bleibt die Fremd-Tastatur Default, auch im Raw-Feld der Workbench, bis manuell
-  zurückgewechselt wird.
-- **Kein Ziel ⇒ still:** ohne Tipp-Tastatur bleibt Polished, startet aber nicht:
-  `AutoStartPolicy.entryAction` nimmt `fieldAcceptsDictation` (default `true`) und liefert in
-  jedem Zustand `NONE`; kein `openKeyboardSettings()` (das darf der X, der Automatismus
-  nicht), kein Toast, kein Zeitfenster, kein zweites Flag. `TYPE_NULL`/`0` bleibt diktierbar.
-- **Stummer Verlust verhindert (B1):** `fieldReadable()` lautet jetzt
-  `editorConnected() && fieldAcceptsDictation` — ein Ziffernfeld ist für die Zustellung
-  **nicht** lesbar, weil der `NumberKeyListener` des Feldes Buchstaben aus `commitText`
-  herausfiltert. Ein Send auf einem Ziffernfeld hält daher (`holdUnreadableDelivery`, kein
-  `requestHideSelf`), und `attemptHeldDelivery` bekommt `readable = false` ⇒ `KEEP`. Ein
-  erfolgreicher Wechsel zerstört die Instanz; deren `onDestroy` salvaged ein gehaltenes
-  #207-Ergebnis in die Zwischenablage (wie beim X; ein app-scoped Held-Store ist bewusst
-  nicht Teil dieses Issues).
-- **Abgrenzung:** Dies kehrt die #174/#277-Linie **für den Feld-Bind** um — dort ging es um
-  den Post-Send-/Rückweg (Hide statt Wechsel, kein automatisches Zurückschalten).
-  `DOMAIN.md` („automatic switch-back … impossible and unwanted") bleibt wahr:
-  Weg-Schalten bei Ziffernfeldern ist kein Zurückschalten. Die #277-Aussage „Das X bleibt der
-  einzige Weg zur Tipp-Tastatur" und die #174-Zeile „Leaving the voice keyboard is the X's
-  job" gelten nur noch für den manuellen/Post-Send-Weg (siehe die Präzisierungs-Notizen dort).
-- **Trace:** `onStartInputView` trägt `dictation=blocked|allowed`; je Ziffernfeld eine Zeile
+- **Decision (owner, 2026-12-15):** When the voice keyboard is bound to a field that
+  accepts only digits (`EditorInfo.inputType` = `TYPE_CLASS_NUMBER`, `TYPE_CLASS_PHONE` or
+  `TYPE_CLASS_DATETIME`, classified via `TYPE_MASK_CLASS`), it hands the field
+  **automatically** to the last typing keyboard via `switchInputMethod` (`FieldTypePolicy`,
+  posted from `onStartInput` via the main looper, one switch per digit field). Mechanism
+  like the X, but silent and without deliberate bar contact (no `markTouched()`): a
+  running take is paused with `cause=number-field`, not cancelled. **One-way** — the
+  way back is manual via a text field; whoever switches back to Polished in a digit field
+  is immediately handed off again (the **bounce** is the defined effect).
+- **No package exception:** the own numeric settings fields (`wrap_width`,
+  `app_wrap_width`, `slice_seconds`, `search_percent`, `workbench_fifo_size`) hand off too; afterwards
+  the foreign keyboard stays the default, also in the Workbench raw field, until manually
+  switched back.
+- **No target ⇒ silent:** without a typing keyboard Polished stays, but does not start:
+  `AutoStartPolicy.entryAction` takes `fieldAcceptsDictation` (default `true`) and returns
+  `NONE` in every state; no `openKeyboardSettings()` (the X may, the automation
+  may not), no toast, no time window, no second flag. `TYPE_NULL`/`0` stays dictatable.
+- **Silent loss prevented (B1):** `fieldReadable()` now reads
+  `editorConnected() && fieldAcceptsDictation` — a digit field is **not** readable for delivery
+  because the field's `NumberKeyListener` filters letters out of `commitText`. A Send on a digit field
+  therefore holds (`holdUnreadableDelivery`, no
+  `requestHideSelf`), and `attemptHeldDelivery` gets `readable = false` ⇒ `KEEP`. A
+  successful switch destroys the instance; its `onDestroy` salvages a held
+  #207 result into the clipboard (as with the X; an app-scoped held store is deliberately
+  not part of this issue).
+- **Boundary:** This reverses the #174/#277 line **for the field bind** — there it was about
+  the post-send/return path (hide instead of switch, no automatic switch-back).
+  `DOMAIN.md` ("automatic switch-back … impossible and unwanted") stays true:
+  switching away on digit fields is not switching back. The #277 statement "Das X bleibt der
+  einzige Weg zur Tipp-Tastatur" and the #174 line "Leaving the voice keyboard is the X's
+  job" apply only to the manual/post-send path now (see the clarification notes there).
+- **Trace:** `onStartInputView` carries `dictation=blocked|allowed`; per digit field one line
   `numberField switch=<targetId|none> paused=<bool>` in `ime-lifecycle.log`.
-- **Pins:** `FieldTypePolicyTest`, `AutoStartPolicyTest` (#290-Fälle),
+- **Pins:** `FieldTypePolicyTest`, `AutoStartPolicyTest` (#290 cases),
   `ImeNumberFieldSwitchTest`, `ImeNumberFieldDeliveryTest`.
 
-## 2026-12-13: #287 — der Short-Tap im eigenen Workbench-Raw-Feld tut nichts
+## 2026-12-13: #287 — the short tap in the own Workbench raw field does nothing
 
-- **Entscheidung (Owner, 2026-12-13):** Ist die Sprach-Tastatur bereits auf das
-  **Raw-Feld der eigenen Workbench** gebunden, tut der Short-Tap auf
-  `ime_workbench_button` **gar nichts** — kein `pauseTake`, kein
-  Segment-Schnitt, kein `newEntry()`, kein `resume()`, keine Rückmeldung. Der
-  Tap hatte dort nur den #282-Hand-over-Zyklus (Z10) abgefahren, ohne dass der
-  Nutzer etwas davon sah: er war schon dort, wo der Knopf hin will. Das
-  revidiert die #282-Design-Entscheidung Z10.
-- **Bedingung (feldgenau, nicht paketweit):** `packageName == packageName`
-  **und** `fieldId == R.id.workbench_raw`, geprüft über
-  `currentFieldId()` (EditorInfo zuerst, `boundField` als Fallback).
-  `EditorInfo.fieldId` ist die `View.getId()` des editierten Views, das
-  Raw-Feld meldet also seine Ressourcen-Id. Ein Feld ohne Id (`fieldId == 0`)
-  gilt **nie** als unser Feld — ein nicht zuordenbarer Tap wird nie
-  verschluckt. Die Settings-Textfelder der eigenen App bleiben Hand-over: dort
-  ist die Workbench nicht vorn, der Tap hat ein Ziel.
-- **Was wegfällt:** `EXTRA_RESUME_NOW` ist **gelöscht** (Konstante, Feld,
-  Read/`removeExtra`, Resume-Zweig, KDocs) — er existierte nur für „kein Bind
-  folgt", und genau dieser Fall ist jetzt der Kurzschluss. Damit ist der
-  Workbench-Pfad für eigenes und fremdes Feld identisch: der **Bind** setzt
-  fort (`AutoStartPolicy`, PAUSED + gleiches Ziel ⇒ `RESUME`). Präzedenz: der
-  #277-Park wurde ebenfalls gelöscht, nicht konserviert.
-- **Was bleibt:** der Fremd-App-Hand-over (`pauseTake("workbench-handover")` →
-  `EXTRA_CONTINUE_TAKE` → `retargetPause` → Fortsetzung per Bind), der
-  #286-Long-Press-Hint, der `disabled`-Zustand in PROCESSING, kein
-  `markTouched()` (Z11 — der Hand-over verlegt den Take, er beendet ihn), und
-  `AutoStartPolicy`/`ImeStartDecision`/`LlmTargetPolicy` unverändert.
-- **Sichtbarkeit:** nur eine `ime-lifecycle.log`-Zeile
-  (`workbench-tap own-field state=…`, belegt den Zweig am Gerät), bewusst
-  **kein** Toast/Hint — eine Meldung für den erwarteten Fall wäre Lärm.
-- **Pins:** `ImeWorkbenchHandoverTest` (11) deckt RECORDING / IDLE / PAUSED im
-  eigenen Raw-Feld als No-op ab (kein Intent, kein `cause=`, Zustand und
-  Pause-Ziel unverändert) plus zwei Kontrastfälle (eigenes Paket + `stt_token`
-  ⇒ Hand-over; eigenes Paket + `fieldId == 0` ⇒ Hand-over);
-  `WorkbenchHandoverTest` (8) pinnt, dass der Hand-over den Take **PAUSED**
-  lässt und er trotzdem als **ein** Eintrag endet.
+- **Decision (owner, 2026-12-13):** If the voice keyboard is already bound to the
+  **raw field of the own Workbench**, the short tap on
+  `ime_workbench_button` does **nothing at all** — no `pauseTake`, no
+  segment split, no `newEntry()`, no `resume()`, no feedback. The
+  tap only ran through the #282 hand-over cycle (Z10) there without the
+  user seeing any of it: he was already where the button wants to go. This
+  revises the #282 design decision Z10.
+- **Condition (field-exact, not package-wide):** `packageName == packageName`
+  **and** `fieldId == R.id.workbench_raw`, checked via
+  `currentFieldId()` (EditorInfo first, `boundField` as fallback).
+  `EditorInfo.fieldId` is the `View.getId()` of the edited view, so the
+  raw field reports its resource id. A field without an id (`fieldId == 0`)
+  is **never** our field — an unassignable tap is never
+  swallowed. The settings text fields of the own app stay hand-over: there
+  the Workbench is not in front, the tap has a target.
+- **What goes away:** `EXTRA_RESUME_NOW` is **deleted** (constant, field,
+  read/`removeExtra`, resume branch, KDocs) — it existed only for "no bind
+  follows", and exactly that case is now the short circuit. Thus the
+  Workbench path for own and foreign field is identical: the **bind** resumes
+  (`AutoStartPolicy`, PAUSED + same target ⇒ `RESUME`). Precedent: the
+  #277 park was also deleted, not preserved.
+- **What stays:** the foreign-app hand-over (`pauseTake("workbench-handover")` →
+  `EXTRA_CONTINUE_TAKE` → `retargetPause` → continuation via bind), the
+  #286 long-press hint, the `disabled` state in PROCESSING, no
+  `markTouched()` (Z11 — the hand-over moves the take, it does not end it), and
+  `AutoStartPolicy`/`ImeStartDecision`/`LlmTargetPolicy` unchanged.
+- **Visibility:** only one `ime-lifecycle.log` line
+  (`workbench-tap own-field state=…`, proves the branch on the device), deliberately
+  **no** toast/hint — a message for the expected case would be noise.
+- **Pins:** `ImeWorkbenchHandoverTest` (11) covers RECORDING / IDLE / PAUSED in the
+  own raw field as a no-op (no intent, no `cause=`, state and
+  pause target unchanged) plus two contrast cases (own package + `stt_token`
+  ⇒ hand-over; own package + `fieldId == 0` ⇒ hand-over);
+  `WorkbenchHandoverTest` (8) pins that the hand-over leaves the take **PAUSED**
+  and it nevertheless ends as **one** entry.
 
-## 2026-12-13: #286 — der Long-Press des Workbench-Knopfs zeigt den Hint; der #107-Vertrag ist für diesen Knopf aufgelöst
+## 2026-12-13: #286 — the long-press of the Workbench button shows the hint; the #107 contract is dissolved for this button
 
-- **Entscheidung (Owner, Geräte-Verdikt zu #282):** Der obere IME-Knopf
-  (`ime_workbench_button`) zeigt auf Long-Press **nur** den #88-Hint-Toast
-  (`ime_workbench_hint` = „Workbench — open your dictations") — genau wie der
-  Tastatur-Button und die drei anderen unteren Knöpfe. Das ist die
-  Owner-Korrektur am einzigen abgelehnten Punkt des #282-Verdikts (10/11
-  grün): der Long-Press öffnete die volle Hilfe (`HelpActivity`) und pausierte
-  dabei einen laufenden Take (`pauseTake("gear-help")`); beides fällt weg.
-- **Mechanik:** `ImeHintPolicy.hintFor` bekam den fünften Zweig
-  (`ime_workbench_button -> ime_workbench_hint`), der Knopf steht in der
-  `attachPressHint`-Liste (Long-Click zeigt den Toast und konsumiert, der
-  `OnTouchListener` blendet ihn beim Abheben aus, Einzel-Tap bleibt
-  byte-gleich). Kein `markTouched()`, keine Zustandsänderung — der Take läuft
-  durch den Long-Press unverändert weiter.
-- **Der #107-Vertrag ist damit für diesen Knopf aufgehoben, nicht für die
-  Hilfe:** `HelpActivity` bleibt unangetastet und `exported="false"`; der
-  einzige verbleibende Einstieg ist der Help-Chip in Settings → About
-  (`SettingsActivity.setupAboutSection`). Siehe die Superseded-Notiz in
-  [foundations.md](foundations.md). Nicht neu verhandeln: der Owner hat den
-  IME-Einstieg ausdrücklich verworfen („do not re-open").
-- **Pins:** `ImeHintPolicyTest` pinnt Mapping **und** Wortlaut des neuen Hints
-  (der `isNull()`-Pin des #107-Vertrags ist ersetzt, nicht gelöscht);
-  `ImeWorkbenchHandoverTest` pinnt „Long-Press zeigt den Toast und startet
-  nichts" sowie „Long-Press während eines Takes pausiert nicht"
-  (`state == RECORDING`, keine `cause=`-Zeile, `started` leer).
+- **Decision (owner, device verdict on #282):** The top IME button
+  (`ime_workbench_button`) on long-press shows **only** the #88 hint toast
+  (`ime_workbench_hint` = "Workbench — open your dictations") — exactly like the
+  keyboard button and the three other bottom buttons. This is the
+  owner correction on the single rejected point of the #282 verdict (10/11
+  green): the long-press opened the full help (`HelpActivity`) and paused
+  a running take in the process (`pauseTake("gear-help")`); both go away.
+- **Mechanism:** `ImeHintPolicy.hintFor` got the fifth branch
+  (`ime_workbench_button -> ime_workbench_hint`), the button is in the
+  `attachPressHint` list (long-click shows the toast and consumes, the
+  `OnTouchListener` hides it on lift, single tap stays
+  byte-identical). No `markTouched()`, no state change — the take continues
+  unchanged through the long-press.
+- **The #107 contract is thus lifted for this button, not for the
+  help:** `HelpActivity` stays untouched and `exported="false"`; the
+  only remaining entry is the help chip in Settings → About
+  (`SettingsActivity.setupAboutSection`). See the superseded note in
+  [foundations.md](foundations.md). Do not renegotiate: the owner explicitly
+  rejected the IME entry ("do not re-open").
+- **Pins:** `ImeHintPolicyTest` pins mapping **and** wording of the new hint
+  (the `isNull()` pin of the #107 contract is replaced, not deleted);
+  `ImeWorkbenchHandoverTest` pins "long-press shows the toast and starts
+  nothing" as well as "long-press during a take does not pause"
+  (`state == RECORDING`, no `cause=` line, `started` empty).
 
-## 2026-12-12: #283 — die Werkstatt-Familien entstehen, der Owner wählt C (Ablage)
+## 2026-12-12: #283 — the workshop families arise, the owner chooses C (Ablage)
 
-- **Entscheidung (Agent nach den #282-Kriterien, Anlass = Owner-Wunsch nach
-  echter Wahl):** Der Owner wollte je Idee **drei Konstruktionen** statt drei
-  Strichstärken derselben Form — die Runde-1-Varianten A–E waren ihm zu
-  gleichförmig (fünf Papier-Metaphern). Geliefert sind neun Varianten in drei
-  Familien: F gekreuzte Werkzeuge, G Schraubstock, H Werkbank von der Seite.
-  Nach den Kriterien blieb zunächst A (Notizstapel) aktiv, weil keine der neun
-  Kriterium 4 erfüllte: die Workbench *ist* der MRU-Stapel der Diktatseiten,
-  Werkzeuge und Möbel benennen die Werkstatt, nicht den Inhalt. **Der Owner
-  hat nach der Galerie trotzdem C (Ablage) gewählt (2026-12-12)** — „Ablage
-  der Diktate" statt „Stapel" — und das aktive Drawable getauscht. Owner-Wahl
-  schlägt die Kriterien; sie ist der Beleg, dass die Galerie die richtige
-  Entscheidungsfläche ist.
-- **Schwelle für einen Wechsel, dauerhaft:** eine Variante muss bei 24 dp eine
-  saubere Ein-Farb-Silhouette mit höchstens einem Hauch Innenzeichnung sein
-  und darf mit Send, Pause, Papierkorb, Backspace, Tastatur-X, altem Zahnrad
-  und Teilen nicht verwechselbar sein. Die Metapher ist **Owner-Sache**: die
-  Kriterien liefern eine Empfehlung, aber „Ablage" (C) und „Stapel" (A) sind
-  beide ehrlich — der Owner entscheidet nach der Galerie, nicht der Agent.
-- **Konsequenz:** Der Satz lebt als Galerie (`preview.html`, pro Familie eine
-  Vergleichsleiste), nicht als Debatte — jede künftige Variante wird dort bei
-  24 dp gegen die Verwechslungsreihe gestellt, und der Owner tauscht per
-  `cp`-Zeile statt per Diskussion.
+- **Decision (agent according to the #282 criteria, occasion = owner wish for
+  a real choice):** The owner wanted **three constructions** per idea instead of three
+  stroke widths of the same shape — the round-1 variants A–E were too
+  uniform for him (five paper metaphors). Delivered are nine variants in three
+  families: F crossed tools, G vice, H workbench from the side.
+  According to the criteria, A (stack of notes) initially stayed active, because none of the nine
+  met criterion 4: the Workbench *is* the MRU stack of dictation pages,
+  tools and furniture name the workshop, not the content. **The owner
+  nevertheless chose C (Ablage) after the gallery (2026-12-12)** — "Ablage
+  der Diktate" instead of "Stapel" — and swapped the active drawable. Owner choice
+  beats the criteria; it is the proof that the gallery is the right
+  decision surface.
+- **Threshold for a switch, permanent:** a variant must at 24 dp be a
+  clean single-colour silhouette with at most a touch of inner drawing
+  and must not be confusable with send, pause, trash, backspace, keyboard X, old gear
+  and share. The metaphor is **the owner's affair**: the
+  criteria provide a recommendation, but "Ablage" (C) and "Stapel" (A) are
+  both honest — the owner decides after the gallery, not the agent.
+- **Consequence:** The set lives as a gallery (`preview.html`, one comparison bar per family), not as a debate — every future variant is placed there at
+  24 dp against the confusion row, and the owner swaps via a
+  `cp` line instead of a discussion.
 
-## 2026-12-12: #282 — der Workbench-Knopf ersetzt das Zahnrad; ein Take wechselt die App per Pause-Ziel
+## 2026-12-12: #282 — the Workbench button replaces the gear; a take switches app via pause target
 
-- **Entscheidung (Owner, Q1 = A):** Der obere IME-Knopf (der alte Zahnrad-Slot)
-  öffnet die Workbench, nicht Settings. Läuft ein Take, wird er **übernommen**,
-  nicht gesichert und neu gestartet: der IME pausiert ihn (`workbench-handover`),
-  `VoiceSessionController.retargetPause(packageName)` hängt das **Pause-Ziel**
-  auf die eigene App um (meta-only, kein zweiter Spool-Copy, kein Event), und
-  der nächste Bind auf das Workbench-Raw-Feld setzt über `AutoStartPolicy`
-  (`PAUSED` + gleiches Ziel ⇒ `RESUME`) fort. Ein Take, ein Eintrag.
-- **Bedeutungswandel von `pausePackage`:** Aus „die App, in die diktiert wurde"
-  wird im Hand-over-Fall „die App, in die der Take jetzt diktiert" — ehrlich,
-  denn das Raw-Feld der Workbench ist das neue Ziel. Folge (bewusst, im Plan
-  als Risiko geführt): ein so geparkter Take würde in JEDEM Feld der eigenen
-  App fortgesetzt, weil `AutoStartPolicy` nur auf das Paket schaut; das Fenster
-  ist klein, weil der Hand-over sofort fortsetzt.
-- **`EXTRA_RESUME_NOW` nur im eigenen Feld:** Ist der IME bereits auf unser
-  Feld gebunden, kommt kein Bind mehr — dann resümiert die Workbench selbst.
-  Im Fremdfeld-Fall setzt der **Bind** fort; ein vorschnelles `resume()` träfe
-  `ImeStartDecision.CANCEL` (`RECORDING/PROCESSING` auf anderem Feld).
-  **Abgelöst durch #287 (2026-12-13):** im eigenen Raw-Feld gibt es keinen
-  Hand-over mehr — der Tap tut nichts; `EXTRA_RESUME_NOW` ist gelöscht.
-- **IDLE öffnet ruhend (Q9), Long-Press bleibt Hilfe (Q3), PROCESSING disabled
-  (Q8).** Die Workbench konsumiert das Extra ZUERST und prüft dann den
-  Live-Zustand (B1) — ein zwischen Tap und `onResume` beendeter Take lässt die
-  Seite ruhen. Kein `markTouched()` (Z11): der Hand-over beendet den Take
-  nicht, er verlegt ihn.
-- **Settings-Zugang:** nur noch Workbench-Kopf (und Settings → About → Hilfe);
-  `SettingsActivity` bleibt `exported="false"`. Der Übergabe-Pfad erreicht
-  `ImeLeftoverPolicy` nie — auch ein < 7-s-Take wird nicht verworfen (#281).
-- **Icon:** vier Füllvarianten einer Familie + eine Kontur-Variante, vom Agenten
-  gewählt (variante A, Notizstapel — die Workbench IST der MRU-Stapel); alle in
-  `docs/design/ime-workbench-icon/`, Tausch per dokumentiertem `cp`. Kein
-  Bildmodell-Lauf (Q6, Kosten abgelehnt).
+- **Decision (owner, Q1 = A):** The top IME button (the old gear slot)
+  opens the Workbench, not Settings. If a take is running, it is **taken over**,
+  not saved and restarted: the IME pauses it (`workbench-handover`),
+  `VoiceSessionController.retargetPause(packageName)` re-points the **pause target**
+  to the own app (meta-only, no second spool copy, no event), and
+  the next bind to the Workbench raw field continues via `AutoStartPolicy`
+  (`PAUSED` + same target ⇒ `RESUME`). One take, one entry.
+- **Change of meaning of `pausePackage`:** from "the app that was being dictated into"
+  it becomes, in the hand-over case, "the app the take is now being dictated into" — honest,
+  because the Workbench raw field is the new target. Consequence (deliberate, listed in the plan
+  as a risk): a take parked this way would continue in EVERY field of the own
+  app, because `AutoStartPolicy` looks only at the package; the window
+  is small because the hand-over continues immediately.
+- **`EXTRA_RESUME_NOW` only in the own field:** If the IME is already bound to our
+  field, no bind follows anymore — then the Workbench resumes itself.
+  In the foreign-field case the **bind** continues; a premature `resume()` would hit
+  `ImeStartDecision.CANCEL` (`RECORDING/PROCESSING` on another field).
+  **Superseded by #287 (2026-12-13):** in the own raw field there is no
+  hand-over anymore — the tap does nothing; `EXTRA_RESUME_NOW` is deleted.
+- **IDLE opens resting (Q9), long-press stays help (Q3), PROCESSING disabled
+  (Q8).** The Workbench consumes the extra FIRST and then checks the
+  live state (B1) — a take ended between tap and `onResume` leaves the
+  page resting. No `markTouched()` (Z11): the hand-over does not end the take,
+  it moves it.
+- **Settings access:** only via Workbench header now (and Settings → About → Help);
+  `SettingsActivity` stays `exported="false"`. The hand-over path never reaches
+  `ImeLeftoverPolicy` — even a < 7 s take is not discarded (#281).
+- **Icon:** four fill variants of one family + one outline variant, chosen by the agent
+  (variant A, stack of notes — the Workbench IS the MRU stack); all in
+  `docs/design/ime-workbench-icon/`, swap via documented `cp`. No
+  image-model run (Q6, costs rejected).
 
-## 2026-12-12: #277 — Send schließt die Tastatur (Hide, kein IME-Wechsel); der #177-Park fällt
+## 2026-12-12: #277 — Send closes the keyboard (hide, no IME switch); the #177 park falls
 
-- **Entscheidung (Owner):** nach einem erfolgreichen Send **schließt sich die
-  Sprach-Tastatur** — sie ist aus dem Weg, statt wie eine Tipp-Tastatur stehen
-  zu bleiben. Mechanismus ist der aus #133: **`requestHideSelf(0)`** am Ende
-  des Erfolgspfads, **kein** `switchInputMethod`, **kein** `hideWindow()`. Nur
-  das Verstecken, nie das Weiterschalten: die `default_input_method` bleibt
-  Polished (#155, `pitfalls/ime-field.md`), der nächste Feld-Tap öffnet sie
-  wieder. Das X bleibt der einzige **manuelle** Weg zur Tipp-Tastatur (#175 bleibt in
-  Kraft). **[Präzisiert 2026-12-15 durch #290: der Bind auf ein Ziffernfeld gibt
-  ebenfalls automatisch an die Tipp-Tastatur ab — für den Feld-Bind, nicht für den
-  Post-Send-Weg.]**
-- **Unbedingt, keine Einstellung (Owner):** eine Präferenz, die nur den
-  entschiedenen Vertrag rückgängig macht, ist die Falle, die #175 schon einmal
-  entsorgt hat.
-- **Der #177-Post-Send-Park fällt vollständig** — `PostSendParkingPolicy`, das
-  IME-Flag `postSendParked`, der `RebindChurn.UiSignature`-Eintrag, der
-  Auto-Start-Gate in `requestAutoStart`, die Feldwechsel-/Dismiss-Aufhebung
-  und `PostSendParkingPolicyTest`. Mit dem Hide hat der Park keinen Zweck
-  mehr: es gibt keine stehende Tastatur, die eine geparkte Leiste zeigen
-  könnte. Die leere Leiste (Send tot, ↺ „New take", Timer `0:00`, kein
-  Stage-Text) bleibt unverändert — sie ist jetzt einfach „kein Take".
-- **Wiedereintritt (F6, Owner: „wir nehmen gleich wieder auf (evtl. resume
-  wenn noch begonnenes da ist)")** — der nächste Bind nimmt auf:
-  `IDLE` + Berechtigung ⇒ `FRESH_START` (frische Aufnahme, kein ↺-Tipp);
-  `PAUSED` **derselben** App ⇒ `RESUME` (Audio hängt an, keine Zeitgrenze);
-  `PAUSED` einer **fremden** App ⇒ Leftover-Politik (#217/#233) und eine
-  frische Aufnahme. Das ist die unveränderte `AutoStartPolicy`; #277 entfernt
-  nur den Gate davor.
-- **Die zwei Ausnahmen (Rescue/Hold):** ein **gehaltenes** Ergebnis (#207,
-  Feld unlesbar) und ein **Rescue** (#186, partial oder leer) schließen die
-  Tastatur **nicht** — die #277-Bedingung bleibt in #333 unverändert (keine
-  Verhaltensänderung; Meldungen sind seit #333 Android-System-Toasts und
-  überleben ein Hide, eine spätere Vereinfachung wäre ein eigenes Follow-up;
-  die frühere eigene Toast-Leiste ist abgelöst durch #333). Der Fehlerpfad hidet
-  ebenfalls nie.
-- **F5 — die leere Leiste erklärt sich:** entscheidet `onStartInputView`
-  `NONE`, **weil** die Mikrofon-Berechtigung fehlt (`IDLE` +
-  `!hasMicPermission()`), zeigt die IME **eine** Meldung
-  (`R.string.ime_mic_blocked`) — dieselbe Zeile wie der Mikrofon-Abbruch. Bei
-  `NONE` aus anderem Grund (RECORDING/PROCESSING) bleibt es still. Keine neue
-  String-Ressource, kein Layout-Eingriff.
-- **Diagnose:** die neue Trace-Zeile `postSend hide chars=… partial=…` bzw.
-  `postSend keep inserted=… messages=…`; auf dem Gerät liest man danach
+- **Decision (owner):** after a successful Send **the voice keyboard closes**
+  — it is out of the way instead of staying like a typing keyboard. Mechanism is
+  the one from #133: **`requestHideSelf(0)`** at the end of the success path,
+  **no** `switchInputMethod`, **no** `hideWindow()`. Only hiding, never switching:
+  the `default_input_method` stays Polished (#155, `pitfalls/ime-field.md`),
+  the next field tap opens it again. The X remains the only **manual** way to the typing keyboard
+  (#175 stays in force). **[Clarified 2026-12-15 by #290: the bind to a digit
+  field also hands off automatically to the typing keyboard — for the field bind, not for the
+  post-send path.]**
+- **Unconditional, no setting (owner):** a preference that only undoes the
+  decided contract is the trap that #175 already disposed of once.
+- **The #177 post-send park falls completely** — `PostSendParkingPolicy`, the
+  IME flag `postSendParked`, the `RebindChurn.UiSignature` entry, the
+  auto-start gate in `requestAutoStart`, the field-switch/dismiss cancellation
+  and `PostSendParkingPolicyTest`. With the hide the park has no purpose
+  anymore: there is no standing keyboard that could show a parked bar.
+  The empty bar (Send dead, ↺ "New take", timer `0:00`, no
+  stage text) stays unchanged — it is simply "no take" now.
+- **Re-entry (F6, owner: "wir nehmen gleich wieder auf (evtl. resume
+  wenn noch begonnenes da ist)")** — the next bind picks up:
+  `IDLE` + permission ⇒ `FRESH_START` (fresh recording, no ↺ tap);
+  `PAUSED` **of the same** app ⇒ `RESUME` (audio continues, no time limit);
+  `PAUSED` of a **foreign** app ⇒ leftover policy (#217/#233) and a
+  fresh recording. That is the unchanged `AutoStartPolicy`; #277 removes
+  only the gate in front of it.
+- **The two exceptions (rescue/hold):** a **held** result (#207,
+  field unreadable) and a **rescue** (#186, partial or empty) do **not** close the
+  keyboard — the #277 condition stays unchanged in #333 (no
+  behaviour change; messages are Android system toasts since #333 and
+  survive a hide, a later simplification would be its own follow-up;
+  the earlier own toast bar is superseded by #333). The error path also never
+  hides.
+- **F5 — the empty bar explains itself:** if `onStartInputView` decides
+  `NONE`, **because** the microphone permission is missing (`IDLE` +
+  `!hasMicPermission()`), the IME shows **one** message
+  (`R.string.ime_mic_blocked`) — the same line as the microphone abort. For
+  `NONE` for another reason (RECORDING/PROCESSING) it stays silent. No new
+  string resource, no layout intervention.
+- **Diagnosis:** the new trace line `postSend hide chars=… partial=…` or
+  `postSend keep inserted=… messages=…`; on the device one then reads
   `onStartInputView … action=FRESH_START|RESUME`.
-- **NO version bump (Owner-Policy).**
+- **NO version bump (owner policy).**
 
-## 2026-12-01: #232 — die Blink-Designentscheidung des Owners: ALPHA, ausschließlich — und das kräftige Rot bleibt
+## 2026-12-01: #232 — the owner's blink design decision: ALPHA, exclusively — and the strong red stays
 
-- **Choice**: (`8835a6f`) der Owner stellte die Designentscheidung explizit: „Bis dato wurde das Blinken ausschließlich durch die Veränderung von Alpha-Werten erzeugt. Das ist eine Designentscheidung, die muss festgehalten und befolgt werden." Der #232-Farbwellen-Exkurs (zwei deckende Rots gemischt) ist REVOKDIERT — `PulseAlphaPolicy` (mit `target()`: RECORDING → Breath-Alpha, sonst FULL) und der Alpha-Puls 0,3↔1,0 sind 1:1 zurück, gescoped auf die Aktionsleiste; `PulseColorPolicy` ist wieder die reine Zustands-Schaltentscheidung (statisch rot im RECORDING); die Wellen-Farben (`recording_pulse_red_bright`/`_dark`) sind gelöscht, die Palette trägt wieder EIN `recording_pulse_red` — hell `#D50000`, nacht `#FF1744` (Owner: „Solange das kräftige Rot bleibt, bin ich glücklich"). Die Regel steht in CONVENTIONS.md („The blink rule").
-- **Reason**: der Farbverlauf war am Gerät als „nicht einmal die unterste Leiste blinkt" unlesbar — der Alpha-Puls erzeugt den sichtbaren Helligkeitswechsel, die Farbe bleibt statisch. Zwei getrennte Designentscheidungen des Owners, die NICHT vermengt werden dürfen: (1) Mechanik = Alpha; (2) Farbe = kräftiges Rot (das Nacht-`#FF8A80` WAR das „Rosa").
-- **Tradeoff**: im HELL-Modus mischt der Alpha-Tiefpunkt (0,3) das Rot über den weißen Balken zu blassem Rot — das ist der Preis der Alpha-Mechanik; am Gerät prüfen, der Stellhebel dafür ist `BREATH_FLOOR` (nie der Mechanismus).
-- **Verification**: Suite forced grün (`test lintDebug --rerun-tasks`), Lint 0, Release-Compile warnungsfrei; Release `8835a6f` auf dem A03 (`R7SRB06XF5K`) installiert; OnePlus + Pixel pending (nicht mehr an USB). Pins: `ImeBlinkScopeTest` (Alpha-Puls: Tiefpunkt 0,3/Statik der Farbe, Config-Leise ruhig, Mitschrift neutral, Pause pinnt alles), `PulseAlphaPolicyTest` (target + Sine, wiederhergestellt), `PulseColorPolicyTest` (statische Schaltentscheidung, Wellen-Tests gelöscht).
-- **Scope abgelöst 2026-12-19 durch #304:** die Mechanik (Alpha-sine, kräftiges Rot) bleibt; der Scope ist jetzt nur der Innenkreis des Pause-Knopfs (statischer Ring, Leiste durchgehend neutral) — siehe #304-Eintrag oben.
+- **Choice**: (`8835a6f`) the owner stated the design decision explicitly: "Bis dato wurde das Blinken ausschließlich durch die Veränderung von Alpha-Werten erzeugt. Das ist eine Designentscheidung, die muss festgehalten und befolgt werden." The #232 colour-wave excursion (mixing two opaque reds) is REVOKED — `PulseAlphaPolicy` (with `target()`: RECORDING → breath alpha, otherwise FULL) and the alpha pulse 0.3↔1.0 are back 1:1, scoped to the action bar; `PulseColorPolicy` is again the pure state-switch decision (static red in RECORDING); the wave colours (`recording_pulse_red_bright`/`_dark`) are deleted, the palette again carries ONE `recording_pulse_red` — light `#D50000`, night `#FF1744` (owner: "Solange das kräftige Rot bleibt, bin ich glücklich"). The rule is in CONVENTIONS.md ("The blink rule").
+- **Reason**: on the device the colour gradient was unreadable as "nicht einmal die unterste Leiste blinkt" — the alpha pulse produces the visible brightness change, the colour stays static. Two separate design decisions of the owner that must NOT be mixed: (1) mechanism = alpha; (2) colour = strong red (the night `#FF8A80` WAS the "pink").
+- **Tradeoff**: in LIGHT mode the alpha trough (0.3) mixes the red over the white bar into pale red — that is the price of the alpha mechanism; check on device, the lever for it is `BREATH_FLOOR` (never the mechanism).
+- **Verification**: suite forced green (`test lintDebug --rerun-tasks`), lint 0, release compile warning-free; release `8835a6f` installed on the A03 (`R7SRB06XF5K`); OnePlus + Pixel pending (no longer on USB). Pins: `ImeBlinkScopeTest` (alpha pulse: trough 0.3/colour static, config bar calm, transcript neutral, pause pins everything), `PulseAlphaPolicyTest` (target + sine, restored), `PulseColorPolicyTest` (static switch decision, wave tests deleted).
+- **Scope superseded 2026-12-19 by #304:** the mechanism (alpha sine, strong red) stays; the scope is now only the inner circle of the pause button (static ring, bar neutral throughout) — see #304 entry above.
 
-## 2026-12-01: #232 — IME-Redesign: die Vorschau ganz oben (wachsen + scrollen), nur die Aktionsleiste blinkt — und der Blink ist ein Farbverlauf, kein Alpha
+## 2026-12-01: #232 — IME redesign: the preview at the very top (grow + scroll), only the action bar blinks — and the blink is a colour gradient, not alpha
 
-- **Choice**: (`d9b10e7`) drei Einheiten in einem Commit. **(a) Layout:** die Mitschrift (`dictation_transcript`) sitzt GANZ OBEN im Balken — über der Config-Leiste (`ime_row_top`), die über der Aktionsleiste bleibt; der Toast-Strip (#222) bleibt temporäres erstes Kind (abgelöst durch #333). **(b) Wachsen + scrollen:** der TextView verliert `maxLines`/`ellipsize` und liegt in der neuen `service/MaxHeightScrollView` (die Plattform-`ScrollView` hat KEIN `setMaxHeight` — das gehört `ProgressBar`); das Cap = **halb des restlich verfügbaren Bildschirmplatzes** (`ImeTranscriptHeightPolicy.maxHeight(displayHeight, fixedRows)`, rein), die fixen Zeilen werden **on demand gemessen** (intrinsische Höhen — kein Rennen mit dem ersten Layout-Pass bei First-Show/Restore/Rotation), `fadeScrollbars=false` + permanenter Daumen-Drawable (`ime_scrollbar_thumb`), Auto-Scroll zum neuesten Ende über einen **Layout-Change-Listener** am TextView (deterministisch nach dem Wachstums-Layout — ein `post` kann veraltete Höhen lesen; `scrollTo` clampt). **(c) Blink-Umfang:** NUR die Aktionsleiste blinkt; Config-Leiste und Mitschrift sind im RECORDING statisch rot, volle Deckkraft; PAUSED pinnt ALLES neutral (#213-Fortschreibung, Owner-Entscheidung). **Der Blink-Mechanismus selbst ist seit dem Owner-Einspruch (2026-12-01, `8835a6f`) wieder der Alpha-Puls** — siehe den darüberstehenden Entscheidungs-Eintrag; der Farbwellen-Teil dieses Eintrags ist ersetzt. Palette: hell `#D50000`, nacht `#FF1744`; das Nacht-„Rosa" `#FF8A80` ist GELÖSCHT.
-- **Reason**: Owner-Befunde nach der ersten Live-Erfahrung mit der #229-Mitschrift: (1) die Vorschau gehört nach oben und soll mitwachsen, mit Scrollbalken, wenn der Platz zu Ende ist; (2) die Config-Leiste soll ruhig bleiben wie die Vorschau — nur die Action-Buttons blinken; (3) das blinkende Rot stellte sich am Gerät als „grausliches Rosa" dar — zwei Quellen, beide tot: das Nacht-Puls-Rot WAR `#FF8A80`, und der Alpha-Blink mischte das Hell-Rot bei Alpha 0,3 über den weißen Balken zu Rosa. Deckende Farbverläufe machen Rosa strukturell unmöglich.
-- **Tradeoff**: die Trennstriche bleiben neutral (ein 30 %-Alpha-Rot über Weiß WÄRE die Rosa-Haarlinie, die der Owner hasst). Der Spinner-Text-Farb-Toggle ist best-effort (ein Adapter-Rebind verliert die Farbe bis zum nächsten Breath-Frame). Robolectric kann keine realen Texthöhen messen (siehe `pitfalls/testing.md`) — die Scroll-Clamp-Pins fahren synthetische Kinder mit fester `onMeasure`-Höhe, das Cap-Arithmetik-Pin liest `maxHeightPx` direkt.
-- **Verification**: Suite forced grün (`test lintDebug --rerun-tasks`, 0 Failures), Lint 0, Release-Compile warnungsfrei; Release auf dem A03 (`R7SRB06XF5K`) installiert („Installed on 1 device."). Neue Pins: `ImeBlinkScopeTest` (3: Farbwelle ohne Transparenz, Config-Leiste ruhig, Pause pinnt neutral), `MaxHeightScrollViewTest` (3: Clamp hält das Kind ungebunden), `ImeTranscriptHeightPolicyTest` (3), +3 `ImeTranscriptTest` (Reihenfolge oben, Cap-Arithmetik, Ende-Scroll), `PulseColorPolicyTest` +4 (Welle zwischen den Rots, nie ein Transparenz-Mix), `PulseLevelPolicyTest` (blinkAlpha geerbt).
-- **Owner-Check (offen, Liste im Issue)**: Reihenfolge oben; Wachstum bis ~halber freier Platz; dann Scrollen mit sichtbarem Balken und Ende-Auto-Scroll; Config-Leiste statisch rot, nur die 5 Buttons blinken; auch am Blink-Tiefpunkt sattes Rot (nachts wie tags); Pause → völlig rotfrei; Feld bleibt bis Send leer; Power-Taste während des Diktats → 30 s → Timer weitergelaufen, Zwischentexte da (der Mikrofon-FGS trägt das Diktat über Standby — bewusst KEIN Code).
+- **Choice**: (`d9b10e7`) three units in one commit. **(a) Layout:** the transcript (`dictation_transcript`) sits AT THE VERY TOP in the bar — above the config bar (`ime_row_top`), which stays above the action bar; the toast strip (#222) stays the temporary first child (superseded by #333). **(b) Grow + scroll:** the TextView loses `maxLines`/`ellipsize` and sits in the new `service/MaxHeightScrollView` (the platform `ScrollView` has NO `setMaxHeight` — that belongs to `ProgressBar`); the cap = **half of the remaining available screen space** (`ImeTranscriptHeightPolicy.maxHeight(displayHeight, fixedRows)`, pure), the fixed rows are **measured on demand** (intrinsic heights — no race with the first layout pass on first show/restore/rotation), `fadeScrollbars=false` + permanent thumb drawable (`ime_scrollbar_thumb`), auto-scroll to the newest end via a **layout-change listener** on the TextView (deterministic after the growth layout — a `post` can read stale heights; `scrollTo` clamps). **(c) Blink scope:** ONLY the action bar blinks; config bar and transcript are static red in RECORDING, full opacity; PAUSED pins EVERYTHING neutral (#213 continuation, owner decision). **The blink mechanism itself is again the alpha pulse since the owner objection (2026-12-01, `8835a6f`)** — see the decision entry above; the colour-wave part of this entry is replaced. Palette: light `#D50000`, night `#FF1744`; the night "pink" `#FF8A80` is DELETED.
+- **Reason**: owner findings after the first live experience with the #229 transcript: (1) the preview belongs at the top and should grow along, with a scrollbar when space runs out; (2) the config bar should stay calm like the preview — only the action buttons blink; (3) the blinking red presented itself on the device as "grausliches Rosa" — two sources, both dead: the night pulse red WAS `#FF8A80`, and the alpha blink mixed the light red at alpha 0.3 over the white bar into pink. Opaque colour gradients make pink structurally impossible.
+- **Tradeoff**: the dividers stay neutral (a 30 % alpha red over white WOULD be the pink hairline the owner hates). The spinner text colour toggle is best-effort (an adapter rebind loses the colour until the next breath frame). Robolectric cannot measure real text heights (see `pitfalls/testing.md`) — the scroll clamp pins drive synthetic children with fixed `onMeasure` height, the cap arithmetic pin reads `maxHeightPx` directly.
+- **Verification**: suite forced green (`test lintDebug --rerun-tasks`, 0 failures), lint 0, release compile warning-free; release installed on the A03 (`R7SRB06XF5K`) ("Installed on 1 device."). New pins: `ImeBlinkScopeTest` (3: colour wave without transparency, config bar calm, pause pins neutral), `MaxHeightScrollViewTest` (3: clamp keeps the child unbound), `ImeTranscriptHeightPolicyTest` (3), +3 `ImeTranscriptTest` (order on top, cap arithmetic, end scroll), `PulseColorPolicyTest` +4 (wave between the reds, never a transparency mix), `PulseLevelPolicyTest` (blinkAlpha inherited).
+- **Owner check (open, list in the issue)**: order on top; growth to ~half free space; then scrolling with visible bar and end auto-scroll; config bar static red, only the 5 buttons blink; even at the blink trough full red (night as day); pause → completely red-free; field stays empty until Send; power button during dictation → 30 s → timer kept running, intermediate texts there (the mic FGS carries the dictation through standby — deliberately NO code).
 
-## 2026-11-29: #231 — Vertrag C, Welle 3: der kontrollierte Rückbau — die Composing-Maschinerie ist entfernt
+## 2026-11-29: #231 — Contract C, wave 3: the controlled teardown — the composing machinery is removed
 
-- **Choice**: der kontrollierte Rückbau der Composing-Maschinerie, gelöscht samt Tests (`320694f`): `service/LivePreview.kt` komplett (`LivePreview`, `LivePreviewReconcile`, `LivePreviewTerminal`, `StreamOutcome`), `reconcileLivePreviewAtBind` / `attemptRecomposeAtBind` / `abandonLivePreview` samt Selection-Restore-für-Preview (B/K-Fingerabdruck-Logik), der Display-Tick-Composing-Pfad (`handleDisplayChanged` schreibt nur mehr die #229-Mitschrift), die Terminal-Klassifikation samt `insertResultText`-Verzweigung (die `COMMITTED_BY_APP`/`SUFFIX_APPENDED`/`MISMATCH`-Toasts `ime_raw_kept`/`ime_polished_copied`/`ime_stream_incomplete` und die Strings sind weg), `logStreamAppend` (+ `InsertionReason.STREAM`), die `insertion.json`-Preview-Felder (`streamed`, `streamOutcome`, `streamAborted`, `reconciled`, `selectionUnreadable`) — `logInsertion` selbst und die übrigen Felder bleiben —, die `Event.Completed`-Felder `streamed`/`streamOutcome`, `VoiceSessionController.livePreview` (Feld + `begin`/`onFragments`/`end`), `selectionSnapshot`/`selectionCaptured`, den inert gewordenen `SettingsStore.imeLivePreview`-Wrapper samt Key-Konstante (kein Leser mehr; der gespeicherte Pref-Key bleibt inert — Präzedenz #175). Tests: `ImeLivePreviewTest`, `LivePreviewPolicyTest` gelöscht; die drei `handleCompletedSuccess`-Suiten (`ImeCompletedHandoverTest`, `ImePauseEntryTest`, `ImeNoTakeBarTest`) pinnen jetzt `fieldReadable() == true` (die lesbare Welt), `ImeHeldDeliveryTest` pinnt die unlesbare Welt — das Lesbarkeits-Gate ist jetzt der EINE Terminal-Pfad: **Send → Feld lesbar ⇒ `insertResultText` (`commitWithSpacing`), Feld unlesbar ⇒ Held Delivery (#207)** — der Held-Delivery-Schutz gilt jetzt für jeden Send, nicht nur für Preview-Sessions. `EditorPort`/`InputConnectionEditorPort` bleiben laut Bleiben-Liste unangetasst (Test-Seam; `ImeTranscriptTest` pinnt über den Port `composingWrites == 0` — `setComposingText` hat keinen Produktions-Aufrufer mehr). Die Mitschrift (#229) bleibt unangetastet: `Event.DisplayChanged` füttert die Leiste weiter über das eigenständige `transcriptEnabled`-Gate (#230).
-- **Reason**: der Endzustand des Epics #227. Die Zeitfenster-Begründung (#230) trägt den Rückbau: die Composing-Region ist **wortskaliert** (Lebensdauer des aktuell formulierten Worts), das #205-Fenster hielt sie 3–4 Größenordnungen länger offen als designt. Die AOSP-Belege machen den Rückbau endgültig: IME-seitiges `closeConnection()` ist ein **No-Op** — die IME kann die Composition am Feldende nicht verhindern; der Teardown-Commit läuft **client-seitig** über `finishComposingText` (AOSP-Default bei jedem `onFinishInput`); und **kein Flag existiert**, das dieses Verhalten abschalten könnte — Plattform-Philosophie, nicht Bug. Eine Maschinerie, die einen Sekunden-Kanal über Minuten offen hält und gegen einen nicht abschaltbaren Plattform-Commit verteidigen muss, ist strukturell falsch am Feld — die display-only-Fläche ist die #229-Mitschrift in der Leiste.
-- **Tradeoff**: der Lesbarkeits-Check deckt jetzt jeden Send (auch den alten `DISABLED`-Pfad ohne Feld-Prüfung) — ein unlesbares Feld hält das Ergebnis statt es still zu verwerfen, d. h. für die Tests musste die lesbare Welt explizit gepinnt werden (`fieldReadable() = true` in drei Suiten). Der inerte `ime_live_preview`-Pref alter Instanzen bleibt ohne Wirkung in den SharedPreferences liegen (#175-Präzedenz). Der brittle 3-Toast-Count in `ImeHeldDeliveryTest` (er codierte die Reshow-Chain-Timing-Artefakt der alten Maschinerie) wurde auf die Substanz reduziert: Clipboard + neuester Toast-Text — kein exakter Scheduler-Count mehr.
-- **Verification**: Suite forced grün (`:app:test :core:test --rerun-tasks`, 1160 Tests, 0 Failures), `lintDebug` grün; `grep -rn "livePreview" app/src/main core/src/main` → NO MATCHES; `grep -rn "setComposingText" app/src/main core/src/main` → genau 2 Treffer in `EditorPort.kt` (der geschützte Seam, kein Aufrufer); Release `320694f` gepusht, Geräte-Install pending (kein Gerät an USB).
-- **Owner-Check (offen)**: Diktat in Markor → das Feld bleibt LEER, nur die Mitschrift in der Leiste wächst; Send → der Text landet sofort final im Feld; ⌫/Mistkübel löschen sofort.
+- **Choice**: the controlled teardown of the composing machinery, deleted together with tests (`320694f`): `service/LivePreview.kt` complete (`LivePreview`, `LivePreviewReconcile`, `LivePreviewTerminal`, `StreamOutcome`), `reconcileLivePreviewAtBind` / `attemptRecomposeAtBind` / `abandonLivePreview` including selection restore for preview (B/K fingerprint logic), the display-tick composing path (`handleDisplayChanged` now only writes the #229 transcript), the terminal classification including the `insertResultText` branch (the `COMMITTED_BY_APP`/`SUFFIX_APPENDED`/`MISMATCH` toasts `ime_raw_kept`/`ime_polished_copied`/`ime_stream_incomplete` and the strings are gone), `logStreamAppend` (+ `InsertionReason.STREAM`), the `insertion.json` preview fields (`streamed`, `streamOutcome`, `streamAborted`, `reconciled`, `selectionUnreadable`) — `logInsertion` itself and the other fields stay —, the `Event.Completed` fields `streamed`/`streamOutcome`, `VoiceSessionController.livePreview` (field + `begin`/`onFragments`/`end`), `selectionSnapshot`/`selectionCaptured`, the now-inert `SettingsStore.imeLivePreview` wrapper including key constant (no reader anymore; the stored pref key stays inert — precedent #175). Tests: `ImeLivePreviewTest`, `LivePreviewPolicyTest` deleted; the three `handleCompletedSuccess` suites (`ImeCompletedHandoverTest`, `ImePauseEntryTest`, `ImeNoTakeBarTest`) now pin `fieldReadable() == true` (the readable world), `ImeHeldDeliveryTest` pins the unreadable world — the readability gate is now the ONE terminal path: **Send → field readable ⇒ `insertResultText` (`commitWithSpacing`), field unreadable ⇒ held delivery (#207)** — the held-delivery protection now applies to every Send, not only preview sessions. `EditorPort`/`InputConnectionEditorPort` stay untouched per the stay list (test seam; `ImeTranscriptTest` pins `composingWrites == 0` via the port — `setComposingText` has no production caller anymore). The transcript (#229) stays untouched: `Event.DisplayChanged` still feeds the bar via the independent `transcriptEnabled` gate (#230).
+- **Reason**: the end state of epic #227. The time-window reasoning (#230) carries the teardown: the composing region is **word-scaled** (lifetime of the currently formulated word), the #205 window kept it open 3–4 orders of magnitude longer than designed. The AOSP evidence makes the teardown final: IME-side `closeConnection()` is a **no-op** — the IME cannot prevent composition at field end; the teardown commit runs **client-side** via `finishComposingText` (AOSP default on every `onFinishInput`); and **no flag exists** that could turn this behaviour off — platform philosophy, not a bug. A machinery that keeps a seconds channel open for minutes and must defend against a non-disableable platform commit is structurally wrong at the field — the display-only surface is the #229 transcript in the bar.
+- **Tradeoff**: the readability check now covers every Send (also the old `DISABLED` path without field check) — an unreadable field holds the result instead of silently discarding it, i.e. for the tests the readable world had to be pinned explicitly (`fieldReadable() = true` in three suites). The inert `ime_live_preview` pref of old instances stays in SharedPreferences without effect (#175 precedent). The brittle 3-toast count in `ImeHeldDeliveryTest` (it encoded the reshow chain timing artefact of the old machinery) was reduced to the substance: clipboard + newest toast text — no exact scheduler count anymore.
+- **Verification**: suite forced green (`:app:test :core:test --rerun-tasks`, 1160 tests, 0 failures), `lintDebug` green; `grep -rn "livePreview" app/src/main core/src/main` → NO MATCHES; `grep -rn "setComposingText" app/src/main core/src/main` → exactly 2 hits in `EditorPort.kt` (the protected seam, no caller); release `320694f` pushed, device install pending (no device on USB).
+- **Owner check (open)**: dictation in Markor → the field stays EMPTY, only the transcript in the bar grows; Send → the text lands immediately final in the field; ⌫/trash delete immediately.
 
-## 2026-11-29: #230 — Vertrag C, Welle 2: Send ist der einzige Commit (`ime_live_preview` Default OFF), die Mitschrift kriegt ein eigenes Gate
+## 2026-11-29: #230 — Contract C, wave 2: Send is the only commit (`ime_live_preview` default OFF), the transcript gets its own gate
 
-- **Choice**: (a) `SettingsStore.imeLivePreview` fällt auf **Default OFF** — eine frische Installation schreibt NIE in die Composing-Region; der Terminal-Pfad ist byte-identisch zur Welt vor #205 (`before == null` → Fallback → `commitWithSpacing` → `InsertionSpacingPolicy` → `commitText`). Der Advanced-Checkbox-Eintrag für die Feld-Vorschau ist GELÖSCHT (ersetzt durch den Mitschrift-Schalter `ime_transcript` aus #229); der Pref-Key `ime_live_preview` bleibt inert bestehen (#175-Präzedenz, keine Migration) — nur ein Alt-Install mit stale Pref kann die Vorschau noch einschalten. Die Clear-/Reconcile-Maschinerie (#205: `abandonLivePreview`, `reconcileLivePreviewAtBind`, `attemptRecomposeAtBind`) bleibt im Code, läuft mit OFF aber nie — das Löschen ist Welle 3. (b) **Die Mitschrift wird entkoppelt**: der Controller hält das neue Feld `transcriptEnabled` (`!shared && settings.imeTranscript`, am selben Sessionstart-Seam gelesen wie `livePreview.begin(...)`), und beide Transkript-Gates im IME (`updateTranscript`, `applyUiState`-Sichtbarkeit) hängen daran statt an `livePreview.enabled`. Damit überlebt die Mitschrift (Default `ime_transcript` = AN) den Default-Wechsel der Vorschau; der Kill-Switch wird wie #205 D1 einmal pro Session gelesen (nicht mehr pro Tick).
-- **Reason**: Der Owner-Beschluss zum Epic #227: die Composing-Region ist **wortskaliert** (Sekunden-Lebensdauer), unser #205-Fenster hielt sie über Minuten offen — 3–4 Größenordnungen jenseits des Designpunkts. Welle 2 schaltet sie still, Welle 3 entfernt sie. Der AOSP-Vertrag bleibt die Begründung: Composing ist für das aktuell formulierte Wort, nicht für ein wachsendes Diktat; die #229-Mitschrift in der Leiste ist die display-only-Ersatzfläche, die Send-commit-Fluss (#207 held delivery) bleibt unverändert.
-- **Tradeoff**: Der Transkript-Kill-Switch greift erst mit der NÄCHSTEN Session (Read-once- statt Read-per-Tick-Semantik) — bewusst, spiegelt das #205-D1-Muster. Eine restored Take zeigt weiterhin keine Mitschrift (#229-Kopplung, Welle 3 entscheidet das Endverhalten). Die ⌫-Kollision verschwindet automatisch (deleteSurroundingText trifft nur echten Text).
-- **Verification**: Suite forced grün (`:app:test :core:test --rerun-tasks`, 903 `:app`-Tests), `lintDebug` grün, Release auf dem Pixel 10a (`68251JEA307489`); OnePlus + A03 nicht angeschlossen — Reinstall-Pending. Pins: `imeLivePreview defaults to off - Send is the only commit`, `the transcript survives the live-preview default off` (Mitschrift wächst, `composingWrites == 0`), `the IME's own session opens the transcript gate with the preview off` (Controller-Ebene).
-- **Owner-Check (offen)**: Diktat in Markor → Feld bleibt leer → Send → GENAU der polierte Text liegt einmalig im Feld.
+- **Choice**: (a) `SettingsStore.imeLivePreview` falls back to **default OFF** — a fresh installation NEVER writes into the composing region; the terminal path is byte-identical to the world before #205 (`before == null` → fallback → `commitWithSpacing` → `InsertionSpacingPolicy` → `commitText`). The Advanced checkbox entry for the field preview is DELETED (replaced by the transcript toggle `ime_transcript` from #229); the pref key `ime_live_preview` stays inertly (#175 precedent, no migration) — only an old install with a stale pref can still turn the preview on. The clear/reconcile machinery (#205: `abandonLivePreview`, `reconcileLivePreviewAtBind`, `attemptRecomposeAtBind`) stays in the code, but never runs with OFF — deleting it is wave 3. (b) **The transcript is decoupled**: the controller holds the new field `transcriptEnabled` (`!shared && settings.imeTranscript`, read at the same session-start seam as `livePreview.begin(...)`), and both transcript gates in the IME (`updateTranscript`, `applyUiState` visibility) hang on it instead of `livePreview.enabled`. Thus the transcript (default `ime_transcript` = ON) survives the preview's default change; the kill switch is read once per session like #205 D1 (no longer per tick).
+- **Reason**: The owner decision on epic #227: the composing region is **word-scaled** (seconds lifetime), our #205 window kept it open for minutes — 3–4 orders of magnitude beyond the design point. Wave 2 silently switches it off, wave 3 removes it. The AOSP contract remains the rationale: composing is for the currently formulated word, not for a growing dictation; the #229 transcript in the bar is the display-only replacement surface, the Send commit flow (#207 held delivery) stays unchanged.
+- **Tradeoff**: The transcript kill switch takes effect only with the NEXT session (read-once instead of read-per-tick semantics) — deliberate, mirrors the #205 D1 pattern. A restored take still shows no transcript (#229 coupling, wave 3 decides the end behaviour). The ⌫ collision disappears automatically (deleteSurroundingText hits only real text).
+- **Verification**: suite forced green (`:app:test :core:test --rerun-tasks`, 903 `:app` tests), `lintDebug` green, release on the Pixel 10a (`68251JEA307489`); OnePlus + A03 not connected — reinstall pending. Pins: `imeLivePreview defaults to off - Send is the only commit`, `the transcript survives the live-preview default off` (transcript grows, `composingWrites == 0`), `the IME's own session opens the transcript gate with the preview off` (controller level).
+- **Owner check (open)**: dictation in Markor → field stays empty → Send → EXACTLY the polished text lies once in the field.
 
-## 2026-11-25: #205 — die Live-Vorschau ist implementiert (eine Abweichung von der Entscheidungstabelle)
+## 2026-11-25: #205 — the live preview is implemented (one deviation from the decision table)
 
-Die Owner-Entscheidungen D1–D6 stehen unverändert; umgesetzt sind sie in
-`service/LivePreview.kt` (app-weiter Zustand + die reinen Policy-Objekte),
-`service/EditorPort.kt` (die Editor-Naht) und der IME. Eine Stelle der
-D3-Tabelle war **nicht eindeutig** und wurde zugunsten der Invariante 5
-(„nie ein Duplikat") aufgelöst:
+The owner decisions D1–D6 stand unchanged; they are implemented in
+`service/LivePreview.kt` (app-wide state + the pure policy objects),
+`service/EditorPort.kt` (the editor seam) and the IME. One spot of the
+D3 table was **not unambiguous** and was resolved in favour of invariant 5
+("never a duplicate"):
 
-- **Entscheidung: beim Bind bedeutet `B + P` „committetes Präfix K = P", nicht
-  „Composition hat überlebt".** `setComposingText` **ersetzt** die
-  Composing-Region; sind `B + P` im Feld und P bereits committet, würde ein
-  erneutes Senden von P das Feld verdoppeln. Die Plattform committet bei jedem
-  Feldende (`onFinishInput` → `finishComposingText`), also ist K = P der
-  Normalfall eines Rebinds (D3 sagt das selbst). Die Tabellenzeile
-  „`B + P` ⇒ resend" gilt für den **Tick auf der lebenden Verbindung**, wo
-  `B + K + sent` das Ersetzen der Region erlaubt; beim Bind wird sie nie
-  ausgeführt. Folge: Ein Diktat, das eine Rotation überlebt, endet raw
-  vollständig (`SUFFIX_APPENDED` bzw. `COMMITTED_BY_APP`) mit Q in der
-  Zwischenablage — genau der Owner-Satz „roh oder poliert, egal; vollständig
+- **Decision: on bind, `B + P` means "committed prefix K = P", not
+  "composition survived".** `setComposingText` **replaces** the
+  composing region; if `B + P` are in the field and P is already committed, sending P again
+  would duplicate the field. The platform commits at every
+  field end (`onFinishInput` → `finishComposingText`), so K = P is the
+  normal case of a rebind (D3 says this itself). The table row
+  "`B + P` ⇒ resend" applies to the **tick on the live connection**, where
+  `B + K + sent` allows replacing the region; on bind it is never
+  executed. Consequence: a dictation that survives a rotation ends raw
+  complete (`SUFFIX_APPENDED` or `COMMITTED_BY_APP`) with Q in the
+  clipboard — exactly the owner sentence "roh oder poliert, egal; vollständig
   ist die Anforderung".
-- **Entscheidung: B beim ersten Append um die Selektion kürzen.** Der erste
-  Compose-Schreibvorgang ersetzt die Selektion; ohne die Kürzung enthielte B
-  den markierten Text und der Restore-Guard (`Fenster == B`) könnte nach dem
-  Löschen der Composition nie passen.
-- **Entscheidung: ein Tick mit unlesbarem Fenster bricht nur die ANZEIGE ab**
-  (`streamAborted`); die Lieferung entscheidet der Terminal-Schritt. Ein
-  unlesbares Feld am Terminal ist `MISMATCH` (nichts einfügen, Q ins
-  Clipboard), ein nie geschriebenes Feld `UNREADABLE` (heutiger Pfad).
+- **Decision: trim B by the selection on the first append.** The first
+  compose write replaces the selection; without the trim B would contain
+  the selected text and the restore guard (`window == B`) could never match after
+  clearing the composition.
+- **Decision: a tick with an unreadable window only aborts the DISPLAY**
+  (`streamAborted`); delivery is decided by the terminal step. An
+  unreadable field at the terminal is `MISMATCH` (insert nothing, Q into
+  clipboard), a never-written field `UNREADABLE` (today's path).
 
-## 2026-11-25: #205 — die Live-Vorschau ist entschieden (ersetzt #190)
+## 2026-11-25: #205 — the live preview is decided (replaces #190)
 
-#190 wurde als *superseded* geschlossen; alle Owner-Entscheidungen stehen in
-#205 als D1–D6. Was sich gegenüber dem #190-Entwurf geändert hat:
+#190 was closed as *superseded*; all owner decisions are in
+#205 as D1–D6. What changed compared to the #190 draft:
 
-- **Anzeigetakt statt „Kadenz“**: ein Sprung pro fertigem Fragment. Keine
-  zusätzlichen STT-/LLM-Requests, keine zweite Anzeige-Kadenz, keine verkürzte
-  Produktions-Slice, kein Streaming-STT. Gemessen 20 s (gregor/ogg), 137 s
-  (GROQ); Bootstrap 21 s, Untergrenze `8 s/(1−p)` ≈ 11 s. Ein Diktat kürzer als
-  eine Slice zeigt nichts — akzeptiert.
-- **Rotation = NavBar-Schließen**: ein Mechanismus. Die Plattform committet beim
-  Field-Ende (`onFinishInput` → `finishComposingText`), K ist damit der
-  Normalfall. Reconciliation beim Bind gegen die Fensterprobe (`B+P` / nur `B` /
-  `B+K`); **verifiziertes** Wiederaufsetzen ist erlaubt — die frühere
-  Invariante 4 („nie wieder komponieren“) gilt nur noch unverifiziert.
-- **Streaming-Zustand app-weit** (neben dem Controller): nach einem
-  IME-Instanz-Tod kommt `Completed(redelivered = true)` an eine Instanz ohne
-  Gedächtnis; ein instanzgebundener Zustand machte den blinden Insert in ein
-  K-Feld zum verbotenen Duplikat (Invariante 5).
-- **Terminal-Kaskade E → B → A** für `0 < K < P`: Anzeige fortsetzen, sonst
-  Roh-Suffix anhängen (Cursor-Verifikation, Marker gestrippt), sonst nichts +
-  Clipboard. Nie löschen; **Invariante 2** ist auf den Streaming-Pfad
-  eingegrenzt (Löschen nur als ausdrückliche Nutzeraktion).
-- **Invariante 1** gilt „auf der Verbindung, die gestreamt hat“; **I6** keine
-  Zusatzkosten; **I7** Marker und Zwischentext sind nie Liefertext.
-- **Neue Naht `EditorPort`**: es gibt keinen Fake-`InputConnection`, und
-  `insertResultText` liegt über dem Commit — ohne diese Naht ist die
-  Composing-Seite nicht testbar.
-- Unterlage: `docs/design/190-live-vorschau-begriffe.pdf` (9 Seiten, `a9ef070`);
-  wird um die Kadenz-Sektion und diese Entscheidungen ergänzt.
+- **Display tick instead of "cadence"**: one jump per finished fragment. No
+  additional STT/LLM requests, no second display cadence, no shortened
+  production slice, no streaming STT. Measured 20 s (gregor/ogg), 137 s
+  (GROQ); bootstrap 21 s, lower bound `8 s/(1−p)` ≈ 11 s. A dictation shorter than
+  one slice shows nothing — accepted.
+- **Rotation = nav bar closing**: one mechanism. The platform commits at
+  field end (`onFinishInput` → `finishComposingText`), so K is the
+  normal case. Reconciliation on bind against the window probe (`B+P` / only `B` /
+  `B+K`); **verified** resumption is allowed — the earlier
+  invariant 4 ("never compose again") applies only unverified now.
+- **Streaming state app-wide** (next to the controller): after an
+  IME instance death, `Completed(redelivered = true)` arrives at an instance without
+  memory; instance-bound state would turn the blind insert into a
+  K field into the forbidden duplicate (invariant 5).
+- **Terminal cascade E → B → A** for `0 < K < P`: continue display, otherwise
+  append raw suffix (cursor verification, marker stripped), otherwise nothing +
+  clipboard. Never delete; **invariant 2** is narrowed to the streaming path
+  (deletion only as an explicit user action).
+- **Invariant 1** applies "on the connection that streamed"; **I6** no
+  additional costs; **I7** marker and intermediate text are never delivery text.
+- **New seam `EditorPort`**: there is no fake `InputConnection`, and
+  `insertResultText` sits above the commit — without this seam the
+  composing side is not testable.
+- Material: `docs/design/190-live-vorschau-begriffe.pdf` (9 pages, `a9ef070`);
+  to be extended with the cadence section and these decisions.
 
-## 2026-11-22/23: #190 — die Zwischenanzeige läuft über die Composing-Region, der Endzustand bleibt #116 Option C
+## 2026-11-22/23: #190 — the intermediate display runs via the composing region, the end state stays #116 option C
 
-Das Diktat soll im Zielfeld wachsen, während transkribiert wird — und nach Send
-soll das Feld aussehen wie heute. Beides zusammen ist nur eine Anzeige-Frage:
-`setComposingText` (bisher an keiner Stelle im Repo) ist der einzige Kanal, den
-die IME besitzt und der kein Input des Clients ist. Der Richtungswechsel gegen
-#116 Option C ist gewollt — aber nur für die ANZEIGE; der Endzustand bleibt
-Option C. Sechs Punkte (Q1–Q6) hat der Owner am 2026-11-23 einzeln entschieden.
+The dictation should grow in the target field while transcribing — and after Send
+the field should look like today. Both together are only a display question:
+`setComposingText` (previously nowhere in the repo) is the only channel the
+IME owns that is not input from the client. The change of direction against
+#116 option C is deliberate — but only for the DISPLAY; the end state stays
+option C. Six points (Q1–Q6) the owner decided individually on 2026-11-23.
 
-- **Composing statt Commit — nie ein Rewrite, und immer EINE Region.**
-  `setComposingText` ERSETZT die Composing-Region; es gibt kein „append to
-  composition". Also trägt eine einzige Region den ganzen Zwischentext, und jeder
-  Fragment-Append sendet ihn komplett neu (ein paar KB IPC, irrelevant). Das
-  Event trägt deshalb den gejointen, echo-getrimmten Snapshot (`snapshot()`),
-  keinen Delta — sonst stünden Seam-Duplikate auf dem Schirm, die der Endtext
-  nicht hat. Am Send wird die Region VERWORFEN (`setComposingText("", 1)`),
-  danach läuft der heutige Pfad unverändert: `commitWithSpacing(polished)` →
-  `InsertionSpacingPolicy` → `commitText`. `deleteSurroundingText` auf
-  committetem Text bleibt verboten — das war der eigentliche #116-Felsen
-  (Selection-State, Auto-Edits, fremde Compose-Regions).
-- **Der Terminal-Pfad ist eingefroren.** Jedes Ergebnis, das heute nichts
-  einfügt, räumt die Composing-Region und fügt nichts ein: X/Cancel
-  (#113-Salvage bleibt Clipboard), **Flush (#86)** (dessen Audio bewusst
-  verworfen wird — die Zwischenanzeige muss mit ihm verschwinden), STT-Fehler,
-  geparktes PAUSED, AUTH/BUDGET/OFFLINE-Latch. #118 Phase B bleibt unberührt:
-  Streaming kann nicht ändern, was landet.
-- **Auswahl am Sessionstart (#190/Q1):** Snapshot via
-  `getSelectedText(GET_TEXT_WITH_STYLES)` + Range, VOR dem ersten Append.
-  Non-null ⇒ bei jedem nicht-liefernden Ausgang zurückschreiben
+- **Composing instead of commit — never a rewrite, and always ONE region.**
+  `setComposingText` REPLACES the composing region; there is no "append to
+  composition". Thus a single region carries the whole intermediate text, and every
+  fragment append sends it completely anew (a few KB IPC, irrelevant). The
+  event therefore carries the joined, echo-trimmed snapshot (`snapshot()`),
+  no delta — otherwise seam duplicates would be on screen that the end text
+  does not have. On Send the region is DISCARDED (`setComposingText("", 1)`),
+  afterwards today's path runs unchanged: `commitWithSpacing(polished)` →
+  `InsertionSpacingPolicy` → `commitText`. `deleteSurroundingText` on
+  committed text stays forbidden — that was the actual #116 rock
+  (selection state, auto-edits, foreign compose regions).
+- **The terminal path is frozen.** Every result that inserts nothing today
+  clears the composing region and inserts nothing: X/cancel
+  (#113 salvage stays clipboard), **flush (#86)** (whose audio is deliberately
+  discarded — the intermediate display must disappear with it), STT error,
+  parked PAUSED, AUTH/BUDGET/OFFLINE latch. #118 phase B stays untouched:
+  streaming cannot change what lands.
+- **Selection at session start (#190/Q1):** snapshot via
+  `getSelectedText(GET_TEXT_WITH_STYLES)` + range, BEFORE the first append.
+  Non-null ⇒ on every non-delivering outcome write it back
   (`setComposingText(snapshot)` → `finishComposingText()` → `setSelection`) —
-  ein committeter Edit plus Re-Selektion (TextWatcher, Undo, Markor dirty;
-  Styles nur so weit, wie der Editor spanned commits annimmt). Restore nur, wenn
-  das Before-Window noch passt, sonst Snapshot in die Zwischenablage +
-  `ime_selection_restore_failed`. **`null` ⇒ trotzdem streamen**, ohne Snapshot,
-  ohne Restore, ohne Toast (`selectionUnreadable`): die API kann „keine Auswahl"
-  nicht von „sage ich nicht" unterscheiden, und der Owner will die Anzeige lieber
-  als die Daten. „Nichts wird committet und später ersetzt" gilt damit nur noch
-  für den SENDE-Pfad; ein Cancel ist in solchen Apps bewusst verlustbehaftet.
-- **Guard = Before-Window (#190/Q3).** `getTextBeforeCursor(n)` über den ganzen
-  Zwischentext ist nicht implementierbar (Kosten, Capps, `null`) — verglichen
-  wird ein ~64-Zeichen-Fenster gegen das beim ersten Append gemerkte
-  Before-Window plus Schwanz des Zwischentexts. Der ERSTE Fehlschlag stoppt nur
-  das Appenden (`streamAborted`), er entscheidet NICHT die Lieferung; Autorität
-  ist der Terminal-Check nach dem Verwerfen (Fenster muss wieder exakt das
-  Before-Window sein — der Vergleich gegen das Before-Window statt gegen
-  „unseren Text" verhindert den False Positive, wenn das Diktat mit denselben
-  Wörtern endet, die davor stehen). Ist das Feld von Anfang an nicht lesbar, wird
-  gar nicht gestreamt (heutiger Pfad, blinder Commit) — nie in ein Feld
-  schreiben, das man nicht lesen kann.
-- **Drei Terminal-Ausgänge (#190/Q4), nicht zwei.** (a) Fenster = Before-Window ⇒
-  polierten Text über den heutigen Pfad einfügen (`CLEARED`). (b) Das Feld endet
-  mit unserem Zwischentext ⇒ der Client hat ihn als committeten Text behalten —
-  Rotation/Rebind, Fokusverlust (das Committen einer Composition ist der
-  Plattform-Vertrag, kein App-Fehler) oder ein Editor, der `setComposingText` wie
-  `commitText` behandelt. Dann NICHTS einfügen, den polierten Text in die
-  Zwischenablage und Toast `ime_raw_kept` („Raw text kept — polished version
-  copied"): der Text ist da, nur roh — die Owner-Regel „roh oder poliert, egal"
-  ist erfüllt, kein Duplikat (`COMMITTED_BY_APP`). (c) Alles andere ⇒ nichts
-  einfügen, Zwischenablage + `ime_polished_copied` (`MISMATCH`). Die
-  #118-Taxonomie (`LIVE`/`REDELIVERED`/`RAW_RESCUE_PARTIAL`) bleibt unangetastet;
-  der Terminal-Record bekommt additiv `streamed`/`streamOutcome`.
-- **`<pending>` für ein endgültig gescheitertes Fragment (#190/Q5).** Ein
-  Fragment-Fehlschlag ist NICHT session-fatal (nur AUTH/BUDGET/OFFLINE latchen),
-  spätere Fragmente transkribieren weiter — das Loch entsteht also schon während
-  der Aufnahme, nicht erst beim Drain. Anzeige: ein `<pending>` pro
-  zusammenhängender Lücke, **nur im Anzeige-Join** (nie in `Drained.text`, nie im
-  gelieferten Text); bei `COMMITTED_BY_APP` bleibt es als ehrliche Spur im Feld.
-  Stirbt der IME-Prozess, bleibt der Zwischentext im Client stehen — akzeptiert,
-  kein Bug (besser als ein leeres Feld; das Audio liegt im #152-Journal).
-- **Rotation setzt keine Composition wieder auf — und der Client darf den Text
-  behalten.** Der Span stirbt mit dem Input-View; ein Wiederaufbau wäre eine
-  zweite Wahrheit über Text, den niemand committet hat. Der Client kann das Feld
-  inklusive unseres Zwischentexts sichern und wiederherstellen (Plattform, kein
-  Fehler) — dann landet er als committeter Rohtext im Feld, der Terminal-Check
-  erkennt (b) und legt die polierte Fassung in die Zwischenablage. Zugestanden:
-  ein Rotationsdiktat endet damit roh im Feld statt poliert wie heute; repariert
-  wird das NICHT durch Löschen des wiederhergestellten Texts.
-- **Kill-Switch (#190/Q6):** Settings-Toggle „Live preview in the text field"
-  (`SettingsStore.imeLivePreview`, Key `ime_live_preview`, Default AN), gelesen
-  am Sessionstart. AUS ⇒ null Composing-Schreibzugriffe, byte-identisch zu heute.
-  Das ist der einzige Ausweg für einen Client, der den Zwischentext sofort
-  committet (sonst landet der polierte Text nur in der Zwischenablage) — bewusst
-  KEINE Package-Blacklist, keine Heuristik, kein Kompatibilitätsmodus.
-- **Der Owner hat die Nebenwirkungen akzeptiert:** in einem plain `EditText`
-  (Markor, Settings-Felder) ist der Zwischentext voraussichtlich unterstrichen,
-  `TextWatcher` feuern pro Fragment (Drafts, Markor dirty), App-Autocomplete und
-  Spell-Check sehen Composing-Wörter, und ein App-Send mitten im Diktat kann den
-  rohen Zwischentext verschicken. „Exakt wie heute" gilt für **Feldinhalt und
-  Cursor nach Send**, nicht für die Event-Historie der App.
-- **Verworfen:** eine reine Bar-Vorschau ohne Feld-Schreibzugriff (das
-  risikofreie Gegenmodell — der Wunsch ist, die App füllen zu sehen); jede
-  satzweise oder pro-Fragment-Politur (#116-Entscheid: EIN Full-Context-Pass);
-  Partial Results auf der `RecognitionService`-Fläche (Gboard-Mikro, API 31+ —
-  eigene Fläche, eigenes Issue; `partialResults` ist heute unbenutzt); jeder
-  Per-App-Workaround (Package-Blacklist über `EditorInfo.packageName` wäre
-  technisch möglich und ist abgelehnt).
-- **Beschlossen, nicht gebaut:** die Umsetzung steht hinter #188, #191, #156 und
-  den offenen Owner-Gerätechecks. Ein Issue, kein Epic — der Scope, der es zum
-  „big rock" machte, ist explizit weggefallen.
+  a committed edit plus re-selection (TextWatcher, undo, Markor dirty;
+  styles only as far as the editor accepts spanned commits). Restore only if
+  the before window still matches, otherwise snapshot into the clipboard +
+  `ime_selection_restore_failed`. **`null` ⇒ stream anyway**, without snapshot,
+  without restore, without toast (`selectionUnreadable`): the API cannot distinguish "no selection"
+  from "I'm not saying", and the owner prefers the display over the data.
+  "Nothing is committed and replaced later" thus applies only to the SEND path now;
+  a cancel is deliberately lossy in such apps.
+- **Guard = before window (#190/Q3).** `getTextBeforeCursor(n)` over the whole
+  intermediate text is not implementable (costs, Capps, `null`) — compared
+  is a ~64-character window against the before window remembered at the first append
+  plus tail of the intermediate text. The FIRST failure only stops
+  appending (`streamAborted`), it does NOT decide delivery; authority
+  is the terminal check after discarding (window must be exactly the
+  before window again — comparing against the before window instead of against
+  "our text" prevents the false positive when the dictation ends with the same
+  words that stand before it). If the field is unreadable from the start, nothing is
+  streamed at all (today's path, blind commit) — never write into a field
+  that one cannot read.
+- **Three terminal outcomes (#190/Q4), not two.** (a) Window = before window ⇒
+  insert polished text via today's path (`CLEARED`). (b) The field ends
+  with our intermediate text ⇒ the client kept it as committed text —
+  rotation/rebind, focus loss (committing a composition is the
+  platform contract, not an app error) or an editor that treats `setComposingText` like
+  `commitText`. Then insert NOTHING, polished text into the
+  clipboard and toast `ime_raw_kept` ("Raw text kept — polished version
+  copied"): the text is there, only raw — the owner rule "roh oder poliert, egal"
+  is met, no duplicate (`COMMITTED_BY_APP`). (c) Everything else ⇒ insert
+  nothing, clipboard + `ime_polished_copied` (`MISMATCH`). The
+  #118 taxonomy (`LIVE`/`REDELIVERED`/`RAW_RESCUE_PARTIAL`) stays untouched;
+  the terminal record additively gets `streamed`/`streamOutcome`.
+- **`<pending>` for a finally failed fragment (#190/Q5).** A
+  fragment failure is NOT session-fatal (only AUTH/BUDGET/OFFLINE latch),
+  later fragments transcribe on — the hole thus arises already during
+  recording, not only at the drain. Display: one `<pending>` per
+  contiguous gap, **only in the display join** (never in `Drained.text`, never in the
+  delivered text); with `COMMITTED_BY_APP` it stays as an honest trace in the field.
+  If the IME process dies, the intermediate text stays in the client — accepted,
+  not a bug (better than an empty field; the audio is in the #152 journal).
+- **Rotation does not re-establish a composition — and the client may keep the text.**
+  The span dies with the input view; a rebuild would be a
+  second truth about text that nobody committed. The client can save and
+  restore the field including our intermediate text (platform, not an
+  error) — then it lands as committed raw text in the field, the terminal check
+  recognises (b) and puts the polished version into the clipboard. Granted:
+  a rotation dictation thus ends raw in the field instead of polished like today; that is
+  NOT repaired by deleting the restored text.
+- **Kill switch (#190/Q6):** settings toggle "Live preview in the text field"
+  (`SettingsStore.imeLivePreview`, key `ime_live_preview`, default ON), read
+  at session start. OFF ⇒ zero composing writes, byte-identical to today.
+  That is the only way out for a client that commits the intermediate text immediately
+  (otherwise the polished text lands only in the clipboard) — deliberately
+  NO package blacklist, no heuristic, no compatibility mode.
+- **The owner accepted the side effects:** in a plain `EditText`
+  (Markor, settings fields) the intermediate text is presumably underlined,
+  `TextWatcher` fire per fragment (drafts, Markor dirty), app autocomplete and
+  spell check see composing words, and an app Send in the middle of a dictation can send the
+  raw intermediate text. "Exactly like today" applies to **field content and
+  cursor after Send**, not to the event history of the app.
+- **Rejected:** a pure bar preview without field write access (the
+  risk-free counter-model — the wish is to see the app fill up); any
+  sentence-wise or per-fragment polishing (#116 decision: ONE full-context pass);
+  partial results on the `RecognitionService` surface (Gboard mic, API 31+ —
+  own surface, own issue; `partialResults` is unused today); any
+  per-app workaround (package blacklist via `EditorInfo.packageName` would be
+  technically possible and is rejected).
+- **Decided, not built:** the implementation stands behind #188, #191, #156 and
+  the open owner device checks. One issue, not an epic — the scope that would have made it a
+  "big rock" is explicitly gone.
 
 ## 2026-11-19: #175 — the exit decides the keyboard; `switchBackAfterSend` is gone; the Workbench/IME boundary clarified
 
-**[abgelöst durch #277 — nur die SEND-Hälfte: Send schließt die Tastatur
-jetzt per `requestHideSelf(0)`. Der X-/Gear-Vertrag und die Begründung gegen
-das Setting bleiben in Kraft.]**
+**[superseded by #277 — only the SEND half: Send closes the keyboard
+now via `requestHideSelf(0)`. The X/gear contract and the rationale against
+the setting stay in force.]**
 
 - **The contract (owner decision):** **Send** ⇒ Polished stays the default IME
   (#174 delivers the mechanism). **X** ⇒ the previous typing keyboard comes
@@ -546,9 +541,9 @@ das Setting bleiben in Kraft.]**
 
 ## 2026-11-19: #174 — Send behaves like a normal keyboard: the voice keyboard stays, nothing switches, nothing hides
 
-**[abgelöst durch #277: Send schließt die Tastatur (`requestHideSelf(0)`),
-ohne den IME zu wechseln. „Nothing hides" gilt nicht mehr; „nothing switches"
-bleibt.]**
+**[superseded by #277: Send closes the keyboard (`requestHideSelf(0)`),
+without switching the IME. "Nothing hides" no longer applies; "nothing switches"
+remains.]**
 
 Owner report: "eine normale Tastatur wird ausgeblendet, wenn ich im
 Navigationsmenü die Pfeiltaste nach unten drücke … unsere Tastatur sollte
@@ -573,10 +568,10 @@ and the `requestHideSelf(0)` that closed that path.**
   pause a running take, resolve the last-used typing keyboard, switch. The
   gear keeps its documented switch (DECISIONS 2026-09-07 #72): Settings'
   EditTexts cannot be filled by a voice IME, and an automatic return is
-  impossible with public APIs. **[Präzisiert 2026-12-15 durch #290: seit #290
-  gibt auch der Bind auf ein Ziffernfeld (Zahl/Telefon/Datum) automatisch an die
-  Tipp-Tastatur ab — der Satz meint den Post-Send-/Rückweg und den manuellen
-  Weg, nicht den Feld-Bind.]**
+  impossible with public APIs. **[Clarified 2026-12-15 by #290: since #290
+  the bind to a digit field (number/phone/date) also hands off automatically to the
+  typing keyboard — the sentence means the post-send/return path and the manual
+  path, not the field bind.]**
 - **Testability change:** the class is `open` and the success path is
   `internal fun handleCompletedSuccess(text, event)` with the single insertion
   point factored out as `internal open fun insertResultText(text)`.
@@ -593,9 +588,9 @@ and the `requestHideSelf(0)` that closed that path.**
 
 ## 2026-11-13/14: #161–#164 — the app owns its text palette, and only our own palette is gated
 
-> **Abgelöst durch #314 (2026-12-21, „Farben gehören dem Betriebssystem"):** die eigene
-> Textpalette, die Selektoren und die WCAG-Gates sind gelöscht; die Tastatur trägt das
-> App-Theme und erbt die Systemfarben. Siehe den #314-Eintrag unten und
+> **Superseded by #314 (2026-12-21, "Farben gehören dem Betriebssystem"):** the own
+> text palette, the selectors and the WCAG gates are deleted; the keyboard carries the
+> app theme and inherits the system colours. See the #314 entry below and
 > `decisions/foundations.md`.
 
 - **The app theme declares its own `textColorPrimary/Secondary/Tertiary` (owner decision).** The audit measured the shipped palette at 16 light-mode failures (secondary `#70777C` on `#F0F0F3` = 4.00:1 in 13 rows, accent-as-text 3.99:1, disabled 1.88:1). Inheriting the platform's translucent greys means every OEM night skin decides our legibility — and #160 proved an OEM skin can even point those attributes at selectors. So the theme owns the palette through `res/color/text_{primary,secondary,tertiary}.xml` selectors over `values`/`values-night` colour pairs (light `#212121`/`#4A4A4A`/`#666666`, night `#FFFFFF`/`#C0C0C0`/`#A0A0A0`), opaque by construction. The alternative — patching individual screens — was rejected: it fixes the 16 rows and leaves the mechanism.
@@ -851,52 +846,52 @@ and the `requestHideSelf(0)` that closed that path.**
 
 
 **Also stored elsewhere** (ambiguous placement, cross-referenced per #206):
-- [session-lifecycle.md](session-lifecycle.md) — die #192-Regel „dieselbe Ziel-App setzt IMMER fort" hat seit #290 ihre erste Ausnahme: auf einem Ziffernfeld liefert `AutoStartPolicy` `NONE`, der Take bleibt PAUSED und wird beim nächsten Textfeld fortgesetzt
-- [session-lifecycle.md](session-lifecycle.md) — „2026-11-20: #174/#177 — Post-Send ist ein UI-Parkzustand, kein Controller-State"
+- [session-lifecycle.md](session-lifecycle.md) — the #192 rule "the same target app ALWAYS continues" has its first exception since #290: on a digit field `AutoStartPolicy` returns `NONE`, the take stays PAUSED and is continued on the next text field
+- [session-lifecycle.md](session-lifecycle.md) — "2026-11-20: #174/#177 — Post-Send ist ein UI-Parkzustand, kein Controller-State"
 - [session-lifecycle.md](session-lifecycle.md) — „2026-11-19: #165 — the auto-start waits for the first IME frame, and a blocked mic aborts the take"
 - [session-lifecycle.md](session-lifecycle.md) — „2026-10-10: #118 Phase A shipped — insertion breadcrumb + tagged deliveries (`99b2e46`)"
 - [audio-pipeline.md](audio-pipeline.md) — „2026-10-08: #116 Phase 1 shipped — no IME field rewrite (Option C), dedicated latency stream, failure-cache retry semantics"
 - [workbench.md](workbench.md) — „2026-09-30: Dictation target recorded at dictation start (#102 amendment)"
 - [audio-pipeline.md](audio-pipeline.md) — „2026-09-01: Compression stage feedback in the IME bar (#60)"
 
-## 2026-12-21: #314 — Die Tastatur trägt das App-Theme
+## 2026-12-21: #314 — The keyboard carries the app theme
 
-- **Welle-0-Sonde (7T, A03, Pixel 10a; hell + dunkel):** Ein Service ohne eigenes Theme
-  bekam auf dem Gerät den Framework-Default ohne Tag/Nacht-Schaltung — die Ursache des
-  unlesbaren IME-Dropdowns (`pitfalls/ime-field.md`, #44). Mit
-  `setTheme(R.style.Theme_PolishedRecognition_Plain)` als **erster** Anweisung in
-  `onCreate` **vor** `super.onCreate()` (danach wirft `InputMethodService.setTheme()`
-  `IllegalStateException`, SDK-Quelle API 36 Z. 1769–1774; `selectSystemTheme` behält ein
-  gesetztes Theme) ist der Dropdown in beiden Modi lesbar: hell `#212121` auf `#F0F0F3`
-  (14,16:1), dunkel `#FFFFFF` auf `#191C1E` (17,13:1) auf dem 7T; A03/Pixel analog.
-- **Tastatur-Layout und Code:** Wurzel `?android:attr/colorBackground` (opak, Owner-Entscheid
-  2), Text und Icon-Tints `?android:attr/textColorPrimary`, LLM-Checkbox verliert
-  `buttonTint` (nativ, Entscheid 4), Scrollbalken-Daumen `?android:attr/colorControlNormal`
-  (Q4: auf allen drei Geräten Alpha ≥ 0x80 — A03 `#CC8F8F8F`/0xCC, 7T/Pixel deckend;
-  unterscheidbar und sichtbar schwächer als der Vordergrund), `applyAlpha()` liest nur
-  `textColorPrimary` aus dem Theme-Kontext
-  und `recording_pulse_red` aus `R.color` — die redundanten `setTextColor`/`imageTintList`-
-  Zeilen sind weg. Die vier alten IME-Rollen (`recording_overlay`, `recording_text_primary`,
-  `recording_icon_tint`, `recording_divider`) sind gelöscht; der #44-Dropdown-Row trägt
-  Theme-Textfarbe ohne eigenen Hintergrund.
-- **Live-Moduswechsel (7T-Befund):** Auf OxygenOS bleiben bei lebendem IME-Service
-  (`onConfigurationChanged`, gleiche PID) die Framework-Attribute des Theme-Objekts im
-  alten Modus stehen (colorBackground/colorForeground/colorAccent/listDivider stale),
-  während A03 und Pixel sie aktualisieren. Deshalb wird der Input-View pro
-  `onCreateInputView` mit einem frischen `ContextThemeWrapper(this,
-  R.style.Theme_PolishedRecognition_Plain)` inflatiert (`uiContext`) und `applyAlpha()`
-  liest über diesen Kontext; damit trägt die Owner-Checkliste „Hell/Dunkel im offenen
-  Tastaturwechsel ohne Neustart" auch auf dem 7T.
-- **Q1/Q2/Q4:** Q1 = `colorForeground` + View-Alpha 0,3 für `SettingsDivider` und die
-  Workbench-Hairlines (`listDivider` bringt auf A03 18-dp-Insets und ist auf 7T/Pixel mit
-  12 % Alpha praktisch unsichtbar; seit #333 die eine Rolle `res/color/line.xml`);
-  Q2 = „Bleiben" der dunklen Toast-Pille — abgelöst durch #333 (alle Toasts sind
-  Android-System-Toasts); Q4 = `colorControlNormal`. Die Entscheidungen stehen im
-  Issue-Kommentar zur Sonde.
-- **Abgelöst:** die eigene Tag/Nacht-Palette vom 2026-06-16
+- **Wave-0 probe (7T, A03, Pixel 10a; light + dark):** A service without its own theme
+  got the framework default without day/night switching on the device — the cause of the
+  unreadable IME dropdown (`pitfalls/ime-field.md`, #44). With
+  `setTheme(R.style.Theme_PolishedRecognition_Plain)` as the **first** statement in
+  `onCreate` **before** `super.onCreate()` (afterwards `InputMethodService.setTheme()`
+  throws `IllegalStateException`, SDK source API 36 l. 1769–1774; `selectSystemTheme` keeps a
+  set theme) the dropdown is readable in both modes: light `#212121` on `#F0F0F3`
+  (14.16:1), dark `#FFFFFF` on `#191C1E` (17.13:1) on the 7T; A03/Pixel analogous.
+- **Keyboard layout and code:** root `?android:attr/colorBackground` (opaque, owner decision
+  2), text and icon tints `?android:attr/textColorPrimary`, LLM checkbox loses
+  `buttonTint` (native, decision 4), scrollbar thumb `?android:attr/colorControlNormal`
+  (Q4: on all three devices alpha ≥ 0x80 — A03 `#CC8F8F8F`/0xCC, 7T/Pixel opaque;
+  distinguishable and visibly weaker than the foreground), `applyAlpha()` reads only
+  `textColorPrimary` from the theme context
+  and `recording_pulse_red` from `R.color` — the redundant `setTextColor`/`imageTintList`
+  lines are gone. The four old IME roles (`recording_overlay`, `recording_text_primary`,
+  `recording_icon_tint`, `recording_divider`) are deleted; the #44 dropdown row carries
+  theme text colour without its own background.
+- **Live mode switch (7T finding):** On OxygenOS, with a live IME service
+  (`onConfigurationChanged`, same PID) the framework attributes of the theme object stay
+  in the old mode (colorBackground/colorForeground/colorAccent/listDivider stale),
+  while A03 and Pixel update them. Therefore the input view is inflated per
+  `onCreateInputView` with a fresh `ContextThemeWrapper(this,
+  R.style.Theme_PolishedRecognition_Plain)` (`uiContext`) and `applyAlpha()`
+  reads via this context; thus the owner checklist item "light/dark in the open
+  keyboard switcher without restart" also holds on the 7T.
+- **Q1/Q2/Q4:** Q1 = `colorForeground` + view alpha 0.3 for `SettingsDivider` and the
+  Workbench hairlines (`listDivider` brings 18 dp insets on A03 and is with
+  12 % alpha practically invisible on 7T/Pixel; since #333 the one role `res/color/line.xml`);
+  Q2 = "stay" of the dark toast pill — superseded by #333 (all toasts are
+  Android system toasts); Q4 = `colorControlNormal`. The decisions are in the
+  issue comment on the probe.
+- **Superseded:** the own day/night palette of 2026-06-16
   (`recording_overlay`/`recording_text_primary`/`recording_icon_tint`/`recording_divider`),
-  die expliziten Dropdown-Farben (schwarz auf weiß) und der #44-Pitfall in seiner alten
-  Form.
-- **Owner-Abnahme (2026-12-21, OnePlus 7T `f6de166c` + Samsung A03 `R7SRB06XF5K`, hell +
-  dunkel):** abgenommen — inklusive Live-Hell/Dunkel-Wechsel am 7T (kein Stale-Theme);
-  Schlussbericht 7919907126, Issue mit dem Wissens-Commit geschlossen.
+  the explicit dropdown colours (black on white) and the #44 pitfall in its old
+  form.
+- **Owner acceptance (2026-12-21, OnePlus 7T `f6de166c` + Samsung A03 `R7SRB06XF5K`, light +
+  dark):** accepted — including live light/dark switch on the 7T (no stale theme);
+  final report 7919907126, issue closed with the knowledge commit.
