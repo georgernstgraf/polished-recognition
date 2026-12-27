@@ -4,6 +4,9 @@ import android.content.Context
 import android.util.Log
 import com.google.gson.Gson
 import java.io.File
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Date
 
 /**
@@ -22,6 +25,12 @@ import java.util.Date
  * Corpus tolerance: an unparseable file is skipped with a warning — one
  * corrupt file must not blind the whole FIFO (same rule as
  * `BundleIo.loadAll`).
+ *
+ * #339: skipping is no longer silent. [loadAll] keeps its contract (only
+ * readable dictations), while [loadDamaged] reports every file that could
+ * not be loaded — parse errors, empty files, a missing id, and leftover
+ * `.json.tmp` files of an interrupted save — so the Workbench can show them
+ * as pages instead of letting the history shrink without a word.
  */
 class DictationStore(
     context: Context,
@@ -33,6 +42,39 @@ class DictationStore(
     private val now: () -> Long = System::currentTimeMillis,
     private val newId: (Date) -> String = { newDictationId(it) }
 ) {
+
+    /** #339: why a file could not be loaded as a dictation. */
+    enum class DamageReason {
+        /** The file holds no parseable JSON (truncated, garbage). */
+        UNPARSEABLE,
+
+        /** The file exists but is empty. */
+        EMPTY_FILE,
+
+        /** The JSON parsed but carries no dictation id. */
+        BLANK_ID,
+
+        /** A leftover `.json.tmp` whose content cannot be recovered. */
+        TEMP_UNRECOVERABLE,
+
+        /** A parseable `.json.tmp` of an interrupted save — restorable. */
+        TEMP_RESTORABLE,
+    }
+
+    /**
+     * #339: one reported non-dictation file in [DIR_NAME]. [fileName] is the
+     * plain file name the Workbench passes back to [discardDamaged] /
+     * [restoreTemp]; [changedAtMs] is the file's last-modified instant (or the
+     * id prefix), `null` when neither exists.
+     */
+    data class DamagedDictation(
+        val fileName: String,
+        val changedAtMs: Long?,
+        val reason: DamageReason,
+    ) {
+        /** A parseable interrupted save that [restoreTemp] can turn into a dictation. */
+        val restorable: Boolean get() = reason == DamageReason.TEMP_RESTORABLE
+    }
 
     private val gson = Gson()
     private val dir = File(context.applicationContext.filesDir, DIR_NAME)
@@ -47,9 +89,53 @@ class DictationStore(
      */
     @Synchronized
     fun loadAll(): List<Dictation> =
-        dictationFiles()
-            .mapNotNull { read(it) }
-            .sortedWith(compareBy({ it.updatedAtMs }, { it.id }))
+        scan().dictations.sortedWith(compareBy({ it.updatedAtMs }, { it.id }))
+
+    /**
+     * #339: every file in [DIR_NAME] that could not be loaded as a dictation —
+     * the files [loadAll] must skip, surfaced instead of silently dropped.
+     * [loadAll] and this query read the store through the same scan, so they
+     * can never disagree about which file is which.
+     *
+     * A **valid** JSON with a blank `raw` is NOT reported: the Workbench writes
+     * that state itself when the user empties the raw field, so it is neither
+     * damage nor news. Only what the app never writes counts: parse errors,
+     * empty files, a blank id, and leftover temp files of an interrupted save.
+     */
+    @Synchronized
+    fun loadDamaged(): List<DamagedDictation> = scan().damaged
+
+    /**
+     * #339: deletes ONE reported file by its plain name inside [DIR_NAME].
+     * Anything that is not a direct child `.json`/`.json.tmp` file is refused
+     * (no path traversal, no other directory).
+     */
+    @Synchronized
+    fun discardDamaged(fileName: String): Boolean {
+        val file = dictationFileNamed(fileName) ?: return false
+        return file.isFile && file.delete()
+    }
+
+    /**
+     * #339 (F2): turns an interrupted save back into a dictation — renames
+     * `<name>.json.tmp` to `<id>.json` where `id` comes from the parsed JSON,
+     * ONLY when the target does not exist yet (no overwrite, ever). The plain
+     * file name is validated like [discardDamaged]; the parsed id must be path
+     * safe. A refusal leaves the temp file untouched (the page stays).
+     */
+    @Synchronized
+    fun restoreTemp(fileName: String): Boolean {
+        if (!fileName.endsWith(TEMP_SUFFIX)) return false
+        val temp = dictationFileNamed(fileName) ?: return false
+        if (!temp.isFile) return false
+        val outcome = readOutcome(temp)
+        val parsed = (outcome as? ReadOutcome.Ok)?.dictation ?: return false
+        val id = parsed.id
+        if (!SAFE_ID.matches(id) || id.contains("..")) return false
+        val target = fileFor(id)
+        if (target.exists()) return false
+        return temp.renameTo(target)
+    }
 
     /**
      * Creates a dictation for [raw] and prunes the FIFO to its configured
@@ -237,25 +323,126 @@ class DictationStore(
 
     private fun read(file: File): Dictation? {
         if (!file.isFile) return null
+        return (readOutcome(file) as? ReadOutcome.Ok)?.dictation
+    }
+
+    /** #339: the outcome of reading ONE existing file — never throws. */
+    private sealed interface ReadOutcome {
+        data class Ok(val dictation: Dictation) : ReadOutcome
+
+        /** Valid JSON with a blank `raw`: app-written, neither loaded nor damaged. */
+        object BlankRaw : ReadOutcome
+
+        data class Bad(val reason: DamageReason) : ReadOutcome
+    }
+
+    private fun readOutcome(file: File): ReadOutcome {
+        val text = try {
+            file.readText(Charsets.UTF_8)
+        } catch (e: Exception) {
+            Log.w(TAG, "cannot read dictation ${file.name}", e)
+            return ReadOutcome.Bad(DamageReason.UNPARSEABLE)
+        }
+        if (text.isBlank()) return ReadOutcome.Bad(DamageReason.EMPTY_FILE)
         return try {
-            val parsed = gson.fromJson(file.readText(Charsets.UTF_8), Dictation::class.java)
+            val parsed = gson.fromJson(text, Dictation::class.java)
             when {
-                parsed == null || parsed.id.isBlank() || parsed.raw.isBlank() -> null
+                parsed == null -> ReadOutcome.Bad(DamageReason.UNPARSEABLE)
+                parsed.id.isBlank() -> ReadOutcome.Bad(DamageReason.BLANK_ID)
+                parsed.raw.isBlank() -> ReadOutcome.BlankRaw
                 // #173 legacy: files written before the MRU key existed carry
                 // no `updatedAtMs`; Gson leaves it 0, so fall back to creation.
                 // The same fallback covers files written by the 2026-11-25
                 // build that briefly dropped the field (#208).
-                parsed.updatedAtMs > 0 -> parsed
-                else -> parsed.copy(updatedAtMs = parsed.createdAtMs)
+                parsed.updatedAtMs > 0 -> ReadOutcome.Ok(parsed)
+                else -> ReadOutcome.Ok(parsed.copy(updatedAtMs = parsed.createdAtMs))
             }
         } catch (e: Exception) {
             Log.w(TAG, "skipping unparseable dictation ${file.name}", e)
+            ReadOutcome.Bad(DamageReason.UNPARSEABLE)
+        }
+    }
+
+    /** #339: the one read pass behind both [loadAll] and [loadDamaged]. */
+    private data class ScanResult(
+        val dictations: List<Dictation>,
+        val damaged: List<DamagedDictation>
+    )
+
+    private fun scan(): ScanResult {
+        val dictations = mutableListOf<Dictation>()
+        val damaged = mutableListOf<DamagedDictation>()
+        for (file in dictationFiles()) {
+            when (val outcome = readOutcome(file)) {
+                is ReadOutcome.Ok -> dictations += outcome.dictation
+                ReadOutcome.BlankRaw -> Unit
+                is ReadOutcome.Bad -> damaged += DamagedDictation(
+                    fileName = file.name,
+                    changedAtMs = changedAt(file),
+                    reason = outcome.reason
+                )
+            }
+        }
+        for (file in tempFiles()) {
+            val stem = file.name.removeSuffix(TEMP_SUFFIX)
+            // A temp file beside a READABLE dictation is a stale rest (the
+            // `.json` won the rename): no page, no noise.
+            if (read(fileFor(stem)) != null) continue
+            val reason = if (readOutcome(file) is ReadOutcome.Ok) {
+                DamageReason.TEMP_RESTORABLE
+            } else {
+                DamageReason.TEMP_UNRECOVERABLE
+            }
+            damaged += DamagedDictation(
+                fileName = file.name,
+                changedAtMs = changedAt(file),
+                reason = reason
+            )
+        }
+        return ScanResult(dictations, damaged)
+    }
+
+    /**
+     * #339: the file's last-modified instant, falling back to the local-time
+     * prefix `yyyyMMdd-HHmm` of the id when the file system has none.
+     */
+    private fun changedAt(file: File): Long? {
+        val mtime = file.lastModified()
+        if (mtime > 0L) return mtime
+        val name = file.name
+        val stem = when {
+            name.endsWith(TEMP_SUFFIX) -> name.removeSuffix(TEMP_SUFFIX)
+            name.endsWith(JSON_SUFFIX) -> name.removeSuffix(JSON_SUFFIX)
+            else -> name
+        }
+        if (stem.length < ID_PREFIX_LENGTH) return null
+        return try {
+            LocalDateTime.parse(stem.take(ID_PREFIX_LENGTH), ID_PREFIX_FORMAT)
+                .atZone(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli()
+        } catch (e: Exception) {
             null
         }
     }
 
+    /** #339: the plain file in [dir] named [fileName] — direct children only. */
+    private fun dictationFileNamed(fileName: String): File? {
+        if (fileName.isEmpty()) return null
+        if (fileName.contains('/') || fileName.contains('\\') || fileName.contains("..")) return null
+        val isJson = fileName.endsWith(JSON_SUFFIX) && fileName.length > JSON_SUFFIX.length
+        val isTemp = fileName.endsWith(TEMP_SUFFIX) && fileName.length > TEMP_SUFFIX.length
+        if (!isJson && !isTemp) return null
+        val file = File(dir, fileName)
+        if (file.parentFile?.name != dir.name) return null
+        return file
+    }
+
     private fun dictationFiles(): List<File> =
         dir.listFiles { f -> f.isFile && f.name.endsWith(JSON_SUFFIX) }?.toList() ?: emptyList()
+
+    private fun tempFiles(): List<File> =
+        dir.listFiles { f -> f.isFile && f.name.endsWith(TEMP_SUFFIX) }?.toList() ?: emptyList()
 
     private fun fileFor(id: String) = File(dir, "$id$JSON_SUFFIX")
 
@@ -284,5 +471,12 @@ class DictationStore(
 
         private const val JSON_SUFFIX = ".json"
         private const val TEMP_SUFFIX = ".json.tmp"
+
+        /** #339: the id's local-time prefix `yyyyMMdd-HHmm` (13 chars). */
+        private const val ID_PREFIX_LENGTH = 13
+        private val ID_PREFIX_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")
+
+        /** #339: ids are path-safe names — no separators, no `..`. */
+        private val SAFE_ID = Regex("[A-Za-z0-9][A-Za-z0-9._-]*")
     }
 }

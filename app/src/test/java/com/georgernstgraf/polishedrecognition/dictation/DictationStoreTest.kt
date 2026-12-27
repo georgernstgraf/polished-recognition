@@ -85,6 +85,184 @@ class DictationStoreTest {
         File(dir(), "20261119-1201-deadbeef.json").writeText("{not json", Charsets.UTF_8)
 
         assertThat(store.loadAll().map { it.raw }).containsExactly("kept")
+        val damaged = store.loadDamaged().single()
+        assertThat(damaged.fileName).isEqualTo("20261119-1201-deadbeef.json")
+        assertThat(damaged.reason).isEqualTo(DictationStore.DamageReason.UNPARSEABLE)
+        assertThat(damaged.restorable).isFalse()
+    }
+
+    // --- #339: damaged files are reported, not silently dropped ---
+
+    private fun writeJson(id: String, body: String = """{"id":"$id","raw":"restored text","createdAtMs":5000,"updatedAtMs":5000}""") {
+        dir().mkdirs()
+        File(dir(), "$id.json").writeText(body, Charsets.UTF_8)
+    }
+
+    private fun writeTemp(id: String, body: String = """{"id":"$id","raw":"restored text","createdAtMs":5000,"updatedAtMs":5000}""") {
+        dir().mkdirs()
+        File(dir(), "$id.json.tmp").writeText(body, Charsets.UTF_8)
+    }
+
+    @Test
+    fun `an empty file is damaged with the empty reason`() {
+        val store = store()
+        store.append("kept")
+        File(dir(), "20261119-1202-empty001.json").writeText("", Charsets.UTF_8)
+
+        assertThat(store.loadAll().map { it.raw }).containsExactly("kept")
+        val damaged = store.loadDamaged().single()
+        assertThat(damaged.reason).isEqualTo(DictationStore.DamageReason.EMPTY_FILE)
+    }
+
+    @Test
+    fun `valid json with a blank id is damaged with the blank id reason`() {
+        val store = store()
+        writeJson("20261119-1203-blankid1", """{"id":"  ","raw":"text","createdAtMs":1,"updatedAtMs":1}""")
+
+        assertThat(store.loadAll()).isEmpty()
+        val damaged = store.loadDamaged().single()
+        assertThat(damaged.reason).isEqualTo(DictationStore.DamageReason.BLANK_ID)
+    }
+
+    @Test
+    fun `valid json with an empty raw is neither loaded nor damaged - the app writes it itself`() {
+        val store = store()
+        val dictation = store.append("kept")
+        store.updateRaw(dictation.id, "")
+
+        assertThat(store.loadAll()).isEmpty()
+        assertThat(store.loadDamaged()).isEmpty()
+    }
+
+    @Test
+    fun `discardDamaged deletes exactly the reported file and refuses path traversal`() {
+        val store = store()
+        dir().mkdirs()
+        File(dir(), "20261119-1204-badbad01.json").writeText("{not json", Charsets.UTF_8)
+        val outside = File(context.filesDir, "outside.json").apply { writeText("keep") }
+
+        assertThat(store.discardDamaged("../outside.json")).isFalse()
+        assertThat(store.discardDamaged("sub/20261119-1204-badbad01.json")).isFalse()
+        assertThat(store.discardDamaged("outside.json")).isFalse()
+        assertThat(store.discardDamaged("20261119-1204-badbad01.txt")).isFalse()
+        assertThat(outside.isFile).isTrue()
+
+        assertThat(store.discardDamaged("20261119-1204-badbad01.json")).isTrue()
+        assertThat(File(dir(), "20261119-1204-badbad01.json").exists()).isFalse()
+        assertThat(store.loadDamaged()).isEmpty()
+        assertThat(store.discardDamaged("20261119-1204-badbad01.json")).isFalse()
+    }
+
+    @Test
+    fun `a parseable temp file without a json is restorable and hidden from loadAll`() {
+        val store = store()
+        val id = "20261119-1205-temp0001"
+        writeTemp(id)
+
+        assertThat(store.loadAll()).isEmpty()
+        val damaged = store.loadDamaged().single()
+        assertThat(damaged.fileName).isEqualTo("$id.json.tmp")
+        assertThat(damaged.reason).isEqualTo(DictationStore.DamageReason.TEMP_RESTORABLE)
+        assertThat(damaged.restorable).isTrue()
+    }
+
+    @Test
+    fun `an unparseable temp file is damaged without restore`() {
+        val store = store()
+        writeTemp("20261119-1206-temp0002", "{not json")
+
+        val damaged = store.loadDamaged().single()
+        assertThat(damaged.reason).isEqualTo(DictationStore.DamageReason.TEMP_UNRECOVERABLE)
+        assertThat(damaged.restorable).isFalse()
+    }
+
+    @Test
+    fun `a temp file beside a readable json is a stale rest and gets no page`() {
+        val store = store()
+        val dictation = store.append("kept")
+        writeTemp(dictation.id)
+
+        assertThat(store.loadAll().map { it.raw }).containsExactly("kept")
+        assertThat(store.loadDamaged()).isEmpty()
+    }
+
+    @Test
+    fun `restoreTemp renames the temp to json and after that edit, prune and clear all work`() {
+        val store = store(cap = 1)
+        store.append("older")
+        clock += 1_000
+        val id = "20261119-1207-temp0003"
+        writeTemp(id)
+
+        assertThat(store.restoreTemp("$id.json.tmp")).isTrue()
+
+        assertThat(File(dir(), "$id.json.tmp").exists()).isFalse()
+        assertThat(File(dir(), "$id.json").isFile).isTrue()
+        assertThat(store.loadDamaged()).isEmpty()
+        assertThat(store.loadAll().map { it.id }).containsExactly("20261119-1200-00000001", id).inOrder()
+
+        // edit works: the restored file is an ordinary stored dictation
+        assertThat(store.updateRaw(id, "edited after restore")!!.raw).isEqualTo("edited after restore")
+
+        // prune can evict it again (it is a real FIFO entry)
+        store.pruneToSize()
+        assertThat(store.loadAll().map { it.id }).containsExactly(id)
+
+        // clear deletes it
+        store.clear()
+        assertThat(store.loadAll()).isEmpty()
+        assertThat(File(dir(), "$id.json").exists()).isFalse()
+    }
+
+    @Test
+    fun `restoreTemp refuses traversal names and an existing target`() {
+        val store = store()
+        val id = "20261119-1208-temp0004"
+        writeTemp(id)
+        writeJson(id) // a stale or damaged target already occupies the id
+
+        assertThat(store.restoreTemp("../$id.json.tmp")).isFalse()
+        assertThat(store.restoreTemp("$id.json")).isFalse()
+        assertThat(store.restoreTemp(id)).isFalse()
+        assertThat(store.restoreTemp("$id.json.tmp")).isFalse()
+        assertThat(File(dir(), "$id.json.tmp").isFile).isTrue()
+    }
+
+    @Test
+    fun `a temp file beside an unreadable json is restorable once the damaged json is dismissed`() {
+        val store = store()
+        val id = "20261119-1209-temp0005"
+        writeJson(id, "{not json")
+        writeTemp(id)
+
+        val damaged = store.loadDamaged()
+        assertThat(damaged.map { it.fileName }).containsExactly("$id.json", "$id.json.tmp")
+        assertThat(damaged.first { it.fileName.endsWith(".tmp") }.restorable).isTrue()
+
+        // the target exists (damaged) — restore refuses, nothing is overwritten
+        assertThat(store.restoreTemp("$id.json.tmp")).isFalse()
+        assertThat(File(dir(), "$id.json").readText(Charsets.UTF_8)).isEqualTo("{not json")
+
+        // dismissing the damaged file clears the way
+        assertThat(store.discardDamaged("$id.json")).isTrue()
+        assertThat(store.restoreTemp("$id.json.tmp")).isTrue()
+        assertThat(store.loadAll().map { it.raw }).containsExactly("restored text")
+        assertThat(store.loadDamaged()).isEmpty()
+    }
+
+    @Test
+    fun `a damaged file never counts against the fifo and is never pruned`() {
+        val store = store(cap = 1)
+        store.append("a")
+        clock += 1_000
+        store.append("b")
+        dir().mkdirs()
+        File(dir(), "20261119-1210-broken01.json").writeText("{not json", Charsets.UTF_8)
+
+        store.pruneToSize()
+
+        assertThat(store.loadAll().map { it.raw }).containsExactly("b")
+        assertThat(store.loadDamaged().map { it.fileName }).containsExactly("20261119-1210-broken01.json")
     }
 
     @Test
