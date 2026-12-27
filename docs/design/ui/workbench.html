@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Workbench — Abbild der Skizzen</title>
+<title>Workbench — mockup of the sketches</title>
 <style>
-/* Abgeleitet aus workbench.html.sketch (Struktur) und workbench.css.sketch
-   (Layout und Farbe). Nicht von Hand pflegen. */
+/* Derived from workbench.html.sketch (structure) and workbench.css.sketch
+   (layout and colour). Do not maintain by hand. */
 
-/* Browser-Grundlagen: Pseudo-Elemente sind dort inline. */
+/* Browser basics: pseudo-elements are inline there. */
 screen, bar, pill, stamp, leftover, note, field, preview, scroll, spacer, icon, divider { display: block; }
 body { margin: 0; display: flex; justify-content: center;
   font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -16,12 +16,12 @@ screen { width: 360px; outline: 1px solid var(--theme-linie); }
 icon { font-size: 20px; line-height: 48px; text-align: center; }
 
 :root {
-    --theme-background: #F0F0F3;   /* colorBackground — der Theme-Default der Seite und der Maske der Leiste (#302 Q4) */
-    --theme-linie: #E0D5BF;        /* Galerie-Rahmen (Mockup-eigen; keine App-Rolle mehr, #314) */
-    --theme-text: #212121;         /* ?android:attr/textColorPrimary — Schrift und Icons der Leisten */
-    --theme-text-dezent: #4A4A4A;  /* ?android:attr/textColorSecondary — Stempel, Lesekopie */
-    --theme-text-grau: #666666;    /* ?android:attr/textColorTertiary — der Leer-Hinweis */
-    --trennstrich: #4D191C1E;      /* ?android:attr/colorForeground @ 30 % (#314 Q1) — der Strich zwischen zwei Nachbarn */
+    --theme-background: #F0F0F3;   /* colorBackground — the theme default of the page and of the bar's mask (#302 Q4) */
+    --theme-linie: #E0D5BF;        /* gallery frame (mockup-specific; no app role anymore, #314) */
+    --theme-text: #212121;         /* ?android:attr/textColorPrimary — text and icons of the bars */
+    --theme-text-dezent: #4A4A4A;  /* ?android:attr/textColorSecondary — stamp, reading copy */
+    --theme-text-grau: #666666;    /* ?android:attr/textColorTertiary — the empty hint */
+    --trennstrich: #4D191C1E;      /* ?android:attr/colorForeground @ 30 % (#314 Q1) — the rule between two neighbours */
 }
 
 leftover { display: none; }
@@ -47,8 +47,8 @@ screen:not(.roh-text) preview#workbench_raw_preview { display: none; }
 screen:is(.poliert-text, .leftover) preview#workbench_none_yet_polished,
 screen:not(.poliert-text) preview#workbench_polished_preview { display: none; }
 
-/* #302 Q5: beide zugeklappt wachsen gleich ab der Sieben-Zeilen-Untergrenze;
-   ein offenes Feld gibt der zugeklappten Vorschau den Rest bis zur Fensterkante. */
+/* #302 Q5: both collapsed grow equally from the seven-line lower bound;
+   one open field gives the collapsed preview the rest down to the window edge. */
 screen:not(.roh-offen):not(.poliert-offen) scroll#workbench_raw_preview_scroll,
 screen:not(.roh-offen):not(.poliert-offen) scroll#workbench_polished_preview_scroll {
     flex: 1 1 0;
@@ -64,7 +64,7 @@ screen:not(.roh-offen):not(.poliert-offen) scroll#workbench_polished_preview_scr
 }
 
 
-/* #296: keine senkrechten Trennstriche mehr zwischen den Leisten-Icons. */
+/* #296: no vertical dividers between the bar icons anymore. */
 </style>
 </head>
 <body>

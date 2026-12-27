@@ -1,27 +1,27 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tastatur (IME) — Abbild des Layouts</title>
+<title>Keyboard (IME) — mockup of the layout</title>
 <style>
 /* ============================================================
-   Farben (#314): die Tastatur nimmt ihre Farben vom System-Theme
-   (Theme.DeviceDefault.DayNight): Hintergrund ?android:attr/colorBackground,
-   Text/Icons ?android:attr/textColorPrimary; nur das Aufnahme-Rot
-   (recording_pulse_red) bleibt eigene Farbe. Die Leiste bleibt in jedem
-   Zustand neutral; nur der Innenkreis des Pause-Knopfs pulsiert (#304).
-   Die Werte hier zeigen die AOSP-nahen Beispielwerte hell/dunkel.
+   Colours (#314): the keyboard takes its colours from the system theme
+   (Theme.DeviceDefault.DayNight): background ?android:attr/colorBackground,
+   text/icons ?android:attr/textColorPrimary; only the recording red
+   (recording_pulse_red) remains its own colour. The bar stays neutral in every
+   state; only the inner circle of the pause button pulses (#304).
+   The values here show the AOSP-close example values light/dark.
    ============================================================ */
 :root{
-  --surface:#F2EDE3;      /* der Papiergrund dieser Seite, nicht die IME */
+  --surface:#F2EDE3;      /* the paper background of this page, not the IME */
   --line:#E0D5BF;
   --ink:#212121;
   --ink-2:#4A4A4A;
-  --ime-bg:#F0F0F3;       /* ?android:attr/colorBackground (hell) */
-  --ime-ink:#212121;      /* ?android:attr/textColorPrimary (hell) */
+  --ime-bg:#F0F0F3;       /* ?android:attr/colorBackground (light) */
+  --ime-ink:#212121;      /* ?android:attr/textColorPrimary (light) */
   --ime-icon:#212121;     /* ?android:attr/textColorPrimary */
-  --ime-red:#D50000;      /* recording_pulse_red (hell) — Allow-Liste */
+  --ime-red:#D50000;      /* recording_pulse_red (light) — allow-list */
   --mark:#8A5A2B;
   --mark-ink:#FFF8EE;
   --width:360px;
@@ -29,13 +29,13 @@
 html:has(#dark:checked){
   --surface:#26221D; --line:#4E463C;
   --ink:#FFFFFF; --ink-2:#C0C0C0;
-  --ime-bg:#191C1E;       /* ?android:attr/colorBackground (dunkel) */
-  --ime-ink:#F0F0F3;      /* ?android:attr/textColorPrimary (dunkel) */
+  --ime-bg:#191C1E;       /* ?android:attr/colorBackground (dark) */
+  --ime-ink:#F0F0F3;      /* ?android:attr/textColorPrimary (dark) */
   --ime-icon:#F0F0F3;
-  --ime-red:#FF1744;      /* recording_pulse_red (dunkel) */
+  --ime-red:#FF1744;      /* recording_pulse_red (dark) */
   --mark:#D9A05B; --mark-ink:#2A2018;
 }
-/* ---------- die Seite um die Abbilder herum ---------- */
+/* ---------- the page around the mockups ---------- */
 html{background:var(--surface);}
 body{margin:0;padding:24px;background:var(--surface);color:var(--ink);
   font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
@@ -47,25 +47,25 @@ label.switch{display:inline-flex;align-items:center;gap:6px;margin:8px 16px 0 0;
 a.back{font-size:13px;color:var(--ink-2);}
 main{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start;margin-top:20px;}
 
-/* ---------- die Tastatur als Streifen ---------- */
+/* ---------- the keyboard as strips ---------- */
 screen{display:block;position:relative;box-sizing:border-box;width:var(--width);
   color:var(--ink);font-size:15px;line-height:1.35;}
-/* der Streifen selbst: 12 dp seitlich, 8 dp oben/unten */
+/* the strip itself: 12 dp sideways, 8 dp top/bottom */
 screen.ime{background:var(--ime-bg);color:var(--ime-ink);
   padding:8px 12px;border-radius:8px;}
-/* Kopfzeile: Workbench-Knopf (Werkzeug-Silhouette), Timer, Sprache, LLM, Stufen-Text.
-   (Das Element „head" ist in HTML der Dokumentkopf und wird im Body
-   geschluckt — darum ist die Zeile eine „pill" mit der Klasse .head.) */
+/* Header: Workbench button (tool silhouette), timer, language, LLM, stage text.
+   (The element "head" is the document head in HTML and is swallowed in the body
+   — that's why the row is a "pill" with the class .head.) */
 pill.head{display:flex;align-items:center;color:var(--ime-ink);font-size:13px;}
 icon{display:inline-block;font-size:24px;line-height:1;text-align:center;
   color:var(--ime-icon);}
-/* #304/#308/#334: die Leiste bleibt in JEDEM Zustand neutral (kein Rot auf
-   Konfig-/Tastenreihe oder Timer). Im Diktat zeigt der vorletzte Knopf
-   einen statischen, voll deckenden Ring um einen roten, im Alpha
-   pulsierenden Innenkreis; pausiert und im Leerlauf (IDLE, 0:00) ist der
-   Innenkreis eine ruhige Kreisscheibe in der Vordergrundfarbe mit 30 %
-   Deckung; beim Verarbeiten pulsiert er wieder in der Vordergrundfarbe
-   mit höchstens halber Deckung. Das alte Resume-Symbol existiert nicht mehr. */
+/* #304/#308/#334: the bar stays neutral in EVERY state (no red on
+   config/button row or timer). During dictation the penultimate button
+   shows a static, fully opaque ring around a red inner circle pulsing
+   in alpha; paused and idle (IDLE, 0:00) the
+   inner circle is a calm disc in the foreground colour with 30 %
+   opacity; while processing it pulses again in the foreground colour
+   with at most half opacity. The old resume symbol no longer exists. */
 icon.pulse, icon.paused, icon.proc-pulse{position:relative;color:transparent;}
 icon.pulse::before, icon.paused::before, icon.proc-pulse::before{content:"";position:absolute;
   left:50%;top:50%;width:31px;height:31px;margin:-15.5px 0 0 -15.5px;
@@ -79,28 +79,28 @@ icon.pulse::after{background:var(--ime-red);
 icon.paused::after{background:var(--ime-icon);opacity:.3;}
 icon.proc-pulse::after{background:var(--ime-icon);
   animation:ime-proc-pulse 1333ms linear infinite;}
-/* Alpha-Puls 0,3↔1,0 als Sinus über einen 1333-ms-Zyklus (#232/#207). */
+/* Alpha pulse 0.3↔1.0 as a sine over a 1333 ms cycle (#232/#207). */
 @keyframes ime-pulse{
   0%{opacity:.65} 25%{opacity:1} 50%{opacity:.65} 75%{opacity:.3} 100%{opacity:.65}
 }
-/* PROCESSING: derselbe Puls, aber auf höchstens 50 % Vordergrund-Deckung. */
+/* PROCESSING: the same pulse, but at most 50 % foreground opacity. */
 @keyframes ime-proc-pulse{
   0%{opacity:.325} 25%{opacity:.5} 50%{opacity:.325} 75%{opacity:.15} 100%{opacity:.325}
 }
-/* beim Verarbeiten: alles in der neutralen Farbe */
+/* while processing: everything in the neutral colour */
 .proc icon, .proc pos, .proc field, .proc pill.check, .proc note.stage{color:var(--ime-ink);}
 
-/* ---------- I1: das wachsende Transkript über der Leiste ---------- */
+/* ---------- I1: the growing transcript above the bar ---------- */
 preview{display:block;font-size:13px;line-height:1.4;color:var(--ime-ink);}
 preview.transcript{margin-bottom:4px;max-height:96px;overflow:hidden;}
-/* in der Nummern-Ansicht braucht der I1-Chip Platz über der ersten Zeile */
+/* in the number view the I1 chip needs space above the first line */
 screen.outline preview.transcript{padding-top:12px;}
 preview.transcript preview{padding:0;font-size:13px;}
 
-/* ---------- I2: die obere Zeile (Workbench-Knopf, Timer, Sprache, LLM, Stufe)
-   #308: FlexRow wie die Workbench-Leiste — gleichmäßiges space-between, keine
-   senkrechten Trennstriche; die Sprache wächst mit der gewählten Auswahl.
-   Beim Verarbeiten bleiben Knopf und Stufen-Text als linkes Paket zusammen. */
+/* ---------- I2: the top row (Workbench button, timer, language, LLM, stage)
+   #308: FlexRow like the Workbench bar — even space-between, no
+   vertical dividers; the language grows with the selected choice.
+   While processing, button and stage text stay together as the left bundle. */
 pill.head{justify-content:space-between;}
 .proc pill.head{justify-content:flex-start;gap:8px;}
 icon.wb{flex:0 0 36px;width:36px;height:36px;font-size:22px;}
@@ -114,19 +114,19 @@ pill.check{display:inline-flex;align-items:center;gap:4px;font-size:13px;
 note.stage{display:block;flex:0 1 auto;margin-left:8px;font-size:15px;
   color:var(--ime-ink);}
 
-/* ---------- I3: die Tastenreihe, fünf gleiche Spalten, 72 dp hoch ---------- */
+/* ---------- I3: the button row, five equal columns, 72 dp high ---------- */
 foot{display:flex;align-items:center;justify-content:center;}
 foot icon{flex:1 1 0;height:72px;display:inline-flex;align-items:center;
   justify-content:center;font-size:30px;}
 
-/* ---------- Rahmen der Seite ---------- */
+/* ---------- page frame ---------- */
 note.caption{display:block;max-width:var(--width);margin-bottom:8px;
   font-size:12px;line-height:1.4;color:var(--ink-2);}
 pill.cell{display:flex;flex-direction:column;gap:0;background:none;color:inherit;}
 
 /* ============================================================
-   Blocknummern nur unter <screen class="outline"> — Klasse
-   wegnehmen, Nummern weg. In der Tastatur gibt es sie nicht.
+   Block numbers only under <screen class="outline"> — remove the
+   class, numbers gone. In the keyboard they do not exist.
    ============================================================ */
 screen.outline [data-block]{position:relative;}
 screen.outline [data-block]::before{content:attr(data-block);
@@ -137,46 +137,46 @@ screen.outline [data-block]::before{content:attr(data-block);
 </head>
 <body>
 
-<h1>Tastatur (IME) — Abbild des Layouts</h1>
-<p class="lede">Der Streifen, den die App über jeder Tastatur einblendet. Drei
-Blöcke: das Transkript oben (I1), die Kopfzeile (I2), die Tastenreihe (I3).
-<b>Du darfst hier alles ändern</b> — Zahl, Text, Reihenfolge — und dann sagen,
-welchen Block du meinst. Das HTML ist die Absicht, der Code ist die Wahrheit.</p>
-<label class="switch"><input type="checkbox" id="dark"> dunkel</label>
-<a class="back" href="index.html">← Galerie</a>
+<h1>Keyboard (IME) — mockup of the layout</h1>
+<p class="lede">The strip the app overlays above every keyboard. Three
+blocks: the transcript on top (I1), the header row (I2), the button row (I3).
+<b>You may change anything here</b> — number, text, order — and then say
+which block you mean. The HTML is the intent, the code is the truth.</p>
+<label class="switch"><input type="checkbox" id="dark"> dark</label>
+<a class="back" href="index.html">← Gallery</a>
 
 <main>
 
 <!-- ============================================================
-     Zustand 1: es wird DIKTIERT.
-     I1 wächst mit dem Diktat, der Timer läuft (0:07), die Leiste
-     bleibt neutral; der vorletzte Knopf zeigt einen roten,
-     pulsierenden Innenkreis im statischen Ring (Pause anbieten).
+     State 1: DICTATION is running.
+     I1 grows with the dictation, the timer runs (0:07), the bar
+     stays neutral; the penultimate button shows a red,
+     pulsing inner circle inside a static ring (offering pause).
      ============================================================ -->
 <pill class="cell">
-  <note class="caption">Beim <b>Diktieren</b>: oben wächst das Transkript (I1),
-  Timer läuft, die Leiste bleibt neutral — nur der vorletzte Knopf zeigt
-  einen roten, pulsierenden Innenkreis im Ring (Pause). Die Sprache und der
-  LLM-Haken stehen nur, solange die Tastatur aufnimmt.</note>
+  <note class="caption">When <b>dictating</b>: at the top the transcript grows (I1),
+  the timer runs, the bar stays neutral — only the penultimate button shows
+  a red, pulsing inner circle in the ring (pause). The language and the
+  LLM checkmark are only there while the keyboard is recording.</note>
   <screen class="outline ime rec">
 
-    <!-- I1: nur beim Diktieren (und beim Pausieren) sichtbar. Der Text
-         wächst mit — hier absichtlich schon mehrere Zeilen. -->
+    <!-- I1: visible only during dictation (and while pausing). The text
+         grows along — here deliberately already several lines. -->
     <preview class="transcript" data-block="I1" data-id="dictation_transcript_scroll">
       <preview data-id="dictation_transcript">Ich wollte nur kurz ausprobieren, ob das Diktat hier oben mitwächst, während ich spreche — und ob der Timer weiterläuft, auch wenn der Text länger wird.</preview>
     </preview>
 
-    <!-- I2: Workbench-Knopf (Werkzeug-Silhouette, öffnet die Workbench) · Timer · Sprache · LLM
-         #308: FlexRow mit space-between, keine Trennstriche. -->
+    <!-- I2: Workbench button (tool silhouette, opens the Workbench) · timer · language · LLM
+         #308: FlexRow with space-between, no dividers. -->
     <pill class="head" data-block="I2" data-id="ime_row_top">
       <icon class="wb" data-id="ime_workbench_button">🔧</icon>
       <pos class="timer" data-id="ime_rec_timer">0:07</pos>
       <field class="lang" data-id="ime_language_spinner">LLM, keep language</field>
       <pill class="check" data-id="ime_llm">☑ LLM</pill>
-      <!-- kein Stufen-Text beim Diktieren: den zeigt nur die Verarbeitung -->
+      <!-- no stage text during dictation: only processing shows it -->
     </pill>
 
-    <!-- I3: Wechseln · letztes Wort löschen · verwerfen · Pause · Senden -->
+    <!-- I3: switch · delete last word · discard · pause · send -->
     <foot data-block="I3" data-id="ime_row_buttons">
       <icon data-id="ime_switch_button">⌨</icon>
       <icon data-id="ime_delete_word_button">⌫</icon>
@@ -188,18 +188,18 @@ welchen Block du meinst. Das HTML ist die Absicht, der Code ist die Wahrheit.</p
 </pill>
 
 <!-- ============================================================
-     Zustand 1b: PAUSIERT (und IDLE bei 0:00 sieht genauso aus).
-     Die Leiste bleibt neutral; der vorletzte Knopf zeigt den voll
-     deckenden Ring mit einer ruhigen Kreisscheibe in der
-     Vordergrundfarbe bei 30 % Deckung (kein Pfeil, kein ❚❚, kein Rot).
-     Timer und Transkript bleiben stehen.
+     State 1b: PAUSED (and IDLE at 0:00 looks the same).
+     The bar stays neutral; the penultimate button shows the fully
+     opaque ring with a calm disc in the foreground colour at
+     30 % opacity (no arrow, no ❚❚, no red).
+     Timer and transcript remain.
      ============================================================ -->
 <pill class="cell">
-  <note class="caption">Beim <b>Pausieren</b>: dieselbe neutrale Leiste,
-  der vorletzte Knopf ist eine ruhige Kreisscheibe in der Vordergrundfarbe
-  mit 30 % Deckung im voll deckenden Ring — kein Pfeil, kein Rot; ein Tipp
-  setzt fort. Im Leerlauf bei <code>0:00</code> sieht er genauso aus (die
-  ruhige Scheibe ist dort der „New take“-Knopf).</note>
+  <note class="caption">When <b>pausing</b>: the same neutral bar,
+  the penultimate button is a calm disc in the foreground colour
+  with 30 % opacity inside the fully opaque ring — no arrow, no red; a tap
+  resumes. In idle at <code>0:00</code> it looks the same (the
+  calm disc is the "New take" button there).</note>
   <screen class="outline ime rec">
 
     <preview class="transcript" data-block="I1" data-id="dictation_transcript_scroll">
@@ -224,31 +224,31 @@ welchen Block du meinst. Das HTML ist die Absicht, der Code ist die Wahrheit.</p
 </pill>
 
 <!-- ============================================================
-     Zustand 2: die Aufnahme wird VERARBEITET.
-     I1 ist weg (die App leert und versteckt das Transkript), der
-     Timer ist weg, Sprache und LLM sind weg — dafür steht der
-     Stufen-Text in der Kopfzeile. Die Tasten reagieren nicht mehr.
-     Grau malt die App sie dabei NICHT: sie sehen gleich aus,
-     nur der Klick bleibt aus (applyUiState setzt nur isEnabled).
-     Der vorletzte Knopf pulsiert in der Vordergrundfarbe mit
-     höchstens halber Deckung (Ring bleibt statisch).
+     State 2: the recording is PROCESSING.
+     I1 is gone (the app clears and hides the transcript), the
+     timer is gone, language and LLM are gone — instead the
+     stage text stands in the header row. The buttons no longer respond.
+     The app does NOT paint them grey: they look the same,
+     only the click stays off (applyUiState only sets isEnabled).
+     The penultimate button pulses in the foreground colour with
+     at most half opacity (ring stays static).
      ============================================================ -->
 <pill class="cell">
-  <note class="caption">Beim <b>Verarbeiten</b>: I1 ist verschwunden, ebenso
-  Timer, Sprache und LLM-Haken. In der Kopfzeile steht der Stufen-Text („Transcribing
-  (STT)…") direkt hinter dem Workbench-Knopf, die Tasten sind abgeschaltet — sie
-  sehen aber nicht grau aus, sie reagieren nur nicht.</note>
+  <note class="caption">When <b>processing</b>: I1 has disappeared, as have
+  the timer, language and LLM checkmark. In the header row the stage text ("Transcribing
+  (STT)…") stands directly behind the Workbench button, the buttons are disabled —
+  but they do not look grey, they simply do not respond.</note>
   <screen class="outline ime proc">
 
-    <!-- I2: nur noch Workbench-Knopf (Werkzeug-Silhouette) und der Stufen-Text
-         direkt dahinter (linkes Paket; #308) -->
+    <!-- I2: only the Workbench button (tool silhouette) and the stage text
+         directly behind it (left bundle; #308) -->
     <pill class="head" data-block="I2" data-id="ime_row_top">
       <icon class="wb" data-id="ime_workbench_button">🔧</icon>
-      <!-- Timer, Sprache und LLM sind hier GONE -->
+      <!-- timer, language and LLM are GONE here -->
       <note class="stage" data-id="ime_stage_text">Transcribing (STT)…</note>
     </pill>
 
-    <!-- I3: gleiche Tasten, alle außer ⌫ abgeschaltet -->
+    <!-- I3: same buttons, all disabled except ⌫ -->
     <foot data-block="I3" data-id="ime_row_buttons">
       <icon data-id="ime_switch_button">⌨</icon>
       <icon data-id="ime_delete_word_button">⌫</icon>

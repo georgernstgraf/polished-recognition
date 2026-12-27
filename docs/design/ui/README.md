@@ -1,86 +1,86 @@
-# UI-Abbilder
+# UI mockups
 
-Das HTML hier ist die **Absicht**, der Code in `app/src/main/res/layout/` ist die **Wahrheit**.
-`index.html` ist die Galerie mit der Legende und verlinkt die geprüften Abbilder.
-Der Owner editiert die Dateien und zeigt auf einen Block; der Agent übersetzt ihn ins Layout.
+The HTML here is the **intent**, the code in `app/src/main/res/layout/` is the **truth**.
+`index.html` is the gallery with the legend and links the checked mockups.
+The owner edits the files and points at a block; the agent translates it into the layout.
 
-## Die Workbench-Dateien
+## The Workbench files
 
-| Datei | Rolle |
+| File | Role |
 |---|---|
-| `workbench.html.sketch` | **Struktur** — der Elementbaum, nur `id`/`class` |
-| `workbench.css.sketch` | **Layout und Farbe** — reine CSS-Regeln: `:root`, die Zustandsregeln und je Element eine Regel (Selektor = Element aus `workbench.html.sketch`) |
-| `workbench.html` | das **Abbild** — aus den beiden Skizzen abgeleitet, im Browser sichtbar, in der Galerie |
-| `ime.html` | Tastatur-Abbild (Pseudo-HTML mit Blocknummern I1–I3) |
+| `workbench.html.sketch` | **Structure** — the element tree, only `id`/`class` |
+| `workbench.css.sketch` | **Layout and colour** — pure CSS rules: `:root`, the state rules and one rule per element (selector = element from `workbench.html.sketch`) |
+| `workbench.html` | the **mockup** — derived from the two sketches, visible in the browser, in the gallery |
+| `ime.html` | keyboard mockup (pseudo-HTML with block numbers I1–I3) |
 
-## Skizzen-Konvention
+## Sketch convention
 
-- Vokabular: `screen · bar · pill · icon · pos · field · preview · note · stamp · leftover · scroll · spacer · divider`.
-- **`id`** = das `android:id`, das auf der Seite EINMAL existiert.
-- **`class`** = das `android:id` einer Include-Kopie, die MEHRFACH existiert (Modul-Regel #250/#251:
-  das Teilen-Paar `bar_share_pick`/`bar_share_direct`, 2× — Raw oben, Polished unten) — oder eine
-  Anmerkung des Owners. Ein einmaliges `android:id` trägt immer `id`, nie `class`.
-- **Farben sind nackte sprechende Namen** (`background: launcher-gruen`), definiert im `:root` der
-  css.sketch. Eine im Code noch fehlende id/class ist erlaubt: Der Agent schlägt den Namen vor.
-- **Zustände sind Klassen auf `screen`:** `leer` · `leftover` · `roh-text` · `poliert-text` ·
+- Vocabulary: `screen · bar · pill · icon · pos · field · preview · note · stamp · leftover · scroll · spacer · divider`.
+- **`id`** = the `android:id` that exists ONCE on the page.
+- **`class`** = the `android:id` of an include copy that exists MULTIPLE times (module rule #250/#251:
+  the share pair `bar_share_pick`/`bar_share_direct`, 2× — raw on top, polished below) — or a
+  note by the owner. A one-off `android:id` always carries `id`, never `class`.
+- **Colours are bare descriptive names** (`background: launcher-gruen`), defined in the `:root` of the
+  css.sketch. An id/class that is still missing in the code is allowed: the agent proposes the name.
+- **States are classes on `screen`:** `leer` · `leftover` · `roh-text` · `poliert-text` ·
   `roh-offen` · `poliert-offen`.
-- **Die css.sketch ist reines CSS** — kein HTML-Baum, keine Texte; die Struktur lebt allein in
-  der html.sketch. Selektoren sind `#id`, sonst `.class`, sonst der Tag.
-- **Was vom Zustand abhängt, steht im Kopf der css.sketch, nie im Element-Block** — eine
-  Element-Regel überstimmt jede Zustandsregel (diese Lehre kam aus dem ersten Rendern des Abbilds).
-- Keine Kommentare im Baum, kein CSS in der html.sketch. `.sketch` liegt außerhalb von Galerie und
-  Checker (`check-ui-mockup.py` liest nur `*.html`).
+- **The css.sketch is pure CSS** — no HTML tree, no texts; the structure lives solely in
+  the html.sketch. Selectors are `#id`, otherwise `.class`, otherwise the tag.
+- **Everything that depends on state lives in the head of the css.sketch, never in the element block** — an
+  element rule overrides every state rule (this lesson came from the first render of the mockup).
+- No comments in the tree, no CSS in the html.sketch. `.sketch` lives outside the gallery and
+  the checker (`check-ui-mockup.py` only reads `*.html`).
 
-## Farben: Name ↔ Rolle
+## Colours: Name ↔ Role
 
-| Name | Rolle in der App (#314: System-Theme) | hell (Beispiel) | dunkel (Beispiel) |
+| Name | Role in the app (#314: system theme) | light (example) | dark (example) |
 |---|---|---|---|
-| `theme-background` | `?android:attr/colorBackground` (Theme-Default) | `#F0F0F3` | `#191C1E` |
-| `theme-linie` | Galerie-Rahmen (Mockup-eigen, keine App-Rolle) | `#E0D5BF` | `#4E463C` |
+| `theme-background` | `?android:attr/colorBackground` (theme default) | `#F0F0F3` | `#191C1E` |
+| `theme-linie` | Gallery frame (mockup-specific, no app role) | `#E0D5BF` | `#4E463C` |
 | `theme-text` | `?android:attr/textColorPrimary` | `#212121` | `#FFFFFF` |
 | `theme-text-dezent` | `?android:attr/textColorSecondary` | `#4A4A4A` | `#C0C0C0` |
 | `theme-text-grau` | `?android:attr/textColorTertiary` | `#666666` | `#A0A0A0` |
-| `trennstrich` | `?android:attr/colorForeground` @ 30 % Alpha (#314 Q1) | `#4D191C1E` | `#4DF0F0F3` |
+| `trennstrich` | `?android:attr/colorForeground` @ 30 % alpha (#314 Q1) | `#4D191C1E` | `#4DF0F0F3` |
 
-Das Abbild zeigt die Theme-Farben hell; ein dunkler Block gehört in das `:root` der css.sketch.
-`launcher-gruen` (`pill_accent`) und `pill-text` (`pill_content`) sind mit #295 gelöscht:
-die Leiste maskiert im Theme-Default (`theme-background` = `?android:attr/colorBackground`,
-NICHT mehr im warmen `surface`; #302 Q4) und trägt `theme-text`
-(`?android:attr/textColorPrimary`) als Schrift-/Icon-Farbe. Die Warm-Rollen
-`surface`/`surface_card`/`card_outline` sind mit #314 aus dem Ressourcenbestand gelöscht;
-die App kennt nur noch die Allow-Liste `recording_pulse_red` (der Linien-Rahmen ist die theme-abgeleitete Rolle `res/color/line.xml`, 30 % `colorForeground`; #333).
+The mockup shows the theme colours in light mode; a dark block belongs in the `:root` of the css.sketch.
+`launcher-gruen` (`pill_accent`) and `pill-text` (`pill_content`) were deleted with #295:
+the bar masks in the theme default (`theme-background` = `?android:attr/colorBackground`,
+NOT the warm `surface` anymore; #302 Q4) and carries `theme-text`
+(`?android:attr/textColorPrimary`) as text/icon colour. The warm roles
+`surface`/`surface_card`/`card_outline` were deleted from the resource inventory with #314;
+the app only knows the allow-list `recording_pulse_red` (the line frame is the theme-derived role `res/color/line.xml`, 30 % `colorForeground`; #333).
 
 ## CSS ↔ Android
 
-Die css.sketch beschreibt die **wirksame** Wahrheit: die XML-Layouts UND das, was Kotlin
-zur Laufzeit entscheidet.
+The css.sketch describes the **effective** truth: the XML layouts AND what Kotlin
+decides at runtime.
 
-| Skizze | Android |
+| Sketch | Android |
 |---|---|
-| `display: flex; flex-direction: row/column` | `LinearLayout` horizontal/vertikal (Leisten: `ui/FlexRow`) |
-| `flex-wrap: wrap` an `#raw_bar_one_pill` | `ui/FlexRow` (`app:flexWrap="true"`) + pure `ui/FlexRowPolicy.rows`/`positions` — Zeilenumbruch und `space-between` ohne neue Dependency (#295) |
-| (entfallen) `#polished_bar_bottom` | #302: die untere Polished-Leiste ist gelöscht; alle Aktionen leben in `raw_bar_top` (`ui/RawBar`) |
-| `flex: none; width/height: 48px` (`.bar-icon`/`.bar-field`) | feste 48-dp-Kinder (`WorkbenchIconButton`), `raw_bar_wrap` 48 dp, keine Gewichte; das Sprachfeld ist `wrap_content` mit `minWidth 56dp` (auf die verfügbare Breite geklemmt) (#295). Das geteilte Direct-Logo sitzt in einer 24-dp-Box (ohne Button-Padding, #296) |
-| `#raw_bar_top` → `#raw_bar_one_pill` | äußerer vertikaler `LinearLayout` `raw_bar_top` (Maske `?android:attr/colorBackground`, zwei 2-dp-`?android:attr/colorForeground`-Linien (30 % Alpha, #314 Q1) oben/unten ohne Margin, Sticky-Ziel) mit **einer** Pille `raw_bar_one_pill` (`ui/FlexRow`, Padding 8/4 dp), deren flache Kinder in Skizzen-Reihenfolge stehen: `raw_bar_toggle` (nur Chevron, 32 dp, #303), `raw_bar_language`, `raw_bar_promote`, `raw_bar_polish`, `raw_bar_row_line` (Porträt-Zeilenumbruch, 1 dp `trennstrich`, Landschaft `GONE`, #303), `raw_bar_wrap`, `raw_bar_copy`, `bar_share_pick`, `bar_share_direct` (#302 Q1/Q3/Q4) |
-| `flex: 1 1 0; min-width: 48px` | `0dp` + `layout_weight` in Kopfzeile/Leftover-Zeile; die **Leisten** tragen seit #295 keine Spalten/Gewichte mehr |
-| `position: sticky; top: 0` | `ui/StickyBars` (`translationY`, `heldBars = 1`; die obere Leiste klebt über die ganze Seite `raw_bar_top` bis Unterkante `workbench_content`, #302 Q2); die Maske ist `?android:attr/colorBackground` (#302 Q4) |
-| `max-height: calc(7lh + 16px)` / Sieben-Zeilen-Untergrenze | `WorkbenchPreviewPolicy.capPx` — sieben Zeilen plus Padding; #302 Q5: beide zugeklappt gleich wachsend bis zur natürlichen Texthöhe, eines offen gibt dem zugeklappten den Rest bis zur Fensterunterkante |
-| (entfallen) Spacer | #302: `workbench_bottom_spacer` und die untere Leiste sind gelöscht |
-| keine senkrechten Trennstriche | #296: `ui/RowDividerPainter` und `ui/DividedRow` sind gelöscht; zwischen den Leisten-Icons liegt kein Strich mehr. Der waagrechte `workbench_field_divider` bleibt |
+| `display: flex; flex-direction: row/column` | `LinearLayout` horizontal/vertical (bars: `ui/FlexRow`) |
+| `flex-wrap: wrap` on `#raw_bar_one_pill` | `ui/FlexRow` (`app:flexWrap="true"`) + pure `ui/FlexRowPolicy.rows`/`positions` — line wrap and `space-between` without a new dependency (#295) |
+| (removed) `#polished_bar_bottom` | #302: the lower Polished bar is deleted; all actions live in `raw_bar_top` (`ui/RawBar`) |
+| `flex: none; width/height: 48px` (`.bar-icon`/`.bar-field`) | fixed 48 dp children (`WorkbenchIconButton`), `raw_bar_wrap` 48 dp, no weights; the language field is `wrap_content` with `minWidth 56dp` (clamped to the available width) (#295). The shared direct logo sits in a 24 dp box (no button padding, #296) |
+| `#raw_bar_top` → `#raw_bar_one_pill` | outer vertical `LinearLayout` `raw_bar_top` (mask `?android:attr/colorBackground`, two 2 dp `?android:attr/colorForeground` lines (30 % alpha, #314 Q1) top/bottom without margin, sticky target) with **one** pill `raw_bar_one_pill` (`ui/FlexRow`, padding 8/4 dp), whose flat children stand in sketch order: `raw_bar_toggle` (chevron only, 32 dp, #303), `raw_bar_language`, `raw_bar_promote`, `raw_bar_polish`, `raw_bar_row_line` (portrait line wrap, 1 dp `trennstrich`, landscape `GONE`, #303), `raw_bar_wrap`, `raw_bar_copy`, `bar_share_pick`, `bar_share_direct` (#302 Q1/Q3/Q4) |
+| `flex: 1 1 0; min-width: 48px` | `0dp` + `layout_weight` in the header/leftover row; the **bars** no longer carry columns/weights since #295 |
+| `position: sticky; top: 0` | `ui/StickyBars` (`translationY`, `heldBars = 1`; the top bar sticks over the whole page `raw_bar_top` down to the bottom edge of `workbench_content`, #302 Q2); the mask is `?android:attr/colorBackground` (#302 Q4) |
+| `max-height: calc(7lh + 16px)` / seven-line lower bound | `WorkbenchPreviewPolicy.capPx` — seven lines plus padding; #302 Q5: when both are collapsed, they grow equally up to the natural text height; when one is open, the collapsed one gets the rest down to the window edge |
+| (removed) spacer | #302: `workbench_bottom_spacer` and the lower bar are deleted |
+| no vertical dividers | #296: `ui/RowDividerPainter` and `ui/DividedRow` are deleted; there is no line between the bar icons anymore. The horizontal `workbench_field_divider` remains |
 | `height: 100vh; overflow-y: auto; padding: 16px` | `StableScrollView` + `fillViewport` + `workbench_content` 16 dp |
-| `background: none` am Raw-Feld | `android:background="@null"` (#268) |
-| `divider` (4 dp hoch, 8 dp Margin oben/unten, `background: trennstrich`) | `View` `workbench_field_divider` in `activity_workbench.xml` (`?android:attr/colorForeground` @ 30 % Alpha, #291/#314 Q1) |
+| `background: none` on the Raw field | `android:background="@null"` (#268) |
+| `divider` (4 dp high, 8 dp margin top/bottom, `background: trennstrich`) | `View` `workbench_field_divider` in `activity_workbench.xml` (`?android:attr/colorForeground` @ 30 % alpha, #291/#314 Q1) |
 
-## Das Abbild ableiten
+## Deriving the mockup
 
-`workbench.html` wird nicht von Hand gepflegt. Bei einer Änderung an einer Skizze wird es neu
-abgeleitet: derselbe Baum, `data-id` je Block (die `id`, sonst die `class`) für den Checker, nackte
-Farbnamen als `var(--name)`. Dazu kommen nur Browser-Grundlagen (Pseudo-Elemente sind dort inline:
-`display: block`, 20-px-Glyphen, ein 360-px-Rahmen) und die exakte Form des Trennstrichs.
+`workbench.html` is not maintained by hand. When a sketch changes it is derived anew:
+the same tree, `data-id` per block (the `id`, otherwise the `class`) for the checker, bare
+colour names as `var(--name)`. On top of that come only browser basics (pseudo-elements are inline there:
+`display: block`, 20 px glyphs, a 360 px frame) and the exact shape of the divider line.
 
-## Galerie und Prüfung
+## Gallery and check
 
-Geprüft wird die **Menge der Galerie** (`<nav class="tiles">` in `index.html`), nicht das
-Verzeichnis: jedes `data-id` einer verlinkten Seite muss als `android:id` existieren
-(`scripts/check-ui-mockup.py`, läuft im pre-push). Ein neues kanonisches Abbild wird dort
-eingetragen, eine Skizze nie.
+What is checked is the **set of the gallery** (`<nav class="tiles">` in `index.html`), not the
+directory: every `data-id` of a linked page must exist as an `android:id`
+(`scripts/check-ui-mockup.py`, runs in pre-push). A new canonical mockup is entered there,
+a sketch never.
