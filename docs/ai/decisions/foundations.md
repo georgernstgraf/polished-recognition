@@ -12,127 +12,127 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
-## 2026-12-24: #333 — Alle Toasts sind Android-System-Toasts; eine Linien-Rolle; neue Workbench-Platzhalter
+## 2026-12-24: #333 — All toasts are Android system toasts; one line role; new Workbench placeholders
 
-Owner-Entscheide Q1/Q3/Q4/Q5/Q6 (2026-12-24). **(Q1) Alle Toasts der App sind
-Android-System-Toasts** — die frühere eigene Toast-Leiste samt IME-/Workbench-Hosts,
-ihren Farben, Tests und Policy ist gelöscht (abgelöst durch #333); `Toasts` ist eine
-reine System-Toast-Fassade (`show` mit Re-Show-Kette bis `DEFAULT_TARGET_MS`, `short`,
-`hint`/`dismissHint`, `cancelAll`, `reshows`, Ein-Toast-alive-Invariante). **(Q3) Eine
-Linien-Rolle:** `res/color/line.xml` (`?android:attr/colorForeground`, `android:alpha="0.3"`)
-für `SettingsDivider`, Workbench-Divider/Hairlines, `AppButton`- und Help-Pillen-Rand
-(ohne zusätzliches View-Alpha; Help bleibt Pille, AppButton behält 6dp/Ripple).
-**(Q4)** `raw_bar_language` bekommt `android:background="@null"`; Settings-Unterstriche
-bleiben. **(Q5)** Platzhalter: Raw „Enter Text here.", Polished „No polished text
-available", Hint im offenen Raw-Feld bleibt „Raw", View-Ids unverändert. **(Q6)** Alle
-langen Toast-Texte sind so komprimiert, dass Android 12+ (2-Zeilen-Limit) nichts kürzt;
-die technische Ursache geht nur ins Log, ein kurzes Fehlerklassen-Label bleibt sichtbar
-(`ToastTextPolicyTest`; `CONVENTIONS.md` Z. 84 angepasst). Die #277-Hide-Bedingung
-(`inserted && messages.isEmpty()`) bleibt unverändert. Plattform-Grenzen: System-Toasts
-sind OS-UI (kein Rahmen/Button-Look), `setGravity` ist ab targetSdk 30 ein No-op, auf
-Android 12+ max. zwei Zeilen + App-Icon.
+Owner decisions Q1/Q3/Q4/Q5/Q6 (2026-12-24). **(Q1) All toasts in the app are
+Android system toasts** — the former custom toast bar including its IME/Workbench hosts,
+its colours, tests and policy is deleted (superseded by #333); `Toasts` is a
+pure system-toast facade (`show` with a re-show chain up to `DEFAULT_TARGET_MS`, `short`,
+`hint`/`dismissHint`, `cancelAll`, `reshows`, one-toast-alive invariant). **(Q3) One
+line role:** `res/color/line.xml` (`?android:attr/colorForeground`, `android:alpha="0.3"`)
+for `SettingsDivider`, Workbench dividers/hairlines, the `AppButton` and Help pill border
+(without extra view alpha; Help stays a pill, AppButton keeps 6dp/ripple).
+**(Q4)** `raw_bar_language` gets `android:background="@null"`; Settings underlines
+remain. **(Q5)** Placeholders: Raw "Enter Text here.", Polished "No polished text
+available", the hint in the open Raw field stays "Raw", view ids unchanged. **(Q6)** All
+long toast texts are compressed so that Android 12+ (2-line limit) truncates nothing;
+the technical cause goes to the log only, a short error-class label stays visible
+(`ToastTextPolicyTest`; `CONVENTIONS.md` line 84 adjusted). The #277 hide condition
+(`inserted && messages.isEmpty()`) remains unchanged. Platform limits: system toasts
+are OS UI (no border/button look), `setGravity` is a no-op from targetSdk 30, on
+Android 12+ max. two lines + app icon.
 
-## 2026-12-24: #329 — Scroll-State über View-Ids und WebView-SavedState, kein `configChanges`
+## 2026-12-24: #329 — Scroll state via view ids and WebView saved state, no `configChanges`
 
-Tier 3 (Play Adaptive Quality, Config_Changes ab April 2027) verlangt, dass
-der UI-Zustand Rotation/Fold/Resize überlebt. Zwei Lücken (Befund aus #248):
-die fünf Settings-`<ScrollView>`en hatten keine `android:id` (Android speichert
-View-State nur für Views mit Id), und die `HelpActivity`-WebView lud bei jeder
-Recreation neu, ohne SavedState. Entscheidung: die fünf ScrollViews bekommen
-eigene Ids (`settings_scroll`, `providers_scroll`, `prompts_scroll`,
-`output_control_scroll`, `advanced_scroll`) — der Plattform-View-State sichert
-die ScrollY, **kein `android:configChanges`** im Manifest (die Screens werden
-weiter recreated; Insets/Theme/Layout bauen frisch auf). `HelpActivity` nutzt
-`WebView.saveState` in `onSaveInstanceState` und `restoreState` in `onCreate`,
-gesteuert von der reinen `ui/HelpStatePolicy.shouldRestore(hasSavedState,
-savedNight, currentNight)`: nur bei unverändertem Nacht-Modus; ein Live-
-Tag/Nacht-Wechsel lädt frisch mit neuem `?theme=` (keine alte Theme-Seite),
-ein `null`-Restore fällt auf `loadUrl` zurück (einheitlich über das Bundle,
-auch nach Prozess-Tod). Der JS-`window.scrollTo`-Fallback ist nur Plan B,
-falls der Emulator zeigt, dass `restoreState` den Scroll nicht wiederherstellt
-(er tat es). Pins: `ui/ScrollStateRestoreTest` (5 Activities + SAX-Id-Pin),
+Tier 3 (Play Adaptive Quality, Config_Changes from April 2027) requires that
+UI state survives rotation/fold/resize. Two gaps (finding from #248):
+the five settings `<ScrollView>`s had no `android:id` (Android saves
+view state only for views with an id), and the `HelpActivity` WebView reloaded on every
+recreation, without saved state. Decision: the five ScrollViews get their
+own ids (`settings_scroll`, `providers_scroll`, `prompts_scroll`,
+`output_control_scroll`, `advanced_scroll`) — the platform view state saves
+the scrollY, **no `android:configChanges`** in the manifest (the screens are
+still recreated; insets/theme/layout build fresh). `HelpActivity` uses
+`WebView.saveState` in `onSaveInstanceState` and `restoreState` in `onCreate`,
+controlled by the pure `ui/HelpStatePolicy.shouldRestore(hasSavedState,
+savedNight, currentNight)`: only when the night mode is unchanged; a live
+day/night switch loads fresh with a new `?theme=` (no stale theme page),
+a `null` restore falls back to `loadUrl` (uniformly across the bundle,
+even after process death). The JS `window.scrollTo` fallback is only plan B,
+in case the emulator shows that `restoreState` does not restore the scroll
+(it did). Pins: `ui/ScrollStateRestoreTest` (5 activities + SAX id pin),
 `ui/HelpStatePolicyTest`, `ui/HelpActivityStateTest` (Robolectric 4.14.1
-`ShadowWebView` schattet `saveState`/`restoreState` nur für die History, kein
-Scroll — der echte Scroll-Restore ist Emulator-belegt).
+`ShadowWebView` shadows `saveState`/`restoreState` only for history, not
+scroll — the real scroll restore is emulator-verified).
 
-## 2026-12-22: #317 — Activity-Edge-to-Edge auf allen API-Ständen über einen gemeinsamen `ActivityInsets`-Helfer
+## 2026-12-22: #317 — Activity edge-to-edge on all API levels via a shared `ActivityInsets` helper
 
-Auf Android 15+ (targetSdk 37) legt die Plattform die Settings-Activities
-randlos bis unter die Statusleiste; Titel kollidierten mit Uhr und
-Status-Icons (beobachtet auf dem Pixel 10a). Entscheidung: die sechs
-Settings-nahen Screens (`SettingsActivity`, `ProvidersActivity`,
+On Android 15+ (targetSdk 37) the platform lays the Settings activities
+edge-to-edge up to under the status bar; titles collided with the clock and
+status icons (observed on the Pixel 10a). Decision: the six
+settings-adjacent screens (`SettingsActivity`, `ProvidersActivity`,
 `PromptsActivity`, `OutputControlActivity`, `AdvancedActivity`,
-`HelpActivity`) übernehmen das #169-Workbench-Muster über einen neuen
-gemeinsamen, reinen Helfer `ui/ActivityInsets` (plus Extension
+`HelpActivity`) adopt the #169 Workbench pattern via a new
+shared pure helper `ui/ActivityInsets` (plus extension
 `Activity.applyActivityInsets(root, onInsetsApplied)`):
-`WindowCompat.setDecorFitsSystemWindows(window, false)`, Root-Padding aus der
-XML-Basis, `systemBars`/`displayCutout`/`ime` pro Seite `max` (IME schließt
-den Boden ein), kein SDK-Gate. `WorkbenchActivity`/`WorkbenchInsets` bleiben
-unangetastet; die Zusammenführung der beiden kleinen reinen Objekte ist eine
-separate Aufräumrunde. Die drei transparenten Hilfs-Activities bleiben ohne
-Insets-Behandlung. Auf API 29–34 werden die Screens damit ebenfalls
-Edge-to-Edge; das Theme setzt keine Bar-Farben, die Bars bleiben opak wie die
-Workbench („wie heute / wie Workbench", nicht Transparenz). Der gepolsterte
-Root der fünf scrollbaren Screens ist ein `FrameLayout` (`*_root`), die
-`ScrollView` liegt `match_parent` darin: sie schrumpft auf den echten
-Viewport, sodass das Plattform-Bring-into-view (Fokus und Caret beim Tippen
-in wachsenden mehrzeiligen Feldern) die Tastatur korrekt freihält. Padding
-direkt auf der `ScrollView` wäre blind, weil
-`computeScrollDeltaToGetChildRectOnScreen` mit `getHeight()` ohne Padding
-rechnet und der Caret-Pfad beim Tippen ohne Insets-Dispatch läuft (Review
-Runde 1, B1/B2). `ActivityInsets.revealFocused` aus dem ersten Entwurf ist
-ersatzlos gelöscht. `docs/help.html` bleibt inhaltlich unangetastet (nur
-Root-Padding am WebView); die `docs/img/`-Screenshots werden in-issue neu
-gezogen, Fastlane-Shots bleiben außen vor, #324 bleibt ein eigenes Issue.
-- **Verification:** `ActivityInsetsTest` 6 (inkl. Viewport-/Bring-into-view-Test
-  am gepolsterten `FrameLayout`-Root), `SettingsInsetsTest` 12 (SDK 34/35),
-  volle Suite 1743 Tests / 0 Fehler (12 skipped), `lintDebug` „No issues
-  found.", `assembleRelease` warnungsfrei, Doku-/Mockup-Gates grün,
-  Screenshot-Lauf 30 PNGs + `manifest.json`, AVD-Spotcheck API 29/30,
-  A03-Caret-Probe (mehrzeiliges `system_prompt`, Tippen am Ende mit offener
-  Tastatur: Caret bleibt sichtbar), Release auf den angeschlossenen Geräten.
-  Owner-Check (Pixel 10a inkl. Help, Tastatur-Check Pixel/A03/7T,
-  A03/7T-Gegencheck) steht aus (`owner-verdict`).
+`WindowCompat.setDecorFitsSystemWindows(window, false)`, root padding from the
+XML base, `systemBars`/`displayCutout`/`ime` per side `max` (IME includes
+the bottom), no SDK gate. `WorkbenchActivity`/`WorkbenchInsets` stay
+untouched; merging the two small pure objects is a
+separate clean-up round. The three transparent helper activities stay without
+insets handling. On API 29–34 the screens thereby also become
+edge-to-edge; the theme sets no bar colours, the bars stay opaque like the
+Workbench ("like today / like the Workbench", not transparency). The padded
+root of the five scrollable screens is a `FrameLayout` (`*_root`), the
+`ScrollView` sits `match_parent` inside: it shrinks to the real
+viewport, so the platform bring-into-view (focus and caret when typing
+in growing multi-line fields) keeps the keyboard properly clear. Padding
+directly on the `ScrollView` would be blind, because
+`computeScrollDeltaToGetChildRectOnScreen` computes with `getHeight()` without padding
+and the caret path while typing runs without insets dispatch (review
+round 1, B1/B2). `ActivityInsets.revealFocused` from the first draft is
+deleted without replacement. `docs/help.html` stays untouched in content (only
+root padding on the WebView); the `docs/img/` screenshots are re-shot in-issue,
+Fastlane shots stay excluded, #324 remains its own issue.
+- **Verification:** `ActivityInsetsTest` 6 (incl. viewport/bring-into-view test
+  on the padded `FrameLayout` root), `SettingsInsetsTest` 12 (SDK 34/35),
+  full suite 1743 tests / 0 failures (12 skipped), `lintDebug` "No issues
+  found.", `assembleRelease` warning-free, doc/mockup gates green,
+  screenshot run 30 PNGs + `manifest.json`, AVD spot-check API 29/30,
+  A03 caret probe (multi-line `system_prompt`, typing at the end with the keyboard
+  open: caret stays visible), release on the attached devices.
+  Owner check (Pixel 10a incl. Help, keyboard check Pixel/A03/7T,
+  A03/7T counter-check) still pending (`owner-verdict`).
 
-## 2026-11-24: #200 — der Retention-Default wird nicht mehr beim Lesen persistiert
+## 2026-11-24: #200 — the retention default is no longer persisted on read
 
-`SettingsStore.evidenceRetentionSeconds` schrieb bisher auch dann einen Wert in die
-Prefs, wenn **nur der Default aufgelöst** wurde (kein Key, kein Legacy-Toggle):
-`prefs.edit { putLong(…, 2592000) }`. Dieses Write-on-Read war die Ursache des
-`SettingsStoreTest`-Flakes (`expected: 0 but was : 2592000`, 2× in ~21 Läufen).
+`SettingsStore.evidenceRetentionSeconds` previously also wrote a value into the
+prefs when **only the default was resolved** (no key, no legacy toggle):
+`prefs.edit { putLong(…, 2592000) }`. This write-on-read was the cause of the
+`SettingsStoreTest` flake (`expected: 0 but was : 2592000`, 2× in ~21 runs).
 
-- **Entscheidung: Default auflösen = reiner Lesevorgang.** Fehlt der Key und fehlt
-  der Legacy-Toggle, gibt der Getter `evidenceRetentionDefaultSeconds` zurück,
-  ohne zu schreiben. Nur die einmalige Legacy-Migration (`audio_evidence` →
-  30 Tage / 0) persistiert weiterhin — sie ist ein expliziter, einmaliger Vorgang.
-- **Warum.** Der Getter wird von Threads gelesen, die die Einstellung nicht
-  besitzen: `AudioEvidenceStore.evict()` läuft im MIN_PRIORITY-Startup-Thread von
-  `PolishedRecognitionApp` und liest die Retention als Erstes. Ein Schreibvorgang
-  dort ist eine versteckte Nebenwirkung an einer Stelle, an der niemand eine
-  Änderung erwartet — und in Tests eine Rennstrecke gegen `clear()`.
-- **Nebenwirkung, gewollt.** Ein injizierter Default ≠ 30 Tage wird jetzt
-  tatsächlich geehrt (vorher wurde er auf 30 Tage normalisiert und festgeschrieben).
-  Für den Nutzer sichtbar ändert sich nichts: die Settings-Seite schreibt den Wert
-  beim Speichern weiterhin explizit (`SettingsActivity`), und alle Leser sehen
-  dieselbe Zahl wie vorher.
-- **Diagnose-Korrektur.** Die #200-Hypothese „ein verspäteter `apply()` landet im
-  nächsten Test" war falsch: Robolectric 4.14.1 legt je Testmethode ein eigenes
-  `TempDirectory` an und benutzt die echte `SharedPreferencesImpl` (der Shadow ist
-  leer). Sichtbar wird nur ein **gleichzeitiger** Schreiber in dieselbe
-  In-Memory-Map. Der Startup-Thread heißt jetzt `app-startup-maintenance`
-  (`STARTUP_MAINTENANCE_THREAD_NAME`) und wird vom Test gejoint, damit die Ursache
-  künftig in einem `jstack`/Test benannt werden kann statt geraten zu werden.
-- **Verification:** zwei neue Regressionstests (`reading the default does not
-  persist it (#200)` in beiden Default-Varianten) waren vor dem Fix rot und sind
-  danach grün; `SettingsStoreTest` 30× hintereinander, volles `:app:test`,
-  `lintDebug`, `assembleRelease`, pre-push. Kein Versions-Bump.
+- **Decision: resolving the default = a pure read.** If the key is missing and
+  the legacy toggle is missing, the getter returns `evidenceRetentionDefaultSeconds`,
+  without writing. Only the one-time legacy migration (`audio_evidence` →
+  30 days / 0) still persists — it is an explicit, one-time operation.
+- **Why.** The getter is read by threads that do not own the setting:
+  `AudioEvidenceStore.evict()` runs in the MIN_PRIORITY startup thread of
+  `PolishedRecognitionApp` and reads the retention first. A write
+  there is a hidden side effect at a place where nobody expects a
+  change — and in tests a race against `clear()`.
+- **Side effect, intended.** An injected default ≠ 30 days is now
+  actually honoured (previously it was normalised to 30 days and persisted).
+  Nothing changes visibly for the user: the Settings page still writes the value
+  explicitly on save (`SettingsActivity`), and all readers see
+  the same number as before.
+- **Diagnosis correction.** The #200 hypothesis "a late `apply()` lands in the
+  next test" was wrong: Robolectric 4.14.1 creates its own
+  `TempDirectory` per test method and uses the real `SharedPreferencesImpl` (the shadow is
+  empty). Only a **concurrent** writer into the same
+  in-memory map becomes visible. The startup thread is now named `app-startup-maintenance`
+  (`STARTUP_MAINTENANCE_THREAD_NAME`) and is joined by the test, so the cause
+  can be named in future in a `jstack`/test instead of being guessed.
+- **Verification:** two new regression tests (`reading the default does not
+  persist it (#200)` in both default variants) were red before the fix and are
+  green afterwards; `SettingsStoreTest` 30× in a row, full `:app:test`,
+  `lintDebug`, `assembleRelease`, pre-push. No version bump.
 
 ## 2026-10-05: In-app help is one self-contained HTML page, bundled offline (#107)
 - **Choice**: The help lives in a single, self-contained `docs/help.html` (inline CSS + JS + inline-SVG icons, no external/CDN deps except the shared `marketing/mastodon-demo.gif`). The **project site** serves it as the "Help" tab, and the **app** bundles the same file and shows it in a new `HelpActivity` (`WebView`, `javaScriptEnabled = true`, only local assets). The Gradle task `stageHelpAssets` copies `docs/help.html` + its images into the APK assets (Variant API `addGeneratedSourceDirectory`), so the text is authored once. Entry points: a "Help" chip left of the About heading, and a **long-press on the IME gear**.
 - **Reason**: The help is interactive (a tap-vs-press-and-hold keyboard demo), which Markdown expresses only awkwardly — and the site injects rendered Markdown via `innerHTML`, where `<script>` tags never execute. A real HTML page is the natural medium, removes the `marked` dependency on the app side, and works fully offline in the WebView.
 - **Trade-offs**: The help is a standalone page (not a Markdown-rendered tab); authoring prose in HTML is more verbose than Markdown. The gear's long-press no longer shows the #88 press-hold hint — it opens Help instead (`ImeHintPolicy` + test updated, `ime_settings_hint` removed); the other five buttons keep their hints. The delete-word button remains the only other gesture-taken button (hold = clear field).
 - **Also**: `INSTALLATION.md` gained a dedicated **ADB Commands** section (settings launch, voice-input set/verify, mic grant, log pull); the scattered ADB blocks in §3/§5 were reduced to references. README's stale "English & German" claim corrected.
-- **Superseded in part (2026-12-13, #286)**: the **IME entry point is gone** — the top-row Workbench button (`ime_workbench_button`, the gear's successor since #282) shows its #88 hint on long-press instead of opening Help, and never paused the take for it. `HelpActivity`, the bundled page, `stageHelpAssets` and the **Help chip in Settings → About** remain exactly as decided here; that chip is the single entry point now. Details: [ime-field.md](ime-field.md) („#286").
+- **Superseded in part (2026-12-13, #286)**: the **IME entry point is gone** — the top-row Workbench button (`ime_workbench_button`, the gear's successor since #282) shows its #88 hint on long-press instead of opening Help, and never paused the take for it. `HelpActivity`, the bundled page, `stageHelpAssets` and the **Help chip in Settings → About** remain exactly as decided here; that chip is the single entry point now. Details: [ime-field.md](ime-field.md) ("#286").
 
 ## 2026-09-21: Settings grouped by content — Output / Provider / Prompts (#92)
 - **Choice**: `activity_settings.xml` reordered into three frequency-ordered groups: **Output Control** (RAW → target language → wrap width → compress_audio, owner-confirmed placement) → **Provider Control** (STT block first, then LLM, pipeline-flow order) → **Prompts** (system + target-language-clause editors + new read-only Source Language Clause note) → unchanged footer (IME setup, save, About). `processing_section` string retitled to "Output Control"; new `provider_control_section` + `source_language_clause_title/info` strings. No Kotlin change — all 34 view IDs preserved verbatim, save/load/validation untouched.
@@ -240,61 +240,61 @@ Prefs, wenn **nur der Default aufgelöst** wurde (kein Key, kein Legacy-Toggle):
 - **Verification**: `SettingsStoreSecretsTest` (7 Robolectric tests: split, read-back, blank-token removal, provider clearing, legacy migration + scrub, secret-wins-over-stale) and `BackupRulesTest` (4 static tests pinning manifest + both rule files + the constant together, `XmlColorPolicyTest` style). 403 `:app` tests green, `lintDebug` green, `assembleRelease` green. Commit for #101.
 - **Pitfall recorded**: `JsonParser().parse(...)` — this project's Gson is **2.8.5** (pulled in by `converter-gson:2.9.0`), so `JsonParser.parseString` (2.8.6+) does NOT exist. And a legacy provider JSON without an `id` member deserializes to a **null `id` field** (Gson bypasses Kotlin defaults), which makes `copy()` throw `NullPointerException: parameter id` — hence the JSON-level implementation.
 
-## 2026-12-21: #314 — Farben gehören dem Betriebssystem
+## 2026-12-21: #314 — Colours belong to the operating system
 
-- **Entscheidung (Owner-Entscheide 2026-12-21):** *Die App kennt die Farbnamen des
-  Betriebssystems, aber keine Farbwerte.* (1) Lesbarkeit wird geerbt, nicht garantiert —
-  die App ist so lesbar wie die Systemeinstellungen; die WCAG-Pflichtgates der eigenen
-  Palette entfallen. (2) Die Tastatur steht ganz schlicht in Vorder- und Hintergrundfarbe,
-  der Hintergrund **opak** in `?android:attr/colorBackground` (nichts scheint durch).
-  (3) Das Aufnahme-Rot bleibt (`recording_pulse_red`, hell `#D50000` / nacht `#FF1744`);
-  der Blink bleibt eine Alpha-Welle. (4) Die LLM-Checkbox in der Tastatur ist **nativ**:
-  kein eigener `buttonTint` — angehakt Systemakzent, nicht angehakt leise Kontrollfarbe,
-  Beschriftung in der Vorderfarbe.
-- **Allow-Liste:** seit #333 nur `recording_pulse_red` (Abblende durch System-Toasts und die
-  theme-abgeleitete Linien-Rolle `res/color/line.xml`; die frühere Q2-Farbe ist abgelöst
-  durch #333) sind eigene Farben; alles andere kommt aus `?android:attr/…` des
-  `Theme.DeviceDefault.DayNight`. `Theme.PolishedRecognition.Plain` setzt nur noch
+- **Decision (owner decisions 2026-12-21):** *The app knows the operating
+  system's colour names, but no colour values.* (1) Readability is inherited, not guaranteed —
+  the app is as readable as the system settings; the mandatory WCAG gates of its own
+  palette are dropped. (2) The keyboard is plain in foreground and background colour,
+  the background **opaque** in `?android:attr/colorBackground` (nothing shows through).
+  (3) The recording red stays (`recording_pulse_red`, light `#D50000` / night `#FF1744`);
+  the blink stays an alpha wave. (4) The LLM checkbox in the keyboard is **native**:
+  no own `buttonTint` — checked system accent, unchecked quiet control colour,
+  label in the foreground colour.
+- **Allow-list:** since #333 only `recording_pulse_red` (fade-out via system toasts and the
+  theme-derived line role `res/color/line.xml`; the earlier Q2 colour is superseded
+  by #333) are own colours; everything else comes from `?android:attr/…` of
+  `Theme.DeviceDefault.DayNight`. `Theme.PolishedRecognition.Plain` sets only
   `windowNoTitle`/`windowActionBar`.
-- **Abgelöst:** die eigene Textpalette samt Selektoren und 3,0:1-Regel für deaktivierten
-  Text (`decisions/ime-field.md` 2026-11-13/14 `#161–#164`), die ruhige Kontrolllinie
-  (`control_quiet`), die warme Oberflächen-Palette `#238`/`#212` (`surface`, `surface_card`,
-  `card_outline`), die 4,5/3,0-Kontrastgates der Pflicht-Suite (`TextPaletteContrastTest`,
-  `SurfacePaletteContrastTest` gelöscht; `ThemeContrastAudit*` drucken weiter, `ContrastGate`
-  prüft nur Mechanik) und `#302 Q4`-Rollen (Workbench-Maske bleibt `?android:attr/colorBackground`,
-  die Farbrollen sind weg).
-- **Q1 (Trennlinien, nach Welle-0-Protokoll; #333: eine Rolle `res/color/line.xml` mit
-  `colorForeground` + 30 % Alpha, View-Alpha entfällt):** `SettingsDivider`,
-  Workbench-Hairlines und Button-/Help-Ränder teilen diese Rolle. `?android:attr/listDivider`
-  wird nicht genommen:
-  A03 bringt 18-dp-Insets je Seite (Geometrie verletzt), 7T/Pixel nur 12 % Alpha (effektiv
-  1,11–1,15:1, praktisch unsichtbar).
-- **Q4 (Scrollbalken-Daumen):** `?android:attr/colorControlNormal`; auf A03 (`#CC8F8F8F`,
-  Alpha 0xCC), 7T (`#FF40484D`/`#FFC0C7CD`) und Pixel (`#FF58404D`/`#FFDEBECD`) deckend
-  (Schwelle Alpha ≥ 0x80), unterscheidbar und sichtbar schwächer als der Vordergrund.
-  „Immer sichtbar / kein Fade" bleibt.
-- **Regelwerk:** `XmlColorPolicyTest` Regeln 1–7 (kein Literal, nur `?android:attr/`,
-  Allow-Liste, Parität, Theme-Neutralität statisch + zur Laufzeit Tag/Nacht, Kotlin-Scan,
-  kein Lint-Baseline) und die generalisierte Icon-Tint-Regel (`DeleteIconTintPolicyTest`);
-  Details in `CONVENTIONS.md` („Farben gehören dem Betriebssystem").
-- **Gerätebeleg (7T `f6de166c`, A03 `R7SRB06XF5K`, Pixel 10a `68251JEA307489`, je hell +
-  dunkel):** `theme-colors`-Trace beider Modi; `setTheme` vor `super.onCreate` macht den
-  IME-Dropdown in beiden Modi lesbar (vorher die #44-Schwarz-auf-Weiß-Krücke). Wichtiger
-  OEM-Befund: auf OxygenOS bleiben nach einem Live-Moduswechsel die Framework-Attribute
-  des IME-`Theme`-Objekts stale, während A03/Pixel sie aktualisieren — deshalb inflatiert
-  der IME seinen Input-View mit einem frischen `ContextThemeWrapper` und ruft `applyAlpha`
-  über diesen Kontext. Details: `decisions/ime-field.md`, `pitfalls/ime-field.md`,
+- **Superseded:** the own text palette including selectors and the 3.0:1 rule for disabled
+  text (`decisions/ime-field.md` 2026-11-13/14 `#161–#164`), the quiet control line
+  (`control_quiet`), the warm surface palette `#238`/`#212` (`surface`, `surface_card`,
+  `card_outline`), the 4.5/3.0 contrast gates of the mandatory suite (`TextPaletteContrastTest`,
+  `SurfacePaletteContrastTest` deleted; `ThemeContrastAudit*` still print, `ContrastGate`
+  checks mechanics only) and the `#302 Q4` roles (the Workbench mask stays `?android:attr/colorBackground`,
+  the colour roles are gone).
+- **Q1 (divider lines, after the wave-0 protocol; #333: one role `res/color/line.xml` with
+  `colorForeground` + 30 % alpha, view alpha dropped):** `SettingsDivider`,
+  Workbench hairlines and button/Help borders share this role. `?android:attr/listDivider`
+  is not used:
+  A03 brings 18-dp insets per side (breaks geometry), 7T/Pixel only 12 % alpha (effectively
+  1.11–1.15:1, practically invisible).
+- **Q4 (scrollbar thumb):** `?android:attr/colorControlNormal`; on A03 (`#CC8F8F8F`,
+  alpha 0xCC), 7T (`#FF40484D`/`#FFC0C7CD`) and Pixel (`#FF58404D`/`#FFDEBECD`) opaque
+  (threshold alpha ≥ 0x80), distinguishable and visibly weaker than the foreground.
+  "Always visible / no fade" remains.
+- **Rule set:** `XmlColorPolicyTest` rules 1–7 (no literal, only `?android:attr/`,
+  allow-list, parity, theme neutrality statically + at runtime day/night, Kotlin scan,
+  no lint baseline) and the generalised icon-tint rule (`DeleteIconTintPolicyTest`);
+  details in `CONVENTIONS.md` ("Colours belong to the operating system").
+- **Device evidence (7T `f6de166c`, A03 `R7SRB06XF5K`, Pixel 10a `68251JEA307489`, each light +
+  dark):** `theme-colors` trace of both modes; `setTheme` before `super.onCreate` makes the
+  IME dropdown readable in both modes (previously the #44 black-on-white crutch). Important
+  OEM finding: on OxygenOS the framework attributes
+  of the IME `Theme` object stay stale after a live mode switch, while A03/Pixel update them — therefore
+  the IME inflates its input view with a fresh `ContextThemeWrapper` and calls `applyAlpha`
+  through that context. Details: `decisions/ime-field.md`, `pitfalls/ime-field.md`,
   `state/ime-field.md`.
-- **Button-Feinschliff-Follow-up (Owner-Entscheid Zweig A, Plan-Kommentar 7917713929,
-  umgesetzt `c0fd8d5`):** die vier Settings-Kategorie-Buttons (`category_providers`,
-  `category_prompts`, `category_output`, `category_advanced`) tragen `style="@style/AppButton"`;
-  `AppButton` überschreibt die Plattform-Minima (`minWidth`/`minHeight = 0dp`, die
-  `Widget.Material.Button` mit 88dp/48dp setzte) und setzt gleichmäßig 12dp Padding rundum
-  (`includeFontPadding=false`, `app_button_bg.xml` unverändert; Touchziel ~38–40dp bewusst
-  unter 48dp, Owner-Entscheid); Kategorie-Beschreibungen `layout_marginTop=4dp` (N2, mit
-  dem Build abgenommen); `activity_advanced.xml` `config_export` 8dp / `config_import` 4dp;
-  Output-Control-Preset-Reihe (`wrap_120`/`wrap_200`/`wrap_off`) 8dp `layout_marginStart`;
-  `ui/AppButtonPolicyTest.kt` pinnt alles.
-- **Owner-Abnahme (2026-12-21, OnePlus 7T `f6de166c` + Samsung A03 `R7SRB06XF5K`, hell +
-  dunkel):** abgenommen — inklusive Live-Hell/Dunkel-Wechsel am 7T und Button-Review
-  (4dp bleibt); Schlussbericht 7919907126, Issue mit dem Wissens-Commit geschlossen.
+- **Button polish follow-up (owner decision branch A, plan comment 7917713929,
+  implemented `c0fd8d5`):** the four Settings category buttons (`category_providers`,
+  `category_prompts`, `category_output`, `category_advanced`) carry `style="@style/AppButton"`;
+  `AppButton` overrides the platform minima (`minWidth`/`minHeight = 0dp`, which
+  `Widget.Material.Button` set with 88dp/48dp) and sets uniform 12dp padding all round
+  (`includeFontPadding=false`, `app_button_bg.xml` unchanged; touch target ~38–40dp deliberately
+  below 48dp, owner decision); category descriptions `layout_marginTop=4dp` (N2, accepted with
+  the build); `activity_advanced.xml` `config_export` 8dp / `config_import` 4dp;
+  output-control preset row (`wrap_120`/`wrap_200`/`wrap_off`) 8dp `layout_marginStart`;
+  `ui/AppButtonPolicyTest.kt` pins everything.
+- **Owner acceptance (2026-12-21, OnePlus 7T `f6de166c` + Samsung A03 `R7SRB06XF5K`, light +
+  dark):** accepted — including live light/dark switch on the 7T and button review
+  (4dp stays); final report 7919907126, issue closed with the knowledge commit.
