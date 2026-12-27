@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""#301 — Tests für `scripts/check-docs.py`.
+"""#301 — tests for `scripts/check-docs.py`.
 
-Die Fälle tragen die Doku-Gates:
-  * relative Links/Bilder in README und Site müssen auflösen (Site-Routen,
-    Anker, externe URLs und Makros sind erlaubt),
-  * `docs/help.html` muss von README oder Site-Navigation erreichbar sein,
-    und ein README-Link auf `docs/help.html` braucht die `fixUrls()`-Abbildung,
-  * kopierte Help-Blöcke ab 200 Zeichen im README sind ein Fehler, kurze
-    Zitate nicht,
-  * `help.html` darf keine externen Skripte/Stylesheets/CSS-URLs laden,
-  * Markdown-Referenzlinks (`[text][ref]` + `[ref]: path`) werden geprüft,
-  * ein Screenshot-Manifest unter `docs/img/` wird nur geprüft, wenn es da ist
-    (dann vollständig mit allen 15 Pflichtzuständen, Help optional, flach und
-    passend zu den Dateien),
-  * der echte Baum ist grün.
+The cases carry the doc gates:
+  * relative links/images in README and site must resolve (site routes,
+    anchors, external URLs and macros are allowed),
+  * `docs/help.html` must be reachable from README or site navigation,
+    and a README link to `docs/help.html` needs the `fixUrls()` mapping,
+  * copied Help blocks of 200 characters or more in the README are an error,
+    short quotes are not,
+  * `help.html` must not load external scripts/stylesheets/CSS URLs,
+  * Markdown reference links (`[text][ref]` + `[ref]: path`) are checked,
+  * a screenshot manifest under `docs/img/` is only checked when it is there
+    (then complete with all 15 required states, Help optional, flat and
+    matching the files),
+  * the real tree is green.
 
-Nur stdlib; aufrufbar als `python3 scripts/check_docs_test.py` (der
-pre-push-Hook tut das) oder über `unittest discover -s scripts`.
+Stdlib only; callable as `python3 scripts/check_docs_test.py` (the
+pre-push hook does that) or via `unittest discover -s scripts`.
 """
 
 from __future__ import annotations
@@ -181,15 +181,15 @@ class CheckDocsTest(unittest.TestCase):
         self.write_manifest(entries)
         return entries
 
-    # --- Grundfall ---------------------------------------------------------
+    # --- Base case ---------------------------------------------------------
     def test_the_fixture_is_green(self) -> None:
         code, out, err = self.run_check()
 
         self.assertEqual(code, 0, err)
         self.assertIn("README+Site", out)
-        self.assertIn("0 Fehler", out)
+        self.assertIn("0 errors", out)
 
-    # --- Links und Bilder --------------------------------------------------
+    # --- Links and images --------------------------------------------------
     def test_an_unresolved_relative_link_in_readme_fails(self) -> None:
         (self.root / "README.md").write_text(
             READ_ME + "\nSee [Missing](docs/missing.md).\n", encoding="utf-8"
@@ -232,7 +232,7 @@ class CheckDocsTest(unittest.TestCase):
         code, out, err = self.run_check()
 
         self.assertEqual(code, 0, err)
-        self.assertIn("0 Fehler", out)
+        self.assertIn("0 errors", out)
 
     def test_an_unresolved_reference_style_link_in_readme_fails(self) -> None:
         (self.root / "README.md").write_text(
@@ -257,7 +257,7 @@ class CheckDocsTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("no-such-page", err)
 
-    # --- Help-Erreichbarkeit und fixUrls -----------------------------------
+    # --- Help reachability and fixUrls -------------------------------------
     def test_help_unreachable_from_readme_and_site_fails(self) -> None:
         (self.root / "README.md").write_text(
             READ_ME.replace("[Help](docs/help.html)", "").replace(
@@ -272,7 +272,7 @@ class CheckDocsTest(unittest.TestCase):
         code, _, err = self.run_check()
 
         self.assertEqual(code, 1)
-        self.assertIn("weder von README.md noch von der Site-Navigation", err)
+        self.assertIn("neither from README.md nor from the site navigation", err)
 
     def test_readme_help_link_without_fixurls_mapping_fails(self) -> None:
         (self.docs / "index.html").write_text(
@@ -291,7 +291,7 @@ class CheckDocsTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("fixUrls()", err)
 
-    # --- Help-Textduplikat -------------------------------------------------
+    # --- Help text duplicate -----------------------------------------------
     def test_a_copied_help_block_of_200_chars_in_readme_fails(self) -> None:
         (self.root / "README.md").write_text(
             READ_ME + "\n## Copied\n\n" + LONG_HELP + "\n", encoding="utf-8"
@@ -300,7 +300,7 @@ class CheckDocsTest(unittest.TestCase):
         code, _, err = self.run_check()
 
         self.assertEqual(code, 1)
-        self.assertIn("kopierter Help-Textblock", err)
+        self.assertIn("copied help text block", err)
 
     def test_a_short_help_quote_below_the_limit_passes(self) -> None:
         (self.root / "README.md").write_text(
@@ -310,9 +310,9 @@ class CheckDocsTest(unittest.TestCase):
         code, out, err = self.run_check()
 
         self.assertEqual(code, 0, err)
-        self.assertIn("0 Fehler", out)
+        self.assertIn("0 errors", out)
 
-    # --- Offline-Fähigkeit -------------------------------------------------
+    # --- Offline capability ------------------------------------------------
     def test_an_external_script_src_in_help_fails(self) -> None:
         (self.docs / "help.html").write_text(
             HELP_HTML.replace(
@@ -353,7 +353,7 @@ class CheckDocsTest(unittest.TestCase):
         code, _, err = self.run_check()
 
         self.assertEqual(code, 1)
-        self.assertIn("externe CSS-URL", err)
+        self.assertIn("external CSS URL", err)
         self.assertIn("https://cdn.example/x.css", err)
 
     def test_an_external_css_url_in_inline_style_fails(self) -> None:
@@ -368,15 +368,15 @@ class CheckDocsTest(unittest.TestCase):
         code, _, err = self.run_check()
 
         self.assertEqual(code, 1)
-        self.assertIn("externe CSS-URL", err)
+        self.assertIn("external CSS URL", err)
         self.assertIn("https://cdn.example/bg.png", err)
 
-    # --- Screenshot-Manifest ----------------------------------------------
+    # --- Screenshot manifest -----------------------------------------------
     def test_absent_manifest_is_skipped_and_reported(self) -> None:
         code, out, _ = self.run_check()
 
         self.assertEqual(code, 0)
-        self.assertIn("manifest fehlt", out)
+        self.assertIn("manifest missing", out)
 
     def test_a_complete_manifest_matching_flat_files_passes(self) -> None:
         self.write_full_manifest()
@@ -384,7 +384,7 @@ class CheckDocsTest(unittest.TestCase):
         code, out, err = self.run_check()
 
         self.assertEqual(code, 0, err)
-        self.assertIn("manifest.json (30 Einträge)", out)
+        self.assertIn("manifest.json (30 entries)", out)
 
     def test_the_optional_help_pair_passes(self) -> None:
         self.write_full_manifest(with_help=True)
@@ -392,7 +392,7 @@ class CheckDocsTest(unittest.TestCase):
         code, out, err = self.run_check()
 
         self.assertEqual(code, 0, err)
-        self.assertIn("manifest.json (32 Einträge)", out)
+        self.assertIn("manifest.json (32 entries)", out)
 
     def test_a_manifest_missing_a_required_state_fails(self) -> None:
         states = list(REQUIRED_STATES[:-1])
@@ -403,7 +403,7 @@ class CheckDocsTest(unittest.TestCase):
         code, _, err = self.run_check()
 
         self.assertEqual(code, 1)
-        self.assertIn("Pflichtzustand 'settings-advanced-config' fehlt", err)
+        self.assertIn("required state 'settings-advanced-config' missing", err)
 
     def test_an_unknown_state_in_the_manifest_fails(self) -> None:
         self.write_full_manifest()
@@ -418,7 +418,7 @@ class CheckDocsTest(unittest.TestCase):
         code, _, err = self.run_check()
 
         self.assertEqual(code, 1)
-        self.assertIn("unbekannter Zustand 'extra'", err)
+        self.assertIn("unknown state 'extra'", err)
 
     def test_a_manifest_entry_pointing_to_a_missing_file_fails(self) -> None:
         self.write_full_manifest()
@@ -427,7 +427,7 @@ class CheckDocsTest(unittest.TestCase):
         code, _, err = self.run_check()
 
         self.assertEqual(code, 1)
-        self.assertIn("Datei fehlt: docs/img/ime-idle-dark.png", err)
+        self.assertIn("file missing: docs/img/ime-idle-dark.png", err)
 
     def test_an_unlisted_screenshot_file_fails(self) -> None:
         self.write_full_manifest()
@@ -437,7 +437,7 @@ class CheckDocsTest(unittest.TestCase):
 
         self.assertEqual(code, 1)
         self.assertIn("extra-light.png", err)
-        self.assertIn("fehlt im Manifest", err)
+        self.assertIn("missing from manifest", err)
 
     def test_a_manifest_entry_without_source_fails(self) -> None:
         self.write_full_manifest()
@@ -462,7 +462,7 @@ class CheckDocsTest(unittest.TestCase):
         code, _, err = self.run_check()
 
         self.assertEqual(code, 1)
-        self.assertIn("kein dark-Bild", err)
+        self.assertIn("no dark image", err)
 
     def test_invalid_manifest_json_is_exit_2(self) -> None:
         (self.img / "manifest.json").write_text("{not json", encoding="utf-8")
@@ -470,7 +470,7 @@ class CheckDocsTest(unittest.TestCase):
         code, _, err = self.run_check()
 
         self.assertEqual(code, 2)
-        self.assertIn("Manifest nicht lesbar", err)
+        self.assertIn("manifest unreadable", err)
 
     # --- CLI ---------------------------------------------------------------
     def test_help_prints_usage_and_exits_zero(self) -> None:
@@ -479,7 +479,7 @@ class CheckDocsTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("usage: check-docs.py", out)
 
-    # --- Echter Baum -------------------------------------------------------
+    # --- Real tree ---------------------------------------------------------
     def test_the_real_tree_is_green(self) -> None:
         checker = load_checker()
         checker.ROOT = REPO
@@ -496,7 +496,7 @@ class CheckDocsTest(unittest.TestCase):
 
         self.assertEqual(code, 0, err.getvalue())
         self.assertIn("README+Site", out.getvalue())
-        self.assertIn("0 Fehler", out.getvalue())
+        self.assertIn("0 errors", out.getvalue())
 
 
 if __name__ == "__main__":

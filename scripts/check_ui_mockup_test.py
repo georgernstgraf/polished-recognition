@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""#289/#288 — Tests für `scripts/check-ui-mockup.py`.
+"""#289/#288 — tests for `scripts/check-ui-mockup.py`.
 
-Der Check liest seit #288 die MENGE DER GALERIE (`<nav class="tiles">` in
-`docs/design/ui/index.html`) statt `Path.glob('*.html')`. #289 hat den Defekt
-am alten Verhalten belegt (unaufgeforderte Dateien machten den Gate rot) und
-einen Testfall verlangt; das sind die vier Fälle, die die Konvention tragen:
+Since #288 the check reads the GALLERY SET (`<nav class="tiles">` in
+`docs/design/ui/index.html`) instead of `Path.glob('*.html')`. #289 documented
+the defect in the old behaviour (unsolicited files turned the gate red) and
+required a test case; these are the four cases that carry the convention:
 
-  * eine zusätzliche Datei OHNE Galerie-Eintrag ⇒ Exit 0, und die Skizzen-Zeile
-    nennt sie (nichts verschwindet still),
-  * ein Galerie-Link auf eine fehlende Datei ⇒ Exit 2 (lauter Fehlschlag),
-  * ein unbekanntes `data-id` in einem VERÖFFENTLICHTEN Bild ⇒ Exit 1,
-  * ein leerer Kachel-Block ⇒ Exit 2.
+  * an extra file WITHOUT a gallery entry ⇒ exit 0, and the sketch line
+    names it (nothing disappears silently),
+  * a gallery link to a missing file ⇒ exit 2 (loud failure),
+  * an unknown `data-id` in a PUBLISHED image ⇒ exit 1,
+  * an empty tile block ⇒ exit 2.
 
-Dazu ein Lauf gegen den echten Baum: grün, und die zwei Owner-Skizzen stehen
-namentlich in der Skizzen-Zeile.
+Plus a run against the real tree: green, and the two owner sketches appear by
+name in the sketch line.
 
-Nur stdlib; aufrufbar als `python3 scripts/check_ui_mockup_test.py` (der
-pre-push-Hook tut das) oder über `unittest discover -s scripts`.
+Stdlib only; callable as `python3 scripts/check_ui_mockup_test.py` (the
+pre-push hook does that) or via `unittest discover -s scripts`.
 """
 
 from __future__ import annotations
@@ -92,13 +92,13 @@ class CheckUiMockupTest(unittest.TestCase):
         code, out, _ = self.run_check()
 
         self.assertEqual(code, 0, "an unpublished file must not turn the gate red (#289)")
-        self.assertIn("1 ohne Galerie-Eintrag: sketch.html", out)
+        self.assertIn("1 without gallery entry: sketch.html", out)
 
     def test_the_gallery_file_itself_is_never_reported_as_a_sketch(self) -> None:
         code, out, _ = self.run_check()
 
         self.assertEqual(code, 0)
-        self.assertNotIn("ohne Galerie-Eintrag", out)
+        self.assertNotIn("without gallery entry", out)
 
     def test_a_gallery_link_to_a_missing_file_fails_loudly(self) -> None:
         (self.mockup_dir / "one.html").unlink()
@@ -106,7 +106,7 @@ class CheckUiMockupTest(unittest.TestCase):
         code, _, err = self.run_check()
 
         self.assertEqual(code, 2)
-        self.assertIn("fehlende Dateien", err)
+        self.assertIn("missing files", err)
 
     def test_an_unknown_data_id_in_a_published_page_is_an_error(self) -> None:
         (self.mockup_dir / "one.html").write_text(
@@ -124,7 +124,7 @@ class CheckUiMockupTest(unittest.TestCase):
         code, _, err = self.run_check()
 
         self.assertEqual(code, 2)
-        self.assertIn("nicht bestimmbar", err)
+        self.assertIn("cannot be determined", err)
 
     def test_the_real_tree_is_green_and_claims_no_sketches(self) -> None:
         checker = load_checker()
@@ -137,9 +137,9 @@ class CheckUiMockupTest(unittest.TestCase):
             code = checker.main([])
 
         self.assertEqual(code, 0, err.getvalue())
-        # Die Owner-Skizzen tragen .sketch (workbench.html.sketch,
-        # workbench.css.sketch): nichts im Ordner bleibt außerhalb der Galerie.
-        self.assertNotIn("ohne Galerie-Eintrag", out.getvalue())
+        # The owner sketches carry .sketch (workbench.html.sketch,
+        # workbench.css.sketch): nothing in the folder stays outside the gallery.
+        self.assertNotIn("without gallery entry", out.getvalue())
 
 
 if __name__ == "__main__":

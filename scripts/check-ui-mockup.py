@@ -1,30 +1,29 @@
 #!/usr/bin/env python3
-"""#285/#288 — Drift-Prüfung: jedes data-id im Abbild muss als android:id existieren.
+"""#285/#288 — drift check: every data-id in a mockup must exist as android:id.
 
-Das Pseudo-HTML in docs/design/ui/ ist die Absicht, der Code ist die Wahrheit.
-Ein Block, den es im Layout nicht (mehr) gibt, wäre ein toter Zeigestock —
-deshalb ist das ein FEHLER (Exit 1). Umgekehrt ist ein Layout-Id ohne Abbild
-nur ein Hinweis: nicht jede View ist ein Block, den der Owner anfasst.
+The pseudo-HTML in docs/design/ui/ is the intent, the code is the truth.
+A block that does not (or no longer) exist in the layout would be a dead
+pointer — therefore this is an ERROR (exit 1). Conversely, a layout id without
+a mockup is only a hint: not every view is a block the owner touches.
 
-**Welche Dateien geprüft werden (#288, #289):** die MENGE DER GALERIE, nicht
-das Verzeichnis. Gelesen werden die `<a href="….html">`-Ziele im Block
-`<nav class="tiles">` von `docs/design/ui/index.html` — das ist die Stelle, an
-der das Design-System seine Bilder VERÖFFENTLICHT. Ein neues kanonisches
-Abbild wird dort eingetragen; eine Skizze nicht. Damit bleiben unaufgeforderte
-WIP-Dateien (#289) UND die Owner-Skizzen
-(`workbench.html.sketch`, `workbench.css.sketch`, seit 2026-12-13 — die Skizze
-`workbench-georg.html` ist an dem Tag gelöscht) unbeansprucht, ohne dass ein
-VCS-Filter nötig wäre: geprüft wird ohnehin nur `*.html`.
+**Which files are checked (#288, #289):** the GALLERY SET, not the directory.
+Read are the `<a href="….html">` targets in the `<nav class="tiles">` block of
+`docs/design/ui/index.html` — that is the place where the design system
+PUBLISHES its images. A new canonical mockup is entered there; a sketch is
+not. This leaves unsolicited WIP files (#289) AND the owner sketches
+(`workbench.html.sketch`, `workbench.css.sketch`, since 2026-12-13 — the sketch
+`workbench-georg.html` was deleted on that day) unclaimed, without needing a
+VCS filter: only `*.html` is checked anyway.
 
-Zwei harte Gates halten die Menge ehrlich:
-  1. liefert der Block keine Datei oder fehlt eine daraus → Exit 2
-     (lauter Fehlschlag statt stiller Leermenge),
-  2. jede HTML-Datei im Ordner OHNE Galerie-Eintrag wird gemeldet
-     („N ohne Galerie-Eintrag: …") — nichts verschwindet still. Die
-     Galerie-Datei selbst ist ausgenommen: sie ist die Definitionsquelle der
-     Menge und kein Abbild.
+Two hard gates keep the set honest:
+  1. if the block yields no file or one of them is missing → exit 2
+     (loud failure instead of a silent empty set),
+  2. every HTML file in the folder WITHOUT a gallery entry is reported
+     ("N without gallery entry: …") — nothing disappears silently. The
+     gallery file itself is excluded: it is the definition source of the
+     set and not a mockup.
 
-Nur stdlib, damit der pre-push-Hook ohne Umgebung läuft.
+Stdlib only, so the pre-push hook runs without an environment.
 """
 
 from __future__ import annotations
@@ -41,8 +40,8 @@ GALLERY = MOCKUP_DIR / "index.html"
 LAYOUT_ID = re.compile(r'android:id="@\+id/([A-Za-z0-9_]+)"')
 DATA_ID = re.compile(r'data-id="([^"]+)"')
 
-# Die Kacheln der Galerie: `<nav class="tiles"> … </nav>` mit einem
-# `<a href="name.html">` je Abbild.
+# The gallery tiles: `<nav class="tiles"> … </nav>` with one
+# `<a href="name.html">` per mockup.
 TILES_BLOCK = re.compile(
     r'<nav class="tiles">(.*?)</nav>', re.DOTALL | re.IGNORECASE
 )
@@ -57,10 +56,10 @@ def layout_ids() -> set[str]:
 
 
 def gallery_pages() -> list[Path] | None:
-    """Die veröffentlichten Abbilder, in Galerie-Reihenfolge.
+    """The published mockups, in gallery order.
 
-    `None` heißt: die Galerie selbst fehlt oder trägt keinen Kachel-Block —
-    dann ist die Menge nicht bestimmbar und der Check schlägt laut fehl.
+    `None` means: the gallery itself is missing or carries no tile block —
+    then the set cannot be determined and the check fails loudly.
     """
     if not GALLERY.is_file():
         return None
@@ -72,7 +71,7 @@ def gallery_pages() -> list[Path] | None:
 
 
 def mockup_refs(pages: list[Path]) -> dict[str, list[str]]:
-    """data-id -> Dateien, in denen es steht (ein Id darf mehrfach vorkommen)."""
+    """data-id -> files in which it appears (an id may occur more than once)."""
     refs: dict[str, list[str]] = {}
     for path in pages:
         for name in DATA_ID.findall(path.read_text(encoding="utf-8")):
@@ -81,7 +80,7 @@ def mockup_refs(pages: list[Path]) -> dict[str, list[str]]:
 
 
 def sketches(pages: list[Path]) -> list[str]:
-    """HTML-Dateien im Ordner, die NICHT in der Galerie stehen (Skizzen)."""
+    """HTML files in the folder that are NOT in the gallery (sketches)."""
     published = {path.name for path in pages}
     return sorted(
         path.name
@@ -94,22 +93,22 @@ def main(argv: list[str]) -> int:
     verbose = "-v" in argv or "--verbose" in argv
     if not LAYOUT_DIR.is_dir() or not MOCKUP_DIR.is_dir():
         print(
-            f"ui-mockup: fehlt {LAYOUT_DIR} oder {MOCKUP_DIR}",
+            f"ui-mockup: missing {LAYOUT_DIR} or {MOCKUP_DIR}",
             file=sys.stderr,
         )
         return 2
     pages = gallery_pages()
     if not pages:
         print(
-            f"ui-mockup: {GALLERY} nennt kein Abbild in <nav class=\"tiles\"> — "
-            "die Prüfmenge ist nicht bestimmbar",
+            f"ui-mockup: {GALLERY} names no mockup in <nav class=\"tiles\"> — "
+            "the check set cannot be determined",
             file=sys.stderr,
         )
         return 2
     missing = [path.name for path in pages if not path.is_file()]
     if missing:
         print(
-            "ui-mockup: die Galerie verlinkt fehlende Dateien: " + ", ".join(missing),
+            "ui-mockup: the gallery links missing files: " + ", ".join(missing),
             file=sys.stderr,
         )
         return 2
@@ -119,16 +118,16 @@ def main(argv: list[str]) -> int:
     unknown = sorted(name for name in refs if name not in known)
     unused = sorted(known - refs.keys())
     print(
-        f"ui-mockup: {len(refs)} data-ids in {len(pages)} Dateien, "
-        f"{len(known)} Layout-Ids — "
-        f"{len(unknown)} Fehler, {len(unused)} ohne Abbild"
+        f"ui-mockup: {len(refs)} data-ids in {len(pages)} files, "
+        f"{len(known)} layout ids — "
+        f"{len(unknown)} errors, {len(unused)} without mockup"
     )
     drawn = sketches(pages)
     if drawn:
-        print(f"{len(drawn)} ohne Galerie-Eintrag: {', '.join(drawn)}")
+        print(f"{len(drawn)} without gallery entry: {', '.join(drawn)}")
     if unknown:
         print(
-            "\nFEHLER — diese data-ids stehen in keinem Layout:",
+            "\nERRORS — these data-ids are in no layout:",
             file=sys.stderr,
         )
         for name in unknown:
@@ -137,7 +136,7 @@ def main(argv: list[str]) -> int:
         return 1
     if verbose:
         for name in unused:
-            print(f"  ohne Abbild: {name}")
+            print(f"  without mockup: {name}")
     return 0
 
 

@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""#301 — statische Doku-Prüfung für README, Website und Handbuch.
+"""#301 — static doc check for README, website and manual.
 
-Prüft ohne Emulator und ohne Netz:
-  1. jeder relative `src`/`href`/`srcset` in `README.md` und `docs/index.html`
-     löst auf (eine Jekyll-Route wie `privacy-policy` darf auf
-     `docs/privacy-policy.html` zeigen; Anker, externe URLs und Makros werden
-     ignoriert),
-  2. jeder referenzierte `docs/img/...`-Pfad existiert,
-  3. `docs/help.html` ist von README oder Site-Navigation erreichbar; falls
-     README auf `docs/help.html` zeigt, muss `fixUrls()` in `docs/index.html`
-     den Link auf die Site-Route `help.html` umschreiben,
-  4. kein verbatim aus `docs/help.html` kopierter Textblock (>= 200 Zeichen)
-     steht im README,
-  5. `docs/help.html` bleibt offline-fähig: kein `<script src>`, kein
-     `<link rel="stylesheet">` und keine externe CSS-URL (`@import`/`url()`),
-  6. ein Screenshot-Manifest in `docs/img/` (wenn vorhanden) ist vollständig
-     (alle 15 Pflichtzustände, Help optional) und passt zu den flachen
-     `<name>-light.png`/`<name>-dark.png`-Dateien.
+Checks without an emulator and without a network:
+  1. every relative `src`/`href`/`srcset` in `README.md` and `docs/index.html`
+     resolves (a Jekyll route such as `privacy-policy` may point to
+     `docs/privacy-policy.html`; anchors, external URLs and macros are
+     ignored),
+  2. every referenced `docs/img/...` path exists,
+  3. `docs/help.html` is reachable from README or site navigation; if the
+     README points to `docs/help.html`, `fixUrls()` in `docs/index.html` must
+     rewrite the link to the site route `help.html`,
+  4. no verbatim text block copied from `docs/help.html` (>= 200 characters)
+     appears in the README,
+  5. `docs/help.html` stays offline-capable: no `<script src>`, no
+     `<link rel="stylesheet">` and no external CSS URL (`@import`/`url()`),
+  6. a screenshot manifest in `docs/img/` (if present) is complete
+     (all 15 required states, Help optional) and matches the flat
+     `<name>-light.png`/`<name>-dark.png` files.
 
-Nur stdlib, damit der pre-push-Hook ohne Umgebung läuft.
-Exit-Codes wie `check-ui-mockup.py`: 0 grün, 1 Befund, 2 Prüfmenge fehlt/kaputt.
+Stdlib only, so the pre-push hook runs without an environment.
+Exit codes as in `check-ui-mockup.py`: 0 green, 1 finding, 2 check set missing/broken.
 """
 
 from __future__ import annotations
@@ -107,12 +107,12 @@ def _attr_links(text: str) -> list[str]:
 
 
 def html_links(text: str) -> list[str]:
-    """Relative/absolute Links und Bilder aus echtem HTML (ohne Skripte/Styles)."""
+    """Relative/absolute links and images from real HTML (without scripts/styles)."""
     return _attr_links(SCRIPT_STYLE_RE.sub("", text))
 
 
 def markdown_links(text: str) -> list[str]:
-    """Link-/Bild-Ziele aus Markdown (inline und Referenzform) plus HTML."""
+    """Link/image targets from Markdown (inline and reference form) plus HTML."""
     links = list(MD_LINK_RE.findall(text))
     for match in MD_REF_DEF_RE.finditer(text):
         target = match.group(1) or match.group(2)
@@ -134,7 +134,7 @@ def is_ignored_link(url: str) -> bool:
 
 
 def link_target(url: str, base_dir: Path) -> Path | None:
-    """Existierendes Ziel eines relativen Links, sonst None."""
+    """Existing target of a relative link, otherwise None."""
     value = html.unescape(url).strip()
     clean = urllib.parse.unquote(value.split("#", 1)[0].split("?", 1)[0])
     if not clean:
@@ -176,7 +176,7 @@ def missing_docs_img_paths(text: str) -> list[str]:
 
 
 def help_reachable(readme_text: str, index_text: str) -> tuple[bool, bool]:
-    """(von README verlinkt, von Site-Navigation verlinkt)."""
+    """(linked from README, linked from site navigation)."""
     readme_targets = [
         link_target(url, ROOT)
         for url in markdown_links(readme_text)
@@ -219,7 +219,7 @@ def _visible_text(source: str, *, markdown: bool) -> str:
 
 
 def duplicated_help_block(readme_text: str, help_text: str, limit: int = HELP_DUPLICATE_LIMIT) -> str | None:
-    """Erster >=`limit`-Zeichen-Block aus help.html, der verbatim im README steht."""
+    """First >=`limit`-character block from help.html that appears verbatim in the README."""
     readme_norm = _visible_text(readme_text, markdown=True)
     help_norm = _visible_text(help_text, markdown=False)
     if len(readme_norm) < limit or len(help_norm) < limit:
@@ -244,12 +244,12 @@ def offline_problems(help_text: str) -> list[str]:
     problems: list[str] = []
     for match in re.finditer(r"<script\b[^>]*>", help_text, re.IGNORECASE):
         if re.search(r"\bsrc\s*=", match.group(0), re.IGNORECASE):
-            problems.append("help.html: <script src> gefunden (muss inline sein)")
+            problems.append("help.html: <script src> found (must be inline)")
             break
     for match in re.finditer(r"<link\b[^>]*>", help_text, re.IGNORECASE):
         tag = match.group(0)
         if re.search(r"\brel\s*=\s*[\"']?[^\"'>]*stylesheet", tag, re.IGNORECASE):
-            problems.append("help.html: <link rel=stylesheet> gefunden (muss inline sein)")
+            problems.append("help.html: <link rel=stylesheet> found (must be inline)")
             break
     external_css: list[str] = []
     css_sources = list(STYLE_BLOCK_RE.findall(help_text))
@@ -263,7 +263,7 @@ def offline_problems(help_text: str) -> list[str]:
                 external_css.append(url)
     for url in external_css:
         problems.append(
-            f"help.html: externe CSS-URL gefunden (muss offline sein): {url}"
+            f"help.html: external CSS URL found (must work offline): {url}"
         )
     return problems
 
@@ -297,32 +297,32 @@ def _field(entry: dict, aliases: tuple[str, ...]) -> object:
 
 
 def manifest_check() -> tuple[str, list[str], int, str]:
-    """(status, Fehler, Einträge, Anzeige). status: absent|ok|error|invalid."""
+    """(status, errors, entries, display). status: absent|ok|error|invalid."""
     path = _manifest_path()
     if path is None:
-        return "absent", [], 0, "manifest fehlt (übersprungen)"
+        return "absent", [], 0, "manifest missing (skipped)"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        return "invalid", [f"{path.name}: Manifest nicht lesbar: {exc}"], 0, path.name
+        return "invalid", [f"{path.name}: manifest unreadable: {exc}"], 0, path.name
     entries = _manifest_entries(data)
     if entries is None:
         return (
             "invalid",
-            [f"{path.name}: Manifest braucht eine Liste von Einträgen"],
+            [f"{path.name}: manifest needs a list of entries"],
             0,
             path.name,
         )
     errors: list[str] = []
     if not entries:
-        errors.append(f"{path.name}: Manifest enthält keine Einträge")
+        errors.append(f"{path.name}: manifest contains no entries")
     listed: set[str] = set()
     modes_by_state: dict[str, set[str]] = {}
 
     for number, entry in enumerate(entries, start=1):
         where = f"{path.name}[{number}]"
         if not isinstance(entry, dict):
-            errors.append(f"{where}: Eintrag ist kein Objekt")
+            errors.append(f"{where}: entry is not an object")
             continue
         state = _field(entry, ("state",))
         mode = _field(entry, ("mode", "theme"))
@@ -339,44 +339,44 @@ def manifest_check() -> tuple[str, list[str], int, str]:
             if not isinstance(value, str) or not value.strip()
         ]
         if missing:
-            errors.append(f"{where}: Pflichtfelder fehlen: {', '.join(missing)}")
+            errors.append(f"{where}: required fields missing: {', '.join(missing)}")
             continue
         mode_norm = mode.strip().lower()
         if mode_norm not in ("light", "dark"):
-            errors.append(f"{where}: mode ist '{mode}', erwartet light|dark")
+            errors.append(f"{where}: mode is '{mode}', expected light|dark")
             continue
         file_name = file_name.strip()
         if "/" in file_name or "\\" in file_name or ".." in Path(file_name).parts:
             errors.append(
-                f"{where}: {file_name} liegt nicht flach direkt in docs/img/ (#298)"
+                f"{where}: {file_name} is not flat directly in docs/img/ (#298)"
             )
             continue
         if not SCREENSHOT_NAME_RE.search(file_name):
             errors.append(
-                f"{where}: {file_name} folgt nicht <name>-light.png/<name>-dark.png"
+                f"{where}: {file_name} does not follow <name>-light.png/<name>-dark.png"
             )
         if not file_name.endswith(f"-{mode_norm}.png"):
-            errors.append(f"{where}: mode '{mode_norm}' passt nicht zu {file_name}")
+            errors.append(f"{where}: mode '{mode_norm}' does not match {file_name}")
         if file_name in listed:
-            errors.append(f"{where}: {file_name} doppelt im Manifest")
+            errors.append(f"{where}: {file_name} duplicate in manifest")
         listed.add(file_name)
         if not (IMG_DIR / file_name).is_file():
-            errors.append(f"{where}: Datei fehlt: docs/img/{file_name}")
+            errors.append(f"{where}: file missing: docs/img/{file_name}")
         modes_by_state.setdefault(state.strip(), set()).add(mode_norm)
 
     for state in REQUIRED_SCREENSHOT_STATES:
         if state not in modes_by_state:
-            errors.append(f"{path.name}: Pflichtzustand '{state}' fehlt im Manifest")
+            errors.append(f"{path.name}: required state '{state}' missing in manifest")
     for state in sorted(modes_by_state):
         if (
             state not in REQUIRED_SCREENSHOT_STATES
             and state not in OPTIONAL_SCREENSHOT_STATES
         ):
-            errors.append(f"{path.name}: unbekannter Zustand '{state}' im Manifest")
+            errors.append(f"{path.name}: unknown state '{state}' in manifest")
     for state, modes in sorted(modes_by_state.items()):
         for required in ("light", "dark"):
             if required not in modes:
-                errors.append(f"{path.name}: Zustand '{state}' hat kein {required}-Bild")
+                errors.append(f"{path.name}: state '{state}' has no {required} image")
 
     if IMG_DIR.is_dir():
         actual = sorted(
@@ -387,23 +387,23 @@ def manifest_check() -> tuple[str, list[str], int, str]:
         for name in actual:
             if name not in listed:
                 errors.append(
-                    f"{path.name}: docs/img/{name} fehlt im Manifest"
+                    f"{path.name}: docs/img/{name} missing from manifest"
                 )
     status = "ok" if not errors else "error"
-    return status, errors, len(entries), f"{path.name} ({len(entries)} Einträge)"
+    return status, errors, len(entries), f"{path.name} ({len(entries)} entries)"
 
 
 def main(argv: list[str]) -> int:
     if "--help" in argv or "-h" in argv:
         print(
             "usage: check-docs.py [--verbose] [--help]\n"
-            "Prüft README-/Site-Links, Help-Erreichbarkeit, Help-Textduplikate,\n"
-            "offline-fähiges help.html und das Screenshot-Manifest in docs/img/."
+            "Checks README/site links, Help reachability, Help text duplicates,\n"
+            "offline-capable help.html and the screenshot manifest in docs/img/."
         )
         return 0
     unknown = [arg for arg in argv if arg not in ("-v", "--verbose")]
     if unknown:
-        print(f"docs: unbekannte Option: {', '.join(unknown)}", file=sys.stderr)
+        print(f"docs: unknown option: {', '.join(unknown)}", file=sys.stderr)
         return 2
     verbose = "-v" in argv or "--verbose" in argv
 
@@ -414,7 +414,7 @@ def main(argv: list[str]) -> int:
     ]
     if missing_inputs:
         print(
-            "docs: fehlt " + ", ".join(missing_inputs),
+            "docs: missing " + ", ".join(missing_inputs),
             file=sys.stderr,
         )
         return 2
@@ -434,29 +434,29 @@ def main(argv: list[str]) -> int:
         ("docs/index.html", index_unresolved),
     ):
         for url in urls:
-            errors.append(f"{label}: relativer Verweis löst nicht auf: {url}")
+            errors.append(f"{label}: relative link does not resolve: {url}")
 
     for label, text in (
         ("README.md", readme_text),
         ("docs/index.html", SCRIPT_STYLE_RE.sub("", index_text)),
     ):
         for ref in missing_docs_img_paths(text):
-            errors.append(f"{label}: Bildpfad fehlt: {ref}")
+            errors.append(f"{label}: image path missing: {ref}")
 
     from_readme, from_site = help_reachable(readme_text, index_text)
     if not (from_readme or from_site):
         errors.append(
-            "docs/help.html ist weder von README.md noch von der Site-Navigation verlinkt"
+            "docs/help.html is linked neither from README.md nor from the site navigation"
         )
     if from_readme and not fixurls_maps_help(index_text):
         errors.append(
-            "docs/index.html: fixUrls() bildet docs/help.html nicht auf help.html ab"
+            "docs/index.html: fixUrls() does not map docs/help.html to help.html"
         )
     duplicate = duplicated_help_block(readme_text, help_text)
     if duplicate is not None:
         errors.append(
-            "README.md: kopierter Help-Textblock (>= "
-            f"{HELP_DUPLICATE_LIMIT} Zeichen): \"{duplicate[:60]}…\""
+            "README.md: copied help text block (>= "
+            f"{HELP_DUPLICATE_LIMIT} characters): \"{duplicate[:60]}…\""
         )
 
     errors.extend(offline_problems(help_text))
@@ -465,9 +465,9 @@ def main(argv: list[str]) -> int:
     if manifest_status == "invalid":
         errors.extend(manifest_errors)
         print(
-            f"docs: {len(readme_checked)} Verweise in README.md, "
+            f"docs: {len(readme_checked)} links in README.md, "
             f"{len(index_checked)} in docs/index.html — "
-            f"Manifest unbrauchbar: {manifest_label}",
+            f"manifest unusable: {manifest_label}",
             file=sys.stderr,
         )
         for error in errors:
@@ -490,15 +490,15 @@ def main(argv: list[str]) -> int:
         "README+Site" if from_readme and from_site
         else "README" if from_readme
         else "Site" if from_site
-        else "FEHLT"
+        else "MISSING"
     )
     print(
-        f"docs: {len(readme_checked)} Verweise in README.md, "
+        f"docs: {len(readme_checked)} links in README.md, "
         f"{len(index_checked)} in docs/index.html, Help: {help_state}, "
-        f"Manifest: {manifest_label} — {len(errors)} Fehler"
+        f"Manifest: {manifest_label} — {len(errors)} errors"
     )
     if errors:
-        print("\nFEHLER — Doku-Prüfung:", file=sys.stderr)
+        print("\nERRORS — doc check:", file=sys.stderr)
         for error in errors:
             print(f"  {error}", file=sys.stderr)
         return 1
