@@ -25,6 +25,18 @@ An Android `RecognitionService` that captures voice input from any keyboard micr
 - **Min SDK:** 29 (Android 10), Target SDK: 37
 - **No Hilt, no Room, no WorkManager, no Compose** (deliberate — small, fast, no DI framework conflicts with RecognitionService)
 
+## Language
+
+All durable repository artifacts are written in **English from now on**: code,
+comments, KDoc, documentation, `docs/ai/` knowledge files, commit messages,
+issue titles/bodies/comments and pipeline plans. The conversation with the owner
+may stay German.
+
+Exceptions that stay German:
+- `docs/marketing/**` (marketing copy)
+- `docs/ai/HISTORY.md` (frozen archive)
+- `docs/ai/log.md` (existing entries frozen; *new* `log.md` entries are English)
+
 ## Knowledge Bootstrap
 
 Before starting any task, read the following files in order:
@@ -105,7 +117,7 @@ the issue workflow.
 - The owner gets tester checklists: a short, user-visible checklist WITH the expectation at every checkpoint ("Pause → expect 'Paused…' + pause icon"). Testing yes, documenting no.
 - `docs/FEATURES.md` ("what works") grows automatically: the agent adds one user-visible sentence at every issue close; the owner never writes it.
 - After a plan is finished, ask the owner once more with the final plan state before implementation (Endplanungsstand, owner wish 2026-12-21).
-- Implemented issues waiting on the owner's device check carry the `owner-verdict` label; a weekly automation (`issue-janitor`, cron Mon 09:00 Europe/Vienna) auto-closes them after 30 days of silence (reopenable). Details in `docs/ai/CONVENTIONS.md` ("Owner Workflow").
+- Implemented issues waiting on the owner's device check carry the `owner-verdict` label; issues whose author is not the repo owner carry `reporter-verdict` instead (plus a reporter checklist comment addressed to the reporter); a weekly automation (`issue-janitor`, cron Mon 09:00 Europe/Vienna) auto-closes both after 30 days of silence (reopenable). Details in `docs/ai/CONVENTIONS.md` ("Owner Workflow").
 
 ## Key Contacts
 

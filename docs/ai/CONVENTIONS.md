@@ -14,6 +14,18 @@ status: stable
 Coding patterns, naming rules, and style agreements for this project.
 Follow these without question. Do not deviate unless explicitly told.
 
+## Language
+
+All durable repository artifacts are written in **English from now on**: code,
+comments, KDoc, documentation, `docs/ai/` knowledge files, commit messages,
+issue titles/bodies/comments and pipeline plans. The conversation with the owner
+may stay German.
+
+Exceptions that stay German:
+- `docs/marketing/**` (marketing copy)
+- `docs/ai/HISTORY.md` (frozen archive)
+- `docs/ai/log.md` (existing entries frozen; *new* `log.md` entries are English)
+
 ## Naming
 - Package: `com.georgernstgraf.polishedrecognition`
 - Files: PascalCase.kt
@@ -406,6 +418,15 @@ The transcription pipeline resolves the following template variables at runtime.
   (cron Mo 09:00 Europe/Vienna, Agent `issue-janitor` in opencode-helpers, Model gepinnt)
   schließt `owner-verdict`-Issues nach 30 Tagen ohne Owner-Beschwerde als „tested / no
   longer a problem"; Reopen ist jederzeit möglich. Kein Telegram-Intake (Owner: nein).
+- **`reporter-verdict`-label + Auto-Close (externally reported issues):** when the
+  issue author is **not** the repo owner, an implemented issue waiting on the
+  reporter's verdict carries `reporter-verdict` instead of `owner-verdict`, plus a
+  reporter checklist comment addressed to the reporter (short, user-facing, with
+  the expectation at every checkpoint). The label is removed when the reporter
+  confirms/closes. The same weekly `issue-janitor` automation (cron Mon 09:00
+  Europe/Vienna) auto-closes `reporter-verdict` issues after 30 days of silence —
+  a comment from the reporter (or any commenter) counts as a complaint and blocks
+  the close; reopen is possible at any time.
 - **`docs/design/ui/` sind editierbare Abbilder, keine zweite Design-Wahrheit
   (2026-12-12, #285):** `workbench.html` und `ime.html` zeigen das Layout als
   Pseudo-HTML mit Blocknummern; der Owner editiert sie und zeigt auf einen Block —
