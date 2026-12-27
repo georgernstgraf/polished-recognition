@@ -11,1401 +11,1399 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
-## 2026-12-27: #339 — Beschädigte Diktatdateien werden sichtbar, nicht still übersprungen
+## 2026-12-27: #339 — Damaged dictation files become visible, not silently skipped
 
-Owner-Entscheide F1–F5 aus der Triage-Runde (2026-12-27):
+Owner decisions F1–F5 from the triage round (2026-12-27):
 
-- **F1 — Seite im Ring plus Einmal-Toast pro Prozess:** Eine Datei in `filesDir/dictations/`, die nicht als Diktat ladbar ist, wird eine eigene Ring-Seite (`WorkbenchPage.Damaged(entry)`) — read-only, nicht fokussierbar, kein Text, When-Line mit Grund (`damaged — could not be read` / `the file is empty` / `no dictation id`), Hint, Dismiss mit Bestätigungsdialog; beim ersten Workbench-Eintritt eines Prozesses zusätzlich ein Toast „1 dictation could not be loaded“ / „%1$d dictations could not be loaded“ (`plurals workbench_damaged_notice`, ≤ 70 Zeichen, `ToastTextPolicyTest`), gesteuert über `WorkbenchActivity.damagedNoticeShown` (`internal`, Test-Reset in `@Before`).
-- **Schaden heißt nur, was die App nie selbst schreibt:** Parse-Fehler (`UNPARSEABLE`), leere Datei (`EMPTY_FILE`), fehlende/blanke `id` (`BLANK_ID`). Eine gültige JSON mit leerem `raw` schreibt die App selbst beim Leeren des Raw-Felds — sie bleibt ohne Seite und ohne Toast.
-- **F2 — `.json.tmp` nur über die Restore-Seite:** Ein parsebarer `<id>.json.tmp` ohne lesbares `<id>.json` wird **nicht** still als Diktat übernommen (die id-Adressierung läuft über `fileFor(id)` = `<id>.json`; ohne Umbenennung wäre der Eintrag für `update()`/`pruneToSize()`/`clear()` unerreichbar), sondern als `TEMP_RESTORABLE`-Seite mit expliziter „Restore“-Aktion (Store: `restoreTemp(fileName)` benennt zu `<id>.json` um, prüft die id auf Pfadsicherheit, überschreibt nie ein existierendes Ziel). Unparsebarer `.json.tmp` ohne gültiges `.json` → `TEMP_UNRECOVERABLE`-Seite ohne Restore; ein `.json.tmp` neben einem **lesbaren** `.json` ist ein veralteter Rest und bekommt keine Seite. Ein Restore lehnt bei existierendem Ziel ab — neben einem beschädigten `.json` gelingt er erst nach dessen Dismiss.
-- **F3 — kein FIFO-Beitrag:** Beschädigte Dateien zählen nicht gegen den Cap, `pruneToSize()` fasst sie nicht an; nur die explizite Dismiss-Aktion (`discardDamaged(fileName)`) löscht sie. `loadAll()` bleibt in Signatur und Ergebnis unverändert; `loadDamaged()` teilt sich mit ihm EINEN Scan.
-- **F4 — Schreibfehler als eigenes Folgeticket:** `DictationStore.write()`-Fehler bleiben hier `Log.w`; das Folgeticket **#341** („Fehlgeschlagenes Speichern eines Diktats sichtbar machen“) ist angelegt (Body-Rückverweis auf #339, kein Sub-Issue-Link).
-- **F5 — externer Requester angenommen (@pmchloekingscxh).**
-- **Verification:** Zielklassen + volle Suite/Lint erzwungen grün, `assembleRelease` warnungsfrei, vier Doku-Gates, `DictationStoreTest`/`WorkbenchPageTest`/`WorkbenchActionsTest`/`WorkbenchActivityTest`/`ToastTextPolicyTest` erweitert, `AppButtonPolicyTest`/`WorkbenchLayoutPolicyTest` um den fünften Aktionsknopf `workbench_restore_temp` nachgezogen. Kein Version-Bump/Release.
-- **Offen:** Owner-Gerätecheck (`owner-verdict`) mit Tester-Checkliste.
+- **F1 — Page in the ring plus one-off toast per process:** A file in `filesDir/dictations/` that cannot be loaded as a dictation becomes its own ring page (`WorkbenchPage.Damaged(entry)`) — read-only, not focusable, no text, When-line with reason (`damaged — could not be read` / `the file is empty` / `no dictation id`), Hint, Dismiss with confirmation dialog; on the first Workbench entry of a process additionally a toast „1 dictation could not be loaded" / „%1$d dictations could not be loaded" (`plurals workbench_damaged_notice`, ≤ 70 characters, `ToastTextPolicyTest`), controlled via `WorkbenchActivity.damagedNoticeShown` (`internal`, test reset in `@Before`).
+- **Damage means only what the app never writes itself:** parse errors (`UNPARSEABLE`), empty file (`EMPTY_FILE`), missing/blank `id` (`BLANK_ID`). A valid JSON with empty `raw` is written by the app itself when clearing the Raw field — it remains without a page and without a toast.
+- **F2 — `.json.tmp` only via the Restore page:** A parseable `<id>.json.tmp` without a readable `<id>.json` is **not** silently adopted as a dictation (id addressing runs via `fileFor(id)` = `<id>.json`; without renaming the entry would be unreachable for `update()`/`pruneToSize()`/`clear()`), but becomes a `TEMP_RESTORABLE` page with an explicit „Restore" action (store: `restoreTemp(fileName)` renames to `<id>.json`, checks the id for path safety, never overwrites an existing target). Unparseable `.json.tmp` without a valid `.json` → `TEMP_UNRECOVERABLE` page without Restore; a `.json.tmp` next to a **readable** `.json` is a stale remnant and gets no page. A Restore refuses when the target exists — next to a damaged `.json` it only succeeds after its Dismiss.
+- **F3 — no FIFO contribution:** Damaged files do not count against the cap, `pruneToSize()` does not touch them; only the explicit Dismiss action (`discardDamaged(fileName)`) deletes them. `loadAll()` remains unchanged in signature and result; `loadDamaged()` shares ONE scan with it.
+- **F4 — write errors as a separate follow-up ticket:** `DictationStore.write()` errors remain `Log.w` here; the follow-up ticket **#341** („Fehlgeschlagenes Speichern eines Diktats sichtbar machen") is created (body back-reference to #339, no sub-issue link).
+- **F5 — external requester accepted (@pmchloekingscxh).**
+- **Verification:** target classes + full suite/lint forced green, `assembleRelease` warning-free, four doc gates, `DictationStoreTest`/`WorkbenchPageTest`/`WorkbenchActionsTest`/`WorkbenchActivityTest`/`ToastTextPolicyTest` extended, `AppButtonPolicyTest`/`WorkbenchLayoutPolicyTest` updated for the fifth action button `workbench_restore_temp`. No version bump/release.
+- **Open:** Owner device check (`owner-verdict`) with tester checklist.
 
-## 2026-12-20: #308 — Sprach-Dropdown-Breite: echte Zeilenmessung plus Sicherheitsmarge statt Paint-Probe
+## 2026-12-20: #308 — Language dropdown width: real row measurement plus safety margin instead of paint probe
 
-- **Choice**: Die #303-Breitenmessung (`languageMeasureProbe.paint.measureText(text).toInt() + 1` + 24-dp-Zeilenpadding-Konstante + Popup-Hintergrund-Padding) ist durch das geteilte `ui/LanguageDropdownLayout` ersetzt: es inflatet das ECHTE Zeilenlayout (`item_language_dropdown.xml` bzw. im IME `ime_spinner_dropdown_item.xml`), setzt den Text auf den `language_name`-Label und misst ihn mit `UNSPECIFIED` (Schriftgröße, Typeface, Letter-Spacing, Font-Scale und Padding der Zeile gelten direkt) plus dokumentierter 2-dp-Sicherheitsmarge. `LanguageDropdownWidthPolicy` bleibt pur/zahlengetestet und addiert nur noch das Popup-Hintergrund-Padding (`ListPopupWindow` verengt die Zeilen um es); Boden `minWidth`, Deckel Bildschirmbreite − 16 dp. Die Konstanten und der `dropdownBackgroundPaddingPx`-Code sind aus `WorkbenchActivity` in den Helfer gewandert (N5); der Seam `measureLanguageOptionWidth` bleibt in der Activity und im IME-Service injizierbar.
-- **Reason**: Der Owner meldete, dass „LLM, keep language" im geöffneten Dropdown umbricht. Empirisch auf dem A03 (720 px, density 320): Popup 332 px = gerenderte Textbreite (~278 px) + 24-dp-Zeilenpadding + Hintergrund-Padding — **null Reserve**; die #303-Messung traf also exakt, jede andere Systemschrift oder ein Pixel Rundung kippt in den Umbruch. Die echte Zeilenmessung beseitigt jede Paint-Drift, die Marge die Null-Reserve.
-- **Tradeoff**: Kein Abschneiden/`singleLine`-Ellipsis als Ersatz (Text bleibt vollständig sichtbar, Q4); erst jenseits des Caps greift die bestehende Ellipsis. `item_language_dropdown.xml` bleibt unverändert (Oberfläche gleich). Kein Version-Bump/Release/Screenshot-Lauf.
-- **Verification**: `LanguageDropdownLayoutTest` (Zeilenmessung = direkte Label-Messung + Marge, für Workbench- und IME-Row; `dropDownWidthPx` = Policy mit injiziertem Seam), `LanguageDropdownWidthPolicyTest` (längster Nicht-Monospace-Eintrag gewinnt + Hintergrund-Padding), `WorkbenchActivityTest` (geöffnete Breite über Seam/Policy/Rebuild), `ImeLanguageDropdownTest`, volle Suite/Lint/Release/Doku-Mockup-Gates.
-- **Offen**: Owner-Gerätecheck (Workbench- und IME-Dropdown so breit wie der längste Eintrag, kein Umbruch).
+- **Choice**: The #303 width measurement (`languageMeasureProbe.paint.measureText(text).toInt() + 1` + 24-dp row padding constant + popup background padding) is replaced by the shared `ui/LanguageDropdownLayout`: it inflates the REAL row layout (`item_language_dropdown.xml` or in the IME `ime_spinner_dropdown_item.xml`), sets the text on the `language_name` label and measures it with `UNSPECIFIED` (font size, typeface, letter spacing, font scale and row padding apply directly) plus a documented 2-dp safety margin. `LanguageDropdownWidthPolicy` stays pure/number-tested and only adds the popup background padding (`ListPopupWindow` narrows the rows by it); floor `minWidth`, ceiling screen width − 16 dp. The constants and the `dropdownBackgroundPaddingPx` code moved from `WorkbenchActivity` into the helper (N5); the seam `measureLanguageOptionWidth` remains injectable in the Activity and in the IME service.
+- **Reason**: The owner reported that „LLM, keep language" wraps in the open dropdown. Empirically on the A03 (720 px, density 320): popup 332 px = rendered text width (~278 px) + 24-dp row padding + background padding — **zero reserve**; the #303 measurement thus hit exactly, and any other system font or a pixel of rounding tips into wrapping. The real row measurement eliminates any paint drift, the margin the zero reserve.
+- **Tradeoff**: No truncation/`singleLine` ellipsis as a substitute (text remains fully visible, Q4); only beyond the cap does the existing ellipsis take effect. `item_language_dropdown.xml` remains unchanged (surface identical). No version bump/release/screenshot run.
+- **Verification**: `LanguageDropdownLayoutTest` (row measurement = direct label measurement + margin, for Workbench and IME row; `dropDownWidthPx` = policy with injected seam), `LanguageDropdownWidthPolicyTest` (longest non-monospace entry wins + background padding), `WorkbenchActivityTest` (open width via seam/policy/rebuild), `ImeLanguageDropdownTest`, full suite/lint/release/doc-mockup gates.
+- **Open**: Owner device check (Workbench and IME dropdown as wide as the longest entry, no wrapping).
 
 ## 2026-12-19: #305 — Summary survives edits; re-polish regenerates it in the same LLM request
 
-Die bindenden Entscheidungen F1–F5 aus dem freigegebenen Plan:
+The binding decisions F1–F5 from the approved plan:
 
-- **A — Summary überlebt jeden Edit:** `DictationStore.updateRaw` und `updatePolished` lassen `summary` + `summaryLanguage` stehen (nur `polished` fällt weg); `replaceRawWithPolished` und `clearPolishedKeepingSummary` behalten sie wie bisher; **nur `applyPolish`** ersetzt oder löscht sie. `WorkbenchActivity.storedSummaryFor` ist gelöscht — kein Reuse mehr, jedes explizite ✦ fragt neu an. Der Page-Swap in `commitEdits` bleibt, damit `summaryOf`/`summaryOfShownPage` (Share/Stamp) die erhaltene Summary sehen.
-- **B — Ein kombinierter Request:** `TranscriptionPipeline.PolishResult(text, summary?)` + `polishWithSummary(rawText, targetLanguage)` schicken Polish-Prompt, editierbaren Summary-Prompt und einen finalen sprachneutralen JSON-Output-Contract (Code-Konstante, NICHT in `prompts.json`, kein `response_format`/JSON-Mode) in EINEM Chat-Request. Der Contract bindet die Summary-Sprache ausdrücklich an das `text`-Feld (die bereinigte Mitschrift), nicht an den Roh-Input. Gates (`isOnline`/`canReach`) feuern genau einmal vorab. Leerer Summary-Prompt bleibt der Aus-Schalter: ein Plain-Polish-Request, `summary = null`.
-- **F1 — Fallback-Summary-Fehler:** Gelingt der Plain-Polish-Fallback, scheitert der separate Summary-Call, liefert `polishWithSummary` `Result.success(PolishResult(text, null))` ohne Toast (und `applyPolish(..., null, ...)` löscht eine alte Headline, F2). Scheitert der Plain-Polish, ist es `Result.failure` und nichts wird geschrieben.
-- **F2 — Leere/fehlende Summary löscht:** `applyPolish` speichert `summary = null` + `summaryLanguage = null` für (a) leere/fehlende Combined-Summary, (b) den F1-Fall, (c) leeren Summary-Prompt bei vorhandener Vor-Summary. `""` wird nie gespeichert.
-- **F3 — Output-Contract:** feste Code-Konstante als letzter Block im System-Content, sprachneutral (kein hart kodiertes „single-line headline"), `assets/prompts.json`/`PromptStore.KEY_SUMMARY` textgleich, kein neuer Key, kein Schema-Wandel.
-- **F4 — Öffentliche Methoden:** `TranscriptionPipeline.polish` und `.summarize` bleiben öffentlich als Fallback-Bausteine; nur `WorkbenchActivity.summaryRunner` (und `storedSummaryFor`) sind gelöscht.
-- **F5 — Kein Fallback bei Fehlern:** HTTP-/Provider-/Offline-/LAN-Fehler liefern direkt `Result.failure` ohne zweiten Request; „unparseable" schließt eine 2xx-Antwort mit leerem/blankem Inhalt ein und führt zu genau EINEM Fallback (Plain-Polish + separater Summary-Call, Summary nur bei nicht-leerem Prompt). Der Fallback über `polish`/`summarize` prüft deren Gates erneut (gewollt, dokumentiert).
-- **Parser (#305 N1/N3):** String-/Escape-bewusster Scanner extrahiert balancierte `{...}`-Kandidaten (plain, Fences, Prosa, mehrere Kandidaten → erster parsebarer mit `text`-Feld), normalisiert unescapte CR/LF/TAB in String-Literalen, dann strikter `Gson`-Adapter (nicht lenient); typisiertes DTO mit nullable Feldern. Fehlendes `text` = Parse-Fehler; gültiges JSON mit blankem `text` und blanker `summary` = legitime Antwort `PolishResult("", null)`.
-- **Tests/Doku:** `DictationStoreTest`, `WorkbenchActivityTest`, `WorkbenchShareTest` (Regression polish → promote → Raw-Edit → Share sendet `EXTRA_SUBJECT`), `TranscriptionPipelineTest`; `CONVENTIONS`/`DOMAIN`/`ARCHITECTURE`/`help.html`/`state/workbench.md` nachgezogen; `docs/FEATURES.md` erst beim Issue-Abschluss (Owner Workflow).
-- **Offen:** Owner-Gerätecheck (`owner-verdict`; langes Diktat → ✦ → Promote → leichter Raw-Edit → Teilen ⇒ `EXTRA_SUBJECT`; zweiter ✦ ⇒ frische Summary in genau einer Chat-Anfrage; leerer Summary-Prompt ⇒ kein Subject).
+- **A — Summary survives every edit:** `DictationStore.updateRaw` and `updatePolished` leave `summary` + `summaryLanguage` in place (only `polished` drops out); `replaceRawWithPolished` and `clearPolishedKeepingSummary` keep them as before; **only `applyPolish`** replaces or deletes them. `WorkbenchActivity.storedSummaryFor` is deleted — no more reuse, every explicit ✦ requests anew. The page swap in `commitEdits` remains so that `summaryOf`/`summaryOfShownPage` (Share/Stamp) see the retained summary.
+- **B — One combined request:** `TranscriptionPipeline.PolishResult(text, summary?)` + `polishWithSummary(rawText, targetLanguage)` send polish prompt, editable summary prompt and a final language-neutral JSON output contract (code constant, NOT in `prompts.json`, no `response_format`/JSON mode) in ONE chat request. The contract explicitly ties the summary language to the `text` field (the cleaned transcript), not to the raw input. Gates (`isOnline`/`canReach`) fire exactly once upfront. Empty summary prompt remains the off switch: a plain polish request, `summary = null`.
+- **F1 — fallback summary error:** If the plain-polish fallback succeeds but the separate summary call fails, `polishWithSummary` returns `Result.success(PolishResult(text, null))` without toast (and `applyPolish(..., null, ...)` deletes an old headline, F2). If plain polish fails, it is `Result.failure` and nothing is written.
+- **F2 — empty/missing summary deletes:** `applyPolish` stores `summary = null` + `summaryLanguage = null` for (a) empty/missing combined summary, (b) the F1 case, (c) empty summary prompt with an existing prior summary. `""` is never stored.
+- **F3 — output contract:** fixed code constant as the last block in the system content, language-neutral (no hard-coded „single-line headline"), `assets/prompts.json`/`PromptStore.KEY_SUMMARY` text-identical, no new key, no schema change.
+- **F4 — public methods:** `TranscriptionPipeline.polish` and `.summarize` remain public as fallback building blocks; only `WorkbenchActivity.summaryRunner` (and `storedSummaryFor`) are deleted.
+- **F5 — no fallback on errors:** HTTP/provider/offline/LAN errors return `Result.failure` directly without a second request; „unparseable" includes a 2xx response with empty/blank content and leads to exactly ONE fallback (plain polish + separate summary call, summary only with non-empty prompt). The fallback via `polish`/`summarize` checks their gates again (intended, documented).
+- **Parser (#305 N1/N3):** String/escape-aware scanner extracts balanced `{...}` candidates (plain, fences, prose, multiple candidates → first parseable with `text` field), normalises unescaped CR/LF/TAB in string literals, then strict `Gson` adapter (not lenient); typed DTO with nullable fields. Missing `text` = parse error; valid JSON with blank `text` and blank `summary` = legitimate response `PolishResult("", null)`.
+- **Tests/docs:** `DictationStoreTest`, `WorkbenchActivityTest`, `WorkbenchShareTest` (regression polish → promote → Raw edit → Share sends `EXTRA_SUBJECT`), `TranscriptionPipelineTest`; `CONVENTIONS`/`DOMAIN`/`ARCHITECTURE`/`help.html`/`state/workbench.md` updated; `docs/FEATURES.md` only at issue close (Owner Workflow).
+- **Open:** Owner device check (`owner-verdict`; long dictation → ✦ → Promote → light Raw edit → Share ⇒ `EXTRA_SUBJECT`; second ✦ ⇒ fresh summary in exactly one chat request; empty summary prompt ⇒ no subject).
 
-## 2026-12-19: #303 — Workbench-Verfeinerungen: Porträt-Zweizeiligkeit, Dropdown-Breite, Preview-Tipp ohne Tastatur, Chevron-only, Preview-Scrollbar
+## 2026-12-19: #303 — Workbench refinements: portrait two-line bar, dropdown width, preview tap without keyboard, chevron-only, preview scrollbar
 
-- **Q1 — Leiste im Porträt zweizeilig:** `raw_bar_row_line` (FlexRow-Kind zwischen `raw_bar_polish` und `raw_bar_wrap`, `match_parent`, 1 dp als Kandidat, `@color/recording_divider`, keine Margins) ist im Porträt `VISIBLE` (`RawBar.setPortrait`, Orientierung aus `resources.configuration`), im Landscape `GONE`; als Vollbreiten-Kind bricht es vorher/nachher, Zeile 1 = toggle · language · promote · polish, Zeile 2 = wrap · copy · share pick · share direct. Landschaft bleibt der bisherige `FlexRow`-Umbruch; `FlexRow` malt weiter nie (`dispatchDraw`-Verbot #296).
-- **Q2 — Sprach-Dropdownbreite:** die GEÖFFNETE Liste ist so breit wie der breiteste aktuelle Optionstext (`LanguageDropdownWidthPolicy.maxOptionWidthPx`, pure) + Zeilen-Padding (24 dp) + Popup-Hintergrund-Padding (N1) — floored auf `minWidth`, gedeckelt auf Bildschirmbreite minus Margin; Messung über den injizierbaren Seam `measureLanguageOptionWidth`, Liste aus `LanguageDropdownAdapter.items()` (filter-/rebuild-aktuell), `setDropDownWidth` vor jedem `showDropDown()`. Zugeklappt bleibt `wrap_content`/56-dp-Untergrenze (`refreshLanguageWidth`), Settings bleibt unverändert.
-- **Q3 — Preview-Tipp beim Raw-Feld:** `openFromPreview(isRaw = true)` setzt weiter Fokus (Feld offen/editierbar), ruft aber nicht mehr `requestKeyboard`; die Tastatur kommt beim Tipp in eine Stelle des Felds. Leftover-Pfad unverändert; `revealSoftKeyboard`/`requestKeyboard` bleiben für Hand-over/Ankunft.
-- **Q4 — Zugriffs-Knopf:** `field_toggle_icon`/`ic_field_raw`/`FieldToggle.setIcon` gelöscht; nur `field_toggle_chevron` bleibt, 32 dp × 32 dp, `android:scaleType="fitCenter"` (der 24-dp-Vektor skaliert in die 32-dp-Box hoch), Root bleibt 48-dp-Ziel mit borderless Ripple.
-- **Q5 — Preview-Scrollbalken:** `isVerticalScrollBarEnabled = bothCollapsed` auf beiden Preview-Scrollern (ohne Overflow-Unterscheidung; `applyPreviewScrollbars` am Anfang von `applyPreviewHeights`), also Balken an nur wenn BEIDE Felder zugeklappt sind; XML `scrollbars="vertical"`/`fadeScrollbars="false"` bleiben Grundausstattung. Annahme „ohne Überlauf kein Thumb“ ist nicht am Gerät geprüft.
-- **Offen:** Owner-Gerätecheck (eine gemeinsame Checkliste auf dem #303-Build inkl. der von #303 unberührten #302-Punkte; Liniendicke == Spinner-Unterstreichung, Dropdown-Breite, Preview-Tipp ohne Tastatur, Chevron-Größe, Scrollbar im aufgeklappten Fall). Kein Version-Bump/Release/Screenshot-Lauf.
+- **Q1 — bar two-line in portrait:** `raw_bar_row_line` (FlexRow kind between `raw_bar_polish` and `raw_bar_wrap`, `match_parent`, 1 dp as candidate, `@color/recording_divider`, no margins) is `VISIBLE` in portrait (`RawBar.setPortrait`, orientation from `resources.configuration`), `GONE` in landscape; as a full-width kind it breaks before/after, line 1 = toggle · language · promote · polish, line 2 = wrap · copy · share pick · share direct. Landscape keeps the previous `FlexRow` wrapping; `FlexRow` still never draws (`dispatchDraw` ban #296).
+- **Q2 — language dropdown width:** the OPENED list is as wide as the widest current option text (`LanguageDropdownWidthPolicy.maxOptionWidthPx`, pure) + row padding (24 dp) + popup background padding (N1) — floored to `minWidth`, capped to screen width minus margin; measurement via the injectable seam `measureLanguageOptionWidth`, list from `LanguageDropdownAdapter.items()` (filter/rebuild-current), `setDropDownWidth` before every `showDropDown()`. Collapsed remains `wrap_content`/56-dp lower bound (`refreshLanguageWidth`), Settings remains unchanged.
+- **Q3 — preview tap on the Raw field:** `openFromPreview(isRaw = true)` still sets focus (field open/editable), but no longer calls `requestKeyboard`; the keyboard comes on tapping a position in the field. Leftover path unchanged; `revealSoftKeyboard`/`requestKeyboard` remain for hand-over/arrival.
+- **Q4 — access button:** `field_toggle_icon`/`ic_field_raw`/`FieldToggle.setIcon` deleted; only `field_toggle_chevron` remains, 32 dp × 32 dp, `android:scaleType="fitCenter"` (the 24-dp vector scales up into the 32-dp box), root remains a 48-dp target with borderless ripple.
+- **Q5 — preview scrollbar:** `isVerticalScrollBarEnabled = bothCollapsed` on both preview scrollers (no overflow distinction; `applyPreviewScrollbars` at the start of `applyPreviewHeights`), so bars only on when BOTH fields are collapsed; XML `scrollbars="vertical"`/`fadeScrollbars="false"` remain standard equipment. Assumption "no thumb without overflow" is not verified on device.
+- **Open:** Owner device check (one shared checklist on the #303 build incl. the #302 points untouched by #303; line thickness == spinner underline, dropdown width, preview tap without keyboard, chevron size, scrollbar in the expanded case). No version bump/release/screenshot run.
 
-## 2026-12-19: #302 — Workbench-Verfeinerungen: EINE obere Leiste, Theme-Grund, gemeinsame Vorschau-Policy, Promote-Icon, Long-Press-Only, sprachunabhängige Summary, Copy/Share-Textentscheidung, rotierender Stern
+## 2026-12-19: #302 — Workbench refinements: ONE top bar, theme ground, shared preview policy, promote icon, long-press-only, language-independent summary, copy/share text decision, rotating star
 
-Alle Entscheidungen Q1–Q12 aus dem freigegebenen Plan:
+All decisions Q1–Q12 from the approved plan:
 
-- **Q1 — Leistenfolge:** die untere `polished_bar_bottom` ist gelöscht; EINE Leiste
-  `raw_bar_top` mit Reihenfolge `raw_bar_toggle` · `raw_bar_language` · `raw_bar_promote`
+- **Q1 — bar sequence:** the lower `polished_bar_bottom` is deleted; ONE bar
+  `raw_bar_top` with order `raw_bar_toggle` · `raw_bar_language` · `raw_bar_promote`
   · `raw_bar_polish` · `raw_bar_wrap` · `raw_bar_copy` · `bar_share_pick` ·
-  `bar_share_direct`; alle festen Kinder 48 dp, Sprache variabel. `bar_share_pick`/
-  `bar_share_direct` existieren einmal; `workbench_bar_polished.xml`, `ui/PolishedBar`
-  und `polished_bar_bottom` sind gelöscht, `DuplicateIncludedIds`-Suppression entfällt.
-- **Q2 — Sticky:** die obere Leiste klebt über die ganze Seite (`raw_bar_top` bis
-  Unterkante `workbench_content`), `heldBars = 1`; `workbench_bottom_spacer` und
-  `StickyBars.bottomTranslation` sind gelöscht.
-- **Q3 — Trennlinien:** zwei 2-dp-`recording_divider`-Hairlines über/unter der Pille,
-  volle Maskenbreite, keine Margins — dünner als der 4-dp-Feldtrenner, dicker als die
-  Spinner-Unterstreichung (Gerätecheck).
-- **Q4 — Hintergrund:** Workbench-Root ohne eigenes Background (Theme-Default wie
-  Settings); Leiste maskiert in `?android:attr/colorBackground` (opak, gleich
-  `windowBackground`, am inflatierten View gepinnt); die Warm-Rollen `surface`/
-  `surface_card`/`card_outline` bleiben unangetastet deklariert.
-- **Q5 — Preview-Policy:** sieben sichtbare Zeilen sind in jedem collapsed-Zustand
-  Untergrenze (auch kleines Fenster, Seite scrollt; `MIN_PREVIEW_LINES` gelöscht);
-  beide collapsed wachsen gleich/ gleichzeitig ab der Untergrenze bis zur
-  natürlichen Texthöhe, Rest fällt an das andere Feld; eines expanded = ungedeckelt,
-  das zugeklappte bekommt den Rest bis Fensterunterkante (mindestens sieben Zeilen;
-  bei offenem Polished: `H − paddingBottom − rawTop − dividerBlock −
-  heightPolishedField`, N10-Fixpunkt); nie 0; PAGE-Koordinaten; `setPreviewCap`
+  `bar_share_direct`; all fixed children 48 dp, language variable. `bar_share_pick`/
+  `bar_share_direct` exist once; `workbench_bar_polished.xml`, `ui/PolishedBar`
+  and `polished_bar_bottom` are deleted, `DuplicateIncludedIds` suppression drops out.
+- **Q2 — sticky:** the top bar sticks over the whole page (`raw_bar_top` to
+  bottom edge of `workbench_content`), `heldBars = 1`; `workbench_bottom_spacer` and
+  `StickyBars.bottomTranslation` are deleted.
+- **Q3 — dividers:** two 2-dp `recording_divider` hairlines above/below the pill,
+  full mask width, no margins — thinner than the 4-dp field divider, thicker than the
+  spinner underline (device check).
+- **Q4 — background:** Workbench root without its own background (theme default like
+  Settings); bar masks in `?android:attr/colorBackground` (opaque, equal to
+  `windowBackground`, pinned on the inflated view); the warm roles `surface`/
+  `surface_card`/`card_outline` remain declared untouched.
+- **Q5 — preview policy:** seven visible lines are the lower bound in every collapsed
+  state (even small window, page scrolls; `MIN_PREVIEW_LINES` deleted);
+  both collapsed grow equally/at the same time from the lower bound up to the
+  natural text height, the rest falls to the other field; one expanded = uncapped,
+  the collapsed one gets the rest down to the window bottom (at least seven lines;
+  with Polished open: `H − paddingBottom − rawTop − dividerBlock −
+  heightPolishedField`, N10 fixpoint); never 0; PAGE coordinates; `setPreviewCap`
   idempotent.
-- **Q6 — Summary:** `summaryOf` ohne Sprachenfilter (Spinner-Wechsel blendet nie aus/
-  löscht nie); ~~`storedSummaryFor` verwendet die vorhandene Summary bei gleicher
-  Sprache UND unverändertem Raw weiter (kein zweiter LLM-Call); Raw-Edit verwirft
-  Polished + Summary~~ — **abgelöst durch #305 (2026-12-19):** `storedSummaryFor`
-  gelöscht, jedes ✦ fragt frisch an, Raw-Edit/Replacement-Polish/Promote/Long-Press
-  behalten die Summary.
-- **Q7 — Long-Press:** auf offenem `workbench_polished` UND allen drei Preview-Views
+- **Q6 — summary:** `summaryOf` without language filter (spinner change never hides/
+  never deletes); ~~`storedSummaryFor` reuses the existing summary with the same
+  language AND unchanged Raw (no second LLM call); a Raw edit discards
+  Polished + Summary~~ — **superseded by #305 (2026-12-19):** `storedSummaryFor`
+  deleted, every ✦ requests fresh, Raw edit/replacement polish/promote/long-press
+  keep the summary.
+- **Q7 — long-press:** on open `workbench_polished` AND all three preview views
   (`workbench_polished_preview_scroll`, `workbench_polished_preview`,
-  `workbench_none_yet_polished`, spiegelgleich zum Tap); sofort ohne Dialog/Toast;
-  löscht nur Polished (`DictationStore.clearPolishedKeepingSummary`), Summary bleibt;
-  Compose-Slot leert nur in-memory; leeres Feld/Leftover no-op; `isLongClickable`
-  folgt `clearPolished`; Tooltip statt contentDescription (N14).
-- **Q8 — Copy/Share:** eine Textentscheidung (`polishedField` wenn nicht leer, sonst
-  `rawField`) für Copy, Share-Pick und Share-Direct; Copy commitEdits zuerst (N3),
-  kein Subject; Share/Direct commitEdits zuerst, Subject = vorhandene Summary;
-  Wrap genau einmal.
-- **Q9 — Promote-Icon:** neues 24-dp-Vektor `ic_promote.xml` nach U+21EF
-  (`#FF000000`, Tint `?android:attr/textColorPrimary` an der Usage-Site), keine
-  Textglyphe; `workbench_promote` wandert in die obere Leiste.
-- **Q10 — KI-Stern:** während `polishing` kontinuierliche 360°-Rotation (linear,
-  1 s, endlos) zusätzlich zur 0.4-Alpha-Dimme; `RawBar.setPolishing` idempotent
-  (updateChrome läuft je Tastendruck), Stopp + Reset auf 0° bei Erfolg/Fehler/Cancel/
+  `workbench_none_yet_polished`, mirror-equal to the tap); immediately without dialog/toast;
+  deletes only Polished (`DictationStore.clearPolishedKeepingSummary`), summary remains;
+  compose slot only clears in memory; empty field/leftover no-op; `isLongClickable`
+  follows `clearPolished`; tooltip instead of contentDescription (N14).
+- **Q8 — copy/share:** one text decision (`polishedField` when not empty, otherwise
+  `rawField`) for Copy, Share-Pick and Share-Direct; Copy commitEdits first (N3),
+  no subject; Share/Direct commitEdits first, Subject = existing summary;
+  Wrap exactly once.
+- **Q9 — promote icon:** new 24-dp vector `ic_promote.xml` according to U+21EF
+  (`#FF000000`, tint `?android:attr/textColorPrimary` at the usage site), no
+  text glyph; `workbench_promote` moves into the top bar.
+- **Q10 — AI star:** during `polishing` continuous 360° rotation (linear,
+  1 s, endless) in addition to the 0.4 alpha dim; `RawBar.setPolishing` idempotent
+  (updateChrome runs on every keypress), stop + reset to 0° on success/error/cancel/
   destroy.
-- **Q11 — Mistkübel:** beide Trash-UIs, `raw_bar_trash`, `DictationStore.delete`,
+- **Q11 — trash can:** both trash UIs, `raw_bar_trash`, `DictationStore.delete`,
   `deleteDictation`/`showDeleteDictationHint`, `workbench_delete_dictation(_hint)`
-  gelöscht; `pruneToSize`/Auto-Eviction bleibt der einzige Löschweg; `ic_delete_outline`
-  bleibt (IME/Settings).
-- **Q12 — Spinner:** Ursache war der Hint `@string/workbench_language` in der
-  Breitenmessung; `android:hint`/`textColorHint` entfernt, Label als
-  `contentDescription`, `minWidth 56 dp` bleibt, `RawBar.refreshLanguageWidth` nach
-  jedem `setText`; Gerätecheck wegen Robolectric-Textmetrik.
+  deleted; `pruneToSize`/auto-eviction remains the only deletion path; `ic_delete_outline`
+  remains (IME/Settings).
+- **Q12 — spinner:** the cause was the hint `@string/workbench_language` in the
+  width measurement; `android:hint`/`textColorHint` removed, label as
+  `contentDescription`, `minWidth 56 dp` remains, `RawBar.refreshLanguageWidth` after
+  every `setText`; device check because of Robolectric text metrics.
 
-**Abgelöste Regeln:** #279 (unterer Preview-Deckel bis zur Pille, 2-Zeilen-Boden),
-#295/#296-Leistenregeln (zwei Leisten, `@color/surface`-Maske, `raw_bar_trash`),
-#271-Sichtbarkeitsbindung der Summary an die Spinner-Sprache, #291 Q7
-(„einziger Trenner-View" — jetzt Feldtrenner plus zwei 2-dp-Hairlines). Die
-Owner-Skizzen (`workbench.html.sketch`/`workbench.css.sketch`), der Galerie-Text
-(`index.html`) und die README-Regel `id` vs `class` für das nun einmalige
-Teilen-Paar bleiben bis zum ersten `public-docs`-Lauf alt (N1-Ausnahme, im HANDOFF
-vermerkt); `docs/design/ui/workbench.html` ist für #302 von Hand nachgezogen, damit
-`check-ui-mockup.py` grün bleibt.
+**Superseded rules:** #279 (lower preview cap up to the pill, 2-line floor),
+#295/#296 bar rules (two bars, `@color/surface` mask, `raw_bar_trash`),
+#271 visibility binding of the summary to the spinner language, #291 Q7
+(„einziger Trenner-View" — now field divider plus two 2-dp hairlines). The
+owner sketches (`workbench.html.sketch`/`workbench.css.sketch`), the gallery text
+(`index.html`) and the README rule `id` vs `class` for the now single
+share pair remain old until the first `public-docs` run (N1 exception, noted in HANDOFF);
+`docs/design/ui/workbench.html` is updated by hand for #302 so that
+`check-ui-mockup.py` stays green.
 
-## 2026-12-17: #296 — Workbench-Feinschliff: flaches Share-Paar in beiden Leisten, keine Trennstriche, Spinner nach ✦, Line-Wrap an die Auslieferungsgrenze
+## 2026-12-17: #296 — Workbench fine-tuning: flat share pair in both bars, no dividers, spinner after ✦, line-wrap at the delivery boundary
 
-> **Leisten-Regeln abgelöst durch #302 (2026-12-19): eine obere Leiste, untere Leiste/PolishedBar gelöscht, Share-Paar einmal, Copy/Share mit gemeinsamer Textentscheidung** — die Line-Wrap-Grenze und die 24-dp-Logo-Box bleiben.
+> **Bar rules superseded by #302 (2026-12-19): one top bar, lower bar/PolishedBar deleted, share pair once, Copy/Share with shared text decision** — the line-wrap boundary and the 24-dp logo box remain.
 
-- **Direct-Share flach in beiden Leisten.** `workbench_bar_polished.xml` trägt
-  `bar_share_pick`/`bar_share_direct` jetzt als zwei flache 48-dp-Geschwister
-  (wie die Raw-Pille); `workbench_bar_share.xml` und `ui/DividedRow` sind
-  gelöscht. Am Direct-Button entfällt das 8-dp-Padding; `SharePair.showTarget`
-  pinnt das fremde Logo in einer 24-dp-`DrawableWrapper`-Box (`ICON_DP = 24`,
-  Style-Skalierung 1.2× bleibt) — ohne Padding würde `ImageView` ein
-  intrinsikloses Logo auf den 48-dp-Content-Rect aufblasen.
-- **Senkrechte Trennstriche entfernt.** `FlexRow` misst und layoutet nur noch
-  (kein `dispatchDraw`, `measuredRows` weg); `ui/RowDividerPainter` ist mit
-  gelöscht. Der waagrechte `workbench_field_divider` bleibt unverändert.
-- **Wrap-Spinner auf Position 5.** Raw-Reihenfolge jetzt toggle · language ·
+- **Direct share flat in both bars.** `workbench_bar_polished.xml` now carries
+  `bar_share_pick`/`bar_share_direct` as two flat 48-dp siblings
+  (like the raw pill); `workbench_bar_share.xml` and `ui/DividedRow` are
+  deleted. The direct button loses its 8-dp padding; `SharePair.showTarget`
+  pins the foreign logo in a 24-dp `DrawableWrapper` box (`ICON_DP = 24`,
+  style scaling 1.2× remains) — without padding `ImageView` would blow up an
+  intrinsic-less logo to the 48-dp content rect.
+- **Vertical dividers removed.** `FlexRow` now only measures and lays out
+  (no `dispatchDraw`, `measuredRows` gone); `ui/RowDividerPainter` is deleted
+  with it. The horizontal `workbench_field_divider` remains unchanged.
+- **Wrap spinner at position 5.** Raw order now toggle · language ·
   trash · copy · polish · `raw_bar_wrap` · share-pick · share-direct;
-  Verhalten/Store des Spinners unverändert.
-- **Line-Wrap an der Auslieferungsgrenze (Q1/Q2).** `TranscriptionPipeline`
-  gibt ungebrochen zurück (`finishTranscription`/`polish`; der
-  `callerPackage`-Parameter entfällt). `VoiceSessionController` wrappt den
-  Erfolgstext einmal vor `recordSessionOutcome`/`deliver` mit
-  `settings.wrapWidthFor(sessionCallerPackage)` — global für `null`/unbekannt,
-  per-App-Override wenn bekannt, **UNVERÄNDERT für das eigene Paket**
-  (`LlmTargetPolicy.forcesRaw` als Prädikat; Q2: Workbench-Felder und eigene
-  Settings-Textfelder bleiben ungebrochen). `sessionCallerPackage` folgt dem
-  `sessionForcedRaw`-Lebenszyklus (Reset in `beginRecording`, nicht in
-  `finally`/Cancel/Flush). `pendingResult`/Held-Delivery erben den gewrappten
-  Text; `session.json.finalText` zeigt ihn. Workbench-Anzeige und
-  `DictationStore` bleiben ungebrochen; `WorkbenchActivity.deliver` wrappt
-  global einmal für die Zwischenablage, die vier Share-Wege wrappen den Payload
-  global einmal (Chooser und Direct, fallback ohne Doppel-Wrap). **Neues
-  Verhalten:** Copy/Share Polished wrappen erstmals (vorher ungewrappt).
-  Recovery/Leftover speichert ungebrochen; keine Migration.
+  spinner behaviour/store unchanged.
+- **Line-wrap at the delivery boundary (Q1/Q2).** `TranscriptionPipeline`
+  returns unwrapped (`finishTranscription`/`polish`; the
+  `callerPackage` parameter drops out). `VoiceSessionController` wraps the
+  success text once before `recordSessionOutcome`/`deliver` with
+  `settings.wrapWidthFor(sessionCallerPackage)` — global for `null`/unknown,
+  per-app override when known, **UNCHANGED for the own package**
+  (`LlmTargetPolicy.forcesRaw` as predicate; Q2: Workbench fields and own
+  Settings text fields remain unwrapped). `sessionCallerPackage` follows the
+  `sessionForcedRaw` lifecycle (reset in `beginRecording`, not in
+  `finally`/Cancel/Flush). `pendingResult`/held delivery inherit the wrapped
+  text; `session.json.finalText` shows it. Workbench display and
+  `DictationStore` remain unwrapped; `WorkbenchActivity.deliver` wraps
+  globally once for the clipboard, the four share paths wrap the payload
+  globally once (chooser and direct, fallback without double wrap). **New
+  behaviour:** Copy/Share Polished wrap for the first time (previously unwrapped).
+  Recovery/leftover stores unwrapped; no migration.
 
-## 2026-12-17: #295 — Workbench-Design: Ein-Pillen-Raw-Leiste, Seitenfarbe statt Grün, Option A, neue Icons, Raw-Löschen, Tabellen-Icon
+## 2026-12-17: #295 — Workbench design: one-pill raw bar, page colour instead of green, option A, new icons, raw deletion, table icon
 
-> **Teile abgelöst durch #302 (2026-12-19):** Maske jetzt `?android:attr/colorBackground` (Theme-Default, Root ohne Background), eine Leiste, `raw_bar_trash`/`DictationStore.delete` gelöscht, Reihenfolge mit `raw_bar_promote`/`raw_bar_copy`, Promote-Icon U+21EF; die Ein-Pillen-Struktur, `ui/FlexRow`, Icons (außer `ic_promote`) und die IME-Leiste bleiben.
+> **Parts superseded by #302 (2026-12-19):** mask now `?android:attr/colorBackground` (theme default, root without background), one bar, `raw_bar_trash`/`DictationStore.delete` deleted, order with `raw_bar_promote`/`raw_bar_copy`, promote icon U+21EF; the one-pill structure, `ui/FlexRow`, icons (except `ic_promote`) and the IME bar remain.
 
-Der Owner hat die Skizzen in `docs/design/ui/` (`workbench.html.sketch`/`workbench.css.sketch`)
-als fertige Spezifikation freigegeben (Owner-Plan aus der Design-Session). Umsetzung:
+The owner approved the sketches in `docs/design/ui/` (`workbench.html.sketch`/`workbench.css.sketch`)
+as a finished specification (owner plan from the design session). Implementation:
 
-- **Raw-Leiste = EINE Pille `raw_bar_one_pill`.** Äußerer `raw_bar_top` ist ein
-  `FrameLayout` mit der opaken Seitenfarbe `@color/surface` als Sticky-Maske und
-  Padding 8/4 dp; darin genau eine Pille `raw_bar_one_pill` (`ui/FlexRow`,
-  `app:flexWrap="true"`) mit flachen 48-dp-Kindern in Skizzen-Reihenfolge:
-  Toggle · Language (`wrap_content`, `minWidth 56dp`, Ellipsis) · Wrap-Spinner
+- **Raw bar = ONE pill `raw_bar_one_pill`.** The outer `raw_bar_top` is a
+  `FrameLayout` with the opaque page colour `@color/surface` as sticky mask and
+  padding 8/4 dp; inside it exactly one pill `raw_bar_one_pill` (`ui/FlexRow`,
+  `app:flexWrap="true"`) with flat 48-dp children in sketch order:
+  Toggle · Language (`wrap_content`, `minWidth 56dp`, ellipsis) · Wrap spinner
   (48 dp) · `raw_bar_trash` · Copy · Polish · Share-Pick · Share-Direct.
-  `WorkbenchBarPolicy.twoRows`, die Zeilen-Module `workbench_bar_raw_head.xml`/
-  `workbench_bar_raw_actions.xml` und `SharePair.distributeAsColumns` sind
-  gelöscht; die reine Arithmetik lebt in `ui/FlexRowPolicy` (`rows` = Division
-  der Zeilen, `positions`/`gaps` = Ganzzahl-`space-between` mit außen→innen
-  verteiltem Rest und Tie-Break linke mittlere Lücke). Die Divisions- und
-  Palindrome-Zahlentests stehen in `FlexRowPolicyTest`.
-- **Polished-Leiste Option A.** `ui/FlexRow` (`app:flexWrap="false"`),
-  `justify-content: space-between`, drei feste 48-dp-Quadrate, Share-Paar als
-  das eine Modul `workbench_bar_share.xml` (wrap_content, 96 dp); keine
-  `0dp`/Gewicht-Spalten mehr.
-- **Kein Grün, keine Pille.** Beide Leisten maskieren in `@color/surface`
-  (Q1: optisch transparent wie die Seite, aber opak gegen durchscrollenden
-  Inhalt); `accent_pill.xml` und die Rollen `pill_accent`/`pill_content` sind
-  gelöscht. Icon-/Feld-Tint und Sprach-/Wrap-Text sind die Theme-Textrolle
-  `?android:attr/textColorPrimary`; `SurfacePaletteContrastTest` pinnt die
-  Theme-Paare auf `surface`/`surface_card` und die Verdrahtung.
-- **Trennstriche.** Gemeinsamer `ui/RowDividerPainter` (1 dp × 20 dp
-  `@color/recording_divider`, vertikal mittig in der Zeile, horizontal in der
-  Lücke zwischen sichtbaren Nachbarn derselben Zeile); `ui/FlexRow` und
-  `ui/DividedRow` (Share-Modul) nutzen ihn. Nie zwischen Zeilen.
-- **Neue Icons.** `ic_copy` (zwei überlappende abgerundete Rechtecke, Outline),
-  `ic_share` (runde Drei-Knoten), `ic_delete_outline` (sauberer Outline-Papierkorb
-  mit Deckel/Griff, weiter 24 dp/1.6, ohne eigenen Tint — alle geteilten
-  Nutzungsstellen tinten am Usage-Site: IME `@color/recording_icon_tint`, beide
-  Workbench-Leisten und `item_manage_language.xml:delete_button`
-  `?android:attr/textColorPrimary`, Dropdown-Zeile per Code
-  `delete.imageTintList = label.textColors`; `DeleteIconTintPolicyTest` pinnt
-  das), `ic_polish` (24 dp, EIN aufrechter vierzackiger Stern; die
-  180°-Drehung an `raw_bar_polish` entfällt), Papierflieger in `ic_send`
-  (`#FF000000`, IME tintet am Usage-Site) und `ic_share_target_placeholder`
+  `WorkbenchBarPolicy.twoRows`, the row modules `workbench_bar_raw_head.xml`/
+  `workbench_bar_raw_actions.xml` and `SharePair.distributeAsColumns` are
+  deleted; the pure arithmetic lives in `ui/FlexRowPolicy` (`rows` = division
+  of the rows, `positions`/`gaps` = integer `space-between` with remainder
+  distributed outside→inside and tie-break left middle gap). The division and
+  palindrome number tests are in `FlexRowPolicyTest`.
+- **Polished bar option A.** `ui/FlexRow` (`app:flexWrap="false"`),
+  `justify-content: space-between`, three fixed 48-dp squares, share pair as
+  the one module `workbench_bar_share.xml` (wrap_content, 96 dp); no
+  `0dp`/weight columns any more.
+- **No green, no pill.** Both bars mask in `@color/surface`
+  (Q1: visually transparent like the page, but opaque against scrolling-through
+  content); `accent_pill.xml` and the roles `pill_accent`/`pill_content` are
+  deleted. Icon/field tint and language/wrap text are the theme text role
+  `?android:attr/textColorPrimary`; `SurfacePaletteContrastTest` pins the
+  theme pairs to `surface`/`surface_card` and the wiring.
+- **Dividers.** Shared `ui/RowDividerPainter` (1 dp × 20 dp
+  `@color/recording_divider`, vertically centred in the row, horizontally in
+  the gap between visible neighbours of the same row); `ui/FlexRow` and
+  `ui/DividedRow` (share module) use it. Never between rows.
+- **New icons.** `ic_copy` (two overlapping rounded rectangles, outline),
+  `ic_share` (round three-node), `ic_delete_outline` (clean outline trash can
+  with lid/handle, still 24 dp/1.6, no own tint — all shared usage sites tint
+  at the usage site: IME `@color/recording_icon_tint`, both
+  Workbench bars and `item_manage_language.xml:delete_button`
+  `?android:attr/textColorPrimary`, dropdown row via code
+  `delete.imageTintList = label.textColors`; `DeleteIconTintPolicyTest` pins
+  this), `ic_polish` (24 dp, ONE upright four-pointed star; the
+  180° rotation at `raw_bar_polish` drops out), paper plane in `ic_send`
+  (`#FF000000`, IME tints at the usage site) and `ic_share_target_placeholder`
   (untinted, `@color/text_primary_enabled`).
-- **`raw_bar_trash`.** Tap zeigt nur den Toast-Hinweis
+- **`raw_bar_trash`.** Tap only shows the toast hint
   `workbench_delete_dictation_hint` („Touch and hold this button to delete the
-  whole dictation."), löscht nie; Long-Press löscht das GESAMTE Diktat
-  (Raw + Polished + gespeicherter Eintrag) sofort, ohne Dialog/Undo.
+  whole dictation."), never deletes; long-press deletes the WHOLE dictation
+  (Raw + Polished + stored entry) immediately, without dialog/undo.
   Content-Description/Tooltip: `workbench_delete_dictation` („Delete the whole
-  dictation — touch and hold"). `DictationStore.delete(id)` neu; Enable
-  `deleteDictation = hasRaw && !polishing` (leerer Compose-Slot/Leftover/Polish
-  disabled); im Compose-Slot nur in-memory leeren (Seite bleibt), gespeichert
-  `store.delete(id)` + `reload(Selection.Stored(id))` → `applyPages`-Fallback
-  auf frischen Compose-Slot; Take/Controller bleiben unberührt.
-- **IME-Workbench-Icon.** Tabellen-Silhouette (`table.svg` /
-  `ic_workbench-variant-table.xml`, 24×24, eine Füllfarbe,
-  `ic_workbench.xml` mit `android:tint="@color/recording_icon_tint"`); löst
-  Variante C (Ablage) ab. **Abgelöst durch #306 (2026-12-19):** aktive Variante
-  ist **tools** (`variant-tools.svg` / `ic_workbench-variant-tools.xml`, das
-  vom Owner gelieferte Werkzeug-SVG, auf 24×24 normalisiert; `ic_workbench.xml`
-  mit `android:tint="@color/recording_icon_tint"`).
+  dictation — touch and hold"). `DictationStore.delete(id)` new; enable
+  `deleteDictation = hasRaw && !polishing` (empty compose slot/leftover/polish
+  disabled); in the compose slot only clear in memory (page remains), stored
+  `store.delete(id)` + `reload(Selection.Stored(id))` → `applyPages` fallback
+  to fresh compose slot; take/controller remain untouched.
+- **IME Workbench icon.** Table silhouette (`table.svg` /
+  `ic_workbench-variant-table.xml`, 24×24, one fill colour,
+  `ic_workbench.xml` with `android:tint="@color/recording_icon_tint"`); replaces
+  variant C (tray). **Superseded by #306 (2026-12-19):** active variant
+  is **tools** (`variant-tools.svg` / `ic_workbench-variant-tools.xml`, the
+  tool SVG supplied by the owner, normalised to 24×24; `ic_workbench.xml`
+  with `android:tint="@color/recording_icon_tint"`).
 
-**Abgelöst** sind die Leisten-Regeln aus #270/#291 (grüne `accent_pill`,
-vier/„drei Leisten gleich"), #265 (`WorkbenchBarPolicy.twoRows`, Spalten,
-`DividedRow` als Pillen-Wurzel) und der #288-Zeilenmodul-Zuschnitt; das
-Tipp-Modell (#288 Q1), die #291-Trennstrich-View und das Kleben bleiben.
+**Superseded** are the bar rules from #270/#291 (green `accent_pill`,
+four/„three bars equal"), #265 (`WorkbenchBarPolicy.twoRows`, columns,
+`DividedRow` as pill root) and the #288 row-module cut; the tap model (#288 Q1),
+the #291 divider view and sticking remain.
 
-## 2026-12-16: #291 — ZWEI Leisten plus fetter Trennstrich: die Naht-Leiste fällt, alle Funktionen bleiben per Icon erreichbar
+## 2026-12-16: #291 — TWO bars plus bold divider: the seam bar falls, all functions remain reachable by icon
 
-> **Leisten-Regeln abgelöst durch #295/#302; #291 Q7 („einziger Trenner-View") ist durch #302 Q3 abgelöst:** Feldtrenner plus zwei 2-dp-Hairlines an der oberen Leiste.
+> **Bar rules superseded by #295/#302; #291 Q7 („einziger Trenner-View") is superseded by #302 Q3:** field divider plus two 2-dp hairlines on the top bar.
 
-> **Leisten-Regeln abgelöst durch #295 (2026-12-17): Ein-Pillen-Raw-Leiste, Seitenfarbe statt Grün, Option A, neue Icons, Raw-Löschen, Tabellen-Icon.**
+> **Bar rules superseded by #295 (2026-12-17): one-pill raw bar, page colour instead of green, option A, new icons, raw deletion, table icon.**
 
-Der Owner hat die mittlere Leiste entfernt haben wollen („Werkbank: Mittelstreifen
-entfernt") und eine Icon-Prüfung verlangt. Die #288-Naht-Leiste war eine
-Dublette (Raw-Kopf + Raw-Aktionen + die zwei Polished-Aktionen ✕/⇧); nach ihrem
-Wegfall trägt die Seite **zwei** Leisten:
+The owner wanted the middle bar removed („Werkbank: Mittelstreifen
+entfernt") and demanded an icon check. The #288 seam bar was a
+duplicate (raw head + raw actions + the two polished actions ✕/⇧); after its
+removal the page carries **two** bars:
 
-- **Zwei Leisten, ein Trennstrich.** `raw_bar_top` (Raw: Zugriff · Sprache ·
-  Umbruch · ✦ · Copy · Teilen-Paar) und `polished_bar_bottom` (Polished:
-  ✕ · ⇧ · Copy · Teilen-Paar) — dazwischen `workbench_field_divider`, ein
-  `View` mit 4 dp Höhe, `@color/recording_divider`, vollem Inhaltsmaß innerhalb
-  des 16-dp-Randes und 8 dp Margin oben/unten (Owner-Beschluss Q1), in jedem
-  Zustand sichtbar. Gelöscht: `workbench_bar_middle.xml`, `ui/PolishedActions`,
-  `ui/RawBar(extraColumns)`, die Spiegelung von Sprache/Umbruch/`sharePairs` auf
-  eine zweite Leiste.
-- **Kleben neu hergeleitet (Q4).** Raw-Bereich = [Oberkante `raw_bar_top`,
-  Oberkante Trennstrich], nur oben klebend; Polished-Bereich = [Unterkante
-  Trennstrich, Unterkante `polished_bar_bottom`], nur unten klebend;
-  `heldBars = 1` beidseitig (seit #291 Pflichtparameter, kein Default `= 2`
-  mehr); `pinBars` nimmt beide Leisten optional. Der Trennstrich liegt zwischen
-  den Bereichen, die untere Leiste liegt nie auf ihm. Beim Raw-Editieren ist
-  `bottomOccupied = 0` — nicht weil `bottomTranslation` dort 0 liefert, sondern
-  weil keine Raw-Unterleiste mehr existiert und die Polished-Leiste höchstens
-  bis zur Trennstrich-Unterkante steigt.
-- **FieldToggle ohne `belowField` (Q5, Haus-Praxis).** Die 2-Fall-Regel
-  (`rotation(expanded)`: zu −90°, offen 0°) ersetzt vier Chevron-Fälle; der
-  180°-Zweig und `RawBar.setExpanded(expanded, belowField)` fallen.
-- **Icon-Prüfung bestanden.** Jede Funktion hat eine erreichbare Kontrolle in
-  der oberen oder unteren Leiste (bzw. den unveränderten Dropdowns/Leftover-
-  Buttons); entfallen sind ausschließlich die Dubletten der Naht-Leiste. Ein
-  Layout-Pin in `WorkbenchLayoutPolicyTest` listet die verbleibenden
-  Aktions-Ids beider Leisten; die Regel „keine Trenner-Views" bleibt für
-  Leisten-Zeilen und pinnt als einzige Ausnahme
+- **Two bars, one divider.** `raw_bar_top` (Raw: access · language ·
+  wrap · ✦ · Copy · share pair) and `polished_bar_bottom` (Polished:
+  ✕ · ⇧ · Copy · share pair) — between them `workbench_field_divider`, a
+  `View` with 4 dp height, `@color/recording_divider`, full content width within
+  the 16-dp margin and 8 dp margin top/bottom (owner decision Q1), visible in every
+  state. Deleted: `workbench_bar_middle.xml`, `ui/PolishedActions`,
+  `ui/RawBar(extraColumns)`, the mirroring of language/wrap/`sharePairs` to
+  a second bar.
+- **Sticking newly derived (Q4).** Raw area = [top edge `raw_bar_top`,
+  top edge divider], sticking only at the top; Polished area = [bottom edge
+  divider, bottom edge `polished_bar_bottom`], sticking only at the bottom;
+  `heldBars = 1` on both sides (mandatory parameter since #291, no default `= 2`
+  any more); `pinBars` takes both bars optionally. The divider lies between
+  the areas, the lower bar never lies on it. While editing Raw,
+  `bottomOccupied = 0` — not because `bottomTranslation` returns 0 there, but
+  because no raw lower bar exists any more and the Polished bar rises at most
+  to the divider bottom edge.
+- **FieldToggle without `belowField` (Q5, house practice).** The 2-case rule
+  (`rotation(expanded)`: closed −90°, open 0°) replaces four chevron cases; the
+  180° branch and `RawBar.setExpanded(expanded, belowField)` drop out.
+- **Icon check passed.** Every function has a reachable control in
+  the upper or lower bar (or the unchanged dropdowns/leftover
+  buttons); only the duplicates of the seam bar are gone. A layout pin in
+  `WorkbenchLayoutPolicyTest` lists the remaining action IDs of both bars; the
+  rule "no divider views" remains for bar rows and pins as the only exception
   `containsExactly("@+id/workbench_field_divider")` (Q7).
-- **Design (Q1/Q2).** Skizzen aktualisiert (`<divider id="workbench_field_divider">`,
-  sieben einmalige Raw-Ids von `class` auf `id`), `workbench.html` neu
-  abgeleitet, Galerie-Kachel „2 Leisten + Strich", README-Vokabular `divider`.
+- **Design (Q1/Q2).** Sketches updated (`<divider id="workbench_field_divider">`,
+  seven one-off raw IDs from `class` to `id`), `workbench.html` newly derived,
+  gallery tile „2 Leisten + Strich", README vocabulary `divider`.
 
-**Abgelöst:** der #288-Eintrag unten bleibt Historie; seine Naht-Leiste
-(`raw_bar_middle`), `ui/PolishedActions`, `ui/RawBar(extraColumns)` und
-`heldBars = 2` sind mit #291 gestrichen.
+**Superseded:** the #288 entry below remains history; its seam bar
+(`raw_bar_middle`), `ui/PolishedActions`, `ui/RawBar(extraColumns)` and
+`heldBars = 2` were struck with #291.
 
-## 2026-12-13: #288 — DREI Leisten statt vier: die Felder TEILEN die Leiste an der Naht, und Polished klappt per Tipp auf seinen Text
+## 2026-12-13: #288 — THREE bars instead of four: the fields SHARE the bar at the seam, and Polished expands on tap on its text
 
-> **Abgelöst durch #291 (2026-12-16): die Naht-Leiste ist weg — zwei Leisten plus fetter Trennstrich; der Rest dieses Eintrags (Polished per Tipp, flache Seite) bleibt in Kraft.**
+> **Superseded by #291 (2026-12-16): the seam bar is gone — two bars plus bold divider; the rest of this entry (Polished on tap, flat page) remains in force.**
 
-Der Owner hat die Workbench in `docs/design/ui/workbench-georg.html` und
-`workbench-overview.html` „flattened und de-tangled" (beide seit `c32e1b5`
-versioniert; **2026-12-13 entfernt — die Skizze gelöscht, das Strukturdokument
-lebt als Skizzen-Paar `workbench.html.sketch`/`workbench.css.sketch` weiter, das
-Abbild `workbench.html` ist daraus abgeleitet**) und dazu entschieden: **„follow mock-up: no toggle for polished.
+The owner had the Workbench in `docs/design/ui/workbench-georg.html` and
+`workbench-overview.html` „flattened und de-tangled" (both versioned since `c32e1b5`;
+**removed 2026-12-13 — the sketch deleted, the structure document lives on as sketch pair
+`workbench.html.sketch`/`workbench.css.sketch`, the image `workbench.html` is derived from it**)
+and decided: **„follow mock-up: no toggle for polished.
 New behavior of the polished text field: a tap into textfield toggles. For the
 raw textfield: A tap toggles-open. Hence we need an icon to toggle-close for
-raw."** Drei Entscheidungen tragen das:
+raw."** Three decisions carry this:
 
-- **Eine Naht-Leiste, drei Leisten pro Seite.** Statt vier Leisten (Raw oben +
-  unten, Polished oben + unten, #255) trägt die Naht EINE Leiste
-  (`raw_bar_middle`, `layout/workbench_bar_middle.xml`): die Raw-Kopfzeile
-  (Zugriff · Sprache · Umbruch), die Raw-Aktionen (✦ · Kopieren ·
-  Teilen-PAAR — es ist das Raw-Paar) **plus** die zwei Polished-Aktionen ✕ und
-  ⇧ (`middle_bar_trash`/`middle_bar_promote`, `ui/PolishedActions`). Das
-  Raw-Pill ist dafür in zwei Zeilen-Module zerlegt
-  (`workbench_bar_raw_head.xml` / `workbench_bar_raw_actions.xml`), weil die
-  Naht-Leiste BEIDE wiederverwendet — eine Definition je Zeile, eingebunden
-  statt kopiert. Sechs gleiche Spalten auf Zeile 2: die Aktions-Zeile trägt
-  Gewicht 4, ✕ und ⇧ je 1; `ui/RawBar(extraColumns = …)` zählt sie in
-  `fixedPx`, damit neun Slots nie in EINE Zeile gequetscht werden.
-- **Polished hat keinen Schalter mehr — der Tipp ist der Schalter.** Der
-  `polished_bar_toggle` fällt überall weg (Layout, `ui/PolishedBar`, Mockup,
-  Tests); `ic_field_polished.xml` und `workbench_polished_toggle_desc` werden
-  gelöscht (Präzedenz `ic_keyboard.xml` in #155). Das offene Polished-`TextView`
-  bekommt einen Klick-Listener (`togglePolishedFromField` →
-  `toggleSection(isRaw = false)`); die zugeklappte Vorschau bleibt der Weg hinein
-  (#258). **Raw klappt nur AUF:** `openFromPreview(isRaw = true)` bleibt
-  unverändert, und `workbench_raw` bekommt bewusst KEINEN Listener — ein Tipp
-  ins offene Feld ist der Cursor. Raw behält darum seinen Zuklapp-Knopf
-  (`raw_bar_toggle`) in der oberen UND in der Naht-Leiste.
-- **Eine Sektion, hergeleitete Klebe-Grenzen (Q8 = M1, eigener zweiter Commit).**
-  Die zwei Container `workbench_raw_section`/`workbench_polished_section`
-  entfallen; `ui/StickyBars` bekommt seine Grenzen pro Feld aus den
-  Leistenpositionen (`rangeTop = pageTopOf(bar)`,
-  `rangeHeight = pageTopOf(unten) + höhe − rangeTop`), und `heldBars` sagt der
-  Arithmetik, wie viele Leisten ein Bereich hält (Raw zwei, Polished eine).
-  `pinBars` nimmt einen optionalen oberen Balken (`null` für Polished). Die
-  Zahlen sind identisch (vier Gleichungen im Plan §4.2); der sichtbare Gewinn
-  ist null, der Nutzen ist Modellhygiene — deshalb als eigener, einzeln
-  revertierbarer Commit.
+- **One seam bar, three bars per page.** Instead of four bars (Raw top +
+  bottom, Polished top + bottom, #255) the seam carries ONE bar
+  (`raw_bar_middle`, `layout/workbench_bar_middle.xml`): the raw head row
+  (access · language · wrap), the raw actions (✦ · Copy ·
+  share PAIR — it is the raw pair) **plus** the two Polished actions ✕ and
+  ⇧ (`middle_bar_trash`/`middle_bar_promote`, `ui/PolishedActions`). The
+  raw pill is split into two row modules for this
+  (`workbench_bar_raw_head.xml` / `workbench_bar_raw_actions.xml`), because the
+  seam bar reuses BOTH — one definition per row, included
+  instead of copied. Six equal columns on row 2: the action row carries
+  weight 4, ✕ and ⇧ each 1; `ui/RawBar(extraColumns = …)` counts them in
+  `fixedPx` so nine slots are never squeezed into ONE row.
+- **Polished no longer has a switch — the tap is the switch.** The
+  `polished_bar_toggle` drops out everywhere (layout, `ui/PolishedBar`, mockup,
+  tests); `ic_field_polished.xml` and `workbench_polished_toggle_desc` are
+  deleted (precedent `ic_keyboard.xml` in #155). The open Polished `TextView`
+  gets a click listener (`togglePolishedFromField` →
+  `toggleSection(isRaw = false)`); the collapsed preview remains the way in
+  (#258). **Raw only opens:** `openFromPreview(isRaw = true)` remains
+  unchanged, and `workbench_raw` deliberately gets NO listener — a tap
+  into the open field is the cursor. Raw therefore keeps its close button
+  (`raw_bar_toggle`) in the upper AND in the seam bar.
+- **One section, derived sticky bounds (Q8 = M1, own second commit).**
+  The two containers `workbench_raw_section`/`workbench_polished_section`
+  drop out; `ui/StickyBars` gets its bounds per field from the
+  bar positions (`rangeTop = pageTopOf(bar)`,
+  `rangeHeight = pageTopOf(bottom) + height − rangeTop`), and `heldBars` tells
+  the arithmetic how many bars an area holds (Raw two, Polished one).
+  `pinBars` takes an optional top bar (`null` for Polished). The
+  numbers are identical (four equations in plan §4.2); the visible gain
+  is zero, the benefit is model hygiene — therefore as its own, individually
+  revertible commit.
 
-**M1 umgesetzt (zweiter Commit, 2026-12-13).** Die zwei Container sind weg:
-`workbench_content` trägt die flache Reihenfolge bar · Vorschau · Feld ·
-Naht-Leiste · Vorschau · Feld · `0dp`-Spacer · Leiste, der 8-dp-Abstand sitzt
-auf `raw_bar_top`, und die zwei Sektions-Layout-Listener sind EIN Listener auf
-`workbench_content` (die Applies rufen `applyStickyBars()` zusätzlich explizit).
-`pinBars` nimmt Bereiche statt Container, `scrollRawToCaret` liest
-`pageTopOf(rawTop.view)`/`pageTopOf(rawMiddle.view)`, und die
-`InefficientWeight`/`NestedWeights`-Suppressionen fallen mit der Sektion. Die
-Gerätepunkte 6/7 (Kleben, kurze Seite) sind der Abnahmebeleg genau dieses
-Commits; kippt dort etwas, wird er zurückgenommen statt in Commit 1 geflickt.
+**M1 implemented (second commit, 2026-12-13).** The two containers are gone:
+`workbench_content` carries the flat order bar · preview · field ·
+seam bar · preview · field · `0dp` spacer · bar, the 8-dp gap sits
+on `raw_bar_top`, and the two section layout listeners are ONE listener on
+`workbench_content` (the applies call `applyStickyBars()` additionally explicitly).
+`pinBars` takes areas instead of containers, `scrollRawToCaret` reads
+`pageTopOf(rawTop.view)`/`pageTopOf(rawMiddle.view)`, and the
+`InefficientWeight`/`NestedWeights` suppressions fall with the section. The
+device points 6/7 (sticking, short page) are the acceptance evidence of exactly this
+commit; if something tips there, it is reverted instead of patched in commit 1.
 
-**Unberührt:** Kopf und Stempel (Q7: die `<bar>`/`<summary>`-Form der
-overview-Datei ist Struktur, keine Pille), der #279-Vorschau-Deckel, die
-Chevron-Regel, das IME, `app/lint.xml`.
+**Untouched:** header and stamp (Q7: the `<bar>`/`<summary>` form of the
+overview file is structure, not a pill), the #279 preview cap, the
+chevron rule, the IME, `app/lint.xml`.
 
-**Owner-Skizzen sind keine Abbilder.** `scripts/check-ui-mockup.py` prüft seit
-#288 die MENGE DER GALERIE (`<nav class="tiles">` in `docs/design/ui/index.html`)
-statt `Path.glob('*.html')`: die zwei Owner-Skizzen bleiben versioniert und
-werden nicht id-geprüft, WIP-Dateien machen den Gate nicht mehr rot (#289), und
-eine Skizzen-Zeile meldet jede HTML-Datei ohne Galerie-Eintrag (Exit 2 bei
-fehlender/leerer Galerie). Der Testfall dazu steht in
-`scripts/check_ui_mockup_test.py` und läuft im pre-push.
+**Owner sketches are not images.** `scripts/check-ui-mockup.py` has checked since
+#288 the SET OF THE GALLERY (`<nav class="tiles">` in `docs/design/ui/index.html`)
+instead of `Path.glob('*.html')`: the two owner sketches remain versioned and
+are not ID-checked, WIP files no longer make the gate red (#289), and
+a sketch row reports every HTML file without a gallery entry (exit 2 on
+missing/empty gallery). The test case for this is in
+`scripts/check_ui_mockup_test.py` and runs in pre-push.
 
-## 2026-12-12: #279 — der Deckel der UNTEREN Vorschau ist der freie Platz bis zur Pille (Boden zwei Zeilen), nur wenn BEIDE Felder zugeklappt sind
+## 2026-12-12: #279 — the cap of the LOWER preview is the free space up to the pill (floor two lines), only when BOTH fields are collapsed
 
-> **Abgelöst durch #302 Q5 (2026-12-19):** gemeinsame Preview-Policy mit Sieben-Zeilen-Untergrenze in jedem collapsed-Zustand, gleichem Wachstum beider zugeklappter Felder, Rest bis Fensterunterkante (kein Boden mehr bis zur Pille — die untere Leiste ist weg).
+> **Superseded by #302 Q5 (2026-12-19):** shared preview policy with seven-line lower bound in every collapsed state, equal growth of both collapsed fields, rest down to the window bottom (no floor up to the pill any more — the lower bar is gone).
 
-Owner-Befund: zugeklappt und beide Texte lang stand das untere Feld entweder
-abgeschnitten hinter der unteren Pille oder ließ einen toten Streifen bis zur
-Pille stehen — beides Folge des fensterblinden Sieben-Zeilen-Deckels von #270.
-Der Auftrag: „das untere Feld nimmt so viel Platz, wie zwischen seinem Oberrand
+Owner finding: when collapsed and both texts long, the lower field was either
+cut off behind the lower pill or left a dead strip up to the
+pill — both consequences of the window-blind seven-line cap from #270.
+The assignment: „das untere Feld nimmt so viel Platz, wie zwischen seinem Oberrand
 und der Pille frei ist — nicht mehr (die Pille darf nicht rausgedrängt werden),
 nicht weniger (kein Abschneiden)."
 
-- **Eine Formel, beide Symptome.** `WorkbenchPreviewPolicy.bottomPreviewCapPx`
-  = freier Platz zwischen dem **Oberrand** der Polished-Vorschau (in
-  PAGE-Koordinaten, `pageTopOf`) und der Unterkante der unteren Pille
-  (Fensterhöhe − Oberrand − Pillenhöhe − Content-Rand), mindestens
-  `MIN_PREVIEW_LINES` (2) Zeilen. Auf hohem Fenster wächst die Vorschau damit
-  über sieben Zeilen (der tote Streifen schließt sich), auf kleinem schrumpft sie
-  (nichts verschwindet hinter der Pille); darunter greift der Boden, die Seite
-  scrollt wie zuvor und die Pille klebt am Fensterrand.
-- **Nur im Zustand „beide zugeklappt".** Das Gate sitzt im Activity-Code
-  (`!rawExpanded && !polishedExpanded` plus Guards `scrollRoot.height > 0` und
-  `polishedBottom.view.height > 0`), die Arithmetik in der Policy. Jeder andere
-  Zustand — und immer die obere (Raw-)Vorschau — bleibt beim Sieben-Zeilen-Deckel,
-  byte-gleich zu #270.
-- **Der Oberrand, nie die eigene Höhe.** Die Formel liest nur den Oberrand der
-  Vorschau, damit ist sie ein FIXPUNKT: ein zweiter Layout-Pass ändert den Wert
-  nicht. Der Oberrand ist die PAGE-Koordinate (Sektions-Top + Preview-Top) —
-  der section-relative `top` ist um alles oberhalb der Vorschau zu KLEIN, der
-  Deckel wäre entsprechend zu groß und würde die Pille genau rausdrängen. Der
-  Deckel folgt dem Fenster (Drehung, Tastatur zu), was die #270-Klausel „der Cap
-  kennt kein Fenster" für die untere Vorschau ausdrücklich zurücknimmt; für Raw
-  gilt sie weiter.
-- **Kein Nullwert.** `MaxHeightScrollView` liest 0 als UNGEDECKELT; die Policy
-  liefert deshalb nie 0 (Boden), und ein geänderter Deckel wird nur bei echter
-  Änderung geschrieben — plus das `requestLayout`, das er braucht, weil der
-  Scroller ihn erst im `onMeasure` liest.
-- **Trigger:** die Sektions-Layout-Listener rufen jetzt auch `applyPreviewHeights`
-  — sonst bliebe der Deckel nach einem Collapse/Expand bis zum nächsten Scroll
-  stehen (der Scroll-Root-Listener feuert bei reinem Kind-Wachstum nicht).
+- **One formula, both symptoms.** `WorkbenchPreviewPolicy.bottomPreviewCapPx`
+  = free space between the **top edge** of the Polished preview (in
+  PAGE coordinates, `pageTopOf`) and the bottom edge of the lower pill
+  (window height − top edge − pill height − content margin), at least
+  `MIN_PREVIEW_LINES` (2) lines. On a tall window the preview thus grows
+  beyond seven lines (the dead strip closes), on a small one it shrinks
+  (nothing disappears behind the pill); below that the floor applies, the page
+  scrolls as before and the pill sticks to the window edge.
+- **Only in the state „beide zugeklappt".** The gate sits in the Activity code
+  (`!rawExpanded && !polishedExpanded` plus guards `scrollRoot.height > 0` and
+  `polishedBottom.view.height > 0`), the arithmetic in the policy. Every other
+  state — and always the upper (Raw) preview — remains at the seven-line cap,
+  byte-identical to #270.
+- **The top edge, never its own height.** The formula reads only the top edge of
+  the preview, so it is a FIXPOINT: a second layout pass does not change the value.
+  The top edge is the PAGE coordinate (section top + preview top) —
+  the section-relative `top` is too SMALL by everything above the preview, the
+  cap would be correspondingly too large and would push the pill right out. The
+  cap follows the window (rotation, keyboard close), which explicitly retracts
+  the #270 clause „the cap knows no window" for the lower preview; for Raw
+  it still applies.
+- **No zero value.** `MaxHeightScrollView` reads 0 as UNCAPPED; the policy
+  therefore never returns 0 (floor), and a changed cap is only written on a real
+  change — plus the `requestLayout` it needs because the scroller only reads it
+  in `onMeasure`.
+- **Trigger:** the section layout listeners now also call `applyPreviewHeights`
+  — otherwise the cap would remain after a collapse/expand until the next scroll
+  (the scroll-root listener does not fire on pure child growth).
 
-## 2026-12-12: #271 — die Kurzfassung (KF) ist ein POLISH-Artefakt: ein Slot an die Sprache gebunden, `EXTRA_SUBJECT` beim Teilen, KF in der Overview-Zeile, editierbarer Prompt
+## 2026-12-12: #271 — the summary (KF) is a POLISH artefact: one slot tied to the language, `EXTRA_SUBJECT` on sharing, KF in the overview line, editable prompt
 
-> **Amendiert durch #302 Q6 (2026-12-19):** die Sichtbarkeits-/Sende-Bindung an die Spinner-Sprache fällt — die Summary bleibt bei Sprachwechsel sichtbar und wird weiter gesendet.
-> **Weiter amended durch #305 (2026-12-19):** die Wiederverwendung per `storedSummaryFor` entfällt (jedes ✦ erzeugt eine frische Summary), ein Raw-Edit/eine ersetzende Politur verwirft sie NICHT mehr, und die zwei sequenziellen Requests (Polish → Summary) werden durch EINEN kombinierten Request (`polishWithSummary`, mit Fallback) ersetzt; Promote und Long-Press-Clear behalten sie weiter.
+> **Amended by #302 Q6 (2026-12-19):** the visibility/sending binding to the spinner language falls — the summary remains visible on language change and is still sent.
+> **Further amended by #305 (2026-12-19):** reuse via `storedSummaryFor` drops out (every ✦ produces a fresh summary), a Raw edit/a replacing polish does NOT discard it any more, and the two sequential requests (Polish → Summary) are replaced by ONE combined request (`polishWithSummary`, with fallback); Promote and long-press clear still keep it.
 
-Der Owner hat den Erzeugungszeitpunkt verbindlich entschieden: **„1 × pro Sprache.
+The owner decided the generation timing bindingly: **„1 × pro Sprache.
 KF wird immer zugleich mit polish angefordert, wenn sich entweder der raw text
-geändert oder die Einstellung im Sprach-Spinner geändert haben."** Dazu die
-Überstimmung des Frage-Siebs: der Summary-Prompt **muss** in Manage Prompts
-editierbar sein, mit Reset-to-default wie die bestehenden Prompts.
+geändert oder die Einstellung im Sprach-Spinner geändert haben."** In addition the
+question sieve's overruling: the summary prompt **must** be editable in Manage Prompts,
+with reset-to-default like the existing prompts.
 
-- **Kein neuer Trigger.** Es gibt weiterhin genau einen Einstieg: `polishCurrent`
-  (das ✦ in der Raw-Leiste). Kein Auto-Polish (#176 bleibt), kein Aufruf aus
-  `render`/`updateChrome`/Watcher. Ein ✦-Tritt kostet jetzt **zwei** Requests,
-  **nacheinander** — die KF wird über das Polish-ERGEBNIS gebildet (der Text, der
-  geteilt würde), das ist nur sequenziell möglich. `polishing` bleibt über beide
-  Requests stehen; die gedimmte ✦-Alpha ist die ehrliche In-flight-Anzeige.
-- **Ein Slot, an die Sprache gebunden.** `Dictation.summary` +
-  `Dictation.summaryLanguage`; `null` als Sprache ist der legitime
-  „keep language"-Wert. Ein ✦ bei gleicher Sprache und vorhandener KF
-  **überspringt** den zweiten Call und schreibt den gespeicherten Wert wieder
-  („1× pro Sprache"). Text- oder Sprachwechsel erzeugt neu.
-- **Ein Schreibvorgang.** `DictationStore.applyPolish(id, polished, summary,
-  summaryLanguage)` schreibt beides in EINEM `update()` — ein `updatedAtMs`-Bump,
-  kein MRU-Sprung durch einen zweiten Schreibpfad (Risiko R3). Eine leere KF wird
-  als `null` gespeichert, nie als `""`; mit ihr fällt auch die Sprache weg.
-- **Invalidierung.** `updateRaw`, `updatePolished` und `clearPolished` löschen die
-  KF mit dem Polish-Slot (eine KF über Text, den es nicht mehr gibt, ist eine
-  Lüge). **Promote behält sie** — der Text ist unverändert, und Promote ist ein
-  Zug, kein neues Diktat (#208).
-- **Anzeige.** `WorkbenchStamp.overview(summary, parts)` ist rein: ohne KF
-  byte-gleich zu #188/#262, mit KF `"<KF> (21:48 · 570 words)"`. `summaryOf(page)`
-  zeigt sie nur auf einer `Stored`-Seite und nur, solange
-  `summaryLanguage == polishLanguage`; ein Sprachwechsel im Spinner blendet die
-  alte KF sofort aus (die Zeile repaintet in `chooseLanguage`). Das Layout bleibt
-  unverändert, eine lange KF bricht um.
-- **Teilen.** `ShareTarget.send(text, subject)` ist der EINE Intent-Bauer für
-  Chooser UND Direktversand (vorher baute `shareVisibleText` seinen Intent
-  selbst — Risiko R5); `directIntent`/`fallbackIntent` tragen das Subject
-  ebenfalls. `EXTRA_SUBJECT` nur, wenn eine nicht-leere KF existiert — kein
-  leerer Extra. Alle vier Aufrufstellen (Raw/Polished × Picker/Direkt) übergeben
-  `summaryOfShownPage()`; Leftover- und Clipboard-Pfad bekommen keins.
-- **Der Prompt.** `assets/prompts.json` bekommt `summary` (eine Zeile, ≤ 60
-  Zeichen, kein Markdown), `PromptStore.KEY_SUMMARY`/`summaryPrompt`; editierbar
-  über `SettingsDraft.summaryPrompt` → `SettingsValidation.apply`, mit eigenem
-  Reset-Knopf (sofortiger Store-Reset + gelöschter Draft-Eintrag, #212-Muster).
-  **Ein leerer Prompt ist der Aus-Schalter**: die Pipeline sendet dann nicht
-  (`TranscriptionPipeline.summarize` → Failure), es gibt keine KF und kein
-  Subject. `ConfigTransfer` braucht keine Änderung — die Prompt-Prefs reisen als
-  Ganzes.
-- **Bewusste Lücke (Risiko R1, dokumentiert statt kaschiert):** ohne ✦ gibt es
-  weder KF noch Titel. Wer das schließen will, braucht die Ablösung von #176
-  (automatisches Polieren) — eigenes Issue, nicht #271.
-- **Tests:** `WorkbenchStampTest` (Overview-Format), `DictationStoreTest`
-  (`applyPolish`, Invalidierung, Promote behält, Legacy-`null`),
-  `TranscriptionPipelineTest` (`summarize`: Prompt, Carrier, leer/offline/LAN/
-  kein Provider/leerer Prompt), `PromptsActivityTest`/`SettingsValidationTest`/
-  `PromptStoreTest`/`ConfigTransferTest` (dritter Prompt + Reset + Transfer),
-  `ShareTargetTest`/`WorkbenchShareTest` (Subject in Chooser **und** Direkt, kein
-  Extra ohne KF, Sprachbindung), `WorkbenchActivityTest` (ein KF-Request pro
-  Sprache, Polish-Fehler ⇒ kein KF-Request, KF-Fehler ⇒ still).
+- **No new trigger.** There is still exactly one entry: `polishCurrent`
+  (the ✦ in the raw bar). No auto-polish (#176 remains), no call from
+  `render`/`updateChrome`/watcher. One ✦ tap now costs **two** requests,
+  **one after the other** — the KF is formed from the polish RESULT (the text that
+  would be shared), which is only possible sequentially. `polishing` remains
+  during both
+  requests; the dimmed ✦ alpha is the honest in-flight indicator.
+- **One slot, tied to the language.** `Dictation.summary` +
+  `Dictation.summaryLanguage`; `null` as language is the legitimate
+  „keep language" value. A ✦ with the same language and an existing KF
+  **skips** the second call and writes the stored value again
+  („1× pro Sprache"). Text or language change regenerates.
+- **One write operation.** `DictationStore.applyPolish(id, polished, summary,
+  summaryLanguage)` writes both in ONE `update()` — one `updatedAtMs` bump,
+  no MRU jump through a second write path (risk R3). An empty KF is
+  stored as `null`, never as `""`; with it the language also drops out.
+- **Invalidation.** `updateRaw`, `updatePolished` and `clearPolished` delete the
+  KF together with the polish slot (a KF about text that no longer exists is a
+  lie). **Promote keeps it** — the text is unchanged, and Promote is a pull,
+  not a new dictation (#208).
+- **Display.** `WorkbenchStamp.overview(summary, parts)` is pure: without KF
+  byte-identical to #188/#262, with KF `"<KF> (21:48 · 570 words)"`. `summaryOf(page)`
+  shows it only on a `Stored` page and only as long as
+  `summaryLanguage == polishLanguage`; a language change in the spinner hides the
+  old KF immediately (the line repaints in `chooseLanguage`). The layout remains
+  unchanged, a long KF wraps.
+- **Sharing.** `ShareTarget.send(text, subject)` is the ONE intent builder for
+  chooser AND direct send (previously `shareVisibleText` built its intent
+  itself — risk R5); `directIntent`/`fallbackIntent` carry the subject
+  as well. `EXTRA_SUBJECT` only if a non-empty KF exists — no empty
+  extra. All four call sites (Raw/Polished × Picker/Direct) pass
+  `summaryOfShownPage()`; leftover and clipboard paths get none.
+- **The prompt.** `assets/prompts.json` gets `summary` (one line, ≤ 60
+  characters, no Markdown), `PromptStore.KEY_SUMMARY`/`summaryPrompt`; editable
+  via `SettingsDraft.summaryPrompt` → `SettingsValidation.apply`, with its own
+  reset button (immediate store reset + deleted draft entry, #212 pattern).
+  **An empty prompt is the off switch**: the pipeline then does not send
+  (`TranscriptionPipeline.summarize` → failure), there is no KF and no
+  subject. `ConfigTransfer` needs no change — the prompt prefs travel as a
+  whole.
+- **Deliberate gap (risk R1, documented instead of glossed over):** without ✦
+  there is neither KF nor title. Anyone who wants to close this needs the
+  replacement of #176 (automatic polishing) — its own issue, not #271.
+- **Tests:** `WorkbenchStampTest` (overview format), `DictationStoreTest`
+  (`applyPolish`, invalidation, promote keeps, legacy `null`),
+  `TranscriptionPipelineTest` (`summarize`: prompt, carrier, empty/offline/LAN/
+  no provider/empty prompt), `PromptsActivityTest`/`SettingsValidationTest`/
+  `PromptStoreTest`/`ConfigTransferTest` (third prompt + reset + transfer),
+  `ShareTargetTest`/`WorkbenchShareTest` (subject in chooser **and** direct, no
+  extra without KF, language binding), `WorkbenchActivityTest` (one KF request per
+  language, polish error ⇒ no KF request, KF error ⇒ silent).
 - **NO version bump (owner policy).**
 
-## 2026-12-11: #237 — die Design-Matrix bekommt eine budgetierte US-Modell-Lane (Owner-Freigabe)
+## 2026-12-11: #237 — the design matrix gets a budgeted US model lane (owner approval)
 
-Die Owner-Regel vom 2026-12-03 („keine Modelle amerikanischer Firmen") bleibt
-für jede Agent-Arbeit in Kraft. Für **diesen einen Lauf** hat der Owner am
-2026-12-11 eine budgetlimitierte Ausnahme freigegeben: die Design-Matrix #237
-darf zwei US-Bildfamilien einsetzen, weil die Matrix sonst nur CN/UK-Familien
-und keine US-Sicht hätte.
+The owner rule of 2026-12-03 („keine Modelle amerikanischer Firmen") remains
+in force for every agent task. For **this one run** the owner approved on
+2026-12-11 a budget-limited exception: the design matrix #237
+may use two US image families, because otherwise the matrix would have only CN/UK families
+and no US view.
 
-- **Umfang der Ausnahme:** ausschließlich der #237-Lauf (6 Familien × 4 Stile ×
-  3 App-Teile = 72 Artefakte), Raster-Lane `openai/gpt-image-2.5-sunburst`,
-  SVG-Code-Lane `gpt-5.6-terra` + `claude-sonnet-5.5` (beide via Cortecs).
-  Keine andere Agent-Arbeit, kein Produktionscode, keine Verallgemeinerung.
-- **Die Ausnahme ist befristet und gedeckelt:** harte Kappe 5 EUR kumuliert
-  (OpenRouter `data.usage` in USD + Cortecs `usage.cost` in EUR), gemessen vor
-  und nach jeder Zeile; bei Überschreitung bricht der Lauf ab und eskaliert.
-- **Die Preis-Grundlage ist gemessen, nicht geschätzt:** die Planungsnotizen
-  („Kosten 0", 0,041/0,035/0,012/0,080 $/Bild) sind überholt. Live am
-  2026-12-11 über `GET /api/v1/models/<id>/endpoints`: qwen 0,003 $/Bild,
-  Seedream 0,008 $/Bild, gpt-image token-bepreist (0,00003 $/Token),
-  Recraft token-bepreist (0,00001916… $/Token). Details in `CONVENTIONS.md`.
-- **Die Wahl bleibt beim Owner:** der Lauf produziert Anschauungsmaterial,
-  die Matrix ersetzt keine Produktentscheidung; erst die Owner-Wahl eröffnet
-  die Palette-Schicht (#238).
+- **Scope of the exception:** exclusively the #237 run (6 families × 4 styles ×
+  3 app parts = 72 artefacts), raster lane `openai/gpt-image-2.5-sunburst`,
+  SVG code lane `gpt-5.6-terra` + `claude-sonnet-5.5` (both via Cortecs).
+  No other agent task, no production code, no generalisation.
+- **The exception is time-limited and capped:** hard cap 5 EUR cumulative
+  (OpenRouter `data.usage` in USD + Cortecs `usage.cost` in EUR), measured before
+  and after every row; on excess the run aborts and escalates.
+- **The price basis is measured, not estimated:** the planning notes
+  („Kosten 0", 0.041/0.035/0.012/0.080 $/image) are outdated. Live on
+  2026-12-11 via `GET /api/v1/models/<id>/endpoints`: qwen 0.003 $/image,
+  Seedream 0.008 $/image, gpt-image token-priced (0.00003 $/token),
+  Recraft token-priced (0.00001916… $/token). Details in `CONVENTIONS.md`.
+- **The choice remains with the owner:** the run produces illustrative material,
+  the matrix replaces no product decision; only the owner choice opens
+  the palette layer (#238).
 
-## 2026-12-10: Feedback-Runde #270, Befund 13 — der On-Eintrag RUHT: beide Sektionen zugeklappt, keine Tastatur; die Tastatur kommt nur auf Owner-Aktion
+## 2026-12-10: Feedback round #270, finding 13 — the on-entry state RESTS: both sections collapsed, no keyboard; the keyboard comes only on owner action
 
-Der Owner am Gerät: der Eintritt (App-Start UND Re-Entry nach Back) zeigte beide Felder
-AUFgeklappt und hob sofort die Tastatur — zwei Aktionen, die er nie befohlen hatte. **Die
-Umkehr ist offiziell:** der #173-Entscheid 4 („entering the Workbench must show the soft
-keyboard" samt dem OxygenOS-Focus-Retry in `onWindowFocusChanged`) und der #189-Eintragsvertrag
-(„the visit starts with Raw expanded") sind WIDERRUFEN — Historie bleibt, die Texte stehen
-unten. Neu:
+The owner on device: entry (app start AND re-entry after Back) showed both fields
+OPEN and immediately raised the keyboard — two actions he had never ordered. **The
+reversal is official:** the #173 decision 4 („entering the Workbench must show the soft
+keyboard" along with the OxygenOS focus retry in `onWindowFocusChanged`) and the #189 entry contract
+(„the visit starts with Raw expanded") are REVOKED — history remains, the texts stand
+below. New:
 
-- **Der Eintritt ruht.** `onResume` macht NICHTS mehr zum Zustand: kein `setSectionExpanded`,
-  kein `requestFocus`, kein `revealSoftKeyboard`. `onWindowFocusChanged` ist mit dem Retry
-  ganz entfallen. Die Sektionen behalten, was sie hatten; ein frischer Besuch beginnt
-  ZUgeklappt (`rawExpanded`/`polishedExpanded` initial `false` — die #189-D15-Zeilen im
-  `wireActions`-Erzwingen sind gelöscht, der Initialwert ist der ganze Vertrag).
-- **Die Tastatur kommt nur noch auf Owner-Aktion:** ＋ (`newEntry()`, #173 decision 6), der
-  Vorschau-Tap (#258, `openFromPreview`) und ein gestarteter Take (`onRecordingStarted()`,
-  das Feld für die IME-Einfügung). Der D15-Auto-Start des EIGENEN IME im RecognitionService
-  ist unangetastet — nur die Workbench fordert nichts mehr von sich aus an.
-- **Der Zustand bleibt Besuchs-Besitz** (#189: nie persistiert, `setSectionExpanded` ändert
-  sich nur durch Owner-Aktion) — geändert hat nur, WO er beginnt: zugeklappt, nicht offen.
-  Der #270-Vorschau-Vertrag (Befunde 9+11) ist damit der Einstiegs-Zustand beider Felder.
-- **Test-Seam:** der `requestKeyboard`-Seam (#258) ist der beobachtbare Kanal;
-  `WorkbenchActivityTest` pinnt „onResume ohne vorherige Aktion → kein requestKeyboard,
-  beide Sektionen zu". Die alten Entry-Erwartungen (Chevrons, Platzhalter-Matrix,
-  Sticky-Geometrie, Vorschau-Taps) sind auf den neuen Vertrag gedreht.
+- **Entry rests.** `onResume` does NOTHING more about state: no `setSectionExpanded`,
+  no `requestFocus`, no `revealSoftKeyboard`. `onWindowFocusChanged` has dropped
+  entirely with the retry. The sections keep what they had; a fresh visit starts
+  COLLAPSED (`rawExpanded`/`polishedExpanded` initially `false` — the #189-D15 lines in
+  `wireActions` enforcing are deleted, the initial value is the whole contract).
+- **The keyboard comes only on owner action:** ＋ (`newEntry()`, #173 decision 6), the
+  preview tap (#258, `openFromPreview`) and a started take (`onRecordingStarted()`,
+  the field for IME insertion). The D15 auto-start of the own IME in RecognitionService
+  is untouched — only the Workbench no longer requests anything of its own accord.
+- **The state remains visit property** (#189: never persisted, `setSectionExpanded` changes
+  only through owner action) — only WHERE it starts has changed: collapsed, not open.
+  The #270 preview contract (findings 9+11) is thereby the entry state of both fields.
+- **Test seam:** the `requestKeyboard` seam (#258) is the observable channel;
+  `WorkbenchActivityTest` pins „onResume without prior action → no requestKeyboard,
+  both sections closed". The old entry expectations (chevrons, placeholder matrix,
+  sticky geometry, preview taps) are turned to the new contract.
 
-## 2026-12-10: Feedback-Runde #270, Befunde 9+11 — der Vorschau-Vertrag: BEIDE Felder EINE Regel, sieben Zeilen, der Daumen ist die Aufforderung, die Position lebt EINEN Seitenbesuch
+## 2026-12-10: Feedback round #270, findings 9+11 — the preview contract: BOTH fields ONE rule, seven lines, the thumb is the invitation, the position lives ONE page visit
 
-> **Abgelöst durch #302 Q5 (2026-12-19):** Sieben-Zeilen-Untergrenze bleibt, aber beide zugeklappten Vorschauen wachsen gleich bis zur natürlichen Texthöhe (Rest bis Fensterunterkante), ein offenes Feld gibt der zugeklappten den Rest, 2-Zeilen-Boden entfällt.
+> **Superseded by #302 Q5 (2026-12-19):** seven-line lower bound remains, but both collapsed previews grow equally up to natural text height (rest down to window bottom), one open field gives the collapsed one the rest, 2-line floor drops out.
 
-**[AMENDIERT 2026-12-12, #279 — für die UNTERE (Polished-)Vorschau und NUR im Zustand „beide
-zugeklappt": ihr Deckel ist der freie Platz zwischen ihrem Oberrand und der unteren Pille
-(Boden zwei Zeilen), sie wächst also über sieben Zeilen und folgt dem Fenster. Die obere
-(Raw-)Vorschau behält alles hier Geschriebene unverändert; der neue Eintrag oben trägt die
-Begründung.]**
+**[AMENDED 2026-12-12, #279 — for the LOWER (Polished) preview and ONLY in the state „beide
+zugeklappt": its cap is the free space between its top edge and the lower pill
+(floor two lines), so it grows beyond seven lines and follows the window. The upper
+(Raw) preview keeps everything written here unchanged; the new entry above carries the
+reason.]**
 
-Die zweite Befunde-Runde am selben Abnahmetag. Befund 9 (Black Screen auf ◀) war ein BUG,
-keine Entscheidung: der Band-Clip wurde im FALSCHEN Koordinatenraum gezeichnet (lokaler
-Space statt Content-Space — der Canvas eines Kindes ist vom Elternteil schon um −scrollY
-verschoben, `StableScrollView.draw` fängt ihn also in CONTENT-Koordinaten; der Clip
-`band + scrollY` war der Vertrag, live am opo bestätigt: scrollY 5891, Band 270..1146,
-Überlappung mit dem Viewport im falschen Space: keine — alles schwarz, die gepinnten
-Leisten eingeschlossen). **[RETIRED 2026-12-10, Befund 12: der Band-Clip als Ganzes ist
-seither stillgelegt (Owner-Entscheid B — die opaken Pillen sind die Maske); die
-Koordinatenraum-Diagnose bleibt als Fundgeschichte und als plattform-unabhängige Lektion
-in `pitfalls/workbench.md`.]** Befund 11 ist der Owner-Vertrag (Grilling 2026-12-10, FINAL) und
-revidiert Sandwich-Regel 7 (dort inline markiert):
+The second findings round on the same acceptance day. Finding 9 (black screen on ◀) was a BUG,
+not a decision: the band clip was drawn in the WRONG coordinate space (local
+space instead of content space — a child's canvas is already shifted by −scrollY by the parent,
+so `StableScrollView.draw` catches it in CONTENT coordinates; the clip
+`band + scrollY` was the contract, confirmed live on the opo: scrollY 5891, band 270..1146,
+overlap with the viewport in the wrong space: none — all black, the pinned
+bars included). **[RETIRED 2026-12-10, finding 12: the band clip as a whole has
+been dormant since then (owner decision B — the opaque pills are the mask); the
+coordinate-space diagnosis remains as find history and as a platform-independent lesson
+in `pitfalls/workbench.md`.]** Finding 11 is the owner contract (grilling 2026-12-10, FINAL) and
+revises sandwich rule 7 (marked inline there):
 
-- **Eine Regel für beide Felder (Owner: „beide gleich — eine Regel").** Zugeklappt zeigt
-  jedes Feld seine graue Vorschau, gedeckelt auf **7 umbrochene Layout-Zeilen** (Wrap-Zeilen,
-  keine harten Newlines), kürzerer Text natürliche Höhe, leer „None Yet". EIN Konstanten-Ort (abgelöst durch #333)
-  (`WorkbenchPreviewPolicy.PREVIEW_MAX_LINES`, die Arithmetik `capPx`), EIN Test-Pin
-  (`WorkbenchPreviewPolicyTest`, rein arithmetisch — `pitfalls/testing.md` verbietet die
-  Textmessung) — KEIN zweiter Knopf pro Feld. **(*#279: gilt für die OBERE Vorschau; die
-  untere bekommt im Zustand „beide zugeklappt" den freien Platz bis zur Pille — siehe der
-  Eintrag oben und `bottomPreviewCapPx`.*)**
-- **Innen scrollbar.** Der Raw-Vorschau-Mechanismus (#232 `MaxHeightScrollView`) ist jetzt
-  der für BEIDE: `workbench_polished_preview_scroll` hostet die Polished-Vorschau und ihren
-  Platzhalter (ein ScrollView trägt genau ein Kind), die Cap-Zuweisung läuft über die EINE
-  Funktion `WorkbenchActivity.applyPreviewHeights` (7 × Zeilenhöhe + das vertikale Padding
-  der Vorschau — *#279: für die untere Vorschau im zugeklappten Zustand stattdessen der freie
-  Platz bis zur Pille, Boden zwei Zeilen*).
-- **Der Daumen ist die Aufforderung.** `scrollbarFadingEnabled=false` (XML
-  `fadeScrollbars="false"`) an beiden Scrollern: solange gescrollt werden kann, bleibt der
-  Platform-Daumen sichtbar — seine Existenz sagt „da ist mehr". Kurzer Text hat keine
-  Scroll-Range, der Daumen zeichnet sich nie (kein Ausblend-Logik nötig).
-- **Die Scroll-Position lebt EINEN Seitenbesuch.** Layout-Churn, Tastatur auf/zu, Zu- und
-  Aufklappen desselben Feldes halten sie (der #244-`scrollTo(0,0)`-Beim-Zuklappen ist
-  gestorben); vergessen wird sie NUR beim Seitenwechsel (◀/▶/＋/neue Seite). Die Regel sitzt
-  in `render()` am Besuchs-Schlüssel (`currentId ?: currentSession ?: compose`) — ein
-  Re-Render derselben Seite (Polier-Ergebnis, Positions-Sync, Recovery-Rescan) hält die
-  Position, ein echter Seitenwechsel setzt beide Vorschauen auf den Kopf. Keine Persistenz
-  über Besuche.
-- **Die halbe/Fenster-Geometrie von #244 ist begraben** (`WorkbenchRawHeights` mit
-  `previewCapPx`/`fixedRowsPx` gelöscht): der Cap kennt kein Fenster, keine Tastatur, kein
-  anderes Feld — ein IME-Wechsel verschiebt ihn nicht (getestet). **(*#279: diese Klausel
-  gilt nur noch für die OBERE Vorschau; die untere plant im zugeklappten Zustand gegen den
-  freien Platz bis zur Pille und folgt damit dem Fenster — bewusste Rücknahme, nicht
-  Rückfall in #244: die Formel hängt am Oberrand, nicht an der eigenen Höhe.*)** Die offenen
-  Felder bleiben unangetastet (#267: so hoch wie ihr Text, die Seite scrollt — der
-  #257-Inset sitzt seit #270 auf dem Polished-Scroller, wie immer schon auf dem
-  Raw-Scroller).
+- **One rule for both fields (owner: „beide gleich — eine Regel").** Collapsed, each field shows
+  its grey preview, capped to **7 wrapped layout lines** (wrap lines,
+  no hard newlines), shorter text natural height, empty „None Yet". ONE constant place (superseded by #333)
+  (`WorkbenchPreviewPolicy.PREVIEW_MAX_LINES`, the arithmetic `capPx`), ONE test pin
+  (`WorkbenchPreviewPolicyTest`, purely arithmetic — `pitfalls/testing.md` forbids
+  text measurement) — NO second button per field. **(*#279: applies to the UPPER preview; the
+  lower one gets in the state „beide zugeklappt" the free space up to the pill — see the
+  entry above and `bottomPreviewCapPx`.*)**
+- **Scrollable inside.** The raw preview mechanism (#232 `MaxHeightScrollView`) is now
+  the one for BOTH: `workbench_polished_preview_scroll` hosts the Polished preview and its
+  placeholder (a ScrollView carries exactly one child), the cap assignment runs via the ONE
+  function `WorkbenchActivity.applyPreviewHeights` (7 × line height + the vertical padding
+  of the preview — *#279: for the lower preview in the collapsed state instead the free
+  space up to the pill, floor two lines*).
+- **The thumb is the invitation.** `scrollbarFadingEnabled=false` (XML
+  `fadeScrollbars="false"`) on both scrollers: as long as scrolling is possible, the
+  platform thumb remains visible — its existence says „da ist mehr". Short text has no
+  scroll range, the thumb never draws itself (no fading logic needed).
+- **The scroll position lives ONE page visit.** Layout churn, keyboard open/close, closing and
+  opening the same field keep it (the #244 `scrollTo(0,0)` on closing has died);
+  it is forgotten ONLY on page change (◀/▶/＋/new page). The rule sits
+  in `render()` at the visit key (`currentId ?: currentSession ?: compose`) — a
+  re-render of the same page (polish result, position sync, recovery rescan) keeps the
+  position, a real page change resets both previews to the top. No persistence
+  across visits.
+- **The half/window geometry of #244 is buried** (`WorkbenchRawHeights` with
+  `previewCapPx`/`fixedRowsPx` deleted): the cap knows no window, no keyboard, no
+  other field — an IME change does not shift it (tested). **(*#279: this clause
+  applies only to the UPPER preview; the lower one plans in the collapsed state against the
+  free space up to the pill and thus follows the window — deliberate retraction, not
+  relapse into #244: the formula hangs on the top edge, not on its own height.*)** The open
+  fields remain untouched (#267: as tall as their text, the page scrolls — the
+  #257 inset sits since #270 on the Polished scroller, as always on the
+  Raw scroller).
 
-## 2026-12-10: Feedback-Runde #270 — EINE blassgrüne Pille für alle vier Leisten, der Teilen-Dummy, ✦ auf 180°, dezente Glyphen
+## 2026-12-10: Feedback round #270 — ONE pale-green pill for all four bars, the share dummy, ✦ at 180°, subtle glyphs
 
-> **Abgelöst durch #295 (2026-12-17): die grüne `accent_pill` und die Rollen `pill_accent`/`pill_content` sind gelöscht (Leisten in `@color/surface`, Icons `?android:attr/textColorPrimary`); ✦ steht aufrecht (ein Stern). Der Teilen-Dummy bleibt (jetzt Papierflieger).**
+> **Superseded by #295 (2026-12-17): the green `accent_pill` and the roles `pill_accent`/`pill_content` are deleted (bars in `@color/surface`, icons `?android:attr/textColorPrimary`); ✦ stands upright (one star). The share dummy remains (now paper plane).**
 
-Die erste Owner-Abnahme-Runde zum fertigen Sandwich (die Abnahme ist die Session selbst) ergab
-sechs Befunde; sie laufen als EINE Issue mit 6-Punkte-Checkliste (#270), Commit `64cec85`.
-Diese Entscheidung revidiert Teile des Sandwich-Vertrags vom 2026-12-09 (Regeln 3, 4, 12, 13 —
-dort inline markiert).
+The first owner acceptance round on the finished sandwich (the acceptance is the session itself) yielded
+six findings; they run as ONE issue with a 6-point checklist (#270), commit `64cec85`.
+This decision revises parts of the sandwich contract of 2026-12-09 (rules 3, 4, 12, 13 —
+marked inline there).
 
-- **Alle 4 Leisten tragen DIESELBE Pille (Owner: „alle 4 Leisten in diesem grünton, aber etwas
-  blasser (mehr alpha). und alle 4 Leisten gleich").** Neu: `pill_accent` = das App-Icon-Grün
-  `#1B5E20` (`ic_launcher_background`) bei 30 % Alpha — die Pille ist ein TRANSPARENTER Ton über
-  der Seite, kein opaker Flächen-Akzent mehr; das Rot `#D50000`/#D32F2F (`accent_red`) und das
-  neutrale `neutral_pill` sind gelöscht. Die Inhaltsrolle heißt `pill_content` (hell `#404040`,
-  nacht `#C0C0C0`) und bleibt EXPLIZIT gepinnt — das Disabled-Dimming des Themes darf nie auf
-  die blassgrüne Pille (accent_on_red-Präzedenz #238). Kontrast wird auf dem KOMPOSIT über
-  `surface` gemessen (hell `#B1C2A8`: 5,50:1; nacht `#23341E`: 7,30:1); `SurfacePaletteContrastTest`
-  pinnt die Transparenz selbst als Design und rechnet mit `Contrast.compositeOver`.
-- **Der Teilen-Direkt-Slot verschwindet nie (Owner: „rechts neben den share icons fehlt … das
-  icon … bei ersten Mal brauchen wir da ein dummy").** Vor dem ersten Pick trägt der Chip den
-  Dummy `ic_share_target_placeholder` (abgerundetes App-Quadrat in `pill_content`, also
-  abgedunkelt), danach das echte, nie getinte Logo; Vergessen/Ladefehler fällt auf den Dummy
-  zurück, der Tap fällt ohne Ziel auf den Picker (Bestand). Konsequenz: das Paar spannt IMMER
-  zwei Spalten (Gewicht 2), die Raw-Pille plant mit fünf 48-dp-Fixspalten — „one column per
-  VISIBLE button" (#265) ist abgelöst. Das ist Wireframe E's Widerruf: E („vor dem ersten
-  Teilen kein Logo") galt nur bis zur ersten Geräte-Sichtung.
-- **Das ✦ steht auf 180°** (Owner-Bild: „der fette Stern also wird dann rechts, die beiden
-  kleinen sind dann übereinander links") — die #261-Vierteldrehung („das Schiff steigt") ist
-  widerrufen; Reine Anzeige, das Asset bleibt byte-identisch.
-- **Die Glyph-Skala des `WorkbenchIconButton` sinkt 1,5× → 1,2×** (Owner: „die svg icons wirken
-  sehr klobig … der diamant und die sprechblase haben eine schön dezente Größe"). Geschmackswert,
-  Owner-Urteil am Gerät steht aus.
-- **Explizit regular, wo das OEM-Skin fettete:** das geschlossene Spinner-Label
-  (`workbench_wrap_spinner_item.xml`) und das Raw-Editierfeld (`workbench_raw`) pinnen
-  `sans-serif` + `textStyle="normal"`; die Größe bleibt (Owner: „die font-size passt aber").
-- **Kollateral (Kontrast-Arithmetik):** der Sand-Chip `logo_chip=#D8C9B2` verschwand auf der
-  blassgrünen Pille (1,16:1 < 1,3-Floor) → hell `#F6F1E6` (1,67:1 auf dem Komposit), nacht
-  bleibt `#575046` (1,67:1). Der Fallstrick steht in `pitfalls/workbench.md`.
-- **Nachtrag (Abnahme-Befunde 7+8, gleicher Tag am opo):** die Pille wird als VORKOMPOSIT
-  OPAK eingesetzt — 30 % von `#1B5E20` über den Seitengrund gerechnet und als feste Farbe
-  hinterlegt (hell `#B1C2A8`, nacht `#23341E`). Der erste Wurf mit ECHTEM Alpha machte die
-  klebenden Leisten zu Fenstern: der Feldtext schien durch (die Leisten sind
-  Maskierungsflächen, #266 — „blass" wird über die Farbrechnung, nie über Transparenz auf
-  einer Deckfläche). Und der Owner verschärfte: „der scrollbereich muss genau den Platz
-  zw. den Leisten sein" — kurzfristig zeichnete die Seite nur im Band zwischen den klebenden
-  Leisten (`StickyBars.topBand`/`bottomBand` → `StableScrollView.setContentBand`).
-  **[RETIRED 2026-12-10, Befund 12, Owner-Entscheid B — „Band raus, die opaken Pillen sind
-  die Maske": die Pillen erfüllen die Befund-8-Forderung selbst — jeder Streifen, den das
-  Band maskiert hätte, ist genau der, auf dem eine opake Leiste malt; das Band war für den
-  Inhalt ein visuelles No-op und clippte im tiefen Scroll die Leisten selbst fort. Die
-  Stickyness selbst blieb unangetastet (Owner: „perfekt").]**
+- **All 4 bars carry the SAME pill (owner: „alle 4 Leisten in diesem grünton, aber etwas
+  blasser (mehr alpha). und alle 4 Leisten gleich").** New: `pill_accent` = the app icon green
+  `#1B5E20` (`ic_launcher_background`) at 30 % alpha — the pill is a TRANSPARENT tone over
+  the page, no opaque surface accent any more; the red `#D50000`/#D32F2F (`accent_red`) and the
+  neutral `neutral_pill` are deleted. The content role is called `pill_content` (light `#404040`,
+  night `#C0C0C0`) and remains EXPLICITLY pinned — the theme's disabled dimming must never hit
+  the pale-green pill (accent_on_red precedent #238). Contrast is measured on the COMPOSITE over
+  `surface` (light `#B1C2A8`: 5.50:1; night `#23341E`: 7.30:1); `SurfacePaletteContrastTest`
+  pins the transparency itself as design and computes with `Contrast.compositeOver`.
+- **The share direct slot never disappears (owner: „rechts neben den share icons fehlt … das
+  icon … bei ersten Mal brauchen wir da ein dummy").** Before the first pick the chip carries the
+  dummy `ic_share_target_placeholder` (rounded app square in `pill_content`, i.e.
+  darkened), afterwards the real, never tinted logo; forgetting/loading error falls back to the dummy,
+  the tap falls to the picker without a target (existing). Consequence: the pair ALWAYS spans
+  two columns (weight 2), the raw pill plans with five 48-dp fixed columns — „one column per
+  VISIBLE button" (#265) is superseded. This is the revocation of wireframe E: E („vor dem ersten
+  Teilen kein Logo") applied only until the first device sighting.
+- **The ✦ stands at 180°** (owner image: „der fette Stern also wird dann rechts, die beiden
+  kleinen sind dann übereinander links") — the #261 quarter turn („das Schiff steigt") is
+  revoked; pure display, the asset remains byte-identical.
+- **The glyph scale of `WorkbenchIconButton` drops 1.5× → 1.2×** (owner: „die svg icons wirken
+  sehr klobig … der diamant und die sprechblase haben eine schön dezente Größe"). Taste value,
+  owner verdict on device pending.
+- **Explicitly regular where the OEM skin bolded:** the closed spinner label
+  (`workbench_wrap_spinner_item.xml`) and the raw edit field (`workbench_raw`) pin
+  `sans-serif` + `textStyle="normal"`; the size remains (owner: „die font-size passt aber").
+- **Collateral (contrast arithmetic):** the sand chip `logo_chip=#D8C9B2` disappeared on the
+  pale-green pill (1.16:1 < 1.3 floor) → light `#F6F1E6` (1.67:1 on the composite), night
+  remains `#575046` (1.67:1). The pitfall is in `pitfalls/workbench.md`.
+- **Addendum (acceptance findings 7+8, same day on the opo):** the pill is applied as a PRE-COMPOSITE
+  OPAQUE — 30 % of `#1B5E20` computed over the page ground and stored as a fixed colour
+  (light `#B1C2A8`, night `#23341E`). The first draft with REAL alpha turned the
+  sticky bars into windows: the field text showed through (the bars are
+  masking surfaces, #266 — „blass" comes from colour arithmetic, never from transparency on
+  a cover surface). And the owner tightened: „der scrollbereich muss genau den Platz
+  zw. den Leisten sein" — for a short while the page drew only in the band between the sticky
+  bars (`StickyBars.topBand`/`bottomBand` → `StableScrollView.setContentBand`).
+  **[RETIRED 2026-12-10, finding 12, owner decision B — „Band raus, die opaken Pillen sind
+  die Maske": the pills fulfil the finding-8 demand themselves — every strip the
+  band would have masked is exactly the one on which an opaque bar paints; the band was for the
+  content a visual no-op and clipped the bars themselves away in deep scroll. The
+  stickiness itself remained untouched (owner: „perfekt").]**
 
-## 2026-12-10: Feedback-Runde #270, Befund 12 — das Band-Clipping fliegt ganz raus; die opaken Pillen sind die EINE Maske
+## 2026-12-10: Feedback round #270, finding 12 — band clipping goes out entirely; the opaque pills are the ONE mask
 
-> **Abgelöst durch #295 (2026-12-17): die opake Maske ist jetzt `@color/surface` (Seitenfarbe) statt `pill_accent`; das Band-Clipping bleibt gelöscht.**
+> **Superseded by #295 (2026-12-17): the opaque mask is now `@color/surface` (page colour) instead of `pill_accent`; band clipping remains deleted.**
 
-Der Owner testete den Befund-9-Fix am opo (Screenshot 21:49, tief gescrolltes offenes Feld):
-der Text rendert (die Koordinatenraum-Fixierung von Befund 9 war wirksam — kein Schwarz
-mehr), aber ALLE VIER Klebeleisten fehlen. Diagnose: das Band IST der Platz zwischen den
-Leisten — die Leisten sind seine Ränder und Kinder des geclippten ScrollView, der Clip
-malt sie fort, sobald das Band geschlossen ist (tiefer Scroll); bei `scrollY = 0` ist das
-Band offen, deshalb zeigte sich das im flachen Test nie. **Owner-Entscheid (Abend,
-Option B): das Band-Clipping fliegt KOMPLETT raus.** Gelöscht: `StableScrollView.setContentBand`
-+ der draw-Clip, `StickyBars.topBand`/`bottomBand` samt Band-Tests; die Pinning-Arithmetik
-(`topTranslation`/`bottomTranslation`, `elevation = 1f`) bleibt unangetastet. Die Maske ist
-ab jetzt NUR der 100 % opake Vorkomposit (`pill_accent`, hell `#B1C2A8`, nacht `#23341E` —
-KEIN Alpha-Änderung, kein 99-%-Experiment). Verhalten: der Text gleitet unter den opaken
-Leisten hindurch, nichts erscheint unter ihnen, die Leisten sind immer sichtbar.
+The owner tested the finding-9 fix on the opo (screenshot 21:49, deeply scrolled open field):
+the text renders (the coordinate-space fixation of finding 9 was effective — no black
+any more), but ALL FOUR sticky bars are missing. Diagnosis: the band IS the space between the
+bars — the bars are its edges and children of the clipped ScrollView, the clip
+paints them away as soon as the band is closed (deep scroll); at `scrollY = 0` the
+band is open, which is why this never showed in the shallow test. **Owner decision (evening,
+option B): band clipping goes out COMPLETELY.** Deleted: `StableScrollView.setContentBand`
++ the draw clip, `StickyBars.topBand`/`bottomBand` along with band tests; the pinning arithmetic
+(`topTranslation`/`bottomTranslation`, `elevation = 1f`) remains untouched. The mask is
+from now on ONLY the 100 % opaque pre-composite (`pill_accent`, light `#B1C2A8`, night `#23341E` —
+NO alpha change, no 99 % experiment). Behaviour: the text glides under the opaque
+bars, nothing appears under them, the bars are always visible.
 
-## 2026-12-09: Sandwich — jedes Feld ist zwei GLEICHE Leisten mit dem Inhalt dazwischen; die 14 Regeln aus Epik #249 sind der stehende Vertrag
+## 2026-12-09: Sandwich — every field is two IDENTICAL bars with the content in between; the 14 rules from epic #249 are the standing contract
 
-Der Owner hat das Workbench-Design am 2026-12-09 am OnePlus gezeichnet, die Wireframes A-D
-liegen korrigiert im Epik #249 (dazu E: „vor dem ersten Teilen kein Logo", und das
-Klebe-Bild), und die Umsetzung lief als Tickets #250–#268. Das Design in einem Satz: **Jedes
-Feld ist ein Sandwich aus zwei gleichen Leisten mit dem Inhalt dazwischen — immer, auch
-zugeklappt.** Was hier steht, ist der stehende Vertrag; die Einzelheiten je Ticket stehen in
-den Einträgen vom 2026-12-10 (#242, #267, #266, #265, #264, #257, #256, #255, #253, #251) und
-vom 2026-12-09 (#250) sowie in `state/workbench.md`.
+The owner drew the Workbench design on 2026-12-09 on the OnePlus, the wireframes A–D
+lie corrected in epic #249 (plus E: „vor dem ersten Teilen kein Logo", and the
+sticky picture), and the implementation ran as tickets #250–#268. The design in one sentence: **Every
+field is a sandwich of two identical bars with the content in between — always, also
+collapsed.** What stands here is the standing contract; the details per ticket stand in
+the entries of 2026-12-10 (#242, #267, #266, #265, #264, #257, #256, #255, #253, #251) and
+of 2026-12-09 (#250) as well as in `state/workbench.md`.
 
-Die 14 Regeln (Owner-Entscheidungen, Epik #249):
+The 14 rules (owner decisions, epic #249):
 
-1. **Aufbau:** Kopf (◀ Position ⚙ ＋ ▶) und darunter der zentrierte Stempel; dann das
-   Raw-Sandwich, dann das Polished-Sandwich; dicht gestapelt, keine Leerzeilen. Der Kopf
-   scrollt mit der Seite weg.
-2. **Sandwich:** Jedes Feld trägt IMMER zwei gleiche Leisten, oben und unten, in jedem
-   Zustand — auch zugeklappt. Die Seite hat immer vier Leisten. Beim Auf- und Zuklappen
-   wandert nichts; es wechseln nur die Chevrons und der Inhalt.
-   **ABGELÖST 2026-12-13 (#288):** die Seite hat DREI Leisten — die Felder teilen sich
-   die Leiste an der Naht, und die Polished-Leiste trägt keinen Zugriffs-Knopf mehr
-   (Tipp auf den Polished-Text). Siehe den #288-Eintrag oben.
-3. **Raw-Leiste (grüne Pille seit #270, davor rot):** Zugriffs-Knopf · Sprachwahl ·
-   Zeilenumbruch-Spinner · Polieren ✦ · Kopieren · Teilen · App-Logo-Slot.
-4. **Polished-Leiste (dieselbe grüne Pille seit #270, davor neutral):** Zugriffs-Knopf ·
-   Mistkübel · Hochstufen · Kopieren · Teilen · App-Logo-Slot. Kein ✦. „Nochmal polieren"
-   läuft über das ✦ der Raw-Leiste; das ist dieselbe Pipeline.
-5. **Zugriffs-Knopf:** Chevron zuerst, dann Feld-Icon, zusammen EIN 48-dp-Knopf. Tippen
-   schaltet auf und zu, ohne Tastatur. Raw-Icon: Sprechblase mit Wellenform. Polished-Icon:
-   Brillant.
-6. **Chevron:** zugeklappt `>` in beiden Kopien. Ausgeklappt zeigen beide zum Inhalt: obere
-   Leiste `v`, untere Leiste `^`.
-7. **Inhalt zugeklappt** (revidiert 2026-12-10, #270 Befund 11 — der Vorschau-Vertrag:
-   BEIDE Felder EINE Regel, gedeckelt auf **7 umbrochene Zeilen**, innen scrollbar, der
-   bleibende Daumen als Aufforderung, die Position lebt einen Seitenbesuch; die halbe/
-   ganze-Rest-Geometrie und die drei Auslassungszeilen sind begraben — der verbatim-Text
-   in `HISTORY.md`; **für die untere Vorschau amendiert 2026-12-12, #279 — siehe unten**):
-   Raw zeigt die graue, nur lesbare Vorschau, gedeckelt auf sieben
-   umbrochene Zeilen, innen scrollbar. Polished zeigt dieselbe Vorschau; sind BEIDE Felder
-   zugeklappt, ist ihr Deckel der freie Platz zwischen ihrem Oberrand und der Unterkante
-   der unteren Leiste, mit einem Boden von zwei Zeilen (nicht mehr abgeschnitten hinter der
-   Leiste, kein toter Streifen davor — der Eintrag #279 oben trägt die Formel), in jedem
-   anderen Zustand sieben Zeilen wie zuvor. leer zeigt „None Yet". Tippen auf die Vorschau (abgelöst durch #333)
-   oder den Platzhalter
-   öffnet das Feld, bei Raw zusätzlich im Editiermodus mit Tastatur. Die Stufe „Collapse
-   Preview" entfällt.
-8. **Inhalt ausgeklappt:** Raw ist editierbar, ohne Deckel und ohne eigenen Rahmen, so hoch
-   wie der Text. Polished zeigt den ganzen Text. Die Seite scrollt.
-9. **Kleben:** Beim Scrollen klebt die obere Leiste eines Feldes am oberen Rand und die
-   untere am unteren Rand (über der Tastatur), jeweils nur innerhalb seines Feldes, bis man
-   am Feld vorbei ist. Auf kurzer Seite bleibt die untere Polished-Leiste unten am Rand. Der
-   Cursor bleibt beim Diktieren und Tippen immer zwischen den Leisten sichtbar; sonst
-   verrutscht nichts.
-10. **Verteilung:** gleiche Abstände, die Zwischenräume treten durch feine Trennstriche
-    hervor (wie in der Tastaturleiste). Auf kleinen Handys bricht die Pille nach der
-    Sprachwahl um: Zeile 1 ist Zugriffs-Knopf plus Sprachwahl plus Spinner, Zeile 2 die
-    übrigen Knöpfe gleichmäßig verteilt. Nie bleibt ein Knopf allein.
-11. **Stempel:** „14:31 · 18 words" — die Zeit wie heute, dazu die Wortzahl von Raw; ist Raw
-    leer, die von Polished. Live gezählt, zentriert.
-12. **Teilen:** Das Teilen-Icon öffnet den App-Picker. Der Slot daneben schickt denselben
-    Text direkt an die zuletzt gewählte App — als DUMMY (abgedunkelte App-Silhouette) vor
-    der ersten Wahl, als echtes App-Logo danach (revidiert 2026-12-10, #270: „erscheint erst
-    nach der ersten Wahl" ist widerrufen). Ist die App weg, fällt es auf den Picker zurück
-    und der Dummy kehrt zurück. Das Logo sitzt auf einem dezenten runden Untergrund.
-13. **Polier-Icon ✦:** auf 180° gedreht — der dicke Stern rechts, die beiden kleinen
-    übereinander links (revidiert 2026-12-10, #270; die #261-Vierteldrehung „das Schiff
-    steigt" ist widerrufen). Reine Anzeige, das Asset bleibt unverändert.
-14. **Tastatur-Leiste (IME):** unverändert.
+1. **Structure:** header (◀ position ⚙ ＋ ▶) and below it the centred stamp; then the
+   Raw sandwich, then the Polished sandwich; densely stacked, no blank lines. The header
+   scrolls away with the page.
+2. **Sandwich:** Every field ALWAYS carries two identical bars, top and bottom, in every
+   state — also collapsed. The page always has four bars. When opening and closing
+   nothing moves; only the chevrons and the content change.
+   **SUPERSEDED 2026-12-13 (#288):** the page has THREE bars — the fields share
+   the bar at the seam, and the Polished bar carries no access button any more
+   (tap on the Polished text). See the #288 entry above.
+3. **Raw bar (green pill since #270, before red):** access button · language choice ·
+   line-wrap spinner · polish ✦ · copy · share · app logo slot.
+4. **Polished bar (the same green pill since #270, before neutral):** access button ·
+   trash can · promote · copy · share · app logo slot. No ✦. „Nochmal polieren"
+   runs via the ✦ of the Raw bar; that is the same pipeline.
+5. **Access button:** chevron first, then field icon, together ONE 48-dp button. Tapping
+   toggles on and off, without keyboard. Raw icon: speech bubble with waveform. Polished icon:
+   diamond.
+6. **Chevron:** collapsed `>` in both copies. Expanded both point to the content: upper
+   bar `v`, lower bar `^`.
+7. **Content collapsed** (revised 2026-12-10, #270 finding 11 — the preview contract:
+   BOTH fields ONE rule, capped to **7 wrapped lines**, scrollable inside, the
+   remaining thumb as invitation, the position lives one page visit; the half/
+   whole-rest geometry and the three ellipsis lines are buried — the verbatim text
+   in `HISTORY.md`; **for the lower preview amended 2026-12-12, #279 — see below**):
+   Raw shows the grey, read-only preview, capped to seven
+   wrapped lines, scrollable inside. Polished shows the same preview; if BOTH fields
+   are collapsed, its cap is the free space between its top edge and the bottom edge
+   of the lower bar, with a floor of two lines (no longer cut off behind the
+   bar, no dead strip in front of it — the #279 entry above carries the formula), in every
+   other state seven lines as before. Empty shows „None Yet". Tapping the preview (superseded by #333)
+   or the placeholder
+   opens the field, for Raw additionally in edit mode with keyboard. The level „Collapse
+   Preview" drops out.
+8. **Content expanded:** Raw is editable, without cap and without own frame, as tall
+   as the text. Polished shows the whole text. The page scrolls.
+9. **Sticking:** When scrolling, the upper bar of a field sticks to the top edge and the
+   lower to the bottom edge (above the keyboard), each only within its field, until one
+   has passed the field. On a short page the lower Polished bar remains at the bottom edge. The
+   cursor remains visible between the bars while dictating and typing; otherwise nothing
+   slips.
+10. **Distribution:** equal spacing, the gaps stand out through fine dividers
+    (like in the keyboard bar). On small phones the pill wraps after the
+    language choice: line 1 is access button plus language choice plus spinner, line 2 the
+    remaining buttons distributed evenly. Never is a button left alone.
+11. **Stamp:** „14:31 · 18 words" — the time as today, plus the word count of Raw; if Raw is
+    empty, that of Polished. Counted live, centred.
+12. **Share:** The share icon opens the app picker. The slot next to it sends the same
+    text directly to the last chosen app — as a DUMMY (darkened app silhouette) before
+    the first choice, as the real app logo afterwards (revised 2026-12-10, #270: „appears only
+    after the first choice" is revoked). If the app is gone, it falls back to the picker
+    and the dummy returns. The logo sits on a subtle round ground.
+13. **Polish icon ✦:** rotated 180° — the thick star on the right, the two small ones
+    stacked on the left (revised 2026-12-10, #270; the #261 quarter turn „das Schiff
+    steigt" is revoked). Pure display, the asset remains unchanged.
+14. **Keyboard bar (IME):** unchanged.
 
-**Abgelöste Entscheidungen — keine davon gilt weiter:**
+**Superseded decisions — none of them applies any more:**
 
-- **Der #239-Vertrag** („zugeklappt ~5 Zeilen scrollbar/nicht editierbar, ausgeklappt
-  gedeckelt in begrenztem Gebiet mit sichtbaren Leisten") ist durch die Regeln 2, 7 und 8
-  ersetzt: die Vorschau ist eine echte Lesefläche am gemessenen Fenster, das offene Feld ist
-  ungedeckelt und so hoch wie sein Text. Der #239-Zeilenstand-in (`collapsedCapPx`) und die
-  #239-Denkweise „eine Leiste im Feld, die den Zustand umschaltet" sind damit tot.
-- **Die #244-Leisten-Regel** („ein Feld zeigt EINE Leiste, oben oder unten, je Zustand") ist
-  durch Regel 2 abgelöst: immer zwei, in jedem Zustand. Ebenso der **#244-Deckel des offenen
-  Feldes** samt 30-%-Tastatur-Mindesthöhe (`expandedCapPx`/`expandedCapFloorPx`/
-  `minExpandedCapFraction`) — Regel 8 hat keinen Deckel.
-- **#240 „die Seite bewegt sich beim Diktieren nicht"** ist durch Regel 9 abgelöst: die Seite
-  SCROLLT jetzt (das offene Feld ist unbeschränkt), die Leisten kleben, und die EINE gewollte
-  Bewegung ist die Cursor-Regel `ui/WorkbenchCaretPolicy` — `StableScrollView` weigert sich
-  weiter gegen jeden Bring-into-view-Wunsch von außen, also gegen Tastatur und Feld.
+- **The #239 contract** („collapsed ~5 lines scrollable/not editable, expanded
+  capped in a limited area with visible bars") is replaced by rules 2, 7 and 8:
+  the preview is a real reading surface on the measured window, the open field is
+  uncapped and as tall as its text. The #239 line stand-in (`collapsedCapPx`) and the
+  #239 train of thought „one bar in the field that switches the state" are thereby dead.
+- **The #244 bar rule** („a field shows ONE bar, top or bottom, depending on state") is
+  superseded by rule 2: always two, in every state. Likewise the **#244 cap of the open
+  field** along with 30 % keyboard minimum height (`expandedCapPx`/`expandedCapFloorPx`/
+  `minExpandedCapFraction`) — rule 8 has no cap.
+- **#240 „the page does not move while dictating"** is superseded by rule 9: the page
+  SCROLLS now (the open field is unrestricted), the bars stick, and the ONE intended
+  movement is the cursor rule `ui/WorkbenchCaretPolicy` — `StableScrollView` still refuses
+  every bring-into-view wish from outside, i.e. from keyboard and field.
 
-**Bauprinzip (kein hartes Zeilentor):** eine Definition je Leistentyp, eingebunden statt
-kopiert (`ui/RawBar`/`ui/PolishedBar`/`ui/SharePair`/`ui/FieldToggle`, alle reinen Regeln in
+**Build principle (no hard line gate):** one definition per bar type, included instead of
+copied (`ui/RawBar`/`ui/PolishedBar`/`ui/SharePair`/`ui/FieldToggle`, all pure rules in
 `ui/WorkbenchBarPolicy`/`ui/StickyBars`/`ui/WorkbenchCaretPolicy`/`ui/WorkbenchRawHeights`);
-löschen vor hinzufügen; keine zweite Wahrheit für Zustände; keine Trenner-Views, wenn die
-Zeile selbst zeichnen kann. Die Zeilenbilanz steht als Bericht im Ticket #268, nicht als Gate.
+delete before adding; no second truth for states; no divider views when the
+row itself can draw. The line balance stands as a report in ticket #268, not as a gate.
 
-## 2026-12-10: #242 — der Wrap-Spinner der Pille schreibt DENSELBEN Speicher wie die Settings-Seite; ein offener Settings-Entwurf hat Vorrang
+## 2026-12-10: #242 — the pill's wrap spinner writes the SAME storage as the Settings page; an open Settings draft takes precedence
 
-Der Owner (Epik #249, Regel 11): ein kompakter Spinner rechts der Sprachwahl mit 80 / 120 / 200 /
-„ohne Zeilenumbruch", der DIESELBE Einstellung liest und schreibt wie die Settings-Seite „Line wrap
-and per-app line wrap" — „EIN Wahrheitsort, kein zweiter". Drei Entscheidungen tragen das:
+The owner (epic #249, rule 11): a compact spinner right of the language choice with 80 / 120 / 200 /
+„ohne Zeilenumbruch", which reads and writes the SAME setting as the Settings page „Line wrap
+and per-app line wrap" — „EIN Wahrheitsort, kein zweiter". Three decisions carry this:
 
-- **Die vier Breiten stehen an einem Ort.** `ui/WrapWidthPresets` (rein, ohne Context) trägt
-  `widths = [80, 120, 200, 0]`, `label()` („80"/„120"/„200"/„off"), `fieldText()` (Ziffern, 0 = aus)
-  und `entries(stored)`. Die vier Settings-Preset-Knöpfe lesen dieselbe Liste (Verhalten
-  unverändert: sie setzen weiter nur den Feldtext, `SettingsValidation` parst Ziffern), die Pille
-  baut ihren Adapter daraus. Ein gespeicherter Wert, der keiner der vier ist (alles ab 20 ist
-  gültig, also auch 90), steht als EIGENER Eintrag in der Liste — die Anzeige lügt nie, sie
-  verkleidet 90 nicht als 80. Die Labels sind Literale im Objekt, wie `LanguageOptions` seine
-  trägt (beide sind ohne Context testbar, die App liefert englische UI).
-- **Die Pille hat keinen eigenen Wert.** `WorkbenchActivity.seedWrapSpinner()` läuft in jedem
-  `onResume` und füllt BEIDE Kopien aus `SettingsStore.wrapWidth` (#250-Spiegel-Disziplin wie bei
-  der Sprachwahl); eine Auswahl schreibt sofort in denselben Store und rendert beide Kopien neu.
-  Der Spinner ist ein zweiter ANZEIGER, nie ein zweiter Speicher. Die Spinner-Breite zählt in der
-  #265-Umbruch-Regel mit, und zwar aus dem Layout (`layoutParams.width` = 44 dp), nicht als
-  zweite Konstante im Code.
-- **Ein offener Settings-Entwurf gewinnt (task 3, „im Zweifel nur schreiben, wenn dort kein Entwurf
-  hält").** `SettingsDraft.wrapWidth != null` heißt: die Settings-Seite hält eine ungespeicherte
-  Breite, die sie erst beim Back-Exit anwendet. Ein Store-Schreibvorgang der Pille würde also
-  später stillschweigend überschrieben — die Pille hätte in der Zwischenzeit eine Unwahrheit
-  gezeigt. In den Entwurf hineinzuschreiben wäre der umgekehrte Bruch: die Settings-Seite
-  verspricht, während des Editierens nichts zu persistieren. Deshalb schreibt die Pille NICHT, sagt
-  einmal warum (`workbench_wrap_draft_pending`) und springt auf den gespeicherten Wert zurück. Der
-  Zustand ist nur erreichbar, wenn man Settings über Home aus einem Unterscreen verlässt (der
-  Back-Exit räumt den Entwurf auf); im Normalfall ist er beim Betreten der Workbench leer.
-- **Unberührt:** `LineWrapPolicy`, die Per-App-Einstellung, der Rest der Settings-Seite, das IME,
-  `app/lint.xml`, alle Farben (der Spinner erbt `accent_on_red` der Pille, das Dropdown nutzt die
-  Plattform-Zeile).
+- **The four widths stand in one place.** `ui/WrapWidthPresets` (pure, no Context) carries
+  `widths = [80, 120, 200, 0]`, `label()` („80"/„120"/„200"/„off"), `fieldText()` (digits, 0 = off)
+  and `entries(stored)`. The four Settings preset buttons read the same list (behaviour
+  unchanged: they still only set the field text, `SettingsValidation` parses digits), the pill
+  builds its adapter from it. A stored value that is none of the four (everything from 20 is
+  valid, thus also 90) stands as its OWN entry in the list — the display never lies, it does
+  not disguise 90 as 80. The labels are literals in the object, as `LanguageOptions` carries its
+  own (both are testable without Context, the app delivers English UI).
+- **The pill has no own value.** `WorkbenchActivity.seedWrapSpinner()` runs in every
+  `onResume` and fills BOTH copies from `SettingsStore.wrapWidth` (#250 mirror discipline as with
+  the language choice); a selection writes immediately into the same store and re-renders both copies.
+  The spinner is a second DISPLAY, never a second store. The spinner width counts in the
+  #265 wrap rule, namely from the layout (`layoutParams.width` = 44 dp), not as a
+  second constant in code.
+- **An open Settings draft wins (task 3, „im Zweifel nur schreiben, wenn dort kein Entwurf
+  hält").** `SettingsDraft.wrapWidth != null` means: the Settings page holds an unsaved
+  width, which it only applies on back exit. A store write of the pill would thus later be
+  silently overwritten — the pill would meanwhile have shown an untruth. Writing into the draft
+  would be the reverse break: the Settings page promises to persist nothing during editing.
+  Therefore the pill does NOT write, says once why (`workbench_wrap_draft_pending`) and jumps back
+  to the stored value. The state is only reachable if one leaves Settings via Home from a sub-screen
+  (the back exit cleans up the draft); normally it is empty when entering the Workbench.
+- **Untouched:** `LineWrapPolicy`, the per-app setting, the rest of the Settings page, the IME,
+  `app/lint.xml`, all colours (the spinner inherits `accent_on_red` of the pill, the dropdown uses the
+  platform row).
 
-## 2026-12-10: #267 — das offene Raw-Feld hat keinen Deckel mehr: es ist so hoch wie sein Text, die SEITE scrollt, der Cursor bleibt zwischen den Leisten
+## 2026-12-10: #267 — the open Raw field has no cap any more: it is as tall as its text, the PAGE scrolls, the cursor remains between the bars
 
-Owner (Epik #249, Regeln 8-9): „die deckelung des editierbaren raums fällt weg" und im
-Wireframe-B „dem text soviel platz machen, wie er braucht, und scrollen. ein fach gutes UI
-bitte!" Damit ist der Vertrag „ausgeklappt editierbar in begrenztem Gebiet" (#239), das „die
-Seite bewegt sich beim Diktieren nicht" (#240) und die Deckel-Formel mit 30-%-Mindesthöhe
-(#244) abgelöst. Vier Entscheidungen tragen das:
+Owner (epic #249, rules 8-9): „die deckelung des editierbaren raums fällt weg" and in
+wireframe B „dem text soviel platz machen, wie er braucht, und scrollen. ein fach gutes UI
+bitte!" Thereby the contract „ausgeklappt editierbar in begrenztem Gebiet" (#239), the „die
+Seite bewegt sich beim Diktieren nicht" (#240) and the cap formula with 30 % minimum height
+(#244) are superseded. Four decisions carry this:
 
-- **Das Feld liegt DIREKT im Abschnitt.** `workbench_raw_scroll` ist weg; `workbench_raw` ist
-  ein `wrap_content`-EditText zwischen den beiden Raw-Leisten, mit `minLines=2` und OHNE
-  `android:scrollbars`. Der 8-dp-Rand links/rechts ist seit #267 das Feld SELBST (es ist eine
-  Inhaltsfläche im Sinne von #257, der Scroller, der ihn trug, ist gelöscht).
-  `expandedCapPx`, `expandedCapFloorPx`, `minExpandedCapFraction` und der Ausklapp-Zweig in
-  `applyRawHeights()` sind mit ihrem Vertrag entfernt; `WorkbenchRawHeights` trägt nur noch
-  den VORSCHAU-Deckel (`previewCapPx`, `visibleHeightPx`, `fixedRowsPx`, `marginsPx`), und
-  `fixedRowsPx` schließt seit #267 das offene Raw-Feld selbst aus (unbeschränkte Höhe).
-- **Die Cursor-Regel ist reine Arithmetik** (`ui/WorkbenchCaretPolicy`, tabellarisch getestet):
-  `targetScrollY(caretTop, caretBottom, scrollY, fensterHöhe, obenBelegt, untenBelegt)` gibt
-  `null` zurück, solange die Cursor-ZEILE im freien Band `[scrollY + obenBelegt,
-  scrollY + fensterHöhe − untenBelegt]` liegt, sonst das NÄCHSTE `scrollY`, das sie hineinbringt
-  (nie negativ). `obenBelegt`/`untenBelegt` sind die Höhen der GERADE KLEBENDEN Leisten:
-  `topEdgeOccupiedPx`/`bottomEdgeOccupiedPx` schneiden das Viewport-Rechteck der Leiste
-  (Abschnitt-Top − scrollY + `translationY`) gegen die Fensterkante. Ein Abschnitt, der nicht
-  höher ist als seine Leisten, meldet 0 — dann ist das ganze Fenster frei.
-- **Das #244-Gate des Caret-Snaps bleibt.** `scrollRawToCaret` feuert weiter nur bei ECHTER
-  Text- oder Cursor-Änderung (`caretFollowLength`/`caretFollowEnd`); ein fremdes Re-Layout
-  (Tastatur, Drehung, Resize) scrollt nicht. Neu ist nur das Ziel: die Cursor-Zeile in
-  SEITEN-Koordinaten (`pageTopOf`, die Summe der `top`s bis zum ScrollView) und EIN
-  `scrollRoot.scrollTo(0, ziel)`. Der Scroll-Listener pinnt die Leisten dabei sofort neu.
-- **Die Seite weigert sich weiter — sie wird nur BEWUSST bewegt.** `requestChildRectangleOnScreen`
-  bleibt `false` (#240): kein Bring-into-view-Wunsch (IME, Feld) verschiebt die Seite. Der
-  Caret-Policy-Aufruf ist der EINZIGE gewollte Scroller, kein Request. Konsequenz, die der
-  Owner am Gerät beurteilt: beim Öffnen eines langen Diktats positioniert sich die Seite am
-  Cursor (= Textende) — genau die Stelle, die vorher der innere Scroller zeigte.
-- **Unberührt:** der Vorschau-Deckel samt eigenem Scroller, `requestChildRectangleOnScreen` =
-  `false`, das IME, die Auslieferungswege, `app/lint.xml`, `docs/FEATURES.md`-Historie.
+- **The field lies DIRECTLY in the section.** `workbench_raw_scroll` is gone; `workbench_raw` is
+  a `wrap_content` EditText between the two Raw bars, with `minLines=2` and WITHOUT
+  `android:scrollbars`. The 8-dp margin left/right is since #267 the field ITSELF (it is a
+  content surface in the sense of #257, the scroller that carried it is deleted).
+  `expandedCapPx`, `expandedCapFloorPx`, `minExpandedCapFraction` and the expand branch in
+  `applyRawHeights()` are removed with their contract; `WorkbenchRawHeights` carries only
+  the PREVIEW cap (`previewCapPx`, `visibleHeightPx`, `fixedRowsPx`, `marginsPx`), and
+  `fixedRowsPx` excludes since #267 the open Raw field itself (unrestricted height).
+- **The cursor rule is pure arithmetic** (`ui/WorkbenchCaretPolicy`, table-tested):
+  `targetScrollY(caretTop, caretBottom, scrollY, windowHeight, topOccupied, bottomOccupied)` returns
+  `null` as long as the cursor LINE lies in the free band `[scrollY + topOccupied,
+  scrollY + window height − bottomOccupied]`, otherwise the NEXT `scrollY` that brings it in
+  (never negative). `topOccupied`/`bottomOccupied` are the heights of the CURRENTLY STICKING bars:
+  `topEdgeOccupiedPx`/`bottomEdgeOccupiedPx` cut the bar's viewport rectangle
+  (section top − scrollY + `translationY`) against the window edge. A section that is not
+  taller than its bars reports 0 — then the whole window is free.
+- **The #244 gate of the caret snap remains.** `scrollRawToCaret` still fires only on REAL
+  text or cursor change (`caretFollowLength`/`caretFollowEnd`); a foreign re-layout
+  (keyboard, rotation, resize) does not scroll. New is only the target: the cursor line in
+  PAGE coordinates (`pageTopOf`, the sum of `top`s up to the ScrollView) and ONE
+  `scrollRoot.scrollTo(0, target)`. The scroll listener re-pins the bars immediately.
+- **The page still refuses — it is only moved DELIBERATELY.** `requestChildRectangleOnScreen`
+  remains `false` (#240): no bring-into-view wish (IME, field) shifts the page. The
+  caret policy call is the ONLY intended scroller, not a request. Consequence that the
+  owner judges on device: when opening a long dictation the page positions itself at the
+  cursor (= text end) — exactly the place the inner scroller showed before.
+- **Untouched:** the preview cap along with its own scroller, `requestChildRectangleOnScreen` =
+  `false`, the IME, the delivery paths, `app/lint.xml`, `docs/FEATURES.md` history.
 
-## 2026-12-10: #266 — die Leisten KLEBEN: oben und unten am Fensterrand, solange man im eigenen Feld ist; die Leisten-Regel von #244 ist damit abgelöst
+## 2026-12-10: #266 — the bars STICK: top and bottom at the window edge, as long as one is in its own field; the bar rule of #244 is thereby superseded
 
-> **Abgelöst durch #302 Q2 (2026-12-19):** nur noch die obere Leiste klebt, und zwar über die ganze Seite (`raw_bar_top` bis Unterkante `workbench_content`, `heldBars = 1`); die untere Leiste entfällt.
+> **Superseded by #302 Q2 (2026-12-19):** only the top bar sticks, namely over the whole page (`raw_bar_top` to bottom edge `workbench_content`, `heldBars = 1`); the lower bar drops out.
 
-Der Owner (Epik #249, Regel 9): „die begrenzenden action-leisten bleiben sticky am oberen bzw.
-unteren rand, bis sie wegscrollen". Das ist CSS `position: sticky` mit `top: 0` bzw.
-`bottom: 0`, begrenzt auf das eigene Feld. Zwei Entscheidungen tragen das:
+The owner (epic #249, rule 9): „die begrenzenden action-leisten bleiben sticky am oberen bzw.
+unteren rand, bis sie wegscrollen". That is CSS `position: sticky` with `top: 0` or
+`bottom: 0`, limited to its own field. Two decisions carry this:
 
-- **Das Feld ist ein ABSCHNITT, und nur der Abschnitt begrenzt das Kleben.** Jedes Feld liegt
-  in EINEM Container (`workbench_raw_section`/`workbench_polished_section`) mit seinen beiden
-  Leisten und seinem Inhalt; die Wurzel hat nur noch das Scroll. Die Regel ist reine
-  Arithmetik (`ui/StickyBars`, tabellarisch getestet): oben
-  `clamp(scrollY − abschnittTop, 0, abschnittHöhe − leistenHöhe)`, unten
-  `max(min(fensterHöhe + scrollY − (abschnittTop + abschnittHöhe), 0), −(abschnittHöhe − leistenHöhe))`,
-  und ein Abschnitt, der nicht höher ist als seine zwei Leisten, bewegt nichts. `translationY`,
-  nie ein Padding: die Leiste bleibt im Layout ihres Feldes und wird nur gezeichnet verschoben.
-- **Die „sichtbare Höhe" ist die GEMESSENE Höhe des ScrollViews.** Der #244-Deckel rechnete
-  Display-Pixel minus Inset-Summe minus Leistenhöhe; seit die untere Leiste IM Feld liegt, ist
-  das die zweite Wahrheit für dieselbe Größe. `WorkbenchInsets.contentBottomPx` und
-  `stickyBarPx()` sind mit dem #244-Deckel ersatzlos weg, `WorkbenchRawHeights.visibleHeightPx`
-  nimmt die gemessene Scroll-Höhe — die Tastatur ist damit automatisch drin (das Fenster
-  polstert sich selbst).
-- **Auf kurzer Seite bleibt die untere Leiste unten.** Der Polished-Abschnitt trägt `weight=1`
-  und vor der letzten Leiste einen `0dp`-Abstandhalter: die Seite ist der fillViewport-Inhalt,
-  der Abschnitt schluckt die Resthöhe und der Abstandhalter schiebt die Leiste an den unteren
-  Rand (auf langer Seite sind beide 0). Lint möchte an dieser Stelle `0dp` (InefficientWeight)
-  — genau dieser Wert klappt den Abschnitt auf langer Seite zusammen (UNSPECIFIED-Spec des
-  ScrollViews ⇒ EXACTLY 0); die Unterdrückung mit Begründung steht im Layout.
-- **Eine klebende Leiste muss ÜBER ihrem Feld liegen.** Der Abschnitt zeichnet seine Kinder in
-  Dokumentreihenfolge, die OBERE Leiste ist das ERSTE — ohne Zutun deckt das Feld sie zu.
-  Deshalb `elevation = 1f` + `outlineProvider = null` (Z-Ordnung für Zeichnen UND Touch, kein
-  Schatten, die flache Optik bleibt).
-- **Unberührt:** der Deckel des editierbaren Raw (#267), die Chevron-Regel, das IME,
-  `requestChildRectangleOnScreen` bleibt `false`, `app/lint.xml`.
+- **The field is a SECTION, and only the section limits sticking.** Each field lies
+  in ONE container (`workbench_raw_section`/`workbench_polished_section`) with its two
+  bars and its content; the root has only the scroll. The rule is pure
+  arithmetic (`ui/StickyBars`, table-tested): top
+  `clamp(scrollY − sectionTop, 0, sectionHeight − barHeight)`, bottom
+  `max(min(windowHeight + scrollY − (sectionTop + sectionHeight), 0), −(sectionHeight − barHeight))`,
+  and a section that is not taller than its two bars moves nothing. `translationY`,
+  never a padding: the bar remains in its field's layout and is only drawn shifted.
+- **The "visible height" is the MEASURED height of the ScrollView.** The #244 cap calculated
+  display pixels minus inset sum minus bar height; since the lower bar lies IN the field, that is
+  the second truth for the same size. `WorkbenchInsets.contentBottomPx` and
+  `stickyBarPx()` are gone without replacement along with the #244 cap, `WorkbenchRawHeights.visibleHeightPx`
+  takes the measured scroll height — the keyboard is thereby automatically included (the window
+  pads itself).
+- **On a short page the lower bar remains at the bottom.** The Polished section carries `weight=1`
+  and before the last bar a `0dp` spacer: the page is the fillViewport content,
+  the section swallows the remaining height and the spacer pushes the bar to the lower
+  edge (on a long page both are 0). Lint would like `0dp` here (InefficientWeight)
+  — precisely this value collapses the section on a long page (UNSPECIFIED spec of the
+  ScrollView ⇒ EXACTLY 0); the suppression with reason stands in the layout.
+- **A sticking bar must lie ABOVE its field.** The section draws its children in
+  document order, the UPPER bar is the FIRST — without intervention the field covers it.
+  Therefore `elevation = 1f` + `outlineProvider = null` (Z order for drawing AND touch, no
+  shadow, the flat look remains).
+- **Untouched:** the cap of the editable Raw (#267), the chevron rule, the IME,
+  `requestChildRectangleOnScreen` remains `false`, `app/lint.xml`.
 
-## 2026-12-10: #265 — die Pille bricht NACH der Sprachwahl um; die Zeile zeichnet ihre Trennstriche selbst; 56 dp sind der Boden, nicht die Messung
+## 2026-12-10: #265 — the pill wraps AFTER the language choice; the row draws its dividers itself; 56 dp is the floor, not the measurement
 
-> **Abgelöst durch #295 (2026-12-17): kein Umbruch „nach der Sprachwahl" mehr, sondern `ui/FlexRow` + `FlexRowPolicy` (`flex-wrap: wrap`, feste 48-dp-Kinder, `space-between` in jeder Zeile); die 56-dp-Sprachuntergrenze bleibt. `WorkbenchBarPolicy.twoRows` ist gelöscht.**
+> **Superseded by #295 (2026-12-17): no wrapping „after the language choice" any more, but `ui/FlexRow` + `FlexRowPolicy` (`flex-wrap: wrap`, fixed 48-dp children, `space-between` in every row); the 56-dp language lower bound remains. `WorkbenchBarPolicy.twoRows` is deleted.**
 
-Der Owner (Epik #249, Regel 10): „es dürfen 2 Reihen werden auf kleinen Handys … `{display: flex;
+The owner (epic #249, rule 10): „es dürfen 2 Reihen werden auf kleinen Handys … `{display: flex;
 flex-wrap: wrap; justify-content: space-around;}`. und lass die zwischenräume optisch etwas
-hervortreten." Drei Entscheidungen tragen das:
+hervortreten." Three decisions carry this:
 
-- **Der Umbruch ist eine Orientierung, kein Mechanismus.** Die Pille ist eine Zeile aus zwei
-  Zeilen (`raw_bar_head` = Zugriff + Sprache, `raw_bar_actions` = ✦/Copy/Teilen); `ui/RawBar`
-  schaltet nur die Orientierung der äußeren Zeile und die Breiten der beiden Zeilen. Ein
-  Flow-Layout, ein zweiter Layout-Satz oder ein programmatisches Umhängen von Views wäre die
-  zweite Wahrheit für dieselbe Pille. Konsequenz: der Zweizeiler ist der XML-DEFAULT (der Fall,
-  der nie brechen darf), der Einzeiler wird bei gemessener Breite freigegeben.
-- **Die Zeile zeichnet, nicht eine Trenner-View.** `ui/DividedRow.dispatchDraw` malt 1 dp ×
-  20 dp in `@color/recording_divider` zwischen SICHTBAREN Nachbarn. Eine `<View>` wie in der
-  Tastaturleiste gehört zu EINEM Zwischenraum EINER Anordnung und bleibt beim Umbruch als
-  verwaister Strich stehen (das Argument des Issues); die gezeichnete Variante existiert genau
-  dort, wo zwei sichtbare Nachbarn sich treffen — auch im Teilen-Paar, wo das Logo erscheint
-  und verschwindet. Nur horizontale Zeilen zeichnen (vertikal gestapelt wäre der Strich ein
-  Fremdkörper).
-- **56 dp ist der Boden, die Textbreite die Wahrheit.** Die Regel lautet
-  `fixedPx + languageMinPx > availablePx`, und der Aufrufer übergibt
-  `min(max(56 dp, Textbreite + Feld-Polster))`: der Sprachname darf nicht unter 56 dp sinken
-  (dann wäre er ein Stumpf), aber solange er passt, bleibt die Pille einzeilig. Mit „English"
-  (≈60 dp) passt sie auf beiden Geräten; „LLM, keep language" (≈150 dp) bricht auf dem A03
-  (316 dp) um und — sobald das Teilen-Logo da ist (240 dp Knöpfe) — auch auf dem OnePlus
-  (349 dp). Kein Hexenwerk, nur die gemessene Arithmetik des Issues.
-- **Die Anordnung muss im `onMeasure` stehen, nicht im Layout-Listener.** Ein Layout-Listener
-  feuert NACH dem Durchlauf; die erste gezeichnete Frame zeigte sonst den XML-Default (gemessen
-  2026-12-10: die zweizeilige Geometrie erschien erst nach einem zweiten Durchlauf). Deshalb
-  der schmale Hook `DividedRow.onMeasuredWidth`, den nur die Pille bezahlt.
-- **Das Teilen-Paar ist eine Spalte pro SICHTBAREM Knopf.** `weight = 2` mit gemerktem Logo
-  (vier gleiche Spalten in Zeile 2, sechs in der Polished-Leiste — Wireframes C/D), `weight = 1`
-  ohne (fünf Spalten, Wireframe E). Ein Paar mit zwei Spalten und einem Knopf ließe den Glyph
-  in einer halben Spalte schwimmen; `SharePair.distributeAsColumns` besitzt den Anteil und
-  meldet jede Sichtbarkeitsänderung an die Leiste zurück.
+- **Wrapping is an orientation, not a mechanism.** The pill is one row made of two
+  rows (`raw_bar_head` = access + language, `raw_bar_actions` = ✦/Copy/Share); `ui/RawBar`
+  only switches the orientation of the outer row and the widths of the two rows. A
+  flow layout, a second set of layouts or a programmatic re-parenting of views would be the
+  second truth for the same pill. Consequence: the two-liner is the XML DEFAULT (the case
+  that must never wrap), the one-liner is released at measured width.
+- **The row draws, not a divider view.** `ui/DividedRow.dispatchDraw` paints 1 dp ×
+  20 dp in `@color/recording_divider` between VISIBLE neighbours. A `<View>` like in the
+  keyboard bar belongs to ONE gap of ONE arrangement and remains as an orphaned stroke
+  on wrapping (the issue's argument); the drawn variant exists exactly
+  where two visible neighbours meet — also in the share pair, where the logo appears
+  and disappears. Only horizontal rows draw (stacked vertically the stroke would be a
+  foreign body).
+- **56 dp is the floor, the text width the truth.** The rule is
+  `fixedPx + languageMinPx > availablePx`, and the caller passes
+  `min(max(56 dp, text width + field padding))`: the language name must not drop below 56 dp
+  (then it would be a stump), but as long as it fits, the pill remains one-line. With „English"
+  (≈60 dp) it fits on both devices; „LLM, keep language" (≈150 dp) wraps on the A03
+  (316 dp) and — as soon as the share logo is there (240 dp buttons) — also on the OnePlus
+  (349 dp). No magic, only the measured arithmetic of the issue.
+- **The arrangement must stand in `onMeasure`, not in the layout listener.** A layout listener
+  fires AFTER the pass; the first drawn frame would otherwise show the XML default (measured
+  2026-12-10: the two-line geometry appeared only after a second pass). Therefore
+  the narrow hook `DividedRow.onMeasuredWidth`, which only the pill pays.
+- **The share pair is one column per VISIBLE button.** `weight = 2` with remembered logo
+  (four equal columns in row 2, six in the Polished bar — wireframes C/D), `weight = 1`
+  without (five columns, wireframe E). A pair with two columns and one button would let the glyph
+  swim in half a column; `SharePair.distributeAsColumns` owns the share and
+  reports every visibility change back to the bar.
 
-## 2026-12-10: #264 — das Teilen-Paar: der Glyph öffnet den Picker, das App-Logo sendet direkt; `logo_chip` ist eine Hintergrund-Rolle mit ZWEI Gründen
+## 2026-12-10: #264 — the share pair: the glyph opens the picker, the app logo sends directly; `logo_chip` is a background role with TWO reasons
 
-Der Owner (Epik #249, Regel 12): „der share icon soll den app-picker öffnen. und der icon rechts
-daneben … soll ohne umschweife den text an die zuletzt gehabte app weitergeben." Bis #263 zeigte
-der EINE Teilen-Knopf das App-Logo und öffnete trotzdem den Picker — der Knopf log über seine
-Wirkung. Jetzt sind es zwei Knöpfe mit zwei Bedeutungen.
+The owner (epic #249, rule 12): „der share icon soll den app-picker öffnen. und der icon rechts
+daneben … soll ohne umschweife den text an die zuletzt gehabte app weitergeben." Until #263
+the ONE share button showed the app logo and opened the picker anyway — the button lied about its
+effect. Now it is two buttons with two meanings.
 
-- **EIN Modul, vier Paare.** `layout/workbench_bar_share.xml` (`bar_share_pick` +
-  `bar_share_direct`) wird von BEIDEN Leisten-Modulen eingebunden, also existiert jedes Kind
-  viermal (Raw oben/unten, Polished oben/unten); die Leisten behalten ihre Include-ID
-  (`raw_bar_share`/`polished_bar_share`). Alle Zugriffe laufen über `ui/SharePair`
-  (`bind(enabled, pick, direct)`, `setEnabled`, `showTarget(icon)`) — der #250/#251/#253-Modulpfad.
-- **Der Tint gehört der Leiste, nicht dem Modul.** Wie `FieldToggle` kopiert `SharePair` den
-  `imageTintList` eines Aktionsknopfs seiner Leiste (✦ bzw. Mistkübel). Damit sterben
-  `renderShareIcon`, `shareTints` (die IdentityHashMap aus #250) und `restoreShareFallback`
-  ersatzlos: der Glyph wechselt NIE sein Bild, ein fremdes Logo wird NIE eingefärbt (R2/N2) —
-  es gibt nichts mehr zu sichern und zurückzugeben.
-- **Der Direkt-Knopf existiert erst nach der ersten Wahl.** Er startet `gone` und ohne `src`;
-  `SharePair.showTarget(null)` (kein Ziel, oder kein Icon für das Paket) lässt das Paar auf den
-  Glyph zusammenschrumpfen. Kaltstart und Neuerzeugung malen ihn aus `settings.lastShareTarget`.
-- **Die Leiter des direkten Sendens** (`WorkbenchActivity.directShareIntent`): gemerkte
-  VOLL-KOMPONENTE (`ShareTarget.directIntent`, explizit, kein Chooser) → Alt-Wert nur mit Paket
-  (`ShareTarget.fallbackIntent`) → nichts gemerkt = Picker. `ActivityNotFoundException` heißt
-  „die App ist weg": Ziel vergessen (beide Keys), Paar neu zeichnen, Picker mit demselben Text —
-  der Tipp ist nie eine Sackgasse. Raw committet vorher wie beim Picker (#202/#203).
-- **`logo_chip` ist eine Hintergrund-Rolle mit zwei Messgründen.** Der Kreis sitzt auf der roten
-  UND auf der neutralen Pille; ein Wert kann nicht zu beiden 4.5:1 haben, und er muss es auch
-  nicht — er trägt keinen Text. Die Untergrenze ist Sichtbarkeit (1.3:1), `SurfacePaletteContrastTest`
-  pinnt sie in beiden Paletten (hell `#D8C9B2`: 3.37/1.52; Nacht `#575046`: 1.60/1.77).
-- **Der Direkt-Knopf trägt die 1.5×-Glyph-Skalierung des Styles NICHT** (`scaleX/Y=1`): eine
-  skalierte Hintergrund-Scheibe würde von der 48-dp-Leiste beschnitten. Er zeichnet in seiner
-  Box (Chip 40 dp, Logo 32 dp, Ripple als `android:foreground`) und sitzt damit ruhig im Kreis.
-- **Unberührt:** Enable-Regeln (`WorkbenchActions`), `commitEdits()` vor dem Rohtext-Teilen, das
-  Audio-Teilen der Reste-Seite, das IME, `app/lint.xml`.
-
-
-### #270-Nachtrag (2026-12-10, zwei Revisionen durch die Owner-Feedback-Runde)
-
-Die beiden Knopf-Lebenszyklus-Klauseln oben sind ABEGLÖST; die Leiter des direkten Sendens und
-der Tint-Satz bleiben unverändert:
-
-- **Der Direkt-Knopf versteckt sich NIE mehr.** #270 (Owner: „das icon … fehlt auf allen 4
-  Leisten"): vor der ersten Wahl trägt er das DUMMY (`ic_share_target_placeholder`, die
-  abgedunkelte App-Silhouette), danach das echte, nie getintete Logo; ein veraltetes Ziel fällt
-  aufs Dummy zurück. Das Paar spannt deshalb IMMER zwei Spalten („one column per VISIBLE button"
-  ist ausgemustert).
-- **Der Chip ist GELÖSCHT (#270-revised, Befund 10).** Der Owner: der Disc wirke „elliptisch".
-  Ursache: als Spaltenknopf (width 0dp + weight) füllt der Disc-Background die SPALTENBREITE —
-  auf den umgebrochenen Leisten war das kein Kreis, sondern ein Oval. `app_icon_chip` und
-  `logo_chip` sind aus beiden Paletten gestrichen, der Knopf sitzt direkt auf dem Pillen-Grün
-  (Style-Ripple, 8dp Atemring). Die Kontrast-Messung der Scheibe (1,67:1) entfällt mit dem Grund;
-  die `logo_chip`-Ampel-Klausel oben ist Geschichte. Pin: „kein background-Attribut" +
-  „drawable-Datei gelöscht" (`WorkbenchLayoutPolicyTest`, `SurfacePaletteContrastTest`).
+- **ONE module, four pairs.** `layout/workbench_bar_share.xml` (`bar_share_pick` +
+  `bar_share_direct`) is included by BOTH bar modules, so each child exists
+  four times (Raw top/bottom, Polished top/bottom); the bars keep their include ID
+  (`raw_bar_share`/`polished_bar_share`). All access runs via `ui/SharePair`
+  (`bind(enabled, pick, direct)`, `setEnabled`, `showTarget(icon)`) — the #250/#251/#253 module path.
+- **The tint belongs to the bar, not the module.** Like `FieldToggle`, `SharePair` copies the
+  `imageTintList` of an action button of its bar (✦ or trash can). Thereby
+  `renderShareIcon`, `shareTints` (the IdentityHashMap from #250) and `restoreShareFallback`
+  die without replacement: the glyph NEVER changes its image, a foreign logo is NEVER tinted (R2/N2) —
+  there is nothing left to save and restore.
+- **The direct button exists only after the first choice.** It starts `gone` and without `src`;
+  `SharePair.showTarget(null)` (no target, or no icon for the package) lets the pair shrink
+  to the glyph. Cold start and re-creation paint it from `settings.lastShareTarget`.
+- **The ladder of direct sending** (`WorkbenchActivity.directShareIntent`): remembered
+  FULL COMPONENT (`ShareTarget.directIntent`, explicit, no chooser) → old value with package only
+  (`ShareTarget.fallbackIntent`) → nothing remembered = picker. `ActivityNotFoundException` means
+  „the app is gone": forget target (both keys), redraw pair, picker with the same text —
+  the tap is never a dead end. Raw commits beforehand as with the picker (#202/#203).
+- **`logo_chip` is a background role with two measurement reasons.** The circle sits on the red
+  AND on the neutral pill; one value cannot have 4.5:1 to both, and it does not
+  need to — it carries no text. The lower bound is visibility (1.3:1), `SurfacePaletteContrastTest`
+  pins it in both palettes (light `#D8C9B2`: 3.37/1.52; night `#575046`: 1.60/1.77).
+- **The direct button does NOT carry the style's 1.5× glyph scaling** (`scaleX/Y=1`): a
+  scaled background disc would be clipped by the 48-dp bar. It draws in its
+  box (chip 40 dp, logo 32 dp, ripple as `android:foreground`) and thus sits calmly in the circle.
+- **Untouched:** enable rules (`WorkbenchActions`), `commitEdits()` before raw text sharing, the
+  audio sharing of the leftover page, the IME, `app/lint.xml`.
 
 
-## 2026-12-10: #257 — Inhalte tragen keinen eigenen Rahmen mehr: die Leisten sind der Rahmen, EIN Texteinzug von 8 dp
+### #270 addendum (2026-12-10, two revisions by the owner feedback round)
 
-Der Owner (Wireframe B im Epik): „nicht noch ein extra Rahmen, hier einfach editierbar sein" und
-„dem text soviel platz machen, wie er braucht". Bis hierher waren die zwei Inhalts-Karten des
-#238-Entwurfs gestapelte `card_section_*`-ShapeDrawables auf den Inhalts-Views (Vorschau,
-Felder, „None Yet"). Sie sind ersatzlos weg: die vier Leisten (je Feld oben und unten) rahmen den (abgelöst durch #333)
-Inhalt, dazwischen liegt der Seitengrund `surface`.
+The two button lifecycle clauses above are SUPERSEDED; the ladder of direct sending and
+the tint set remain unchanged:
 
-- **Die eine Regel:** eine INHALTSFLÄCHE bekommt nie einen Hintergrund. Die einzigen bemalten
-  Flächen des Screens sind die Pillen (`accent_pill` rot, `neutral_pill` neutral) — deshalb
-  bleiben `surface_card`/`card_outline` als Farbrollen bestehen, obwohl die Karten-Drawables
-  gelöscht sind.
-- **Der eine Einzug:** alle fünf Flächen tragen `paddingStart`/`paddingEnd` = 8 dp, damit die
-  Textkante überall gleich weit (8 dp) innerhalb der Leistenkante liegt. Der horizontale Einzug
-  gehört der FLÄCHE, nie der Text-View darin — sonst addiert er sich still auf das Doppelte;
-  `WorkbenchLayoutPolicyTest` pinnt beides („no card background and one 8dp inset").
-- **#238 ist damit für den Inhalt überholt** (die Palette-Rollen selbst bleiben): die
-  Karten-Optik lebt nur noch als Pille weiter. Ein künftiges „der Inhalt braucht eine Fläche"
-  wäre eine neue Owner-Entscheidung, kein Rückbau dieser.
+- **The direct button NEVER hides any more.** #270 (owner: „das icon … fehlt auf allen 4
+  Leisten"): before the first choice it carries the DUMMY (`ic_share_target_placeholder`, the
+  darkened app silhouette), afterwards the real, never tinted logo; a stale target falls
+  back to the dummy. The pair therefore ALWAYS spans two columns („one column per VISIBLE button"
+  is retired).
+- **The chip is DELETED (#270-revised, finding 10).** The owner: the disc seemed „elliptisch".
+  Cause: as a column button (width 0dp + weight) the disc background fills the COLUMN WIDTH —
+  on the wrapped bars that was not a circle but an oval. `app_icon_chip` and
+  `logo_chip` are struck from both palettes, the button sits directly on the pill green
+  (style ripple, 8dp breathing ring). The contrast measurement of the disc (1.67:1) drops with the reason;
+  the `logo_chip` traffic-light clause above is history. Pin: „no background attribute" +
+  „drawable file deleted" (`WorkbenchLayoutPolicyTest`, `SurfacePaletteContrastTest`).
 
-## 2026-12-10: #256 — die Leiste IST der Kopf des Feldes: beide Beschriftungszeilen sind gelöscht, der Zugriffs-Knopf ist der einzige Schalter
+## 2026-12-10: #257 — content no longer carries its own frame: the bars are the frame, ONE text inset of 8 dp
 
-Der Owner (Wireframes A/B im Epik, „dicht gestapelt"): es gibt keine Zeile mehr, die „Raw" oder
-„Polished" schreibt. Der Zugriffs-Knopf (#253) in jeder Leiste klappt das Feld auf und zu, der
-Inhalt liegt direkt zwischen den beiden Leisten seines Feldes — Leiste, Inhalt, Leiste. Die
-Zeilen waren bis dahin der Kopf der Felder und verdoppelten drei bis vier Leisten-Knöpfe.
+The owner (wireframe B in the epic): „nicht noch ein extra Rahmen, hier einfach editierbar sein" and
+„dem text soviel platz machen, wie er braucht". Until here the two content cards of the
+#238 draft were stacked `card_section_*` ShapeDrawables on the content views (preview,
+fields, „None Yet"). They are gone without replacement: the four bars (per field top and bottom) frame the (superseded by #333)
+content, between them lies the page ground `surface`.
 
-- **Gelöscht, nicht versteckt:** `workbench_raw_toggle` und `workbench_polished_toggle` samt
-  Kindern (`workbench_raw_chevron`, `workbench_copy_raw`, `workbench_polished_chevron`,
-  `workbench_clear_polished_b`, `workbench_promote_b`, `workbench_copy_polished`), ihre
-  Activity-Felder, Listener und die zwei eigenen Chevron-Rotationszeilen. Die Chevron-Drehung
-  lebt seit #253 nur in `FieldToggle.rotation` — nach #256 ist sie die einzige.
-- **Keine zweite Wahrheit:** die Zeilen-Knöpfe riefen dieselben Methoden wie die Leisten
-  (`copyRaw`, `promotePolished`, `emptyPolished`, `deliver(polished)`); nach dem Löschen gibt
-  es je Aktion genau einen Ort, und `updateChrome()` setzt vier Enable-Zeilen weniger.
-- **Die Content-Descriptions wandern mit dem Knopf:** `workbench_raw_toggle_desc` /
-  `workbench_polished_toggle_desc` benennen weiter den Schalter (jetzt den Zugriffs-Knopf,
-  gesetzt von `RawBar`/`PolishedBar`); `workbench_polished` (das Zeilen-Label) ist gelöscht,
-  `workbench_raw` bleibt als Hinweistext des EditText.
-- **Neue Dokumentreihenfolge (bindend für `WorkbenchLayoutPolicyTest`):** Kopf · Stempel ·
-  Reste-Aktionen · Leer-Hinweis · Raw-Leiste oben · Raw-Vorschau · Raw-Feld · Raw-Leiste
-  unten · Polished-Leiste oben · Polished-Vorschau · Polished-Platzhalter · Polished-Feld
-  (die Polished-Leiste unten ist die klebende, Geschwister des Scrolls).
-- **Test-Umzug:** Klick auf eine Zeile → Klick auf den Zugriffs-Knopf (`raw_bar_toggle` /
-  `polished_bar_toggle`), Knopf der Zeile → Knopf der Leiste (`raw_bar_copy`,
-  `polished_bar_promote`, `polished_bar_trash`, `polished_bar_copy`). Die zwei Vergleiche
-  „untere Leiste spiegelt die Zeile" sind mit der Zeile entfallen; ihre Aussagen decken
-  „both polished bar copies …" und „the bar copies share their enable states" ab.
-- **Unberührt:** Leisten-Inhalte/-Reihenfolge, Vorschau-Regeln, Teilen, IME, das ✦ der
-  Polished-Leiste (bis #259), `app/lint.xml`.
+- **The one rule:** a CONTENT SURFACE never gets a background. The only painted
+  surfaces of the screen are the pills (`accent_pill` red, `neutral_pill` neutral) — therefore
+  `surface_card`/`card_outline` remain as colour roles although the card drawables are
+  deleted.
+- **The one inset:** all five surfaces carry `paddingStart`/`paddingEnd` = 8 dp, so the
+  text edge lies everywhere equally far (8 dp) inside the bar edge. The horizontal inset
+  belongs to the SURFACE, never to the text view inside — otherwise it silently adds up to double;
+  `WorkbenchLayoutPolicyTest` pins both („no card background and one 8dp inset").
+- **#238 is thereby outdated for the content** (the palette roles themselves remain): the
+  card look lives on only as a pill. A future „the content needs a surface"
+  would be a new owner decision, not a rollback of this one.
 
-## 2026-12-10: #255 — JEDES Feld trägt seine Leiste oben UND unten, in JEDEM Zustand — die #244-Ein-Leisten-Regel ist abgelöst
+## 2026-12-10: #256 — the bar IS the field header: both label rows are deleted, the access button is the only switch
 
-> **Abgelöst 2026-12-13 (#288):** die Seite hat DREI Leisten; die Felder teilen die
-> Leiste an der Naht (`raw_bar_middle`), und die Polished-Leiste trägt keinen
-> Zugriffs-Knopf mehr. Der Eintrag bleibt als Geschichte stehen; gültig ist der
-> #288-Eintrag oben.
+The owner (wireframes A/B in the epic, „dicht gestapelt"): there is no row any more that writes
+„Raw" or „Polished". The access button (#253) in each bar opens and closes the field, the
+content lies directly between the two bars of its field — bar, content, bar. The
+rows had until then been the header of the fields and doubled three to four bar buttons.
 
-Der Owner (korrigiertes Wireframe A) zugeklappt: BEIDE Raw-Pillen und BEIDE Polished-Leisten
-bleiben stehen. Die Seite zeigt immer vier Leisten; beim Auf- und Zuklappen wandert nichts,
-nur die Chevrons und der Inhalt ändern sich. Das ersetzt verbindlich die Regel vom 2026-12-08
-(„ein zugeklapptes Feld trägt genau eine Leiste", unten als Geschichte) — #244 bleibt
-gültig für alles andere (Vorschau, „None Yet", Sticky-Leiste, Chooser-Share), seine (abgelöst durch #333)
-Leisten-Zahl nicht.
+- **Deleted, not hidden:** `workbench_raw_toggle` and `workbench_polished_toggle` along with
+  children (`workbench_raw_chevron`, `workbench_copy_raw`, `workbench_polished_chevron`,
+  `workbench_clear_polished_b`, `workbench_promote_b`, `workbench_copy_polished`), their
+  Activity fields, listeners and the two own chevron rotation lines. The chevron rotation
+  lives since #253 only in `FieldToggle.rotation` — after #256 it is the only one.
+- **No second truth:** the row buttons called the same methods as the bars
+  (`copyRaw`, `promotePolished`, `emptyPolished`, `deliver(polished)`); after the deletion there
+  is exactly one place per action, and `updateChrome()` sets four fewer enable lines.
+- **The content descriptions travel with the button:** `workbench_raw_toggle_desc` /
+  `workbench_polished_toggle_desc` still name the switch (now the access button,
+  set by `RawBar`/`PolishedBar`); `workbench_polished` (the row label) is deleted,
+  `workbench_raw` remains as hint text of the EditText.
+- **New document order (binding for `WorkbenchLayoutPolicyTest`):** header · stamp ·
+  leftover actions · empty hint · Raw bar top · Raw preview · Raw field · Raw bar
+  bottom · Polished bar top · Polished preview · Polished placeholder · Polished field
+  (the Polished bar bottom is the sticking one, sibling of the scroll).
+- **Test move:** click on a row → click on the access button (`raw_bar_toggle` /
+  `polished_bar_toggle`), row button → bar button (`raw_bar_copy`,
+  `polished_bar_promote`, `polished_bar_trash`, `polished_bar_copy`). The two comparisons
+  „lower bar mirrors the row" dropped with the row; their statements are covered by
+  „both polished bar copies …" and „the bar copies share their enable states".
+- **Untouched:** bar contents/order, preview rules, sharing, IME, the ✦ of the
+  Polished bar (until #259), `app/lint.xml`.
 
-- **Produktion:** die zwei Sichtbarkeitszeilen aus `updateChrome()`
-  (`rawBottom.isVisible = rawExpanded`, `polishedTop.isVisible = polishedExpanded`) und die
-  `isVisible`-Eigenschaften von `ui/RawBar`/`ui/PolishedBar` sind weg; die Includes
-  `raw_bar_bottom` und `polished_bar_top` beginnen nicht mehr `gone`. **Kein Code schaltet
-  mehr eine Leiste** — das ist die Regel, nicht ein Zufall des Initialzustands (der Grund,
-  warum `polished_bar_top` mitgeändert wurde: die Aufgabenliste nannte nur die untere
-  Raw-Leiste, eine `gone`-Include ohne Schalter bliebe aber für immer unsichtbar).
-- **Kein Zuwachs an Zeilen im Ausklapp-Zustand:** zugeklappt hatte die Seite schon heute vier
-  Zeilen (zwei Leisten, zwei Beschriftungszeilen), ausgeklappt sechs.
-- **Unberührt:** Inhalt und Reihenfolge der Leisten, Vorschau-Deckel, das IME, `app/lint.xml`.
-  Die Beschriftungszeilen leben bis #256 weiter (zwei Wege zum Umschalten).
-- **Test-Pin:** `WorkbenchActivityTest` — „every field carries both of its bars in every
-  state" prüft in allen vier Zuständen alle vier Leisten; die zwei #253-Tests, die die
-  Leisten-Sichtbarkeit als Offen-Marker benutzten, hängen jetzt am Feld selbst
+## 2026-12-10: #255 — EACH field carries its bar top AND bottom, in EVERY state — the #244 one-bar rule is superseded
+
+> **Superseded 2026-12-13 (#288):** the page has THREE bars; the fields share
+> the bar at the seam (`raw_bar_middle`), and the Polished bar carries no
+> access button any more. The entry remains as history; valid is the
+> #288 entry above.
+
+The owner (corrected wireframe A) collapsed: BOTH Raw pills and BOTH Polished bars
+remain. The page always shows four bars; when opening and closing nothing moves,
+only the chevrons and the content change. This bindingly replaces the rule of 2026-12-08
+(„a collapsed field carries exactly one bar", below as history) — #244 remains
+valid for everything else (preview, „None Yet", sticky bar, chooser share), its (superseded by #333)
+bar count not.
+
+- **Production:** the two visibility lines from `updateChrome()`
+  (`rawBottom.isVisible = rawExpanded`, `polishedTop.isVisible = polishedExpanded`) and the
+  `isVisible` properties of `ui/RawBar`/`ui/PolishedBar` are gone; the includes
+  `raw_bar_bottom` and `polished_bar_top` no longer start `gone`. **No code toggles
+  a bar any more** — that is the rule, not a coincidence of the initial state (the reason
+  why `polished_bar_top` was changed too: the task list named only the lower
+  Raw bar, but a `gone` include without a switch would remain invisible forever).
+- **No growth of rows in the expanded state:** collapsed the page already had today four
+  rows (two bars, two label rows), expanded six.
+- **Untouched:** content and order of the bars, preview cap, the IME, `app/lint.xml`.
+  The label rows live on until #256 (two ways to toggle).
+- **Test pin:** `WorkbenchActivityTest` — „every field carries both of its bars in every
+  state" checks all four bars in all four states; the two #253 tests that used the
+  bar visibility as an open marker now hang on the field itself
   (`workbench_raw_scroll` / `workbench_polished`).
-- **Verifikation:** `./gradlew test lintDebug --rerun-tasks` grün (Zahlen im Issue-Abschluss),
-  Lint ohne neue Befunde, die drei Kontrast-Audits bei null Verletzungen.
+- **Verification:** `./gradlew test lintDebug --rerun-tasks` green (numbers in the issue close),
+  Lint without new findings, the three contrast audits at zero violations.
 
-## 2026-12-10: #253 — der Zugriffs-Knopf ist ein eigenes Modul (`workbench_field_toggle.xml` + `ui/FieldToggle`), Chevron zuerst, eine reine Dreh-Regel, Tint aus dem Layout
+## 2026-12-10: #253 — the access button is its own module (`workbench_field_toggle.xml` + `ui/FieldToggle`), chevron first, a pure rotation rule, tint from the layout
 
-Der Zugriff auf ein Feld (Owner-Skizze vom 2026-12-09, Kreise ①/②: „hier wünsche ich ein icon
-welches polished symbolisiert und das Feld auf und zuklappt") ist EIN 48-dp-Knopf aus Chevron
-und Feld-Icon, kein zweiter Knopf — das spart 48 dp Breite für den Sprachnamen. Er ist eine
-eigene Definition (`layout/workbench_field_toggle.xml`), die als ERSTES Kind in beiden
-Leisten-Modulen steckt; die IDs `raw_bar_toggle`/`polished_bar_toggle` sind je Leistentyp in
-beiden Kopien gleich, die Kopie unterscheidet `RawBar`/`PolishedBar` (das #250/#251-Muster).
-Vier Entscheidungen, die Folgeänderungen binden:
+Access to a field (owner sketch of 2026-12-09, circles ①/②: „hier wünsche ich ein icon
+welches polished symbolisiert und das Feld auf und zuklappt") is ONE 48-dp button made of chevron
+and field icon, no second button — that saves 48 dp of width for the language name. It is a
+own definition (`layout/workbench_field_toggle.xml`) that sits as the FIRST child in both
+bar modules; the IDs `raw_bar_toggle`/`polished_bar_toggle` are the same per bar type in
+both copies, the copy distinguishes `RawBar`/`PolishedBar` (the #250/#251 pattern).
+Four decisions that bind follow-up changes:
 
-- **Chevron zuerst, dann das Feld-Icon** (Epik-Regel 5, Legende `[> SPR]`/`[> DIA]`). Die
-  Aufgabenliste von #253 nennt die Kinder in der anderen Reihenfolge; die Owner-Legende ist
-  die bindende Quelle, die Umsetzung folgt ihr.
-- **Die Dreh-Regel ist rein und lebt an EINER Stelle** (`FieldToggle.rotation(expanded,
-  belowField)`): zugeklappt `-90f` in beiden Kopien, ausgeklappt `0f` über dem Feld und
-  `180f` unter ihm. Die Beschriftungszeilen drehen bis #256 weiterhin selbst — nach #256
-  bleibt diese Regel die einzige.
-- **Der Tint kommt aus dem Layout, nie aus Code und nie aus dem Toggle-Layout:**
-  `FieldToggle` übernimmt die `imageTintList` eines Aktionsknopfs der eigenen Leiste
-  (`accent_on_red` auf der roten Pille, `textColorSecondary` auf der neutralen). Eine
-  `android:tint`-Deklaration im geteilten Toggle-Layout wäre für beide Leisten falsch.
-- **`setExpanded` ist idempotent:** ein unveränderter Zustand startet die 200-ms-Drehung nicht
-  neu (`updateChrome()` läuft bei jedem Tastendruck); die Tests setzen den Zustand
-  deterministisch und idlen den Main-Looper (`idleFor(ROTATION_MS + 100)`).
+- **Chevron first, then the field icon** (epic rule 5, legend `[> SPR]`/`[> DIA]`). The
+  task list of #253 names the children in the other order; the owner legend is
+  the binding source, the implementation follows it.
+- **The rotation rule is pure and lives in ONE place** (`FieldToggle.rotation(expanded,
+  belowField)`): collapsed `-90f` in both copies, expanded `0f` above the field and
+  `180f` below it. The label rows continue to rotate themselves until #256 — after #256
+  this rule remains the only one.
+- **The tint comes from the layout, never from code and never from the toggle layout:**
+  `FieldToggle` takes over the `imageTintList` of an action button of its own bar
+  (`accent_on_red` on the red pill, `textColorSecondary` on the neutral one). An
+  `android:tint` declaration in the shared toggle layout would be wrong for both bars.
+- **`setExpanded` is idempotent:** an unchanged state does not restart the 200-ms rotation
+  (`updateChrome()` runs on every keypress); the tests set the state
+  deterministically and idle the main looper (`idleFor(ROTATION_MS + 100)`).
 
-Gewollter Zwischenstand: solange die Beschriftungszeilen leben (#256), gibt es zwei Wege zum
-Auf-/Zuklappen. `tools:ignore="Overdraw"` am Layout-Wurzel ist ein dokumentierter
-Detektor-Fehlalarm für includete Layouts, keine Verschiebung von `app/lint.xml`.
+Intended interim state: as long as the label rows live (#256), there are two ways to
+open/close. `tools:ignore="Overdraw"` at the layout root is a documented
+detector false alarm for included layouts, no shift of `app/lint.xml`.
 
-## 2026-12-10: #251 — die Polished-Leiste ist ein Modul (`workbench_bar_polished.xml` + `ui/PolishedBar`), zweimal eingebunden, beide Kopien tragen die neutrale Pille
+## 2026-12-10: #251 — the Polished bar is a module (`workbench_bar_polished.xml` + `ui/PolishedBar`), included twice, both copies carry the neutral pill
 
-Die Polished-Leiste (Polieren · Mistkübel · Hochstufen · Kopieren · Teilen) war — wie zuvor die
-Raw-Leiste — zweimal von Hand kopiert, nur die untere Kopie hatte einen Hintergrund
-(`card_section_bottom`). Jetzt: EINE Definition (`layout/workbench_bar_polished.xml`), zweimal
-per `<include>` eingebunden (`polished_bar_top` beginnt `gone` und wird allein von
-`updateChrome()` auf `polishedExpanded` geschaltet; `polished_bar_bottom` ist die klebende
-Leiste, immer sichtbar, ihre 16-dp-Ränder stehen am Include-Tag). Konsequenz wie bei #250:
-`polished_bar_polish`/`_trash`/`_promote`/`_copy`/`_share` existieren ZWEIMAL — alle Zugriffe
-laufen über `ui/PolishedBar`, nie über das Activity-Root. Beide Kopien tragen
-`@drawable/neutral_pill` (Form der roten Sprachpille, Füllung `surface_card`, 1-dp-Rand
-`card_outline`): das ist die eine gewollte sichtbare Änderung. Verhalten, Sichtbarkeits- und
-Enable-Regeln unverändert.
+The Polished bar (Polish · trash can · promote · copy · share) was — like the
+Raw bar before — copied twice by hand, only the lower copy had a background
+(`card_section_bottom`). Now: ONE definition (`layout/workbench_bar_polished.xml`), included twice
+via `<include>` (`polished_bar_top` starts `gone` and is switched to `polishedExpanded` solely by
+`updateChrome()`; `polished_bar_bottom` is the sticking
+bar, always visible, its 16-dp margins stand on the include tag). Consequence as with #250:
+`polished_bar_polish`/`_trash`/`_promote`/`_copy`/`_share` exist TWICE — all access
+runs via `ui/PolishedBar`, never via the Activity root. Both copies carry
+`@drawable/neutral_pill` (shape of the red language pill, fill `surface_card`, 1-dp border
+`card_outline`): that is the one intended visible change. Behaviour, visibility and
+enable rules unchanged.
 
-## 2026-12-09: #250 — die Raw-Leiste ist ein Modul (`workbench_bar_raw.xml` + `ui/RawBar`), zweimal eingebunden; Kinder-IDs existieren doppelt
+## 2026-12-09: #250 — the Raw bar is a module (`workbench_bar_raw.xml` + `ui/RawBar`), included twice; child IDs exist twice
 
-Die rote Leiste (Sprachwahl · Polieren · Kopieren · Teilen) war zweimal von Hand kopiert, mit
-eigenen IDs je Kopie und doppelter Verdrahtung. Jetzt: EINE Definition
-(`layout/workbench_bar_raw.xml`), zweimal per `<include>` eingebunden (`raw_bar_top` immer
-sichtbar, `raw_bar_bottom` allein von `updateChrome()` geschaltet). Die kopien-spezifischen
-Attribute (id, 8-dp-Margin, Vor-Render-`gone`) sitzen an den Includes — `layout_*` auf einem
-`<include>` greift nur zusammen mit überschriebener Breite UND Höhe. Konsequenz, die jede
-Folgeänderung bindet: `raw_bar_language`/`raw_bar_polish`/`raw_bar_copy`/`raw_bar_share`
-existieren ZWEIMAL — ein Lookup vom Activity-Root trifft immer Kopie 1, also laufen alle
-Zugriffe über `ui/RawBar`; `shareTints` ist darum per View-Identität geschlüsselt. Verhalten
-und Aussehen unverändert.
+The red bar (language choice · polish · copy · share) was copied twice by hand, with
+own IDs per copy and double wiring. Now: ONE definition
+(`layout/workbench_bar_raw.xml`), included twice via `<include>` (`raw_bar_top` always
+visible, `raw_bar_bottom` switched solely by `updateChrome()`). The copy-specific
+attributes (id, 8-dp margin, pre-render `gone`) sit on the includes — `layout_*` on an
+`<include>` only applies together with overridden width AND height. Consequence that binds every
+follow-up change: `raw_bar_language`/`raw_bar_polish`/`raw_bar_copy`/`raw_bar_share`
+exist TWICE — a lookup from the Activity root always hits copy 1, so all
+access runs via `ui/RawBar`; `shareTints` is therefore keyed by view identity. Behaviour
+and appearance unchanged.
 
-## 2026-12-08: #244 — der #239-Vertrag ist AMENDIERT: die Vorschau ist zurück, die Leisten-Regeln, „None Yet" verbindlich, der Spinner repariert, Share über den Chooser (abgelöst durch #333)
+## 2026-12-08: #244 — the #239 contract is AMENDED: the preview is back, the bar rules, „None Yet" binding, the spinner repaired, share via the chooser (superseded by #333)
 
-> **ABGELÖST (#267, 2026-12-10): der DECKEL des offenen Raw.** „ausgeklappt editierbar in
-> einem höhengedeckelten Gebiet", `expandedCapPx`, `expandedCapFloorPx` und die
-> 30-%-Mindesthöhe sind mit `workbench_raw_scroll` gelöscht (siehe Eintrag oben). Weiter
-> gelten: der Vorschau-Deckel, das #244-Gate des Caret-Snaps (nur echte Text-/Cursor-Änderung),
-> „None Yet", der Spinner-Fix, der Seed-Guard und der Share-Weg. (abgelöst durch #333)
+> **SUPERSEDED (#267, 2026-12-10): the CAP of the open Raw.** „ausgeklappt editierbar in
+> einem höhengedeckelten Gebiet", `expandedCapPx`, `expandedCapFloorPx` and the
+> 30 % minimum height are deleted with `workbench_raw_scroll` (see entry above). Still
+> valid: the preview cap, the #244 gate of the caret snap (only real text/cursor change),
+> „None Yet", the spinner fix, the seed guard and the share path. (superseded by #333)
 
-Owner-Diktat zur soeben ausgelieferten Workbench-Neugestaltung (#239/#240 + #238): „Bei der
-Neugestaltung der Workbench sind Fehler passiert." Drei Wellen, alle verbindlich:
+Owner dictation on the just-delivered Workbench redesign (#239/#240 + #238): „Bei der
+Neugestaltung der Workbench sind Fehler passiert." Three waves, all binding:
 
-- **Die Vorschau ist zurück (der #239-Amend):** zugeklappt zeigt Raw künftig eine echte,
-  gegraute LESE-Fläche (`workbench_raw_preview`, eine TextView — NIE das EditText, nie
-  fokussierbar), gedeckelt auf **½ der sichtbaren Fensterhöhe**, solange Polished Text trägt,
-  und auf die **volle Resthöhe**, wenn nicht („die Vorschau darf bis nach unten laufen"). Die
-  #239-Fünf-Zeilen-Regel (`collapsedCapPx`) ist damit tot — die Funktion wurde mit ihrem
-  Vertrag entfernt. Zweite Stufe: **„Collapse Preview"** sitzt in der Feld-Zeile des
-  zugeklappten Raw und klappt DIESEN Vorschaubereich ganz ein; ein erneuter Tap (oder der
-  Chevron) holt sie zurück. Beide Zustände sind reine Lesepositionen, nie persistiert.
-- **Die Leisten-Regel (ABGELÖST von #266, siehe oben):** ein AUfgeklapptes Feld trug seine Aktionsleiste ZWEIMAL (über und
-  unter dem Feld — „vollkommen dupliziert", beide Felder aufgeklappt = vier Leisten); ein
-  ZUgeklapptes Feld trug GENAU EINE. Raw behält seine obere Kopie (auch zugeklappt), Polished
-  nur die **Sticky-Bar** — die Polished-Kopie 2, ein GESCHWISTER unterhalb des
-  StableScrollView (nie dessen Kind), in JEDERM Zustand sichtbar. Beide Kopien einer Leiste
-  haben identische Kinder und identische Enabled-Zustände (gebunden in updateChrome). (#255
-  löste die Leisten-ZAHL ab, #266 die Geschwister-Rolle der unteren Leiste: sie liegt jetzt im
-  Abschnitt und klebt dort.)
-- **„None Yet" ist verbindlich (R3/B9):** auf normalen Seiten (Compose-Slot, gespeicherte (abgelöst durch #333)
-  Diktate) zeigt jedes ZUgeklappte, LEERE Feld den Platzhalter in `textColorTertiary` — für
-  Raw wie Polished, eigene Resource-IDs (`workbench_none_yet_raw`/`workbench_none_yet_polished`,
-  Pixel-Gate-Anker). **Die Leftover-Seite ist die einzige Ausnahme** — ihr reason-aware
-  `emptyHint` bleibt die einzige Leer-Aussage (`pitfalls/workbench.md`).
-- **Der Spinner-Fix (Welle 1):** die zwei Ursachen-Klassen — der plain ArrayAdapter FILTERTE
-  auf den Feldtext (mit Seed-Text zeigte das Popup nur den gewählten Eintrag) und die
-  Enabled-Kopplung an `actions.polish` (auf dem Entry-Slot schluckte der Spinner Taps). Fix:
-  der geteilte `LanguageDropdownAdapter` (BaseAdapter + Filterable, `performFiltering`
-  liefert die VOLLSTÄNDIGE Liste bei leerem Constraint ODER exakt getroffenem Eintrag —
-  `pitfalls/ime-field.md:45`), die Auswahl über den Zeilen-Label-Click (Oplus-Falle), und
-  das neue `language`-Flag in `WorkbenchActions` (enabled, wo die Seite Text tragen KANN;
-  disabled NUR auf Leftover-Seiten). Der Polish-BUTTON bleibt an `hasRaw` gekoppelt.
-- **Der Seed-Guard (R1/B3):** `seedLanguageSpinner()` seedy nur noch bei `languageChosen ==
-  false`; `onSaveInstanceState` speichert `languageChosen` + `polishLanguage` (null NUR mit
-  chosen=true — die bewusste „LLM, keep language"-Wahl überlebt die Rotation genauso).
-- **Die Cap-Fixes (Welle 1):** der Caret-Snap feuert nur noch bei REALER Text-/Caret-Änderung
-  (ein fremdes Re-Layout — Tastatur, Cap-Wechsel — yankt nicht mehr); der Cap rechnet gegen
-  die SICHTBARE Fensterhöhe (`WorkbenchInsets.contentBottomPx` →
-  `WorkbenchRawHeights.visibleHeightPx`), nicht gegen `displayMetrics.heightPixels` — mit
-  offener Tastatur drückt der Expanded-Cap die Aktionszonen nicht mehr unter den Rand.
-- **Der Floor (Code-Review-Blocker, Owner-Entscheidung 2026-12-08):** die Cap-Formel allein
-  kollabierte das ausgeklappte Raw bei offener Systemtastatur auf ein 22-px-Schrumpffi
-  (Tastatur-Inset ~1096 px + Sticky-Bar + ~1074 px font-skalierte Chrome gegen ~1124 px
-  sichtbares Fenster). Der Owner wählte die Floor-Variante: `expandedCapPx =
-  max(computedCap, 30 % der sichtbaren Fensterhöhe)` — eine blanket rule OHNE
-  Tastatur-Regime-Verzweigung; im Voice-Bar-Regime (~450–500 px, der Owner-Hauptfluss)
-  greift der Floor nie. Internes Scrolling des Feldes macht den gefloorten Cap nie
-  inhaltsverlierend.
-- **GitHub ist ein Share-EMPFÄNGER, kein Feature (Owner-Klärung):** das Diktat-„GitHub-Issue
-  aus einem Text" war ein Missverständnis — GitHub (die App) erscheint wie WhatsApp/Telegram
-  im ACTION_SEND-Chooser; es gibt KEINEN GitHub-Button, kein PAT, kein API-Client. Der
-  Share-Button selbst zeigt das Icon der ZULETZT geteilten App (`EXTRA_CHOSEN_COMPONENT`/
-  `ChooserResult` → `lastShareTarget` → `PackageManager.getApplicationIcon`, Tint-Regel:
-  fremdes Icon ohne Vektor-Tint, Fallback `ic_share` mit Tint).
-  Der leere, ausgeklappte Polished-TextView zählt in die fixen Zeilen (gebunden), nur ein
-  GROSSER Polished-Text bleibt ausgeschlossen (#239-Begründung bleibt).
-- **Share (Welle 3):** `ACTION_SEND` text/plain über den Drei-Argument-
-  `Intent.createChooser(target, title, sender)` (ein Aufruf über den ganzen minSdk-Bereich);
-  der Callback-Receiver ist NOT_EXPORTED, registriert in onCreate, abgemeldet in onDestroy;
-  das PendingIntent ist MUTABLE + UPDATE_CURRENT und das Broadcast trägt setPackage. Der
-  Receiver liest BEIDE Payload-Formen mit API-35-Guard (ChooserResult nur bei SDK ≥ 35,
-  legacy ComponentName als Fallback — der Change-Id ist @Overridable). Das gewählte Paket
-  persistiert in `SettingsStore.lastShareTarget`; die Share-Buttons zeigen sein Icon MIT
-  `imageTintList = null` (Originalfarben — R2/N2), der Fallback auf `ic_share` stellt den
-  Layout-Tint wieder her. GitHub ist nur ein Chooser-Empfänger — kein PAT, kein
-  Settings-Feld, kein API-Client (Owner-Klärung: das „GitHub-Issue-Feature" existierte nie).
-- **Tests:** die Pins der drei Klassen invertiert/erweitert (#189-Muster);
-  `WorkbenchShareTest` (Legacy, Suite-Default SDK 34) + `WorkbenchShareModernPathTest`
-  (`@Config(sdk = [35])` — Robolectric 4.14.1 trägt die SDK-35-Schatten; SDK 36 bräuchte
-  ≥ 4.16, das es noch nicht gibt). Suite + Lint + assembleRelease grün pro Welle.
+- **The preview is back (the #239 amend):** collapsed Raw shows in future a real,
+  greyed READING surface (`workbench_raw_preview`, a TextView — NEVER the EditText, never
+  focusable), capped to **½ the visible window height**, as long as Polished carries text,
+  and to the **full remaining height** if not („die Vorschau darf bis nach unten laufen"). The
+  #239 five-line rule (`collapsedCapPx`) is thereby dead — the function was removed with its
+  contract. Second stage: **„Collapse Preview"** sits in the field row of the
+  collapsed Raw and collapses THIS preview area entirely; a renewed tap (or the
+  chevron) brings it back. Both states are pure reading positions, never persisted.
+- **The bar rule (SUPERSEDED by #266, see above):** an OPEN field carried its action bar TWICE (above and
+  below the field — „vollkommen dupliziert", both fields expanded = four bars); a
+  COLLAPSED field carried EXACTLY ONE. Raw keeps its upper copy (also collapsed), Polished
+  only the **sticky bar** — the Polished copy 2, a SIBLING below the
+  StableScrollView (never its child), visible in EVERY state. Both copies of a bar
+  have identical children and identical enabled states (bound in updateChrome). (#255
+  superseded the bar COUNT, #266 the sibling role of the lower bar: it now lies in the
+  section and sticks there.)
+- **„None Yet" is binding (R3/B9):** on normal pages (compose slot, stored (superseded by #333)
+  dictations) every COLLAPSED, EMPTY field shows the placeholder in `textColorTertiary` — for
+  Raw as for Polished, own resource IDs (`workbench_none_yet_raw`/`workbench_none_yet_polished`,
+  pixel gate anchors). **The leftover page is the only exception** — its reason-aware
+  `emptyHint` remains the only empty statement (`pitfalls/workbench.md`).
+- **The spinner fix (wave 1):** the two cause classes — the plain ArrayAdapter FILTERED
+  on the field text (with seed text the popup showed only the selected entry) and the
+  enabled coupling to `actions.polish` (on the entry slot the spinner swallowed taps). Fix:
+  the shared `LanguageDropdownAdapter` (BaseAdapter + Filterable, `performFiltering`
+  returns the COMPLETE list on empty constraint OR exactly matched entry —
+  `pitfalls/ime-field.md:45`), selection via the row label click (Oplus trap), and
+  the new `language` flag in `WorkbenchActions` (enabled where the page CAN carry text;
+  disabled ONLY on leftover pages). The polish BUTTON remains coupled to `hasRaw`.
+- **The seed guard (R1/B3):** `seedLanguageSpinner()` seeds only on `languageChosen ==
+  false`; `onSaveInstanceState` stores `languageChosen` + `polishLanguage` (null ONLY with
+  chosen=true — the deliberate „LLM, keep language" choice survives rotation likewise).
+- **The cap fixes (wave 1):** the caret snap fires only on REAL text/caret change
+  (a foreign re-layout — keyboard, cap change — no longer yanks); the cap calculates against
+  the VISIBLE window height (`WorkbenchInsets.contentBottomPx` →
+  `WorkbenchRawHeights.visibleHeightPx`), not against `displayMetrics.heightPixels` — with the
+  keyboard open the expanded cap no longer presses the action zones below the edge.
+- **The floor (code review blocker, owner decision 2026-12-08):** the cap formula alone
+  collapsed the expanded Raw with the system keyboard open to a 22-px shrink
+  (keyboard inset ~1096 px + sticky bar + ~1074 px font-scaled chrome against ~1124 px
+  visible window). The owner chose the floor variant: `expandedCapPx =
+  max(computedCap, 30 % of the visible window height)` — a blanket rule WITHOUT
+  keyboard regime branching; in the voice-bar regime (~450–500 px, the owner main flow)
+  the floor never applies. Internal scrolling of the field never makes the floored cap
+  content-losing.
+- **GitHub is a share RECIPIENT, not a feature (owner clarification):** the dictation „GitHub issue
+  from a text" was a misunderstanding — GitHub (the app) appears like WhatsApp/Telegram
+  in the ACTION_SEND chooser; there is NO GitHub button, no PAT, no API client.
+  The share button itself shows the icon of the LAST shared app (`EXTRA_CHOSEN_COMPONENT`/
+  `ChooserResult` → `lastShareTarget` → `PackageManager.getApplicationIcon`, tint rule:
+  foreign icon without vector tint, fallback `ic_share` with tint).
+  The empty, expanded Polished TextView counts in the fixed rows (bound), only a
+  BIG Polished text remains excluded (#239 reasoning remains).
+- **Share (wave 3):** `ACTION_SEND` text/plain via the three-argument
+  `Intent.createChooser(target, title, sender)` (one call across the whole minSdk range);
+  the callback receiver is NOT_EXPORTED, registered in onCreate, unregistered in onDestroy;
+  the PendingIntent is MUTABLE + UPDATE_CURRENT and the broadcast carries setPackage. The
+  receiver reads BOTH payload forms with API-35 guard (ChooserResult only at SDK ≥ 35,
+  legacy ComponentName as fallback — the change ID is @Overridable). The chosen package
+  persists in `SettingsStore.lastShareTarget`; the share buttons show its icon WITH
+  `imageTintList = null` (original colours — R2/N2), the fallback to `ic_share` restores the
+  layout tint. GitHub is only a chooser recipient — no PAT, no
+  Settings field, no API client (owner clarification: the „GitHub-Issue-Feature" never existed).
+- **Tests:** the pins of the three classes inverted/extended (#189 pattern);
+  `WorkbenchShareTest` (legacy, suite default SDK 34) + `WorkbenchShareModernPathTest`
+  (`@Config(sdk = [35])` — Robolectric 4.14.1 carries the SDK-35 shadows; SDK 36 would need
+  ≥ 4.16, which does not exist yet). Suite + Lint + assembleRelease green per wave.
 - **NO version bump (owner policy).**
 
 
-## 2026-12-03: #235 — Das Design-Verfahren, die Wahl „warm", der RAW-Feld-Vertrag (#239/#240) und die Polier-Zeile (#242)
+## 2026-12-03: #235 — the design process, the choice „warm", the RAW field contract (#239/#240) and the polish row (#242)
 
-Owner-Session 2026-12-03 (diktiert beim Wäscheaufhängen): Die Workbench-Optik ist
-unbefriedigend — „es schaut einfach nicht gut aus und ich kann es nicht benennen,
-warum". Geschmacks-Verfahren des Owners: er erkennt Schönheit beim SEHEN, nicht
-bei Beschreibungen — also müssen Vorschläge sichtbar sein.
+Owner session 2026-12-03 (dictated while hanging laundry): The Workbench look is
+unsatisfactory — „es schaut einfach nicht gut aus und ich kann es nicht benennen,
+warum". Taste process of the owner: he recognises beauty on SEEING, not
+on descriptions — so proposals must be visible.
 
-- **Das Verfahren (#235, mit Sub-Issues #236/#237/#238):** (1) echte
-  Screenshots vom A03 ins Repo (`docs/img/baseline/`, 7 Aufnahmen, `535b6ef`);
-  (2) identischer Input (Screenshots + App-Beschreibung + Owner-Kritik) an
-  mehrere nicht-amerikanische Bildgeneratoren — Seedream 5.0 Flash (ByteDance,
-  3 Prompt-Richtungen), Qwen-Image (Alibaba), Flux 3 (BFL Stuttgart), alle 0 €
-  über die OpenRouter-Subscription; (3) GLM-5.3-Flash liest die Ergebnisse und
-  schreibt das Vergleichs-Dossier; (4) der Owner wählt. Die Mockups sind als
-  Recherche-Artefakte committet (`docs/img/design-proposals/`, `e15e1ba`).
-- **Die Wahl: „warm" (#237 → #238 frei).** Das Seedream-warm-Mockup
-  (`01-seedream-warm.jpg`) ist der einzige echte Neuentwurf: Karten-Abschnitte
-  auf warmem Papier-Ton, klare Hierarchie, die rote Sprachleiste als
-  Akzentpille. Das kräftige Rot bleibt Signatur (die Blink-Regel/#232-Regel
-  gilt unverändert). Mini-Forschungsergebnis: Seedream rendert deutschen Text
-  perfekt (rekonstruierte sogar Umlaute aus ASCII-Referenztext), Qwen verliert
-  Elemente, Flux verhaspelt sich mid-sentence — die Ästhetik-Richtung kommt aus
-  dem Prompt, nicht aus der Modell-Herkunft.
-- **Der RAW-Feld-Vertrag (#239) — amendiert die #189-Zuklapp-Klausel:**
-  zugeklappt zeigt Raw künftig **~5 Zeilen** (scrollbar, NICHT editierbar)
-  statt der einzeiligen ellipsierten Vorschau; ausgeklappt ist es editierbar
-  in einem **höhengedeckelten Gebiet** (nicht Fullscreen), Aktionszonen und
-  die Leiste über Polished bleiben sichtbar; gescrollt wird nur innerhalb des
-  Raw-Gebiets. Muster-Wiederverwendung: `MaxHeightScrollView` +
-  `ImeTranscriptHeightPolicy` (#232, Cap = halber restlicher Platz).
-  **#240:** beim Diktieren in die Workbench darf die SEITE nicht mehr
-  verrutschen — das Wachsen wird intern bewältigt.
-  **ABGELÖST (#267, 2026-12-10):** beide Klauseln — das höhengedeckelte
-  Editiergebiet (#239) und „die Seite bewegt sich nicht" (#240) — sind
-  gelöst. Das offene Feld ist so hoch wie sein Text, die SEITE scrollt und
-  `ui/WorkbenchCaretPolicy` hält die Cursor-Zeile zwischen den Leisten; die
-  Seite weigert sich weiter gegen Bring-into-view-Wünsche
-  (`requestChildRectangleOnScreen` bleibt `false`). Siehe Eintrag oben.
-- **Die Polier-Zeile (#242):** mittig zwischen Sprachauswahl und KI-Icon ein
-  button-artiger Spinner **80 / 120 / 200 / „ohne Zeilenumbruch"**,
-  bidirektional gekoppelt mit der Settings-Einstellung „Zeilenumbruch in der
-  Workbench" (Output Control) — EIN Wahrheitsort, zwei Bedienstellen. Das
-  ✦-Polier-Icon wird **90° im Uhrzeigersinn** gedreht (Asset bleibt
-  byte-identisch, reine Anzeige-Drehung): großes Sternchen links + kleine
-  Funken rechts lesen sich dann als **aufsteigendes Raumschiff** —
-  Owner-Entscheidung nach eigener Sichtung („lustiger"; die zuerst delegierte
-  nach-rechts-Variante ist damit verworfen — rechts hätte das Schiff nach
-  vorne, aber der Owner wollte den Aufstieg).
-- **Wellen-Koordination:** #239/#240 (C-Welle) und #238/#242 fassen
-  `WorkbenchActivity.kt` + `activity_workbench.xml` an — **sequenziell, nie
-  parallel** (C-Welle zuerst, dann warme Palette, dann Spinner/Icon).
+- **The process (#235, with sub-issues #236/#237/#238):** (1) real
+  screenshots from the A03 into the repo (`docs/img/baseline/`, 7 shots, `535b6ef`);
+  (2) identical input (screenshots + app description + owner criticism) to
+  several non-American image generators — Seedream 5.0 Flash (ByteDance,
+  3 prompt directions), Qwen-Image (Alibaba), Flux 3 (BFL Stuttgart), all 0 €
+  via the OpenRouter subscription; (3) GLM-5.3-Flash reads the results and
+  writes the comparison dossier; (4) the owner chooses. The mockups are committed as
+  research artefacts (`docs/img/design-proposals/`, `e15e1ba`).
+- **The choice: „warm" (#237 → #238 free).** The Seedream warm mockup
+  (`01-seedream-warm.jpg`) is the only real new design: card sections
+  on a warm paper tone, clear hierarchy, the red language bar as
+  accent pill. The strong red remains signature (the blink rule/#232 rule
+  applies unchanged). Mini research result: Seedream renders German text
+  perfectly (even reconstructed umlauts from ASCII reference text), Qwen loses
+  elements, Flux stumbles mid-sentence — the aesthetic direction comes from
+  the prompt, not from the model origin.
+- **The RAW field contract (#239) — amends the #189 collapse clause:**
+  collapsed Raw shows in future **~5 lines** (scrollable, NOT editable)
+  instead of the one-line ellipsised preview; expanded it is editable
+  in a **height-capped area** (not fullscreen), action zones and
+  the bar above Polished remain visible; scrolling happens only inside the
+  Raw area. Pattern reuse: `MaxHeightScrollView` +
+  `ImeTranscriptHeightPolicy` (#232, cap = half remaining space).
+  **#240:** when dictating into the Workbench the PAGE must no longer
+  slip — the growth is handled internally.
+  **SUPERSEDED (#267, 2026-12-10):** both clauses — the height-capped
+  edit area (#239) and „the page does not move" (#240) — are
+  dissolved. The open field is as tall as its text, the PAGE scrolls and
+  `ui/WorkbenchCaretPolicy` holds the cursor line between the bars; the
+  page still refuses bring-into-view wishes
+  (`requestChildRectangleOnScreen` remains `false`). See entry above.
+- **The polish row (#242):** centred between language choice and AI icon a
+  button-like spinner **80 / 120 / 200 / „ohne Zeilenumbruch"**,
+  bidirectionally coupled with the Settings setting „Zeilenumbruch in der
+  Workbench" (Output Control) — ONE truth location, two operating points. The
+  ✦ polish icon is rotated **90° clockwise** (asset remains
+  byte-identical, pure display rotation): big star left + small
+  sparkles right then read as an **ascending spaceship** —
+  owner decision after his own sighting („lustiger"; the first delegated
+  rightward variant is thereby discarded — right would have the ship pointing
+  forward, but the owner wanted the ascent).
+- **Wave coordination:** #239/#240 (C wave) and #238/#242 touch
+  `WorkbenchActivity.kt` + `activity_workbench.xml` — **sequentially, never
+  in parallel** (C wave first, then warm palette, then spinner/icon).
 
-## 2026-11-25: #208 — Promote ist ein Zug, kein Kopieren; der MRU-Ring bleibt; nur ＋ erzeugt ein Diktat
+## 2026-11-25: #208 — Promote is a pull, not a copy; the MRU ring remains; only ＋ creates a dictation
 
-Owner-Report (Workbench, zwei gestapelte Symptome): (1) „after promoting a
+Owner report (Workbench, two stacked symptoms): (1) „after promoting a
 polished text to be the new raw, it should be cleaned up instead of
-duplicated"; beim Durchblättern mit ◀ „was it always the same topic in one
+duplicated"; when paging through with ◀ „was it always the same topic in one
 translation or the other". (2) „at least one of the actions promote, edit,
 polish cause a new dictation in the mru ring also."
 
-- **Entscheidung: Promote ist ein Zug. (BLEIBT)**
-  `DictationStore.replaceRawWithPolished` setzt
-  `copy(raw = polished, polished = null)` — der Polished-Slot wird GELEERT.
-  Die alte Begründung („Polished ist die polierte Version des NEUEN Raw, also
-  nicht veraltet") hielt der Gerätetest nicht: beide Felder zeigten denselben
-  Text, und der Ring zeigte dasselbe Thema auf benachbarten Seiten. Strikter
-  No-op, wenn `raw == polished` bereits gilt (wie in #178). Der Compose-Pfad
-  in `promotePolished()` leert `composePolished` mit; der Stored-Pfad zeigt
-  das geleerte Feld SOFORT (`showPolished("")` — `syncPositions` schreibt
-  Felder bewusst nie um).
-- **RETRACTED gleicher Tag: Creation-Order.** `a7c7d89` hatte den Ring auf
-  `createdAtMs` umgestellt („ein Touch reordert nie") — der Owner korrigierte:
+- **Decision: Promote is a pull. (STAYS)**
+  `DictationStore.replaceRawWithPolished` sets
+  `copy(raw = polished, polished = null)` — the Polished slot is EMPTIED.
+  The old reasoning („Polished is the polished version of the NEW Raw, so
+  not outdated") did not survive the device test: both fields showed the same
+  text, and the ring showed the same topic on adjacent pages. Strict
+  no-op if `raw == polished` already holds (as in #178). The compose path
+  in `promotePolished()` empties `composePolished` too; the stored path shows
+  the emptied field IMMEDIATELY (`showPolished("")` — `syncPositions` writes
+  fields deliberately never).
+- **RETRACTED same day: Creation-Order.** `a7c7d89` had switched the ring to
+  `createdAtMs` („a touch never reorders") — the owner corrected:
   „the ring order should not have been changed … edit SHALL promote to
-  youngest". Der MRU-Sprung war das GEWOLLTE Verhalten, nicht der Befund.
-  `11e5b56` stellt `updatedAtMs` wieder her: Bump bei jeder echten Änderung,
-  `loadAll`/Eviction danach, Edits schützen wieder vor der Eviction.
-- **Die neue Invariante (Owner-Klärung): nur ＋ erzeugt ein Diktat.**
+  youngest". The MRU jump was the INTENDED behaviour, not the finding.
+  `11e5b56` restores `updatedAtMs`: bump on every real change,
+  `loadAll`/eviction afterwards, edits protect against eviction again.
+- **The new invariant (owner clarification): only ＋ creates a dictation.**
   „In the top bar it should only be the ‚+‘ icon that creates a new
-  instance … leave all icons where they are." Gefundene `append`-Stellen:
-  Compose-Materialisierung (＋/Polish-auf-Compose/Navigation, #173 Modell 2),
-  Transkript-Ankunft, Restore-aus-Leftover — KEINE davon liegt an
-  Promote/Edit/Polish/◀/▶/⚙ auf einer gespeicherten Seite; der vermeintliche
-  „neue Eintrag" war der MRU-Sprung selbst. Gepinnt durch
+  instance … leave all icons where they are." Found `append` sites:
+  Compose materialisation (＋/Polish-on-Compose/navigation, #173 model 2),
+  transcript arrival, restore-from-leftover — NONE of them sits on
+  Promote/Edit/Polish/◀/▶/⚙ on a stored page; the supposed
+  „new entry" was the MRU jump itself. Pinned by
   `promote, edit and polish stay on their dictation without instantiating a
-  new one` (Ring-Größe und Ids unverändert).
-- **Tests:** `DictationStoreTest` (Promote leert; MRU-Bumps wie in #173;
-  No-Instantiation-Pin; Legacy-Datei ohne Stamp → `createdAtMs`),
-  `WorkbenchActivityTest` („edits it and bumps it to the top" zurück,
-  Zonen-B/C-Promote mit leerem Polished-Feld + disableden Buttons).
-  766 `:app`-Tests grün, `lintDebug` 0, Release auf dem OnePlus
-  (`f6de166c`) installiert. Kein Versions-Bump.
+  new one` (ring size and IDs unchanged).
+- **Tests:** `DictationStoreTest` (promote empties; MRU bumps as in #173;
+  no-instantiation pin; legacy file without stamp → `createdAtMs`),
+  `WorkbenchActivityTest` („edits it and bumps it to the top" back,
+  zone B/C promote with empty Polished field + disabled buttons).
+  766 `:app` tests green, `lintDebug` 0, release installed on the OnePlus
+  (`f6de166c`). No version bump.
 
-## 2026-11-24: #189 — Sektionen klappen wieder zu, Promote zeigt nach oben, die Zonen B und C sind identisch
+## 2026-11-24: #189 — sections collapse again, Promote points up, zones B and C are identical
 
-Owner-Report: „Wenn ich in der Workbench auf **RAW** klicke, hatte ich den
+Owner report: „Wenn ich in der Workbench auf **RAW** klicke, hatte ich den
 Rohtext bisher zugeklappt wie bei HTML summary/details. Das ist verloren
 gegangen … Das Icon (eine Linie mit einem Pfeil nach unten) ist irreführend;
 ein Pfeil nach oben wäre besser. Zusätzlich soll das Mülleimer-Icon in der
 untersten Leiste unter der Polished-Sektion stehen. Ebenso soll ein Tab für
 Polished das Polished-Feld zuklappen können."
 
-- **Entscheidung: das #173-Accordion kommt zurück, für BEIDE Sektionen.** Die
-  Label-Zeile ist wieder der Toggle (Chevron `▾`/`▸` · Label · Copy-Button),
-  zugeklappt steht darunter eine **einzeilige, ellipsierte Vorschau** des
-  Inhalts (leer = keine Zeile, damit kein toter Platz entsteht). Damit ist die
-  #178-Regel „the accordion is gone" (samt Test) ersetzt, nicht ergänzt.
-- **Entscheidung: der Zustand lebt EINEN Besuch lang** (nicht persistiert,
-  nicht in `savedInstanceState`; beide Sektionen starten offen). Das ist die
-  #173-Regel „state is not persisted" — ein Zuklappen ist eine Leseposition,
-  keine Einstellung.
-- **Entscheidung: eine Aufnahme öffnet RAW selbst.** Ein `GONE`-Feld hat keinen
-  Input-Connection, der IME-Insert ginge verloren (D10 ist der Lieferweg).
-  `onRecordingStarted()` (und `newEntry()`, und der Eintritt) klappt RAW auf;
-  Polished bleibt unberührt, weil dort nie hineingeschrieben wird.
-- **Entscheidung: Promote zeigt nach oben.** `ic_promote` war Material
-  `publish` (Linie oben, Pfeil **nach unten**) — gelesen als „Text nach unten
-  schieben", obwohl die Aktion Polished **nach oben** in RAW hebt. Jetzt
-  `vertical_align_top`, das exakte Spiegelbild.
-- **Entscheidung (Owner, im Plan-Dialog): die beiden Aktionszeilen sind
-  identisch** — `promote` + Mülleimer unter RAW **und** im Bottom-Bar unter
-  Polished. Der Mülleimer ist damit dort, wo der Owner ihn haben wollte, ohne
-  den oberen Zugriff zu entfernen; zwei IDs (`_b`, `_c`), eine Aktion.
-- **Tests:** `WorkbenchLayoutPolicyTest`: der „Accordion ist weg"-Test ist
-  invertiert (Reihenfolge Toggle → Chevron → Copy → Vorschau → Feld, Chevron
-  ohne Accessibility, Vorschau einzeilig + `gone`), der Zonentest kennt die
-  neuen IDs, und ein neuer Test vergleicht die **Kinder** der beiden
-  Aktionszeilen über einen Eltern-Index im SAX-Collector (`childrenOf`).
-  `WorkbenchActivityTest` +5 (zugeklappt/aufgeklappt + Vorschau für Raw und
-  Polished, leere Sektion ohne Vorschau, Aufnahmestart öffnet RAW, Mülleimer in
-  Zone C).
-- **Kein Versions-Bump** — die App bleibt 1.5.1 / 10501.
+- **Decision: the #173 accordion comes back, for BOTH sections.** The
+  label row is the toggle again (chevron `▾`/`▸` · label · copy button),
+  collapsed below it stands a **one-line, ellipsised preview** of the
+  content (empty = no line, so no dead space arises). Thereby the
+  #178 rule „the accordion is gone" (along with test) is replaced, not extended.
+- **Decision: the state lives for ONE visit** (not persisted,
+  not in `savedInstanceState`; both sections start open). That is the
+  #173 rule „state is not persisted" — collapsing is a reading position,
+  not a setting.
+- **Decision: a recording opens RAW itself.** A `GONE` field has no
+  input connection, the IME insert would be lost (D10 is the delivery path).
+  `onRecordingStarted()` (and `newEntry()`, and entry) expands RAW;
+  Polished remains untouched because nothing is ever written into it.
+- **Decision: Promote points up.** `ic_promote` was Material
+  `publish` (line at top, arrow **down**) — read as „push text down",
+  although the action lifts Polished **up** into RAW. Now
+  `vertical_align_top`, the exact mirror image.
+- **Decision (owner, in the plan dialog): the two action rows are
+  identical** — `promote` + trash can under RAW **and** in the bottom bar under
+  Polished. The trash can is thereby where the owner wanted it, without
+  removing the upper access; two IDs (`_b`, `_c`), one action.
+- **Tests:** `WorkbenchLayoutPolicyTest`: the „Accordion ist weg" test is
+  inverted (order toggle → chevron → copy → preview → field, chevron
+  without accessibility, preview one-line + `gone`), the zone test knows the
+  new IDs, and a new test compares the **children** of the two
+  action rows via a parent index in the SAX collector (`childrenOf`).
+  `WorkbenchActivityTest` +5 (collapsed/expanded + preview for Raw and
+  Polished, empty section without preview, recording start opens RAW, trash can in
+  zone C).
+- **No version bump** — the app remains 1.5.1 / 10501.
 
-## 2026-11-24: #202/#203 — ein RAW-Edit wird beim Tippen gespeichert, und Polish committet zuerst
+## 2026-11-24: #202/#203 — a RAW edit is saved while typing, and Polish commits first
 
-Owner-Report: „In der Workbench wirkt es, als ob das Editieren des RAW-Textes
+Owner report: „In der Workbench wirkt es, als ob das Editieren des RAW-Textes
 nicht funktioniert … wenn ich im Textfeld editiere und dann sofort auf Polish
 gehe, nicht der aktuellste Text aus dem Eingabe-RAW-Feld verwendet wird."
 
-- **Befund (kein Feld-, sondern ein Commit-Fehler).** `polishCurrent()` las den
-  Feldtext korrekt, aber `commitEdits()` lief nur beim Feldverlust (und bei
-  Pause/Navigation). Ein Klick auf einen Button verschiebt den Fokus im
-  Touch-Modus nicht, also stand im Store noch der ALTE raw: das Polish-Ergebnis
-  hing per `updatePolished(id, …)` am alten Text, und das `reload` nach der
-  Antwort setzte den alten Text zurück. Genau das liest sich als „mein Edit ist
+- **Finding (not a field bug but a commit bug).** `polishCurrent()` read the
+  field text correctly, but `commitEdits()` ran only on field loss (and on
+  pause/navigation). A click on a button does not shift focus in
+  touch mode, so the store still held the OLD raw: the polish result
+  hung on the old text via `updatePolished(id, …)`, and the `reload` after the
+  response reset the old text. Exactly that reads as „mein Edit ist
   weg".
-- **Entscheidung: implizites Speichern heißt Speichern beim Tippen.** Der
-  TextWatcher startet eine 500-ms-Debounce (`persistRawDraft`), die den Draft
-  über `DictationStore.updateRaw` schreibt — und damit wie jeder Raw-Edit den
-  Polished-Slot verwirft. Bewusst NICHT Teil davon: `shownRaw` (der D11b-Marker
-  „schon an die Zwischenablage geliefert") und das Re-Mergen des Rings; sonst
-  würde die Seite unter dem Nutzer springen bzw. die Lieferung beim
-  Fokusverlust verschluckt.
-- **Zusätzlich: jeder Leser committet zuerst.** `polishCurrent()` beginnt jetzt
-  mit `commitEdits()`; damit hängt das Ergebnis am editierten Text und das
-  Reload zeigt ihn. Ein danach folgender Fokusverlust liefert den Text nicht
-  doppelt (der Marker ist gesetzt).
-- **Verworfen (Owner-Vorschlag aus dem Issue, nicht bestätigt):** ein
-  Disk-Button über/unter RAW. Die bestehende Policy ist implizites Speichern;
-  ein Button wäre ein zweiter Speicherweg und eine zusätzliche Erklärung im UI
-  — #201/#204 gingen gerade in die Gegenrichtung.
-- **Tests:** 1035 → 1037 (`:app`); beide neuen Tests waren gegen die alte
-  Produktionsdatei rot (verifiziert per `git stash`).
+- **Decision: implicit saving means saving while typing.** The
+  TextWatcher starts a 500-ms debounce (`persistRawDraft`) that writes the draft
+  via `DictationStore.updateRaw` — and thereby discards the
+  Polished slot like every Raw edit. Deliberately NOT part of it: `shownRaw` (the D11b marker
+  „already delivered to the clipboard") and the re-merging of the ring; otherwise
+  the page would jump under the user or the delivery on
+  focus loss would be swallowed.
+- **Additionally: every reader commits first.** `polishCurrent()` now begins
+  with `commitEdits()`; thereby the result hangs on the edited text and the
+  reload shows it. A subsequent focus loss does not deliver the text
+  twice (the marker is set).
+- **Discarded (owner suggestion from the issue, not confirmed):** a
+  disk button above/below RAW. The existing policy is implicit saving;
+  a button would be a second save path and an additional explanation in the UI
+  — #201/#204 were just going in the opposite direction.
+- **Tests:** 1035 → 1037 (`:app`); both new tests were red against the old
+  production file (verified via `git stash`).
 
-## 2026-11-23: #191 — auf einer unfertigen Seite stehen Grund und Ausweg zusammen; der Banner ist der EINE Weg dorthin
+## 2026-11-23: #191 — on an unfinished page reason and way out stand together; the banner is the ONE way there
 
-*(Banner-Klausel SUPERSEDED 2026-11-29 durch #226: der Banner ist gelöscht — „Leftovers never announce themselves"; die Reihenfolge-Regel gilt ohne die Banner-Stufe: Header → When-line mit dem Grund → Aktionen → Sprach-/Polish-Zone → Raw.)*
+*(Banner clause SUPERSEDED 2026-11-29 by #226: the banner is deleted — „Leftovers never announce themselves"; the order rule applies without the banner stage: Header → When-line with the reason → Actions → language/polish zone → Raw.)*
 
-Der Gerätetest des #186-Fluges (Samsung, Flugmodus) hat die Anordnung aus #188
-widerlegt: auf einer unfertigen Seite standen die vier Aktionen (Retry STT,
-Restore, Share, Dismiss) ganz unten — der Owner blätterte erst 1/3 · 2/3 · 3/3,
-bevor er Retry STT fand. Der Banner nannte Zahl und Zeit, las sich aber nicht
-als etwas, das irgendwohin führt. Zwei Regeln, die daraus folgen; sonst ändert
-sich nichts (gleiche Aktionen, gleiche `RecoveryActions`-Regel, gleiche
-`pendingTarget`/Retry-Pfade, kein automatischer Seitenwechsel).
+The device test of the #186 flight (Samsung, airplane mode) disproved the arrangement from #188:
+on an unfinished page the four actions (Retry STT,
+Restore, Share, Dismiss) stood at the very bottom — the owner first paged through 1/3 · 2/3 · 3/3
+before he found Retry STT. The banner named count and time, but did not read
+as something that leads anywhere. Two rules follow from this; otherwise nothing
+changes (same actions, same `RecoveryActions` rule, same
+`pendingTarget`/retry paths, no automatic page change).
 
-- **Reihenfolge auf einer unfertigen Seite:** Header-Icons → Banner (falls
-  vorhanden) → When-line mit dem Grund → **Aktionen** → Sprach-/Polish-Zone →
-  Raw. Nichts steht zwischen dem Grund und dem Ausweg; die Aktionen sind
-  `0dp` + `layout_weight=1`, damit die langen Labels auf einem schmalen Schirm
-  im Button umbrechen statt aus der Seite zu laufen (kein eigener Scroller —
-  nur die äußere ScrollView scrollt, #173 Entscheidung 8).
-- **Der Banner ist die EINZIGE Affordanz, die zu einem Leftover führt.** Er
-  sitzt direkt unter dem Header, ist voll breit, trägt Zahl + neuesten Stamp +
-  „tap to open" und einen Ripple. Er ist **nicht** mit der Akzentfarbe gefüllt:
-  DeviceDefault-Akzent ist im hellen Theme dunkel (#475D92 in AOSP) und im
-  Nacht-Theme sehr hell (#D9E2FF) — weder `textColorPrimary` noch
-  `textColorPrimaryInverse` bleibt auf beiden lesbar. Deshalb Akzent-Text +
-  2-dp-Akzent-Rahmen auf `?android:attr/colorBackground`, Höhe aus
-  `?android:attr/listPreferredItemHeightSmall`, Innenabstand aus
-  `listPreferredItemPadding{Start,End}` — alles Theme-Attribute, kein
-  Farbliteral (`XmlColorPolicyTest`).
-- **Kein automatischer Seitenwechsel** (Owner-Entscheidung, bewusst): die
-  Compose-Seite bleibt die Landeseite; der Banner ist der erklärte Weg zum
-  Leftover, nicht ein Sprung beim Betreten.
+- **Order on an unfinished page:** header icons → banner (if
+  present) → When-line with the reason → **actions** → language/polish zone →
+  Raw. Nothing stands between the reason and the way out; the actions are
+  `0dp` + `layout_weight=1`, so the long labels wrap inside the button on a narrow screen
+  instead of running out of the page (no own scroller —
+  only the outer ScrollView scrolls, #173 decision 8).
+- **The banner is the ONLY affordance that leads to a leftover.** It
+  sits directly under the header, is full width, carries count + latest stamp +
+  „tap to open" and a ripple. It is **not** filled with the accent colour:
+  DeviceDefault accent is dark in the light theme (#475D92 in AOSP) and in the
+  night theme very light (#D9E2FF) — neither `textColorPrimary` nor
+  `textColorPrimaryInverse` remains readable on both. Therefore accent text +
+  2-dp accent border on `?android:attr/colorBackground`, height from
+  `?android:attr/listPreferredItemHeightSmall`, inner padding from
+  `listPreferredItemPadding{Start,End}` — all theme attributes, no
+  colour literal (`XmlColorPolicyTest`).
+- **No automatic page change** (owner decision, deliberate): the
+  compose page remains the landing page; the banner is the declared way to the
+  leftover, not a jump on entry.
 
-## 2026-11-22: #188 — die unfertigen Diktate sind Seiten des Workbench-Rings
+## 2026-11-22: #188 — unfinished dictations are pages of the Workbench ring
 
-#185 gab den Leftovers einen eigenen Screen (Activity + Layout + eigene Liste) neben dem Ring.
-Das waren zwei Listen über dieselbe Frage — „was wartet noch auf mich?" — und
-der Nutzer musste zwischen ihnen springen. #188 legt sie zusammen: ein Ring,
-zwei Seitenarten. Vier Entscheidungen, alle vom Owner am 2026-11-22 bestätigt.
+#185 gave the leftovers their own screen (Activity + layout + own list) next to the ring.
+Those were two lists about the same question — „what is still waiting for me?" — and
+the user had to jump between them. #188 merges them: one ring,
+two page kinds. Four decisions, all confirmed by the owner on 2026-11-22.
 
-- **Zusammengelegte Sicht, KEIN Schema-Wechsel.** Ein `WorkbenchPage` ist eine
-  Sicht über seine Quelle — `DictationStore` bleibt die eine Wahrheit für Text,
-  `FragmentJournal` die eine für Audio. Keine Seite wird persistiert, kein Feld
-  kommt dazu, kein zweiter Store entsteht. Ein Schema-Umzug hätte die
-  Audio-Wahrheit in die Text-Welt kopiert, und der nächste abgebrochene Lauf
-  hätte zwei Zustände, die auseinanderlaufen können.
-- **Chronologisch nach der letzten Änderung.** Aufsteigend wie
-  `DictationStore.loadAll()` (`updatedAtMs` für gespeicherte Diktate,
-  `startedAtMs` für ein Leftover, ein undatiertes Leftover ans ENDE, Gleichstand
-  über die id). Das letzte Element ist „neueste". Begründung: ein Leftover hat
-  keinen Inhalt, den man anfassen könnte — sein Start ist sein ganzes Sein, und
-  eine Seite, die von heute sein könnte, darf nicht unter allem anderen
-  begraben werden. Ein Sonderfall „Leftovers immer oben" wurde verworfen: er
-  hätte zwei Ordnungen in einem Ring erzeugt, und der MRU-Begriff (#173) gilt
-  für Text, nicht für Seiten.
-- **Die Leftover-Seite ist read-only und nicht fokussierbar.** Raw ist leer,
-  `isEnabled`/`isFocusable` false; `DictationTarget` ist dort `NEW`, also legt
-  ein geliefertes Transkript ein NEUES Diktat an, statt eine Seite zu editieren,
-  die nichts zu editieren hat. Die Alternative (Raw editierbar lassen) hätte
-  bedeutet, dass die IME in ein Feld schreibt, dessen Inhalt nie gespeichert
-  werden darf — der `read()`-Invariant von `DictationStore` (leeres `raw` wird
-  verworfen) macht daraus sonst eine still verlorene Eingabe.
-- **Der eigene Screen aus #185 wird eingestellt, die Aktionen ziehen auf die Seite.**
-  Die Activity, `activity_recovery.xml`, `item_recovery.xml`, ihr Manifest-Eintrag,
-  `ContrastMatrix.SCREEN_RECOVERY` und ihr Test sind gelöscht;
-  Retry STT / Restore text / Share audio / Dismiss sitzen auf der Seite
-  (`RecoveryActions`-Regel unverändert). Die zwei nicht-trivialen Abläufe sind
-  als `recovery/RecoveryRestore` und `recovery/RecoveryShare` extrahiert, damit
-  die Workbench keine zweite Kopie trägt und die Verträge (Store vor
-  Journal-Delete; SEND vs SEND_MULTIPLE) testbar bleiben. `RecoveryCoordinator.onFinished`
-  hat jetzt genau EINEN Besitzer (die Workbench).
-- **Der Banner ist Zähler + Sprung.** `"<n> incomplete dictations · <stamp des
-  neuesten>"`, Tap springt auf `WorkbenchPages.newestLeftoverIndex` — es gibt
-  keine Liste mehr, hinter die er führen könnte.
-- **Verworfen:** ein `updatedAtMs`-Feld im Journal (Schema), eine dritte
-  Store-Instanz als Merge-Cache (die drei bestehenden Instanzen und ihr
-  per-Instanz-`@Synchronized` sind schon eine Falle), und ein Auto-Öffnen der
-  neuesten Leftover-Seite beim Betreten (das würde den Nutzer aus der
-  Compose-Slot-Zone reißen, D15).
+- **Merged view, NO schema change.** A `WorkbenchPage` is a
+  view over its source — `DictationStore` remains the one truth for text,
+  `FragmentJournal` the one for audio. No page is persisted, no field
+  is added, no second store arises. A schema move would have copied the
+  audio truth into the text world, and the next aborted run
+  would have two states that can diverge.
+- **Chronological by last change.** Ascending like
+  `DictationStore.loadAll()` (`updatedAtMs` for stored dictations,
+  `startedAtMs` for a leftover, an undated leftover at the END, ties
+  by ID). The last element is „neueste". Reasoning: a leftover has
+  no content one could touch — its start is its whole being, and
+  a page that could be from today must not be buried under everything else.
+  A special case „leftovers always on top" was discarded: it
+  would have produced two orders in one ring, and the MRU concept (#173) applies
+  to text, not to pages.
+- **The leftover page is read-only and not focusable.** Raw is empty,
+  `isEnabled`/`isFocusable` false; `DictationTarget` is `NEW` there, so a delivered
+  transcript creates a NEW dictation instead of editing a page
+  that has nothing to edit. The alternative (leaving Raw editable) would have
+  meant that the IME writes into a field whose content may never be saved
+  — the `read()` invariant of `DictationStore` (empty `raw` is
+  discarded) otherwise turns this into silently lost input.
+- **The own screen from #185 is retired, the actions move onto the page.**
+  The Activity, `activity_recovery.xml`, `item_recovery.xml`, its manifest entry,
+  `ContrastMatrix.SCREEN_RECOVERY` and its test are deleted;
+  Retry STT / Restore text / Share audio / Dismiss sit on the page
+  (`RecoveryActions` rule unchanged). The two non-trivial flows are
+  extracted as `recovery/RecoveryRestore` and `recovery/RecoveryShare` so that
+  the Workbench carries no second copy and the contracts (store before
+  journal delete; SEND vs SEND_MULTIPLE) remain testable. `RecoveryCoordinator.onFinished`
+  now has exactly ONE owner (the Workbench).
+- **The banner is count + jump.** `"<n> incomplete dictations · <stamp of the
+  newest>"`, tap jumps to `WorkbenchPages.newestLeftoverIndex` — there is
+  no list any more behind which it could lead.
+- **Discarded:** an `updatedAtMs` field in the journal (schema), a third
+  store instance as merge cache (the three existing instances and their
+  per-instance `@Synchronized` are already a trap), and an auto-open of the
+  newest leftover page on entry (that would tear the user out of the
+  compose slot zone, D15).
 
-## 2026-11-20: #178 — Die Workbench hat zwei Polish-Sites und ein read-only Polished-Feld
+## 2026-11-20: #178 — the Workbench has two polish sites and a read-only Polished field
 
-- **Zwei Polish-Knöpfe, eine Sprache:** `workbench_polish_a` (Zone A, über
-  Raw) und `workbench_polish_b` (Zone B, zwischen Raw und Polished) sind beide
-  `Button`s mit `ic_polish` und dem Text "Polish"; die beiden
-  Sprach-Spinner (`workbench_language_a`/`_b`) teilen EINEN per-Besuch
-  `polishLanguage` — D9 aus #173 (die per-Diktat-Sprache des Spinners, nie in
-  `settings.targetLanguage` zurückgeschrieben) bleibt gültig. Ein dritter
-  Trigger existiert nicht.
-- **Polished ist read-only:** `workbench_polished` ist ein `TextView`
-  (`focusable=false`), kein `EditText`; das Feld kann keinen Fokus halten, also
-  ist `POLISHED_EDIT` als Ziel entfallen — `DictationTarget` ist nur noch
+- **Two polish buttons, one language:** `workbench_polish_a` (zone A, above
+  Raw) and `workbench_polish_b` (zone B, between Raw and Polished) are both
+  `Button`s with `ic_polish` and the text "Polish"; the two
+  language spinners (`workbench_language_a`/`_b`) share ONE per-visit
+  `polishLanguage` — D9 from #173 (the per-dictation language of the spinner, never written back to
+  `settings.targetLanguage`) remains valid. A third
+  trigger does not exist.
+- **Polished is read-only:** `workbench_polished` is a `TextView`
+  (`focusable=false`), not an `EditText`; the field cannot hold focus, so
+  `POLISHED_EDIT` drops out as target — `DictationTarget` is only
   `NEW` / `RAW_EDIT`.
-- **Promote und Clear sind Store-Aktionen an Ort und Stelle:**
-  `DictationStore.replaceRawWithPolished(id)` setzt Raw = Polished (der
-  Polished-Text bleibt stehen, MRU-Bump nur bei echter Änderung, `null` ohne
-  Polished-Text — **superseded by #208**: Promote leert den Polished-Slot,
-  ein Zug statt einer Kopie; siehe den Top-Eintrag);
-  `clearPolished(id)` setzt Polished auf `null` (Bump nur bei
-  Änderung).
-- **Enablement lebt in reinem Code:** `ui/WorkbenchActions.enabled(hasRaw,
+- **Promote and Clear are store actions in place:**
+  `DictationStore.replaceRawWithPolished(id)` sets Raw = Polished (the
+  Polished text remains, MRU bump only on a real change, `null` without
+  Polished text — **superseded by #208**: Promote empties the Polished slot,
+  a pull instead of a copy; see the top entry);
+  `clearPolished(id)` sets Polished to `null` (bump only on
+  change).
+- **Enablement lives in pure code:** `ui/WorkbenchActions.enabled(hasRaw,
   hasPolished, polishing, ringSize, onCompose)` → `Actions(polish, promote,
-  clearPolished, copyRaw, copyPolished, prev, next, new)`; die Activity
-  schreibt keine Enablement-Regel. Die Asymmetrie ist Absicht: ein einziger
-  gespeicherter Eintrag ist von der Compose-Seite erreichbar
-  (`prev/next = ringSize >= 1`), nicht innerhalb des Rings (`>= 2` — ein
-  Ein-Eintrag-Ring wäre ein Self-Loop).
-- **Chrome:** nur Icon-Header (◀ · Positionslabel · ⚙ · ＋ · ▶) und drei
-  Aktionszonen (A über Raw, B zwischen Raw und Polished, C unter Polished); die
-  Accordion-Maschinerie aus #173 ist entfernt, beide Felder stehen dauerhaft.
-- **Tests:** neu `WorkbenchActionsTest`, `PostSendParkingPolicy`-Suite; die
-  Store-Fälle für `replaceRawWithPolished`/`clearPolished` und die
-  `WorkbenchLayoutPolicyTest`-Geometrie sind angepasst. 767 Tests grün
-  (`:app` 541, `:core` 171, `:analyzer` 55), `lintDebug` 0 Fehler,
-  `assembleRelease` grün.
+  clearPolished, copyRaw, copyPolished, prev, next, new)`; the Activity
+  writes no enablement rule. The asymmetry is intentional: a single
+  stored entry is reachable from the compose page
+  (`prev/next = ringSize >= 1`), not within the ring (`>= 2` — a
+  one-entry ring would be a self-loop).
+- **Chrome:** only icon header (◀ · position label · ⚙ · ＋ · ▶) and three
+  action zones (A above Raw, B between Raw and Polished, C below Polished); the
+  accordion machinery from #173 is removed, both fields stand permanently.
+- **Tests:** new `WorkbenchActionsTest`, `PostSendParkingPolicy` suite; the
+  store cases for `replaceRawWithPolished`/`clearPolished` and the
+  `WorkbenchLayoutPolicyTest` geometry are adapted. 767 tests green
+  (`:app` 541, `:core` 171, `:analyzer` 55), `lintDebug` 0 errors,
+  `assembleRelease` green.
 - **NO version bump (owner policy).**
 
 ## 2026-11-20: #176 — the Workbench polishes only when asked: Auto LLM removed
