@@ -1,7 +1,7 @@
-# Was funktioniert
+# What works
 
-Kurzer, nutzersichtbarer Stand der App — bei jedem Issue-Abschluss um einen Satz
-ergänzt (neuestes oben), vom Agenten gepflegt, nie vom Owner.
+Short, user-visible state of the app — extended by one sentence at every
+issue close (newest on top), maintained by the agent, never by the owner.
 
 - Damaged dictation files no longer vanish silently from the Workbench: they appear as a read-only damaged page in the ring with the reason and a Dismiss action (with confirmation), a parseable interrupted-save `.json.tmp` can be restored as a normal dictation, and a one-time notice on entering the Workbench tells you when a dictation could not be loaded. (2026-12-27, #339)
 
