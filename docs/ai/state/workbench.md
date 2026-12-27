@@ -11,7 +11,7 @@ status: stable
 
 # Project State — Workbench
 
-## #339 — Damaged dictations become visible: page in the ring, restore, one-time toast (2026-12-27, implemented, ACCEPTED and CLOSED on 2026-12-27 by owner instruction)
+## #339 — Damaged dictations become visible: page in the ring, restore, one-time toast (2026-12-27, implemented; REOPENED on 2026-12-27 — reporter-verdict pending, awaiting @pmchloekingscxh)
 
 - **Store (`DictationStore`):** ONE private scan behind `loadAll()` and the new `loadDamaged(): List<DamagedDictation>`; `DamagedDictation(fileName, changedAtMs, reason)` with `reason` = `UNPARSEABLE | EMPTY_FILE | BLANK_ID | TEMP_UNRECOVERABLE | TEMP_RESTORABLE` (`restorable` only for `TEMP_RESTORABLE`), `changedAtMs` = `lastModified` (fallback `yyyyMMdd-HHmm` prefix of the name, otherwise `null`). Valid JSON with empty `raw` is NO damage (app-owned state, stays invisible). `discardDamaged(fileName)` deletes exactly one direct `.json`/`.json.tmp` file (name check, no path traversal); `restoreTemp(fileName)` renames a parseable temp remnant to `<id>.json` (id from the JSON, `SAFE_ID` pattern, no `..`, target must not exist). `loadAll()` unchanged; `pruneToSize()`/`clear()` do not touch damaged files (`clear()` still deletes only `*.json`).
 - **Ring (`WorkbenchPage`):** `WorkbenchPage.Damaged(entry)` (no text, read-only, not focusable), `WorkbenchPages.merge(dictations, leftovers, damaged = emptyList())` (default keeps all existing calls stable), `changedAt`/`idOf` (file name) handle them; `storedCount` still counts only `Stored`.
@@ -21,7 +21,7 @@ status: stable
 - **Follow-up ticket (F4):** **#341** „Fehlgeschlagenes Speichern eines Diktats sichtbar machen“ created (body back-reference to #339, no sub-issue link); `write()` errors remain `Log.w` in #339.
 - **Tests:** `DictationStoreTest` 49 (+damage/restore/FIFO cases), `WorkbenchPageTest` +4, `WorkbenchActionsTest` +1, `WorkbenchActivityTest` +8 (99; page read-only, dismiss dialog, restore, toast once per process, singular/plural, empty-raw case, rotation, delivery to Damaged), `ToastTextPolicyTest` (`workbench_damaged_notice`, `workbench_restored_temp`, `workbench_restore_temp_failed`), `AppButtonPolicyTest`, `WorkbenchLayoutPolicyTest`.
 - **Verification:** target classes, full suite + lint forced green (lint "No issues found."), `assembleRelease` warning-free, four docs gates, pre-push green; no version bump/release; the `docs/FEATURES.md` sentence follows on closure.
-- **Owner verdict/closing (2026-12-27):** instruction „pls close ticket" — accepted; the `docs/FEATURES.md` sentence added, `owner-verdict`/`ready to ride on` labels removed, issue CLOSED (closing), pipeline state archived.
+- **Owner verdict/closing (2026-12-27) — superseded by the reopen:** instruction „pls close ticket" — accepted; the `docs/FEATURES.md` sentence added, `owner-verdict`/`ready to ride on` labels removed, issue CLOSED (closing), pipeline state archived. Because the issue was reported externally and @pmchloekingscxh never confirmed the fix, #342 reopened it on 2026-12-27, set `reporter-verdict` instead of `owner-verdict` and posted an English reporter checklist comment addressed to @pmchloekingscxh; the label is removed when the reporter confirms/closes.
 
 ## #333 — Placeholders, one line role, system toasts in the Workbench (2026-12-24, implemented — accepted by the owner on 2026-12-24 and CLOSED)
 
