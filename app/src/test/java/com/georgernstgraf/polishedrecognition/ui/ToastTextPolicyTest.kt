@@ -86,6 +86,8 @@ class ToastTextPolicyTest {
         "settings_token_unverified",
         "workbench_wrap_draft_pending",
         "workbench_polish_failed",
+        "workbench_restored_temp",
+        "workbench_restore_temp_failed",
         "language_added",
         "language_renamed",
         "crash_copied",
@@ -99,6 +101,8 @@ class ToastTextPolicyTest {
         "models_fetched",
         "recovery_recovered",
         "recovery_still_pending",
+        // #339 (F1): the one-time damaged-dictation notice on Workbench entry.
+        "workbench_damaged_notice",
     )
 
     /** Inline literals passed straight to Toasts in ProvidersActivity. */

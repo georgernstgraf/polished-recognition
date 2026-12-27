@@ -56,6 +56,9 @@ class WorkbenchActivityTest {
     fun setUp() {
         context.getSharedPreferences("polished_recognition_settings", 0).edit().clear().commit()
         File(context.filesDir, DictationStore.DIR_NAME).deleteRecursively()
+        // #339 (F1): the damaged notice fires ONCE per process — reset the
+        // process-scoped flag between tests (Robolectric shares the class).
+        WorkbenchActivity.damagedNoticeShown = false
         File(context.filesDir, FragmentJournal.DIR_NAME).deleteRecursively()
         // #226: these tests assert the when-line's CLASS reason on seeded
         // leftovers — a provider-less environment blocks every replay, and the
@@ -1704,6 +1707,195 @@ class WorkbenchActivityTest {
             .containsExactly(FragmentJournal.SESSION_FILE)
         assertThat(activity.position()).isEqualTo("new")
         assertThat(activity.visible(R.id.workbench_leftover_actions)).isFalse()
+    }
+
+    // --- #339: damaged files are pages, not silent disappearances ---
+
+    private fun dictationDir() =
+        File(context.filesDir, DictationStore.DIR_NAME).apply { mkdirs() }
+
+    private fun seedDamagedJson(
+        fileName: String = "20260101-1201-deadbeef.json",
+        body: String = "{not json",
+        mtime: Long = System.currentTimeMillis() - 60_000
+    ): File = File(dictationDir(), fileName).also {
+        it.writeText(body, Charsets.UTF_8)
+        it.setLastModified(mtime)
+    }
+
+    @Test
+    fun `a damaged file is a read-only page with its reason, hint and dismiss only`() {
+        seed("kept text")
+        seedDamagedJson()
+        val activity = launch()
+
+        activity.showNewest()
+        assertThat(activity.position()).isEqualTo("2 / 2")
+        activity.click(R.id.workbench_prev)
+
+        assertThat(activity.position()).isEqualTo("1 / 2")
+        assertThat(activity.raw().text()).isEmpty()
+        assertThat(activity.raw().isEnabled).isFalse()
+        assertThat(activity.raw().isFocusable).isFalse()
+        assertThat(activity.raw().requestFocus()).isFalse()
+        assertThat(activity.stamp()).contains("damaged")
+        assertThat(activity.stamp()).contains("could not be read")
+        assertThat(activity.findViewById<TextView>(R.id.workbench_empty_hint).text.toString())
+            .isEqualTo("Could not be loaded — the file is damaged or incomplete. Dismiss to delete it.")
+        assertThat(activity.visible(R.id.workbench_leftover_actions)).isTrue()
+        assertThat(activity.visible(R.id.workbench_retry_stt)).isFalse()
+        assertThat(activity.visible(R.id.workbench_restore_text)).isFalse()
+        assertThat(activity.visible(R.id.workbench_restore_temp)).isFalse()
+        assertThat(activity.visible(R.id.workbench_share_audio)).isFalse()
+        assertThat(activity.visible(R.id.workbench_dismiss_leftover)).isTrue()
+        assertThat(activity.enabled(R.id.workbench_dismiss_leftover)).isTrue()
+        // no text action, no language choice — the page carries no text
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_language)).isFalse()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isFalse()
+    }
+
+    @Test
+    fun `dismissing a damaged file asks first, then deletes the file and drops the page`() {
+        seed("kept text")
+        val damaged = seedDamagedJson()
+        val activity = launch()
+        activity.showNewest()
+        activity.click(R.id.workbench_prev)
+
+        activity.click(R.id.workbench_dismiss_leftover)
+        idle()
+        val dialog = ShadowAlertDialog.getLatestAlertDialog()!!
+        assertThat(dialog.isShowing).isTrue()
+        assertThat(damaged.isFile).isTrue()
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+
+        assertThat(damaged.exists()).isFalse()
+        assertThat(DictationStore(context).loadDamaged()).isEmpty()
+        assertThat(activity.position()).isEqualTo("new")
+        assertThat(activity.visible(R.id.workbench_leftover_actions)).isFalse()
+    }
+
+    @Test
+    fun `a parseable temp file is a restorable page and Restore turns it into a dictation`() {
+        seed("kept text")
+        val id = "20260101-1205-restore1"
+        val temp = File(dictationDir(), "$id.json.tmp").also {
+            it.writeText(
+                """{"id":"$id","raw":"restored text","createdAtMs":5000,"updatedAtMs":5000}""",
+                Charsets.UTF_8
+            )
+            it.setLastModified(System.currentTimeMillis() - 60_000)
+        }
+        val activity = launch()
+        activity.showNewest()
+        activity.click(R.id.workbench_prev)
+
+        assertThat(activity.position()).isEqualTo("1 / 2")
+        assertThat(activity.visible(R.id.workbench_restore_temp)).isTrue()
+        assertThat(activity.enabled(R.id.workbench_restore_temp)).isTrue()
+        assertThat(activity.visible(R.id.workbench_dismiss_leftover)).isTrue()
+        assertThat(activity.findViewById<TextView>(R.id.workbench_empty_hint).text.toString())
+            .isEqualTo("An interrupted save can be restored. Restore to keep it.")
+        assertThat(activity.stamp()).contains("interrupted save")
+
+        activity.click(R.id.workbench_restore_temp)
+        idle()
+
+        assertThat(temp.exists()).isFalse()
+        val restored = File(dictationDir(), "$id.json")
+        assertThat(restored.isFile).isTrue()
+        assertThat(DictationStore(context).loadDamaged()).isEmpty()
+        assertThat(activity.position()).isNotEqualTo("new")
+        assertThat(activity.raw().text()).isEqualTo("restored text")
+        assertThat(activity.visible(R.id.workbench_leftover_actions)).isFalse()
+        // the restored page is an editable stored dictation again
+        activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_toggle)
+        assertThat(activity.raw().isEnabled).isTrue()
+        assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_language)).isTrue()
+    }
+
+    @Test
+    fun `entering the workbench with damaged files shows the notice once per process`() {
+        seed("kept text")
+        seedDamagedJson("20260101-1201-deadbeef.json")
+        seedDamagedJson("20260101-1202-deadbeef.json")
+        org.robolectric.shadows.ShadowToast.reset()
+
+        launch()
+
+        assertThat(org.robolectric.shadows.ShadowToast.shownToastCount()).isEqualTo(1)
+        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            .isEqualTo("2 dictations could not be loaded")
+
+        // a second entry in the same process stays silent
+        org.robolectric.shadows.ShadowToast.reset()
+        launch()
+
+        assertThat(org.robolectric.shadows.ShadowToast.shownToastCount()).isEqualTo(0)
+    }
+
+    @Test
+    fun `a single damaged file names the count in the singular`() {
+        seedDamagedJson()
+        org.robolectric.shadows.ShadowToast.reset()
+
+        launch()
+
+        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            .isEqualTo("1 dictation could not be loaded")
+    }
+
+    @Test
+    fun `a file with an empty raw and a clean ring show no damaged notice and no page`() {
+        val store = seed("kept text")
+        store.updateRaw(store.loadAll().single().id, "")
+        org.robolectric.shadows.ShadowToast.reset()
+
+        val activity = launch()
+        idle()
+
+        assertThat(org.robolectric.shadows.ShadowToast.shownToastCount()).isEqualTo(0)
+        assertThat(activity.position()).isEqualTo("new")
+        assertThat(activity.visible(R.id.workbench_leftover_actions)).isFalse()
+    }
+
+    @Test
+    fun `a rotation restores the shown damaged page`() {
+        seed("kept text")
+        seedDamagedJson()
+        val controller = Robolectric.buildActivity(WorkbenchActivity::class.java)
+        controller.get().ioDispatcher = Dispatchers.Unconfined
+        val activity = controller.setup().get().also { idle() }
+        activity.showNewest()
+        activity.click(R.id.workbench_prev)
+        assertThat(activity.position()).isEqualTo("1 / 2")
+
+        val saved = Bundle()
+        controller.pause().stop()
+        controller.saveInstanceState(saved)
+        controller.destroy()
+        val reborn = Robolectric.buildActivity(WorkbenchActivity::class.java)
+        reborn.get().ioDispatcher = Dispatchers.Unconfined
+        val recreated = reborn.create(saved).start().resume().visible().get().also { idle() }
+
+        assertThat(recreated.position()).isEqualTo("1 / 2")
+        assertThat(recreated.raw().isEnabled).isFalse()
+        assertThat(recreated.visible(R.id.workbench_dismiss_leftover)).isTrue()
+    }
+
+    @Test
+    fun `a delivery while a damaged page is shown creates a new dictation`() {
+        seedDamagedJson()
+        val activity = launch()
+        activity.showNewest()
+
+        activity.onRecordingStarted()
+        activity.onTranscriptArrived("diktiert")
+
+        assertThat(DictationStore(context).loadAll().map { it.raw }).containsExactly("diktiert")
+        assertThat(activity.position()).isEqualTo("2 / 2")
+        assertThat(DictationStore(context).loadDamaged()).hasSize(1)
     }
 
     @Test

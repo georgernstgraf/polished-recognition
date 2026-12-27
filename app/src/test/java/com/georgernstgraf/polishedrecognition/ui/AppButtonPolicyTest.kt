@@ -15,11 +15,12 @@ import javax.xml.parsers.SAXParserFactory
  *
  * Pinned:
  *  1. Every `<Button>` in `layout/` and `layout-land/` wears
- *     `style="@style/AppButton"`. The only documented exception is the four
- *     Workbench leftover action buttons (`workbench_retry_stt`,
- *     `workbench_restore_text`, `workbench_share_audio`,
- *     `workbench_dismiss_leftover` in `activity_workbench.xml`): they sit in
- *     the `buttonBarStyle` row with `?android:attr/buttonBarButtonStyle`
+ *     `style="@style/AppButton"`. The only documented exception is the five
+ *     Workbench action-row buttons (`workbench_retry_stt`,
+ *     `workbench_restore_text`, `workbench_restore_temp`, `workbench_share_audio`,
+ *     `workbench_dismiss_leftover` in `activity_workbench.xml`; the fifth is
+ *     the #339 Restore of an interrupted save): they sit in the
+ *     `buttonBarStyle` row with `?android:attr/buttonBarButtonStyle`
  *     (#191, equal-weight action bar, GONE by default; pinned by
  *     `WorkbenchLayoutPolicyTest`).
  *  2. `values/themes.xml` AppButton — branch A: `minWidth`/`minHeight` 0dp
@@ -122,6 +123,7 @@ class AppButtonPolicyTest {
         val allowedWithoutAppButton = setOf(
             "workbench_retry_stt",
             "workbench_restore_text",
+            "workbench_restore_temp",
             "workbench_share_audio",
             "workbench_dismiss_leftover",
         )
@@ -154,7 +156,7 @@ class AppButtonPolicyTest {
             .that(buttons).isAtLeast(25)
         assertWithMessage("expected at least the 21 AppButton buttons (17 + 4 category), found $appButtons")
             .that(appButtons).isAtLeast(21)
-        assertWithMessage("the four allow-listed Workbench leftover buttons must exist")
+        assertWithMessage("the five allow-listed Workbench action-row buttons must exist")
             .that(allowedSeen).containsExactlyElementsIn(allowedWithoutAppButton)
     }
 

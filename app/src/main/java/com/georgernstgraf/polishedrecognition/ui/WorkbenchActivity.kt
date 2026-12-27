@@ -184,6 +184,9 @@ class WorkbenchActivity : Activity() {
     private lateinit var shareButton: Button
     private lateinit var dismissButton: Button
 
+    /** #339 (F2): the Restore action of a restorable damaged page (temp rest). */
+    private lateinit var restoreTempButton: Button
+
     private lateinit var prevButton: ImageButton
     private lateinit var nextButton: ImageButton
     private lateinit var newButton: ImageButton
@@ -312,6 +315,9 @@ class WorkbenchActivity : Activity() {
 
     /** The session id of the shown page when it is a leftover (#188). */
     private var currentSession: String? = null
+
+    /** #339: the file name of the shown page when it is a damaged file. */
+    private var currentDamaged: String? = null
 
     /**
      * #188: the session this screen last asked for a MANUAL re-run, so a
@@ -449,6 +455,7 @@ class WorkbenchActivity : Activity() {
         restoreButton = findViewById(R.id.workbench_restore_text)
         shareButton = findViewById(R.id.workbench_share_audio)
         dismissButton = findViewById(R.id.workbench_dismiss_leftover)
+        restoreTempButton = findViewById(R.id.workbench_restore_temp)
         prevButton = findViewById(R.id.workbench_prev)
         nextButton = findViewById(R.id.workbench_next)
         newButton = findViewById(R.id.workbench_new)
@@ -505,6 +512,7 @@ class WorkbenchActivity : Activity() {
         outState.putInt(STATE_INDEX, index)
         outState.putString(STATE_CURRENT_ID, currentId)
         outState.putString(STATE_CURRENT_SESSION, currentSession)
+        outState.putString(STATE_CURRENT_DAMAGED, currentDamaged)
         outState.putString(STATE_COMPOSE_RAW, composeRaw)
         outState.putString(STATE_COMPOSE_POLISHED, composePolished)
         // #244 (bugfix wave): the per-visit language survives a rotation. The
@@ -521,6 +529,7 @@ class WorkbenchActivity : Activity() {
         index = state.getInt(STATE_INDEX, FifoNavigation.COMPOSE_INDEX)
         currentId = state.getString(STATE_CURRENT_ID)
         currentSession = state.getString(STATE_CURRENT_SESSION)
+        currentDamaged = state.getString(STATE_CURRENT_DAMAGED)
         composeRaw = state.getString(STATE_COMPOSE_RAW).orEmpty()
         composePolished = state.getString(STATE_COMPOSE_POLISHED).orEmpty()
         // #244 (bugfix wave): the language choice restores BEFORE the first
@@ -540,6 +549,7 @@ class WorkbenchActivity : Activity() {
             index == FifoNavigation.COMPOSE_INDEX -> Selection.Compose
             currentId != null -> Selection.Stored(currentId!!)
             currentSession != null -> Selection.Leftover(currentSession!!)
+            currentDamaged != null -> Selection.Damaged(currentDamaged!!)
             else -> Selection.Compose
         }
     }
@@ -560,6 +570,9 @@ class WorkbenchActivity : Activity() {
         seedWrapSpinner()
         reload(pendingReloadSelection ?: currentSelection())
         pendingReloadSelection = null
+        // #339 (F1): entering the Workbench says ONCE per process that stored
+        // dictations could not be loaded — the damaged pages themselves stay.
+        notifyDamagedOnce()
         // #282: the take hand-over from the IME runs ONCE per intent, after
         // reload() (it reads the ring through the compose slot). State-gated:
         // an IDLE/ PROCESSING controller leaves the screen resting.
@@ -829,10 +842,22 @@ class WorkbenchActivity : Activity() {
     private fun refreshPages(select: (List<WorkbenchPage>) -> Selection) {
         scope.launch {
             leftovers = scanLeftovers()
-            val merged = WorkbenchPages.merge(store.loadAll(), leftovers)
+            val merged = mergedPages()
             applyPages(merged, select(merged), rewriteFields = true)
         }
     }
+
+    /**
+     * #339: the ONE merge of the ring — stored dictations, journal leftovers
+     * and the store's damaged files. A damaged file is read from the store on
+     * every merge, so a Dismiss or Restore is reflected on the next reload.
+     */
+    private fun mergedPages(): List<WorkbenchPage> =
+        WorkbenchPages.merge(
+            store.loadAll(),
+            leftovers,
+            store.loadDamaged().map { WorkbenchPage.Damaged(it) }
+        )
 
     /** #169: targetSdk 36 lays the window out edge-to-edge; we own the insets. */
     private fun applyEdgeToEdgeInsets() {
@@ -892,7 +917,14 @@ class WorkbenchActivity : Activity() {
         retryButton.setOnClickListener { retryLeftover() }
         restoreButton.setOnClickListener { restoreLeftover() }
         shareButton.setOnClickListener { shareLeftover() }
-        dismissButton.setOnClickListener { confirmDismissLeftover() }
+        dismissButton.setOnClickListener {
+            if (pages.getOrNull(index) is WorkbenchPage.Damaged) {
+                confirmDismissDamaged()
+            } else {
+                confirmDismissLeftover()
+            }
+        }
+        restoreTempButton.setOnClickListener { restoreDamagedTemp() }
         prevButton.setOnClickListener { navigate(older = true) }
         nextButton.setOnClickListener { navigate(older = false) }
         // #302: ONE bar, bound in onCreate (bind → promotePolished,
@@ -1103,7 +1135,8 @@ class WorkbenchActivity : Activity() {
         // #244: the bars/placeholders follow the state — one bind point.
         updateChrome()
         if (!isRaw) return
-        if (pages.getOrNull(index) is WorkbenchPage.Leftover) return
+        val page = pages.getOrNull(index)
+        if (page is WorkbenchPage.Leftover || page is WorkbenchPage.Damaged) return
         rawField.requestFocus()
     }
 
@@ -1143,8 +1176,10 @@ class WorkbenchActivity : Activity() {
      * scroll position across every collapse/expand of the same visit.
      */
     private fun applyRawSection() {
-        val leftover = pages.getOrNull(index) is WorkbenchPage.Leftover
-        setRawEditable(!leftover && rawExpanded)
+        val page = pages.getOrNull(index)
+        // #339: a damaged page has no text — no placeholder, no focus.
+        val noText = page is WorkbenchPage.Leftover || page is WorkbenchPage.Damaged
+        setRawEditable(!noText && rawExpanded)
         // #253/#256/#291: the ONE access button of this field is the ONE
         // chevron language — it sits above the field (owner decision Q1: Raw
         // keeps its explicit toggle-close).
@@ -1153,7 +1188,7 @@ class WorkbenchActivity : Activity() {
         val showPreview = !rawExpanded
         rawPreview.text = rawText
         rawPreview.isVisible = showPreview && rawText.isNotBlank()
-        noneYetRaw.isVisible = showPreview && rawText.isBlank() && !leftover
+        noneYetRaw.isVisible = showPreview && rawText.isBlank() && !noText
         rawPreviewScroll.isVisible = rawPreview.isVisible || noneYetRaw.isVisible
         // #267: the open field itself is the visible half of the pair — the
         // collapsed state hides it behind the preview (its scroller is gone).
@@ -1176,7 +1211,9 @@ class WorkbenchActivity : Activity() {
      * placeholder when empty (never on a leftover page).
      */
     private fun applyPolishedSection() {
-        val leftover = pages.getOrNull(index) is WorkbenchPage.Leftover
+        val page = pages.getOrNull(index)
+        // #339: a damaged page has no text — no placeholder either.
+        val noText = page is WorkbenchPage.Leftover || page is WorkbenchPage.Damaged
         val text = polishedField.text.toString()
         polishedField.isVisible = polishedExpanded
         // #288 (owner decision Q1): the Polished field has NO access button
@@ -1185,7 +1222,7 @@ class WorkbenchActivity : Activity() {
         // there is no chevron to point at the content here.
         polishedPreview.text = text
         polishedPreview.isVisible = !polishedExpanded && text.isNotBlank()
-        noneYetPolished.isVisible = !polishedExpanded && text.isBlank() && !leftover
+        noneYetPolished.isVisible = !polishedExpanded && text.isBlank() && !noText
         // #270 (finding 11): the collapsed preview sits in its own capped
         // scroller now — the same surface Raw shows (the host of the two
         // mutually exclusive TextViews).
@@ -1487,6 +1524,7 @@ class WorkbenchActivity : Activity() {
         object Compose : Selection
         data class Stored(val id: String) : Selection
         data class Leftover(val sessionId: String) : Selection
+        data class Damaged(val fileName: String) : Selection
     }
 
     private fun currentSelection(): Selection {
@@ -1494,6 +1532,7 @@ class WorkbenchActivity : Activity() {
         return when (page) {
             is WorkbenchPage.Stored -> Selection.Stored(page.dictation.id)
             is WorkbenchPage.Leftover -> Selection.Leftover(page.summary.sessionId)
+            is WorkbenchPage.Damaged -> Selection.Damaged(page.entry.fileName)
         }
     }
 
@@ -1505,6 +1544,10 @@ class WorkbenchActivity : Activity() {
             pages.indexOfFirst {
                 it is WorkbenchPage.Leftover && it.summary.sessionId == selection.sessionId
             }
+        is Selection.Damaged ->
+            pages.indexOfFirst {
+                it is WorkbenchPage.Damaged && it.entry.fileName == selection.fileName
+            }
     }
 
     private fun reload(
@@ -1512,7 +1555,7 @@ class WorkbenchActivity : Activity() {
         rescan: Boolean = true
     ) {
         applyPages(
-            WorkbenchPages.merge(store.loadAll(), leftovers),
+            mergedPages(),
             selection,
             rewriteFields = true
         )
@@ -1527,7 +1570,7 @@ class WorkbenchActivity : Activity() {
      */
     private fun syncPositions(selection: Selection = currentSelection()) {
         applyPages(
-            WorkbenchPages.merge(store.loadAll(), leftovers),
+            mergedPages(),
             selection,
             rewriteFields = false
         )
@@ -1574,23 +1617,29 @@ class WorkbenchActivity : Activity() {
         val previousVisit = pageVisitKey()
         val page = pages.getOrNull(index)
         val leftover = page is WorkbenchPage.Leftover
+        // #339: a damaged page carries no text either — read-only and never
+        // focusable, the same contract as a leftover.
+        val noText = leftover || page is WorkbenchPage.Damaged
         currentId = (page as? WorkbenchPage.Stored)?.dictation?.id
         currentSession = (page as? WorkbenchPage.Leftover)?.summary?.sessionId
+        currentDamaged = (page as? WorkbenchPage.Damaged)?.entry?.fileName
 
         rendering = true
-        // #239: editability follows the page (a leftover is read-only) AND
-        // the Raw section state (collapsed is read-only too); applyRawSection
-        // in updateChrome re-asserts it after the chrome.
-        setRawEditable(!leftover && rawExpanded)
+        // #239: editability follows the page (a leftover or damaged page is
+        // read-only) AND the Raw section state (collapsed is read-only too);
+        // applyRawSection in updateChrome re-asserts it after the chrome.
+        setRawEditable(!noText && rawExpanded)
         if (rewriteFields) {
             val raw = when (page) {
                 is WorkbenchPage.Stored -> page.dictation.raw
                 is WorkbenchPage.Leftover -> ""
+                is WorkbenchPage.Damaged -> ""
                 null -> composeRaw
             }
             val polished = when (page) {
                 is WorkbenchPage.Stored -> page.dictation.polished.orEmpty()
                 is WorkbenchPage.Leftover -> ""
+                is WorkbenchPage.Damaged -> ""
                 null -> composePolished
             }
             writeRaw(raw)
@@ -1630,7 +1679,7 @@ class WorkbenchActivity : Activity() {
      * and the one moment the positions are forgotten.
      */
     private fun pageVisitKey(): Any =
-        currentId ?: currentSession ?: FifoNavigation.COMPOSE_INDEX
+        currentId ?: currentSession ?: currentDamaged ?: FifoNavigation.COMPOSE_INDEX
 
     /** #270 (finding 11): both previews start a new page visit at the head. */
     private fun resetPreviewScroll() {
@@ -1664,7 +1713,12 @@ class WorkbenchActivity : Activity() {
     private fun renderStamp(page: WorkbenchPage?) {
         val at = page?.let { WorkbenchPages.changedAt(it) }
         val whenText = WorkbenchStamp.label(at, System.currentTimeMillis(), locale())
-        val detail = (page as? WorkbenchPage.Leftover)?.let { leftoverDetail(it.summary) }
+        val detail = when (page) {
+            is WorkbenchPage.Leftover -> leftoverDetail(page.summary)
+            // #339: a damaged page says WHY it could not be loaded.
+            is WorkbenchPage.Damaged -> damagedDetail(page.entry)
+            else -> null
+        }
         val wordsText = wordCountLabel()
         // #271: the summary leads the line — "KF (21:48 · 570 words)". Without
         // one the line is exactly what #188/#262 built (byte for byte).
@@ -1699,6 +1753,20 @@ class WorkbenchActivity : Activity() {
         if (count <= 0) return null
         return resources.getQuantityString(R.plurals.workbench_words, count, count)
     }
+
+    /** #339: the when-line's reason segment of a damaged file. */
+    private fun damagedDetail(entry: DictationStore.DamagedDictation): String =
+        getString(
+            when (entry.reason) {
+                DictationStore.DamageReason.UNPARSEABLE,
+                DictationStore.DamageReason.TEMP_UNRECOVERABLE ->
+                    R.string.workbench_damaged_reason_unreadable
+                DictationStore.DamageReason.EMPTY_FILE -> R.string.workbench_damaged_reason_empty
+                DictationStore.DamageReason.BLANK_ID -> R.string.workbench_damaged_reason_blank_id
+                DictationStore.DamageReason.TEMP_RESTORABLE ->
+                    R.string.workbench_damaged_reason_interrupted
+            }
+        )
 
     private fun leftoverDetail(summary: FragmentJournal.SessionSummary): String =
         resources.getQuantityString(
@@ -1742,13 +1810,15 @@ class WorkbenchActivity : Activity() {
     private fun updateChrome() {
         val page = pages.getOrNull(index)
         val leftover = page as? WorkbenchPage.Leftover
+        val damaged = page as? WorkbenchPage.Damaged
         val actions = WorkbenchActions.enabled(
             hasRaw = rawField.text.toString().isNotBlank(),
             hasPolished = polishedField.text.toString().isNotBlank(),
             polishing = polishing,
             ringSize = pages.size,
             onCompose = index == FifoNavigation.COMPOSE_INDEX,
-            onLeftover = leftover != null
+            onLeftover = leftover != null,
+            onDamaged = damaged != null
         )
         // The hint speaks for the page: a leftover explains why it is empty and
         // what to do; the compose slot only explains the very first dictation.
@@ -1758,11 +1828,18 @@ class WorkbenchActivity : Activity() {
         // comes from [RecoveryReason.of] so this screen invents no rule.
         emptyHint.visibility = when {
             leftover != null -> View.VISIBLE
+            damaged != null -> View.VISIBLE
             index == FifoNavigation.COMPOSE_INDEX && pages.isEmpty() -> View.VISIBLE
             else -> View.GONE
         }
         emptyHint.text = getString(
             when {
+                // #339: a damaged page says what happened and the way out.
+                damaged != null -> if (damaged.entry.restorable) {
+                    R.string.workbench_damaged_restore_hint
+                } else {
+                    R.string.workbench_damaged_hint
+                }
                 leftover == null -> R.string.workbench_empty
                 RecoveryReason.of(
                     leftover.summary.completed,
@@ -1805,7 +1882,7 @@ class WorkbenchActivity : Activity() {
         // loaded page shows up while the user keeps the section collapsed.
         applyRawSection()
         applyPolishedSection()
-        bindLeftoverActions(leftover)
+        bindPageActions(leftover, damaged)
         // #262: the when-line's word count follows the text — updateChrome is
         // the one bind point every text change already runs.
         renderStamp(page)
@@ -1817,8 +1894,26 @@ class WorkbenchActivity : Activity() {
      * idle device; restore exists only for a completed session; dismiss is only
      * blocked while a run is under way).
      */
-    private fun bindLeftoverActions(page: WorkbenchPage.Leftover?) {
-        leftoverActions.visibility = if (page != null) View.VISIBLE else View.GONE
+    private fun bindPageActions(
+        page: WorkbenchPage.Leftover?,
+        damaged: WorkbenchPage.Damaged?
+    ) {
+        leftoverActions.visibility =
+            if (page != null || damaged != null) View.VISIBLE else View.GONE
+        if (damaged != null) {
+            // #339: the shared action row, reduced to the damaged page's
+            // actions: Dismiss always, Restore only for a restorable temp rest.
+            retryButton.visibility = View.GONE
+            restoreButton.visibility = View.GONE
+            shareButton.visibility = View.GONE
+            restoreTempButton.visibility =
+                if (damaged.entry.restorable) View.VISIBLE else View.GONE
+            restoreTempButton.isEnabled = damaged.entry.restorable
+            dismissButton.visibility = View.VISIBLE
+            dismissButton.isEnabled = true
+            return
+        }
+        restoreTempButton.visibility = View.GONE
         if (page == null) return
         val actions = RecoveryActions.enabled(
             completed = page.summary.completed,
@@ -1830,7 +1925,9 @@ class WorkbenchActivity : Activity() {
         retryButton.isEnabled = actions.reRun
         restoreButton.visibility = if (actions.restore) View.VISIBLE else View.GONE
         restoreButton.isEnabled = actions.restore
+        shareButton.visibility = View.VISIBLE
         shareButton.isEnabled = actions.share
+        dismissButton.visibility = View.VISIBLE
         dismissButton.isEnabled = actions.dismiss
     }
 
@@ -1861,6 +1958,7 @@ class WorkbenchActivity : Activity() {
             index = FifoNavigation.COMPOSE_INDEX
             currentId = null
             currentSession = null
+            currentDamaged = null
             composeRaw = ""
             composePolished = ""
             render()
@@ -1955,11 +2053,12 @@ class WorkbenchActivity : Activity() {
         }
         composeRaw = ""
         composePolished = ""
-        pages = WorkbenchPages.merge(store.loadAll(), leftovers)
+        pages = mergedPages()
         index = pages.indexOfFirst { it is WorkbenchPage.Stored && it.dictation.id == created.id }
             .takeIf { it >= 0 } ?: FifoNavigation.COMPOSE_INDEX
         currentId = created.id
         currentSession = null
+        currentDamaged = null
         return created.id
     }
 
@@ -2253,6 +2352,80 @@ class WorkbenchActivity : Activity() {
         scope.launch {
             withContext(ioDispatcher) { app.fragmentJournal.markDismissed(sessionId) }
             refreshPages { currentSelection() }
+        }
+    }
+
+    // ------------------------------------------------ damaged page (#339)
+
+    /**
+     * #339 (F1): entering the Workbench tells the user ONCE per process that
+     * stored dictations could not be loaded. The pages themselves stay — the
+     * notice adds the word the ring alone cannot say at a glance; after the
+     * first entry nothing repeats (`damagedNoticeShown`).
+     */
+    private fun notifyDamagedOnce() {
+        if (damagedNoticeShown) return
+        val count = store.loadDamaged().size
+        if (count <= 0) return
+        damagedNoticeShown = true
+        Toasts.show(
+            this,
+            resources.getQuantityString(R.plurals.workbench_damaged_notice, count, count)
+        )
+    }
+
+    /** #339: dismiss asks first — a file is never deleted without a word. */
+    private fun confirmDismissDamaged() {
+        val page = pages.getOrNull(index) as? WorkbenchPage.Damaged ?: return
+        AlertDialog.Builder(this)
+            .setTitle(R.string.workbench_damaged_dismiss_title)
+            .setMessage(R.string.workbench_damaged_dismiss_message)
+            .setPositiveButton(R.string.workbench_dismiss_leftover) { _, _ ->
+                dismissDamaged(page.entry.fileName)
+            }
+            .setNegativeButton(R.string.recovery_cancel, null)
+            .show()
+    }
+
+    private fun dismissDamaged(fileName: String) {
+        scope.launch {
+            withContext(ioDispatcher) { store.discardDamaged(fileName) }
+            refreshPages { currentSelection() }
+        }
+    }
+
+    /**
+     * #339 (F2): an explicit Restore turns the interrupted save into an
+     * ordinary dictation (the store renames `<name>.json.tmp` to `<id>.json`).
+     * A refused restore (target already exists, rename failed) says so and
+     * leaves the page in place — nothing is lost silently.
+     */
+    private fun restoreDamagedTemp() {
+        val page = pages.getOrNull(index) as? WorkbenchPage.Damaged ?: return
+        val fileName = page.entry.fileName
+        scope.launch {
+            val restoredId = withContext(ioDispatcher) {
+                val before = store.loadAll().map { it.id }.toSet()
+                if (!store.restoreTemp(fileName)) return@withContext null
+                // the restored dictation's id (from the file) — "" when the
+                // scan does not see it for any reason: the reload still shows
+                // whatever the store holds now.
+                store.loadAll().map { it.id }.firstOrNull { it !in before }.orEmpty()
+            }
+            if (restoredId == null) {
+                Toasts.show(this@WorkbenchActivity, getString(R.string.workbench_restore_temp_failed))
+                refreshPages { currentSelection() }
+                return@launch
+            }
+            Toasts.short(this@WorkbenchActivity, getString(R.string.workbench_restored_temp))
+            refreshPages { merged ->
+                val id = restoredId.takeIf { it.isNotEmpty() }
+                if (id != null && merged.any { WorkbenchPages.idOf(it) == id }) {
+                    Selection.Stored(id)
+                } else {
+                    currentSelection()
+                }
+            }
         }
     }
 
@@ -2617,8 +2790,11 @@ class WorkbenchActivity : Activity() {
         // not insert a single character of the transcript. A take always opens
         // the field it is going to type into.
         setSectionExpanded(isRaw = true, expanded = true)
-        val leftover = pages.getOrNull(index) is WorkbenchPage.Leftover
-        pendingTarget = if (index == FifoNavigation.COMPOSE_INDEX || leftover) {
+        val page = pages.getOrNull(index)
+        // #339: a damaged page carries no text either — a delivery becomes a
+        // new dictation, never an edit of a file that is not loaded.
+        val noText = page is WorkbenchPage.Leftover || page is WorkbenchPage.Damaged
+        pendingTarget = if (index == FifoNavigation.COMPOSE_INDEX || noText) {
             DictationTarget.NEW
         } else {
             DictationTarget.RAW_EDIT
@@ -2674,6 +2850,14 @@ class WorkbenchActivity : Activity() {
         private const val TAG = "WorkbenchActivity"
 
         /**
+         * #339 (F1): the one-time damaged notice per PROCESS — `true` after
+         * the first Workbench entry that found a damaged file. `internal` so
+         * the Robolectric tests reset it in `@Before` (the process class is
+         * shared across tests).
+         */
+        internal var damagedNoticeShown = false
+
+        /**
          * #202/#203: how long the typing pause must last before the draft write
          * — short enough to feel saved, long enough not to write per keystroke.
          */
@@ -2695,6 +2879,9 @@ class WorkbenchActivity : Activity() {
         const val STATE_INDEX = "workbench.index"
         const val STATE_CURRENT_ID = "workbench.currentId"
         const val STATE_CURRENT_SESSION = "workbench.currentSession"
+
+        /** #339: the shown damaged file's name — survives a rotation too. */
+        const val STATE_CURRENT_DAMAGED = "workbench.currentDamaged"
         const val STATE_COMPOSE_RAW = "workbench.composeRaw"
         const val STATE_COMPOSE_POLISHED = "workbench.composePolished"
 

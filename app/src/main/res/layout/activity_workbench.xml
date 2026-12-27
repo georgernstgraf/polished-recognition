@@ -221,6 +221,17 @@
                     android:text="@string/workbench_restore_text"
                     android:visibility="gone" />
 
+                <!-- #339 (F2): Restore of an interrupted save (`<id>.json.tmp`) —
+                     only a damaged restorable page shows it. -->
+                <Button
+                    android:id="@+id/workbench_restore_temp"
+                    style="?android:attr/buttonBarButtonStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/workbench_restore_temp"
+                    android:visibility="gone" />
+
                 <Button
                     android:id="@+id/workbench_share_audio"
                     style="?android:attr/buttonBarButtonStyle"

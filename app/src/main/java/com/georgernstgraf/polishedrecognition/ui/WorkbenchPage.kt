@@ -1,6 +1,7 @@
 package com.georgernstgraf.polishedrecognition.ui
 
 import com.georgernstgraf.polishedrecognition.dictation.Dictation
+import com.georgernstgraf.polishedrecognition.dictation.DictationStore
 import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
 
 /**
@@ -31,6 +32,20 @@ sealed interface WorkbenchPage {
         val summary: FragmentJournal.SessionSummary,
         val hasAudio: Boolean
     ) : WorkbenchPage
+
+    /**
+     * #339: a file in the store's directory that could not be loaded as a
+     * dictation (parse error, empty file, missing id, or a leftover `.json.tmp`
+     * of an interrupted save — the restorable one offers Restore).
+     *
+     * Like a leftover it carries **no text**: the page is read-only and never
+     * focusable (a page without text must not receive an IME commit,
+     * `pitfalls/workbench.md`). The file itself stays untouched until the user
+     * dismisses it; a restorable temp file is only renamed by an explicit
+     * Restore action. The entry is a view over [DictationStore]'s report, never
+     * a second truth.
+     */
+    data class Damaged(val entry: DictationStore.DamagedDictation) : WorkbenchPage
 }
 
 /**
@@ -45,7 +60,9 @@ sealed interface WorkbenchPage {
  *
  * - a stored page changes when its text changes ([Dictation.updatedAtMs]);
  * - a leftover changes when it started (`startedAtMs`) — it has no content
- *   to touch, and its recording is its whole being.
+ *   to touch, and its recording is its whole being;
+ * - a damaged page (#339) changes when its file was last modified
+ *   (`changedAtMs`, `null` when the file system has no stamp).
  *
  * A leftover without any instant sorts **last** (the newest position): the
  * journal could not date it, and a page that might be today's must not be
@@ -54,25 +71,29 @@ sealed interface WorkbenchPage {
  */
 object WorkbenchPages {
 
-    /** The instant a page is ordered by; `null` when the journal has none. */
+    /** The instant a page is ordered by; `null` when the page has none. */
     fun changedAt(page: WorkbenchPage): Long? = when (page) {
         is WorkbenchPage.Stored -> page.dictation.updatedAtMs
         is WorkbenchPage.Leftover -> page.summary.startedAtMs
+        is WorkbenchPage.Damaged -> page.entry.changedAtMs
     }
 
-    /** The page's stable identity — the dictation id or the journal session id. */
+    /** The page's stable identity — dictation id, journal session id or file name. */
     fun idOf(page: WorkbenchPage): String = when (page) {
         is WorkbenchPage.Stored -> page.dictation.id
         is WorkbenchPage.Leftover -> page.summary.sessionId
+        is WorkbenchPage.Damaged -> page.entry.fileName
     }
 
     fun merge(
         dictations: List<Dictation>,
-        leftovers: List<WorkbenchPage.Leftover>
+        leftovers: List<WorkbenchPage.Leftover>,
+        damaged: List<WorkbenchPage.Damaged> = emptyList()
     ): List<WorkbenchPage> {
-        val pages = ArrayList<WorkbenchPage>(dictations.size + leftovers.size)
+        val pages = ArrayList<WorkbenchPage>(dictations.size + leftovers.size + damaged.size)
         dictations.forEach { pages += WorkbenchPage.Stored(it) }
         pages += leftovers
+        pages += damaged
         pages.sortWith(ORDER)
         return pages
     }

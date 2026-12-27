@@ -907,12 +907,13 @@ class WorkbenchLayoutPolicyTest {
             it.attributes["android:id"] in setOf(
                 "@+id/workbench_retry_stt",
                 "@+id/workbench_restore_text",
+                "@+id/workbench_restore_temp",
                 "@+id/workbench_share_audio",
                 "@+id/workbench_dismiss_leftover",
             )
         }
         assertWithMessage("the leftover row declares no Button at all — the scan is vacuous")
-            .that(buttons).hasSize(4)
+            .that(buttons).hasSize(5)
         val fixed = buttons.filter {
             it.attributes["android:layout_width"] != "0dp" ||
                 it.attributes["android:layout_weight"] != "1"

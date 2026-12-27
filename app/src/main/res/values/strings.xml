@@ -271,6 +271,29 @@
     <!-- #219: the reason-aware hint for a COMPLETED leftover — it must not
          contradict the when-line's "transcribed — text available". -->
     <string name="workbench_leftover_hint_completed">Transcribed — restore the text, share the audio, or dismiss.</string>
+    <!--
+      #339: a stored dictation file that could not be loaded. The Workbench
+      shows it as a read-only page (no text, never focused) with its reason,
+      Dismiss deletes the file, Restore turns an interrupted save
+      (`<id>.json.tmp`) back into an ordinary dictation.
+    -->
+    <string name="workbench_damaged_reason_unreadable">damaged — could not be read</string>
+    <string name="workbench_damaged_reason_empty">damaged — the file is empty</string>
+    <string name="workbench_damaged_reason_blank_id">damaged — no dictation id</string>
+    <string name="workbench_damaged_reason_interrupted">interrupted save — can be restored</string>
+    <string name="workbench_damaged_hint">Could not be loaded — the file is damaged or incomplete. Dismiss to delete it.</string>
+    <string name="workbench_damaged_restore_hint">An interrupted save can be restored. Restore to keep it.</string>
+    <string name="workbench_damaged_dismiss_title">Dismiss this damaged file?</string>
+    <string name="workbench_damaged_dismiss_message">The stored file will be deleted from the device. Nothing else changes.</string>
+    <string name="workbench_restore_temp">Restore</string>
+    <string name="workbench_restored_temp">Interrupted save restored</string>
+    <string name="workbench_restore_temp_failed">Could not restore the save</string>
+    <!-- #339 (F1): the one-time Workbench entry notice when stored dictations
+         could not be loaded — a plural, inside the 70-char two-line budget. -->
+    <plurals name="workbench_damaged_notice">
+        <item quantity="one">1 dictation could not be loaded</item>
+        <item quantity="other">%1$d dictations could not be loaded</item>
+    </plurals>
     <string name="recovery_reason_auth">STT token rejected</string>
     <string name="recovery_reason_budget">Provider budget exhausted</string>
     <string name="recovery_reason_protocol">provider answered without a transcript</string>

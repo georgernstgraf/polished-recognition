@@ -1,6 +1,7 @@
 package com.georgernstgraf.polishedrecognition.ui
 
 import com.georgernstgraf.polishedrecognition.dictation.Dictation
+import com.georgernstgraf.polishedrecognition.dictation.DictationStore
 import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -104,5 +105,61 @@ class WorkbenchPageTest {
 
         assertThat(merged.map { WorkbenchPages.idOf(it) }).containsExactly("a", "b").inOrder()
         assertThat(WorkbenchPages.storedCount(merged)).isEqualTo(2)
+    }
+
+    // --- #339: damaged files are pages of the same ring ---
+
+    private fun damaged(
+        fileName: String,
+        changedAtMs: Long?,
+        reason: DictationStore.DamageReason = DictationStore.DamageReason.UNPARSEABLE
+    ) = WorkbenchPage.Damaged(DictationStore.DamagedDictation(fileName, changedAtMs, reason))
+
+    @Test
+    fun `damaged pages interleave by their change time and do not count as stored`() {
+        val merged = WorkbenchPages.merge(
+            dictations = listOf(stored("a", 1_000L), stored("c", 3_000L)),
+            leftovers = listOf(leftover("s-b", 2_000L)),
+            damaged = listOf(damaged("x.json", 2_500L))
+        )
+
+        assertThat(merged.map { WorkbenchPages.idOf(it) })
+            .containsExactly("a", "s-b", "x.json", "c").inOrder()
+        assertThat(WorkbenchPages.storedCount(merged)).isEqualTo(2)
+        assertThat(WorkbenchPages.changedAt(merged[2])).isEqualTo(2_500L)
+    }
+
+    @Test
+    fun `a damaged page without an instant sorts last and ties break by file name`() {
+        val merged = WorkbenchPages.merge(
+            dictations = listOf(stored("a", 1_000L)),
+            leftovers = listOf(leftover("s-undated", null)),
+            damaged = listOf(damaged("b.json", null), damaged("a.json", null))
+        )
+
+        val undated = merged.filter { WorkbenchPages.changedAt(it) == null }
+        assertThat(undated.map { WorkbenchPages.idOf(it) })
+            .containsExactly("a.json", "b.json", "s-undated").inOrder()
+    }
+
+    @Test
+    fun `a restorable temp page carries the flag and keeps no text`() {
+        val page = damaged(
+            "20261119-1200-abc.json.tmp",
+            5_000L,
+            DictationStore.DamageReason.TEMP_RESTORABLE
+        )
+
+        assertThat(page.entry.restorable).isTrue()
+        val merged = WorkbenchPages.merge(emptyList(), emptyList(), listOf(page))
+        assertThat(merged.single()).isEqualTo(page)
+        assertThat(WorkbenchPages.storedCount(merged)).isEqualTo(0)
+    }
+
+    @Test
+    fun `an unparseable damaged file is not restorable`() {
+        val page = damaged("x.json", 1_000L)
+
+        assertThat(page.entry.restorable).isFalse()
     }
 }

@@ -17,8 +17,11 @@ class WorkbenchActionsTest {
         polishing: Boolean = false,
         ringSize: Int = 0,
         onCompose: Boolean = false,
-        onLeftover: Boolean = false
-    ) = WorkbenchActions.enabled(hasRaw, hasPolished, polishing, ringSize, onCompose, onLeftover)
+        onLeftover: Boolean = false,
+        onDamaged: Boolean = false
+    ) = WorkbenchActions.enabled(
+        hasRaw, hasPolished, polishing, ringSize, onCompose, onLeftover, onDamaged
+    )
 
     @Test
     fun `the empty compose slot offers only new`() {
@@ -137,6 +140,45 @@ class WorkbenchActionsTest {
         val both = enabled(hasRaw = true, hasPolished = true, ringSize = 2)
         assertThat(both.copy).isTrue()
         assertThat(both.share).isTrue()
+    }
+
+    /**
+     * #339 (F1): a damaged page carries no text — every text action and the
+     * language spinner are off, even if a raw/polished flag were wrongly set;
+     * navigation, new and the page's own Dismiss/Restore stay as everywhere.
+     */
+    @Test
+    fun `a damaged page offers only navigation, new and its own actions`() {
+        val bare = enabled(onDamaged = true, ringSize = 1)
+        assertThat(bare.polish).isFalse()
+        assertThat(bare.promote).isFalse()
+        assertThat(bare.clearPolished).isFalse()
+        assertThat(bare.copy).isFalse()
+        assertThat(bare.share).isFalse()
+        assertThat(bare.language).isFalse()
+        assertThat(bare.new).isTrue()
+        assertThat(bare.prev).isFalse()
+        assertThat(bare.next).isFalse()
+
+        for (hasRaw in bools) for (hasPolished in bools) for (polishing in bools) {
+            val forced = enabled(
+                hasRaw = hasRaw,
+                hasPolished = hasPolished,
+                polishing = polishing,
+                ringSize = 3,
+                onDamaged = true
+            )
+            val where = "hasRaw=$hasRaw hasPolished=$hasPolished polishing=$polishing"
+            assertWithMessage("polish, $where").that(forced.polish).isFalse()
+            assertWithMessage("promote, $where").that(forced.promote).isFalse()
+            assertWithMessage("clearPolished, $where").that(forced.clearPolished).isFalse()
+            assertWithMessage("copy, $where").that(forced.copy).isFalse()
+            assertWithMessage("share, $where").that(forced.share).isFalse()
+            assertWithMessage("language, $where").that(forced.language).isFalse()
+            assertWithMessage("prev, $where").that(forced.prev).isTrue()
+            assertWithMessage("next, $where").that(forced.next).isTrue()
+            assertWithMessage("new, $where").that(forced.new).isTrue()
+        }
     }
 
     @Test

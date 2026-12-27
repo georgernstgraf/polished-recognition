@@ -18,7 +18,10 @@ package com.georgernstgraf.polishedrecognition.ui
  * - **new** is always available — the compose slot is reachable from every
  *   page, including an empty ring.
  * - **language** (#244 bugfix): enabled whenever the page CAN carry text;
- *   disabled only on a leftover page.
+ *   disabled on a leftover page and on a damaged one (#339).
+ * - **damaged** (#339): a page that could not be loaded carries no text at
+ *   all, so every text action is off; only navigation, new and the page's own
+ *   Dismiss/Restore actions remain.
  */
 object WorkbenchActions {
 
@@ -46,6 +49,8 @@ object WorkbenchActions {
      *   not a stored card
      * @param onLeftover the shown page is a leftover (#188): no text, no
      *   focus, so no language choice either (#244)
+     * @param onDamaged the shown page is a damaged file (#339): no text at
+     *   all, so no text action and no language choice
      */
     fun enabled(
         hasRaw: Boolean,
@@ -53,21 +58,22 @@ object WorkbenchActions {
         polishing: Boolean,
         ringSize: Int,
         onCompose: Boolean,
-        onLeftover: Boolean = false
+        onLeftover: Boolean = false,
+        onDamaged: Boolean = false
     ): Actions {
         // From the compose slot one stored card is reachable; inside the ring
         // one card is only a self-loop.
         val canNavigate = if (onCompose) ringSize >= 1 else ringSize >= 2
-        val hasText = hasRaw || hasPolished
+        val hasText = (hasRaw || hasPolished) && !onDamaged
         return Actions(
-            polish = hasRaw && !polishing,
-            promote = hasPolished,
-            clearPolished = hasPolished,
+            polish = hasRaw && !polishing && !onDamaged,
+            promote = hasPolished && !onDamaged,
+            clearPolished = hasPolished && !onDamaged,
             copy = hasText,
             prev = canNavigate,
             next = canNavigate,
             new = true,
-            language = !onLeftover,
+            language = !onLeftover && !onDamaged,
             share = hasText,
         )
     }
