@@ -13,44 +13,43 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
-## 2026-12-23: #327 — Ducking opt-in in den Advanced Settings, Default bleibt harte Pause
+## 2026-12-23: #327 — Ducking opt-in in the Advanced Settings, default stays a hard pause
 
-- **Option statt Ersatz:** `SettingsStore.audioFocusDuck` (Key `audio_focus_duck`, Default `false`) wählt den Fokus-Gewinn: OFF = `AUDIOFOCUS_GAIN_TRANSIENT` (unverändertes #315-Verhalten), ON = `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` (fremdes Audio wird leiser statt pausiert). `AudioAttributes` (`USAGE_MEDIA`/`CONTENT_TYPE_SPEECH`), Listener, Idempotenz und Freigabe bleiben byte-gleich.
-- **Auflösung bei `acquire()`:** `CaptureAudioFocus(context, duck: () -> Boolean = { false })` ruft den Provider pro `acquire()`; kein Live-Wechsel mitten im Take, Pause→Resume liest den aktuellen Stand. Verdrahtung im `VoiceSessionController`-Default `CaptureAudioFocus(context, duck = { settings.audioFocusDuck })` — alle Controller-Aufnahmen (IME, `startShared`, Workbench) und sofort wirksam ohne App-Neustart.
-- **Settings-Pfad:** Advanced-Checkbox `audio_focus_duck` (nach `cross_app_keep`) mit Erklärungshinweis, Draft/Validation/Apply wie #219; kein `EXCLUDED_KEYS`-Eintrag (ConfigTransfer nimmt den Key mit); `docs/help.html` unangetastet (Owner-Entscheid Q4).
-- **Verifikation:** Unit-Tests inkl. Verdrahtungstest Store → `duck()` → Plattform-Request; Wirksamkeitsbeleg ist der Owner-Gerätecheck (Spotify/YouTube, drei Geräte) — der Advanced-Screenshot ist ungescrollt und belegt die Checkbox nicht.
+- **Option instead of replacement:** `SettingsStore.audioFocusDuck` (key `audio_focus_duck`, default `false`) selects the focus gain: OFF = `AUDIOFOCUS_GAIN_TRANSIENT` (unchanged #315 behaviour), ON = `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` (foreign audio is turned down instead of paused). `AudioAttributes` (`USAGE_MEDIA`/`CONTENT_TYPE_SPEECH`), listener, idempotency and release stay byte-identical.
+- **Resolution at `acquire()`:** `CaptureAudioFocus(context, duck: () -> Boolean = { false })` calls the provider per `acquire()`; no live switch mid-take, pause→resume reads the current state. Wiring in the `VoiceSessionController` default `CaptureAudioFocus(context, duck = { settings.audioFocusDuck })` — all controller captures (IME, `startShared`, Workbench) and immediately effective without an app restart.
+- **Settings path:** Advanced checkbox `audio_focus_duck` (after `cross_app_keep`) with an explanatory hint, draft/validation/apply as in #219; no `EXCLUDED_KEYS` entry (ConfigTransfer carries the key); `docs/help.html` untouched (owner decision Q4).
+- **Verification:** unit tests incl. wiring test store → `duck()` → platform request; proof of effectiveness is the owner's device check (Spotify/YouTube, three devices) — the Advanced screenshot is unscrolled and does not show the checkbox.
 
-## 2026-12-21: #315 — Audio-Fokus: hart pausieren, nur in RECORDING, für alle Controller-Aufnahmen
+## 2026-12-21: #315 — Audio focus: hard pause, only in RECORDING, for all controller captures
 
-- **Fokus-Gewinn `AUDIOFOCUS_GAIN_TRANSIENT`** (hart pausieren, kein Ducking), `AudioAttributes` `USAGE_MEDIA`/`CONTENT_TYPE_SPEECH`, `AudioFocusRequest` (API 26+, minSdk 29). **Supersession (2026-12-23, #327):** Ducking ist seither opt-in (`AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` via `audio_focus_duck`); der Default bleibt die harte Pause. Ein gemerktes Request-Objekt, Freigabe via `abandonAudioFocusRequest` auf genau dieses Objekt; `acquire()`/`release()` idempotent, Fehler best-effort geloggt (Aufnahme scheitert nie am Fokus).
-- **Lebenszyklus zentral im `VoiceSessionController`:** halten nur im Zustand `RECORDING` und nur wenn `recorder.isCapturing()`; freigeben bei `pause`, `stopAndTranscribe` (PROCESSING), `cancel`, `releaseToRecovery` (inkl. `onCaptureFailure` über `pause`); `flush()` im RECORDING und `restore()` (Ziel PAUSED) ändern nichts. Fokusverlust beendet die Aufnahme nicht und wird nicht automatisch neu angefordert.
-- **Geltung:** alle Aufnahmen des app-weiten Controllers (auch gebundener `RecognitionService`/`startShared`), kein Settings-Schalter, keine Manifest-Permission. **Supersession (2026-12-23, #327):** „kein Settings-Schalter" gilt nicht mehr — seit #327 optionaler Schalter `audio_focus_duck` (Default OFF = #315-Verhalten).
-- **Teil B (Telefongespräch beider Parteien) verworfen (Owner-Entscheid 2026-12-21):** `CAPTURE_AUDIO_OUTPUT` ist nicht runtime-erteilbar, Call-Audio ist ab API 29 für Third-Party-Apps gesperrt; kein B-Ticket, keine Settings-Checkbox, kein `CAPTURE_AUDIO_OUTPUT` im Manifest.
+- **Focus gain `AUDIOFOCUS_GAIN_TRANSIENT`** (hard pause, no ducking), `AudioAttributes` `USAGE_MEDIA`/`CONTENT_TYPE_SPEECH`, `AudioFocusRequest` (API 26+, minSdk 29). **Supersession (2026-12-23, #327):** ducking has been opt-in since then (`AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` via `audio_focus_duck`); the default stays the hard pause. One remembered request object, release via `abandonAudioFocusRequest` on exactly that object; `acquire()`/`release()` idempotent, errors logged best-effort (capture never fails due to focus).
+- **Lifecycle central in `VoiceSessionController`:** held only in state `RECORDING` and only when `recorder.isCapturing()`; released on `pause`, `stopAndTranscribe` (PROCESSING), `cancel`, `releaseToRecovery` (incl. `onCaptureFailure` via `pause`); `flush()` in RECORDING and `restore()` (target PAUSED) change nothing. Focus loss does not end the capture and is not automatically requested again.
+- **Scope:** all captures of the app-wide controller (including bound `RecognitionService`/`startShared`), no settings switch, no manifest permission. **Supersession (2026-12-23, #327):** "no settings switch" no longer holds — since #327 optional switch `audio_focus_duck` (default OFF = #315 behaviour).
+- **Part B (telephone call, both parties) discarded (owner decision 2026-12-21):** `CAPTURE_AUDIO_OUTPUT` cannot be granted at runtime, call audio is locked for third-party apps from API 29; no B ticket, no Settings checkbox, no `CAPTURE_AUDIO_OUTPUT` in the manifest.
 
-## 2026-11-20: #123 — Loop-Guard läuft NUR hinter einem erzwungenen Bruch, kollabiert statt zu kürzen
+## 2026-11-20: #123 — Loop guard runs ONLY behind a forced break, collapses instead of truncating
 
-Die Seam-Study (#122) nennt Whisper-Repetition-Loops als dominante Fehlerquelle
-— das gilt für den **Study-Korpus** (Musik, bandbegrenztes Telefon), nicht für
-den Alltag: eine Seam unterschreitet `qualityMin` in ~6 % der Fälle, zwei in
-Serie ~0,4 %, drei ~0,02 %. Der Guard wird deshalb nicht als Policy-Maschine
-gebaut.
+The seam study (#122) names Whisper repetition loops as the dominant error source
+— that holds for the **study corpus** (music, band-limited telephone), not for
+everyday use: one seam falls below `qualityMin` in ~6 % of cases, two in
+a row ~0.4 %, three ~0.02 %. The guard is therefore not built as a policy machine.
 
-- **Gate:** `fragment.seamForced` — unter dem Produktionsdefault
-  `FORCED_ONLY` bekommt der Decoder Pre-roll + Prompt genau dort, also ist der
-  harte Schnitt die einzige Stelle, an der ein Loop entsteht UND über den
-  Prompt ins nächste Fragment wandert. Stille-aligned Cuts laden bare und
-  erreichen den Guard nie.
-- **Aktion:** `LoopGuard.collapse()` (auf `LoopMask.loopSpans`, Defaults 4× /
-  ≤8 Tokens) ersetzt jeden Loop-Span durch seine **erste Periode** —
-  Groß-/Kleinschreibung und Satzzeichen dieser Periode bleiben. Kollaps statt
-  Truncation: ein Tail-Loop hinterlässt genau eine Wiederholung und nichts
-  Halluziniertes dahinter, ein Loop mitten im Text behält den echten Text
-  danach. Eine Untergrenze für „legitime Wiederholung" ist nicht nötig — der
-  gefährliche Normalfall ist per Gate ausgeschlossen.
-- **Ort:** vor dem Store in `FragmentTranscriber` (`transcripts[index] = …`),
-  damit `promptTail()` und `snapshot()` den gekürzten Text sehen.
-- **Kein** Setting, **kein** eigener Evidenz-Stream: `session.json` stellt
-  `sttRaw` (Serverantwort) gegen `sttTrimmed` (gespeichert), daneben steht
+- **Gate:** `fragment.seamForced` — under the production default
+  `FORCED_ONLY` the decoder gets pre-roll + prompt exactly there, so the
+  hard cut is the only place where a loop both arises AND travels
+  into the next fragment via the prompt. Silence-aligned cuts load bare and
+  never reach the guard.
+- **Action:** `LoopGuard.collapse()` (on `LoopMask.loopSpans`, defaults 4× /
+  ≤8 tokens) replaces every loop span with its **first period** —
+  capitalisation and punctuation of that period stay. Collapse instead of
+  truncation: a tail loop leaves exactly one repetition and nothing
+  hallucinated behind it, a loop mid-text keeps the real text
+  after it. A lower bound for "legitimate repetition" is not needed — the
+  dangerous normal case is excluded by the gate.
+- **Location:** before the store in `FragmentTranscriber` (`transcripts[index] = …`),
+  so `promptTail()` and `snapshot()` see the shortened text.
+- **No** setting, **no** own evidence stream: `session.json` puts
+  `sttRaw` (server response) against `sttTrimmed` (stored), next to it
   `seamForced`.
 
 ## 2026-11-12: #124 — the geometry is "slice + search window %", and the stage line tells the truth
@@ -82,14 +81,14 @@ gebaut.
 - **Retention:** `SettingsStore.evidenceRetentionSeconds` (0 = off), the legacy `audio_evidence` toggle migrates ON → 30 days (OFF → 0), the derived `audioEvidence` getter keeps all wiring (incl. the harness). `EvidenceRetention` = log-spaced stops 1 h → 50 years + dynamic labels; the Settings checkbox became a SeekBar + live label. `AudioEvidenceStore`: age-based eviction from the #132 name prefix (mtime fallback for legacy dirs) + the invisible storage safety valve (512 MB free-space floor, oldest-first, newest survives), `evict()` at app startup. BuildConfig: `AUDIO_EVIDENCE_RETENTION_DEFAULT_SECONDS` (release 0 — privacy unchanged; debug/harness 30 d); `LOG_ROTATION_DEPTH` unified at 32 for EVERY build type (the streams are live debugging only now).
 - **Pipeline:** the outcome reaches the bundle via a `var onOutcome` hook on `TranscriptionPipeline` (NOT a signature change — that would break every mocked `finishTranscription` stub in the suite); the controller sets it once in init, the closure reads the live per-session bundle.
 
-## 2026-10-14: Epic #141 — forensisches Session-Bundle: uploads + session.json ONLY, Zeit-Retention (0–50 Jahre), Shadow/FullContext ENTFERNT
-- **Trigger:** Owner-Reifung nach dem #139-Deployment — die Shadow-Transkription (#117/#125) ist nicht mehr nötig: mit vollständigem, selbstenthaltsamem Evidence pro Session wird die Nachanalyse zur reinen PC-Arbeit (komplettes Upload-Audio an gregor, Offline-Diff gegen die retained Transkripte). Der Release-Build braucht KEINE Build-Exklusiv-Merkmale mehr.
-- **Bundle-Form (binding):** `files/audio/<sessionId>/` = **`uploads/` + `session.json` ONLY**. `session.wav` und `fragments/` fliegen aus der Retention (Duplette verifiziert: OGG-Upload = Byte-Concat `preroll_N`+`frag_N`, WAV-Upload = deterministischer `WavAssembler`-Rebuild, Fragment 0 = 1:1-Kopie; `uploads/` ist die Ground Truth „was WIRKLICH am Provider war"). Arbeitsdaten in `cacheDir/` unberührt. Der Full-Upload des Stop-/Raw-Pfades (`recording_N.*`) wird ebenfalls retained.
-- **`session.json` (binding):** pro Fragment `index`, `startMs`/`endMs`, `uploadFile`, `preRollMs`, `sttRaw` (ungetrimmte Whisper-Response), `sttTrimmed`, `trim`, `Q`/`M`/`min`/`max`/`X`/`centroidMs`/`stitched`/`seamForced`, `llmPrompt`/`llmResponse`; Session-Ebene `sessionId`, `startedAt`/`endedAt` (Wall-Clock), `rawFullText`, `finalText`, `deliveredAt`, `deliveryKind` (inserted/clipboard-salvage/error), `providerUrl`, `sttModel`, Prompt-IDs. Ein Session-Dir = eine vollständige Akte; Fehl-Transkriptionen sind Tage später forensisch einordenbar.
-- **Retention (binding):** zeitbasiertes Setting, **logarithmischer Slider 0 („Keine Retention") → 50 Jahre** (= faktisch unbegrenzt), dynamisches Label, altersbasierte Eviction + unsichtbare Speicher-Notbremse (freier Speicher unter Schwellwert → älteste Sessions opfern, greift im Normalfall nie). Ersetzt #132s Build-Property-Modell (3/50 MB vs. 99/1 GB) — Kapazität wird User-Eigenschaft, identisch in ALLEN Build-Varianten.
-- **Shadow + FullContext: JETZT entfernt (#143, binding):** `stt-shadow`, `stt-fullcontext`, Shadow-Coroutine, `SHADOW_DIR`, `BuildConfig.SHADOW_STT`/`FULL_CONTEXT_AT_STOP`, `onShadowResult`-Hook, `SttRequestRunner.evidence`-Param. Konsequenz: #129s bist-Analyse wird Offline-Arbeit über Bundles (#144). gregor entlastet (kein zweiter STT-Request pro Diktation). Die Log-Streams werden zu reinem Live-Debugging (Rotationstiefe vereinheitlicht — die 9-vs-99-Unterscheidung verliert ihre Rolle).
-- **Sub-Issues:** #142 (session.json + Retention-Umbau), #143 (Shadow-Entfernung, SHIPPED 2026-10-14 `3c4f90a`), #144 (PC-Bundle-Analyzer + Offline-Whisper-Gegenprobe). Die Frage „Harness-Build-Typ mittelfristig einsparen?" bleibt bewusst offen (Epic notiert sie) — der Harness verliert Shadow/FullContext, verbleibender Unterschied: debuggable + #129-Knobs.
-- **PC-Tooling-Vorbehalt:** Dev-PC (LAN) vs. Handy (WLAN) haben verschiedene Netzwerkwege — PC-Messungen sind in sich konsistent vergleichbar, nicht 1:1 übertragbar; deshalb Handy-Mitloggen (Bundles) + kontrollierte PC-Messung als Komplement.
+## 2026-10-14: Epic #141 — forensic session bundle: uploads + session.json ONLY, time retention (0–50 years), Shadow/FullContext REMOVED
+- **Trigger:** owner maturing after the #139 deployment — the shadow transcription (#117/#125) is no longer needed: with complete, self-contained evidence per session, post-analysis becomes pure PC work (complete upload audio on gregor, offline diff against the retained transcripts). The release build no longer needs ANY build-exclusive features.
+- **Bundle shape (binding):** `files/audio/<sessionId>/` = **`uploads/` + `session.json` ONLY**. `session.wav` and `fragments/` leave retention (duplet verified: OGG upload = byte concat `preroll_N`+`frag_N`, WAV upload = deterministic `WavAssembler` rebuild, fragment 0 = 1:1 copy; `uploads/` is the ground truth of "what REALLY was at the provider"). Working data in `cacheDir/` untouched. The full upload of the stop/raw path (`recording_N.*`) is retained too.
+- **`session.json` (binding):** per fragment `index`, `startMs`/`endMs`, `uploadFile`, `preRollMs`, `sttRaw` (untrimmed Whisper response), `sttTrimmed`, `trim`, `Q`/`M`/`min`/`max`/`X`/`centroidMs`/`stitched`/`seamForced`, `llmPrompt`/`llmResponse`; session level `sessionId`, `startedAt`/`endedAt` (wall clock), `rawFullText`, `finalText`, `deliveredAt`, `deliveryKind` (inserted/clipboard-salvage/error), `providerUrl`, `sttModel`, prompt IDs. One session dir = one complete file; bad transcriptions can be forensically classified days later.
+- **Retention (binding):** time-based setting, **logarithmic slider 0 ("No retention") → 50 years** (= practically unlimited), dynamic label, age-based eviction + invisible storage emergency brake (free space below threshold → sacrifice oldest sessions, never triggers in the normal case). Replaces #132's build-property model (3/50 MB vs. 99/1 GB) — capacity becomes a user property, identical in ALL build variants.
+- **Shadow + FullContext: REMOVED NOW (#143, binding):** `stt-shadow`, `stt-fullcontext`, shadow coroutine, `SHADOW_DIR`, `BuildConfig.SHADOW_STT`/`FULL_CONTEXT_AT_STOP`, `onShadowResult` hook, `SttRequestRunner.evidence` param. Consequence: #129's bist analysis becomes offline work over bundles (#144). gregor relieved (no second STT request per dictation). The log streams become pure live debugging (rotation depth unified — the 9-vs-99 distinction loses its role).
+- **Sub-issues:** #142 (session.json + retention rework), #143 (shadow removal, SHIPPED 2026-10-14 `3c4f90a`), #144 (PC bundle analyzer + offline Whisper counter-check). The question "save the harness build type in the medium term?" stays deliberately open (the epic notes it) — the harness loses shadow/FullContext, remaining difference: debuggable + #129 knobs.
+- **PC tooling caveat:** dev PC (LAN) vs. phone (WLAN) have different network paths — PC measurements are consistently comparable in themselves, not transferable 1:1; therefore phone co-logging (bundles) + controlled PC measurement as complement.
 
 ## 2026-10-15: corpus privacy — the whole `corpora/` tree is local-only (owner decision)
 
@@ -213,7 +212,7 @@ gebaut.
 - **Tests**: +13 (SilenceCutterTest ×7; FragmentPreparerTest ×7 — silence-aligned cut, hard-cut fallback, gapless reconstruction, wait-for-window, manifest-resume with variable offsets, legacy-manifest wipe, byte-capped chunks; FragmentTranscriberTest ×3 — prompt plumbing, tail truncation, 400-fallback; SttRequestRunnerTest ×3 — multipart prompt part + `promptChars`, omission, evidence suppression). 376 tests green, `assembleRelease` green, commit `400d13f` pushed. **Open**: owner on-device verify vs gregor via `stt-shadow.json`.
 
 ## 2026-10-08: #116 Phase 1 shipped — no IME field rewrite (Option C), dedicated latency stream, failure-cache retry semantics
-> **Nachtrag 2026-11-22 (#190):** Die Zwischenanzeige während der Transkription ist beschlossen — als Composing-Region, also ohne Feld-Rewrite (Eintrag oben). Für den ENDZUSTAND gilt Option C unverändert: ein einziger Commit nach dem Polish, nichts wird committet und später ersetzt.
+> **Addendum 2026-11-22 (#190):** The interim display during transcription is decided — as a composing region, i.e. without a field rewrite (entry above). For the FINAL STATE option C holds unchanged: a single commit after the polish, nothing is committed and replaced later.
 - **Choice**: Phase 1 of #116 implemented (`bd9ba63` STT plumbing, `e9799df` live worker + IME lines). (a) **No committed-span rewrite** (owner picked option C): nothing is committed to the field until the polished text is ready — the IME bar's stage line carries the progress instead (`56s → STT` = pending audio seconds while the fragment drain runs, `120 words → LLM` = word count of the full transcript during the single polish pass; the old "Polishing (LLM)…" wording is gone). On failure the session parks PAUSED with NO insertion (unchanged) — the Raw toggle is the user's rescue: a raw-mode retry re-attempts only the FAILED fragments (`FragmentTranscriber.resetFailures()`; cached successes are never re-transcribed) and delivers the joined raw text. (b) **Completion records live in a dedicated `stt-latency.json` stream** (one entry per attempt: `durationMs`, `httpCode`, `elapsedMs`, `mediaType`, attempt, error class), NOT as extra `stt-upload.json` entries — `RotatingJsonLogger` rotates history per call, so two entries per request would halve the 9-slot depth of both streams; `stt-upload.json` keeps its exact #115 proof-of-send shape (deviation from the issue's literal "in stt-upload.json", intent preserved). `durationMs` is parsed from the media itself via `AudioDuration` (canonical WAV header; Ogg/Opus last-page granule at 48 kHz; null on parse failure = no profile sample, never an error). (c) The live path **uploads fragment files directly** per fragment — the batch `pipeline.transcribe(files)` is no longer called on the compress-on path; the pipeline's post-STT half was extracted as `finishTranscription(Result<SttResult>)` and is shared by both paths.
 - **Reason**: the committed-span rewrite was the one design rock with real field-quirk risk (selection state, app auto-edits, composing regions); Option C removes it entirely while keeping the perceived-latency win (stage feedback at ~1.3 s instead of text in the field). GROQ rate limits checked (free tier: 20 RPM / 2,000 RPD / 7,200 audio-s/h for Whisper): live 7-s cadence ≈ 8.6 RPM and 1× realtime consumption — no cadence change needed. Cached-transcript retry + `resetFailures` came out of the owner's failure-flow statement ("stay paused, do not insert text, user can enable raw to paste the text") — a transient-exhausted fragment must get a fresh attempt on the user's retry, but successful fragments must never pay twice.
 - **Out of scope / next**: Phase 2 (per-provider profiles: robust `t(S) ≈ a + b·S` fit → auto `fragmentSeconds` + concurrency, bootstrap 7 s/C=1 until ≥12 samples, stepwise adaptation, manual override) — second half of #116, after on-device verification.
@@ -271,4 +270,4 @@ gebaut.
 
 
 **Also stored elsewhere** (ambiguous placement, cross-referenced per #206):
-- [build-release.md](build-release.md) — „2026-10-15: #146 Phase 2 — the :analyzer CLI is the harness successor; analyze.py compat struck; corpus-first (owner decisions, binding)"
+- [build-release.md](build-release.md) — "2026-10-15: #146 Phase 2 — the :analyzer CLI is the harness successor; analyze.py compat struck; corpus-first (owner decisions, binding)"
