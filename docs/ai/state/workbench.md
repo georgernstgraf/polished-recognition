@@ -11,7 +11,7 @@ status: stable
 
 # Project State — Workbench
 
-## #339 — Beschädigte Diktate werden sichtbar: Seite im Ring, Restore, Einmal-Toast (2026-12-27, umgesetzt — Owner-Gerätecheck `owner-verdict` ausstehend)
+## #339 — Beschädigte Diktate werden sichtbar: Seite im Ring, Restore, Einmal-Toast (2026-12-27, umgesetzt, am 2026-12-27 auf Owner-Anweisung ABGENOMMEN und GESCHLOSSEN)
 
 - **Store (`DictationStore`):** EIN privater Scan hinter `loadAll()` und dem neuen `loadDamaged(): List<DamagedDictation>`; `DamagedDictation(fileName, changedAtMs, reason)` mit `reason` = `UNPARSEABLE | EMPTY_FILE | BLANK_ID | TEMP_UNRECOVERABLE | TEMP_RESTORABLE` (`restorable` nur für `TEMP_RESTORABLE`), `changedAtMs` = `lastModified` (Fallback `yyyyMMdd-HHmm`-Präfix des Namens, sonst `null`). Gültige JSON mit leerem `raw` ist KEIN Schaden (App-eigener Zustand, bleibt unsichtbar). `discardDamaged(fileName)` löscht genau eine direkte `.json`/`.json.tmp`-Datei (Namensprüfung, kein Pfad-Traversal); `restoreTemp(fileName)` benennt einen parsebaren Temp-Rest zu `<id>.json` um (id aus dem JSON, `SAFE_ID`-Muster, kein `..`, Ziel darf nicht existieren). `loadAll()` unverändert; `pruneToSize()`/`clear()` fassen beschädigte Dateien nicht an (`clear()` löscht weiter nur `*.json`).
 - **Ring (`WorkbenchPage`):** `WorkbenchPage.Damaged(entry)` (kein Text, read-only, nicht fokussierbar), `WorkbenchPages.merge(dictations, leftovers, damaged = emptyList())` (Default hält alle Bestandsaufrufe stabil), `changedAt`/`idOf` (Dateiname) behandeln sie; `storedCount` zählt weiter nur `Stored`.
@@ -21,7 +21,7 @@ status: stable
 - **Folgeticket (F4):** **#341** „Fehlgeschlagenes Speichern eines Diktats sichtbar machen“ angelegt (Body-Rückverweis auf #339, kein Sub-Issue-Link); `write()`-Fehler bleiben in #339 `Log.w`.
 - **Tests:** `DictationStoreTest` 49 (+Schaden-/Restore-/FIFO-Fälle), `WorkbenchPageTest` +4, `WorkbenchActionsTest` +1, `WorkbenchActivityTest` +8 (99; Seite read-only, Dismiss-Dialog, Restore, Toast einmal pro Prozess, Singular/Plural, leerer-raw-Fall, Rotation, Delivery auf Damaged), `ToastTextPolicyTest` (`workbench_damaged_notice`, `workbench_restored_temp`, `workbench_restore_temp_failed`), `AppButtonPolicyTest`, `WorkbenchLayoutPolicyTest`.
 - **Verifikation:** Zielklassen, volle Suite + Lint erzwungen grün (Lint „No issues found.“), `assembleRelease` warnungsfrei, vier Doku-Gates, pre-push grün; kein Version-Bump/Release; `docs/FEATURES.md`-Satz folgt beim Abschluss.
-- **Offen:** Owner-Gerätecheck (`owner-verdict`) mit Tester-Checkliste.
+- **Owner-Verdikt/Closing (2026-12-27):** Anweisung „pls close ticket" — abgenommen; `docs/FEATURES.md`-Satz ergänzt, `owner-verdict`-/`ready to ride on`-Label entfernt, Issue GESCHLOSSEN (closing), Pipeline-State archiviert.
 
 ## #333 — Platzhalter, eine Linien-Rolle, System-Toasts im Workbench (2026-12-24, umgesetzt — am 2026-12-24 vom Owner abgenommen und GESCHLOSSEN)
 
