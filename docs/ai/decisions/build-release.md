@@ -13,269 +13,210 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
-## 2026-12-23: #324 — `settings-advanced-config` als 16. Screenshot-Zustand (Config-Export/Import-Sektion) und 8 dunkle Phone-Store-Shots
+## 2026-12-23: #324 — `settings-advanced-config` as the 16th screenshot state (config export/import section) and 8 dark phone store shots
 
-- **Entscheidung (F1/F2):** `settings-advanced` bleibt der obere Advanced-Screen; neu kommt `settings-advanced-config` (hell+dunkel, Pflicht) direkt danach in `STATE_ORDER`. Scroll bis ans Seitenende: Anker ist `config_import` (Überschrift und `config_hint` haben keine `android:id`) über `find_node_scrolled(..., max_swipes=14)`, danach ein zusätzlicher `swipe_up()`, 1 s Beruhigung, dann `capture`; fehlt der Anker → `CaptureError` mit klarer Meldung (kein stilles Weiterlaufen). `check-docs.py` (`REQUIRED_SCREENSHOT_STATES`), `check_docs_test.py` (`REQUIRED_STATES`, 30/32 Einträge, Meldung `Pflichtzustand 'settings-advanced-config' fehlt`), `scripts/screenshots.sh` (Untergrenze 28→32, 16 states) und Skill/Doku-Zahlen (15 Pflichtzustände, 16 pairs) im selben Zug nachgezogen.
-- **Entscheidung (F3/F4):** Voller `docs/img/`-Refresh (16 Zustände × hell/dunkel = 32 PNGs + `manifest.json`), kein README-/Site-Einbau des neuen Paares und kein neuer Pflicht-Link.
-- **Owner-Constraint (F6/F7; seit 2026-12-23 dauerhafte Owner-Projektrichtlinie, nicht nur #324):** `fastlane/metadata/android/en-US/images/phoneScreenshots/` soll stets **8 dunkle Shots mit möglichst breiter Funktionsabdeckung** enthalten (F6-Antwort Option 1, „Eigener Vorschlag 8er"). Der aktuelle Satz stammt aus demselben frischen Lauf (byte-identische Kopien der `docs/img/<state>-dark.png`), in fester Reihenfolge: 1 `1-ime-recording`, 2 `2-workbench` (`workbench-polished-open`), 3 `3-workbench-recovery` (`workbench-leftover`), 4 `4-settings`, 5 `5-settings-prompts`, 6 `6-settings-advanced-config` (die #324-Config-Export/Import-Sektion), 7 `7-settings-output`, 8 `8-workbench-raw-open`. Die alte `5-settings-providers.png` ist entfernt: `settings-providers` (Mock-Endpunkt `127.0.0.1:8765`) gehört in kein Store-Set — auch nicht im Foldable-Set (#328). Ordner enthält nur die 8 PNGs (kein Manifest, keine Logs); `foldableScreenshots/` unberührt.
-- **Verifikation:** Phone-Lauf Exit 0 (`verified 32 PNGs (1080x2400), 16 states, pairs differ`), Sichtprüfung `settings-advanced-config-light/dark.png` (Überschrift „Config backup / migration", `Export config…`, `Import config…`, Hint vollständig, kein Overflow/Keyboard) und der 7 anderen dunklen Store-Shots (keine Mock-URL); 8 Shots per `sha256sum` byte-identisch mit ihrer `docs/img/<quelle>-dark.png`; `check-docs.py` 32 Einträge/0 Fehler, 27 Docs-Tests, Mockup-Gates grün; `./gradlew test lintDebug --rerun-tasks --no-build-cache --no-configuration-cache` und pre-push grün. Details in [state/build-release.md](../state/build-release.md) („#324").
+- **Decision (F1/F2):** `settings-advanced` remains the upper advanced screen; new is `settings-advanced-config` (light+dark, required) directly after it in `STATE_ORDER`. Scroll to the end of the page: anchor is `config_import` (heading and `config_hint` have no `android:id`) via `find_node_scrolled(..., max_swipes=14)`, then an additional `swipe_up()`, 1 s settle, then `capture`; if the anchor is missing → `CaptureError` with a clear message (no silent continuing). `check-docs.py` (`REQUIRED_SCREENSHOT_STATES`), `check_docs_test.py` (`REQUIRED_STATES`, 30/32 entries, message `Pflichtzustand 'settings-advanced-config' fehlt`), `scripts/screenshots.sh` (lower bound 28→32, 16 states) and skill/docs numbers (15 required states, 16 pairs) updated in the same pass.
+- **Decision (F3/F4):** Full `docs/img/` refresh (16 states × light/dark = 32 PNGs + `manifest.json`), no README/site integration of the new pair and no new required link.
+- **Owner constraint (F6/F7; permanent owner project policy since 2026-12-23, not just #324):** `fastlane/metadata/android/en-US/images/phoneScreenshots/` should always contain **8 dark shots with the widest possible feature coverage** (F6 answer option 1, „Eigener Vorschlag 8er"). The current set comes from the same fresh run (byte-identical copies of `docs/img/<state>-dark.png`), in fixed order: 1 `1-ime-recording`, 2 `2-workbench` (`workbench-polished-open`), 3 `3-workbench-recovery` (`workbench-leftover`), 4 `4-settings`, 5 `5-settings-prompts`, 6 `6-settings-advanced-config` (the #324 config export/import section), 7 `7-settings-output`, 8 `8-workbench-raw-open`. The old `5-settings-providers.png` is removed: `settings-providers` (mock endpoint `127.0.0.1:8765`) does not belong in any store set — not even in the foldable set (#328). Folder contains only the 8 PNGs (no manifest, no logs); `foldableScreenshots/` untouched.
+- **Verification:** Phone run exit 0 (`verified 32 PNGs (1080x2400), 16 states, pairs differ`), visual check `settings-advanced-config-light/dark.png` (heading „Config backup / migration", `Export config…`, `Import config…`, hint complete, no overflow/keyboard) and the 7 other dark store shots (no mock URL); 8 shots per `sha256sum` byte-identical with their `docs/img/<source>-dark.png`; `check-docs.py` 32 entries/0 errors, 27 docs tests, mockup gates green; `./gradlew test lintDebug --rerun-tasks --no-build-cache --no-configuration-cache` and pre-push green. Details in [state/build-release.md](../state/build-release.md) („#324").
 
-## 2026-12-23: #328 — Foldable-Screenshot-Profil `--profile foldable` mit drei dunklen Play-Slots; Console-Upload bleibt Owner-Aktion
+## 2026-12-23: #328 — Foldable screenshot profile `--profile foldable` with three dark Play slots; console upload remains an owner action
 
-- **Entscheidung (F2/F3/F4):** Drei dunkle Store-PNGs in `fastlane/metadata/android/en-US/images/foldableScreenshots/`: `1-foldable-1x1-ime-recording.png` (1840×1840, entfaltet `wm size 1840x1840`), `2-foldable-4x3-workbench.png` (2208×1656, entfaltet `wm size 2208x1656`, 4:3 landscape), `3-foldable-10x16-settings.png` (1080×1728, gefaltet `wm size 1080x1728`, 10:16 portrait). `settings-providers` wird nie gewählt (Mock-Endpunkt). Je Ziel bleibt der komplette dunkle Zustandssatz in einem Temp-Dir stehen (Motivwahl ohne neuen Lauf revidierbar). Play-Slot-Grenzen: 1:1 Breite 320–3840 px, 4:3 Breite ≥ 427 px, 10:16 Breite ≤ 2400 px.
-- **Entscheidung (Haltung/AVD/Reviewer-Hinweis):** Haltung über `adb emu fold`/`adb emu unfold` (Emulator 37.3.10.0; verifiziert 2208×1840 ↔ 1080×2092), gRPC-`setPosture`-Fallback nicht nötig. AVD `Foldable_API_37` (Pixel Fold) nur beim Default-Namen automatisch anlegen (`avdmanager … --device pixel_fold`, N4: explizites `--avd` fehlt weiter mit Exit 2, System-Image fehlt mit klarer `sdkmanager`-Meldung; die Anlage selbst ist auf think nicht erprobt, weil der AVD vorhanden ist). Foldable-Lauf schreibt nie nach `docs/img/`, `check-docs.py` bleibt unverändert (kein neuer Zustand). N1 (CI-Upload per Play API) bewusst nicht umgesetzt — Upload bleibt Owner-Aktion; N2 (`fold_lock_behavior_setting`, `KEYCODE_WAKEUP`, `wm dismiss-keyguard`) im Script umgesetzt.
-- **Umsetzungsfunde (Details in [pitfalls/device-lab.md](../pitfalls/device-lab.md)):** `uiautomator dump` ohne `--windows` enthält das IME-Fenster nicht (Pause/Send brauchen `--windows`-Bounds statt fester Koordinaten); API-37-`dumpsys input_method` nennt den IME `mCurImeId=`; `screencap` braucht auf dem Multi-Display-AVD `-d <aktive Display-ID>`; `wm size` wirkt pro physischem Display mit ~1–3 s Nachlauf; kurze Foldable-Viewports brauchen einen Scroll-Fallback (`find_node_scrolled`).
-- **Verifikation:** Foldable-Lauf Exit 0 (3 PNGs, Maße/Hashes geprüft, Temp-Dirs behalten), Phone-Regression 30 PNGs 1080×2400 + Manifest, Doku-/Mockup-Gates grün, `./gradlew test lintDebug --rerun-tasks --no-build-cache --no-configuration-cache` grün (1751 Tests, 0 Fehler, 12 skipped, Lint „No issues found."). Detail: [state/build-release.md](../state/build-release.md) („#328").
+- **Decision (F2/F3/F4):** Three dark store PNGs in `fastlane/metadata/android/en-US/images/foldableScreenshots/`: `1-foldable-1x1-ime-recording.png` (1840×1840, unfolded `wm size 1840x1840`), `2-foldable-4x3-workbench.png` (2208×1656, unfolded `wm size 2208x1656`, 4:3 landscape), `3-foldable-10x16-settings.png` (1080×1728, folded `wm size 1080x1728`, 10:16 portrait). `settings-providers` is never chosen (mock endpoint). Per target the complete dark state set remains in a temp dir (motif choice revisable without a new run). Play slot limits: 1:1 width 320–3840 px, 4:3 width ≥ 427 px, 10:16 width ≤ 2400 px.
+- **Decision (posture/AVD/reviewer note):** posture via `adb emu fold`/`adb emu unfold` (emulator 37.3.10.0; verified 2208×1840 ↔ 1080×2092), gRPC `setPosture` fallback not needed. AVD `Foldable_API_37` (Pixel Fold) created automatically only with the default name (`avdmanager … --device pixel_fold`, N4: explicit `--avd` still missing with exit 2, system image missing with a clear `sdkmanager` message; the creation itself is untested on think because the AVD exists). Foldable run never writes to `docs/img/`, `check-docs.py` stays unchanged (no new state). N1 (CI upload via Play API) deliberately not implemented — upload remains an owner action; N2 (`fold_lock_behavior_setting`, `KEYCODE_WAKEUP`, `wm dismiss-keyguard`) implemented in the script.
+- **Implementation findings (details in [pitfalls/device-lab.md](../pitfalls/device-lab.md)):** `uiautomator dump` without `--windows` does not include the IME window (pause/send need `--windows` bounds instead of fixed coordinates); API-37 `dumpsys input_method` names the IME `mCurImeId=`; `screencap` needs `-d <active display ID>` on the multi-display AVD; `wm size` acts per physical display with ~1–3 s lag; short foldable viewports need a scroll fallback (`find_node_scrolled`).
+- **Verification:** Foldable run exit 0 (3 PNGs, dimensions/hashes checked, temp dirs kept), phone regression 30 PNGs 1080×2400 + manifest, docs/mockup gates green, `./gradlew test lintDebug --rerun-tasks --no-build-cache --no-configuration-cache` green (1751 tests, 0 errors, 12 skipped, lint "No issues found."). Detail: [state/build-release.md](../state/build-release.md) („#328").
 
-## 2026-12-23: #248 — Play Adaptive Quality Tier 3 ab April 2027 verifiziert; Lücken als eigenständige Follow-ups, Re-Prüfung Februar 2027
+## 2026-12-23: #248 — Play Adaptive Quality Tier 3 verified from April 2027; gaps as standalone follow-ups, re-check February 2027
 
-- **Befund (Primärquelle abgerufen 2026-12-23):** Android Developers Blog 18.11.2026 „Elevating apps: New adaptive quality standards on Google Play" (`https://developer.android.com/blog/posts/google-play-adaptive-quality-standards.md.txt`) bestätigt die Presseberichte: Ab **April 2027** müssen **Apps** (Spiele ab August 2027) mindestens **Tier 3 (Adaptive ready)** für Foldables erfüllen; sonst kein Publizieren/Update, reduzierte Sichtbarkeit; bestehende, nicht aktualisierte Apps bleiben herunterladbar. Zusätzlich ab April 2027 **3 Foldable-Screenshots** (1:1-Innendisplay, 4:3-Innendisplay, 10:16 gefaltetes Außendisplay) zusätzlich zu 2 Phone-Shots bei Publizieren/Listing-Update. August 2027: Target API 37 (durch #246 = 1.6.2/10602 bereits erfüllt; Stand 1.7.4/10704). Keine IME-/Formfaktor-Ausnahme, kein Konsolenformular im Blog/der Tier-3-Seite belegt; Console-/Listing-Aktion bleibt Owner-Aktion.
-- **Entscheidung/Folge:** Kein Code-Eingriff in #248. Kein Fehlverhalten bei Fläche/Letterboxing, Rotation/Fold-Text-Erhalt (Workbench) oder Multi-Window/Multi-Resume (Mikrofon freigegeben; `released-to-recovery`/`RESUME`). Die gefundenen Tier-3-Config-Lücken — **Scrollposition der fünf Settings-Screens** (`<ScrollView>` ohne `android:id`) und der **Help-WebView** (`HelpActivity.kt:38–52` nur `onCreate`/`loadUrl`, kein `saveState/restoreState`/`onSaveInstanceState`, kein `configChanges`; Rotation setzt auf den Seitenanfang zurück) — werden als eigenständiges Issue **#329** geführt (mit Tester-Checkliste an den Owner). Maus-Stichprobe (Foldable-Emulator, `input mouse`): Klick auf Button/Dropdown und Listen-Scroll funktionierten; Text-Selektion im Raw-Feld per injizierter Maus nicht reproduzierbar → `Mouse_Trackpad_Basic` bleibt **nicht geprüft**. Ebenso eigenständig: **#328** (3 Foldable-Screenshots, Querweis #324) und **#330** (Memory-/DEX-Thresholds ab 15.02.2027 aus der Play-Console-Hilfe 17492799, Zero-Tap Sign-In N/A). Alle ohne Parent-/Sub-Issue-Link (Textbezug „Follow-up zu #248").
-- **Terminierung:** #328/#329 im normalen Release-Fluss spätestens **2027-03-31** ausliefern, kein Sonderzug/Owner-Terminentscheid; **Re-Prüfung Februar 2027** für etwaige Policy-Änderungen, keine neue Automation. Detail: [state/build-release.md](../state/build-release.md) („#248").
+- **Finding (primary source retrieved 2026-12-23):** Android Developers Blog 18.11.2026 „Elevating apps: New adaptive quality standards on Google Play" (`https://developer.android.com/blog/posts/google-play-adaptive-quality-standards.md.txt`) confirms the press reports: From **April 2027**, **apps** (games from August 2027) must meet at least **Tier 3 (Adaptive ready)** for foldables; otherwise no publishing/update, reduced visibility; existing apps not updated remain downloadable. Additionally from April 2027 **3 foldable screenshots** (1:1 inner display, 4:3 inner display, 10:16 folded outer display) in addition to 2 phone shots when publishing/updating the listing. August 2027: Target API 37 (already met by #246 = 1.6.2/10602; current 1.7.4/10704). No IME/form-factor exception, no console form evidenced in the blog/Tier-3 page; console/listing action remains an owner action.
+- **Decision/consequence:** No code change in #248. No misbehaviour in area/letterboxing, rotation/fold text preservation (Workbench) or multi-window/multi-resume (microphone released; `released-to-recovery`/`RESUME`). The Tier-3 config gaps found — **scroll position of the five settings screens** (`<ScrollView>` without `android:id`) and the **Help WebView** (`HelpActivity.kt:38–52` only `onCreate`/`loadUrl`, no `saveState/restoreState`/`onSaveInstanceState`, no `configChanges`; rotation resets to the top of the page) — are tracked as a standalone issue **#329** (with tester checklist for the owner). Mouse sample (foldable emulator, `input mouse`): click on button/dropdown and list scroll worked; text selection in the raw field via injected mouse not reproducible → `Mouse_Trackpad_Basic` remains **not tested**. Likewise standalone: **#328** (3 foldable screenshots, cross-reference #324) and **#330** (memory/DEX thresholds from 15.02.2027 from the Play Console help 17492799, Zero-Tap Sign-In N/A). All without parent/sub-issue link (text reference "Follow-up to #248").
+- **Deadline:** ship #328/#329 in the normal release flow by **2027-03-31** at the latest, no special train/owner deadline decision; **re-check February 2027** for any policy changes, no new automation. Detail: [state/build-release.md](../state/build-release.md) („#248").
 
-## 2026-12-21: #310 — Action-Versionen auf Node 24 angehoben, Warnungsfreiheit der Action-Logs bis auf die Play-Upload-Ausnahme
+## 2026-12-21: #310 — Action versions raised to Node 24, warning-free action logs except for the Play upload exception
 
-- **Entscheidung (Q1, minimale Node-24-Majors):** `actions/checkout@v5`,
+- **Decision (Q1, minimal Node-24 majors):** `actions/checkout@v5`,
   `actions/setup-java@v5`, `actions/cache@v5`, `gradle/actions/setup-gradle@v5`,
-  `actions/upload-artifact@v6` (v5 ist noch `node20`), `softprops/action-gh-release@v3`;
-  `r0adkll/upload-google-play@v1` bleibt auf v1 (kein neuerer Major, `node24`).
-  Damit sind alle 15 `uses:`-Einträge nativ Node 24; `env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'` fliegt aus `release.yml` (toter
-  Workaround). Tag-Pinning `@vN` bleibt (Entscheid #273). Die jeweils neuesten
-  Majors (checkout@v7, setup-java@v6, cache@v6, upload-artifact@v7,
-  setup-gradle@v6) werden bewusst nicht genommen — Kandidat für ein separates
-  Issue post-#310 (Owner-Vorgabe, nur Hinweis in `HANDOFF.md`).
-- **Entscheidung (Q2):** `with: fetch-depth: 0` in `build.yml` und `release.yml`
-  (in `fdroid-apk.yml` bereits gesetzt). Die checkout-Git-Warnung „you are
-  leaving 1 commit behind" ist keine Deprecation, sondern der flache
-  `fetch-depth: 1`-Checkout im persistenten Self-hosted-Workspace; der
-  Action-Bump allein behebt sie nicht.
-- **Entscheidung (B1, `tracks: alpha`):** Der deprecated Input `track: alpha`
-  im Play-Upload-Schritt wird auf `tracks: alpha` umgestellt (Variante a).
-  Das behebt die `'track' is deprecated`-Warnung; die bundle-eigenen
-  `[DEP0040]`/`[DEP0169]`-Zeilen dieses Schritts bleiben als dokumentierte
-  Ausnahme (kein Major behebt sie). Weil der Dry-Run den Schritt überspringt
-  (`if: inputs.dry_run != true`) und `continue-on-error: true` einen Fehler
-  verbergen kann, wird die Umstellung am nächsten echten `v*`-Tag über
-  `Validating tracks: 'alpha'` + `Successfully committed <edit-id>` geprüft.
-  Abschlussformulierung daher: **warnungsfrei bis auf den Play-Upload-Schritt**.
-- **Entscheidung (B2, Log-Abruf):** CI-Log-Belege immer per REST-Job-Endpunkt
-  (`gh api …/actions/jobs/<JOB>/logs`, Job-ID aus `…/runs/<ID>/jobs`), `test -s`
-  erzwingen und Kontrollzeilen (`Current runner version`,
-  `Download action repository`, `BUILD SUCCESSFUL`) vor dem Warnungs-Grep
-  prüfen; `gh run view --log` liefert auf think 0 Zeilen und ist kein Beleg.
-- **Entscheidung (B3, Cache-Erwartung):** `FROM-CACHE`/`UP-TO-DATE` der
-  Compile-Tasks ist bei einem workflow-only-Commit normal; „Lauf ist echt" ist
-  nur über `headSha` == gepushter SHA, neue Action-Versionen im Log und
-  `BUILD SUCCESSFUL` belegt.
-- **Verifikation:** `build.yml` Lauf `50719775374`/Job `156509096953` grün,
-  Warnungs-Grep 0 Treffer; `release.yml`-Dry-Run `50720068766`/Job
-  `156510006349` grün, Warnungs-Grep 0 Treffer, Release-Liste vor/nach
-  identisch; `fdroid-apk.yml` statisch + Watch nächster `v*`-Tag. Details in
-  [state/build-release.md](../state/build-release.md). Kein Version-Bump, kein
-  Release/Tag, kein `docs/FEATURES.md`-Satz.
+  `actions/upload-artifact@v6` (v5 is still `node20`), `softprops/action-gh-release@v3`;
+  `r0adkll/upload-google-play@v1` stays on v1 (no newer major, `node24`).
+  With this all 15 `uses:` entries are natively Node 24; `env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'` is removed from `release.yml` (dead
+  workaround). Tag pinning `@vN` stays (decision #273). The respectively newest
+  majors (checkout@v7, setup-java@v6, cache@v6, upload-artifact@v7,
+  setup-gradle@v6) are deliberately not taken — candidate for a separate
+  issue post-#310 (owner directive, just a note in `HANDOFF.md`).
+- **Decision (Q2):** `with: fetch-depth: 0` in `build.yml` and `release.yml`
+  (already set in `fdroid-apk.yml`). The checkout git warning „you are
+  leaving 1 commit behind" is not a deprecation, but the shallow
+  `fetch-depth: 1` checkout in the persistent self-hosted workspace; the
+  action bump alone does not fix it.
+- **Decision (B1, `tracks: alpha`):** the deprecated input `track: alpha`
+  in the Play upload step is switched to `tracks: alpha` (variant a).
+  That fixes the `'track' is deprecated` warning; the bundle's own
+  `[DEP0040]`/`[DEP0169]` lines of this step remain as a documented
+  exception (no major fixes them). Because the dry run skips the step
+  (`if: inputs.dry_run != true`) and `continue-on-error: true` can hide an error,
+  the switch is verified on the next real `v*` tag via
+  `Validating tracks: 'alpha'` + `Successfully committed <edit-id>`.
+  Closing wording therefore: **warning-free except for the Play upload step**.
+- **Decision (B2, log retrieval):** CI log evidence always via REST job endpoint
+  (`gh api …/actions/jobs/<JOB>/logs`, job ID from `…/runs/<ID>/jobs`), enforce
+  `test -s` and check control lines (`Current runner version`,
+  `Download action repository`, `BUILD SUCCESSFUL`) before the warning grep;
+  `gh run view --log` returns 0 lines on think and is no evidence.
+- **Decision (B3, cache expectation):** `FROM-CACHE`/`UP-TO-DATE` of the
+  compile tasks is normal for a workflow-only commit; "run is real" is
+  only evidenced by `headSha` == pushed SHA, new action versions in the log and
+  `BUILD SUCCESSFUL`.
+- **Verification:** `build.yml` run `50719775374`/job `156509096953` green,
+  warning grep 0 hits; `release.yml` dry run `50720068766`/job
+  `156510006349` green, warning grep 0 hits, release list before/after
+  identical; `fdroid-apk.yml` static + watch next `v*` tag. Details in
+  [state/build-release.md](../state/build-release.md). No version bump, no
+  release/tag, no `docs/FEATURES.md` sentence.
 
-## 2026-12-20: #309 — alle Gradle-Targets warnungsfrei; Kotlin `allWarningsAsErrors` als Gate; serielle think/ghrunner-Builds
+## 2026-12-20: #309 — all Gradle targets warning-free; Kotlin `allWarningsAsErrors` as gate; serial think/ghrunner builds
 
-- **Entscheidung (Owner, F4):** Der Warnungsanspruch gilt für alle Gradle-Targets
-  und beide Build-Orte — `clean`, `test`, `lint` (alle Varianten inkl.
-  `:app:lintRelease`; die drei `UnusedResources` auf `surface`/`surface_card`/
-  `card_outline` in `colors.xml` tragen eine inline begründete Ausnahme
-  `tools:ignore="UnusedResources"` mit Verweis auf #302 Q4 — die Rollen bleiben
-  bewusst deklariert; das Target ist grün, siehe
+- **Decision (owner, F4):** The warning requirement applies to all Gradle targets
+  and both build locations — `clean`, `test`, `lint` (all variants incl.
+  `:app:lintRelease`; the three `UnusedResources` on `surface`/`surface_card`/
+  `card_outline` in `colors.xml` carry an inline justified exception
+  `tools:ignore="UnusedResources"` with reference to #302 Q4 — the roles remain
+  deliberately declared; the target is green, see
   [state/build-release.md](../state/build-release.md)),
   `assembleDebug`, `assembleRelease`, `bundleRelease`,
-  `tools/testcaller assembleDebug` auf think, auf think/georg und ghrunner. `allWarningsAsErrors = true` steht in den
-  Kotlin-`compilerOptions` aller drei Module (`:app` nutzt die AGP-9-Built-in-
-  Kotlin-Extension, `:core`/`:analyzer` den `kotlin`-Block); die Wirkung ist für
-  alle sieben Compile-Tasks pro Build-Ort per Negativprobe nachgewiesen (temporäre
-  Deprecation-Datei ⇒ Task `FAILED` mit `-Werror`). `--warning-mode fail` bleibt
-  aus CI und `scripts/pre-push`; Gradle-/AGP-/Kotlin-Upgrades sind nicht Teil des
-  Issues (F6), upgrade-only Deprecations werden als externe Ausnahme geloggt.
-- **Entscheidung (Owner, F2/F3):** Nur Gradle-/Build-Warnungen zählen; Action-/Node-
-  Deprecations (`actions/setup-java@v4`, `punycode`/`url.parse`) sind extern und
-  ein eigenes Follow-up (#310). Test-Deprecations werden an die nicht-deprecatete API
-  migriert (`toResponseBody()`, `IntentCompat.getParcelableExtra(…, Class)`,
-  `Context.getColor`, `JsonObject` statt Gson-Unchecked-Casts); Produktionscode
-  bleibt unverändert (die #187-Seams und der `@Deprecated`-Back-Override-Marker
-  #284 bleiben). **Klassifizierte Test-Suppressions (Review B2):** dokumentierte
-  Ausnahmen mit sichtbarer Begründung sind `@Suppress("DEPRECATION")` am
-  klassischen `onBackPressed()`-Pfad in `WorkbenchActivityTest` und
-  `ImeWorkbenchExitTest` (#284) sowie an den zwei `Bundle.get`-Aufrufen in
-  `RecoveryShareTest` (#188; die frühere klassenweite Annotation ist auf beide
-  Call-Sites verengt). Die zwei `@Suppress("UNCHECKED_CAST")` in
-  `FixtureRegressionTest` sind durch `JsonObject`/`JsonArray`-Zugriffe ersetzt
-  und entfernt; weitere `DEPRECATION`-/`UNCHECKED_CAST`-Suppressions gibt es in
-  Testquellen nicht.
-- **Entscheidung (Owner, F5):** Keine parallelen Gradle-Builds auf think; vor
-  jedem Lauf Idle-Check über alle Workflows (`gh run list --status in_progress`)
-  und `GradlewMain`/`GradleDaemon`; lokale Audit-Schritte serialisiert per `flock`,
-  kein Push während eines Audits, der ghrunner-Audit in einem Wegwerf-Checkout
-  unter `/home/ghrunner` (Runner-Checkout und Runner-Dienst unangetastet, kein
-  Stop/Start).
-- **Verifikation:** kalter Audit auf think (34 Warnungen in 6 Testdateien vor dem
-  Fix, 0 danach; 114 Tasks executed, Lint „No issues found."), ghrunner-Audit im
-  Wegwerf-Checkout, 7/7-Negativprobe auf beiden Build-Orten, `build.yml` grün auf
+  `tools/testcaller assembleDebug` on think, on think/georg and ghrunner. `allWarningsAsErrors = true` stands in the
+  Kotlin `compilerOptions` of all three modules (`:app` uses the AGP 9 built-in
+  Kotlin extension, `:core`/`:analyzer` the `kotlin` block); the effect is proven for
+  all seven compile tasks per build location via negative probe (temporary
+  deprecation file ⇒ task `FAILED` with `-Werror`). `--warning-mode fail` stays
+  out of CI and `scripts/pre-push`; Gradle/AGP/Kotlin upgrades are not part of the
+  issue (F6), upgrade-only deprecations are logged as an external exception.
+- **Decision (owner, F2/F3):** Only Gradle/build warnings count; action/Node
+  deprecations (`actions/setup-java@v4`, `punycode`/`url.parse`) are external and
+  a separate follow-up (#310). Test deprecations are migrated to the non-deprecated API
+  (`toResponseBody()`, `IntentCompat.getParcelableExtra(…, Class)`,
+  `Context.getColor`, `JsonObject` instead of Gson unchecked casts); production code
+  remains unchanged (the #187 seams and the `@Deprecated` back-override marker
+  #284 remain). **Classified test suppressions (review B2):** documented
+  exceptions with visible justification are `@Suppress("DEPRECATION")` on the
+  classic `onBackPressed()` path in `WorkbenchActivityTest` and
+  `ImeWorkbenchExitTest` (#284) as well as on the two `Bundle.get` calls in
+  `RecoveryShareTest` (#188; the former class-wide annotation is narrowed to both
+  call sites). The two `@Suppress("UNCHECKED_CAST")` in
+  `FixtureRegressionTest` are replaced by `JsonObject`/`JsonArray` access
+  and removed; no further `DEPRECATION`/`UNCHECKED_CAST` suppressions exist in
+  test sources.
+- **Decision (owner, F5):** No parallel Gradle builds on think; before
+  every run an idle check across all workflows (`gh run list --status in_progress`)
+  and `GradlewMain`/`GradleDaemon`; local audit steps serialized via `flock`,
+  no push during an audit, the ghrunner audit in a throwaway checkout
+  under `/home/ghrunner` (runner checkout and runner service untouched, no
+  stop/start).
+- **Verification:** cold audit on think (34 warnings in 6 test files before the
+  fix, 0 after; 114 tasks executed, lint "No issues found."), ghrunner audit in the
+  throwaway checkout, 7/7 negative probe on both build locations, `build.yml` green on
   `main`. Details in [state/build-release.md](../state/build-release.md) („#309").
 
-## 2026-12-19: #156 — Public-Docs-Refresh: README/Site-Paare und dunkles Play/F-Droid-Set
+## 2026-12-19: #156 — Public-docs refresh: README/site pairs and dark Play/F-Droid set
 
-- **Entscheidung (Owner, 2026-12-19):** Die Screenshots werden per `public-docs`-Skill und `scripts/screenshots.sh` erfasst (15 Zustände × hell/dunkel, `--out docs/img`-Äquivalent: Temp-Lauf, dann copy inkl. `manifest.json`); README und Site nutzen `<picture>` mit dunkler `source srcset` und hellem `img`-Fallback. Owner-bestätigte README/Site-Auswahl: `ime-recording`, `settings`, `settings-providers`, `demo.gif` + neue Zeile `workbench-polished-open` und `workbench-leftover`; Site-Hero `ime-recording`. `fixUrls()` rewritet auch `picture source[srcset]` (`docs/`→`img/`).
-- **Store-Set:** `fastlane/metadata/android/en-US/images/phoneScreenshots/` enthält 5 **dunkle** Shots (Owner-Wahl): `1-ime-recording`, `2-workbench`, `3-workbench-recovery`, `4-settings`, `5-settings-providers`; die alten 3 Legacy-Shots sind ersetzt. Die Store-Bilder teilen sich die Quelle mit `docs/img/<state>-dark.png`. **(ab #324 ersetzt:** aktueller Stand = 8 dunkle Shots, `5-settings-providers` entfernt — s. Eintrag 2026-12-23 #324 oben.)
-- **Driver-Fixes:** `dismiss_anr()` tappt per Koordinaten (keine `tap_node()`-Rekursion bei ANR-Dialogen); `SEED_RAW` gleicht dem Mock-STT-Transkript, damit Workbench-Raw/-Polished konsistent sind.
+- **Decision (owner, 2026-12-19):** The screenshots are captured via the `public-docs` skill and `scripts/screenshots.sh` (15 states × light/dark, `--out docs/img` equivalent: temp run, then copy incl. `manifest.json`); README and site use `<picture>` with dark `source srcset` and light `img` fallback. Owner-confirmed README/site selection: `ime-recording`, `settings`, `settings-providers`, `demo.gif` + new line `workbench-polished-open` and `workbench-leftover`; site hero `ime-recording`. `fixUrls()` also rewrites `picture source[srcset]` (`docs/`→`img/`).
+- **Store set:** `fastlane/metadata/android/en-US/images/phoneScreenshots/` contains 5 **dark** shots (owner choice): `1-ime-recording`, `2-workbench`, `3-workbench-recovery`, `4-settings`, `5-settings-providers`; the old 3 legacy shots are replaced. The store images share their source with `docs/img/<state>-dark.png`. **(Replaced as of #324:** current state = 8 dark shots, `5-settings-providers` removed — see entry 2026-12-23 #324 above.)
+- **Driver fixes:** `dismiss_anr()` taps by coordinates (no `tap_node()` recursion on ANR dialogs); `SEED_RAW` matches the mock STT transcript so that Workbench raw/polished are consistent.
 
-## 2026-12-18: #298 — Public-Docs-Skill, Screenshot-Automatisierung und statisches Doku-Gate (#299/#300/#301)
+## 2026-12-18: #298 — Public-docs skill, screenshot automation and static docs gate (#299/#300/#301)
 
-- **Entscheidung (Owner, 2026-12-18):** Die öffentliche Doku (README, GitHub-Pages-Site, `docs/help.html`, `docs/img/`, `docs/design/ui/`) bekommt einen project-localen Skill `.opencode/skills/public-docs/SKILL.md` (#299, `26418d2`, `6122445`) mit Source-Matrix, Regeln und Workflows (Manual-Änderung nur in `help.html` + `stageHelpAssets`; Screenshots per Skript; Sketch-Sync Code→Sketch→abgeleitetes `workbench.html`, Owner-Edits bleiben); die tatsächliche Screenshot-/Manual-/Sketch-Ausführung bleibt spätere Skilleführung (z. B. #156, bleibt offen). **Owner-Aside 2026-12-18:** Es sind noch ein paar kleine Workbench-Items offen; erst nach deren Erledigung wird `public-docs` erstmals angewendet (Screenshots/Manual/Sketches, z. B. #156) — nicht in #298.
-- **Manual/Single Source:** `docs/help.html` bleibt die einzige Hilfe (Englisch, offline, `?theme=light|dark` + `prefers-color-scheme`); README verlinkt nur (`## Help` → `docs/help.html`), Site-Help-Tab bleibt; `marketing/mastodon-demo.gif` unverändert. `StageHelpAssets` staged nur noch `help.html` + `marketing/mastodon-demo.gif` und leert das Output-Dir vorher (der tote `ime-recording.png`-Eintrag ist raus).
-- **Screenshots (#300, `3246551`, `984be38`):** `scripts/screenshots.sh` + `scripts/screenshots_driver.py` + `scripts/emu_audio_inject.py` + `scripts/mock_stt_llm.py` erfassen 15 Zustände (14 Pflicht + optional `help`) × hell/dunkel auf dem headless AVD `Medium_Phone_API_35`, flach als `<name>-light.png`/`<name>-dark.png` + `manifest.json` in `--out` (Default Temp-Dir; `docs/img` nur mit `--out docs/img`), Logs in separates `--log-dir` (nie im Output-Dir). Echte WAV-Fixtures in `samples/screenshot/`: `short_O1itPiEfauQ.wav` (64,3 s) und `short_18s.wav` (18-s-Ausschnitt; Audio-Track des YouTube-Shorts `O1itPiEfauQ`, Owner lehnte Telefon-Aufnahmen ab). Provider-Keys kommen aus Env/gitignored `.env` (`SCREENSHOTS_*`), fehlende Seiten fallen auf den lokalen Mock-STT/LLM-Server via `adb reverse` zurück; keine Keys werden geloggt/committet. Audio-Pfad: Emulator mit `-feature -VirtioSndCard -grpc <port>` (HDA-Karte; virtio-snd liefert Stille), Fixture per gRPC `injectAudio`; Provider-Felder werden nach dem Tippen gelesen und bei Abweichung (z. B. verdoppeltes Schema `hhttp://`) geleert und bis zu 3× neu gesetzt.
-- **Static Docs Gate (#301, `6182700`, `51d37d5`):** `scripts/check-docs.py` + `scripts/check_docs_test.py` (27 Tests) laufen in `scripts/pre-push` ohne Emulator/Netz: relative Links/Bilder in README + `docs/index.html` (inkl. Referenz-Style-Links), Help-Erreichbarkeit von README/Site, `fixUrls()`-Mapping `docs/help.html`→`help.html`, kein kopierter Hilfe-Block ≥ 200 Zeichen im README, kein externes CSS/JS/`@import`/`url()` in `help.html`, Manifestvollständigkeit (14 Pflichtzustände + optional `help`, Light/Dark-Paare, flache Dateien) sobald `docs/img/manifest.json` existiert. Emulator-Läufe bleiben on-demand.
-- **Verifikation:** Skill + Skripte per Emulator-Lauf verifiziert (15 Zustände × 2, Manifest, echte WAV-Injektion, Mock-Fallback); `check-docs.py`/`check_docs_test.py` grün; `pre-push` erweitert. Screenshots in `docs/img/` noch Legacy-Stand (`ime-recording.png` etc., #156 offen).
+- **Decision (owner, 2026-12-18):** The public docs (README, GitHub Pages site, `docs/help.html`, `docs/img/`, `docs/design/ui/`) get a project-local skill `.opencode/skills/public-docs/SKILL.md` (#299, `26418d2`, `6122445`) with source matrix, rules and workflows (manual change only in `help.html` + `stageHelpAssets`; screenshots via script; sketch sync code→Sketch→derived `workbench.html`, owner edits remain); the actual screenshot/manual/sketch execution remains later skill execution (e.g. #156, remains open). **Owner aside 2026-12-18:** There are still a few small Workbench items open; only after they are done will `public-docs` be applied for the first time (screenshots/manual/sketches, e.g. #156) — not in #298.
+- **Manual/single source:** `docs/help.html` remains the only help (English, offline, `?theme=light|dark` + `prefers-color-scheme`); README only links (`## Help` → `docs/help.html`), site Help tab remains; `marketing/mastodon-demo.gif` unchanged. `StageHelpAssets` now stages only `help.html` + `marketing/mastodon-demo.gif` and empties the output dir beforehand (the dead `ime-recording.png` entry is gone).
+- **Screenshots (#300, `3246551`, `984be38`):** `scripts/screenshots.sh` + `scripts/screenshots_driver.py` + `scripts/emu_audio_inject.py` + `scripts/mock_stt_llm.py` capture 15 states (14 required + optional `help`) × light/dark on the headless AVD `Medium_Phone_API_35`, flat as `<name>-light.png`/`<name>-dark.png` + `manifest.json` in `--out` (default temp dir; `docs/img` only with `--out docs/img`), logs in separate `--log-dir` (never in the output dir). Real WAV fixtures in `samples/screenshot/`: `short_O1itPiEfauQ.wav` (64.3 s) and `short_18s.wav` (18-s excerpt; audio track of the YouTube Short `O1itPiEfauQ`, owner rejected phone recordings). Provider keys come from env/gitignored `.env` (`SCREENSHOTS_*`), missing pages fall back to the local mock STT/LLM server via `adb reverse`; no keys are logged/committed. Audio path: emulator with `-feature -VirtioSndCard -grpc <port>` (HDA card; virtio-snd delivers silence), fixture via gRPC `injectAudio`; provider fields are read after typing and, on deviation (e.g. doubled scheme `hhttp://`), cleared and set anew up to 3×.
+- **Static docs gate (#301, `6182700`, `51d37d5`):** `scripts/check-docs.py` + `scripts/check_docs_test.py` (27 tests) run in `scripts/pre-push` without emulator/network: relative links/images in README + `docs/index.html` (incl. reference-style links), help reachability from README/site, `fixUrls()` mapping `docs/help.html`→`help.html`, no copied help block ≥ 200 chars in the README, no external CSS/JS/`@import`/`url()` in `help.html`, manifest completeness (14 required states + optional `help`, light/dark pairs, flat files) once `docs/img/manifest.json` exists. Emulator runs remain on-demand.
+- **Verification:** skill + scripts verified via emulator run (15 states × 2, manifest, real WAV injection, mock fallback); `check-docs.py`/`check_docs_test.py` green; `pre-push` extended. Screenshots in `docs/img/` still legacy state (`ime-recording.png` etc., #156 open).
 
-## 2026-12-11: #273 — Stufe 2: CI läuft auf dem Self-hosted Runner auf **think** (löst claw ab); PR-Läufe bleiben GitHub-hosted
+## 2026-12-11: #273 — Stage 2: CI runs on the self-hosted runner on **think** (replaces claw); PR runs stay GitHub-hosted
 
-- **Entscheidung (Owner, 2026-12-11):** Zielhost ist **think**, nicht claw. Stufe 1 (`59538c8`) hatte dieselbe Umstellung auf claw umgesetzt und grün laufen lassen (run `48862098750`, `build-753`, `runnerName: claw-polished`, Job 8m41s / Build 7m42s); weil claw mit **2 vCPU / 3,8 GB RAM** jeden Gradle-Build in Swap-Thrashing drückte (am 2026-12-11: 8,6 G von 20 G Swap belegt, nur 615 Mi verfügbar), zieht dieselbe Konfiguration auf think um (**4 Kerne i5-6500T, 30 GB RAM / 21 GB verfügbar, 100 GB frei** auf `/` und `/home`, JDK 21 als ambientes `java`, 0 Suspend-Events in 30 Tagen). Die claw-Stufe bleibt als Historie stehen; der claw-Runner wurde **erst nach einem grünen Lauf auf think** abgebaut.
-- **Host:** Nutzer `ghrunner` (Home 0750), Runner `think-polished` (v2.339.0, agentId 22), systemd-Unit `actions.runner.georgernstgraf-polished-recognition.think-polished.service` aus `svc.sh` plus Drop-in `…service.d/10-hardening.conf`; SDK `/home/ghrunner/android-sdk` (nur `cmdline-tools`, `platform-tools`, `licenses`, `platforms;android-36`, `platforms;android-37.0`, `build-tools;36.0.0` — 427 MB statt 28 GB) — **pfadgleich zu claw**, deshalb bleiben die `ANDROID_HOME`-Werte und die gesamte Workflow-Logik unverändert; geändert werden nur drei Label-Werte `claw`→`think` und zwei Kommentarzeilen.
-- **Härtung (Drop-in, kein eigenes Paket):** `ProtectHome=tmpfs` + `BindPaths=/home/ghrunner` + `ProtectSystem=strict` + `ReadWritePaths=/home/ghrunner`, dazu `PrivateTmp`, `NoNewPrivileges`, `ProtectKernelTunables`, `ProtectKernelModules`, `ProtectControlGroups`, `LockPersonality`. **`ProtectHome=yes` ist hier falsch:** es macht `/home/ghrunner` unerreichbar, und `ReadWritePaths=` kann einen von `ProtectHome` versteckten Pfad nicht wieder öffnen (auf think/systemd 259 mit `systemd-run` belegt; Pitfall in `pitfalls/build-release.md`). **`RestrictSUIDSGID=yes` ist ebenfalls draußen:** der Filter dieser Direktive lässt `openat2(…, RESOLVE_BENEATH)` mit ENOSYS scheitern, GNU tar scheitert am Action-Download und jeder Job stirbt im „Set up job" (drei rote Attempts `48869996866`, danach grün; Isolation + `strace` in `pitfalls/build-release.md`). Ergebnis: `/home/georg` (SVN-Checkout, GPG/SSH-Keys) ist im Runner-Namespace unsichtbar; das Owner-Home bleibt außerhalb 0755 — nur der Namespace schützt es.
-- **Dämpfung (Konkurrenz mit der Tagesarbeit):** `CPUWeight=50` + `MemoryHigh=16G` in derselben Drop-in-Datei; `build.yml` bleibt ohne `--no-daemon` (Daemon-/Build-Cache-Wiederverwendung über Läufe), `concurrency: {group: build-${{ github.ref }}, cancel-in-progress: true}` verwirft überholte Läufe.
-- **O1 unverändert:** `pull_request` läuft auf `ubuntu-latest`, nur `push`/Tags self-hosted; das Fork-PR-Gate bleibt `first_time_contributors` (nicht verschärft). Grund: auf think liegen die Arbeitsdaten des Owners — fremder PR-Code läuft dort nie.
-- **Reproduzierbarkeit:** kein `buildToolsVersion`-Pin, kein `BUILD_HOST`, `dependenciesInfo.includeInApk=false`, `fetch-depth: 0` in `fdroid-apk.yml`; genau `build-tools/36.0.0` (AGP-Default, am grünen claw-Lauf belegt). Der Byte-Beleg bleibt der nächste `v*`-Tag (F-Droid-Vergleich), kein Dispatch auf einen veröffentlichten Tag (`--clobber` würde die Referenz-APK überschreiben).
-- **Verifikation:** V1 Runner online mit Labels `self-hosted, Linux, X64, think`; V2 SDK-Inventar ohne `android-37.0-2`/`36.1.0`; V3 Namespace-Beweis (`/home` zeigt nur `ghrunner`, `/usr` read-only); V4 Workflow-Grep (kein `claw`, keine `setup-android`); V5 Push `6e5b2e8` → Run `48869996866` (run_number 755, attempt 4), **`runner_name: think-polished`**, success, Job **6m18s**, `BUILD SUCCESSFUL in 4m31s`, Release **`build-755`** (APK+AAB, `make_latest: false`, Tag → `6e5b2e8`), Keystore-Cleanup belegt; V7 `release.yml`-Dry-Run `48872244721` auf think, success 2m31s, Release- und Play-Schritt übersprungen, Release-Menge unverändert; V6 mangels offenem PR opportunistisch beim nächsten PR; **V10** claw-Runner gelöscht (agentId 21), Unit/Symlink entfernt, `userdel -r ghrunner`, `find / -xdev -uid 1004` leer, `catchlogx-vps` `active` (MainPID 1469) und `/swapfile2` 20 G unverändert. Repo-Runner-Bestand nach V10: **`think-polished` allein** (der Plan-Sollwert `total_count: 0` war falsch — 0 hieße CI aus); Geräte-Regel erfüllt (`ANDROID_SERIAL=f6de166c … installRelease` → „Installed on 1 device.").
+- **Decision (owner, 2026-12-11):** Target host is **think**, not claw. Stage 1 (`59538c8`) had implemented the same switch on claw and ran it green (run `48862098750`, `build-753`, `runnerName: claw-polished`, job 8m41s / build 7m42s); because claw with **2 vCPU / 3.8 GB RAM** pushed every Gradle build into swap thrashing (on 2026-12-11: 8.6 G of 20 G swap used, only 615 Mi available), the same configuration moves to think (**4 cores i5-6500T, 30 GB RAM / 21 GB available, 100 GB free** on `/` and `/home`, JDK 21 as ambient `java`, 0 suspend events in 30 days). The claw stage remains as history; the claw runner was **only dismantled after a green run on think**.
+- **Host:** user `ghrunner` (home 0750), runner `think-polished` (v2.339.0, agentId 22), systemd unit `actions.runner.georgernstgraf-polished-recognition.think-polished.service` from `svc.sh` plus drop-in `…service.d/10-hardening.conf`; SDK `/home/ghrunner/android-sdk` (only `cmdline-tools`, `platform-tools`, `licenses`, `platforms;android-36`, `platforms;android-37.0`, `build-tools;36.0.0` — 427 MB instead of 28 GB) — **identical path to claw**, therefore the `ANDROID_HOME` values and the entire workflow logic remain unchanged; only three label values `claw`→`think` and two comment lines are changed.
+- **Hardening (drop-in, no separate package):** `ProtectHome=tmpfs` + `BindPaths=/home/ghrunner` + `ProtectSystem=strict` + `ReadWritePaths=/home/ghrunner`, plus `PrivateTmp`, `NoNewPrivileges`, `ProtectKernelTunables`, `ProtectKernelModules`, `ProtectControlGroups`, `LockPersonality`. **`ProtectHome=yes` is wrong here:** it makes `/home/ghrunner` unreachable, and `ReadWritePaths=` cannot reopen a path hidden by `ProtectHome` (proven on think/systemd 259 with `systemd-run`; pitfall in `pitfalls/build-release.md`). **`RestrictSUIDSGID=yes` is also out:** the filter of this directive makes `openat2(…, RESOLVE_BENEATH)` fail with ENOSYS, GNU tar fails on the action download and every job dies in "Set up job" (three red attempts `48869996866`, then green; isolation + `strace` in `pitfalls/build-release.md`). Result: `/home/georg` (SVN checkout, GPG/SSH keys) is invisible in the runner namespace; the owner home remains 0755 outside — only the namespace protects it.
+- **Throttling (competition with daytime work):** `CPUWeight=50` + `MemoryHigh=16G` in the same drop-in file; `build.yml` stays without `--no-daemon` (daemon/build-cache reuse across runs), `concurrency: {group: build-${{ github.ref }}, cancel-in-progress: true}` discards superseded runs.
+- **O1 unchanged:** `pull_request` runs on `ubuntu-latest`, only `push`/tags self-hosted; the fork PR gate remains `first_time_contributors` (not tightened). Reason: on think lie the owner's working data — foreign PR code never runs there.
+- **Reproducibility:** no `buildToolsVersion` pin, no `BUILD_HOST`, `dependenciesInfo.includeInApk=false`, `fetch-depth: 0` in `fdroid-apk.yml`; exactly `build-tools/36.0.0` (AGP default, proven on the green claw run). The byte evidence remains the next `v*` tag (F-Droid comparison), no dispatch on a published tag (`--clobber` would overwrite the reference APK).
+- **Verification:** V1 runner online with labels `self-hosted, Linux, X64, think`; V2 SDK inventory without `android-37.0-2`/`36.1.0`; V3 namespace proof (`/home` shows only `ghrunner`, `/usr` read-only); V4 workflow grep (no `claw`, no `setup-android`); V5 push `6e5b2e8` → run `48869996866` (run_number 755, attempt 4), **`runner_name: think-polished`**, success, job **6m18s**, `BUILD SUCCESSFUL in 4m31s`, release **`build-755`** (APK+AAB, `make_latest: false`, tag → `6e5b2e8`), keystore cleanup proven; V7 `release.yml` dry run `48872244721` on think, success 2m31s, release and Play step skipped, release set unchanged; V6 pending open PR opportunistically on the next PR; **V10** claw runner deleted (agentId 21), unit/symlink removed, `userdel -r ghrunner`, `find / -xdev -uid 1004` empty, `catchlogx-vps` `active` (MainPID 1469) and `/swapfile2` 20 G unchanged. Repo runner inventory after V10: **`think-polished` alone** (the plan target `total_count: 0` was wrong — 0 would mean CI off); device rule met (`ANDROID_SERIAL=f6de166c … installRelease` → "Installed on 1 device.").
 
-## 2026-12-11: #273 — Stufe 1: CI lief auf dem Self-hosted Runner auf claw (Vorgeschichte, abgelöst am 2026-12-11); PR-Läufe bleiben GitHub-hosted
+## 2026-12-11: #273 — Stage 1: CI ran on the self-hosted runner on claw (prehistory, superseded on 2026-12-11); PR runs stay GitHub-hosted
 
-- **Status: Vorgeschichte.** Diese Stufe lief am 2026-12-11 grün (run `48862098750`, Release `build-753`) und wurde am selben Tag von der think-Stufe abgelöst (Eintrag darüber); der claw-Runner ist inzwischen abgebaut (V10). Der Text bleibt als ehrliche Historie stehen.
-- **Entscheidung (Issue #273; O1 = Owner-Entscheid 2026-12-11):** Die CI baut auf einem **zweiten, repo-scoped Self-hosted Runner auf claw** (`claw-polished`), betrieben unter dem **dedizierten Systemnutzer `ghrunner`** als systemd-Service (`actions.runner.georgernstgraf-polished-recognition.claw-polished.service`), Labels `self-hosted, Linux, X64, claw`. `runs-on: [self-hosted, Linux, X64, claw]` gilt in `build.yml` für die **`push`-Läufe** (eine Conditional-Zeile schickt `pull_request` weiter auf `ubuntu-latest`) und statisch in `release.yml`/`fdroid-apk.yml` (nur Tag-/Dispatch-Trigger). Der bestehende catchlogx-Runner bleibt unangetastet (anderer Nutzer, eigener Prozess, kein systemd).
-- **Toolchain:** claw bringt kein SDK im Runner mit — das Android-SDK liegt vorinstalliert unter `/home/ghrunner/android-sdk` (`platform-tools`, `platforms;android-36`, `platforms;android-37.0`, `build-tools;36.0.0`, Lizenzen als `ghrunner` akzeptiert). `android-actions/setup-android@v3` ist aus `release.yml`/`fdroid-apk.yml` **entfernt**; `build.yml` bekommt **keinen** SDK-Schritt (es hatte nie einen), sondern genau einen bedingten `$GITHUB_ENV`-Schritt `if: github.event_name != 'pull_request'` mit `ANDROID_HOME=/home/ghrunner/android-sdk`; in den Tag-Workflows steht `ANDROID_HOME` als statisches Job-Env. Ein job-level `ANDROID_HOME` in `build.yml` würde den PR-Läufen das Image-SDK (`/usr/local/lib/android/sdk`) verschatten und sie mit „SDK location not found" abbrechen.
-- **Warum der Split (O1):** PR-Code — auch von den vier Forks — ist fremder Code und gehört auf einen wegwerfbaren Runner; der claw-Runner ist persistent und bekommt nur Code aus `main` und aus Tags. Ein account-level Runner-Pool existiert für persönliche Accounts nicht, daher repo-scoped; GitHub-Minuten für PR-Läufe sind im öffentlichen Repo kostenfrei, der Split kostet also nichts. Das Fork-PR-Gate bleibt unverändert auf `first_time_contributors` (O2: geprüft, nicht verschärft).
-- **Trade-offs:** 2 Kerne / 3.8 GB + 8 GB Swap statt 4 Kerne hosted → längere Läufe; ein einziger Repo-Runner serialisiert main- und Tag-Läufe → `concurrency: {group: build-${{ github.ref }}, cancel-in-progress: true}` und `timeout-minutes` (180/120/120) in allen drei Workflows. `build.yml` bleibt bewusst ohne `--no-daemon`: die Wiederverwendung von Gradle-Daemon und Build-Cache über Läufe hinweg ist der einzige Laufzeit-Hebel auf einem persistenten Runner.
-- **Reproduzierbarkeit unangetastet:** kein `buildToolsVersion`-Pin, kein `BUILD_HOST`, `dependenciesInfo.includeInApk=false`, `fetch-depth: 0` in `fdroid-apk.yml` — die F-Droid-Bytes bleiben host-unabhängig erwartet; der Beleg kommt vom nächsten `v*`-Tag (Watch in `STATE.md`), nicht von einem Dispatch auf einem bereits veröffentlichten Tag (`--clobber` würde die Referenz-APK überschreiben).
-- **Tag-Workflows wirken verzögert:** ein `push: tags: v*` führt die Workflow-Datei **aus dem Tag** aus; `release.yml`/`fdroid-apk.yml` laufen also erst ab dem nächsten Tag auf claw. Ein `workflow_dispatch` ohne `--ref` nimmt die Datei aus `main` und läuft sofort auf claw.
-- **Verifikation:** main-Push `59538c8` → run `48862098750` (`build-753`), `runnerName: claw-polished`, `conclusion: success`; Release `build-753` mit APK + AAB, Keystore-Cleanup belegt. `release.yml`-Dry-Run (`dry_run=true`, keine Play-/Release-Schritte) → run `48863808126`, ebenfalls `runnerName: claw-polished`, success. Fork-PR-Gate unverändert `first_time_contributors`; V5b (PR-Lauf bleibt hosted) ist mangels offenem PR opportunistisch beim nächsten PR fällig.
-- **Laufzeitmessung (O4):** erster Build auf claw **7m42s** (Job 8m37s, warme Daemon-/Build-Caches aus dem Smoke-Build), `release.yml`-Dry-Run 6m33s — gegen 40–49 min pro Code-Push auf dem 4-Kern-hosted-Runner. Der Smoke-Build als `ghrunner` (V3, erzwungen) brauchte 21m46s/22m15s kalt. Randbefund: mit dem ambienten JDK-25-Daemon (ohne `JAVA_HOME`) killte der Kernel den Test-Executor einmal per OOM und derselbe `WorkbenchActivityTest`-Fall flakte lastabhängig; mit `JAVA_HOME` 21 wie in CI (`setup-java`) sind alle Läufe grün.
+- **Status: prehistory.** This stage ran green on 2026-12-11 (run `48862098750`, release `build-753`) and was superseded on the same day by the think stage (entry above); the claw runner has since been dismantled (V10). The text remains as honest history.
+- **Decision (issue #273; O1 = owner decision 2026-12-11):** CI builds on a **second, repo-scoped self-hosted runner on claw** (`claw-polished`), operated under the **dedicated system user `ghrunner`** as a systemd service (`actions.runner.georgernstgraf-polished-recognition.claw-polished.service`), labels `self-hosted, Linux, X64, claw`. `runs-on: [self-hosted, Linux, X64, claw]` applies in `build.yml` for **`push` runs** (a conditional line sends `pull_request` to `ubuntu-latest` still) and statically in `release.yml`/`fdroid-apk.yml` (tag/dispatch triggers only). The existing catchlogx runner remains untouched (different user, own process, no systemd).
+- **Toolchain:** claw brings no SDK in the runner — the Android SDK lies preinstalled under `/home/ghrunner/android-sdk` (`platform-tools`, `platforms;android-36`, `platforms;android-37.0`, `build-tools;36.0.0`, licences accepted as `ghrunner`). `android-actions/setup-android@v3` is **removed** from `release.yml`/`fdroid-apk.yml`; `build.yml` gets **no** SDK step (it never had one), but exactly one conditional `$GITHUB_ENV` step `if: github.event_name != 'pull_request'` with `ANDROID_HOME=/home/ghrunner/android-sdk`; in the tag workflows `ANDROID_HOME` is a static job env. A job-level `ANDROID_HOME` in `build.yml` would shadow the image SDK (`/usr/local/lib/android/sdk`) for PR runs and abort them with "SDK location not found".
+- **Why the split (O1):** PR code — also from the four forks — is foreign code and belongs on a disposable runner; the claw runner is persistent and only gets code from `main` and from tags. An account-level runner pool does not exist for personal accounts, hence repo-scoped; GitHub minutes for PR runs are free in a public repo, so the split costs nothing. The fork PR gate remains unchanged on `first_time_contributors` (O2: checked, not tightened).
+- **Trade-offs:** 2 cores / 3.8 GB + 8 GB swap instead of 4 cores hosted → longer runs; a single repo runner serializes main and tag runs → `concurrency: {group: build-${{ github.ref }}, cancel-in-progress: true}` and `timeout-minutes` (180/120/120) in all three workflows. `build.yml` deliberately stays without `--no-daemon`: reuse of the Gradle daemon and build cache across runs is the only runtime lever on a persistent runner.
+- **Reproducibility untouched:** no `buildToolsVersion` pin, no `BUILD_HOST`, `dependenciesInfo.includeInApk=false`, `fetch-depth: 0` in `fdroid-apk.yml` — the F-Droid bytes remain expected host-independent; evidence comes from the next `v*` tag (watch in `STATE.md`), not from a dispatch on an already published tag (`--clobber` would overwrite the reference APK).
+- **Tag workflows take effect delayed:** a `push: tags: v*` executes the workflow file **from the tag**; `release.yml`/`fdroid-apk.yml` thus only run on claw from the next tag. A `workflow_dispatch` without `--ref` takes the file from `main` and runs on claw immediately.
+- **Verification:** main push `59538c8` → run `48862098750` (`build-753`), `runnerName: claw-polished`, `conclusion: success`; release `build-753` with APK + AAB, keystore cleanup proven. `release.yml` dry run (`dry_run=true`, no Play/release steps) → run `48863808126`, likewise `runnerName: claw-polished`, success. Fork PR gate unchanged `first_time_contributors`; V5b (PR run stays hosted) is due opportunistically on the next PR pending an open PR.
+- **Runtime measurement (O4):** first build on claw **7m42s** (job 8m37s, warm daemon/build caches from the smoke build), `release.yml` dry run 6m33s — against 40–49 min per code push on the 4-core hosted runner. The smoke build as `ghrunner` (V3, forced) needed 21m46s/22m15s cold. Side finding: with the ambient JDK 25 daemon (without `JAVA_HOME`) the kernel killed the test executor once by OOM and the same `WorkbenchActivityTest` case flaked load-dependent; with `JAVA_HOME` 21 as in CI (`setup-java`) all runs are green.
 
-## 2026-12-11: #246 — targetSdk 37 als eigener Patch; ACCESS_LOCAL_NETWORK ist der Kern, AGP 9.1.1 reicht
+## 2026-12-11: #246 — targetSdk 37 as its own patch; ACCESS_LOCAL_NETWORK is the core, AGP 9.1.1 suffices
 
-- **Entscheidung (Owner, 2026-12-11):** `1.6.2`/`10602` als eigener Patch, getrennt von Welle A (1.6.1) — bei einer Regression bleibt die Ursache eindeutig. #247 läuft als Doku-Schatten mit, ohne eigenen Release-Inhalt.
-- **AGP-Befund (F3, revidiert):** AGP **9.1.1 baut gegen `compileSdk = 37` mit `android.suppressUnsupportedCompileSdk=37`** — kein AGP-Upgrade nötig. Die sdklib-32.1.1-Grenze (`HIGHEST_SUPPORTED_API = 36`) ist real, aber der Suppress-Flag ist genau für diesen Fall da; Platform-Paket ist `platforms;android-37.0` (Minor-Name, nicht `android-37`).
-- **Lint:** `OldTargetApi`-Ignore aus `app/lint.xml` entfernt (Einlösung #234); `lintDebug` lokal grün („No issues found."), ebenso der Release-Compile warnungsfrei. Die drei Update-Notice-Ignores (#187) bleiben; ein einmaliger Lauf mit ihnen off ergab 11 Upgrade-Hinweise (Gradle 9.5.1→9.9.4, core-ktx 1.12.0→1.19.1, androidx.test 1.6.1→1.7.0, coroutines 1.7.3→1.11.0, retrofit/converter 2.9.0→3.0.0, okhttp 4.12.0→5.5.1, mockk 1.14.4→1.14.13, truth 1.4.4→1.4.5, robolectric 4.14.1→4.18.1, coroutines-test 1.7.3→1.11.0). Kein Upgrade committet (#187/#193: Owner-Entscheidung).
-- **Local-Network-Konzept (F2/F4):** Deklaration im SELBEN Commit wie der Bump; Klassifikation konservativ (alle Private-Ranges inkl. VPN `10.8.0.x` = LAN; Loopback ausgenommen, öffentlich/Unbekannt fail-open); Anfrageort ist **Providers** (primär, `requestPermissions` mit fortgesetzter Aktion) mit dem IME-Trampolin als Fallback — **keine** neue UI-Fläche. Die Permission-Konstante ist ein String-Literal (API 37 vs. `minSdk` 29, #245-Lehre).
-- **API-37-Deprecation:** `InputMethodManager.SHOW_IMPLICIT` ist ab API 37 deprecated, aber lint `WrongConstant` verlangt die Konstante weiter (ein eigener `1`/`0`-Wert wird abgelehnt) — die zwei Aufrufstellen unterdrücken nur die Deprecation (`@Suppress("DEPRECATION")`), damit der Release-Compile warnungsfrei bleibt.
-- **CT-Verifikation:** öffentlicher Preset-Endpunkt über HTTPS lieferte auf API 37 `httpCode 200` (kein TLS-/CT-Fehler) — Leaf-SCTs reichen; keine Änderung an `network_security_config.xml`, kein `<certificateTransparency>`-Opt-out.
-- **Play-Console-Deklaration:** bleibt Owner-Aktion (Console-Zugang), wirksam ab **25.08.2027**; Begründungstext gehört ins Issue, hält es aber nicht offen (F5).
+- **Decision (owner, 2026-12-11):** `1.6.2`/`10602` as its own patch, separate from wave A (1.6.1) — on a regression the cause remains unambiguous. #247 runs along as a docs shadow, without its own release content.
+- **AGP finding (F3, revised):** AGP **9.1.1 builds against `compileSdk = 37` with `android.suppressUnsupportedCompileSdk=37`** — no AGP upgrade needed. The sdklib-32.1.1 limit (`HIGHEST_SUPPORTED_API = 36`) is real, but the suppress flag exists exactly for this case; platform package is `platforms;android-37.0` (minor name, not `android-37`).
+- **Lint:** `OldTargetApi` ignore removed from `app/lint.xml` (fulfilment of #234); `lintDebug` green locally ("No issues found."), as is the release compile warning-free. The three update-notice ignores (#187) remain; a one-off run with them off yielded 11 upgrade notices (Gradle 9.5.1→9.9.4, core-ktx 1.12.0→1.19.1, androidx.test 1.6.1→1.7.0, coroutines 1.7.3→1.11.0, retrofit/converter 2.9.0→3.0.0, okhttp 4.12.0→5.5.1, mockk 1.14.4→1.14.13, truth 1.4.4→1.4.5, robolectric 4.14.1→4.18.1, coroutines-test 1.7.3→1.11.0). No upgrade committed (#187/#193: owner decision).
+- **Local network concept (F2/F4):** declaration in the SAME commit as the bump; classification conservative (all private ranges incl. VPN `10.8.0.x` = LAN; loopback excluded, public/unknown fail-open); request site is **Providers** (primary, `requestPermissions` with continued action) with the IME trampoline as fallback — **no** new UI surface. The permission constant is a string literal (API 37 vs `minSdk` 29, #245 lesson).
+- **API-37 deprecation:** `InputMethodManager.SHOW_IMPLICIT` is deprecated from API 37, but lint `WrongConstant` still requires the constant (an own `1`/`0` value is rejected) — the two call sites suppress only the deprecation (`@Suppress("DEPRECATION")`) so that the release compile stays warning-free.
+- **CT verification:** public preset endpoint via HTTPS delivered `httpCode 200` on API 37 (no TLS/CT error) — leaf SCTs suffice; no change to `network_security_config.xml`, no `<certificateTransparency>` opt-out.
+- **Play Console declaration:** remains an owner action (console access), effective from **25.08.2027**; the justification text belongs in the issue, but does not keep it open (F5).
 
-## 2026-12-11: #245 — minSdk 29 als 1.6.1 ausgeliefert; compress_audio unverändert, der Beleg kommt von echter Android-10-Hardware
+## 2026-12-11: #245 — minSdk 29 shipped as 1.6.1; compress_audio unchanged, evidence comes from real Android 10 hardware
 
-- **Umsetzung:** `minSdk` 30 → 29 als eigener Patch `1.6.1`/`10601` (Bump `bc0b0c5`, Pin `465cdf1`, Tag `v1.6.1` auf dem Bump-Commit, separat gepusht). `compileSdk`/`targetSdk` bleiben 36, der `OldTargetApi`-Ignore bleibt bis #246; #215/#216 sind **nicht** im Patch (Ein-Ursachen-Release, Owner F1).
-- **Lint-Inventar:** genau ZWEI Funde, beide `InlinedApi` auf `ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE` — die Konstante ist **API 30** (api-versions), nicht 29. Guard in IME und RecognitionService: `SDK_INT >= 30` → Mikrofon-Typ, darunter `0`; kein `@Suppress`, keine Baseline, der `try`/`catch` bleibt.
-- **compress_audio bleibt unverändert** (kein Hide, kein Gate — die Owner-Entscheidung vom 2026-12-08 steht). **Der Emulator kann den Beleg nicht liefern:** beide installierten API-29-Goldfish-Images (und das API-30-Image) registrieren keinen Opus-Encoder (`/vendor/etc/media_codecs_google_audio.xml` listet nur `OMX.google.opus.decoder`; `/system/etc` hat keine Codec-XML) → trotz erfüllter vier Vorbedingungen `prepare_<N>.json` mit `"fallback":true` + `"error":"no MediaCodec Opus encoder available"`, Uploads als WAV. Der Kontingenzfall ging an den Owner; **Owner-Entscheidung 2026-12-11: erst auf echter API-29-Hardware testen.** Auf dem S5 (klte, LineageOS 17.1) lief die OGG-Produktion sofort: vier Fragmente `"mode":"ogg"` ohne `fallback`, `mediaType:"audio/ogg"`, `OggS`, `bytes` == Dateigröße. Damit ist die Deklaration (MUXER_OUTPUT_OGG und Opus-Encoder seit API 29) auch praktisch belegt — **für echte Android-10-Geräte**; die Emulator-Lücke ist eine Eigenschaft der Goldfish-Images, kein App-Befund.
-- **Fahrzeug-Lehre:** der API-29-Emulator bleibt das Layout-/IME-/Recovery-Fahrzeug (13-Punkte-Matrix, Matrix ohne Regressionsbefund), aber **Encoder-Evidenz braucht Geräte-Hardware**.
+- **Implementation:** `minSdk` 30 → 29 as its own patch `1.6.1`/`10601` (bump `bc0b0c5`, pin `465cdf1`, tag `v1.6.1` on the bump commit, pushed separately). `compileSdk`/`targetSdk` remain 36, the `OldTargetApi` ignore remains until #246; #215/#216 are **not** in the patch (single-cause release, owner F1).
+- **Lint inventory:** exactly TWO findings, both `InlinedApi` on `ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE` — the constant is **API 30** (api-versions), not 29. Guard in IME and RecognitionService: `SDK_INT >= 30` → microphone type, below `0`; no `@Suppress`, no baseline, the `try`/`catch` remains.
+- **compress_audio remains unchanged** (no hide, no gate — the owner decision of 2026-12-08 stands). **The emulator cannot deliver the evidence:** both installed API-29 Goldfish images (and the API-30 image) register no Opus encoder (`/vendor/etc/media_codecs_google_audio.xml` lists only `OMX.google.opus.decoder`; `/system/etc` has no codec XML) → despite four fulfilled preconditions `prepare_<N>.json` with `"fallback":true` + `"error":"no MediaCodec Opus encoder available"`, uploads as WAV. The contingency case went to the owner; **owner decision 2026-12-11: test on real API-29 hardware first.** On the S5 (klte, LineageOS 17.1) OGG production ran immediately: four fragments `"mode":"ogg"` without fallback, `mediaType:"audio/ogg"`, `OggS`, `bytes` == file size. Thus the declaration (MUXER_OUTPUT_OGG and Opus encoder since API 29) is also practically proven — **for real Android 10 devices**; the emulator gap is a property of the Goldfish images, not an app finding.
+- **Vehicle lesson:** the API-29 emulator remains the layout/IME/recovery vehicle (13-point matrix, matrix without regression finding), but **encoder evidence needs device hardware**.
 
-## 2026-12-08: #243 — SDK-Bumps getrennt ausliefern; Emulator als Verifikationsfahrzeug; compress_audio bleibt auf Android 10 unverändert
+## 2026-12-08: #243 — Ship SDK bumps separately; emulator as verification vehicle; compress_audio remains unchanged on Android 10
 
-Die Owner-Entscheidungen des Evaluationsticks #243 (Bericht = Issue-Kommentar 7531993674; die Umsetzung läuft als Wellen #245/#246/#247):
+The owner decisions of evaluation ticket #243 (report = issue comment 7531993674; the implementation runs as waves #245/#246/#247):
 
-- **Getrennte Patches:** minSdk 29 zuerst als eigener 1.6.x-Patch (#245), targetSdk 37 danach als separater Patch (#246) — nie in einem Release mischen; Ursachen bleiben bei Regression eindeutig zuordenbar. Play-Termindruck besteht nicht (Deklarations-/Targeting-Deadline 2027).
-- **Emulator als Verifikationsfahrzeug für beide Bumps:** kein Android-10-Gerät im Labor (OnePlus läuft OxygenOS 12), Android 17 läuft nirgends in der Flotte (Emulator-Top: API 36.1-Image; Geräte: Android 12/13/16). Der Agent installiert fehlende Images/AVDs selbst (android-37 fehlt; android-29 ist komplett vorhanden inkl. `Medium_Phone_API_29`); die drei Owner-Geräte verifizieren nur Regression.
-- **compress_audio bleibt auf Android 10 unverändert** — kein Verbernen des Settings-Schalters, kein SDK-Gate im Getter: die Issue-Prämisse „OGG erst ab API 30" war falsch (MUXER_OUTPUT_OGG und der Opus-Encoder sind seit API 29 verfügbar; `String.isBlank()` seit 33 mit Extension-Bindung, keine Crash-Welle). Die Hide-the-Button-Entscheidung vom 2026-12-08 beruhte auf der falschen Prämisse und ist supersedet. Kontingenz: schlägt der Emulator-Lauf trotz der vier Vorbedingungen (Schalter ON, Test-Provider, Evidence-Retention > 0, Mikrofon-Grant/PCM-Ausbeute) fehl, kehrt die Frage mit Belegen an den Owner zurück.
-- **`OldTargetApi`-Einlösung gekoppelt an #246:** der Ignore (mit Ablaufdatum, #234) wird entfernt, sobald compileSdk/targetSdk 37 steht; lint muss dann lokal UND in CI grün sein. Play-Console-Deklaration für `ACCESS_LOCAL_NETWORK` ist wirksam ab **25.08.2027** (der 27.01.2027 betrifft nur Location/Contacts — häufige Verwechslung, Quelle: Play-Policy answer/16909972).
-- **Watch:** #248 — Play Large-Screen-Quality Stufe 3 ab April 2027 ist am 2026-12-23 **verifiziert** (Tier 3 + 3 Foldable-Screenshots ab April 2027, gilt für Apps; bestehende Apps bleiben herunterladbar; Re-Prüfung Februar 2027; Lücken als eigenständige Follow-ups #328/#329/#330, Auslieferung spätestens 2027-03-31).
+- **Separate patches:** minSdk 29 first as an own 1.6.x patch (#245), targetSdk 37 afterwards as a separate patch (#246) — never mixed in one release; causes remain unambiguously attributable on regression. No Play schedule pressure exists (declaration/targeting deadline 2027).
+- **Emulator as verification vehicle for both bumps:** no Android 10 device in the lab (OnePlus runs OxygenOS 12), Android 17 runs nowhere in the fleet (emulator top: API 36.1 image; devices: Android 12/13/16). The agent installs missing images/AVDs itself (android-37 missing; android-29 completely present incl. `Medium_Phone_API_29`); the three owner devices verify regressions only.
+- **compress_audio remains unchanged on Android 10** — no hiding of the settings toggle, no SDK gate in the getter: the issue premise "OGG only from API 30" was wrong (MUXER_OUTPUT_OGG and the Opus encoder have been available since API 29; `String.isBlank()` since 33 with extension binding, no crash wave). The hide-the-button decision of 2026-12-08 rested on the wrong premise and is superseded. Contingency: if the emulator run fails despite the four preconditions (toggle ON, test provider, evidence retention > 0, microphone grant/PCM yield), the question returns to the owner with evidence.
+- **`OldTargetApi` fulfilment coupled to #246:** the ignore (with expiry date, #234) is removed as soon as compileSdk/targetSdk is 37; lint must then be green locally AND in CI. Play Console declaration for `ACCESS_LOCAL_NETWORK` is effective from **25.08.2027** (27.01.2027 concerns only location/contacts — frequent confusion, source: Play policy answer/16909972).
+- **Watch:** #248 — Play Large-Screen-Quality stage 3 from April 2027 is **verified** on 2026-12-23 (Tier 3 + 3 foldable screenshots from April 2027, applies to apps; existing apps remain downloadable; re-check February 2027; gaps as standalone follow-ups #328/#329/#330, delivery by 2027-03-31 at the latest).
 
-## 2026-12-03: #234 — v1.6.0 trotz 13 offenen Verdikten; Known Issues mitshipped; UI-Redesign in PATCH-Versionen; OldTargetApi ignoriert
+## 2026-12-03: #234 — v1.6.0 despite 13 open verdicts; known issues shipped along; UI redesign in PATCH versions; OldTargetApi ignored
 
-Vier Owner-Entscheidungen beim 1.6.0-Release:
+Four owner decisions at the 1.6.0 release:
 
-- **Release trotz offener Verdikte:** die 13 `owner-verdict`-Issues (#233, #232, #230, #229, #228, #226, #225, #224, #223, #222, #219, #217, #214, #210, #205, #153) haben kein verlässliches Geräte-Urteil — der **Alpha-Kanal ist das Verifikationsvehikel**: die Installationsbasis ist klein, die Verbesserung seit 1.5.1 ist spürbar groß, das Release ist gerechtfertigt. Kein Verdikt-Harvest vor dem Release; die Issues bleiben offen (der `issue-janitor` schließt nach 30 Tagen Ruhe, reopenbar).
-- **#215/#216 mitshipped** (OpenRouter-STT-Auswahl; S23-Nav-Leisten-Overlap) — Known Issues, ausdrücklich nicht release-blockierend; beide sind Kandidaten für 1.6.x-Patches.
-- **Das anstehende gründliche UI-Redesign kommt in PATCH-Versionen (1.6.x)** — Owner-Entscheidung, obwohl Nutzer „Patch" üblicherweise als reine Bugfixes lesen. #156 (Screenshots) ist deshalb auf nach dem stabilisierten Redesign verschoben: jetzt fotografieren hieße doppelt stale.
-- **`OldTargetApi` → `severity="ignore"` in `app/lint.xml`** (`54aaf65`): der Fund schlägt nur in CI zu (CI-SDK kennt ein API-Level über 36), lokal nie — Umgebungs-Notice, kein App-Defekt. Ein targetSdk-Bump ist eine bewusste, manuelle Owner-Entscheidung (Verhaltens-Gates), genauso wie Dependency-Upgrades (#187-Regel).
+- **Release despite open verdicts:** the 13 `owner-verdict` issues (#233, #232, #230, #229, #228, #226, #225, #224, #223, #222, #219, #217, #214, #210, #205, #153) have no reliable device verdict — the **alpha channel is the verification vehicle**: the install base is small, the improvement since 1.5.1 is noticeably large, the release is justified. No verdict harvest before the release; the issues remain open (the `issue-janitor` closes after 30 days of quiet, reopenable).
+- **#215/#216 shipped along** (OpenRouter STT selection; S23 nav-bar overlap) — known issues, explicitly not release-blocking; both are candidates for 1.6.x patches.
+- **The upcoming thorough UI redesign comes in PATCH versions (1.6.x)** — owner decision, although users usually read "patch" as pure bug fixes. #156 (screenshots) is therefore postponed until after the stabilised redesign: photographing now would mean stale twice over.
+- **`OldTargetApi` → `severity="ignore"` in `app/lint.xml`** (`54aaf65`): the finding only strikes in CI (CI SDK knows an API level above 36), never locally — environment notice, not an app defect. A targetSdk bump is a deliberate, manual owner decision (behaviour gates), just like dependency upgrades (#187 rule).
 
-## 2026-11-25: #205 — GIT_HASH/VERSION_DISPLAY statisch, CI übergibt die echten Werte
+## 2026-11-25: #205 — GIT_HASH/VERSION_DISPLAY static, CI passes the real values
 
-Der About-Screen zeigte den per Commit generierten Build-Hash
-(`git rev-parse HEAD`) und die Commits seit dem letzten Tag
-(`rev-list --count`) aus der `BuildConfig`. Ein per Commit einzigartiger
-BuildConfig-Inhalt garantierte einen Cache-Miss auf compile → R8 → package
-für **jeden** Commit: ein Push-Install zahlte ~50 s Rebuild, obwohl sonst
-nichts geändert hatte. Der Owner entschied (2026-11-25, im Zuge der neuen
-„Install nach jedem Push"-Regel in `AGENTS.md`):
+The About screen showed the build hash generated per commit (`git rev-parse HEAD`) and the commits since the last tag (`rev-list --count`) from the `BuildConfig`. A BuildConfig content unique per commit guaranteed a cache miss on compile → R8 → package for **every** commit: a push-install paid ~50 s rebuild although nothing else had changed. The owner decided (2026-11-25, in the course of the new "install after every push" rule in `AGENTS.md`):
 
-- **GIT_HASH/commitCount kommen aus Gradle-Properties**
-  (`-PbuildGitHash` / `-PbuildCommitCount`), die `release.yml` beim
-  Release-Bau mit den echten Git-Werten übergibt — die Traceability bleibt
-  für Release-Builds exakt.
-- **Lokale Builds nutzen statische Defaults** (letzter Release-Hash, count 0,
-  bei Release gebumpt wie `versionCode`): der Push-Install fällt auf ~9 s
-  (43/47 Tasks up-to-date, gemessen `b1a30e5`), der About zeigt lokal den
-  Hash des letzten Releases — akzeptiert, weil die Owner-Diktate auf dem
-  Gerät die Build-Traceability über die Diagnosedateien ohnehin führen.
-- Die beiden `ValueSource`-Klassen (`GitHashSource`, `CommitCountSource`)
-  sind gelöscht; die Release-Instructions in `app/build.gradle.kts` nennen
-  den statischen Hash als Teil des Version-Bumps.
+- **GIT_HASH/commitCount come from Gradle properties**
+  (`-PbuildGitHash` / `-PbuildCommitCount`), which `release.yml` passes with the real git values during the release build — traceability remains exact for release builds.
+- **Local builds use static defaults** (last release hash, count 0, bumped at release like `versionCode`): the push-install drops to ~9 s (43/47 tasks up-to-date, measured `b1a30e5`), the About shows locally the hash of the last release — accepted, because the owner dictations on the device carry the build traceability via the diagnostic files anyway.
+- The two `ValueSource` classes (`GitHashSource`, `CommitCountSource`) are deleted; the release instructions in `app/build.gradle.kts` name the static hash as part of the version bump.
 
-## 2026-11-24: #193 — der Lint-Backlog ist bei null: keine Baseline mehr, `warningsAsErrors`, sechs dokumentierte Ausnahmen
+## 2026-11-24: #193 — the lint backlog is at zero: no baseline any more, `warningsAsErrors`, six documented exceptions
 
-Die 77 Einträge der `app/lint-baseline.xml` (#163) sind abgearbeitet und die Datei
-ist gelöscht. Ab jetzt ist jeder Lint-Befund entweder an der Quelle behoben oder
-eine **sichtbare** Ausnahme mit Begründung an der Zeile.
+The 77 entries of `app/lint-baseline.xml` (#163) are worked off and the file is deleted. From now on every lint finding is either fixed at the source or a **visible** exception with justification at the line.
 
-- **Entscheidung: 71 echte Fixes, 6 dokumentierte Ausnahmen.** Echte Fixes wo
-  möglich (`UseKtx` → `prefs.edit { }`, tote Ressourcen gelöscht, `autofillHints`
-  via `importantForAutofill="no"` auf den Endpoint/Token-Feldern, `<plurals>`,
-  Legacy-Launcher-PNGs gelöscht statt neu gepixelt, `mipmap-anydpi-v26` →
-  `mipmap-anydpi`, `<monochrome>`-Layer). Ausnahmen nur, wo der Fix eine bewusste
-  Owner-Entscheidung wäre: `ClickableViewAccessibility` (Observer-Listener, der
-  `false` gibt; der echte `OnClickListener` existiert), `MissingPermission`
-  (`AudioRecorder` hat keinen `Context`, der Guard sitzt bei den Aufrufern),
-  `InflateParams` (eine IME-InputView hat beim Inflate keinen Parent),
-  `SetJavaScriptEnabled` (gebündeltes `assets/help.html`, kein Netz, kein
-  Fremdinhalt), `InsecureBaseConfiguration` (permissives Cleartext ist
-  dokumentierte Absicht, siehe PITFALLS #114) und `Overdraw` (das Overlay ist zu
-  90 % deckend **per Design**, das abgeleitete Theme teilen drei Activities).
-- **Warum überhaupt.** Ein Baseline-Eintrag ist unsichtbar: er versteckt den
-  Befund, wächst still weiter und macht `warningsAsErrors` zu einer Lüge („nur
-  neue Findings failen"). Sechs Ausnahmen mit Begründung an der Zeile sind
-  billiger zu lesen als 827 Zeilen generiertes XML.
-- **Der Riegel gegen den Rückfall.** `warningsAsErrors = true` in `app/build.gradle.kts`,
-  und `XmlColorPolicyTest` Regel 6 ist invertiert: sie behauptet jetzt, dass
-  `app/lint-baseline.xml` **nicht existiert** (und dass `TextContrast` weiter als
-  ERROR deklariert bleibt). Eine wieder eingeführte Baseline lässt also die Suite
-  fallen, mit einer Meldung, die #193 nennt.
-- **Grenze der Aussage.** `lint.xml` bleibt für die deklarativen Ausnahmen
-  zuständig (`UnknownIssueId`, die drei Update-Notices, die zwei oben) — die
-  Wahrheit über die Lint-Lage steht damit an genau zwei Orten: den Suppressions im
-  Code und den kommentierten Ignores in `app/lint.xml`.
+- **Decision: 71 real fixes, 6 documented exceptions.** Real fixes where possible (`UseKtx` → `prefs.edit { }`, dead resources deleted, `autofillHints` via `importantForAutofill="no"` on the endpoint/token fields, `<plurals>`, legacy launcher PNGs deleted instead of re-pixelled, `mipmap-anydpi-v26` → `mipmap-anydpi`, `<monochrome>` layer). Exceptions only where the fix would be a deliberate owner decision: `ClickableViewAccessibility` (observer listener that returns `false`; the real `OnClickListener` exists), `MissingPermission` (`AudioRecorder` has no `Context`, the guard sits at the callers), `InflateParams` (an IME InputView has no parent at inflate time), `SetJavaScriptEnabled` (bundled `assets/help.html`, no network, no foreign content), `InsecureBaseConfiguration` (permissive cleartext is documented intent, see PITFALLS #114) and `Overdraw` (the overlay is 90 % opaque **by design**, the derived theme is shared by three activities).
+- **Why at all.** A baseline entry is invisible: it hides the finding, grows quietly and makes `warningsAsErrors` a lie ("only new findings fail"). Six exceptions with justification at the line are cheaper to read than 827 lines of generated XML.
+- **The latch against relapse.** `warningsAsErrors = true` in `app/build.gradle.kts`, and `XmlColorPolicyTest` rule 6 is inverted: it now asserts that `app/lint-baseline.xml` **does not exist** (and that `TextContrast` remains declared as ERROR). A reintroduced baseline therefore drops the suite, with a message naming #193.
+- **Limit of the statement.** `lint.xml` remains responsible for the declarative exceptions (`UnknownIssueId`, the three update notices, the two above) — the truth about the lint situation thus sits in exactly two places: the suppressions in the code and the commented ignores in `app/lint.xml`.
 
-## 2026-11-20: #187 — Compiler-Warnungen als Gate, nicht als Rauschen; Manifest all-or-nothing
+## 2026-11-20: #187 — Compiler warnings as a gate, not as noise; manifest all-or-nothing
 
-Vier Warnungen eines normalen Release-Builds waren billig zu beheben, zwei davon
-markierten aber echte Schwachstellen. Die Entscheidungen dahinter:
+Four warnings of a normal release build were cheap to fix, but two of them marked real weaknesses. The decisions behind them:
 
-- **Eigenes `closed`-Flag statt `Channel.isClosedForSend`:** Die Abfrage ist
-  `@DelicateCoroutinesApi` (per Vertrag rennanfällig, bekannter
-  Migrationskandidat). Der Channel wird in `FragmentTranscriber` **nur** von
-  `cancel()` geschlossen, also ist ein `@Volatile closed` die ehrlichere und
-  zukunftssichere Form — gleiche Semantik, kein Delicate-Surface.
-- **Die Session-Id wird Parameter, nicht Feld:** `buildPreparer(sid: String)`
-  plus `ensureSessionId()`. Vorher ging `sessionId: String?` als
-  Java-Interop-Warnung in `File(dir, …)` durch — eine latente NPE, die nur
-  deshalb nie auftrat, weil beide Aufrufer die Id vorher setzten. Die Invariante
-  („Preparer-Verzeichnis = Journal-Key = Bundle-Id") steht jetzt im Typ.
-- **`prepared/<hash>/manifest.json` wird typisiert und GANZ ODER GAR NICHT
-  gelesen:** ein `ManifestJson`-DTO mit ausschließlich **nullbaren** Feldern,
-  `bytes` als `Long?`; ein einziger unvollständiger Eintrag macht die ganze
-  Liste unbrauchbar (`null` → Verzeichnis wird neu gebaut). Vorher entschied ein
-  `Map<String, Any>`-Cast plus `bytes as Double` über Gültigkeit — inklusive
-  stiller Abhängigkeit von Gsons Map-Zahltyp. Ein teilweise vertrauenswürdiges
-  Manifest wäre der schlechtere Kompromiss: es würde eine fremde Datei
-  weiterreichen.
-- **`checkOpNoThrow` statt `unsafeCheckOpNoThrow`:** der Ersatz ist seit API 29
-  öffentlich, `minSdk` ist 29 (seit #245) — keine Versionsweiche, kein `@Suppress`.
-- **Testquellen bleiben außen vor:** die zwei verbleibenden `Unchecked cast`-
-  Warnungen in `VoiceSessionControllerTest` (Gson-Map-Assertions auf
-  `session.json`) erscheinen im Release-Compile nicht und wurden nicht
-  angefasst — sie zu „fixen" hieße, Assertions über ein Forensik-Format
-  umzuschreiben, ohne dass eine Warnung im Produktions-Build verschwindet.
+- **Own `closed` flag instead of `Channel.isClosedForSend`:** the query is `@DelicateCoroutinesApi` (race-prone by contract, known migration candidate). The channel is closed in `FragmentTranscriber` **only** by `cancel()`, so a `@Volatile closed` is the more honest and future-proof form — same semantics, no delicate surface.
+- **The session ID becomes a parameter, not a field:** `buildPreparer(sid: String)` plus `ensureSessionId()`. Before, `sessionId: String?` went through `File(dir, …)` as a Java interop warning — a latent NPE that only never occurred because both callers set the ID beforehand. The invariant ("preparer directory = journal key = bundle ID") now stands in the type.
+- **`prepared/<hash>/manifest.json` is read typed and ALL OR NOTHING:** a `ManifestJson` DTO with exclusively **nullable** fields, `bytes` as `Long?`; a single incomplete entry makes the whole list unusable (`null` → directory is rebuilt). Before, a `Map<String, Any>` cast plus `bytes as Double` decided validity — including silent dependence on Gson's map number type. A partially trustworthy manifest would be the worse compromise: it would pass on a foreign file.
+- **`checkOpNoThrow` instead of `unsafeCheckOpNoThrow`:** the replacement has been public since API 29, `minSdk` is 29 (since #245) — no version switch, no `@Suppress`.
+- **Test sources remain excluded:** the two remaining `Unchecked cast` warnings in `VoiceSessionControllerTest` (Gson map assertions on `session.json`) do not appear in the release compile and were not touched — "fixing" them would mean rewriting assertions over a forensic format without any warning disappearing in the production build.
 
 ## 2026-10-19: #151 release 1.5.1 — patch bump carrying #148 + the save-path robustness fix; #150 NOT shipped
 - **Scope decision (owner):** 1.5.1 = #148 (STT timing reaches devices, HANDOFF-announced as "next release build") + the save-path robustness fix; everything else since v1.5.0 rides along unchanged (:analyzer CLI, harness removal, :core extraction). A PATCH, not a minor bump — no user-visible feature was added on the app side.
@@ -563,52 +504,49 @@ markierten aber echte Schwachstellen. Die Entscheidungen dahinter:
 
 ## 2026-10-15: #146 Phase 2 — the :analyzer CLI is the harness successor; analyze.py compat struck; corpus-first (owner decisions, binding)
 - **Choice**: (a) **analyze.py compatibility is STRUCK** — :analyzer defines its OWN canonical result format (documented once in analyzer/README.md); the loop-mask + metric core is PORTED (Kotlin), and the #122/#129 fixtures serve as regression tests of the ported logic (every analyze.py --selftest value re-asserted in FixtureRegressionTest). The Python tools remain for the historical record; no instrumented comparison against old runs. (b) **Corpus-first**: a corpus is a drop-in directory `corpora/<name>/` with `manifest.json` (name/createdAt/description/source/kinds/audio + classes[] each with confidence + note + source + startSeconds + files[sha256]); wavs/, bundles/, results/<run-id>/ are git-ignored, the manifest is COMMITTED (no secrets). Corpus #2/#3/#4 need no code changes. (c) **Korpus #1 = seam-study-01**: the 37-WAV #122 corpus imported one-time from host think (rsync), sha256-verified; manifest generated from samples.json + REPORT.md via tools/seam-study/generate_corpus_manifest.py (committed, reproducible). (d) **The analysis heart is split**: `loop_spans`/`compress_loops` → `:core` `pipeline/LoopMask` (doubles as the #123 production loop-guard core; pure function over token lists, tokenizer stays with the caller); seam attribution + seam cleanliness + pct/median/spearman + reliability filter → `:analyzer` `analysis/`. (e) **Run mode drives the REAL :core pipeline** (zero drift): WavPcm → in-memory PcmSource → FragmentPreparer (frozen production knobs, CLI-overridable for sweeps; wavMode — no platform Opus encoder on the JVM) → FragmentTranscriber (prompt carry, echo trim, stitch evidence, forensic bundle) → SttRequestRunner → full-context reference pass (WavChunker ≤300-s slices) → canonical result.json + the app's own session.json per sample. Strictly serial C=1; resume-safe (successful result.json skipped). (f) **pull encapsulates the adb gotchas**: `adb exec-out cat` per file (binary-safe — `adb shell`'s pty would mangle WAV bytes), `adb shell ls` listings \r-stripped, stdin redirected from /dev/null, `-s` serial pinning, destination the corpus bundles dir. (g) **Corpus BUILDING stays outside the CLI** (no ffmpeg in :analyzer). (h) STT credentials ONLY via env/CLI (`ANALYZER_STT_TOKEN`/`--stt-token`) — never hardcoded/committed.
-- **Reason**: Owner directive 2026-10-15 (issue #146): the harness build is being removed (#147) but its CODE lives on in the PC analysis tool; #129's qualityMin decision needs the offline analysis path (bundled evidence + Gegenprobe) on the PC, corpus-first for cross-corpus validation.
+- **Reason**: Owner directive 2026-10-15 (issue #146): the harness build is being removed (#147) but its CODE lives on in the PC analysis tool; #129's qualityMin decision needs the offline analysis path (bundled evidence + counter-check) on the PC, corpus-first for cross-corpus validation.
 - **Tradeoff**: The reference is the same Whisper full-context (NOT ground truth) — reliability filter + loop-mask discipline carried over; the LCS diff may decompose blocks differently than difflib, but extra/missing sums are identical (the attribution consumes only those). Clean-baseline knobs are the frozen production defaults (0.65/100/10.0/150/lateHalf/qgate, 21-s fragments, 2-s search, 1-s pre-roll, 96-char prompt) — #129's final values come from the bist-class runs (owner-gated).
 - **Verification**: 523 tests green (332 :app + 169 :core + 22 :analyzer incl. the fixture regression + bundle round-trip guard); assembleRelease green; commits `314e0b1` (LoopMask port) + `047f5bc` (analyzer CLI + corpus convention + manifest); clean-baseline run over all 37 WAVs completed 12.6 min wall (20.4 s/sample avg), 32/37 reliable.
 
-## 2026-11-22: #187 (reopened) — das Ausgabeprotokoll des Release-Builds ist ebenfalls ein Gate
+## 2026-11-22: #187 (reopened) — the release build output log is also a gate
 
-Die vier Kotlin-Warnungen waren weg, aber ein gewöhnliches `installRelease`
-druckte weiter drei Blöcke: zwei AAPT-Substitutionswarnungen, die
-Baseline-Meldung von `lintVitalRelease` und — unsichtbar für CI, weil neue
-*Warnungen* den Build nie brechen — zwei echte Findings aus der #172-Arbeit.
+The four Kotlin warnings were gone, but a normal `installRelease` still printed three blocks: two AAPT substitution warnings, the baseline message of `lintVitalRelease` and — invisible to CI, because new *warnings* never break the build — two real findings from the #172 work.
 
-- **Literal-`%`-Strings werden als Nicht-Format deklariert:** `formatted="false"`
-  auf `slice_seconds_hint`, `search_percent_hint` und (Konsistenz) `search_percent`,
-  `search_percent_error`, `compress_audio_hint`. Keiner davon wird mit Argumenten
-  benutzt; AAPT hört auf, sie als Formatstrings zu lesen, und der fatale
-  `StringFormatInvalid`-Eintrag verschwindet. Eine Format-Zeichenkette MIT
-  Argumenten bleibt positionell (`%1$s`) — niemals `formatted="false"`.
-- **Die zwei neuen Warnungen werden behoben, nicht baselined:** `Autofill` auf
-  `app_wrap_width` (`importantForAutofill="no"`, die Konvention der Nachbarfelder)
-  und `SetTextI18n` auf dem FIFO-Prefill
-  (`String.format(Locale.ROOT, "%d", …)`). Bewusst `Locale.ROOT`: das Feld wird
-  später mit `toInt()` zurückgelesen, ein lokalisierter Gruppentrenner würde den
-  Roundtrip brechen.
-- **Update-Hinweise werden ignoriert, nie baselined:** `NewerVersionAvailable`,
-  `GradleDependency` und `AndroidGradlePluginVersion` tragen die gefundene Version
-  in der MESSAGE. Sobald upstream eine neuere publiziert, matcht der alte Eintrag
-  nichts mehr, lint meldet ihn als „fixed" und erhebt denselben Hinweis erneut als
-  neues Finding (genau das war am 2026-11-22 zu sehen: Gradle 9.9.1 → 9.9.2,
-  robolectric 4.17 → 4.18.1). Sie stehen jetzt als `severity="ignore"` in
-  `app/lint.xml`; ein Dependency-Upgrade bleibt eine bewusste, manuelle Entscheidung.
-- **Die `lintVitalRelease`-Baseline-Meldungen bleiben (Owner-Entscheidung
-  2026-11-22):** Die Baseline wird vom globalen `lint`-Task geschrieben
-  (`variant="all"`), `lintVitalRelease` prüft nur FATAL — AGP 9.1.1 kennt keine
-  Baseline pro Variante. `checkReleaseBuilds` bleibt deshalb auf dem Default; die
-  Fatal-Prüfung bleibt erhalten, die zwei Meldungen sind akzeptiertes Rauschen.
-  Die Alternative (`checkReleaseBuilds = false`) hätte das Gate nur verschoben.
-- **Tradeoff:** Neue Warnungen brechen den Build weiterhin nicht (`abortOnError`
-  greift nur bei Errors). Der Wächter für den Backlog ist `LintBaselineFixed` in
-  `lintDebug` — deshalb wurde die Baseline an diesem Tag neu erzeugt und schrumpfte
-  von 91 auf **77 Einträge** (1 Error + 76 Warnungen); die 77 sind akzeptierter
-  Bestand (26 `UseKtx`, 15 `UnusedResources`, 10 `Autofill`, …), ein Abbau ist ein
-  eigenes Vorhaben.
-- **Verification:** beide `merge*Resources` ohne Substitutionswarnung;
-  `lintDebug` → „No errors or warnings (and 1 error, 76 warnings filtered)"; 902
-  Tests grün; `assembleRelease` grün; `installRelease` auf dem angeschlossenen
-  SM-A032F installiert. Kein Versions-Bump.
+- **Literal `%` strings are declared as non-format:** `formatted="false"`
+  on `slice_seconds_hint`, `search_percent_hint` and (for consistency) `search_percent`,
+  `search_percent_error`, `compress_audio_hint`. None of them is used with arguments;
+  AAPT stops reading them as format strings, and the fatal
+  `StringFormatInvalid` entry disappears. A format string WITH
+  arguments remains positional (`%1$s`) — never `formatted="false"`.
+- **The two new warnings are fixed, not baselined:** `Autofill` on
+  `app_wrap_width` (`importantForAutofill="no"`, the convention of the neighbouring fields)
+  and `SetTextI18n` on the FIFO prefill
+  (`String.format(Locale.ROOT, "%d", …)`). Deliberately `Locale.ROOT`: the field is
+  later read back with `toInt()`, a localised group separator would break the
+  roundtrip.
+- **Update notices are ignored, never baselined:** `NewerVersionAvailable`,
+  `GradleDependency` and `AndroidGradlePluginVersion` carry the found version
+  in the MESSAGE. As soon as upstream publishes a newer one, the old entry matches
+  nothing, lint reports it as "fixed" and raises the same notice again as a
+  new finding (exactly what was seen on 2026-11-22: Gradle 9.9.1 → 9.9.2,
+  robolectric 4.17 → 4.18.1). They now stand as `severity="ignore"` in
+  `app/lint.xml`; a dependency upgrade remains a deliberate, manual decision.
+- **The `lintVitalRelease` baseline messages remain (owner decision
+  2026-11-22):** the baseline is written by the global `lint` task
+  (`variant="all"`), `lintVitalRelease` checks only FATAL — AGP 9.1.1 knows no
+  per-variant baseline. `checkReleaseBuilds` therefore remains at the default; the
+  fatal check remains, the two messages are accepted noise.
+  The alternative (`checkReleaseBuilds = false`) would only have moved the gate.
+- **Tradeoff:** New warnings still do not break the build (`abortOnError`
+  only applies to errors). The watchdog for the backlog is `LintBaselineFixed` in
+  `lintDebug` — therefore the baseline was regenerated on this day and shrank
+  from 91 to **77 entries** (1 error + 76 warnings); the 77 are accepted stock
+  (26 `UseKtx`, 15 `UnusedResources`, 10 `Autofill`, …), a reduction is a
+  separate undertaking.
+- **Verification:** both `merge*Resources` without substitution warning;
+  `lintDebug` → "No errors or warnings (and 1 error, 76 warnings filtered)"; 902
+  tests green; `assembleRelease` green; `installRelease` installed on the attached
+  SM-A032F. No version bump.
 
 **Also stored elsewhere** (ambiguous placement, cross-referenced per #206):
 - [audio-pipeline.md](audio-pipeline.md) — „2026-10-15: corpus privacy — the whole `corpora/` tree is local-only (owner decision)"
