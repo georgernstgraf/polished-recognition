@@ -24,6 +24,7 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,6 +69,13 @@ class WorkbenchActivityTest {
         // and the coordinator tests.
         context.recoveryCoordinator.recordReplayFailures = false
         context.backgroundRecoveryStarted = true
+    }
+
+    @After
+    fun tearDown() {
+        // #341: a test that blocked the dictation directory must leave it
+        // writable for the next test (Robolectric shares the files dir).
+        File(context.filesDir, DictationStore.DIR_NAME).setWritable(true)
     }
 
     private fun seed(vararg texts: String): DictationStore {
@@ -2436,6 +2444,139 @@ class WorkbenchActivityTest {
         monitor.validated()
         idle()
         assertThat(activity.recoverRequests).isEqualTo(onEntry + 1)
+    }
+
+    // --- #341: a failed dictation save becomes visible ---
+
+    private fun blockDictationWrites() {
+        dictationDir().setWritable(false)
+    }
+
+    private fun unblockDictationWrites() {
+        File(context.filesDir, DictationStore.DIR_NAME).setWritable(true)
+    }
+
+    private fun idleFor(millis: Long) =
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(millis))
+
+    @Test
+    fun `a failed dictation save shows the save-failed toast once per visit`() {
+        val store = seed("raw text")
+        val activity = launch()
+        activity.showNewest()
+        blockDictationWrites()
+        try {
+            org.robolectric.shadows.ShadowToast.reset()
+            activity.raw().setText("raw text, edited")
+            idleFor(600)
+            idle()
+
+            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+                .isEqualTo("Could not save the dictation")
+            // the write failed: the stored text is still the old one
+            assertThat(store.loadAll().last().raw).isEqualTo("raw text")
+
+            // a second failed save in the same visit stays silent
+            org.robolectric.shadows.ShadowToast.reset()
+            activity.raw().setText("raw text, edited again")
+            idleFor(600)
+            idle()
+            assertThat(org.robolectric.shadows.ShadowToast.shownToastCount()).isEqualTo(0)
+        } finally {
+            unblockDictationWrites()
+        }
+    }
+
+    @Test
+    fun `a new workbench visit shows the save-failed toast again`() {
+        seed("raw text")
+        val first = launch()
+        first.showNewest()
+        blockDictationWrites()
+        try {
+            org.robolectric.shadows.ShadowToast.reset()
+            first.raw().setText("edited once")
+            idleFor(600)
+            idle()
+            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+                .isEqualTo("Could not save the dictation")
+
+            org.robolectric.shadows.ShadowToast.reset()
+            val second = launch()
+            second.showNewest()
+            second.raw().setText("edited twice")
+            idleFor(600)
+            idle()
+            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+                .isEqualTo("Could not save the dictation")
+        } finally {
+            unblockDictationWrites()
+        }
+    }
+
+    @Test
+    fun `a failed polish save ends on the save-failed toast, not the clipboard ack`() {
+        val store = seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+        activity.polishRunner = { _, _ ->
+            Result.success(TranscriptionPipeline.PolishResult("polished text", "the headline"))
+        }
+        blockDictationWrites()
+        try {
+            org.robolectric.shadows.ShadowToast.reset()
+            activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
+            idle()
+
+            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+                .isEqualTo("Could not save the dictation")
+            // the result still reached the clipboard, but the page reloaded
+            // from disk without the polish
+            assertThat(clipboardText()).isEqualTo("polished text")
+            assertThat(store.loadAll().last().polished).isNull()
+            assertThat(activity.polished().text.toString()).isEmpty()
+        } finally {
+            unblockDictationWrites()
+        }
+    }
+
+    @Test
+    fun `a failed save on copy ends on the save-failed toast, not the clipboard ack`() {
+        seed("filler", "raw text")
+        val activity = launch()
+        activity.showNewest()
+        blockDictationWrites()
+        try {
+            org.robolectric.shadows.ShadowToast.reset()
+            activity.raw().setText("raw text, edited")
+            activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_copy)
+            idle()
+
+            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+                .isEqualTo("Could not save the dictation")
+        } finally {
+            unblockDictationWrites()
+        }
+    }
+
+    @Test
+    fun `a failed manual restore keeps its own store-failed toast`() {
+        seedLeftover(failureClass = null, completed = true)
+        val activity = launch()
+        activity.showNewest()
+        blockDictationWrites()
+        try {
+            org.robolectric.shadows.ShadowToast.reset()
+            activity.click(R.id.workbench_restore_text)
+            idle()
+
+            assertThat(DictationStore(context).loadAll()).isEmpty()
+            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+                .isEqualTo("Could not store the transcript")
+        } finally {
+            unblockDictationWrites()
+        }
     }
 
     /**

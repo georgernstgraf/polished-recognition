@@ -288,6 +288,8 @@
     <string name="workbench_restore_temp">Restore</string>
     <string name="workbench_restored_temp">Interrupted save restored</string>
     <string name="workbench_restore_temp_failed">Could not restore the save</string>
+    <!-- #341: a dictation whose file could not be written; the cause stays in the log (#333 Q6). -->
+    <string name="dictation_save_failed">Could not save the dictation</string>
     <!-- #339 (F1): the one-time Workbench entry notice when stored dictations
          could not be loaded — a plural, inside the 70-char two-line budget. -->
     <plurals name="workbench_damaged_notice">

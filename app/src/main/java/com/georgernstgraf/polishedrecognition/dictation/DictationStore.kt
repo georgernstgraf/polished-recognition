@@ -40,7 +40,14 @@ class DictationStore(
      */
     private val fifoSize: () -> Int = { DEFAULT_FIFO_SIZE },
     private val now: () -> Long = System::currentTimeMillis,
-    private val newId: (Date) -> String = { newDictationId(it) }
+    private val newId: (Date) -> String = { newDictationId(it) },
+    /**
+     * #341: invoked after a failed write so the surface can make the failure
+     * visible; the technical cause stays in the log. Runs under the store's
+     * `@Synchronized` lock — keep it lightweight and never call back into
+     * the store.
+     */
+    private val onWriteFailed: (Dictation) -> Unit = {},
 ) {
 
     /** #339: why a file could not be loaded as a dictation. */
@@ -164,6 +171,18 @@ class DictationStore(
         write(dictation)
         pruneToSize()
         return dictation
+    }
+
+    /**
+     * #341: the IME salvage write — [append] plus a read-back like the
+     * recovery coordinator's, so a failed write is reported to the caller
+     * instead of being assumed saved. Returns the created dictation only when
+     * it really landed in [loadAll]; `null` otherwise.
+     */
+    @Synchronized
+    fun appendVerified(raw: String): Dictation? {
+        val created = append(raw)
+        return created.takeIf { loadAll().any { it.id == created.id } }
     }
 
     /**
@@ -303,6 +322,12 @@ class DictationStore(
         return touched
     }
 
+    /**
+     * #341: a failed write logs the cause and reports through [onWriteFailed]
+     * (exactly once, only in the exception path — the rename fallback counts
+     * as saved). The listener runs under the `@Synchronized` lock of the
+     * calling method.
+     */
     private fun write(dictation: Dictation) {
         ensureDir()
         val target = fileFor(dictation.id)
@@ -318,6 +343,14 @@ class DictationStore(
         } catch (e: Exception) {
             Log.w(TAG, "write failed for ${dictation.id}", e)
             temp.delete()
+            // #341: the error stays in the log; the listener makes it visible
+            // at the surface. Guarded so a broken listener cannot abort the
+            // caller's write path.
+            try {
+                onWriteFailed(dictation)
+            } catch (t: Throwable) {
+                Log.w(TAG, "write-failure listener threw", t)
+            }
         }
     }
 

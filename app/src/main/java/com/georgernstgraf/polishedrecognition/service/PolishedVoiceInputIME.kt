@@ -1023,16 +1023,26 @@ open class PolishedVoiceInputIME : InputMethodService() {
                             // for the same text) deletes the fully-transcribed
                             // journal — nothing untranscribed is left to lose.
                             val salvage = controller.salvageableText()!!
-                            (application as PolishedRecognitionApp).dictationStore.append(salvage)
+                            // #341: read back the append — a failed write must
+                            // not announce the text as saved.
+                            val created =
+                                (application as PolishedRecognitionApp).dictationStore
+                                    .appendVerified(salvage)
                             controller.cancel()
                             // #219: only with the keep ON — AFTER the cancel, so
                             // this toast replaces the #113 salvage toast (a fresh
                             // Toasts.show cancels the running chain) and owns the
                             // single-toast surface.
+                            // #341: a failed write shows the save-failure toast
+                            // INSTEAD of the saved confirmation (never both).
                             if (keepInWorkbench) {
                                 Toasts.show(
                                     this,
-                                    getString(R.string.ime_leftover_saved, targetApp)
+                                    if (created != null) {
+                                        getString(R.string.ime_leftover_saved, targetApp)
+                                    } else {
+                                        getString(R.string.dictation_save_failed)
+                                    }
                                 )
                             }
                         }

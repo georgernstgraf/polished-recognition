@@ -147,6 +147,21 @@ class WorkbenchActivity : Activity() {
     private lateinit var store: DictationStore
     private lateinit var controller: VoiceSessionController
 
+    /**
+     * #341: the save-failure toast shows ONCE per Workbench visit (owner Q1);
+     * a new Activity instance shows it again. Instance-scoped — unlike the
+     * process-wide `damagedNoticeShown`.
+     */
+    private var saveFailedNoticeShown = false
+
+    /**
+     * #341: armed around the manual restore call ([restoreLeftover]) so the
+     * generic save-failure toast stays silent while that path shows its own
+     * `recovery_store_failed`; cleared after its toast.
+     */
+    @Volatile
+    private var suppressSaveFailedNotice = false
+
     private lateinit var root: View
 
     /**
@@ -428,7 +443,11 @@ class WorkbenchActivity : Activity() {
         app = application as PolishedRecognitionApp
         settings = app.settingsStore
         controller = app.voiceSessionController
-        store = DictationStore(this, fifoSize = { settings.workbenchFifoSize })
+        store = DictationStore(
+            this,
+            fifoSize = { settings.workbenchFifoSize },
+            onWriteFailed = { notifySaveFailed() }
+        )
         // #282: the IME's workbench button may have launched us WITH a take to
         // continue. Saved state means a recreation (rotation): the original
         // intent is re-delivered there, and the extras were already consumed
@@ -2085,19 +2104,28 @@ class WorkbenchActivity : Activity() {
         val page = pages.getOrNull(index) as? WorkbenchPage.Leftover ?: return
         val sessionId = page.summary.sessionId
         scope.launch {
-            val outcome = withContext(ioDispatcher) {
-                RecoveryRestore.restore(
-                    sessionId,
-                    app.fragmentJournal.readRecords(sessionId),
-                    restoreTarget
-                )
+            // #341: this path reports a refused write itself
+            // (`recovery_store_failed`) — keep the generic save-failure toast
+            // quiet for the restore call and clear the flag with its toast.
+            suppressSaveFailedNotice = true
+            val outcome = try {
+                val restored = withContext(ioDispatcher) {
+                    RecoveryRestore.restore(
+                        sessionId,
+                        app.fragmentJournal.readRecords(sessionId),
+                        restoreTarget
+                    )
+                }
+                val message = when (restored) {
+                    is RecoveryRestore.Outcome.Restored -> R.string.recovery_restored
+                    RecoveryRestore.Outcome.NoText -> R.string.recovery_restore_empty
+                    RecoveryRestore.Outcome.NotStored -> R.string.recovery_store_failed
+                }
+                Toasts.show(this@WorkbenchActivity, getString(message))
+                restored
+            } finally {
+                suppressSaveFailedNotice = false
             }
-            val message = when (outcome) {
-                is RecoveryRestore.Outcome.Restored -> R.string.recovery_restored
-                RecoveryRestore.Outcome.NoText -> R.string.recovery_restore_empty
-                RecoveryRestore.Outcome.NotStored -> R.string.recovery_store_failed
-            }
-            Toasts.show(this@WorkbenchActivity, getString(message))
             refreshPages { merged ->
                 val restored = (outcome as? RecoveryRestore.Outcome.Restored)?.dictationId
                 if (restored != null && merged.any { WorkbenchPages.idOf(it) == restored }) {
@@ -2372,6 +2400,25 @@ class WorkbenchActivity : Activity() {
             this,
             resources.getQuantityString(R.plurals.workbench_damaged_notice, count, count)
         )
+    }
+
+    /**
+     * #341: a failed dictation write becomes visible once per visit. The
+     * store calls this from write paths that may be followed by a clipboard
+     * acknowledgement (`deliver(notify = true)` → `Toasts.short`, which
+     * cancels the running message), so the toast is deferred to the next
+     * main-loop turn — the failure is the message the user ends on.
+     */
+    private fun notifySaveFailed() {
+        if (suppressSaveFailedNotice) return
+        runOnUiThread {
+            Handler(Looper.getMainLooper()).post {
+                if (isDestroyed || isFinishing) return@post
+                if (saveFailedNoticeShown) return@post
+                saveFailedNoticeShown = true
+                Toasts.show(this, getString(R.string.dictation_save_failed))
+            }
+        }
     }
 
     /** #339: dismiss asks first — a file is never deleted without a word. */

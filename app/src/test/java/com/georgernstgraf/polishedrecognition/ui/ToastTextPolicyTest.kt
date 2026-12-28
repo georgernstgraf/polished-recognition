@@ -88,6 +88,7 @@ class ToastTextPolicyTest {
         "workbench_polish_failed",
         "workbench_restored_temp",
         "workbench_restore_temp_failed",
+        "dictation_save_failed",
         "language_added",
         "language_renamed",
         "crash_copied",
@@ -186,6 +187,7 @@ class ToastTextPolicyTest {
             "config_export_failed",
             "config_import_failed",
             "recovery_failed",
+            "dictation_save_failed",
         )) {
             val value = all[name] ?: throw AssertionError("strings.xml declares no $name")
             assertWithMessage("$name must not interpolate the cause (Q6: cause only in log)")
@@ -218,6 +220,31 @@ class ToastTextPolicyTest {
             .that(serviceSrc).contains("SttFailureText.resFor(")
         assertWithMessage("PolishedRecognitionService must still map the technical message for cb.error")
             .that(serviceSrc).contains("mapRecognitionError(technical ?: label)")
+    }
+
+    /**
+     * #341: the save-failure toast carries no cause or arguments at both call
+     * sites, and the IME salvage reads the append back instead of assuming it
+     * landed (`appendVerified`; there is no IME-level behavioural test — see
+     * `ImePauseEntryTest`).
+     */
+    @Test
+    fun `the save-failure toast is shown without arguments and the IME salvage reads back`() {
+        val workbench = File(moduleDir(), "src/main/java/com/georgernstgraf/polishedrecognition/ui/WorkbenchActivity.kt")
+            .readText()
+        assertWithMessage("WorkbenchActivity must show dictation_save_failed")
+            .that(workbench).contains("getString(R.string.dictation_save_failed)")
+        assertWithMessage("WorkbenchActivity must show dictation_save_failed without format arguments")
+            .that(workbench).doesNotContain("R.string.dictation_save_failed,")
+
+        val ime = File(moduleDir(), "src/main/java/com/georgernstgraf/polishedrecognition/service/PolishedVoiceInputIME.kt")
+            .readText()
+        assertWithMessage("the IME salvage must read the append back")
+            .that(ime).contains("appendVerified(salvage)")
+        assertWithMessage("the IME salvage must show dictation_save_failed on a failed write")
+            .that(ime).contains("R.string.dictation_save_failed")
+        assertWithMessage("the IME salvage must no longer assume append landed")
+            .that(ime).doesNotContain("dictationStore.append(salvage)")
     }
 
     // -------------------------------------------------------- computed texts

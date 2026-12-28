@@ -28,11 +28,12 @@ class DictationStoreTest {
         seq = 0
     }
 
-    private fun store(cap: Int = 3) = DictationStore(
+    private fun store(cap: Int = 3, onWriteFailed: (Dictation) -> Unit = {}) = DictationStore(
         context,
         fifoSize = { cap },
         now = { clock },
-        newId = { "20261119-1200-${(++seq).toString().padStart(8, '0')}" }
+        newId = { "20261119-1200-${(++seq).toString().padStart(8, '0')}" },
+        onWriteFailed = onWriteFailed
     )
 
     private fun dir() = File(context.filesDir, DictationStore.DIR_NAME)
@@ -724,6 +725,76 @@ class DictationStoreTest {
 
         assertThat(applied).isEqualTo(before.last())
         assertThat(store.loadAll()).isEqualTo(before)
+    }
+
+    // --- #341: a failed write is reported, not swallowed ---
+
+    /** Deterministic failure: a regular file where the dictation directory belongs. */
+    private fun sabotageDictationDir() {
+        dir().deleteRecursively()
+        dir().parentFile!!.mkdirs()
+        dir().writeText("not a directory", Charsets.UTF_8)
+    }
+
+    @Test
+    fun `a failed write reports the failure through the listener and still logs`() {
+        sabotageDictationDir()
+        val failures = mutableListOf<Dictation>()
+        val store = store(onWriteFailed = { failures += it })
+
+        val created = store.append("lost text")
+
+        assertThat(failures).hasSize(1)
+        assertThat(failures.single().id).isEqualTo(created.id)
+        assertThat(failures.single().raw).isEqualTo("lost text")
+        assertThat(store.loadAll()).isEmpty()
+    }
+
+    @Test
+    fun `a failed write without a listener does not throw`() {
+        sabotageDictationDir()
+        val store = store()
+
+        val created = store.append("lost text")
+
+        assertThat(created.raw).isEqualTo("lost text")
+        assertThat(store.loadAll()).isEmpty()
+    }
+
+    @Test
+    fun `a throwing write-failure listener does not break the write path`() {
+        sabotageDictationDir()
+        val store = store(onWriteFailed = { error("listener broke") })
+
+        val created = store.append("lost text")
+
+        assertThat(created.raw).isEqualTo("lost text")
+        assertThat(store.loadAll()).isEmpty()
+    }
+
+    @Test
+    fun `appendVerified returns the dictation when the write landed`() {
+        val store = store()
+
+        val created = store.appendVerified("saved text")
+
+        assertThat(created).isNotNull()
+        assertThat(created!!.raw).isEqualTo("saved text")
+        assertThat(store.loadAll().map { it.id }).contains(created.id)
+    }
+
+    @Test
+    fun `appendVerified returns null on a failed write and the listener still fires`() {
+        sabotageDictationDir()
+        val failures = mutableListOf<Dictation>()
+        val store = store(onWriteFailed = { failures += it })
+
+        val created = store.appendVerified("lost text")
+
+        assertThat(created).isNull()
+        assertThat(failures).hasSize(1)
+        assertThat(failures.single().raw).isEqualTo("lost text")
+        assertThat(store.loadAll()).isEmpty()
     }
 
     @Test
