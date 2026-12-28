@@ -1,12 +1,13 @@
 # Persistence Log
 
-## 2026-12-28 — #341 Make a failed dictation save visible (implemented, verified, closing)
+## 2026-12-28 — #341 Make a failed dictation save visible (implemented, verified, closed)
 
 - **Code (`38d6bcb`):** `DictationStore` last constructor parameter `onWriteFailed: (Dictation) -> Unit = {}` called once in `write()`'s `catch` after `Log.w`/`temp.delete()` (guarded, rename fallback silent) + `appendVerified(raw): Dictation?`; string `dictation_save_failed` "Could not save the dictation" (28 chars); `WorkbenchActivity` per-visit toast deferred one main-loop turn, manual restore suppresses the generic toast; IME `SAVE_TEXT_AND_CANCEL` read-back with `dictation_save_failed` instead of `ime_leftover_saved` on a failed write.
 - **Tests:** `DictationStoreTest` +5 (54), `WorkbenchActivityTest` +5 (104, incl. polish/copy path pins and manual-restore regression), `ToastTextPolicyTest` 7 (budget, no-cause, source pins).
 - **Verification:** target classes, full suite + lint forced green (49 tasks executed, lint "No issues found."), `assembleRelease` warning-free, four docs gates green, pre-push green; no version bump/release/screenshots, `docs/FEATURES.md` only at close.
 - **Update:** [STATE.md](STATE.md), [HANDOFF.md](HANDOFF.md), [state/workbench.md](state/workbench.md), [decisions/workbench.md](decisions/workbench.md), [DECISIONS.md](DECISIONS.md), [pitfalls/workbench.md](pitfalls/workbench.md), [state/index.md](state/index.md), [decisions/index.md](decisions/index.md), [log.md](log.md) (this entry).
-- **No change:** `docs/FEATURES.md`, version/tag/release, screenshots/`docs/img/`.
+- **Close:** `docs/FEATURES.md` sentence added; issue closed autonomously after green post-flight; pipeline state archived.
+- **No change:** version/tag/release, screenshots/`docs/img/`.
 
 ## 2026-12-27 — #342 Repo-wide English conventions + reporter-verdict workflow (implemented, verified, closing)
 

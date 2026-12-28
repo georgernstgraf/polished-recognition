@@ -11,7 +11,7 @@ status: stable
 
 # Project State — Workbench
 
-## #341 — A failed dictation save becomes visible: store listener, per-visit toast, IME salvage read-back (2026-12-28, implemented)
+## #341 — A failed dictation save becomes visible: store listener, per-visit toast, IME salvage read-back (2026-12-28, CLOSED)
 
 - **Store (`DictationStore`):** new last constructor parameter with a default, `onWriteFailed: (Dictation) -> Unit = {}` (all existing call sites unchanged; the app-wide store in `PolishedRecognitionApp` and the Settings store stay on the no-op — background recovery stays silent, #226). `write()`'s `catch` block keeps `Log.w(TAG, "write failed for ${dictation.id}", e)` and `temp.delete()`, then invokes the listener once; guarded by its own `try/catch (Throwable)` so a broken listener cannot abort `append()`/`update()`. The successful rename fallback (`target.writeText` + `temp.delete()`) does not report. The listener runs under the `@Synchronized` lock — lightweight, never calls back into the store. New `@Synchronized appendVerified(raw): Dictation?` = `append(raw)` plus the `RecoveryCoordinator` read-back (`loadAll().any { it.id == created.id }`); returns `null` when the write did not land; `append()`/`update()` return semantics unchanged (Q3); `update()` with no existing `current` writes nothing and reports nothing.
 - **String:** `dictation_save_failed` = "Could not save the dictation" (28 chars, no placeholder, no cause), listed in `ToastTextPolicyTest.toastStrings` and the no-cause list.
