@@ -13,6 +13,44 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-28: #337 — the online gate is endpoint-aware: loopback and LAN targets bypass VALIDATED, public targets do not
+
+Owner decision Q1 (2026-12-28): a local STT provider (`http://127.0.0.1:8178/v1/`,
+`whisper-server`) must be reachable while the device has **no validated internet**
+(airplane mode / Wi-Fi without uplink). The #186 gate stays — it is NOT removed and
+NEVER reads `CONNECTED` — but becomes endpoint-aware:
+
+- **`LocalNetworkGate.isLoopback(host)`** (pure; same normalisation as `isLocalTarget`,
+  reuses `ipv4Octets`): `localhost`, `127/8`, `::1` (also `[::1]`, `::1%lo`) — explicit,
+  not delegated to `isLocalTarget` (which excludes loopback and whose `ipv6IsLocal`
+  returns `false` for `::1`).
+- **`NetworkGate.shouldAttempt(online, host = null)`** =
+  `online || isLoopback(host) || isLocalTarget(host)`. Q1 bypasses LAN too; the
+  classification stays literal (hostnames that merely resolve to a private address stay
+  gated). `reconnectFires` unchanged. No `lanBypass` parameter — Q1 is settled and no
+  caller would pass anything else.
+- **One wiring lambda** in `PolishedRecognitionApp` (`isOnline: (String) -> Boolean` over
+  `LocalNetworkGate.hostOf(baseUrl)`) feeds both `TranscriptionPipeline` and
+  `SttRequestRunner`; both gates pass the target URL (`config.baseUrl` /
+  `llmConfig.baseUrl`) and the runner's exception re-read uses the same URL. `canReach`
+  (#246) stays beside it unchanged (loopback exempt, LAN needs `ACCESS_LOCAL_NETWORK`).
+- **Behaviour change (intended, pinned in tests):** an unreachable loopback/LAN target
+  while offline is now `TRANSIENT` instead of an immediate `OFFLINE` with zero requests:
+  `MAX_ATTEMPTS = 3` with the 1 s / 2 s backoff and the app's 30 s connect timeout per
+  attempt — about **93 s per silent LAN host per fragment** (`TRANSIENT` is not latched;
+  `MAX_TOTAL_WAIT_MS` caps only the sleep). The OFFLINE latch for public targets is
+  unchanged.
+- **Tests:** `NetworkGateTest` (loopback/LAN pass offline, public/null stay gated),
+  `LocalNetworkGateTest` (`isLoopback` matrix + `hostOf` end to end),
+  `SttRequestRunnerTest` (gate receives `config.baseUrl`, loopback offline success with
+  `stt-latency` record, loopback `IOException` stays TRANSIENT with 3 attempts),
+  `TranscriptionPipelineTest` (loopback LLM attempted offline, gate receives the LLM
+  `baseUrl`).
+- **Verification:** targeted classes forced green, full suite + lint forced green, lint
+  "No issues found.", `assembleRelease` warning-free, four docs gates green, pre-push
+  green. Device E2E runs with the owner's spoken dictation (tester checklist).
+  Measurements: [state/stt-providers.md](../state/stt-providers.md) ("#337").
+
 ## 2026-12-12: #284 — the Workbench back is a ONE-SHOT bind gate on the IDLE branch (~2 s), not a state
 
 Owner correction (2026-12-12, verbatim): "I DO correctly land in markor, but with an open
