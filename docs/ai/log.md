@@ -1,5 +1,14 @@
 # Persistence Log
 
+## 2026-12-28 — #337 Endpoint-aware online gate for loopback/LAN STT and local `whisper-server` measurements (closed)
+
+- **Close:** owner device check 2026-12-28 21:15–21:20 in airplane mode (Wi-Fi/BT off) with loopback STT `http://127.0.0.1:8178/v1/`, model `whisper-3`, raw mode, `compress_audio` false: session `20261228-2115-e2cfd3e6` (9339 ms audio, `elapsedMs` 10774) and session `20261228-2116-b95be72b` (10459 ms audio, `elapsedMs` 10119) — both HTTP 200 `verbose_json`, loopback offline end-to-end verified. Owner verdict "you did a great job, all of you!" — accepted.
+- **Counter-probe observation:** Groq in airplane mode (session `20261228-2118-097faf5c`) was attempted because the always-on OpenVPN `tun1` (network 101) stayed the validated default network; DNS `UnknownHostException` x3, `TRANSIENT`, rescued — pre-existing #186 always-on-VPN edge case, follow-up candidate. With airplane off (21:20:16) Groq returned 200 (2152 ms for a 5.8 s fragment).
+- **Measurements:** appended to issue comment `8155426715`; logs `/tmp/opencode-georg/issue-337/logs-final/logs`, sessions `/tmp/opencode-georg/issue-337/sessions-final`.
+- **Pipeline:** plan comment `8154280424` (N1–N6), plan review round 1 approved, code review round 2 approved (B1 fixed), post-flight forced full suite + lint green by the orchestrator; commits `5a51671` (code+tests) and `df62e90` (docs).
+- **Update:** [FEATURES.md](../FEATURES.md) (#337 sentence), [HANDOFF.md](HANDOFF.md), [STATE.md](STATE.md), [state/stt-providers.md](state/stt-providers.md), [decisions/session-lifecycle.md](decisions/session-lifecycle.md), [log.md](log.md) (this entry). Orchestrator removes `owner-verdict`, closes #337 and archives pipeline state after this commit.
+- **No change:** code/version/tag/release, screenshots/`docs/img/`, [HISTORY.md](HISTORY.md), architecture/conventions/pitfalls.
+
 ## 2026-12-28 — #338 Endpoints without `/models`: HTTP_ANSWERED, model-list hint instead of token error (implemented, verified, closed)
 
 - **Code (`24b598b`):** `SavedTokenGuard.Outcome` sealed (`VERIFIED`/`AUTH_REJECTED`/`HTTP_ANSWERED(status)`/`UNREACHABLE`), `classifyStatus` (2xx → VERIFIED, 401/403 → AUTH_REJECTED, `<=0` → UNREACHABLE, rest → HTTP_ANSWERED), `messageFor` → `settings_token_http_unverified` ("%1$s token not verified (HTTP %2$d) — saved"), `logVerdict` stable outcome names + additive `httpStatus`; `HttpTokenProbe.classifyListingWithoutModel` (401/403 → AUTH_REJECTED, else HTTP_ANSWERED); `SttModelListPolicy.FetchResult` (`Success`/`ListingUnavailable`/`Failure`), `isListingUnavailable` (404/405), `classifyFailure`; `ProvidersActivity` STT (after STT-only OpenRouter fallback) and LLM 404/405 clear the token-field error, write no cache, keep the typed model, show `model_list_unavailable` ("Model list unavailable (HTTP %1$d) — type the model"); `ModelFetcher` test seam; strings `settings_token_http_unverified`, `model_list_unavailable`.

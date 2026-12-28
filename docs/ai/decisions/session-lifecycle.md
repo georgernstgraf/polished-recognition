@@ -3,9 +3,9 @@ type: Decisions
 title: Decisions — Session Lifecycle
 description: Recording state: pause, resume, cancel, auto-start, rotation, the post-send handover, the journal and the recovery path.
 tags: [knowledge, decisions, session-lifecycle]
-generated: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-29T19:30:00Z }
-sources: ["#233", "#230", "#226", "#225", "#219"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-28T20:25:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-28T20:25:00Z }
+sources: ["#337", "#233", "#230", "#226", "#225", "#219"]
 status: stable
 ---
 
@@ -48,8 +48,11 @@ NEVER reads `CONNECTED` — but becomes endpoint-aware:
   `baseUrl`).
 - **Verification:** targeted classes forced green, full suite + lint forced green, lint
   "No issues found.", `assembleRelease` warning-free, four docs gates green, pre-push
-  green. Device E2E runs with the owner's spoken dictation (tester checklist).
-  Measurements: [state/stt-providers.md](../state/stt-providers.md) ("#337").
+  green. Device E2E verified by the owner on 2026-12-28 in airplane mode (two
+  in-app loopback dictations HTTP 200 `verbose_json`; sessions
+  `20261228-2115-e2cfd3e6`/`20261228-2116-b95be72b`); the always-on-VPN Groq
+  counter-probe observation (DNS `UnknownHostException`, rescued) is a follow-up
+  candidate (#186 edge case). Measurements: [state/stt-providers.md](../state/stt-providers.md) ("#337").
 
 ## 2026-12-12: #284 — the Workbench back is a ONE-SHOT bind gate on the IDLE branch (~2 s), not a state
 
