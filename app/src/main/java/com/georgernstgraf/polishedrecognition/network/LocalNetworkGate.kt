@@ -94,6 +94,23 @@ object LocalNetworkGate {
     }
 
     /**
+     * #337: does [host] address the device itself? Loopback (`localhost`,
+     * `127/8`, `::1`) never leaves the device, so a request to it is possible
+     * without any validated internet. Uses the same normalisation as
+     * [isLocalTarget] (trim, lowercase, brackets, zone id) and the same IPv4
+     * parser; loopback is deliberately NOT delegated to [isLocalTarget], which
+     * excludes it (`ipv6IsLocal` returns `false` for `::1`).
+     */
+    fun isLoopback(host: String?): Boolean {
+        if (host == null) return false
+        val h = host.trim().lowercase().removeSurrounding("[", "]").substringBefore('%')
+        if (h.isEmpty()) return false
+        if (h == "localhost") return true
+        ipv4Octets(h)?.let { octets -> return octets[0] == 127 } // 127/8
+        return h == "::1"
+    }
+
+    /**
      * Fail-open: a LAN target without the grant is blocked; everything else
      * (public, loopback, unknown) always passes.
      */

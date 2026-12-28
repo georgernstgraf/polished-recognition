@@ -136,7 +136,7 @@ class VoiceSessionControllerTest {
         fragmentQualityMin = fragmentQualityMin,
         // real live-fragment engine (#116) over the mocked STT endpoint,
         // with zero backoff so failure-path tests stay fast
-        sttRunnerOverride = SttRequestRunner({ sttApi }, backoffMs = listOf(0L, 0L), isOnline = online),
+        sttRunnerOverride = SttRequestRunner({ sttApi }, backoffMs = listOf(0L, 0L), isOnline = { online() }),
         logger = logger,
         sliceSizeProvider = sliceSizeProvider,
         searchPercentProvider = searchPercentProvider,

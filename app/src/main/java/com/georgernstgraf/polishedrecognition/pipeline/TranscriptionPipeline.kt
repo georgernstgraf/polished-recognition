@@ -31,9 +31,11 @@ class TranscriptionPipeline(
      * network request too, so a closed gate must not spend a failed round-trip
      * on it: the RAW text is stored (the half that cost the recording) and the
      * failure is [SttFailure.OFFLINE] — "saved", not "broken". Default `true`
-     * keeps every existing construction unchanged.
+     * keeps every existing construction unchanged. #337: receives the target
+     * `baseUrl` (the LLM endpoint) — the app's gate answers endpoint-aware
+     * (loopback and LAN targets pass while offline, public targets do not).
      */
-    private val isOnline: () -> Boolean = { true },
+    private val isOnline: (String) -> Boolean = { true },
     /**
      * #246: the local-network gate, the same one the STT runner uses. The
      * polish call targets the LLM endpoint, which may be a LAN address — on
@@ -208,7 +210,7 @@ class TranscriptionPipeline(
         // #186: no request without a validated network. The raw text is the
         // outcome (it is stored by the caller), so the session loses nothing —
         // the polish is the part that waits.
-        if (!isOnline()) {
+        if (!isOnline(llmConfig.baseUrl)) {
             val failure = offlineFailure()
             onOutcome?.invoke(
                 PipelineOutcome(
@@ -305,7 +307,7 @@ class TranscriptionPipeline(
             )
             // #186: the manual re-polish is a request as well — offline it
             // fails as OFFLINE instead of pretending the provider refused.
-            if (!isOnline()) return@withContext Result.failure(offlineFailure())
+            if (!isOnline(llmConfig.baseUrl)) return@withContext Result.failure(offlineFailure())
             // #246: same for an ungranted LAN target (Android 17).
             if (!canReach(llmConfig.baseUrl)) {
                 return@withContext Result.failure(localNetworkFailure())
@@ -323,7 +325,7 @@ class TranscriptionPipeline(
      * format is an instruction in the system prompt and is parsed tolerantly).
      *
      * The gates run ONCE before the request, in the order empty text → missing
-     * LLM provider → `isOnline()` → `canReach(baseUrl)`. An empty
+     * LLM provider → `isOnline(baseUrl)` → `canReach(baseUrl)`. An empty
      * [PromptStore.summaryPrompt] remains the off switch: exactly one plain
      * polish request, `summary = null`.
      *
@@ -351,7 +353,7 @@ class TranscriptionPipeline(
         )
         // #186/#246: the same two gates as polish/summarize, in the same order,
         // checked ONCE for the combined request.
-        if (!isOnline()) return@withContext Result.failure(offlineFailure())
+        if (!isOnline(llmConfig.baseUrl)) return@withContext Result.failure(offlineFailure())
         if (!canReach(llmConfig.baseUrl)) {
             return@withContext Result.failure(localNetworkFailure())
         }
@@ -428,7 +430,7 @@ class TranscriptionPipeline(
         )
         // #186/#246: the summary is a network request too — the same two gates
         // as the polish, in the same order.
-        if (!isOnline()) return@withContext Result.failure(offlineFailure())
+        if (!isOnline(llmConfig.baseUrl)) return@withContext Result.failure(offlineFailure())
         if (!canReach(llmConfig.baseUrl)) {
             return@withContext Result.failure(localNetworkFailure())
         }

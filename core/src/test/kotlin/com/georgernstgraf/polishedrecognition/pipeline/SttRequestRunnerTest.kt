@@ -64,7 +64,7 @@ class SttRequestRunnerTest {
             logger = RotatingJsonLogger(logDir),
             backoffMs = listOf(1L, 2L),
             sleep = { delays.add(it) },
-            isOnline = online
+            isOnline = { online() }
         )
 
     private fun failureOf(result: Result<SttResponse>): SttRequestRunner.SttRequestException =
@@ -696,6 +696,65 @@ class SttRequestRunnerTest {
     fun `the offline class is worth one attempt in the table`() {
         assertThat(runner().attemptsFor(SttFailure.OFFLINE)).isEqualTo(1)
     }
+
+    // ---- #337: endpoint-aware online gate ----------------------------------
+
+    @Test
+    fun `the online gate receives the target base url (#337)`() = kotlinx.coroutines.runBlocking {
+        mockStt(success())
+        val checked = mutableListOf<String>()
+
+        SttRequestRunner(
+            getSttApi = { sttApi },
+            sleep = { },
+            isOnline = { url -> checked += url; true }
+        ).run(wavFile(), config)
+
+        assertThat(checked).containsExactly(config.baseUrl)
+        Unit
+    }
+
+    @Test
+    fun `loopback stays reachable while the device is offline (#337)`() = kotlinx.coroutines.runBlocking {
+        mockStt(success())
+        val loopback = config.copy(baseUrl = "http://127.0.0.1:8178/v1/")
+
+        val result = SttRequestRunner(
+            getSttApi = { sttApi },
+            logger = RotatingJsonLogger(logDir),
+            sleep = { delays.add(it) },
+            isOnline = { url -> url.startsWith("http://127.0.0.1") }
+        ).run(wavFile(), loopback, chunk = 1, chunkCount = 1)
+
+        assertThat(result.isSuccess).isTrue()
+        verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+        val completion = readLog("stt-latency")
+        assertThat(completion["baseUrl"]).isEqualTo("http://127.0.0.1:8178/v1/")
+        assertThat((completion["httpCode"] as Double).toInt()).isEqualTo(200)
+    }
+
+    @Test
+    fun `an exception against an open loopback gate stays TRANSIENT (#337)`() =
+        kotlinx.coroutines.runBlocking {
+            val call = mockk<Call<SttResponse>>()
+            every { call.execute() } throws IOException("connection refused")
+            every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns call
+            val loopback = config.copy(baseUrl = "http://127.0.0.1:8178/v1/")
+
+            val failure = failureOf(
+                SttRequestRunner(
+                    getSttApi = { sttApi },
+                    logger = RotatingJsonLogger(logDir),
+                    backoffMs = listOf(1L, 2L),
+                    sleep = { delays.add(it) },
+                    isOnline = { url -> url.startsWith("http://127.0.0.1") }
+                ).run(wavFile(), loopback)
+            )
+
+            assertThat(failure.failure).isEqualTo(SttFailure.TRANSIENT)
+            verify(exactly = 3) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+            assertThat(delays).containsExactly(1L, 2L).inOrder()
+        }
 
     /**
      * #246: an ungranted LAN target is blocked BEFORE anything observable —

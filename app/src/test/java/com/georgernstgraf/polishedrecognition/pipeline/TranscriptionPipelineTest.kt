@@ -700,6 +700,50 @@ class TranscriptionPipelineTest {
     }
 
     /**
+     * #337: the online gate is endpoint-aware — a loopback LLM endpoint is
+     * reachable while the device has no validated network.
+     */
+    @Test
+    fun `a loopback LLM endpoint is attempted while offline (#337)`() = runBlocking {
+        mockSttSuccess()
+        settingsStore.llmProvider = settingsStore.llmProvider!!.copy(
+            baseUrl = "http://127.0.0.1:11434/v1/"
+        )
+        mockChatSuccess("Cleaned text")
+        val loopback = TranscriptionPipeline(
+            getSttApi, getChatApi, promptStore, settingsStore,
+            sttRunner = SttRequestRunner(getSttApi, backoffMs = listOf(0L, 0L)),
+            isOnline = { url -> url.contains("127.0.0.1") }
+        )
+
+        val result = loopback.transcribe(listOf(lincolnFile))
+
+        assertThat(result.isSuccess).isTrue()
+        assertThat(result.getOrThrow()).isEqualTo("Cleaned text")
+        verify(exactly = 1) { chatApi.chatSync(any(), any()) }
+    }
+
+    @Test
+    fun `the online gate receives the llm base url (#337)`() = runBlocking {
+        val checked = mutableListOf<String>()
+        mockChatSuccess("Cleaned text")
+        val counting = TranscriptionPipeline(
+            getSttApi, getChatApi, promptStore, settingsStore,
+            isOnline = { url -> checked += url; true }
+        )
+
+        counting.polish("Hallo Welt", null)
+        promptStore.set(PromptStore.KEY_SUMMARY, "")
+        counting.polishWithSummary("Hallo Welt", null)
+        promptStore.set(PromptStore.KEY_SUMMARY, "Summarize")
+        counting.summarize("Hallo Welt")
+
+        val llmBaseUrl = settingsStore.llmProvider!!.baseUrl
+        assertThat(checked).containsExactly(llmBaseUrl, llmBaseUrl, llmBaseUrl).inOrder()
+        Unit
+    }
+
+    /**
      * #246: a LAN LLM endpoint without Android 17's local-network grant is a
      * request the gate must stop BEFORE the round-trip — the raw text stays
      * the session's outcome, exactly like the offline case.

@@ -39,7 +39,10 @@ import java.io.File
  * a [SttFailure.OFFLINE] failure WITHOUT a request and without any evidence
  * record — "saved for later", not "failed". A connection that dies mid-request
  * re-reads the same gate, so a genuine outage is recorded as OFFLINE while any
- * other exception keeps its #183 class.
+ * other exception keeps its #183 class. #337: the gate receives the target
+ * `baseUrl` and is endpoint-aware (loopback and LAN targets pass while the
+ * device is offline) — so an `IOException` against such a target is the
+ * #183 `TRANSIENT` (3 attempts, 1 s / 2 s backoff), never `OFFLINE`.
  *
  * #246: a second gate, [canReach], covers Android 17's `ACCESS_LOCAL_NETWORK`:
  * a LAN target (non-loopback private range) without the grant returns a
@@ -117,8 +120,12 @@ class SttRequestRunner(
      * audio is kept and transcribed later), and no `stt-latency` record is
      * written because nothing went out. Default `true` keeps every existing
      * call site (and every test that does not care) unchanged.
+     *
+     * #337: receives the target `baseUrl` — the app's gate answers
+     * endpoint-aware (loopback and LAN targets pass while offline, public
+     * targets do not).
      */
-    private val isOnline: () -> Boolean = { true },
+    private val isOnline: (String) -> Boolean = { true },
     /**
      * #246: the local-network gate. Android 17 (targeting 37) refuses
      * non-loopback private-range targets unless `ACCESS_LOCAL_NETWORK` is
@@ -250,7 +257,7 @@ class SttRequestRunner(
         // #186: the gate, BEFORE anything observable — no upload record, no
         // latency record, no request. A fragment recorded without a usable
         // network is not a failed upload; it is a saved one.
-        if (!isOnline()) return Result.failure(offlineFailure())
+        if (!isOnline(config.baseUrl)) return Result.failure(offlineFailure())
         // #246: same contract for the local-network gate — an ungranted LAN
         // target produces no evidence record and no request either.
         if (!canReach(config.baseUrl)) return Result.failure(localNetworkFailure())
@@ -373,9 +380,12 @@ class SttRequestRunner(
                 // #186: a connection that died mid-request is only OFFLINE when
                 // the platform agrees the device has no validated network —
                 // otherwise it is exactly the #183 TRANSIENT it always was.
+                // #337: the same endpoint-aware read of the same URL — a
+                // loopback/LAN gate stays open while offline, so its failure
+                // is TRANSIENT, not OFFLINE.
                 SttRequestException(
                     e.message ?: e.javaClass.simpleName,
-                    failure = if (isOnline()) {
+                    failure = if (isOnline(config.baseUrl)) {
                         SttFailureClassifier.classify(null, e)
                     } else {
                         SttFailure.OFFLINE

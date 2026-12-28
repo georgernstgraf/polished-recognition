@@ -12,9 +12,28 @@ import org.junit.Test
 class NetworkGateTest {
 
     @Test
-    fun `a request may only go out on a validated network`() {
+    fun `a public target needs a validated network`() {
         assertThat(NetworkGate.shouldAttempt(online = true)).isTrue()
         assertThat(NetworkGate.shouldAttempt(online = false)).isFalse()
+        assertThat(NetworkGate.shouldAttempt(online = true, host = "openrouter.ai")).isTrue()
+        assertThat(NetworkGate.shouldAttempt(online = false, host = "openrouter.ai")).isFalse()
+        assertThat(NetworkGate.shouldAttempt(online = false, host = "8.8.8.8")).isFalse()
+        assertThat(NetworkGate.shouldAttempt(online = false, host = null)).isFalse()
+    }
+
+    @Test
+    fun `a loopback target passes while the device is offline (#337)`() {
+        assertThat(NetworkGate.shouldAttempt(online = false, host = "127.0.0.1")).isTrue()
+        assertThat(NetworkGate.shouldAttempt(online = false, host = "::1")).isTrue()
+        assertThat(NetworkGate.shouldAttempt(online = false, host = "localhost")).isTrue()
+        assertThat(NetworkGate.shouldAttempt(online = true, host = "127.0.0.1")).isTrue()
+    }
+
+    @Test
+    fun `a LAN target passes while the device is offline (#337)`() {
+        assertThat(NetworkGate.shouldAttempt(online = false, host = "10.8.0.4")).isTrue()
+        assertThat(NetworkGate.shouldAttempt(online = false, host = "192.168.1.10")).isTrue()
+        assertThat(NetworkGate.shouldAttempt(online = false, host = "printer.local")).isTrue()
     }
 
     @Test

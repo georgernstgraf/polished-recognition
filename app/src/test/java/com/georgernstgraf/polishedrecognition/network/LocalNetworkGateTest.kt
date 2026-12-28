@@ -63,6 +63,39 @@ class LocalNetworkGateTest {
     }
 
     @Test
+    fun `loopback hosts are recognised as loopback (#337)`() {
+        assertThat(LocalNetworkGate.isLoopback("localhost")).isTrue()
+        assertThat(LocalNetworkGate.isLoopback("LOCALHOST")).isTrue()
+        assertThat(LocalNetworkGate.isLoopback("127.0.0.1")).isTrue()
+        assertThat(LocalNetworkGate.isLoopback("127.8.9.10")).isTrue()
+        assertThat(LocalNetworkGate.isLoopback("::1")).isTrue()
+        assertThat(LocalNetworkGate.isLoopback("[::1]")).isTrue()
+        assertThat(LocalNetworkGate.isLoopback("::1%lo")).isTrue()
+    }
+
+    @Test
+    fun `everything else is not loopback (#337)`() {
+        assertThat(LocalNetworkGate.isLoopback("10.8.0.4")).isFalse()
+        assertThat(LocalNetworkGate.isLoopback("192.168.1.10")).isFalse()
+        assertThat(LocalNetworkGate.isLoopback("fc00::1")).isFalse()
+        assertThat(LocalNetworkGate.isLoopback("printer.local")).isFalse()
+        assertThat(LocalNetworkGate.isLoopback("8.8.8.8")).isFalse()
+        assertThat(LocalNetworkGate.isLoopback(null)).isFalse()
+        assertThat(LocalNetworkGate.isLoopback("")).isFalse()
+        assertThat(LocalNetworkGate.isLoopback("kaputt")).isFalse()
+    }
+
+    @Test
+    fun `hostOf and isLoopback agree end to end (#337)`() {
+        assertThat(LocalNetworkGate.hostOf("http://127.0.0.1:8178/v1/")).isEqualTo("127.0.0.1")
+        assertThat(LocalNetworkGate.isLoopback(LocalNetworkGate.hostOf("http://127.0.0.1:8178/v1/")))
+            .isTrue()
+        assertThat(LocalNetworkGate.hostOf("http://[::1]:8178/v1/")).isEqualTo("[::1]")
+        assertThat(LocalNetworkGate.isLoopback(LocalNetworkGate.hostOf("http://[::1]:8178/v1/")))
+            .isTrue()
+    }
+
+    @Test
     fun `unknown or unparseable targets fail open`() {
         assertThat(LocalNetworkGate.isLocalTarget(null)).isFalse()
         assertThat(LocalNetworkGate.isLocalTarget("")).isFalse()

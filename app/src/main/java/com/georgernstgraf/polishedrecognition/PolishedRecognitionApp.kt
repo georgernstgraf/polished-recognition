@@ -281,6 +281,15 @@ open class PolishedRecognitionApp : Application() {
                 hasLocalNetworkPermission()
             )
         }
+        // #337: the endpoint-aware online gate — ONE lambda for both the
+        // pipeline and the runner. Public targets need a validated network;
+        // loopback and LAN targets pass without one (owner decision Q1).
+        val isOnline: (String) -> Boolean = { baseUrl ->
+            NetworkGate.shouldAttempt(
+                online = networkStatus.isValidated(),
+                host = LocalNetworkGate.hostOf(baseUrl)
+            )
+        }
         TranscriptionPipeline(
             getSttApi = { baseUrl -> getSttApi(baseUrl) },
             getChatApi = { baseUrl -> getChatApi(baseUrl) },
@@ -288,8 +297,9 @@ open class PolishedRecognitionApp : Application() {
             settingsStore = settingsStore,
             logger = jsonLogger,
             // #186: the polish call is a request too — offline it must not go
-            // out, and the raw text is what the session keeps.
-            isOnline = { NetworkGate.shouldAttempt(networkStatus.isValidated()) },
+            // out, and the raw text is what the session keeps. #337: the gate
+            // is endpoint-aware, so a loopback/LAN LLM endpoint still works.
+            isOnline = isOnline,
             // #246: the polish call may target a LAN LLM endpoint as well.
             canReach = canReach,
             sttRunner = SttRequestRunner(
@@ -298,8 +308,8 @@ open class PolishedRecognitionApp : Application() {
                 // #186: the gate every fragment, retry and recovery re-run
                 // reads. This ONE runner is shared by the live path, the
                 // journal replay and the legacy chunk path, so one wiring
-                // covers all three.
-                isOnline = { NetworkGate.shouldAttempt(networkStatus.isValidated()) },
+                // covers all three. #337: endpoint-aware (loopback/LAN pass).
+                isOnline = isOnline,
                 // #246: Android 17's ACCESS_LOCAL_NETWORK gate.
                 canReach = canReach,
                 // #215 (follow-up): learned response_format capabilities,
