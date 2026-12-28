@@ -5,13 +5,21 @@ description: Endpoint configuration, model listing, prompts, failure classificat
 tags: [knowledge, decisions, stt-providers]
 generated: { by: opencode/knowledge-persistence, at: 2026-11-29T09:55:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-11-29T09:55:00Z }
-sources: ["#206", "#214", "#224", "#278", "#215"]
+sources: ["#206", "#214", "#224", "#278", "#215", "#338"]
 status: stable
 ---
 
 # Decisions — STT, LLM and Providers
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-28: #338 — an answered server without a token proof is `HTTP_ANSWERED`, not "offline"
+
+- **Classification (`SavedTokenGuard.Outcome`, sealed since #338).** Every server answer other than 2xx and 401/403 is `HTTP_ANSWERED(status)`: 404/405 from a server without `GET /models` (a stock `whisper-server` answers 404 on `GET /v1/models` while `POST /v1/audio/transcriptions` works), 400 (the OpenCode Go endpoint without its session header, #153), 429, 5xx and a leftover 3xx. The modelless LLM listing (`HttpTokenProbe.classifyListingWithoutModel`) likewise returns `HTTP_ANSWERED(code)` for every answer except 401/403 — a 2xx listing still never reads as `VERIFIED` (#278 F5). `UNREACHABLE` is reserved for the absence of any server answer (timeout, DNS, offline, exception; synthetic `code <= 0`). The owner matrix from #278 is unchanged: only 401/403 is `AUTH_REJECTED`, rolls back and probes the predecessor once (F3/F4); `HTTP_ANSWERED` and `UNREACHABLE` keep the token saved.
+- **Wording.** `HTTP_ANSWERED` shows the new string `settings_token_http_unverified` = "%1$s token not verified (HTTP %2$d) — saved" (never the word "offline"); `UNREACHABLE` keeps the existing `settings_token_unverified` ("… (offline) — saved") unchanged. The `settings` log keeps the stable outcome names (`VERIFIED`/`AUTH_REJECTED`/`HTTP_ANSWERED`/`UNREACHABLE`) and adds `"httpStatus":<code>` for `HTTP_ANSWERED` only; token material stays out (only `tokenLen`).
+- **Validate & Fetch Models against a missing `/models` route (F2).** HTTP 404/405 on the final listing response — after the one-shot OpenRouter fallback in `SttModelListPolicy.fetchSttModelList` for STT, and on the direct listing for LLM — is `SttModelListPolicy.FetchResult.ListingUnavailable(code)`: no error at the token field (`error = null`), no model-cache write (`setSttModels`/`setLlmModels`, so the `stt_response_format_json` knowledge stays), the typed model name and dropdown stay untouched, and the toast `model_list_unavailable` = "Model list unavailable (HTTP %1$d) — type the model" is shown for STT and LLM alike. Every other non-2xx status (401/403/5xx …) keeps the existing `HTTP <code>[: detail]` error at the token field; the exception path is unchanged.
+- **No alternative token confirmation without `/models`.** Deliberately no test transcription and no other probe: the next real dictation validates the token anyway (401/403 sets the existing AUTH class/session latch, #183), and `Test Token` stays the LLM mini chat.
+- **Tests.** `SavedTokenGuardTest` (classification incl. 404/405 ≠ offline/AUTH_REJECTED, `HTTP_ANSWERED` wording, 404 verdict keeps the token and probes no predecessor, modelless listing), `SettingsActivityTest` (log pin `outcome=HTTP_ANSWERED`/`httpStatus=404`), `SttModelListPolicyTest` (`isListingUnavailable`/`classifyFailure`, OpenRouter fallback before classification), `ProvidersActivityTest` (404 hint for STT and LLM without error/cache write, 401 keeps the field error, via the `ProvidersActivity.ModelFetcher` seam), `ToastTextPolicyTest` (both new strings within the 70-character budget).
 
 ## 2026-12-21: #215 (Follow-up) — `response_format` compatibility for OpenRouter STT models
 

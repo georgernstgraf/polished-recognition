@@ -58,7 +58,7 @@ Exceptions that stay German:
 - **Cleartext HTTP is allowed app-wide (#114):** `res/xml/network_security_config.xml` (`base-config cleartextTrafficPermitted="true"`, wired via `android:networkSecurityConfig`) — users point the app at arbitrary self-hosted OpenAI-compatible endpoints (HTTP LAN servers, HTTPS cloud), so no per-domain exceptions; keep the permissive base config.
 - STT multipart: `file` part, media type + filename **derived from the file extension** (`.ogg` → `audio/ogg`/`audio.ogg`, else `audio/wav`/`audio.wav`) — never hardcode WAV (since #60)
 - LLM request: standard `{"model": "...", "messages": [...]}` JSON body
-- `GET /v1/models` may return 404 for providers that don't support it — fall back to free-text model input
+- `GET /v1/models` may return 404/405 for providers that don't support it — fall back to free-text model input. Since #338 that is **not** a token error: the token-probe classifies an answered non-2xx/non-401/403 response (incl. 404/405) as `HTTP_ANSWERED(status)` (never "offline", no rollback), and Validate & Fetch Models shows the `model_list_unavailable` toast for 404/405 on the final STT/LLM listing response (after the STT-only OpenRouter fallback), leaving the token field error-free and the model cache untouched.
 
 ## Audio Upload (#60)
 - `compress_audio` setting (default false): when set, `VoiceSessionController` transcodes the recording to `cacheDir/recording.ogg` via `AudioTranscoder` on `Dispatchers.IO`; **any transcoder failure falls back to the original WAV** — a recording must never be lost over transcoding
