@@ -20,15 +20,22 @@ import kotlinx.coroutines.withContext
  * closes as today, then the changed tokens are probed in the background and
  * a token the provider REJECTED is rolled back to its previous value.
  *
- * Decision matrix (owner decision 2026-12-12, variant A):
+ * Decision matrix (owner decision 2026-12-12, variant A; classification
+ * sharpened in #338):
  *
  *  - `AUTH_REJECTED` (HTTP 401/403) — the provider answered and said no. The
  *    token is rolled back and the owner is told. This is the only blocking
  *    outcome, because it is the only one the network actually answers.
- *  - `UNREACHABLE` (timeout, DNS, offline, LAN not at home, 5xx) — nothing is
- *    proven about the token, so it stays saved; a warning names it as
- *    unverified. Blocking here would make Settings unsaveable offline, which
- *    the owner ruled out.
+ *  - `HTTP_ANSWERED(status)` (any other answered status: 404/405 on a server
+ *    without `/models`, 400, 429, 5xx, a leftover 3xx, and the modelless 2xx
+ *    LLM listing) — the server answered but the token was NOT proven, so it
+ *    stays saved and the warning names the HTTP status, never "offline"
+ *    (#338: a local whisper-server answers 404 on `GET /v1/models` while its
+ *    transcription works).
+ *  - `UNREACHABLE` (timeout, DNS, offline, LAN not at home — no server answer
+ *    at all) — nothing is proven about the token, so it stays saved; the
+ *    unchanged warning says "offline". Blocking here would make Settings
+ *    unsaveable offline, which the owner ruled out.
  *  - `VERIFIED` (2xx) — nothing to do, "Settings saved" already said it.
  *
  * Two properties this file must keep (both are regression fixes, #278):
@@ -63,7 +70,32 @@ object SavedTokenGuard {
 
     enum class Kind { STT, LLM }
 
-    enum class Outcome { VERIFIED, AUTH_REJECTED, UNREACHABLE }
+    /**
+     * #338: the probe outcome is exhaustive (sealed) so every consumer must
+     * handle an answered server without a token proof. [logName] keeps the
+     * stable strings the `settings` log has always written.
+     */
+    sealed class Outcome {
+        abstract val logName: String
+
+        object VERIFIED : Outcome() {
+            override val logName: String = "VERIFIED"
+        }
+
+        object AUTH_REJECTED : Outcome() {
+            override val logName: String = "AUTH_REJECTED"
+        }
+
+        /** The server answered with [status], which proves nothing about the token by itself. */
+        data class HTTP_ANSWERED(val status: Int) : Outcome() {
+            override val logName: String = "HTTP_ANSWERED"
+        }
+
+        /** No server answer at all (timeout, DNS, offline, exception). */
+        object UNREACHABLE : Outcome() {
+            override val logName: String = "UNREACHABLE"
+        }
+    }
 
     /**
      * One token this save wrote, with the value it replaced.
@@ -105,15 +137,18 @@ object SavedTokenGuard {
      * Pure mapping of an HTTP status to the outcome. Decided here, once, so
      * the probe and its tests cannot drift apart.
      *
-     * HTTP 400 maps to `UNREACHABLE` on purpose: the OpenCode Go endpoint
-     * answers 400 when the session header is missing (#153) — that is "we
-     * learned nothing about the token", never "the token is wrong". The
-     * probe avoids the situation altogether by riding on the chat client
-     * (`PolishedRecognitionApp.tokenProbeClient`).
+     * #338: ANY answered status that is neither 2xx nor 401/403 is
+     * `HTTP_ANSWERED` — 404/405 from a server without `GET /models` (e.g. a
+     * stock `whisper-server`), 400 (the OpenCode Go endpoint answers 400 when
+     * the session header is missing, #153), 429, 5xx and a leftover 3xx. The
+     * server answered, so calling it "offline" would be a false claim; only a
+     * synthetic `code <= 0` (timeout/DNS/offline/exceptions) is `UNREACHABLE`.
+     * `HTTP_ANSWERED` is never `AUTH_REJECTED`, so it never rolls back.
      */
     fun classifyStatus(code: Int): Outcome = when (code) {
         in 200..299 -> Outcome.VERIFIED
         401, 403 -> Outcome.AUTH_REJECTED
+        in 1..Int.MAX_VALUE -> Outcome.HTTP_ANSWERED(code)
         else -> Outcome.UNREACHABLE
     }
 
@@ -211,7 +246,7 @@ object SavedTokenGuard {
         probe: suspend (Attempt) -> Outcome,
         store: SettingsStore
     ): Verdict {
-        if (outcome != Outcome.AUTH_REJECTED) {
+        if (outcome !is Outcome.AUTH_REJECTED) {
             return Verdict(outcome, resolvedToken = resolvedToken(attempt.kind, store))
         }
         return when (val rollback = rollback(attempt, store)) {
@@ -230,7 +265,7 @@ object SavedTokenGuard {
                     val predecessor = attempt.copy(token = attempt.previous, previous = "")
                     val previousOutcome = runCatching { probe(predecessor) }
                         .getOrDefault(Outcome.UNREACHABLE)
-                    val cleared = previousOutcome == Outcome.AUTH_REJECTED &&
+                    val cleared = previousOutcome is Outcome.AUTH_REJECTED &&
                         rollback(predecessor, store) == SettingsStore.RollbackResult.APPLIED
                     Verdict(
                         outcome = outcome,
@@ -275,9 +310,12 @@ object SavedTokenGuard {
         )
         val rollbackFailed = { context.getString(R.string.settings_token_rollback_failed, label) }
         return when (verdict.outcome) {
-            Outcome.VERIFIED -> null
-            Outcome.UNREACHABLE -> context.getString(R.string.settings_token_unverified, label)
-            Outcome.AUTH_REJECTED -> when (verdict.rollback) {
+            is Outcome.VERIFIED -> null
+            is Outcome.UNREACHABLE -> context.getString(R.string.settings_token_unverified, label)
+            is Outcome.HTTP_ANSWERED -> context.getString(
+                R.string.settings_token_http_unverified, label, verdict.outcome.status
+            )
+            is Outcome.AUTH_REJECTED -> when (verdict.rollback) {
                 // A newer token typed during the probe wins; saying anything
                 // would be a statement about a value the owner just chose.
                 SettingsStore.RollbackResult.SUPERSEDED -> null
@@ -286,14 +324,14 @@ object SavedTokenGuard {
                     attempt.previous.isBlank() ->
                         context.getString(R.string.settings_token_no_previous, label)
 
-                    verdict.previousOutcome == Outcome.VERIFIED ->
+                    verdict.previousOutcome is Outcome.VERIFIED ->
                         if (verdict.resolvedToken == attempt.previous) {
                             context.getString(R.string.settings_token_rejected_reverted, label)
                         } else {
                             rollbackFailed()
                         }
 
-                    verdict.previousOutcome == Outcome.AUTH_REJECTED ->
+                    verdict.previousOutcome is Outcome.AUTH_REJECTED ->
                         if (verdict.cleared && verdict.resolvedToken.isEmpty()) {
                             context.getString(R.string.settings_token_previous_dead, label)
                         } else {
@@ -362,17 +400,20 @@ object SavedTokenGuard {
             val line = buildString {
                 append("""{"ts":${System.currentTimeMillis()},"pid":${android.os.Process.myPid()}""")
                 append(""","event":"token-probe","kind":"${attempt.kind.name.lowercase()}"""")
-                append(""","outcome":"${verdict.outcome.name}"""")
+                append(""","outcome":"${verdict.outcome.logName}"""")
+                (verdict.outcome as? Outcome.HTTP_ANSWERED)?.let {
+                    append(""","httpStatus":${it.status}""")
+                }
                 verdict.rollback?.let { append(""","rollback":"${it.name}"""") }
-                verdict.previousOutcome?.let { append(""","previousOutcome":"${it.name}"""") }
+                verdict.previousOutcome?.let { append(""","previousOutcome":"${it.logName}"""") }
                 append(""","cleared":${verdict.cleared},"tokenLen":${attempt.token.length}}""")
             }
             app.jsonLogger.log("settings", line)
         }.onFailure { android.util.Log.w(TAG, "token-probe log failed", it) }
         android.util.Log.i(
             TAG,
-            "token-probe kind=${attempt.kind} outcome=${verdict.outcome} " +
-                "rollback=${verdict.rollback} previousOutcome=${verdict.previousOutcome} " +
+            "token-probe kind=${attempt.kind} outcome=${verdict.outcome.logName} " +
+                "rollback=${verdict.rollback} previousOutcome=${verdict.previousOutcome?.logName} " +
                 "cleared=${verdict.cleared} tokenLen=${attempt.token.length}"
         )
     }

@@ -1,9 +1,12 @@
 package com.georgernstgraf.polishedrecognition.ui
 
+import android.widget.Button
 import android.widget.EditText
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
+import com.georgernstgraf.polishedrecognition.api.dto.ModelEntry
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
+import com.georgernstgraf.polishedrecognition.config.SttModelListPolicy.FetchResult
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Before
@@ -12,6 +15,8 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.shadows.ShadowToast
 
 /**
  * #212: the ProvidersActivity tests — field ids, draft-not-prefs semantics,
@@ -36,6 +41,7 @@ class ProvidersActivityTest {
 
     @After
     fun tearDown() {
+        ProvidersActivity.testModelFetcher = null
         prefs().edit().clear().commit()
         SettingsDraft.clear()
     }
@@ -308,6 +314,103 @@ class ProvidersActivityTest {
         model.clearFocus()
 
         assertThat(model.error.toString()).isEqualTo(activity.getString(R.string.select_or_enter_model))
+    }
+
+    // ---- #338: endpoints without a /models route ------------------------------
+
+    @Test
+    fun `validate stt with a 404 listing shows the model hint and writes no cache`() {
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        var calls = 0
+        ProvidersActivity.testModelFetcher = fakeFetcher(
+            stt = {
+                calls++
+                FetchResult.ListingUnavailable(404)
+            }
+        )
+        val activity = launch()
+        val tokenField = activity.field(R.id.stt_token)
+        tokenField.error = "stale error"
+        ShadowToast.reset()
+
+        activity.findViewById<Button>(R.id.validate_stt).performClick()
+        awaitToast(activity.getString(R.string.model_list_unavailable, 404))
+
+        assertThat(calls).isEqualTo(1)
+        assertThat(tokenField.error).isNull()
+        // The typed model name survives and the model cache stays empty.
+        assertThat(activity.field(R.id.stt_model).text.toString()).isEqualTo("seed-model")
+        assertThat(store.getSttModels("https://seed.example/v1")).isEmpty()
+        assertThat(ShadowToast.getTextOfLatestToast()).doesNotContain("seed-model")
+    }
+
+    @Test
+    fun `validate stt with a 401 listing keeps the token field error`() {
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        ProvidersActivity.testModelFetcher = fakeFetcher(
+            stt = { FetchResult.Failure("HTTP 401: unauthorized") }
+        )
+        val activity = launch()
+        val tokenField = activity.field(R.id.stt_token)
+        ShadowToast.reset()
+
+        val button = activity.findViewById<Button>(R.id.validate_stt)
+        button.performClick()
+        awaitButtonEnabled(button)
+
+        assertThat(tokenField.error.toString()).isEqualTo("HTTP 401: unauthorized")
+        assertThat(store.getSttModels("https://seed.example/v1")).isEmpty()
+    }
+
+    @Test
+    fun `fetch llm models with a 404 listing shows the model hint and writes no cache`() {
+        prefs().edit().putString("llm_provider", LLM_SEED).commit()
+        ProvidersActivity.testModelFetcher = fakeFetcher(
+            llm = { FetchResult.ListingUnavailable(404) }
+        )
+        val activity = launch()
+        val tokenField = activity.field(R.id.llm_token)
+        ShadowToast.reset()
+
+        activity.findViewById<Button>(R.id.fetch_llm_models).performClick()
+        awaitToast(activity.getString(R.string.model_list_unavailable, 404))
+
+        assertThat(tokenField.error).isNull()
+        assertThat(activity.field(R.id.llm_model).text.toString()).isEqualTo("seed-llm-model")
+        assertThat(store.getLlmModels("https://seedllm.example/v1")).isEmpty()
+    }
+
+    private fun fakeFetcher(
+        stt: (suspend () -> FetchResult<List<String>>)? = null,
+        llm: (suspend () -> FetchResult<List<ModelEntry>>)? = null,
+    ) = object : ProvidersActivity.ModelFetcher {
+        override suspend fun fetchSttModels(baseUrl: String, token: String): FetchResult<List<String>> =
+            stt?.invoke() ?: FetchResult.Failure("unexpected stt fetch")
+
+        override suspend fun fetchLlmModels(baseUrl: String, token: String): FetchResult<List<ModelEntry>> =
+            llm?.invoke() ?: FetchResult.Failure("unexpected llm fetch")
+    }
+
+    /** Idles the main looper until the fetch coroutine delivers its toast. */
+    private fun awaitToast(expected: String, timeoutMs: Long = 5_000) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            if (ShadowToast.getTextOfLatestToast() == expected) return
+            Thread.sleep(10)
+        }
+        error("toast '$expected' never arrived; latest: ${ShadowToast.getTextOfLatestToast()}")
+    }
+
+    /** Idles the main looper until the fetch coroutine re-enables the button. */
+    private fun awaitButtonEnabled(button: Button, timeoutMs: Long = 5_000) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            if (button.isEnabled) return
+            Thread.sleep(10)
+        }
+        error("button never re-enabled")
     }
 
     private companion object {

@@ -42,10 +42,11 @@ class ToastTextPolicyTest {
 
     // ------------------------------------------------------- string resources
 
-    /** Worst-case substitution for the resource placeholders (20-char label, 4-digit count). */
+    /** Worst-case substitution for the resource placeholders (21-char label, 4-digit count). */
     private fun resolved(value: String): String = value
         .replace("%1\$s", "stt-model-not-in-list")
         .replace("%1\$d", "9999")
+        .replace("%2\$d", "9999")
         .replace("%s", "example")
 
     /** Every string that reaches a toast, directly or through a failing path. */
@@ -78,12 +79,14 @@ class ToastTextPolicyTest {
         "no_models_yet",
         "settings_save_blocked",
         "model_not_in_fetched_list_saved",
+        "model_list_unavailable",
         "settings_token_rejected_reverted",
         "settings_token_previous_dead",
         "settings_token_previous_unverified",
         "settings_token_no_previous",
         "settings_token_rollback_failed",
         "settings_token_unverified",
+        "settings_token_http_unverified",
         "workbench_wrap_draft_pending",
         "workbench_polish_failed",
         "workbench_restored_temp",

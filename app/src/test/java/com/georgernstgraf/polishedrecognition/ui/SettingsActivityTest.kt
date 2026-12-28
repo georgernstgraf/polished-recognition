@@ -247,10 +247,49 @@ class SettingsActivityTest {
         }
     }
 
+    @Test
+    fun `leaving Settings with an http-answered probe logs HTTP_ANSWERED and keeps the token`() {
+        // #338: a server without /models answers HTTP 404 — the token stays
+        // saved, the warning names the status, and the log keeps the stable
+        // outcome name plus the additive httpStatus.
+        seedProviders()
+        store.sttProvider = SttProviderConfig(
+            displayName = "seed",
+            baseUrl = "https://seed.example/v1",
+            apiToken = "old-token",
+            model = "seed-model"
+        )
+        SettingsDraft.sttToken = "new-token"
+        SavedTokenGuard.testOverride = { SavedTokenGuard.Outcome.HTTP_ANSWERED(404) }
+        try {
+            ShadowToast.reset()
+            val overview = launch()
+            overview.handleBackExit()
+
+            val expected = RuntimeEnvironment.getApplication().getString(
+                R.string.settings_token_http_unverified, "Transcription", 404
+            )
+            awaitToast(expected)
+
+            assertThat(store.sttProvider!!.apiToken).isEqualTo("new-token")
+            val log = logFile().readText()
+            assertThat(log).contains("\"outcome\":\"HTTP_ANSWERED\"")
+            assertThat(log).contains("\"httpStatus\":404")
+            assertThat(log).doesNotContain("new-token")
+            assertThat(ShadowToast.getTextOfLatestToast()).doesNotContain("offline")
+        } finally {
+            SavedTokenGuard.testOverride = null
+        }
+    }
+
     /** Waits for the guard's background coroutine to deliver its verdict. */
     private fun awaitGuardToast(timeoutMs: Long = 5_000) {
         val expected = RuntimeEnvironment.getApplication()
             .getString(R.string.settings_token_rejected_reverted, "Transcription")
+        awaitToast(expected, timeoutMs)
+    }
+
+    private fun awaitToast(expected: String, timeoutMs: Long = 5_000) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             // Dispatchers.Main is the (paused) main looper under Robolectric.

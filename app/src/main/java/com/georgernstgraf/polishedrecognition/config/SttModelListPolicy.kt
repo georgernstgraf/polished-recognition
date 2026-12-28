@@ -82,6 +82,37 @@ object SttModelListPolicy {
         return FetchAttempt(fetch(null), transcriptionQuerySucceeded = false)
     }
 
+    /**
+     * #338: the outcome of "Validate & Fetch Models" once the final HTTP
+     * response exists. [ListingUnavailable] is an endpoint without a `/models`
+     * route (HTTP 404/405, e.g. a stock `whisper-server`): the token is not
+     * the problem, the app only has to say the list is missing and keep the
+     * typed model (#215 F1).
+     */
+    sealed interface FetchResult<out T> {
+        data class Success<T>(val value: T) : FetchResult<T>
+        data class ListingUnavailable(val code: Int) : FetchResult<Nothing>
+        data class Failure(val detail: String?) : FetchResult<Nothing>
+    }
+
+    /** #338: endpoints without a `/models` route answer 404 or 405. */
+    fun isListingUnavailable(code: Int?): Boolean = code == 404 || code == 405
+
+    /**
+     * #338: classifies a non-successful (or body-less) listing response —
+     * 404/405 becomes [FetchResult.ListingUnavailable], every other status
+     * stays the existing `HTTP <code>[: detail]` failure. Pure, so the fetch
+     * paths and tests share one rule.
+     */
+    fun <T> classifyFailure(code: Int, detail: String): FetchResult<T> =
+        if (isListingUnavailable(code)) {
+            FetchResult.ListingUnavailable(code)
+        } else {
+            FetchResult.Failure(
+                if (detail.isNotEmpty()) "HTTP $code: $detail" else "HTTP $code"
+            )
+        }
+
     /** What the model text field should become after a successful fetch. */
     sealed interface ModelFieldUpdate {
         /** A non-empty typed name is preserved (F1: custom model names survive a re-fetch). */

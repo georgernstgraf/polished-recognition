@@ -25,7 +25,9 @@ import retrofit2.converter.gson.GsonConverterFactory
  * (`docs/ai/decisions/stt-providers.md`). Without a model there is nothing to
  * chat with: the probe falls back to the listing and then can only ever
  * report "not verified" — a 2xx listing is NOT `VERIFIED`
- * ([classifyListingWithoutModel]). Only 401/403 is a rejection.
+ * ([classifyListingWithoutModel]). Only 401/403 is a rejection (#338: a
+ * modelless listing answer is always `HTTP_ANSWERED(status)`, never
+ * `VERIFIED` and never "offline").
  *
  * Only the STATUS CODE is classified; the error body is irrelevant here (the
  * guard never shows provider text). Exceptions never escape: a thrown
@@ -100,14 +102,16 @@ class HttpTokenProbe(private val app: PolishedRecognitionApp) {
         /**
          * #278: the fallback classification when no LLM model is configured.
          * A listing 2xx proves nothing (unauthenticated `/models`), so it is
-         * `UNREACHABLE` — "not verified" — never `VERIFIED`. A 401/403 still
+         * "not verified" — never `VERIFIED`. #338: every other server answer
+         * (incl. a 2xx listing, 404/405 on a server without `/models`, 5xx) is
+         * `HTTP_ANSWERED(status)` with the honest HTTP warning; a 401/403 still
          * proves the rejection without a model.
          */
         fun classifyListingWithoutModel(code: Int): SavedTokenGuard.Outcome =
             if (code == 401 || code == 403) {
                 SavedTokenGuard.Outcome.AUTH_REJECTED
             } else {
-                SavedTokenGuard.Outcome.UNREACHABLE
+                SavedTokenGuard.Outcome.HTTP_ANSWERED(code)
             }
     }
 }

@@ -1,5 +1,6 @@
 package com.georgernstgraf.polishedrecognition.config
 
+import com.georgernstgraf.polishedrecognition.config.SttModelListPolicy.FetchResult
 import com.georgernstgraf.polishedrecognition.config.SttModelListPolicy.ModelFieldUpdate
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -132,6 +133,49 @@ class SttModelListPolicyTest {
         )
         assertThat(calls).containsExactly(null as String?)
         assertThat(attempt.transcriptionQuerySucceeded).isFalse()
+    }
+
+    // ---- #338: endpoints without a /models route ------------------------------
+
+    @Test
+    fun `404 and 405 on a listing are unavailable, every other failure stays a failure`() {
+        assertThat(SttModelListPolicy.isListingUnavailable(404)).isTrue()
+        assertThat(SttModelListPolicy.isListingUnavailable(405)).isTrue()
+        assertThat(SttModelListPolicy.isListingUnavailable(400)).isFalse()
+        assertThat(SttModelListPolicy.isListingUnavailable(401)).isFalse()
+        assertThat(SttModelListPolicy.isListingUnavailable(403)).isFalse()
+        assertThat(SttModelListPolicy.isListingUnavailable(500)).isFalse()
+        assertThat(SttModelListPolicy.isListingUnavailable(null)).isFalse()
+
+        assertThat(SttModelListPolicy.classifyFailure<String>(404, ""))
+            .isEqualTo(FetchResult.ListingUnavailable(404))
+        assertThat(SttModelListPolicy.classifyFailure<String>(405, "nope"))
+            .isEqualTo(FetchResult.ListingUnavailable(405))
+        assertThat(SttModelListPolicy.classifyFailure<String>(401, "unauthorized"))
+            .isEqualTo(FetchResult.Failure("HTTP 401: unauthorized"))
+        assertThat(SttModelListPolicy.classifyFailure<String>(403, "forbidden"))
+            .isEqualTo(FetchResult.Failure("HTTP 403: forbidden"))
+        assertThat(SttModelListPolicy.classifyFailure<String>(500, ""))
+            .isEqualTo(FetchResult.Failure("HTTP 500"))
+    }
+
+    @Test
+    fun `openrouter fallback runs before the final 404 is classified as listing unavailable`() {
+        data class FakeResponse(val code: Int)
+        val calls = mutableListOf<String?>()
+        val attempt = SttModelListPolicy.fetchSttModelList(
+            baseUrl = "https://openrouter.ai/api/v1",
+            fetch = { modality ->
+                calls += modality
+                FakeResponse(404)
+            },
+            isSuccess = { it.code == 200 }
+        )
+        // Exactly one fallback, then only the FINAL response is classified:
+        // a 404 after the fallback means this host has no /models route at all.
+        assertThat(calls).containsExactly("transcription", null).inOrder()
+        assertThat(SttModelListPolicy.classifyFailure<String>(attempt.response.code, ""))
+            .isEqualTo(FetchResult.ListingUnavailable(404))
     }
 
     // ---- fetch preservation (F1) ----------------------------------------------

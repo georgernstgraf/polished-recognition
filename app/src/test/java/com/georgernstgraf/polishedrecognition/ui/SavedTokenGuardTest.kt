@@ -95,11 +95,21 @@ class SavedTokenGuardTest {
     }
 
     @Test
-    fun `timeout, server errors and redirects prove nothing about the token`() {
-        listOf(0, 404, 429, 500, 503).forEach { code ->
+    fun `an answered non-2xx status is http answered and never offline or rejected`() {
+        // #338: any server answer other than 2xx/401/403 proves nothing about
+        // the token but IS an answer — 404/405 from a server without /models
+        // (stock whisper-server), 400 (#153), 429, 5xx, a leftover 3xx.
+        listOf(404, 405, 400, 429, 500, 503, 302).forEach { code ->
             assertThat(SavedTokenGuard.classifyStatus(code))
-                .isEqualTo(SavedTokenGuard.Outcome.UNREACHABLE)
+                .isEqualTo(SavedTokenGuard.Outcome.HTTP_ANSWERED(code))
+            assertThat(SavedTokenGuard.classifyStatus(code))
+                .isNotEqualTo(SavedTokenGuard.Outcome.AUTH_REJECTED)
+            assertThat(SavedTokenGuard.classifyStatus(code))
+                .isNotEqualTo(SavedTokenGuard.Outcome.UNREACHABLE)
         }
+        // No server answer at all (synthetic sentinel) stays unreachable.
+        assertThat(SavedTokenGuard.classifyStatus(0))
+            .isEqualTo(SavedTokenGuard.Outcome.UNREACHABLE)
     }
 
     @Test
@@ -108,7 +118,9 @@ class SavedTokenGuardTest {
         // (#153). That is "we learned nothing", never "the token is wrong" —
         // otherwise the predecessor probe would delete a valid token.
         assertThat(SavedTokenGuard.classifyStatus(400))
-            .isEqualTo(SavedTokenGuard.Outcome.UNREACHABLE)
+            .isEqualTo(SavedTokenGuard.Outcome.HTTP_ANSWERED(400))
+        assertThat(SavedTokenGuard.classifyStatus(400))
+            .isNotEqualTo(SavedTokenGuard.Outcome.AUTH_REJECTED)
     }
 
     // ------------------------------------------------------------------ attempts
@@ -457,6 +469,48 @@ class SavedTokenGuardTest {
             .isEqualTo(context.getString(R.string.settings_token_unverified, "Transcription"))
     }
 
+    @Test
+    fun `an http-answered probe warns with the status and never says offline`() {
+        val attempt = attempt("new-stt", "old-stt")
+        val verdict = SavedTokenGuard.Verdict(
+            outcome = SavedTokenGuard.Outcome.HTTP_ANSWERED(404),
+            resolvedToken = "new-stt"
+        )
+
+        val message = SavedTokenGuard.messageFor(context, attempt, verdict)
+        assertThat(message)
+            .isEqualTo(
+                context.getString(R.string.settings_token_http_unverified, "Transcription", 404)
+            )
+        assertThat(message!!).doesNotContain("offline")
+    }
+
+    @Test
+    fun `a 404 probe keeps the token and never probes the predecessor`() = runBlocking {
+        // #338: a whisper-server answers 404 on GET /models while its
+        // transcription works — the token stays saved and the old value is
+        // never probed or cleared.
+        store.sttProvider = store.sttProvider!!.copy(apiToken = "new-stt")
+        val attempt = attempt("new-stt", "old-stt")
+        var probes = 0
+        val verdict = SavedTokenGuard.verdict(
+            attempt,
+            SavedTokenGuard.Outcome.HTTP_ANSWERED(404),
+            { probes++; SavedTokenGuard.Outcome.VERIFIED },
+            store
+        )
+
+        assertThat(verdict.rollback).isNull()
+        assertThat(verdict.previousOutcome).isNull()
+        assertThat(verdict.resolvedToken).isEqualTo("new-stt")
+        assertThat(probes).isEqualTo(0)
+        assertThat(store.sttProvider!!.apiToken).isEqualTo("new-stt")
+        assertThat(SavedTokenGuard.messageFor(context, attempt, verdict))
+            .isEqualTo(
+                context.getString(R.string.settings_token_http_unverified, "Transcription", 404)
+            )
+    }
+
     // ------------------------------------------------------------ the LLM probe
 
     @Test
@@ -466,18 +520,23 @@ class SavedTokenGuardTest {
         assertThat(HttpTokenProbe.usesPing(null)).isFalse()
 
         // An unauthenticated /models proves nothing (OpenRouter returns
-        // models for any token) — 2xx must read as "not verified".
+        // models for any token) — 2xx must read as "not verified" with the
+        // honest HTTP status (#338), never VERIFIED and never offline.
         assertThat(HttpTokenProbe.classifyListingWithoutModel(200))
-            .isEqualTo(SavedTokenGuard.Outcome.UNREACHABLE)
+            .isEqualTo(SavedTokenGuard.Outcome.HTTP_ANSWERED(200))
         assertThat(HttpTokenProbe.classifyListingWithoutModel(204))
-            .isEqualTo(SavedTokenGuard.Outcome.UNREACHABLE)
+            .isEqualTo(SavedTokenGuard.Outcome.HTTP_ANSWERED(204))
+        assertThat(HttpTokenProbe.classifyListingWithoutModel(200))
+            .isNotEqualTo(SavedTokenGuard.Outcome.VERIFIED)
         // A 401/403 still proves the rejection without a model.
         assertThat(HttpTokenProbe.classifyListingWithoutModel(401))
             .isEqualTo(SavedTokenGuard.Outcome.AUTH_REJECTED)
         assertThat(HttpTokenProbe.classifyListingWithoutModel(403))
             .isEqualTo(SavedTokenGuard.Outcome.AUTH_REJECTED)
+        assertThat(HttpTokenProbe.classifyListingWithoutModel(404))
+            .isEqualTo(SavedTokenGuard.Outcome.HTTP_ANSWERED(404))
         assertThat(HttpTokenProbe.classifyListingWithoutModel(500))
-            .isEqualTo(SavedTokenGuard.Outcome.UNREACHABLE)
+            .isEqualTo(SavedTokenGuard.Outcome.HTTP_ANSWERED(500))
     }
 
     @Test

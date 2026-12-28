@@ -99,6 +99,10 @@
     <string name="settings_token_no_previous">%1$s token rejected — no previous, enter one</string>
     <string name="settings_token_rollback_failed">%1$s token rejected — rollback failed</string>
     <string name="settings_token_unverified">%1$s token not verified (offline) — saved</string>
+    <!-- #338: a server that answered without proving the token (404/405 on a
+         server without /models, 400, 429, 5xx, modelless LLM listing) names
+         the HTTP status instead of claiming "offline". -->
+    <string name="settings_token_http_unverified">%1$s token not verified (HTTP %2$d) — saved</string>
     <string name="token_valid">Token valid</string>
     <string name="token_invalid">Invalid token or no access</string>
     <plurals name="models_fetched">
@@ -106,6 +110,9 @@
         <item quantity="other">%1$d models loaded</item>
     </plurals>
     <string name="no_models_yet">No cached models — validate / fetch first</string>
+    <!-- #338: Validate & Fetch Models against an endpoint without /models
+         (404/405): the token is not the problem — the model list is missing. -->
+    <string name="model_list_unavailable">Model list unavailable (HTTP %1$d) — type the model</string>
     <string name="select_or_enter_model">Select or enter a model — a space shows all</string>
     <!-- #215 (F1): a typed model name outside the fetched list is saved with
          this non-blocking hint instead of a blocking field error. -->

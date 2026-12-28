@@ -17,7 +17,9 @@ import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.api.dto.ChatMessage
 import com.georgernstgraf.polishedrecognition.api.dto.ChatRequest
+import com.georgernstgraf.polishedrecognition.api.dto.ModelEntry
 import com.georgernstgraf.polishedrecognition.config.SttModelListPolicy
+import com.georgernstgraf.polishedrecognition.config.SttModelListPolicy.FetchResult
 import com.georgernstgraf.polishedrecognition.network.LocalNetworkGate
 import com.georgernstgraf.polishedrecognition.network.LocalNetworkPermission
 import kotlinx.coroutines.CoroutineScope
@@ -312,31 +314,43 @@ class ProvidersActivity : Activity() {
         scope.launch {
             try {
                 val result = fetchSttModels(baseUrl, token)
-                if (result.isSuccess) {
-                    val models = result.getOrThrow()
-                    settings.setSttModels(baseUrl, models)
-                    updateModelDropdown(sttModelDropdown, models)
-                    // #215 (F1): a typed model name is preserved across a fetch;
-                    // the preset default applies only to an EMPTY field.
-                    val currentPresetName = sttProviderDropdown.text.toString()
-                    val defaultModel = presets.findSttPreset(currentPresetName)?.default_model
-                    when (val update = SttModelListPolicy.modelFieldAfterFetch(
-                        sttModelDropdown.text.toString(), defaultModel, models
-                    )) {
-                        SttModelListPolicy.ModelFieldUpdate.Keep -> {}
-                        is SttModelListPolicy.ModelFieldUpdate.SetText ->
-                            sttModelDropdown.setText(update.text, false)
-                        SttModelListPolicy.ModelFieldUpdate.Clear -> sttModelDropdown.text.clear()
+                when (result) {
+                    is FetchResult.Success -> {
+                        val models = result.value
+                        settings.setSttModels(baseUrl, models)
+                        updateModelDropdown(sttModelDropdown, models)
+                        // #215 (F1): a typed model name is preserved across a fetch;
+                        // the preset default applies only to an EMPTY field.
+                        val currentPresetName = sttProviderDropdown.text.toString()
+                        val defaultModel = presets.findSttPreset(currentPresetName)?.default_model
+                        when (val update = SttModelListPolicy.modelFieldAfterFetch(
+                            sttModelDropdown.text.toString(), defaultModel, models
+                        )) {
+                            SttModelListPolicy.ModelFieldUpdate.Keep -> {}
+                            is SttModelListPolicy.ModelFieldUpdate.SetText ->
+                                sttModelDropdown.setText(update.text, false)
+                            SttModelListPolicy.ModelFieldUpdate.Clear -> sttModelDropdown.text.clear()
+                        }
+                        sttTokenField.error = null
+                        Toasts.short(this@ProvidersActivity, getString(R.string.token_valid))
+                        Toasts.show(
+                            this@ProvidersActivity,
+                            getResources().getQuantityString(R.plurals.models_fetched, models.size, models.size)
+                        )
                     }
-                    sttTokenField.error = null
-                    Toasts.short(this@ProvidersActivity, getString(R.string.token_valid))
-                    Toasts.show(
-                        this@ProvidersActivity,
-                        getResources().getQuantityString(R.plurals.models_fetched, models.size, models.size)
-                    )
-                } else {
-                    sttTokenField.error = result.exceptionOrNull()?.message
-                        ?: getString(R.string.token_invalid)
+                    // #338: no /models route is not a token error — say the list
+                    // is missing, leave the field clean, write no cache.
+                    is FetchResult.ListingUnavailable -> {
+                        sttTokenField.error = null
+                        Toasts.show(
+                            this@ProvidersActivity,
+                            getString(R.string.model_list_unavailable, result.code)
+                        )
+                    }
+                    is FetchResult.Failure -> {
+                        sttTokenField.error = result.detail
+                            ?: getString(R.string.token_invalid)
+                    }
                 }
             } catch (e: Exception) {
                 sttTokenField.error = e.message ?: getString(R.string.token_invalid)
@@ -368,41 +382,52 @@ class ProvidersActivity : Activity() {
         scope.launch {
             try {
                 val result = fetchLlmModels(baseUrl, token)
-                if (result.isSuccess) {
-                    val entries = result.getOrThrow()
-                    val models = entries.map { it.id }
-                    // #153: the capability vocabulary rides along — per model,
-                    // the effort list the provider communicated (absent when
-                    // it did not).
-                    val efforts = entries.mapNotNull { entry ->
-                        entry.capabilities?.reasoning?.effort
-                            ?.takeIf { it.isNotEmpty() }
-                            ?.let { entry.id to it }
-                    }.toMap()
-                    settings.setLlmModels(baseUrl, models, efforts)
-                    updateModelDropdown(llmModelDropdown, models)
-                    // #215 (F1): same preservation rule for the LLM model.
-                    val currentPresetName = llmProviderDropdown.text.toString()
-                    val defaultModel = presets.findLlmPreset(currentPresetName)?.default_model
-                    when (val update = SttModelListPolicy.modelFieldAfterFetch(
-                        llmModelDropdown.text.toString(), defaultModel, models
-                    )) {
-                        SttModelListPolicy.ModelFieldUpdate.Keep -> {}
-                        is SttModelListPolicy.ModelFieldUpdate.SetText ->
-                            llmModelDropdown.setText(update.text, false)
-                        SttModelListPolicy.ModelFieldUpdate.Clear -> llmModelDropdown.text.clear()
+                when (result) {
+                    is FetchResult.Success -> {
+                        val entries = result.value
+                        val models = entries.map { it.id }
+                        // #153: the capability vocabulary rides along — per model,
+                        // the effort list the provider communicated (absent when
+                        // it did not).
+                        val efforts = entries.mapNotNull { entry ->
+                            entry.capabilities?.reasoning?.effort
+                                ?.takeIf { it.isNotEmpty() }
+                                ?.let { entry.id to it }
+                        }.toMap()
+                        settings.setLlmModels(baseUrl, models, efforts)
+                        updateModelDropdown(llmModelDropdown, models)
+                        // #215 (F1): same preservation rule for the LLM model.
+                        val currentPresetName = llmProviderDropdown.text.toString()
+                        val defaultModel = presets.findLlmPreset(currentPresetName)?.default_model
+                        when (val update = SttModelListPolicy.modelFieldAfterFetch(
+                            llmModelDropdown.text.toString(), defaultModel, models
+                        )) {
+                            SttModelListPolicy.ModelFieldUpdate.Keep -> {}
+                            is SttModelListPolicy.ModelFieldUpdate.SetText ->
+                                llmModelDropdown.setText(update.text, false)
+                            SttModelListPolicy.ModelFieldUpdate.Clear -> llmModelDropdown.text.clear()
+                        }
+                        // The model text may be unchanged (watcher silent) while
+                        // the capability cache is not — always re-evaluate.
+                        updateReasoningRow()
+                        llmTokenField.error = null
+                        Toasts.show(
+                            this@ProvidersActivity,
+                            getResources().getQuantityString(R.plurals.models_fetched, models.size, models.size)
+                        )
                     }
-                    // The model text may be unchanged (watcher silent) while
-                    // the capability cache is not — always re-evaluate.
-                    updateReasoningRow()
-                    llmTokenField.error = null
-                    Toasts.show(
-                        this@ProvidersActivity,
-                        getResources().getQuantityString(R.plurals.models_fetched, models.size, models.size)
-                    )
-                } else {
-                    llmTokenField.error = result.exceptionOrNull()?.message
-                        ?: getString(R.string.token_invalid)
+                    // #338: same hint as STT — not a token error, no cache write.
+                    is FetchResult.ListingUnavailable -> {
+                        llmTokenField.error = null
+                        Toasts.show(
+                            this@ProvidersActivity,
+                            getString(R.string.model_list_unavailable, result.code)
+                        )
+                    }
+                    is FetchResult.Failure -> {
+                        llmTokenField.error = result.detail
+                            ?: getString(R.string.token_invalid)
+                    }
                 }
             } catch (e: Exception) {
                 llmTokenField.error = e.message ?: getString(R.string.token_invalid)
@@ -459,20 +484,22 @@ class ProvidersActivity : Activity() {
         }
     }
 
-    private suspend fun fetchLlmModels(baseUrl: String, token: String): Result<List<com.georgernstgraf.polishedrecognition.api.dto.ModelEntry>> =
+    private suspend fun fetchLlmModels(baseUrl: String, token: String): FetchResult<List<ModelEntry>> =
         withContext(Dispatchers.IO) {
+            testModelFetcher?.let { return@withContext it.fetchLlmModels(baseUrl, token) }
             try {
                 val api = app.getChatApi(baseUrl)
                 val response = api.listModelsSync("Bearer $token").execute()
                 if (response.isSuccessful && response.body() != null) {
-                    Result.success(response.body()!!.data)
+                    FetchResult.Success(response.body()!!.data)
                 } else {
-                    val detail = extractErrorDetail(response.errorBody())
-                    val msg = if (detail.isNotEmpty()) "HTTP ${response.code()}: $detail" else "HTTP ${response.code()}"
-                    Result.failure(Exception(msg))
+                    SttModelListPolicy.classifyFailure(
+                        code = response.code(),
+                        detail = extractErrorDetail(response.errorBody())
+                    )
                 }
             } catch (e: Exception) {
-                Result.failure(e)
+                FetchResult.Failure(e.message)
             }
         }
 
@@ -542,8 +569,9 @@ class ProvidersActivity : Activity() {
             }
         }
 
-    private suspend fun fetchSttModels(baseUrl: String, token: String): Result<List<String>> =
+    private suspend fun fetchSttModels(baseUrl: String, token: String): FetchResult<List<String>> =
         withContext(Dispatchers.IO) {
+            testModelFetcher?.let { return@withContext it.fetchSttModels(baseUrl, token) }
             try {
                 val api = app.getSttApi(baseUrl)
                 // #215: OpenRouter gets ?output_modalities=transcription with a
@@ -557,16 +585,19 @@ class ProvidersActivity : Activity() {
                 val response = attempt.response
                 if (response.isSuccessful && response.body() != null) {
                     val allModels = response.body()!!.data.map { it.id }
-                    Result.success(
+                    FetchResult.Success(
                         SttModelListPolicy.selectModels(allModels, attempt.transcriptionQuerySucceeded)
                     )
                 } else {
-                    val detail = extractErrorDetail(response.errorBody())
-                    val msg = if (detail.isNotEmpty()) "HTTP ${response.code()}: $detail" else "HTTP ${response.code()}"
-                    Result.failure(Exception(msg))
+                    // #338: a 404/405 on the final response (after the
+                    // OpenRouter fallback) is a missing /models route.
+                    SttModelListPolicy.classifyFailure(
+                        code = response.code(),
+                        detail = extractErrorDetail(response.errorBody())
+                    )
                 }
             } catch (e: Exception) {
-                Result.failure(e)
+                FetchResult.Failure(e.message)
             }
         }
 
@@ -629,8 +660,22 @@ class ProvidersActivity : Activity() {
         }
     }
 
-    private companion object {
+    /**
+     * #338: test seam for the model-list fetchers. Production leaves
+     * [testModelFetcher] `null` and uses the real Retrofit calls; tests replace
+     * it to drive the 404/405 and failure branches deterministically without
+     * sockets and reset it in `@After`.
+     */
+    internal interface ModelFetcher {
+        suspend fun fetchSttModels(baseUrl: String, token: String): FetchResult<List<String>>
+        suspend fun fetchLlmModels(baseUrl: String, token: String): FetchResult<List<ModelEntry>>
+    }
+
+    internal companion object {
         /** #246: the local-network dialog's request code. */
         const val RC_LOCAL_NETWORK = 43
+
+        /** #338: test override for [ModelFetcher]; `null` in production. */
+        internal var testModelFetcher: ModelFetcher? = null
     }
 }
