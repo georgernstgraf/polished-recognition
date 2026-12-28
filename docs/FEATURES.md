@@ -3,6 +3,8 @@
 Short, user-visible state of the app — extended by one sentence at every
 issue close (newest on top), maintained by the agent, never by the owner.
 
+- A server that answers without supporting `/models` (for example a local `whisper-server`) no longer gets its saved token called "offline": saving says the token was not verified (HTTP 404), and Validate & Fetch Models says that the model list is unavailable so you can keep your typed model name instead of seeing a token error. (2026-12-28, #338)
+
 - A dictation that fails to save is no longer saved silently: the Workbench shows one short toast ("Could not save the dictation") per visit, and a discarded dictation the keyboard keeps now says so instead of claiming it was saved. (2026-12-28, #341)
 
 - Damaged dictation files no longer vanish silently from the Workbench: they appear as a read-only damaged page in the ring with the reason and a Dismiss action (with confirmation), a parseable interrupted-save `.json.tmp` can be restored as a normal dictation, and a one-time notice on entering the Workbench tells you when a dictation could not be loaded. (2026-12-27, #339)

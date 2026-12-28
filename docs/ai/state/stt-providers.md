@@ -3,8 +3,8 @@ type: State
 title: Project State — STT, LLM and Providers
 description: Failure classification, uploads, provider behaviour.
 tags: [knowledge, state, stt-providers]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-28T12:00:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-28T12:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-28T10:17:29Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-28T10:17:29Z }
 sources: ["#206", "#153", "#224", "#215", "#338"]
 status: stable
 ---
@@ -13,13 +13,13 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
-## #338 — Endpoints without `/models`: `HTTP_ANSWERED`, model-list hint instead of token error (2026-12-28, implemented)
+## #338 — Endpoints without `/models`: `HTTP_ANSWERED`, model-list hint instead of token error (2026-12-28, implemented — CLOSED)
 
 - **Observation (issue report, local `whisper-server`):** the server serves only `POST /v1/audio/transcriptions` and answers `GET /v1/models` with HTTP 404. The app reported the saved token as "not verified (offline)" and Validate & Fetch Models put an HTTP 404 error on the token field.
 - **Token probe (owner decision F1, variant A):** `SavedTokenGuard.Outcome` is a sealed class with `VERIFIED`, `AUTH_REJECTED`, `HTTP_ANSWERED(status)` and `UNREACHABLE`. `classifyStatus` maps 2xx → `VERIFIED`, 401/403 → `AUTH_REJECTED`, `code <= 0` → `UNREACHABLE`, every other answered status (404/405/400/429/5xx/3xx) → `HTTP_ANSWERED(code)`; `HttpTokenProbe.classifyListingWithoutModel` maps 401/403 → `AUTH_REJECTED`, every other answer (incl. a 2xx listing without a model) → `HTTP_ANSWERED(code)`, so a 2xx listing is never `VERIFIED`. `messageFor` renders `settings_token_http_unverified` ("%1$s token not verified (HTTP %2$d) — saved") for `HTTP_ANSWERED`; `settings_token_unverified` ("… (offline) — saved") stays for `UNREACHABLE` only. The #278 matrix is unchanged: `verdict` rolls back and probes the predecessor only on `AUTH_REJECTED`; `HTTP_ANSWERED` keeps the token, and a predecessor probe answering `HTTP_ANSWERED` lands in the existing "previous restored, unverified" branch. `logVerdict` keeps the stable `outcome` names and adds `"httpStatus":<code>` for `HTTP_ANSWERED`.
 - **Validate & Fetch Models (owner decision F2):** `SttModelListPolicy.FetchResult` (`Success`/`ListingUnavailable`/`Failure`) with pure `isListingUnavailable(code)` (404/405) and `classifyFailure(code, detail)`. `ProvidersActivity.fetchSttModels` classifies the FINAL response after the STT-only one-shot OpenRouter fallback; `fetchLlmModels` classifies the direct listing the same way. `ListingUnavailable` clears the token-field error, writes no model cache (`setSttModels`/`setLlmModels`, so the learned `stt_response_format_json` knowledge stays), keeps the typed model name/dropdown and shows the toast `model_list_unavailable` ("Model list unavailable (HTTP %1$d) — type the model", 51 chars resolved) for STT and LLM. Other failures (401/403/5xx/network) keep the existing token-field error; early aborts and the `finally` re-enable are unchanged. No test transcription or other token confirmation without `/models`.
 - **Tests:** `SavedTokenGuardTest` (+ classification/404 pins/wording/verdict/modelless listing), `SettingsActivityTest` (HTTP_ANSWERED log/status pin, token kept), `SttModelListPolicyTest` (404/405 unavailable, other failures, OpenRouter fallback before classification), `ProvidersActivityTest` (`ProvidersActivity.ModelFetcher` seam: STT 404 no error/no cache, STT 401 keeps field error, LLM 404), `ToastTextPolicyTest` (both new strings in the 70-character budget; `resolved()` handles `%2$d`). `N5`: tapping the empty model field still says `no_models_yet` — accepted unchanged.
-- **Verification:** targeted classes green, forced full suite + lint green, `assembleRelease` warning-free, four docs gates green, grep gates, pre-push green; no version bump/release. **#337 expectation change:** against `whisper-server` the save toast now reads "Transcription token not verified (HTTP 404) — saved" instead of "… (offline) — saved".
+- **Verification:** targeted classes green, forced full suite + lint green (1799 tests, 0 failures, 12 skipped; lint "No issues found."), `assembleRelease` warning-free, four docs gates green, grep gates, pre-push green; post-flight forced filtered verification green (5 classes, 33 tasks executed); no version bump/release. **Pipeline:** plan-review 1/5 approved (4 non-blocking), code-review 1/5 approved (N1 cache assertions on an empty store, N2 predecessor `HTTP_ANSWERED`/throwing-probe pin gaps, N3 2xx unparsable body still throws to `UNREACHABLE`, N4 `RC_LOCAL_NETWORK` visibility); autonomous close; details in [decisions/stt-providers.md](../decisions/stt-providers.md) and [log.md](../log.md). **#337 expectation change:** against `whisper-server` the save toast now reads "Transcription token not verified (HTTP 404) — saved" instead of "… (offline) — saved".
 
 ## #215 Follow-up — `response_format` compatibility (2026-12-21, implemented — CLOSED on owner instruction)
 

@@ -12,6 +12,6 @@ carries the live status line, the focus and the pending list.
 * [ime-field.md](ime-field.md) - Project State — IME and the Target Field: The keyboard surface, its output control, the recording-red palette and the dictation transcript. (29 sections)
 * [session-lifecycle.md](session-lifecycle.md) - Project State — Session Lifecycle: Pause/resume/cancel, auto-start, rotation resilience, the journal and recovery. (19 sections)
 * [audio-pipeline.md](audio-pipeline.md) - Project State — Audio Pipeline: Capture and spooling, slicing and seams, compression, audio evidence and the forensic bundle. (16 sections)
-* [stt-providers.md](stt-providers.md) - Project State — STT, LLM and Providers: Failure classification, uploads, provider behaviour. (7 sections)
+* [stt-providers.md](stt-providers.md) - Project State — STT, LLM and Providers: Failure classification, uploads, provider behaviour. (8 sections)
 * [workbench.md](workbench.md) - Project State — Workbench: The Workbench pages, the entry model, the polish sites, the summary actions and the recovery surface. (42 sections)
 * [settings.md](settings.md) - Project State — Settings: The settings overview, the four category screens and the draft/apply save model. (10 sections)
