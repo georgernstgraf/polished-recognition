@@ -3,9 +3,9 @@ type: Decisions
 title: Decisions — STT, LLM and Providers
 description: Endpoint configuration, model listing, prompts, failure classification, retries, uploads, language handling and latency.
 tags: [knowledge, decisions, stt-providers]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-29T06:40:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-29T23:18:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-29T06:40:00Z }
-sources: ["#206", "#214", "#224", "#278", "#215", "#338", "#332"]
+sources: ["#206", "#214", "#224", "#278", "#215", "#338", "#332", "#346", "#347", "#349"]
 status: stable
 ---
 

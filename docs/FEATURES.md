@@ -3,6 +3,8 @@
 Short, user-visible state of the app — extended by one sentence at every
 issue close (newest on top), maintained by the agent, never by the owner.
 
+- Settings has a new "Debugging" entry: it holds the "Keep session audio for diagnostics" slider (moved from Advanced, where the config export and import remain) and a read-only log viewer that lists the retained session text files newest first and shows the file you tap — audio files are never listed or opened, and the viewer changes nothing on the device. (2026-12-29, #348)
+
 - The STT model list on OpenRouter no longer offers batch-only models that always fail. (2026-12-29, #349)
 
 - A dictation to a local STT server on your phone or your local network (for example a local `whisper-server` at `127.0.0.1`) now works without internet: in airplane mode the app no longer stops it with "Offline", while public providers still wait for a validated internet connection. (2026-12-28, #337)
