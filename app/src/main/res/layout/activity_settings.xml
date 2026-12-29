@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- #212: the Settings OVERVIEW — target language (write-through as always),
-     the four category sub-screens, the voice-keyboard setup and About.
+     the five category sub-screens, the voice-keyboard setup and About.
      There is deliberately NO Save button: leaving Settings (back on this
      screen) validates and applies the draft. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -81,7 +81,7 @@
 
         <View style="@style/SettingsDivider" />
 
-        <!-- The four category sub-screens (owner-approved order) -->
+        <!-- The five category sub-screens (owner-approved order) -->
         <Button
             android:id="@+id/category_providers"
             android:layout_width="match_parent"
@@ -144,6 +144,23 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/settings_category_advanced_desc"
+            android:textSize="12sp"
+            android:textColor="?android:attr/textColorTertiary"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="12dp" />
+
+        <Button
+            android:id="@+id/category_debugging"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_category_debugging"
+            style="@style/AppButton" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_category_debugging_desc"
             android:textSize="12sp"
             android:textColor="?android:attr/textColorTertiary"
             android:layout_marginStart="4dp"

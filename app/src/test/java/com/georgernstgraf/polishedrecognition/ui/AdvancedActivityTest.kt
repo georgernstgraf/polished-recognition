@@ -173,15 +173,6 @@ class AdvancedActivityTest {
         assertThat(DictationStore(context).loadAll()).hasSize(2)
     }
 
-    @Test
-    fun `retention slider edits land in the draft as the position`() {
-        val activity = launch()
-        val slider = activity.findViewById<android.widget.SeekBar>(R.id.evidence_retention_slider)
-        slider.progress = 4
-
-        assertThat(SettingsDraft.evidenceRetentionPosition).isEqualTo(4)
-    }
-
     // ------------------------------------------------- config transfer (#223)
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()

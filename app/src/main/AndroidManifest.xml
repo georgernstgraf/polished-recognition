@@ -60,7 +60,7 @@
             android:exported="false"
             android:theme="@style/Theme.PolishedRecognition.Plain" />
 
-        <!-- #212: the four Settings category sub-screens. -->
+        <!-- #212: the five Settings category sub-screens. -->
         <activity
             android:name=".ui.ProvidersActivity"
             android:exported="false"
@@ -78,6 +78,11 @@
 
         <activity
             android:name=".ui.AdvancedActivity"
+            android:exported="false"
+            android:theme="@style/Theme.PolishedRecognition.Plain" />
+
+        <activity
+            android:name=".ui.DebuggingActivity"
             android:exported="false"
             android:theme="@style/Theme.PolishedRecognition.Plain" />
 

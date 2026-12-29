@@ -8,9 +8,10 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
 /**
- * #317: the edge-to-edge inset treatment for the six Settings/Help screens
+ * #317: the edge-to-edge inset treatment for the seven Settings/Help screens
  * (`SettingsActivity`, `ProvidersActivity`, `PromptsActivity`,
- * `OutputControlActivity`, `AdvancedActivity`, `HelpActivity`).
+ * `OutputControlActivity`, `AdvancedActivity`, `DebuggingActivity`,
+ * `HelpActivity`).
  *
  * The arithmetic is the #169 Workbench pattern ([WorkbenchInsets] is the
  * template) applied to these screens; the rules are the same:
@@ -26,7 +27,7 @@ import androidx.core.view.WindowInsetsCompat
  * the bars stay opaque (the theme sets no bar colours; `Theme.DeviceDefault`
  * keeps its defaults), just like the Workbench.
  *
- * **Structure (review round 1, B1/B2):** the padded root of the five
+ * **Structure (review round 1, B1/B2):** the padded root of the six
  * scrollable screens is a `FrameLayout` (`*_root`) that carries the insets
  * padding, with the `ScrollView` `match_parent` inside. The ScrollView
  * therefore shrinks to the real viewport instead of extending under the
@@ -84,7 +85,7 @@ object ActivityInsets {
 /**
  * #317: installs the Workbench edge-to-edge pattern on a Settings/Help
  * activity root ([root] is the padded root view: the `*_root` FrameLayout on
- * the five scrollable screens, the WebView on Help). Named
+ * the six scrollable screens, the WebView on Help). Named
  * `applyActivityInsets` to stay distinct from the Workbench's private
  * `applyEdgeToEdgeInsets()` until the two inset objects are merged.
  * [onInsetsApplied] runs after every padding update.

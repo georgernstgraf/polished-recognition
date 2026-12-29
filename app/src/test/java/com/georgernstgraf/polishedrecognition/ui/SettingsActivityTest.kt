@@ -71,7 +71,7 @@ class SettingsActivityTest {
     }
 
     @Test
-    fun `category buttons launch the four sub-screens in order`() {
+    fun `category buttons launch the five sub-screens in order`() {
         val activity = launch()
 
         activity.findViewById<Button>(R.id.category_providers).performClick()
@@ -86,6 +86,38 @@ class SettingsActivityTest {
         activity.findViewById<Button>(R.id.category_advanced).performClick()
         assertThat(Shadows.shadowOf(activity).nextStartedActivity.component?.className)
             .isEqualTo(AdvancedActivity::class.java.name)
+        activity.findViewById<Button>(R.id.category_debugging).performClick()
+        assertThat(Shadows.shadowOf(activity).nextStartedActivity.component?.className)
+            .isEqualTo(DebuggingActivity::class.java.name)
+    }
+
+    @Test
+    fun `the Advanced label is renamed and the Debugging label exists`() {
+        val app = RuntimeEnvironment.getApplication()
+        assertThat(app.getString(R.string.settings_category_advanced)).isEqualTo("Advanced")
+        assertThat(app.getString(R.string.settings_category_debugging)).isEqualTo("Debugging")
+        // The overview keeps the id `category_advanced` and shows the renamed string.
+        val overview = launch()
+        assertThat(overview.findViewById<Button>(R.id.category_advanced).text.toString())
+            .isEqualTo("Advanced")
+        assertThat(overview.findViewById<Button>(R.id.category_debugging).text.toString())
+            .isEqualTo("Debugging")
+        // The Advanced screen heading still uses the same string.
+        assertThat(layoutFile("activity_advanced.xml").readText())
+            .contains("android:text=\"@string/settings_category_advanced\"")
+        assertThat(layoutFile("activity_settings.xml").readText())
+            .contains("@+id/category_advanced")
+    }
+
+    private fun layoutFile(name: String): File {
+        var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        while (dir != null) {
+            if (File(dir, "src/main/res/layout").isDirectory) {
+                return File(dir, "src/main/res/layout/$name")
+            }
+            dir = dir.parentFile
+        }
+        throw AssertionError("cannot locate app/src/main/res/layout")
     }
 
     @Test
@@ -98,6 +130,7 @@ class SettingsActivityTest {
             PromptsActivity::class.java,
             OutputControlActivity::class.java,
             AdvancedActivity::class.java,
+            DebuggingActivity::class.java,
         )
         screens.forEach { activityClass ->
             val activity = launch(activityClass)

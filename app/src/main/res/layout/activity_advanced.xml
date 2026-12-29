@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- #212: Advanced / Debugging — the fragment geometry, FIFO depth,
-     compression, live-preview and audio-evidence sections moved here
-     verbatim from the old single-screen activity_settings.xml. -->
+<!-- #212: Advanced — the fragment geometry, FIFO depth, compression and
+     live-preview sections moved here verbatim from the old single-screen
+     activity_settings.xml. #348: the audio-evidence slider moved to
+     activity_debugging.xml. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/advanced_root"
@@ -174,42 +175,6 @@
             android:textColor="?android:attr/textColorTertiary"
             android:layout_marginStart="4dp"
             android:layout_marginBottom="8dp" />
-
-        <View style="@style/SettingsDivider" />
-
-        <!-- #142: audio-evidence retention — the 0→50-years log slider
-             (0 = "Keine Retention", complete off) -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/audio_evidence"
-            android:layout_marginStart="4dp"
-            android:layout_marginBottom="2dp" />
-
-        <SeekBar
-            android:id="@+id/evidence_retention_slider"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
-            android:layout_marginEnd="4dp" />
-
-        <TextView
-            android:id="@+id/evidence_retention_label"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:layout_marginStart="4dp"
-            android:layout_marginBottom="2dp" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/audio_evidence_hint"
-            android:textSize="12sp"
-            android:textColor="?android:attr/textColorTertiary"
-            android:layout_marginStart="4dp"
-            android:layout_marginBottom="16dp" />
 
         <View style="@style/SettingsDivider" />
 

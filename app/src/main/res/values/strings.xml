@@ -79,8 +79,14 @@
     <string name="settings_category_prompts_desc">System prompt, language clauses, reset to default</string>
     <string name="settings_category_output">Output Control</string>
     <string name="settings_category_output_desc">Line wrap and per-app line wrap</string>
-    <string name="settings_category_advanced">Advanced / Debugging</string>
-    <string name="settings_category_advanced_desc">Fragment geometry, FIFO depth, audio evidence, compression</string>
+    <string name="settings_category_advanced">Advanced</string>
+    <string name="settings_category_advanced_desc">Fragment geometry, FIFO depth, compression</string>
+    <string name="settings_category_debugging">Debugging</string>
+    <string name="settings_category_debugging_desc">Session audio retention and the log viewer</string>
+    <string name="debugging_logs_section">Logs</string>
+    <string name="debugging_log_retention_off_hint">Evidence retention is off — nothing is kept. Move the slider above to keep session files.</string>
+    <string name="debugging_log_empty">No retained sessions yet.</string>
+    <string name="debugging_log_truncated">Showing the end of a large file.</string>
     <!-- #212: the old "← save / back" (`save`) string was retired with the
          Save buttons themselves — leaving Settings saves via the draft. -->
     <string name="saved">Settings saved</string>

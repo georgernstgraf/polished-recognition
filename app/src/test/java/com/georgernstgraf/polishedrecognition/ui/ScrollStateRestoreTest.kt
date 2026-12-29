@@ -18,7 +18,7 @@ import java.io.File
 import javax.xml.parsers.SAXParserFactory
 
 /**
- * #329: the five Settings screens keep their scroll position across a
+ * #329: the six Settings screens keep their scroll position across a
  * recreation — the platform saves `ScrollY` for a `ScrollView` with an id, and
  * the Activity's view-hierarchy restore applies it after the content is built.
  *
@@ -63,6 +63,11 @@ class ScrollStateRestoreTest {
             AdvancedActivity::class.java,
             R.id.advanced_root, R.id.advanced_scroll,
             "activity_advanced.xml", "advanced_root", "advanced_scroll",
+        ),
+        Screen(
+            DebuggingActivity::class.java,
+            R.id.debugging_root, R.id.debugging_scroll,
+            "activity_debugging.xml", "debugging_root", "debugging_scroll",
         ),
     )
 

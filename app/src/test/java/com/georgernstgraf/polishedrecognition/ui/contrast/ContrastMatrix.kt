@@ -7,6 +7,7 @@ import android.view.View
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.ui.AdvancedActivity
 import com.georgernstgraf.polishedrecognition.ui.CrashDialogActivity
+import com.georgernstgraf.polishedrecognition.ui.DebuggingActivity
 import com.georgernstgraf.polishedrecognition.ui.PermissionTrampolineActivity
 import com.georgernstgraf.polishedrecognition.ui.OutputControlActivity
 import com.georgernstgraf.polishedrecognition.ui.ProvidersActivity
@@ -42,6 +43,7 @@ object ContrastMatrix {
     const val SCREEN_PROMPTS = "PromptsActivity"
     const val SCREEN_OUTPUT = "OutputControlActivity"
     const val SCREEN_ADVANCED = "AdvancedActivity"
+    const val SCREEN_DEBUGGING = "DebuggingActivity"
     const val SCREEN_WORKBENCH = "WorkbenchActivity"
     const val SCREEN_WORKBENCH_COLLAPSED_EMPTY = "WorkbenchActivity collapsed empty"
     const val SCREEN_WORKBENCH_PREVIEW = "WorkbenchActivity raw preview"
@@ -109,6 +111,7 @@ object ContrastMatrix {
             SCREEN_PROMPTS to { prompts(themeRes) },
             SCREEN_OUTPUT to { outputControl(themeRes) },
             SCREEN_ADVANCED to { advanced(themeRes) },
+            SCREEN_DEBUGGING to { debugging(themeRes) },
             SCREEN_WORKBENCH to { workbench(themeRes) },
             SCREEN_WORKBENCH_COLLAPSED_EMPTY to { workbenchCollapsedEmpty(themeRes) },
             SCREEN_WORKBENCH_PREVIEW to { workbenchPreview(themeRes) },
@@ -127,7 +130,7 @@ object ContrastMatrix {
         return Screen(SCREEN_SETTINGS, activity.findViewById(android.R.id.content))
     }
 
-    /** #212: the four Settings category sub-screens sit in the matrix too. */
+    /** #212: the five Settings category sub-screens sit in the matrix too. */
     private fun providers(themeRes: Int): Screen {
         val activity = launch(ProvidersActivity::class.java, themeRes)
         return Screen(SCREEN_PROVIDERS, activity.findViewById(android.R.id.content))
@@ -146,6 +149,12 @@ object ContrastMatrix {
     private fun advanced(themeRes: Int): Screen {
         val activity = launch(AdvancedActivity::class.java, themeRes)
         return Screen(SCREEN_ADVANCED, activity.findViewById(android.R.id.content))
+    }
+
+    /** #348: the Debugging screen — retention slider and the read-only log viewer. */
+    private fun debugging(themeRes: Int): Screen {
+        val activity = launch(DebuggingActivity::class.java, themeRes)
+        return Screen(SCREEN_DEBUGGING, activity.findViewById(android.R.id.content))
     }
 
     /** #169: the launcher screen — Raw/Polished fields, copy buttons, the LLM row. */

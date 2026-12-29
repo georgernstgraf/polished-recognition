@@ -29,14 +29,14 @@ import javax.xml.parsers.SAXParserFactory
  *     the drawable stays `<ripple>`-rooted with NO `<inset>`.
  *  3. Spacing: Advanced `config_export` marginBottom=8dp, `config_import`
  *     marginBottom=4dp with `config_hint` marginTop=4dp (8dp below the
- *     button, #322); the four Settings category descriptions carry
+ *     button, #322); the five Settings category descriptions carry
  *     marginTop=4dp (N2, owner-accepted 2026-12-21; 4dp stays); the Output
  *     Control preset row gives 8dp `layout_marginStart` to
  *     `wrap_120`/`wrap_200`/`wrap_off` and none to `wrap_80` (no marginEnd
  *     on the first three); `wrap_width_hint` marginBottom=8dp and
  *     `app_wrap_hint` marginTop=4dp (with the 4dp Forget wrapper
  *     marginBottom → 8dp total, #322).
- *  4. Vacuum guards: at least the 21 AppButton buttons, the four allow-listed
+ *  4. Vacuum guards: at least the 22 AppButton buttons, the five allow-listed
  *     leftover buttons and the four preset ids must actually be found.
  */
 class AppButtonPolicyTest {
@@ -154,15 +154,18 @@ class AppButtonPolicyTest {
         ).that(violations).isEmpty()
         assertWithMessage("the button scan collapsed — only $buttons Buttons found")
             .that(buttons).isAtLeast(25)
-        assertWithMessage("expected at least the 21 AppButton buttons (17 + 4 category), found $appButtons")
-            .that(appButtons).isAtLeast(21)
+        assertWithMessage("expected at least the 22 AppButton buttons (17 + 5 category), found $appButtons")
+            .that(appButtons).isAtLeast(22)
         assertWithMessage("the five allow-listed Workbench action-row buttons must exist")
             .that(allowedSeen).containsExactlyElementsIn(allowedWithoutAppButton)
     }
 
     @Test
-    fun `the four Settings category buttons wear AppButton`() {
-        for (id in listOf("category_providers", "category_prompts", "category_output", "category_advanced")) {
+    fun `the five Settings category buttons wear AppButton`() {
+        for (id in listOf(
+            "category_providers", "category_prompts", "category_output",
+            "category_advanced", "category_debugging",
+        )) {
             val element = elementIn("activity_settings.xml", id)
                 ?: throw AssertionError("activity_settings.xml is missing $id")
             assertWithMessage("Settings category button $id must wear @style/AppButton")
@@ -260,13 +263,14 @@ class AppButtonPolicyTest {
     @Test
     fun `Settings category descriptions carry marginTop 4dp (provisional, N2)`() {
         // PROVISIONAL (N2): the owner decides 4 vs 8dp on the device check; if 8dp
-        // wins, change the four TextViews and this pin together.
+        // wins, change the five TextViews and this pin together.
         val settings = parse(File(resDir(), "layout/activity_settings.xml"))
         for (desc in listOf(
             "settings_category_providers_desc",
             "settings_category_prompts_desc",
             "settings_category_output_desc",
             "settings_category_advanced_desc",
+            "settings_category_debugging_desc",
         )) {
             val view = settings.firstOrNull {
                 it.name == "TextView" && it.attributes["android:text"] == "@string/$desc"

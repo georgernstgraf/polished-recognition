@@ -11,23 +11,20 @@ import android.util.Log
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
-import android.widget.SeekBar
-import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.config.ConfigTransfer
-import com.georgernstgraf.polishedrecognition.config.EvidenceRetention
 import com.georgernstgraf.polishedrecognition.config.SttFragmentSizer
 import com.georgernstgraf.polishedrecognition.config.SttLatencyProfile
 import com.google.gson.JsonObject
 
 /**
- * #212: the Advanced / Debugging sub-screen — fragment geometry (#124), the
- * Workbench FIFO depth (#172), compression, the live-preview kill switch
- * (#205), the audio-evidence retention slider (#142) and the cross-app keep
- * checkbox (#219) and the plaintext config export/import (#223), moved
- * verbatim from the old single-screen SettingsActivity (the transfer is
- * new). Edits land in [SettingsDraft].
+ * #212: the Advanced sub-screen — fragment geometry (#124), the Workbench
+ * FIFO depth (#172), compression, the live-preview kill switch (#205), the
+ * cross-app keep checkbox (#219) and the plaintext config export/import
+ * (#223), moved verbatim from the old single-screen SettingsActivity (the
+ * transfer is new). Edits land in [SettingsDraft]. #348: the audio-evidence
+ * retention slider moved to [DebuggingActivity].
  */
 class AdvancedActivity : Activity() {
 
@@ -40,9 +37,6 @@ class AdvancedActivity : Activity() {
     private val crossAppKeepCheckbox: CheckBox by lazy { findViewById(R.id.cross_app_keep) }
     /** #327: duck other apps' audio instead of pausing it while capturing. */
     private val audioFocusDuckCheckbox: CheckBox by lazy { findViewById(R.id.audio_focus_duck) }
-    /** #142: the 0→50-years log slider (0 = no retention, complete off). */
-    private val evidenceRetentionSlider: SeekBar by lazy { findViewById(R.id.evidence_retention_slider) }
-    private val evidenceRetentionLabel: TextView by lazy { findViewById(R.id.evidence_retention_label) }
     private val sliceAutoCheckbox: CheckBox by lazy { findViewById(R.id.slice_auto) }
     private val sliceSecondsField: EditText by lazy { findViewById(R.id.slice_seconds) }
     private val searchAutoCheckbox: CheckBox by lazy { findViewById(R.id.search_auto) }
@@ -71,7 +65,6 @@ class AdvancedActivity : Activity() {
     private fun reloadFromStore() {
         silenceDraftWatchers = true
         loadToggles()
-        loadRetentionSlider()
         loadGlobalNumbers()
         loadFragmentGeometry()
         silenceDraftWatchers = false
@@ -95,17 +88,6 @@ class AdvancedActivity : Activity() {
         audioFocusDuckCheckbox.setOnCheckedChangeListener { _, checked ->
             if (!silenceDraftWatchers) draft.audioFocusDuck = checked
         }
-
-        evidenceRetentionSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
-                evidenceRetentionLabel.text = EvidenceRetention.labelFor(progress)
-                if (!silenceDraftWatchers) draft.evidenceRetentionPosition = progress
-            }
-
-            override fun onStartTrackingTouch(bar: SeekBar?) = Unit
-
-            override fun onStopTrackingTouch(bar: SeekBar?) = Unit
-        })
 
         // #124: the auto checkboxes own the fields — checked = locked, showing
         // the RESOLVED value in grey; unchecking keeps that value as the start.
@@ -151,14 +133,6 @@ class AdvancedActivity : Activity() {
         transcriptCheckbox.isChecked = SettingsValidation.imeTranscript(draft, settings)
         crossAppKeepCheckbox.isChecked = SettingsValidation.crossAppKeep(draft, settings)
         audioFocusDuckCheckbox.isChecked = SettingsValidation.audioFocusDuck(draft, settings)
-    }
-
-    /** #142: the retention slider — the label tracks the position. */
-    private fun loadRetentionSlider() {
-        evidenceRetentionSlider.max = EvidenceRetention.MAX_POSITION
-        val retentionPosition = SettingsValidation.evidenceRetentionPosition(draft, settings)
-        evidenceRetentionSlider.progress = retentionPosition
-        evidenceRetentionLabel.text = EvidenceRetention.labelFor(retentionPosition)
     }
 
     private fun loadGlobalNumbers() {

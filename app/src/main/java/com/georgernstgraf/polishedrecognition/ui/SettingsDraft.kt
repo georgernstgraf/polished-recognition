@@ -3,7 +3,7 @@ package com.georgernstgraf.polishedrecognition.ui
 /**
  * #212: the process-wide singleton holding the PENDING settings edits of the
  * current Settings visit. The single long SettingsActivity became an overview
- * plus four category sub-screens; nothing is written to `SettingsStore` while
+ * plus five category sub-screens; nothing is written to `SettingsStore` while
  * the user walks the sub-screens — every edit lands here, and the OVERVIEW's
  * back-exit (= leaving Settings entirely) validates the effective values and
  * applies the draft (`SettingsValidation`).
@@ -59,7 +59,7 @@ object SettingsDraft {
     /** Apps forgotten while the draft is open (the forget itself is write-through). */
     val appWrapForgotten = mutableSetOf<String>()
 
-    // ---- Advanced / Debugging (AdvancedActivity) ----
+    // ---- Advanced + Debugging (AdvancedActivity / DebuggingActivity) ----
     var sliceAuto: Boolean? = null
     var sliceSeconds: String? = null
     var searchAuto: Boolean? = null

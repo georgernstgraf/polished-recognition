@@ -20,7 +20,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * #317: the six Settings/Help activities wire the shared inset listener onto
+ * #317: the seven Settings/Help activities wire the shared inset listener onto
  * their root. The dispatch sequence proves the full contract: system bars
  * alone, system bars + IME together (IME wins the bottom), the IME gone again
  * (bottom returns to the system-bar value) and redispatch idempotency.
@@ -53,7 +53,7 @@ class SettingsInsetsTest {
     ) {
         val activity = Robolectric.buildActivity(activityClass).setup().get()
         val root = activity.findViewById<View>(rootId)
-        // #317 (review B1/B2): the padded root of the five scrollable screens
+        // #317 (review B1/B2): the padded root of the six scrollable screens
         // is a FrameLayout with the ScrollView match_parent inside, so the
         // viewport shrinks by the padding (and the platform's own bring-into-
         // view clears the IME for focus and caret).
@@ -99,6 +99,11 @@ class SettingsInsetsTest {
     @Test
     fun `AdvancedActivity applies the inset contract to its root`() {
         assertInsetSequence(AdvancedActivity::class.java, R.id.advanced_root)
+    }
+
+    @Test
+    fun `DebuggingActivity applies the inset contract to its root`() {
+        assertInsetSequence(DebuggingActivity::class.java, R.id.debugging_root)
     }
 
     @Test

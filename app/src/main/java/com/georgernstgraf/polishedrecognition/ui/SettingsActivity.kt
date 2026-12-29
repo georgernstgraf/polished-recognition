@@ -27,13 +27,14 @@ import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.config.CustomLanguages
 
 /**
- * #212: the Settings OVERVIEW. The one long screen became this hub plus four
+ * #212: the Settings OVERVIEW. The one long screen became this hub plus five
  * category sub-screens (`ProvidersActivity`, `PromptsActivity`,
- * `OutputControlActivity`, `AdvancedActivity`). What stays here:
+ * `OutputControlActivity`, `AdvancedActivity`, `DebuggingActivity`). What
+ * stays here:
  *
  *  - the target-language section (write-through as always — the IME writes
  *    the same field, so language commits are never deferred),
- *  - the four category buttons,
+ *  - the five category buttons,
  *  - `set_recognition_service` + the About section.
  *
  * There is NO Save button any more. Leaving Settings = back on THIS screen:
@@ -180,6 +181,9 @@ class SettingsActivity : Activity() {
         }
         findViewById<Button>(R.id.category_advanced).setOnClickListener {
             startActivity(Intent(this, AdvancedActivity::class.java))
+        }
+        findViewById<Button>(R.id.category_debugging).setOnClickListener {
+            startActivity(Intent(this, DebuggingActivity::class.java))
         }
     }
 
