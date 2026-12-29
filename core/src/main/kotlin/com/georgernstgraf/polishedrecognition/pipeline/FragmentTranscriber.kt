@@ -186,7 +186,6 @@ class FragmentTranscriber(
     data class Drained(
         val text: String,
         val language: String?,
-        val languageProbability: Float?,
         val chunkCount: Int,
         val chunkLengths: List<Int>,
         val failedIndex: Int? = null,
@@ -810,7 +809,6 @@ class FragmentTranscriber(
             "words" to SeamOverlap.wordCount(text),
             "chars" to text.length,
             "language" to trim.response.language,
-            "languageProbability" to trim.response.languageProbability,
             "seamForced" to fragment.seamForced,
             "uploadWithPreRoll" to trim.uploadWithPreRoll,
             "promptChars" to (prompt?.length ?: 0),
@@ -857,7 +855,6 @@ class FragmentTranscriber(
         return Drained(
             text = transcripts.values.map { it.text }.filter { it.isNotBlank() }.joinToString(" ").trim(),
             language = transcripts.values.firstOrNull { !it.language.isNullOrBlank() }?.language,
-            languageProbability = transcripts.values.firstOrNull { !it.language.isNullOrBlank() }?.languageProbability,
             chunkCount = (maxIndex ?: -1) + 1,
             chunkLengths = transcripts.values.map { it.text.length },
             failedIndex = lowestFailure?.key,

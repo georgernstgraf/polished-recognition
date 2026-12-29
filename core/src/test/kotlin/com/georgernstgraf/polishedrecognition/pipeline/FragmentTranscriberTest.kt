@@ -1086,6 +1086,8 @@ class FragmentTranscriberTest {
         assertThat(json).contains("\"fragment\":1")
         assertThat(json).contains("\"seamOverlapTokens\":2")
         assertThat(json).contains("\"words\":5")
+        // #349: the removed SttResponse field no longer lands in the evidence
+        assertThat(json).doesNotContain("languageProbability")
     }
 
     // ---- #182 durable journal --------------------------------------------

@@ -1399,7 +1399,6 @@ class VoiceSessionController(
     private fun FragmentTranscriber.Drained.toSttResult() = TranscriptionPipeline.SttResult(
         text = text,
         language = language,
-        languageProbability = languageProbability,
         chunkCount = chunkCount,
         chunkLengths = chunkLengths
     )

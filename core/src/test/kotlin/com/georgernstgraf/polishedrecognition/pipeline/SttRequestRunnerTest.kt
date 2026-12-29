@@ -900,7 +900,7 @@ class SttRequestRunnerTest {
     fun `a verbose_json 400 falls back once to json without backoff`() =
         kotlinx.coroutines.runBlocking {
             val knowledge = InMemoryResponseFormatKnowledge()
-            // json-shaped success: text only, no language/language_probability
+            // json-shaped success: text only, no language field
             val sent = mockSttRecording(
                 errorWithBody(400, openRouterFormatBody),
                 Response.success(SttResponse(text = "hallo welt"))
@@ -912,7 +912,6 @@ class SttRequestRunnerTest {
             val body = result.getOrThrow().response
             assertThat(body.text).isEqualTo("hallo welt")
             assertThat(body.language).isNull()
-            assertThat(body.languageProbability).isNull()
             assertThat(sent.map { it.responseFormat }).containsExactly("verbose_json", "json").inOrder()
             assertThat(delays).isEmpty()
             assertThat(knowledge.requiresJson(config.baseUrl, config.model)).isTrue()

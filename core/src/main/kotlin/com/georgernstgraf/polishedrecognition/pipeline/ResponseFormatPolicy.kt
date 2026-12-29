@@ -26,7 +26,7 @@ package com.georgernstgraf.polishedrecognition.pipeline
  */
 object ResponseFormatPolicy {
 
-    /** The default format: returns `text` plus `language`/`language_probability`. */
+    /** The default format: returns `text` plus `language`. */
     const val VERBOSE_JSON = "verbose_json"
 
     /** The fallback format: returns `text` only (no language fields). */

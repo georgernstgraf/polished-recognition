@@ -4,8 +4,7 @@ import com.google.gson.annotations.SerializedName
 
 data class SttResponse(
     @SerializedName("text") val text: String,
-    @SerializedName("language") val language: String? = null,
-    @SerializedName("language_probability") val languageProbability: Float? = null
+    @SerializedName("language") val language: String? = null
 )
 
 data class ChatResponse(

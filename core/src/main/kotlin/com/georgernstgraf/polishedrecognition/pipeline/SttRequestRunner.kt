@@ -87,7 +87,7 @@ import java.io.File
  * so two entries per request would halve the 9-slot depth of both streams.
  *
  * #215 (follow-up): the wire sends `response_format=verbose_json` by default
- * because it carries `language`/`language_probability` in one call. Some
+ * because it carries `language` in one call. Some
  * OpenAI-compatible models (observed: `meta/muse-voice-transcribe-1.0` on
  * OpenRouter) reject that value with HTTP 400 naming `response_format` /
  * `verbose_json`. On exactly that 400 — and only while the request actually
@@ -97,9 +97,8 @@ import java.io.File
  * for that pair sends `json` directly, across app restarts when the app
  * persists the knowledge (the app's `SettingsStore`). The alternate attempt
  * keeps the same prompt and audio; a prompt 400 then falls through the
- * runner's own prompt rung (#346). A `json` answer has no `language` /
- * `language_probability` — the pipeline treats them as absent like any
- * provider without them. Each completion record carries the `responseFormat`
+ * runner's own prompt rung (#346). A `json` answer has no `language` — the
+ * pipeline treats it as absent like any provider without it. Each completion record carries the `responseFormat`
  * it tried; `stt-upload` stays unchanged (field omitted).
  */
 class SttRequestRunner(

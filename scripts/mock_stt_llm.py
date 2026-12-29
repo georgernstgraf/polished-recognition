@@ -188,7 +188,6 @@ class Handler(BaseHTTPRequestHandler):
                 {
                     "text": str(config.get("transcript", DEFAULT_TRANSCRIPT)),
                     "language": "en",
-                    "language_probability": 0.99,
                 },
             )
             return

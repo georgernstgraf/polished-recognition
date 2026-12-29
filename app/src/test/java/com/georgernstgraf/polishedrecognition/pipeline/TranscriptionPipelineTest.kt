@@ -118,16 +118,6 @@ class TranscriptionPipelineTest {
             mockCall(Response.success(SttResponse(text = lincolnGermanText, language = null)))
     }
 
-    private fun mockSttSuccessWithLanguageProbability() {
-        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns
-            mockCall(Response.success(SttResponse(text = lincolnGermanText, language = "german", languageProbability = 0.87f)))
-    }
-
-    private fun mockSttSuccessIsoCodeWithProbability() {
-        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns
-            mockCall(Response.success(SttResponse(text = lincolnGermanText, language = "de", languageProbability = 0.99f)))
-    }
-
     private fun mockSttSuccessPadded() {
         every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns
             mockCall(Response.success(SttResponse(text = "  \n$lincolnGermanText\n  ", language = "german")))
@@ -806,7 +796,7 @@ class TranscriptionPipelineTest {
     @Test
     fun `stt-text log carries chunk evidence and language`() = runBlocking {
         settingsStore.rawMode = false
-        mockSttSuccessWithLanguageProbability()
+        mockSttSuccess()
         mockChatSuccess()
 
         val logDir = tmp.newFolder("sttlogs")
@@ -816,7 +806,7 @@ class TranscriptionPipelineTest {
         val sttLog = File(logDir, "stt-text.json").readText()
         assertThat(sttLog).contains("\"chunkCount\": 1")
         assertThat(sttLog).contains("\"language\": \"german\"")
-        assertThat(sttLog).contains("0.87")
+        assertThat(sttLog).doesNotContain("languageProbability")
         assertThat(sttLog).contains(lincolnGermanText.trim())
     }
 
@@ -895,9 +885,10 @@ class TranscriptionPipelineTest {
     }
 
     @Test
-    fun `source_language_clause maps ISO code to display name with probability`() = runBlocking {
+    fun `source_language_clause maps ISO code to display name`() = runBlocking {
         settingsStore.rawMode = false
-        mockSttSuccessIsoCodeWithProbability()
+        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns
+            mockCall(Response.success(SttResponse(text = lincolnGermanText, language = "de")))
 
         val requestSlot = slot<ChatRequest>()
         mockChatSuccessWithCapture(requestSlot)
@@ -905,21 +896,7 @@ class TranscriptionPipelineTest {
         pipeline.transcribe(listOf(lincolnFile))
 
         val systemMessage = requestSlot.captured.messages.find { it.role == "system" }?.content ?: ""
-        assertThat(systemMessage).contains("The Whisper service detected the recognized language as German with a probability of 99 percent.")
-    }
-
-    @Test
-    fun `source_language_clause uses probability when provider returns full name`() = runBlocking {
-        settingsStore.rawMode = false
-        mockSttSuccessWithLanguageProbability()
-
-        val requestSlot = slot<ChatRequest>()
-        mockChatSuccessWithCapture(requestSlot)
-
-        pipeline.transcribe(listOf(lincolnFile))
-
-        val systemMessage = requestSlot.captured.messages.find { it.role == "system" }?.content ?: ""
-        assertThat(systemMessage).contains("The Whisper service detected the recognized language as German with a probability of 87 percent.")
+        assertThat(systemMessage).contains("The STT service transcribed audio spoken in German.")
     }
 
     @Test

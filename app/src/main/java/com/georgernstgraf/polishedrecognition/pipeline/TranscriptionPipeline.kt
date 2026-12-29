@@ -50,7 +50,6 @@ class TranscriptionPipeline(
     data class SttResult(
         val text: String,
         val language: String? = null,
-        val languageProbability: Float? = null,
         val chunkCount: Int = 1,
         val chunkLengths: List<Int> = listOf(text.length)
     )
@@ -165,7 +164,6 @@ class TranscriptionPipeline(
                     chunkCount = raw.chunkCount,
                     chunkLengths = raw.chunkLengths,
                     language = raw.language,
-                    languageProbability = raw.languageProbability,
                     textLength = whisper.text.length,
                     text = whisper.text
                 )
@@ -176,8 +174,6 @@ class TranscriptionPipeline(
 
         val sourceLanguageClause = if (isLanguageUnknown(whisper.language)) {
             ""
-        } else if (whisper.languageProbability != null) {
-            "The Whisper service detected the recognized language as ${LanguageMapper.toDisplayName(whisper.language)} with a probability of ${Math.round(whisper.languageProbability * 100)} percent."
         } else {
             "The STT service transcribed audio spoken in ${LanguageMapper.toDisplayName(whisper.language)}."
         }
@@ -648,7 +644,6 @@ class TranscriptionPipeline(
     private suspend fun runStt(audioFiles: List<File>, config: SttProviderConfig): Result<SttResult> {
         val transcripts = mutableListOf<String>()
         var language: String? = null
-        var languageProbability: Float? = null
         audioFiles.forEachIndexed { index, audioFile ->
             val result = sttRunner.run(
                 audioFile = audioFile,
@@ -663,7 +658,6 @@ class TranscriptionPipeline(
             transcripts.add(body.text)
             if (language == null && !body.language.isNullOrBlank()) {
                 language = body.language
-                languageProbability = body.languageProbability
             }
         }
 
@@ -672,7 +666,6 @@ class TranscriptionPipeline(
             SttResult(
                 text = text,
                 language = language,
-                languageProbability = languageProbability,
                 chunkCount = audioFiles.size,
                 chunkLengths = transcripts.map { it.length }
             )
@@ -684,7 +677,6 @@ class TranscriptionPipeline(
         val chunkCount: Int,
         val chunkLengths: List<Int>,
         val language: String?,
-        val languageProbability: Float?,
         val textLength: Int,
         val text: String
     )
