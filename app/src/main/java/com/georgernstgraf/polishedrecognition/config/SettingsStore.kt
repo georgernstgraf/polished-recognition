@@ -7,7 +7,9 @@ import com.google.gson.Gson
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
-import com.georgernstgraf.polishedrecognition.pipeline.ResponseFormatKnowledge
+import com.georgernstgraf.polishedrecognition.pipeline.LearnedSttShape
+import com.georgernstgraf.polishedrecognition.pipeline.SttLadderKnowledge
+import com.georgernstgraf.polishedrecognition.pipeline.SttRequestShape
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
@@ -72,7 +74,7 @@ class SettingsStore(
      * `PolishedRecognitionApp`. Injectable so the Settings tests can pin it.
      */
     private val evidenceRetentionDefaultSeconds: Long = 0L
-) : ResponseFormatKnowledge {
+) : SttLadderKnowledge {
 
     private val appContext = context.applicationContext
     private val prefs =
@@ -561,11 +563,11 @@ class SettingsStore(
 
     fun setSttModels(baseUrl: String, models: List<String>) {
         setCachedModels(STT_MODEL_LISTS_KEY, baseUrl, models)
-        // #215 (follow-up): a successful model-list refresh for this STT
-        // endpoint resets its learned response-format capabilities — fresh
-        // provider data is the authority again. Other endpoints keep theirs;
-        // an LLM refresh (setLlmModels) does not touch STT knowledge.
-        clearResponseFormatKnowledge(baseUrl)
+        // #350: a successful model-list refresh for this STT endpoint resets
+        // its learned ladder knowledge (format and prompt, both dimensions) —
+        // fresh provider data is the authority again. Other endpoints keep
+        // theirs; an LLM refresh (setLlmModels) does not touch STT knowledge.
+        clearSttLadderKnowledge(baseUrl)
     }
 
     /**
@@ -775,66 +777,102 @@ class SettingsStore(
         prefs.edit { remove(STT_PROFILES_KEY) }
     }
 
-    // ---- #215 (follow-up): learned response-format capability ---------------
+    // ---- #350: learned STT request-shape knowledge ---------------------------
 
     /**
-     * The learned response-format capability, persisted APP-LOCAL in
-     * [SETTINGS_PREFS_NAME] (`MODE_PRIVATE`, not exported/shared): a JSON
-     * `Map<normalizedBaseUrl, List<modelId>>`. A model never changes its
-     * capabilities, so the knowledge survives process restarts; only a fresh
+     * #350: the learned ladder knowledge (format and prompt refusal per
+     * `(baseUrl, model)`), persisted APP-LOCAL in [SETTINGS_PREFS_NAME]
+     * (`MODE_PRIVATE`) under [STT_LADDER_KNOWLEDGE_KEY]: a JSON
+     * `Map<normalizedBaseUrl, Map<modelId, {responseFormat, promptRefused}>>`
+     * with nullable fields merged per dimension. A model's capabilities do
+     * not change, so the knowledge survives process restarts; a fresh
      * model-list refresh for that endpoint clears it
-     * ([clearResponseFormatKnowledge], called from [setSttModels]).
+     * ([clearSttLadderKnowledge], called from [setSttModels]). The old #215
+     * key `stt_response_format_json` is never read (no migration) and is
+     * removed with the first write of the new key.
      */
     @Synchronized
-    override fun requiresJson(baseUrl: String, model: String): Boolean {
+    override fun learned(baseUrl: String, model: String): LearnedSttShape {
         val key = normalizeBaseUrl(baseUrl)
-        if (key.isEmpty()) return false
-        return readResponseFormatKnowledge()[key]?.contains(model) == true
+        if (key.isEmpty()) return LearnedSttShape()
+        val entry = readSttLadderKnowledge()[key]?.get(model) ?: return LearnedSttShape()
+        return LearnedSttShape(
+            responseFormat = entry.responseFormat ?: SttRequestShape.VERBOSE_JSON,
+            promptRefused = entry.promptRefused ?: false
+        )
     }
 
-    /** Files one learned `(baseUrl, model)` pair (normalized URL key). */
     @Synchronized
-    override fun rememberJson(baseUrl: String, model: String) {
+    override fun promptRefused(baseUrl: String, model: String): Boolean =
+        learned(baseUrl, model).promptRefused
+
+    @Synchronized
+    override fun rememberFormat(baseUrl: String, model: String, responseFormat: String) {
+        rememberLadderEntry(baseUrl, model) { it.copy(responseFormat = responseFormat) }
+    }
+
+    @Synchronized
+    override fun rememberPromptRefused(baseUrl: String, model: String) {
+        rememberLadderEntry(baseUrl, model) { it.copy(promptRefused = true) }
+    }
+
+    /** Read-modify-write of one dimension of one `(baseUrl, model)` entry. */
+    private fun rememberLadderEntry(
+        baseUrl: String,
+        model: String,
+        merge: (StoredLadderEntry) -> StoredLadderEntry
+    ) {
         val key = normalizeBaseUrl(baseUrl)
         if (key.isEmpty()) return
-        val map = readResponseFormatKnowledge().toMutableMap()
-        val models = (map[key] ?: emptyList()).toMutableList()
-        if (model in models) return
-        models.add(model)
+        val map = readSttLadderKnowledge().toMutableMap()
+        val models = (map[key] ?: emptyMap()).toMutableMap()
+        models[model] = merge(models[model] ?: StoredLadderEntry())
         map[key] = models
-        prefs.edit { putString(STT_RESPONSE_FORMAT_JSON_KEY, gson.toJson(map)) }
-    }
-
-    /**
-     * #215 (follow-up): drops the learned response-format knowledge for ONE
-     * endpoint (the URL is normalized like the model cache, so `…/v1` and
-     * `…/v1/` hit the same entry). Other endpoints stay learned. No TTL —
-     * capabilities are static; a successful model-list refresh
-     * ([setSttModels]) is the reset.
-     */
-    @Synchronized
-    fun clearResponseFormatKnowledge(baseUrl: String) {
-        val key = normalizeBaseUrl(baseUrl)
-        val map = readResponseFormatKnowledge()
-        if (!map.containsKey(key)) return
-        val updated = map.toMutableMap().apply { remove(key) }
-        if (updated.isEmpty()) {
-            prefs.edit { remove(STT_RESPONSE_FORMAT_JSON_KEY) }
-        } else {
-            prefs.edit { putString(STT_RESPONSE_FORMAT_JSON_KEY, gson.toJson(updated)) }
+        prefs.edit {
+            putString(STT_LADDER_KNOWLEDGE_KEY, gson.toJson(map))
+            // #350: the old #215 key disappears on the first write of the new key.
+            remove(STT_RESPONSE_FORMAT_JSON_KEY)
         }
     }
 
-    /** Defensive read: corrupted JSON or null values read as empty. */
-    private fun readResponseFormatKnowledge(): Map<String, List<String>> {
-        val json = prefs.getString(STT_RESPONSE_FORMAT_JSON_KEY, null) ?: return emptyMap()
+    /**
+     * #350: drops the learned ladder knowledge (both dimensions) for ONE
+     * endpoint (the URL is normalized like the model cache, so `…/v1` and
+     * `…/v1/` hit the same entry). Other endpoints stay learned. No TTL — a
+     * successful model-list refresh ([setSttModels]) is the reset.
+     */
+    @Synchronized
+    fun clearSttLadderKnowledge(baseUrl: String) {
+        val key = normalizeBaseUrl(baseUrl)
+        val map = readSttLadderKnowledge()
+        if (!map.containsKey(key)) return
+        val updated = map.toMutableMap().apply { remove(key) }
+        if (updated.isEmpty()) {
+            prefs.edit { remove(STT_LADDER_KNOWLEDGE_KEY) }
+        } else {
+            prefs.edit { putString(STT_LADDER_KNOWLEDGE_KEY, gson.toJson(updated)) }
+        }
+    }
+
+    /** #350: one stored entry per model; both fields nullable (Gson nulls). */
+    private data class StoredLadderEntry(
+        val responseFormat: String? = null,
+        val promptRefused: Boolean? = null
+    )
+
+    /** Defensive read: corrupted JSON or null entries read as empty. */
+    private fun readSttLadderKnowledge(): Map<String, Map<String, StoredLadderEntry>> {
+        val json = prefs.getString(STT_LADDER_KNOWLEDGE_KEY, null) ?: return emptyMap()
         return try {
-            val parsed: Map<String, List<String>?>? = gson.fromJson(
+            val parsed: Map<String, Map<String, StoredLadderEntry?>?>? = gson.fromJson(
                 json,
-                object : TypeToken<Map<String, List<String>>>() {}.type
+                object : TypeToken<Map<String, Map<String, StoredLadderEntry>>>() {}.type
             )
-            parsed?.entries?.mapNotNull { (url, models) -> models?.let { url to it } }?.toMap()
-                ?: emptyMap()
+            parsed?.entries?.mapNotNull { (url, models) ->
+                models?.let { m ->
+                    url to m.entries.mapNotNull { (id, entry) -> entry?.let { id to it } }.toMap()
+                }
+            }?.toMap() ?: emptyMap()
         } catch (_: Throwable) {
             emptyMap()
         }
@@ -1103,7 +1141,10 @@ class SettingsStore(
         private const val STT_PROFILES_KEY = "stt_profiles"
         private const val STT_PROFILES_VERSION_KEY = "stt_profiles_version"
 
-        /** #215 (follow-up): learned `response_format=json` capabilities per endpoint. */
+        /** #350: learned STT ladder knowledge (format + prompt refusal) per endpoint. */
+        private const val STT_LADDER_KNOWLEDGE_KEY = "stt_ladder_knowledge"
+
+        /** #215 (follow-up) legacy key: never read, removed on the first #350 write. */
         private const val STT_RESPONSE_FORMAT_JSON_KEY = "stt_response_format_json"
 
         /**

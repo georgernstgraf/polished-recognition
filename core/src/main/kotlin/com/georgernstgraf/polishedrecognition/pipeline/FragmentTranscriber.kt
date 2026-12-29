@@ -153,7 +153,14 @@ class FragmentTranscriber(
      * dispatcher (main in production) so a listener may write to the editor
      * synchronously. `null` in tests that do not care.
      */
-    private val onDisplayChanged: ((text: String, pendingMarkers: Int) -> Unit)? = null
+    private val onDisplayChanged: ((text: String, pendingMarkers: Int) -> Unit)? = null,
+    /**
+     * #350: learned ladder knowledge — defaults to the runner's public
+     * instance, so the live path, the journal replay and the analyzer share
+     * one knowledge object by construction. The prompt is gated on
+     * `promptRefused(baseUrl, model)`.
+     */
+    private val ladderKnowledge: SttLadderKnowledge = sttRunner.ladderKnowledge
 ) {
 
     data class CommittedFragment(
@@ -261,15 +268,6 @@ class FragmentTranscriber(
     private val queued = ConcurrentHashMap.newKeySet<Int>()
 
     private val pendingAudioMs = AtomicLong()
-
-    /**
-     * Set when a provider rejects the Whisper `prompt` field with HTTP 400
-     * (#117): the runner retries that request without the prompt inside the
-     * same [SttRequestRunner.run] and reports `promptRefused` (#346); every
-     * later fragment of the session skips the prompt. Falls back gracefully
-     * on servers without prompt support.
-     */
-    @Volatile private var promptDisabled = false
 
     @Volatile private var worker: Job? = null
 
@@ -421,7 +419,6 @@ class FragmentTranscriber(
         queued.clear()
         seamEvidenceRecords.clear()
         pendingAudioMs.set(0)
-        promptDisabled = false
         blockedFailure = null
         pendingDrain?.cancel()
         pendingDrain = null
@@ -446,7 +443,9 @@ class FragmentTranscriber(
         // #128: the prompt is gated on the SAME seam decision as the
         // pre-roll (`stitched`, made by the preparer under the active
         // SeamPolicy) — prompt and pre-roll can never disagree.
-        val prompt = if (promptDisabled || !fragment.stitched) null
+        val prompt = if (ladderKnowledge.promptRefused(config.baseUrl, config.model) ||
+            !fragment.stitched
+        ) null
         else promptTail(transcripts[fragment.index - 1]?.text)
         // Acoustic pre-roll (#117 round 2): the upload is composed ONCE (the
         // echoed pre-roll is acoustic — it would appear on either attempt),
@@ -516,9 +515,6 @@ class FragmentTranscriber(
         }
         result.fold(
             onSuccess = { run ->
-                // #346: the runner already retried without the prompt; reading
-                // its report is all this caller does for the session flag.
-                if (run.promptRefused) promptDisabled = true
                 val response = run.response
                 // Trim BEFORE storing: the trimmed text feeds the next
                 // fragment's prompt AND its known tail — an untrimmed echo
@@ -568,9 +564,6 @@ class FragmentTranscriber(
             onFailure = { e ->
                 val ex = e as? SttRequestRunner.SttRequestException
                     ?: SttRequestRunner.SttRequestException(e.message ?: e.javaClass.simpleName)
-                // #346: a run that entered the prompt rung and failed
-                // afterwards still sets the session flag (today's behaviour).
-                if (ex.promptRefused) promptDisabled = true
                 failures[fragment.index] = ex
                 // #183/#75/#186: a rejected token, an exhausted budget or a
                 // session that ran out of network stops THIS session's
@@ -748,8 +741,9 @@ class FragmentTranscriber(
     /**
      * Trims the echoed pre-roll from a fragment's transcript (#117 round 2).
      * The pre-roll is ACOUSTIC — its words re-appear at the transcript start
-     * even when the text prompt is disabled, so the trim runs independent of
-     * [promptDisabled] and only when the upload actually carried a pre-roll
+     * even when the learned prompt refusal gates the prompt, so the trim runs
+     * independent of the text conditioning and only when the upload actually
+     * carried a pre-roll
      * (no pre-roll → no echo → trimming could only eat real repetitions).
      *
      * Matching is deliberately conservative against the previous fragment's

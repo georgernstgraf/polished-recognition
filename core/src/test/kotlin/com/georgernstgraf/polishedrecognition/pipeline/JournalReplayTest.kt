@@ -56,6 +56,7 @@ class JournalReplayTest {
         root = tmp.newFolder("journal")
         journal = FragmentJournal(root, now = { clock++ })
         runner = mockk()
+        every { runner.ladderKnowledge } returns InMemorySttLadderKnowledge()
     }
 
     private fun audio(name: String, bytes: Int = 96): File =
@@ -268,12 +269,14 @@ class JournalReplayTest {
     }
 
     @Test
-    fun `a provider rejecting the prompt is retried once without it`() = runBlocking {
-        // #346: real runner + mocked API — the prompt rung lives in the runner
+    fun `a provider rejecting the prompt retries without it and stores the transcript`() = runBlocking {
+        // #350: real runner + mocked API — the wording-independent ladder walks
+        // verbose+prompt 400 → json+prompt 400 → json without prompt 200.
         pending(0, prompt = "alter Text")
         val sent = mutableListOf<String?>()
         val api = recordingApi(
             sent,
+            promptRefusal(),
             promptRefusal(),
             Response.success(SttResponse(text = "text"))
         )
@@ -282,7 +285,7 @@ class JournalReplayTest {
             .replay(session)
             .getOrThrow()
 
-        assertThat(sent).containsExactly("alter Text", null).inOrder()
+        assertThat(sent).containsExactly("alter Text", "alter Text", null).inOrder()
         val record = journal.readRecord(session, 0)!!
         assertThat(record.state).isEqualTo(FragmentJournal.State.DONE.name)
         assertThat(record.sttTrimmed).isEqualTo("text")
@@ -297,6 +300,7 @@ class JournalReplayTest {
             val api = recordingApi(
                 sent,
                 promptRefusal(),
+                promptRefusal(),
                 Response.success(SttResponse(text = "eins")),
                 Response.success(SttResponse(text = "zwei"))
             )
@@ -307,9 +311,41 @@ class JournalReplayTest {
                 { config }
             ).replay(session).getOrThrow()
 
-            // fragment 0: prompt 400 → prompt-less retry → 200; fragment 1
-            // goes out without a prompt directly (session flag reported)
-            assertThat(sent).containsExactly("alter Text", null, null).inOrder()
+            // fragment 0: verbose+prompt 400 → json+prompt 400 → json no prompt
+            // 200 (learns the prompt as refused); fragment 1 goes out without
+            // a prompt directly because it asks the learned knowledge
+            assertThat(sent).containsExactly("alter Text", "alter Text", null, null).inOrder()
+            assertThat(result.replayedCount).isEqualTo(2)
+            assertThat(result.text).isEqualTo("eins zwei")
+        }
+
+    /**
+     * #350 guard (B1/N1): the replay is constructed exactly like production —
+     * no knowledge argument — and derives the runner's knowledge. With two
+     * separate objects record 1 would repeat the 400 walk.
+     */
+    @Test
+    fun `the second record sends no prompt and no 400 walk because the replay inherits the runner knowledge`() =
+        runBlocking {
+            pending(0, prompt = "erster Prompt")
+            pending(1, prompt = "zweiter Prompt")
+            val sent = mutableListOf<String?>()
+            val api = recordingApi(
+                sent,
+                promptRefusal(),
+                promptRefusal(),
+                Response.success(SttResponse(text = "eins")),
+                Response.success(SttResponse(text = "zwei"))
+            )
+
+            val result = JournalReplay(
+                journal,
+                SttRequestRunner(getSttApi = { api }, sleep = { }),
+                { config }
+            ).replay(session).getOrThrow()
+
+            assertThat(sent)
+                .containsExactly("erster Prompt", "erster Prompt", null, null).inOrder()
             assertThat(result.replayedCount).isEqualTo(2)
             assertThat(result.text).isEqualTo("eins zwei")
         }

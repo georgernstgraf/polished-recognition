@@ -49,13 +49,16 @@ import java.io.File
  * [SttFailure.LOCAL_NETWORK] failure — again without a request and without an
  * evidence record. Public and loopback targets always pass (fail-open).
  *
- * #346: the prompt rung lives in this runner too. A request that carried a
- * `prompt` and answers HTTP 400 is retried ONCE without the prompt (no
- * backoff, same `stt-upload` record, next attempt within [MAX_ATTEMPTS]); the
- * result reports [RunResult.promptRefused] (success) or
- * [SttRequestException.promptRefused] (a failure after the rung), and the
- * callers only read that flag for their per-session `promptDisabled` state.
- * The format rung keeps precedence when one 400 carries both signals.
+ * #346 / #350: both fallback rungs share ONE pure decision
+ * ([SttLadderPolicy]): any HTTP 400 classified TERMINAL steps the request
+ * shape down — wording-independent, format rung first (`verbose_json` →
+ * `json`), then the prompt rung (drop the prompt once on `json`). A rung
+ * retry costs no backoff, is the next attempt within [MAX_ATTEMPTS] and
+ * writes no knowledge; [SttLadderKnowledge] is written only when the request
+ * of that rung succeeds. The result reports [RunResult.promptRefused]
+ * (success) or [SttRequestException.promptRefused] (a failure after the
+ * prompt rung); the callers ask the knowledge whether the endpoint refuses
+ * prompts.
  *
  * Writes two evidence streams:
  * - `stt-upload.json` (unchanged #115 semantics): pre-send proof that the
@@ -86,20 +89,16 @@ import java.io.File
  * `stt-upload.json` entries: [RotatingJsonLogger] shifts history per call,
  * so two entries per request would halve the 9-slot depth of both streams.
  *
- * #215 (follow-up): the wire sends `response_format=verbose_json` by default
- * because it carries `language` in one call. Some
- * OpenAI-compatible models (observed: `meta/muse-voice-transcribe-1.0` on
- * OpenRouter) reject that value with HTTP 400 naming `response_format` /
- * `verbose_json`. On exactly that 400 — and only while the request actually
- * carried `verbose_json` — the runner switches ONCE to `json` (no backoff, the
- * retry costs the next attempt within [MAX_ATTEMPTS]) and remembers the
- * `(baseUrl, model)` pair in [responseFormatKnowledge]; every later request
- * for that pair sends `json` directly, across app restarts when the app
- * persists the knowledge (the app's `SettingsStore`). The alternate attempt
- * keeps the same prompt and audio; a prompt 400 then falls through the
- * runner's own prompt rung (#346). A `json` answer has no `language` — the
- * pipeline treats it as absent like any provider without it. Each completion record carries the `responseFormat`
- * it tried; `stt-upload` stays unchanged (field omitted).
+ * #215 (follow-up) / #350: the wire sends `response_format=verbose_json` by
+ * default because it carries `language` in one call. A provider that refuses
+ * it (HTTP 400) steps down to `json` via [SttLadderPolicy]; the runner starts
+ * from the learned format in [ladderKnowledge] for `(baseUrl, model)`, and
+ * learns a dimension only when the request of that rung succeeded (across app
+ * restarts when the app's `SettingsStore` persists it). The alternate attempt
+ * keeps the same prompt and audio. A `json` answer has no `language` — the
+ * pipeline treats it as absent like any provider without it. Each completion
+ * record carries the `responseFormat` it tried; `stt-upload` stays unchanged
+ * (field omitted).
  */
 class SttRequestRunner(
     private val getSttApi: (String) -> OpenAiSttApiService,
@@ -148,12 +147,15 @@ class SttRequestRunner(
      */
     private val canReach: (String) -> Boolean = { true },
     /**
-     * #215 (follow-up): learned `response_format` capabilities per
-     * `(baseUrl, model)`. Default is process-local ([InMemoryResponseFormatKnowledge])
-     * so every existing call site and test keeps compiling; the app passes its
-     * persistent `SettingsStore`.
+     * #350: learned request-shape knowledge per `(baseUrl, model)` (format and
+     * prompt refusal). Public because it is the structural sharing seam:
+     * `FragmentTranscriber` and `JournalReplay` default their own knowledge to
+     * this instance, so every production caller shares the runner's one
+     * object by construction. Default is process-local
+     * ([InMemorySttLadderKnowledge]); the app passes its persistent
+     * `SettingsStore`.
      */
-    private val responseFormatKnowledge: ResponseFormatKnowledge = InMemoryResponseFormatKnowledge(),
+    val ladderKnowledge: SttLadderKnowledge = InMemorySttLadderKnowledge(),
     /**
      * #346: wall-clock seam for the #148 latency pair. Defaults to the real
      * clock; tests inject a fake one to prove that the recorded window is the
@@ -273,10 +275,11 @@ class SttRequestRunner(
      * the previous fragment's transcript. Conditioned text is NOT echoed
      * into the output, so no join-side dedup is needed.
      *
-     * #346: a prompt-carrying request that answers HTTP 400 (any body) is
-     * retried once without the prompt — no sleep, no knowledge written, one
+     * #346 / #350: any HTTP 400 classified TERMINAL steps the request shape
+     * down via [SttLadderPolicy] — no sleep, no knowledge written, next
      * attempt within [MAX_ATTEMPTS]. The returned [RunResult] reports
-     * `promptRefused` and the wall clock of the successful attempt alone.
+     * `promptRefused` and the wall clock of the successful attempt alone; the
+     * learned shape is written only when the request of that rung succeeded.
      */
     suspend fun run(
         audioFile: File,
@@ -327,30 +330,21 @@ class SttRequestRunner(
 
         var lastFailure: SttRequestException? = null
         var waitedMs = 0L
-        // #215 (follow-up): start from `json` when this endpoint+model was
-        // already learned to reject `verbose_json`; otherwise the default.
-        var responseFormat = if (responseFormatKnowledge.requiresJson(config.baseUrl, config.model)) {
-            ResponseFormatPolicy.JSON
-        } else {
-            ResponseFormatPolicy.VERBOSE_JSON
-        }
-        // #346: the prompt rung — dropped once the provider refuses it.
+        // #350: start from the learned format for this endpoint+model; the
+        // runner does not consult prompt knowledge itself — the callers gate
+        // the prompt.
+        var responseFormat = ladderKnowledge.learned(config.baseUrl, config.model).responseFormat
         var effectivePrompt = prompt
         var promptRefused = false
+        // #350: the rung that produced the current shape. Reset only when a
+        // new rung fires; preserved across transient retries of the same shape.
+        var lastRung: Rung? = null
         var zeroBased = 0
         while (zeroBased < MAX_ATTEMPTS) {
             val attempt = zeroBased + 1
             val startedAt = System.nanoTime()
             val sentAtMs = nowMs()
             var retryAfter: Long? = null
-            // #215 (follow-up): set in the non-2xx branch when a verbose_json
-            // request is refused for its format — decided after the record is
-            // logged, acted on before the attemptsFor/backoff logic.
-            var formatFallback = false
-            // #346: set in the non-2xx branch when a prompted request is
-            // refused with HTTP 400 — acted on before the attemptsFor/backoff
-            // logic, like the format rung.
-            var promptFallback = false
             // The failure is the try-block's VALUE: `val` cannot be assigned
             // from both the try body and the catch clause (Kotlin's definite
             // assignment cannot prove exclusivity).
@@ -385,6 +379,18 @@ class SttRequestRunner(
                         if (durationMs != null) {
                             onCompletion?.invoke(Completion(config, mediaType, durationMs, elapsedMs, attempt))
                         }
+                        // #350: learn only the dimension of the rung whose
+                        // request succeeded; a first-attempt success learns
+                        // nothing, and no failure path writes knowledge.
+                        when (lastRung) {
+                            Rung.FORMAT -> ladderKnowledge.rememberFormat(
+                                config.baseUrl, config.model, responseFormat
+                            )
+                            Rung.PROMPT -> ladderKnowledge.rememberPromptRefused(
+                                config.baseUrl, config.model
+                            )
+                            null -> Unit
+                        }
                         return Result.success(RunResult(body, promptRefused, sentAtMs, receivedAtMs))
                     }
                     logCompletion(
@@ -410,16 +416,6 @@ class SttRequestRunner(
                         null, effectivePrompt, retryAfter, headers, providerError?.asMap(),
                         responseFormat = responseFormat
                     )
-                    // #215 (follow-up): a 400 naming response_format/verbose_json
-                    // while we sent verbose_json → one format switch to `json`.
-                    formatFallback = responseFormat == ResponseFormatPolicy.VERBOSE_JSON &&
-                        ResponseFormatPolicy.isUnsupportedVerboseJson(code, providerError, errorBody)
-                    // #346: the format rung wins when one 400 carries both
-                    // signals (verbose+prompt → json+prompt → json without
-                    // prompt); any other 400 on a prompted request drops the
-                    // prompt once.
-                    promptFallback = !formatFallback && code == 400 && effectivePrompt != null
-                    if (promptFallback) promptRefused = true
                     SttRequestException(
                         httpMessage(code, retryAfter, providerError),
                         httpCode = code,
@@ -455,24 +451,24 @@ class SttRequestRunner(
             }
             lastFailure = failure
 
-            // #215 (follow-up): the format switch is a NEXT ATTEMPT, not a
-            // backoff-worthy retry — it is remembered for `(baseUrl, model)`,
-            // carries no sleep, and still honours MAX_ATTEMPTS as the hard
-            // bound. It bypasses the TERMINAL-attempts=1 stop below; every
-            // other failure keeps the #183/#75 table untouched.
-            if (formatFallback) {
-                responseFormatKnowledge.rememberJson(config.baseUrl, config.model)
-                responseFormat = ResponseFormatPolicy.JSON
-                zeroBased += 1
-                continue
-            }
-
-            // #346: the prompt rung — drop the prompt for the NEXT ATTEMPT, no
-            // backoff, no knowledge written, inside the same MAX_ATTEMPTS
-            // bound. On the last allowed attempt the loop ends and returns
-            // this failure (promptRefused = true) with no further request.
-            if (promptFallback) {
-                effectivePrompt = null
+            // #350: one decision for both rungs — any HTTP 400 classified
+            // TERMINAL steps the request shape down: the rung is the NEXT
+            // ATTEMPT, not a backoff-worthy retry, it carries no sleep, writes
+            // no knowledge and still honours MAX_ATTEMPTS as the hard bound.
+            // It bypasses the TERMINAL-attempts=1 stop below; every other
+            // failure keeps the #183/#75 table untouched.
+            val current = SttRequestShape(responseFormat, effectivePrompt != null)
+            val next = SttLadderPolicy.next(current, failure.httpCode, failure.failure)
+            if (next != null) {
+                lastRung = if (next.responseFormat != current.responseFormat) Rung.FORMAT else Rung.PROMPT
+                responseFormat = next.responseFormat
+                effectivePrompt = if (next.prompt) prompt else null
+                if (lastRung == Rung.PROMPT) {
+                    promptRefused = true
+                    // #346: a failure returned after the prompt rung reports it,
+                    // including when the rung fires on the last allowed attempt.
+                    lastFailure = failure.withPromptRefused()
+                }
                 zeroBased += 1
                 continue
             }
@@ -494,6 +490,20 @@ class SttRequestRunner(
         }
         return Result.failure(lastFailure ?: SttRequestException("unknown STT failure"))
     }
+
+    /** #350: which rung produced the current request shape. */
+    private enum class Rung { FORMAT, PROMPT }
+
+    /** #350: the same failure carrying `promptRefused = true` (prompt rung ran). */
+    private fun SttRequestException.withPromptRefused(): SttRequestException =
+        if (promptRefused) this else SttRequestException(
+            message ?: "",
+            httpCode = httpCode,
+            failure = failure,
+            providerError = providerError,
+            headers = headers,
+            promptRefused = true
+        )
 
     /**
      * #183: the wait before the next attempt, or `null` when we must not

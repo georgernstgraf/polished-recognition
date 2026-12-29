@@ -252,18 +252,22 @@ class ReplayCommandTest {
 
         replay(bundles.path)
 
-        // #346: frag 0 (no prompt, 200), then the prompted composed arm → 400
-        // and the runner's one prompt-less retry → 200. The wire's file part
-        // is always named `audio.wav`; the arms are told apart by their bytes.
+        // #346/#350: frag 0 (no prompt, 200), then the prompted composed arm
+        // walks the wording-independent ladder: verbose+prompt 400 → json+prompt
+        // 400 → json without prompt 200. The wire's file part is always named
+        // `audio.wav`; the arms are told apart by their bytes.
         val bareBytes = String(byteArrayOf(1, 2, 3, 4), Charsets.ISO_8859_1)
-        assertEquals(3, requests.size)
+        assertEquals(4, requests.size)
         assertTrue(requests[0].contains(bareBytes))
         assertFalse(requests[0].contains("name=\"prompt\""))
         assertTrue(requests[1].contains(composedMarker))
         assertTrue(requests[1].contains("name=\"prompt\""))
         assertTrue(requests[1].contains("erste Antwort"))
         assertTrue(requests[2].contains(composedMarker))
-        assertFalse(requests[2].contains("name=\"prompt\""))
+        assertTrue(requests[2].contains("name=\"prompt\""))
+        assertTrue(requests[2].contains("erste Antwort"))
+        assertTrue(requests[3].contains(composedMarker))
+        assertFalse(requests[3].contains("name=\"prompt\""))
         // the prompted arm is recorded as an error, never as the un-prompted
         // text (which the fake server DID answer on the prompt-less retry)
         val json = File(tmp.root, "out/replay.json").readText()

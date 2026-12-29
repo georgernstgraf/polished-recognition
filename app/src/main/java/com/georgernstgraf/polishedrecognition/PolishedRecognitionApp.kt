@@ -317,10 +317,12 @@ open class PolishedRecognitionApp : Application() {
                 isOnline = isOnline,
                 // #246: Android 17's ACCESS_LOCAL_NETWORK gate.
                 canReach = canReach,
-                // #215 (follow-up): learned response_format capabilities,
-                // persisted app-local across restarts and reset when the
-                // model list for an endpoint is fetched again.
-                responseFormatKnowledge = settingsStore,
+                // #350: learned STT ladder knowledge (format and prompt
+                // refusal), persisted app-local across restarts and reset when
+                // the model list for an endpoint is fetched again. The ONE
+                // wiring point: FragmentTranscriber and JournalReplay default
+                // to this runner's instance.
+                ladderKnowledge = settingsStore,
                 // Per-provider latency profile feed (#116 Phase 2): every
                 // successful evidenced request is a (S, t) sample. The
                 // runner invokes this only on success with duration parsed.

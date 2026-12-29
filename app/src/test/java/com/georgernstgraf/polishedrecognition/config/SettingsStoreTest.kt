@@ -1,6 +1,8 @@
 package com.georgernstgraf.polishedrecognition.config
 
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
+import com.georgernstgraf.polishedrecognition.pipeline.LearnedSttShape
+import com.georgernstgraf.polishedrecognition.pipeline.SttRequestShape
 import com.google.common.truth.Truth.assertThat
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -346,49 +348,90 @@ class SettingsStoreTest {
         assertThat(store.getLlmModels("https://other.example.com")).isEmpty()
     }
 
-    // ---- #215 (follow-up): persisted response-format capability --------------
+    // ---- #350: persisted STT ladder knowledge --------------------------------
 
     @Test
-    fun `response format knowledge persists across store instances and normalizes urls`() {
-        store.rememberJson("https://OpenRouter.ai/api/v1", "meta/muse-voice-transcribe-1.0")
+    fun `ladder knowledge persists across store instances, normalizes urls and merges dimensions`() {
+        store.rememberFormat("https://OpenRouter.ai/api/v1", "meta/muse-voice-transcribe-1.0", SttRequestShape.JSON)
+        store.rememberPromptRefused("https://OpenRouter.ai/api/v1", "meta/muse-voice-transcribe-1.0")
 
-        assertThat(store.requiresJson("https://openrouter.ai/api/v1/", "meta/muse-voice-transcribe-1.0")).isTrue()
-        assertThat(store.requiresJson("https://openrouter.ai/api/v1", "meta/muse-voice-transcribe-1.0")).isTrue()
-        assertThat(store.requiresJson("https://openrouter.ai/api/v1/", "other-model")).isFalse()
-        assertThat(store.requiresJson("https://other.example/v1/", "meta/muse-voice-transcribe-1.0")).isFalse()
+        val expected = LearnedSttShape(SttRequestShape.JSON, promptRefused = true)
+        assertThat(store.learned("https://openrouter.ai/api/v1/", "meta/muse-voice-transcribe-1.0"))
+            .isEqualTo(expected)
+        assertThat(store.learned("https://openrouter.ai/api/v1", "meta/muse-voice-transcribe-1.0"))
+            .isEqualTo(expected)
+        assertThat(store.promptRefused("https://openrouter.ai/api/v1/", "meta/muse-voice-transcribe-1.0"))
+            .isTrue()
+        assertThat(store.learned("https://openrouter.ai/api/v1/", "other-model"))
+            .isEqualTo(LearnedSttShape())
+        assertThat(store.learned("https://other.example/v1/", "meta/muse-voice-transcribe-1.0"))
+            .isEqualTo(LearnedSttShape())
 
         // a fresh store (app/store restart) reads the persisted knowledge
         val fresh = freshStore()
-        assertThat(fresh.requiresJson("https://openrouter.ai/api/v1/", "meta/muse-voice-transcribe-1.0")).isTrue()
-        assertThat(settingsPrefs().getString("stt_response_format_json", null)).isNotNull()
+        assertThat(fresh.learned("https://openrouter.ai/api/v1/", "meta/muse-voice-transcribe-1.0"))
+            .isEqualTo(expected)
+        assertThat(settingsPrefs().getString("stt_ladder_knowledge", null)).isNotNull()
     }
 
     @Test
-    fun `setSttModels clears the response format knowledge only for that endpoint`() {
-        store.rememberJson("https://a.example/v1", "m1")
-        store.rememberJson("https://b.example/v1", "m2")
+    fun `rememberFormat and rememberPromptRefused merge without clearing the other dimension`() {
+        store.rememberPromptRefused("https://a.example/v1", "m1")
+        store.rememberFormat("https://a.example/v1", "m1", SttRequestShape.JSON)
+        assertThat(store.learned("https://a.example/v1", "m1"))
+            .isEqualTo(LearnedSttShape(SttRequestShape.JSON, promptRefused = true))
+
+        store.rememberFormat("https://a.example/v1", "m2", SttRequestShape.JSON)
+        store.rememberPromptRefused("https://a.example/v1", "m2")
+        assertThat(store.learned("https://a.example/v1", "m2"))
+            .isEqualTo(LearnedSttShape(SttRequestShape.JSON, promptRefused = true))
+    }
+
+    @Test
+    fun `setSttModels clears the ladder knowledge only for that endpoint`() {
+        store.rememberFormat("https://a.example/v1", "m1", SttRequestShape.JSON)
+        store.rememberPromptRefused("https://a.example/v1", "m1")
+        store.rememberFormat("https://b.example/v1", "m2", SttRequestShape.JSON)
+        store.rememberPromptRefused("https://b.example/v1", "m2")
 
         // the normalized URL variants hit the same endpoint entry
         store.setSttModels("https://A.example/v1/", listOf("m1"))
 
-        assertThat(store.requiresJson("https://a.example/v1", "m1")).isFalse()
-        assertThat(freshStore().requiresJson("https://a.example/v1", "m1")).isFalse()
-        assertThat(store.requiresJson("https://b.example/v1", "m2")).isTrue()
+        assertThat(store.learned("https://a.example/v1", "m1")).isEqualTo(LearnedSttShape())
+        assertThat(freshStore().learned("https://a.example/v1", "m1")).isEqualTo(LearnedSttShape())
+        assertThat(store.learned("https://b.example/v1", "m2"))
+            .isEqualTo(LearnedSttShape(SttRequestShape.JSON, promptRefused = true))
     }
 
     @Test
-    fun `LLM model refresh keeps STT response format knowledge`() {
-        store.rememberJson("https://same.example/v1", "m1")
+    fun `LLM model refresh keeps STT ladder knowledge`() {
+        store.rememberFormat("https://same.example/v1", "m1", SttRequestShape.JSON)
+        store.rememberPromptRefused("https://same.example/v1", "m1")
         store.setLlmModels("https://same.example/v1", listOf("llm-model"))
-        assertThat(store.requiresJson("https://same.example/v1", "m1")).isTrue()
+        assertThat(store.learned("https://same.example/v1", "m1"))
+            .isEqualTo(LearnedSttShape(SttRequestShape.JSON, promptRefused = true))
     }
 
     @Test
-    fun `corrupted response format knowledge reads as empty and can be rewritten`() {
-        settingsPrefs().edit().putString("stt_response_format_json", "not json{").commit()
-        assertThat(store.requiresJson("https://a.example/v1", "m1")).isFalse()
-        store.rememberJson("https://a.example/v1", "m1")
-        assertThat(store.requiresJson("https://a.example/v1", "m1")).isTrue()
+    fun `corrupted ladder knowledge reads as empty and can be rewritten`() {
+        settingsPrefs().edit().putString("stt_ladder_knowledge", "not json{").commit()
+        assertThat(store.learned("https://a.example/v1", "m1")).isEqualTo(LearnedSttShape())
+        store.rememberFormat("https://a.example/v1", "m1", SttRequestShape.JSON)
+        assertThat(store.learned("https://a.example/v1", "m1").responseFormat)
+            .isEqualTo(SttRequestShape.JSON)
+    }
+
+    @Test
+    fun `the old response format key is ignored on read and removed on the first write`() {
+        settingsPrefs().edit()
+            .putString("stt_response_format_json", """{"https://a.example/v1/":["m1"]}""")
+            .commit()
+        assertThat(store.learned("https://a.example/v1", "m1")).isEqualTo(LearnedSttShape())
+
+        store.rememberFormat("https://a.example/v1", "m1", SttRequestShape.JSON)
+        assertThat(settingsPrefs().getString("stt_response_format_json", null)).isNull()
+        assertThat(store.learned("https://a.example/v1", "m1").responseFormat)
+            .isEqualTo(SttRequestShape.JSON)
     }
 
     // ---- #153: the reasoning-effort capability cache --------------------------

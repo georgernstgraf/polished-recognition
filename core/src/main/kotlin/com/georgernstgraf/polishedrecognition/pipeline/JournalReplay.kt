@@ -61,7 +61,14 @@ class JournalReplay(
      * live dictation — a recovery re-run must never compete with the
      * latency-critical live path for the same provider. Default: no gate.
      */
-    private val beforeFragment: suspend (fragmentIndex: Int) -> Unit = {}
+    private val beforeFragment: suspend (fragmentIndex: Int) -> Unit = {},
+    /**
+     * #350: learned ladder knowledge — defaults to the runner's public
+     * instance, so the recovery re-run and the live path share one knowledge
+     * object by construction. The recorded prompt is gated on
+     * `promptRefused(baseUrl, model)`.
+     */
+    private val ladderKnowledge: SttLadderKnowledge = runner.ladderKnowledge
 ) {
 
     /** [processed] of [total] fragments handled (spliced or replayed). */
@@ -104,10 +111,6 @@ class JournalReplay(
 
         val texts = HashMap<Int, String>()
         var replayed = 0
-        // #117/#346: the runner retries a prompt-refusing 400 without the
-        // prompt; this run only stops sending prompts for the rest of the
-        // session once `promptRefused` was reported.
-        var promptDisabled = false
 
         records.forEachIndexed { position, record ->
             val stored = record.sttTrimmed?.takeIf { record.state == FragmentJournal.State.DONE.name }
@@ -128,7 +131,9 @@ class JournalReplay(
             // anchor. Contiguous indices are the norm; using the previous
             // RECORD keeps a sparse session honest.
             val knownTail = records.getOrNull(position - 1)?.let { texts[it.index] }
-            val prompt = if (promptDisabled || record.stitched == false) null else record.prompt
+            val prompt = if (ladderKnowledge.promptRefused(config.baseUrl, config.model) ||
+                record.stitched == false
+            ) null else record.prompt
 
             beforeFragment(record.index)
             val attempt = runner.run(
@@ -139,12 +144,6 @@ class JournalReplay(
                 sessionId = sessionId,
                 fragmentIndex = record.index
             )
-            attempt.onSuccess { if (it.promptRefused) promptDisabled = true }
-            attempt.onFailure { error ->
-                val failure = error as? SttRequestRunner.SttRequestException
-                if (failure?.promptRefused == true) promptDisabled = true
-            }
-
             val response = attempt.getOrElse { error ->
                 val failure = error as? SttRequestRunner.SttRequestException
                     ?: SttRequestRunner.SttRequestException(
