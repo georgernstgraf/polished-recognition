@@ -13,6 +13,11 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-29: #349 — honest SttResponse (language_probability removed) and :batch filter
+
+- **Honest `SttResponse`.** `SttResponse` declares only `text` and `language`; `languageProbability` (`language_probability`) is removed from the DTO, the seam evidence (`stt-fragment.json`) and `stt-text.json` (`SttLog`), `FragmentTranscriber.Drained`, `TranscriptionPipeline.SttResult` and `VoiceSessionController.toSttResult`. Gson ignores unknown members, so a provider that still sends the field keeps parsing. `{{source_language_clause}}` keeps the single sentence "The STT service transcribed audio spoken in <Name>." (already what `strings.xml` documents); the probability variant is gone and no prompt is migrated.
+- **`:batch` filter.** `SttModelListPolicy.isSyncUsable(id)` is `!id.endsWith(":batch")` (exact, case-sensitive suffix, every host); applied in `selectModels` on both branches (also the fallback-to-all) and in `SettingsStore.getSttModels` at read time, so cached lists on existing installs stop offering the four OpenRouter sync-404 ids without a re-fetch. The stored JSON cache stays unchanged. The mock server `scripts/mock_stt_llm.py` no longer returns the field; `scripts/stt-probe/**`, `samples/results/**` and `docs/research/**` stay untouched (measured data).
+
 ## 2026-12-29: #346 — the prompt rung moves into SttRequestRunner
 
 - **One request path, both rungs in the runner.** The format rung (#215 follow-up) and the prompt rung (#117) both live in `SttRequestRunner.run`: a prompted request answering any HTTP 400 is retried once without the prompt — no backoff, no knowledge written, next attempt within the shared `MAX_ATTEMPTS = 3`. When one 400 carries both signals the format rung wins (`verbose+prompt → json+prompt → json without prompt`). `run` returns `Result<SttRequestRunner.RunResult>` (`response`, `promptRefused`, `sentAtMs`, `receivedAtMs`); `SttRequestException` carries `promptRefused: Boolean = false` for a failure after the rung, so the callers (`FragmentTranscriber`, `JournalReplay`) only read the flag for their per-session `promptDisabled` and keep one `run` call per fragment.
