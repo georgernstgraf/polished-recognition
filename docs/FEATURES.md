@@ -3,6 +3,8 @@
 Short, user-visible state of the app — extended by one sentence at every
 issue close (newest on top), maintained by the agent, never by the owner.
 
+- Settings → Debugging has a read-only panel that explains the automatic fragment size and search window: it names the STT endpoint, model and encoding, shows the mode (auto or manual) and the value auto resolves to, and the measured basis — sample count (auto starts at 12 samples), fitted latency line, encode rate and seam counters since the last step. (2026-12-29, #351)
+
 - When a provider refuses the response format or the prompt, the app now finds a working request shape without depending on the provider's error wording, and remembers the working shape for that endpoint and model — across app starts and until the model list is refreshed. (2026-12-29, #350)
 
 - Settings has a new "Debugging" entry: it holds the "Keep session audio for diagnostics" slider (moved from Advanced, where the config export and import remain) and a read-only log viewer that lists the retained session text files newest first and shows the file you tap — audio files are never listed or opened, and the viewer changes nothing on the device. (2026-12-29, #348)

@@ -72,8 +72,9 @@ p{margin:0;}
 <h1>Settings &amp; Debugging</h1>
 <p class="lede">Two pictures of the Settings surface: the overview with its five
 category buttons — the renamed <b>Advanced</b> and the new <b>Debugging</b> — and
-the Debugging screen with the evidence-retention slider and the read-only log
-viewer. The code in <code>app/src/main/res/layout/</code> is the truth.</p>
+the Debugging screen with the read-only panel for the automatic fragment size
+and search window, the evidence-retention slider and the read-only log viewer.
+The code in <code>app/src/main/res/layout/</code> is the truth.</p>
 
 <label class="switch"><input type="checkbox" id="dark"> dark</label>
 <a class="back" href="index.html">← Gallery</a>
@@ -96,7 +97,7 @@ viewer. The code in <code>app/src/main/res/layout/</code> is the truth.</p>
       <p class="desc">Fragment geometry, FIFO depth, compression</p>
 
       <button data-id="category_debugging">Debugging</button>
-      <p class="desc last">Session audio retention and the log viewer</p>
+      <p class="desc last">Automatic fragment values, session audio retention and the log viewer</p>
 
       <div class="divider"></div>
 
@@ -107,6 +108,24 @@ viewer. The code in <code>app/src/main/res/layout/</code> is the truth.</p>
   <screen data-id="debugging_root">
     <div data-id="debugging_scroll">
       <h2>Debugging</h2>
+
+      <h2 data-id="debugging_geometry_section">Automatic fragment size and search window</h2>
+      <p class="note">Mockup note: the no-provider hint and the cause note are mutually exclusive
+      runtime states — they are shown together here so every block is visible in one picture.</p>
+      <p class="hint" data-id="debugging_geometry_key">STT endpoint: https://api.groq.com/openai/v1/ · Model: whisper-large-v3-turbo · Encoding: audio/ogg</p>
+      <p class="off" data-id="debugging_geometry_no_provider">No STT provider configured</p>
+      <p class="off" data-id="debugging_geometry_note">Not enough measurements yet — auto starts after 12 samples.</p>
+      <p class="label" data-id="debugging_geometry_slice_mode">Fragment size (slice): auto</p>
+      <p class="value" data-id="debugging_geometry_slice_auto">Auto chooses: 20 s</p>
+      <p class="hint" data-id="debugging_geometry_samples">Samples: 14</p>
+      <p class="hint" data-id="debugging_geometry_fit">Fit: t(S) = 0.060 + 0.020·S s / s</p>
+      <p class="hint" data-id="debugging_geometry_encode_rate">Encode rate: 7.9 %/s</p>
+      <p class="label" data-id="debugging_geometry_search_mode">Search window: auto</p>
+      <p class="value" data-id="debugging_geometry_search_auto">Auto chooses: 30 %</p>
+      <p class="hint" data-id="debugging_geometry_search_basis">Search window in effect: 30 %</p>
+      <p class="hint" data-id="debugging_geometry_seams">Seams since last step: 3 (1 forced; step after 12)</p>
+
+      <div class="divider"></div>
 
       <p class="label">Keep session audio for diagnostics</p>
       <div class="slider" data-id="evidence_retention_slider"><span class="slider-thumb"></span></div>

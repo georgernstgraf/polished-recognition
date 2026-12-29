@@ -3,9 +3,9 @@ type: State
 title: Project State — Settings
 description: The settings overview, its five category screens and the draft/apply save model.
 tags: [knowledge, state, settings]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-29T22:00:00Z }
-sources: ["#348", "#329", "#327", "#322", "#317", "#314", "#223", "#219", "#212", "#153", "#214", "#215"]
-verified: { by: opencode/knowledge-persistence, at: 2026-12-29T22:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-30T12:00:00Z }
+sources: ["#351", "#348", "#329", "#327", "#322", "#317", "#314", "#223", "#219", "#212", "#153", "#214", "#215"]
+verified: { by: opencode/knowledge-persistence, at: 2026-12-30T12:00:00Z }
 status: stable
 ---
 
@@ -13,6 +13,14 @@ status: stable
 
 The settings surface as its own theme since #212 (the overview + the five category
 screens). Sections are verbatim, newest first.
+
+## #351 — Debugging panel: automatic fragment size and search window with their measured basis (2026-12-30, implemented)
+
+- **What:** read-only panel in `ui/DebuggingActivity.kt` (`activity_debugging.xml`) directly under the "Debugging" heading, before the audio-evidence block, ending with a `SettingsDivider`: section heading `debugging_geometry_section` ("Automatic fragment size and search window"); key line `debugging_geometry_key` (normalised endpoint · model · encoding = the `SttProviderProfile` key); no-provider hint `debugging_geometry_no_provider` with the basis rows hidden; cause note `debugging_geometry_note` chosen by cause (`NO_MEASUREMENTS` / `PARTIAL` / `NO_USABLE_LINE`), sample count visible in EVERY state (`debugging_geometry_samples`), the 12-sample gate passed as `SttLatencyProfile.MIN_SAMPLES` in `<plurals>` resources; slice block (`debugging_geometry_slice_mode`, `debugging_geometry_slice_auto`, bootstrap marked "(bootstrap)"); fit line `debugging_geometry_fit` (`Locale.ROOT`, `t(S) = a + b·S s / s`); encode rate `debugging_geometry_encode_rate` (ratio × 100, one decimal, unit `%/s`, " (default)" when unmeasured); search block (`debugging_geometry_search_mode`, `debugging_geometry_search_auto`, `debugging_geometry_search_basis` "Search window in effect"); seam window `debugging_geometry_seams` (`seamsTotal − seamsTotalAtStep`, `seamsForced − seamsForcedAtStep`, step threshold `MIN_SEAM_SAMPLES`). Plain platform `TextView`s, theme attributes only; mode rule = manual iff the stored override is non-null (`SettingsValidation.sliceAuto`/`searchAuto`); no input, no listener, no draft or store write.
+- **Sizer accessors:** `SttFragmentSizer` gains `mediaType()` (single source of `"audio/ogg"`/`"audio/wav"`) and the ONE side-effect-free `resolve(): SizerSnapshot` (one store read: provider, mediaType, profile, fit, effective encode rate + measured flag, overrides, seam window, current/due/automatic search percentage, automatic slice — the due step is returned, not persisted). `sliceSeconds()` and `searchPercent()` keep today's behavior exactly; both persist a due step through one shared private helper with today's condition (no stored search override, provider/profile exists, 12+ seams in the window, `next != current`); override thresholds unchanged (`>= 1f`, `> 0`). The #351 review note 1 kept the write of `sliceSeconds()` (amended AFK decision 6).
+- **Report:** new pure `ui/AutoSizingReport` maps ONE `resolve()` snapshot — `BasisState` (`NO_MEASUREMENTS`/`PARTIAL`/`NO_USABLE_LINE`/`READY`), manual/auto/effective values, fit, encode rate, seam window, `encodeRateDisplay` (0.079 → `7.9`) — computes no fit/slice/percentage/seam window and writes nothing.
+- **Tests:** `SettingsStoreTest` +5 (manual search override keeps the slice at 45 % and persists nothing; `sliceSeconds()` alone anchors the due step at 35 % with `seamsTotalAtStep` = 12; `resolve()` returns due step/window without writing and `searchPercent()` anchors as before; slice override + no-provider snapshot); new `ui/AutoSizingReportTest` (6: no measurements, partial + gate wording, no usable line, auto ready with fit and encode-rate display `7.9 %/s`, manual overrides + normalised key + unconfigured, read-only pin `prefs().all` unchanged with a due step); `DebuggingActivityTest` +7 (no-measurements texts and key line, partial/no-fit notes, auto-ready fit/values, manual + auto values, provider-less hides basis, due-step open writes no preference key and shows 35 %, static layout id pin). Existing `SttLatencyProfileTest`/`SettingsStoreTest` sizer tests untouched.
+- **Docs:** `docs/design/ui/debugging.html` (new `data-id` blocks for all 13 ids, lede and description), `docs/design/ui/index.html` tile, `docs/design/ui/README.md` row, `docs/help.html` ("Settings & debugging" lead, new bullet, hint), `docs/FEATURES.md` sentence, `settings_category_debugging_desc`; `decisions/foundations.md` + router/`decisions/index.md` count (24 → 25), `ARCHITECTURE.md` category-screens row. No change to measurement, fit or auto-sizing; no version bump, no `adb`/device step in the worker.
 
 ## #348 — Debugging screen: split from Advanced, evidence slider, log viewer (2026-12-29, implemented)
 

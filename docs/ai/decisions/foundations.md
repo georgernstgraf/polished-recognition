@@ -12,6 +12,32 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-30: #351 — Debugging geometry panel reads one side-effect-free sizer snapshot
+
+AFK-run decision under epic #345. The Debugging screen gets a read-only panel
+for the two automatic values (fragment size / slice and search window %) with
+their measured basis: the active `SttProviderProfile` key (normalised STT
+endpoint, model, encoding), per setting the mode (auto or manual), the value
+auto resolves to now (also under a manual override), and the basis (samples,
+the fit `t(S) = a + b·S`, encode rate, search percentage, seam counters since
+the last step). **`SttFragmentSizer` gets one side-effect-free
+`resolve(): SizerSnapshot`** (one store read: provider, media type, profile,
+fit, effective encode rate + measured flag, overrides, seam window,
+current/due/automatic search percentage, automatic slice) plus `mediaType()`
+as the single source of `"audio/ogg"`/`"audio/wav"`; the panel calls only
+`resolve()` and writes nothing. **`sliceSeconds()` and `searchPercent()` keep
+today's behavior exactly** (`searchPercent()` the persisting entry; both share
+one private helper with today's write condition: no stored search override,
+provider/profile exists, 12+ seams in the window, `next != current`);
+`SttLatencyProfile.fit`, `chooseSlice`, `nextSearchPercent`, constants and
+persisted data are unchanged. A thin pure `ui/AutoSizingReport` maps the one
+snapshot (states `NO_MEASUREMENTS`/`PARTIAL`/`NO_USABLE_LINE`/`READY`,
+bootstrap fallbacks and "(bootstrap)" marker, `encodeRateDisplay` ratio × 100
+one decimal `Locale.ROOT`) and computes nothing of its own. Layout: plain
+platform `TextView`s under the Debugging heading before the evidence slider,
+ending in a `SettingsDivider`, theme attributes only, no inputs/listeners.
+`docs/design/ui/debugging.html` carries every new `data-id`.
+
 ## 2026-12-29: #348 — Debugging screen split from Advanced; read-only evidence log viewer
 
 AFK-run decision under epic #345. Settings gets a **fifth category screen,
