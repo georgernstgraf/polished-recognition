@@ -32,7 +32,8 @@ import java.io.FileOutputStream
  * must never fail a dictation session (callers log the failure).
  */
 class AudioEvidenceStore(
-    private val rootDir: File,
+    /** The evidence root; public since #348 so the Debugging viewer can list it read-only. */
+    val rootDir: File,
     /**
      * The user's retention horizon in seconds. Default = "keep forever"
      * (the store's own contract) — the APP wires the live user setting;
