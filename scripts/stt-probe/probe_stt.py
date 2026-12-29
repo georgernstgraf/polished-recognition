@@ -252,6 +252,19 @@ def request_with_retry(method, url, token=None, data=None, content_type=None,
         time.sleep(delay)
 
 
+def endpoint_call(oauth, method, url, token, **kwargs):
+    """Single-shot for OAuth entries, retry-aware for API keys.
+
+    An OAuth access value must never be re-sent by the 429 retry loop, so the
+    OAuth path bypasses ``request_with_retry`` and calls ``http_request``
+    exactly once: the positive control, plus the probe only when the control
+    answered 200 (the plan's N9 rule).
+    """
+    if oauth:
+        return http_request(method, url, token, **kwargs)
+    return request_with_retry(method, url, token, **kwargs)
+
+
 def error_class(status, error):
     if error:
         low = error.lower()
@@ -408,6 +421,11 @@ def base_record(run, provider, model=None, axis=None, encoding=None,
         "note": note,
     }
     record.update(extra)
+    # Central redaction on write: no caller can leak a secret through a text
+    # field, whatever it passed in (idempotent — already-redacted text stays).
+    for field_name in ("errorText", "controlErrorText"):
+        if record.get(field_name) is not None:
+            record[field_name] = redact(record[field_name])
     return record
 
 
@@ -661,15 +679,19 @@ def cmd_endpoints(args):
         oauth = kind == "oauth"
 
         # 1) mandatory positive control: GET {base}/models
-        control = request_with_retry("GET", models_url(provider), token,
-                                     timeout=args.timeout if args.timeout < CONTROL_TIMEOUT else CONTROL_TIMEOUT)
+        #    OAuth entries are single-shot (endpoint_call): no retry loop may
+        #    re-send the access value.
+        control = endpoint_call(
+            oauth, "GET", models_url(provider), token,
+            timeout=args.timeout if args.timeout < CONTROL_TIMEOUT else CONTROL_TIMEOUT)
         control_status = control["status"]
         control_text = redact(control["error"]) if control["error"] else extract_error_text(control["body"])
 
         # 2) probe: POST {base}/audio/transcriptions with a structurally
         #    invalid body (no file part, no model) — never a valid request.
-        #    For an OAuth entry the control call is the only allowed use of
-        #    the access value unless it answered 200.
+        #    For an OAuth entry the probe is sent ONLY when the control
+        #    answered 200 (the N9 rule); that is the second and last use of
+        #    the access value.
         probe_status = None
         probe_elapsed = None
         probe_text = None
@@ -677,8 +699,8 @@ def cmd_endpoints(args):
         if oauth and control_status != 200:
             note = "OAuth credential: probe skipped (control call not 200)"
         else:
-            probe = request_with_retry(
-                "POST", transcription_url(provider), token,
+            probe = endpoint_call(
+                oauth, "POST", transcription_url(provider), token,
                 data=b"", content_type="text/plain", timeout=CONTROL_TIMEOUT)
             probe_status = probe["status"]
             probe_elapsed = probe["elapsedMs"]
@@ -1329,6 +1351,13 @@ def cmd_limits(args):
 def cmd_snapshot(args):
     src = Path(args.from_dir)
     dst = Path(args.csv)
+    # register the exact secret values so the export can scrub them even from
+    # rows that were not written by base_record (hand-edited / older files)
+    try:
+        if AUTH_FILE.exists():
+            load_auth()
+    except Exception:
+        pass
     if not src.exists():
         raise SystemExit(f"{PROG}: snapshot source {src} does not exist")
     rows = 0
@@ -1352,7 +1381,10 @@ def cmd_snapshot(args):
                                               sort_keys=True, separators=(",", ":"))
                                    if rec.get(col) is not None else "")
                     elif col == "errorText":
-                        row.append(rec.get("errorText") or "")
+                        # second layer: redact again on export, even for rows
+                        # written by an older tool version or a hand-edited file
+                        val = rec.get("errorText")
+                        row.append(redact(val) if val else "")
                     elif col in ("httpStatus", "controlStatus", "elapsedMs",
                                  "bytes"):
                         val = rec.get(col)
@@ -1426,6 +1458,35 @@ def self_test():
         check("ledger-cumulative", abs(led.total - 0.25) < 1e-9)
         check("ledger-record-cumulative",
               abs(json.loads((tmp_path / "matrix.jsonl").read_text().splitlines()[0])["cumulativeCostUsd"] - 0.25) < 1e-9)
+        # central redaction: a secret seeded into error_text must never reach
+        # the JSONL row (B2: this used to be a vacuous check)
+        poisoned_rec = base_record("matrix", "openrouter", "m_secret",
+                                   axis="baseline_verbose", encoding="multipart",
+                                   format="wav", bytes_=100, duration_s=3.0,
+                                   params={}, http_status=400, elapsed_ms=5,
+                                   classification="http 400", error_class_="bad_request",
+                                   error_text=f"bad key {fake_secret} rejected",
+                                   cost=0.0, cost_source="none")
+        led.append("matrix.jsonl", poisoned_rec)
+        jsonl_text = (tmp_path / "matrix.jsonl").read_text(encoding="utf-8")
+        check("jsonl-no-secret-values", fake_secret not in jsonl_text)
+        check("jsonl-error-redacted", REDACTED in jsonl_text)
+        written = [json.loads(l) for l in jsonl_text.splitlines()]
+        check("jsonl-lead-total-still-025", abs(led.total - 0.25) < 1e-9)
+        # JSONL schema: required keys present, classification non-null,
+        # errorText <= TEXT_LIMIT
+        required = ["timestamp", "run", "provider", "host", "model", "axis",
+                    "encoding", "format", "bytes", "durationS", "params",
+                    "httpStatus", "elapsedMs", "classification", "errorClass",
+                    "errorText", "responseFields", "usageCostUsd", "costUsd",
+                    "costSource", "cumulativeCostUsd"]
+        check("jsonl-schema-keys",
+              all(all(k in row for k in required) for row in written))
+        check("jsonl-schema-classification",
+              all(row.get("classification") for row in written))
+        check("jsonl-schema-errortext-limit",
+              all(row.get("errorText") is None or len(row["errorText"]) <= TEXT_LIMIT + 1
+                  for row in written))
         # resume across runs: a fresh Ledger recovers the total from JSONL
         led2 = Ledger(tmp_path, 1.0)
         check("ledger-resume", abs(led2.total - 0.25) < 1e-9)
@@ -1436,20 +1497,29 @@ def self_test():
                                  duration_s=3.0, params={}, classification=NOT_MEASURED_BUDGET,
                                  cost=0.0, cost_source="none")
         led2.append("matrix.jsonl", budget_rec)
+        # second layer: a row that never passed base_record (hand-edited file /
+        # older tool version) still must not export its secret into the CSV
+        hand_row = {"timestamp": "2026-01-01T00:00:00Z", "run": "matrix",
+                    "provider": "openrouter", "model": "hand", "axis": "x",
+                    "classification": "http 400",
+                    "errorText": f"raw bad key {fake_secret} leaked", "costUsd": 0.0}
+        (tmp_path / "hand.jsonl").write_text(json.dumps(hand_row) + "\n", encoding="utf-8")
         csv_path = tmp_path / "out.csv"
         ns = argparse.Namespace(**{"from_dir": str(tmp_path), "csv": str(csv_path)})
         cmd_snapshot(ns)
         text = csv_path.read_text(encoding="utf-8")
         lines = text.splitlines()
         check("snapshot-header", lines[0].split(",")[0] == "timestamp" and "costUsd" in lines[0])
-        check("snapshot-rows", len(lines) == 3)
+        check("snapshot-rows", len(lines) == 5, str(len(lines)))
         check("snapshot-budget-label", "not measured (budget)" in text)
         parsed_rows = list(csv.DictReader(io.StringIO(text)))
         rf_idx = CSV_COLUMNS.index("responseFields")
+        m1_row = next((r for r in parsed_rows if r.get("model") == "m1"), None)
         check("snapshot-fields-json",
-              len(parsed_rows) == 2 and '"text":true' in parsed_rows[0][CSV_COLUMNS[rf_idx]])
-        check("snapshot-no-secret-values",
-              fake_secret not in text)
+              len(parsed_rows) == 4 and m1_row is not None
+              and '"text":true' in m1_row[CSV_COLUMNS[rf_idx]])
+        check("snapshot-no-secret-values", fake_secret not in text)
+        check("snapshot-redacts-foreign-row", REDACTED in text)
 
     # 4) cost parsing helpers
     body = b'{"text":"hi","usage":{"cost":0.00123}}'

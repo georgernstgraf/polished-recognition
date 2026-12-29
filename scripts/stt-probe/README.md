@@ -42,9 +42,16 @@ Exit codes: 0 green, 1 a check failed, 2 usage/environment error.
 Read **only at runtime** from `~/.local/share/opencode/auth.json`. A credential
 value never appears in a log line, in the JSONL rows, in the CSV snapshot or
 in the repository: every error body is scrubbed of the exact secret values and
-of well-known token shapes, then truncated to 300 characters. An OAuth entry
-is attempted at most once (positive control) and its refresh value is never
-touched.
+of well-known token shapes, then truncated to 300 characters (on write in
+`base_record` and again on export in `snapshot`).
+
+An OAuth entry bypasses the 429 retry loop (single-shot `http_request`, never
+`request_with_retry`): the positive control `GET {base}/models`, plus the probe
+only if that control answered 200 — so an unchanged `access` value goes out at
+most twice per run, and its `refresh` value is never touched. In the #332
+measurement the `access` value went out **twice, unchanged**, to
+`api.githubcopilot.com` (`GET /models` → 200, `POST /audio/transcriptions` →
+404).
 
 ## Budget ledger
 

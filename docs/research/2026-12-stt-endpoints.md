@@ -74,11 +74,16 @@ budget brake, endpoint classification and the CSV export offline). Subcommands
 
 **Credentials.** Read at runtime from `~/.local/share/opencode/auth.json` only;
 never logged or written. Every error body is scrubbed of the exact secret
-values plus token-shape backstops and truncated to 300 characters. The OAuth
-entry `github-copilot` (`expires = 0`) was used for exactly one positive-control
-call (`access` as a plain `Authorization: Bearer` header against
-`https://api.githubcopilot.com/models` → HTTP 200); its refresh value was
-never touched.
+values plus token-shape backstops and truncated to 300 characters (on write
+and again on CSV export). The OAuth entry `github-copilot` (`expires = 0`):
+the `access` value was sent **twice, unchanged**, as a plain
+`Authorization: Bearer` header to `https://api.githubcopilot.com` — `GET
+/models` → HTTP 200 (positive control) and, because the control answered 200,
+`POST /audio/transcriptions` → HTTP 404 (CSV row with `controlStatus=200`,
+`httpStatus=404`); the `refresh` value was never used. From now on the harness
+enforces the rule in code: OAuth entries bypass the 429 retry loop (single-shot
+request) and the probe is sent only after a 200 control — at most two
+unchanged `access` requests per run.
 
 **Budget ledger.** Hard total cap **15 USD** over all runs and subcommands,
 checked **before** every request and resumed across runs from the JSONL rows
@@ -480,6 +485,10 @@ explicitly a later step).
   $0.137479, `matrix` $0.062542, `endpoints` and `catalog` free. Cost source:
   `usage.cost` for 409 rows, estimate for 40, free for the rest. No cell was
   budget-capped.
+- **Credentials in the run:** the nine API keys were used for their endpoint
+  probes only (never stored); the OAuth `github-copilot` `access` value was
+  sent twice unchanged (control 200, probe 404 — see Method) and its `refresh`
+  value was never used.
 - **Versioned artefacts:** this report and
   [`2026-12-stt-endpoints-measurements.csv`](2026-12-stt-endpoints-measurements.csv)
   (redacted — no keys, no headers, no audio, no audio paths).
