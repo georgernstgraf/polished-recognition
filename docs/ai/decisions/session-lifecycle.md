@@ -13,6 +13,59 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-29: #343 — an active VPN network counts as online only with a validated non-VPN underlay
+
+Measured on the Pixel 10a `68251JEA307489` (#337 counter-probe): the owner's
+always-on OpenVPN (`de.blinkt.openvpn`, network 101, `tun1`) survives airplane
+mode as the active default network and still reports `NET_CAPABILITY_VALIDATED`.
+Reading only the active network's VALIDATED capability kept the public-provider
+gate open and sent the request into a DNS black hole (3 `TRANSIENT` attempts,
+rescued). The #186/#337 rule stays; the "online" answer gets one more condition:
+
+- **`NetworkGate.activeValidated(activeValidated, activeIsVpn, nonVpnValidatedInternet)`**
+  (pure, #343): `!activeValidated → false`; validated non-VPN → `true`; validated
+  VPN → `nonVpnValidatedInternet`. `shouldAttempt` and `reconnectFires` are
+  byte-identical in semantics; `LocalNetworkGate` is untouched, so the #337
+  loopback/LAN bypass still passes while `online` is `false`.
+- **`AndroidNetworkStatus`**: active VPN (`TRANSPORT_VPN`) scans `allNetworks`
+  for a candidate `!=` the VPN with `NET_CAPABILITY_INTERNET` +
+  `NET_CAPABILITY_VALIDATED` and without `TRANSPORT_VPN` (one visibly justified
+  `@Suppress("DEPRECATION")` on `getAllNetworks()`, deprecated since API 31, no
+  public non-deprecated replacement; `getUnderlyingNetworks()` is not in the
+  public SDK). No underlay ⇒ offline (fail-closed, owner Q2): the dictation is
+  saved instead of sent into the void. `CONNECTED` / `NetworkInfo.isConnected()`
+  is never used as a fallback — a captive portal is connected and must count as
+  offline (the #186 pitfall).
+- **`ReconnectMonitor`** evaluates the SAME predicate:
+  `NetworkStatus.isValidated(network, capabilities)` (default delegates to
+  `isValidated()`, `AndroidNetworkStatus` overrides it and reuses it from
+  `isValidated()`). A raw VALIDATED read in `onCapabilitiesChanged` would fire
+  a false reconnect on Workbench entry in airplane mode and set
+  `previouslyValidated = true`, swallowing the real edge when airplane mode is
+  switched off (owner Q3). `start()` still seeds from `status.isValidated()`;
+  one monitor per visible screen unchanged.
+- **Wiring unchanged**: `PolishedRecognitionApp` keeps the ONE `isOnline` lambda
+  over `networkStatus.isValidated()`; `SttRequestRunner`, `TranscriptionPipeline`,
+  `canReach`/`LocalNetworkGate`, `SavedTokenGuard`/`HttpTokenProbe` untouched;
+  no new permission (`ACCESS_NETWORK_STATE` already declared).
+- **Risk (documented, accepted):** a VPN whose traffic is not routed over a
+  visible OS network counts as offline for public targets; the dictation is
+  saved and heals on reconnect / Workbench entry / Retry STT. The documented
+  non-deprecated fallback, if a device variant hides the underlay, is a
+  `NetworkRequest`/`NetworkCallback` (INTERNET, VPN removed) — a design change
+  with a lifecycle owner, not the plan of record.
+- **Tests:** `NetworkGateTest` (full `activeValidated` matrix + stale-VPN
+  loopback/LAN bypass), `AndroidNetworkStatusTest` (Robolectric: no active
+  network / no capabilities / validated non-VPN / unvalidated / stale VPN /
+  VPN + validated underlay / underlay lacking VALIDATED or INTERNET /
+  per-event predicate agrees), `AndroidReconnectMonitorTest` (Robolectric +
+  fake `NetworkStatus`: stale validated VPN callback does not fire, real edge
+  fires once, repeats do not, `onLost` re-arms, `start()` seeds).
+- **Verification:** targeted classes forced green, full suite + lint forced
+  green, `assembleRelease` warning-free, four docs gates green, pre-push green.
+  Device check pending on the Pixel 10a with always-on OpenVPN (tester
+  checklist points 1–4); `docs/FEATURES.md` sentence follows at close.
+
 ## 2026-12-28: #337 — the online gate is endpoint-aware: loopback and LAN targets bypass VALIDATED, public targets do not
 
 Owner decision Q1 (2026-12-28): a local STT provider (`http://127.0.0.1:8178/v1/`,
