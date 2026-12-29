@@ -43,6 +43,19 @@ class EvidenceLogsTest {
     }
 
     @Test
+    fun `upload directories are not walked`() {
+        val root = tmp.newFolder("audio")
+        file(root, "20261229-1415-aaaaaaaa/session.json", """{"ok":true}""")
+        // Text-looking files inside uploads must stay invisible: only audio
+        // lives there, so the walk never enters the directory at all.
+        file(root, "20261229-1415-aaaaaaaa/uploads/note.txt", "not a log file")
+        file(root, "20261229-1415-aaaaaaaa/uploads/upload_000001.wav", "RIFF")
+
+        assertThat(EvidenceLogs.list(root).map { it.relativePath })
+            .containsExactly("20261229-1415-aaaaaaaa/session.json")
+    }
+
+    @Test
     fun `missing root yields an empty list and is not created`() {
         val missing = File(tmp.root, "audio-missing")
 
@@ -72,6 +85,25 @@ class EvidenceLogsTest {
         ).inOrder()
         assertThat(entries[0].ageMs).isEqualTo(SessionDirTime.of(newerDir))
         assertThat(entries[1].ageMs).isEqualTo(SessionDirTime.of(olderDir))
+    }
+
+    @Test
+    fun `the session name wins even when the newer-named dir has the older mtime`() {
+        val root = tmp.newFolder("audio")
+        val olderNamed = File(root, "20261229-1415-aaaaaaaa").apply { mkdirs() }
+        val newerNamed = File(root, "20261229-1600-bbbbbbbb").apply { mkdirs() }
+        val olderFile = file(root, "20261229-1415-aaaaaaaa/session.json", "older name")
+        val newerFile = file(root, "20261229-1600-bbbbbbbb/session.json", "newer name")
+        // The newer-named dir carries the OLDER modification time — the name wins.
+        assertThat(olderNamed.setLastModified(1_800_000_000_000L)).isTrue()
+        assertThat(newerNamed.setLastModified(1_500_000_000_000L)).isTrue()
+        assertThat(olderFile.setLastModified(1_600_000_000_000L)).isTrue()
+        assertThat(newerFile.setLastModified(1_600_000_000_000L)).isTrue()
+
+        assertThat(EvidenceLogs.list(root).map { it.relativePath }).containsExactly(
+            "20261229-1600-bbbbbbbb/session.json",
+            "20261229-1415-aaaaaaaa/session.json",
+        ).inOrder()
     }
 
     @Test
@@ -157,6 +189,14 @@ class EvidenceLogsTest {
         assertThat(tail!!.truncated).isTrue()
         assertThat(tail.text).endsWith("TAIL-MARKER")
         assertThat(tail.text).doesNotContain("HEAD-MARKER")
+    }
+
+    @Test
+    fun `readTail of a missing file is null`() {
+        val root = tmp.newFolder("audio")
+        val missing = File(root, "20261229-1415-aaaaaaaa/session.json")
+
+        assertThat(EvidenceLogs.readTail(missing, root)).isNull()
     }
 
     @Test

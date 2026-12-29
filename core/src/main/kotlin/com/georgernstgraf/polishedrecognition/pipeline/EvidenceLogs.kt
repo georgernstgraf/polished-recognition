@@ -9,8 +9,9 @@ import java.io.RandomAccessFile
  * contract: never creates, writes or evicts anything and never throws.
  *
  * The listing is an ALLOW-list over text extensions only — the evidence root
- * also holds the retained audio under `uploads/` (wav/ogg files), which is never listed
- * and can never be opened through this reader. Paths outside the root are
+ * also holds the retained audio under `uploads/`, which is never listed and
+ * can never be opened through this reader; the walk does not even enter an
+ * `uploads/` directory (only audio lives there). Paths outside the root are
  * refused as well.
  */
 object EvidenceLogs {
@@ -19,8 +20,20 @@ object EvidenceLogs {
 
     const val MAX_TAIL_BYTES = 32 * 1024
 
-    /** One listable text file: path relative to the root (`/`-separated) plus its age. */
-    data class Entry(val relativePath: String, val file: File, val ageMs: Long)
+    /** The per-session audio directory — only audio lives there, so the walk skips it. */
+    private const val AUDIO_ONLY_DIR = "uploads"
+
+    /**
+     * One listable text file: path relative to the root (`/`-separated),
+     * its age and the file's modification time cached at list time (the
+     * comparator never calls `lastModified()`).
+     */
+    data class Entry(
+        val relativePath: String,
+        val file: File,
+        val ageMs: Long,
+        val lastModifiedMs: Long,
+    )
 
     /** The end of a file; [truncated] is true when only the tail was read. */
     data class Tail(val text: String, val truncated: Boolean)
@@ -30,13 +43,14 @@ object EvidenceLogs {
      * first. A missing or unreadable root yields an empty list and is NOT
      * created. Sorting is a total order: session age descending
      * ([SessionDirTime.of] for a file below a top-level session dir, the
-     * file's own `lastModified` otherwise), then the file's `lastModified`
+     * file's own `lastModified` otherwise), then the cached file mtime
      * descending, then the relative path descending.
      */
     fun list(rootDir: File): List<Entry> {
         if (!rootDir.isDirectory) return emptyList()
         val files: List<File> = try {
             rootDir.walkTopDown()
+                .onEnter { dir -> dir == rootDir || dir.name != AUDIO_ONLY_DIR }
                 .filter { it.isFile && it.extension.lowercase() in TEXT_EXTENSIONS }
                 .toList()
         } catch (_: Throwable) {
@@ -44,12 +58,17 @@ object EvidenceLogs {
         }
         val entries: List<Entry> = files.map { file ->
             val relativePath = file.relativeTo(rootDir).invariantSeparatorsPath
-            val ageMs = ageOf(rootDir, relativePath, file)
-            Entry(relativePath, file, ageMs)
+            val lastModifiedMs = file.lastModified()
+            Entry(
+                relativePath,
+                file,
+                ageOf(rootDir, relativePath, lastModifiedMs),
+                lastModifiedMs,
+            )
         }
         return entries.sortedWith(
             compareByDescending<Entry> { it.ageMs }
-                .thenByDescending { it.file.lastModified() }
+                .thenByDescending { it.lastModifiedMs }
                 .thenByDescending { it.relativePath }
         )
     }
@@ -90,11 +109,11 @@ object EvidenceLogs {
         }
     }
 
-    /** Session age for a file below a top-level session dir; own mtime otherwise. */
-    private fun ageOf(rootDir: File, relativePath: String, file: File): Long {
+    /** Session age for a file below a top-level session dir; own cached mtime otherwise. */
+    private fun ageOf(rootDir: File, relativePath: String, lastModifiedMs: Long): Long {
         val slash = relativePath.indexOf('/')
-        if (slash <= 0) return file.lastModified()
+        if (slash <= 0) return lastModifiedMs
         val sessionDir = File(rootDir, relativePath.substring(0, slash))
-        return SessionDirTime.of(sessionDir) ?: file.lastModified()
+        return SessionDirTime.of(sessionDir) ?: lastModifiedMs
     }
 }
