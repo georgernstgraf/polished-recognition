@@ -3,15 +3,26 @@ type: State
 title: Project State — STT, LLM and Providers
 description: Failure classification, uploads, provider behaviour.
 tags: [knowledge, state, stt-providers]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-28T20:25:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-28T20:25:00Z }
-sources: ["#206", "#153", "#224", "#215", "#337", "#338"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-29T06:40:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-29T06:40:00Z }
+sources: ["#206", "#153", "#224", "#215", "#337", "#338", "#332"]
 status: stable
 ---
 
 # Project State — STT, LLM and Providers
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #332 — non-streaming STT endpoints measured (2026-12-29, research complete and verified; report + redacted CSV snapshot + harness versioned)
+
+- **Deliverables:** `docs/research/2026-12-stt-endpoints.md` (sections `TL;DR`, `Method`, `Endpoint existence`, `Capability matrix`, `Limits`, `Gap analysis against the app`, `Recommendation / implementation plan`, `Provenance`), the redacted measurement series `docs/research/2026-12-stt-endpoints-measurements.csv` (776 rows), the harness `scripts/stt-probe/probe_stt.py` + `README.md`. No app code, no version bump, no `docs/FEATURES.md` sentence.
+- **Budget/provenance:** harness `probe_stt.py` (stdlib only, serial C=1, 120 s timeout), ledger resumed across runs from the JSONL rows, hard cap 15 USD, spent **$0.200021** (limits $0.137479, matrix $0.062542); keys read at runtime from `~/.local/share/opencode/auth.json`, exact-value redaction + backstop, ≤ 300 char error texts. Raw JSONL/audio stay under `/tmp/opencode-georg/stt-probe/` (never committed).
+- **Endpoint existence (10 keys, free):** `exists` = openrouter (probe 400), groq (400), cortecs (422 missing `file`); `unclear (auth/base)` = opencode (key reports "This API key has expired."); `unclear (200)` = zai-coding-plan (HTTP 200 with body `Content type 'text/plain' not supported (code=500)`); `no endpoint` (404) = opencode-go, google, nvidia, deepseek, github-copilot; `api.openai.com` = not measured (no key). A bare 401 proves nothing — the `GET {base}/models` positive control is mandatory.
+- **Catalog:** OpenRouter `/models?output_modalities=transcription` 45 IDs vs `/audio/transcriptions/models` 40 (five extra: 4 `:batch` variants + `fish-audio/transcribe-2-pro:free`); Groq `/models` 11 entries, 2 whisper models. Catalog claims: `response_format` 40 (json+verbose_json 30, json-only 10), `timestamp_granularities` 26, `keyterms` 23, `diarize` 8.
+- **Matrix (45 OpenRouter + 2 Groq models × 15 axes, 707 rows):** JSON body (`input_audio` base64) works on all 41 synchronous OpenRouter models (4 `:batch` are sync-404 "batch-only"); Groq is multipart-only (400 `invalid_multipart_form`). OpenRouter rejects `text`/`srt`/`vtt` on every model ("Unsupported response_format \"text\". Only \"json\" and \"verbose_json\" are supported."); `verbose_json` rejected by 14/45 with "The selected model does not support response_format \"verbose_json\". Use \"json\" instead." (matches `ResponseFormatPolicy`); the catalog enum predicted the ten synchronous `json`-only models exactly. Groq accepts json/verbose_json/text, rejects srt/vtt (`invalid_response_format`). `language_probability` returned by 0/47 models (`language` 17, `duration` 27, `segments` 32, `usage` 41, no provider/model echo). `prompt` 40/45 OR + Groq (nvidia/parakeet-tdt 400 "Invalid request parameters"); `keyterms` 20/45 (catalog claims 23; 3 OpenAI models answer "HTTP 400: Invalid request."); `diarize` 8/45 + Groq, only with verbose_json; unknown field ignored by OpenRouter, rejected by Groq (`unknown param`). OGG Opus 24 kbps accepted by 40/45 OR + Groq; `meta/muse-voice-transcribe-1.0` is WAV-only.
+- **Limits (bounds 300 s / 25 MiB):** no provider limit below the bounds; OpenRouter whisper-large-v3-turbo + qwen-audio-3.1-asr-flash (`json`) and Groq whisper-large-v3-turbo/large-v3 accept exactly 300 s OGG (882 882 B) and 25 MiB WAV (26 214 400 B) — HTTP 200 bound probes. The app's 25 MB / 300 s `WavChunker` cap is the binding constraint.
+- **Gaps (issue section 4):** byte check **refuted** (no provider limit below the caps; JSON is no "send more" path); JSON-base64 **refuted** as a default (Groq rejects it; ×4/3 overhead); OGG-vs-WAV format choice **confirmed narrow** (one WAV-only model); prompt vs keyterms **confirmed** (keyterms limited, not a general replacement); catalog metadata **confirmed partly unreliable** (`keyterms` wrong for 3 OpenAI models; `:batch` models never usable synchronously).
+- **Verification:** `python3 -m py_compile`, `--self-test` (offline PASS), the five subcommands exit 0, secret grep 0 hits, CSVs 776 rows / $0.200021, four docs gates + `./gradlew test lintDebug` green, pre-push green; **no device install** (no APK change).
 
 ## #337 — endpoint-aware online gate for loopback/LAN STT and local `whisper-server` measurements (2026-12-28, implemented, verified and CLOSED (closing))
 

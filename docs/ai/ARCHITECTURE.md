@@ -268,5 +268,8 @@ Worktree: `~/repos/schurlix/fdroiddata-mr-polished-recognition` (branch `add-pol
 | File | Purpose |
 |------|---------|
 | `docs/research/2026-10-seam-study.md` | Full #122 fragment-stitching seam study: method, 126-run results, the null levers, the repetition-loop finding, limitations. |
+| `docs/research/2026-12-stt-endpoints.md` | #332 non-streaming STT endpoint measurement: endpoint existence (10 keys), capability matrix (45 OpenRouter + 2 Groq models × 15 axes), limits (300 s / 25 MiB accepted by every tested model), gap analysis against the app, follow-up plan. |
+| `docs/research/2026-12-stt-endpoints-measurements.csv` | Redacted measurement series behind the #332 report (one row per measurement; no keys, no audio) — produced by `scripts/stt-probe/probe_stt.py snapshot`. |
+| `scripts/stt-probe/` | #332 probe harness (`probe_stt.py`, stdlib only: `endpoints`/`catalog`/`matrix`/`limits`/`snapshot`, `--self-test` offline) + README. |
 | `tools/seam-study/` | #122/#129 study material (historical): corpus builder + manifest provenance, the quality fixture, `results.csv`, the retained-evidence pull script. The study's RUNNERS are gone (#147 — superseded by `:analyzer`); see its README. |
 | `tools/testcaller/` | Android-11 RecognitionService protocol-level test caller (see PITFALLS). |

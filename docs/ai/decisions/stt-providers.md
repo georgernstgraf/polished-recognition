@@ -3,15 +3,24 @@ type: Decisions
 title: Decisions — STT, LLM and Providers
 description: Endpoint configuration, model listing, prompts, failure classification, retries, uploads, language handling and latency.
 tags: [knowledge, decisions, stt-providers]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-28T10:17:29Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-11-29T09:55:00Z }
-sources: ["#206", "#214", "#224", "#278", "#215", "#338"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-29T06:40:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-29T06:40:00Z }
+sources: ["#206", "#214", "#224", "#278", "#215", "#338", "#332"]
 status: stable
 ---
 
 # Decisions — STT, LLM and Providers
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-29: #332 — measured STT capabilities keep the wire shape; the app caps bind, not provider limits
+
+- **The non-streaming wire shape stays.** Measured over 45 OpenRouter + 2 Groq models (`docs/research/2026-12-stt-endpoints.md`): multipart with exactly `file`, `model`, `response_format`, optionally `prompt` is accepted everywhere; the JSON body (`input_audio` base64) adds nothing (works on all 41 synchronous OpenRouter models, rejected by Groq with 400 `invalid_multipart_form`, ×4/3 overhead) and is not adopted. OpenRouter rejects `text`/`srt`/`vtt` for every model, and 14/45 models reject `verbose_json` with the exact sentence `ResponseFormatPolicy` matches — the existing `verbose_json` default + one-shot `json` fallback (persisted per `(normalizedBaseUrl, model)`) covers all of them; no allow-list, no host gate, no new setting.
+- **No pre-upload byte check, no 413 fallback.** No provider limit below the confirmed bounds 300 s / 25 MiB was found: all four representative models (OpenRouter `openai/whisper-large-v3-turbo`, `qwen/qwen-audio-3.1-asr-flash`; Groq `whisper-large-v3-turbo`, `whisper-large-v3`) accept exactly 300 s OGG (882 882 B) and 25 MiB WAV (26 214 400 B) with HTTP 200. The app's own 25 MB / 300 s cap (`WavChunker.MAX_CHUNK_BYTES`/`MAX_CHUNK_SECONDS`) is the binding constraint.
+- **Model list:** the OpenRouter transcription list contains four `:batch` models that answer 404 "This endpoint is a batch-only endpoint and cannot be used with the synchronous transcription API." on every call; `fish-audio/transcribe-2-pro:free` works. `/audio/transcriptions/models` (40) is the stricter, exact synchronous list compared with `/models?output_modalities=transcription` (45). Preferred fix (follow-up): filter `:batch` out of the STT picker / prefer the 40-entry catalog.
+- **`keyterms`/`diarize` stay opt-in and catalog-guided.** `keyterms` works on 20/45 OpenRouter models (catalog claims 23; `openai/whisper-1`, `openai/gpt-4o-mini-transcribe`, `openai/gpt-4o-transcribe` answer `HTTP 400: Invalid request.`); `diarize` only on the 8 catalog models + both Groq whisper models and only with `verbose_json`; `prompt` works on 40/45 OpenRouter + both Groq (one 400: `nvidia/parakeet-tdt-0.6b-v3`); OpenRouter ignores unknown fields, Groq rejects them (`unknown param`) — the #224 exactly-four-fields rule stays.
+- **Response DTO:** `language_probability` is returned by 0 of 47 models (elevenlabs returns `language_confidence`); `language` only by 17/47 verbose_json answers; `duration`/`segments`/`usage` exist on most verbose_json answers. No provider echoes `model`/`provider`.
+- **Follow-up issue (not implemented here):** drop `:batch` IDs from the STT model list (or prefer `/audio/transcriptions/models`), honest `SttResponse` fields, `keyterms`/`diarize` only where measured; details in the report's `Recommendation / implementation plan` section.
 
 ## 2026-12-28: #338 — an answered server without a token proof is `HTTP_ANSWERED`, not "offline"
 
