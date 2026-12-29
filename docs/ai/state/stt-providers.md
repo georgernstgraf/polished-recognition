@@ -5,13 +5,19 @@ description: Failure classification, uploads, provider behaviour.
 tags: [knowledge, state, stt-providers]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-29T23:18:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-29T23:18:00Z }
-sources: ["#206", "#153", "#224", "#215", "#337", "#338", "#332", "#346", "#347", "#349"]
+sources: ["#206", "#153", "#224", "#215", "#337", "#338", "#332", "#346", "#347", "#349", "#350"]
 status: stable
 ---
 
 # Project State — STT, LLM and Providers
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #350 — Ladder 2: one decision logic, wording-independent triggers, learn on success, persisted knowledge (2026-12-29, implemented, verified)
+
+- **Code:** new `SttRequestShape` (`VERBOSE_JSON`/`JSON` constants moved), `SttLadderPolicy.next(shape, httpCode, failure)` (only `TERMINAL && 400` steps: format rung `verbose_json` → `json` first, then the prompt rung on `json`; `cacheKey` stays here), `SttLadderKnowledge` + `LearnedSttShape` + `InMemorySttLadderKnowledge`; deleted `ResponseFormatPolicy.kt`, `ResponseFormatKnowledge.kt`, `ResponseFormatPolicyTest.kt`. `SttRequestRunner`: public `val ladderKnowledge` (was private `responseFormatKnowledge`), starts from the learned format, replaces both ad-hoc rung booleans with `SttLadderPolicy.next`, writes `rememberFormat`/`rememberPromptRefused` ONLY on the 2xx-with-transcript branch for the rung whose request succeeded (`lastRung` preserved across transient retries; first-attempt success and failed chains learn nothing). `FragmentTranscriber`/`JournalReplay`: drop `promptDisabled` (declaration, reset, flag writes) and gate the prompt on `ladderKnowledge.promptRefused(baseUrl, model)`; their `ladderKnowledge` parameter defaults to the runner's public instance (no caller creates its own).
+- **Persistence/wiring:** `SettingsStore` implements `SttLadderKnowledge` under `stt_ladder_knowledge` (`Map<normalizedBaseUrl, Map<model, {responseFormat, promptRefused}>>`, nullable fields merged per dimension, `@Synchronized`, no TTL, corrupt/missing reads as defaults); `clearSttLadderKnowledge(baseUrl)` called by `setSttModels` (both dimensions, endpoint only; `setLlmModels`/failed fetch untouched). The old `stt_response_format_json` key is never read and removed in the same edit as the first write of the new key. `PolishedRecognitionApp` wires `ladderKnowledge = settingsStore` on the runner only; `RunCommand`/`ReplayCommand` production code unchanged. The new key is exported/imported (`ConfigTransfer`) and backed up like the old one (only the secrets file, `dictations/`, `journal/` are excluded).
+- **Tests:** new `SttLadderPolicyTest` 37 (36-case decision table + cacheKey); `SttRequestRunnerTest` 69 (was 59; #346-era inverted tests rewritten, 10 new ladder-sequence tests incl. wording-free walk, unknown model, refused prompt with accepted format keeps `verbose_json`, refused prompt+format, format rung with accepted prompt, failed-chain learning none, transient-retry learning, no-write-before-success spy, MAX_ATTEMPTS); `FragmentTranscriberTest` 55 (+2: learned prompt gate on a fresh transcriber, no-argument knowledge-sharing guard); `JournalReplayTest` 14 (+1 no-argument sharing guard; prompt scripts become 400,400,200[,200]); `ReplayCommandTest` request script now 4 requests (extra format-rung 400, assertion recorded arm unchanged); `SettingsStoreTest` 81 (6 #350 tests incl. old key), new `SttLadderPersistenceTest` 4 (restart/reset, prompt refusal restart/reset, corrupt, old key). Full suites: core 413, app 1449 (12 skipped), analyzer 56, all 0 failures; lint "No issues found."; `assembleRelease` warning-free; four docs gates green.
 
 ## #352 — Defaults 1: shipped STT defaults generated from the fingerprint (2026-12-29)
 

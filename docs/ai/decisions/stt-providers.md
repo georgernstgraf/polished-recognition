@@ -5,13 +5,21 @@ description: Endpoint configuration, model listing, prompts, failure classificat
 tags: [knowledge, decisions, stt-providers]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-29T23:18:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-29T06:40:00Z }
-sources: ["#206", "#214", "#224", "#278", "#215", "#338", "#332", "#346", "#347", "#349"]
+sources: ["#206", "#214", "#224", "#278", "#215", "#338", "#332", "#346", "#347", "#349", "#350"]
 status: stable
 ---
 
 # Decisions — STT, LLM and Providers
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-29: #350 — wording-independent ladder, learn on success, persisted format+prompt knowledge
+
+- **Choice.** The two ad-hoc rungs (`ResponseFormatPolicy.isUnsupportedVerboseJson` keyed on the 400 wording and the #346 prompt boolean) become ONE pure decision in `:core`: `SttRequestShape(responseFormat, prompt)` + `SttLadderPolicy.next(shape, httpCode, failure)` returns the next shape only for an HTTP 400 classified `TERMINAL` — format rung first (`verbose_json` → `json`, prompt kept), then the prompt rung (drop the prompt once on `json`), `null` at the bottom rung and for every AUTH/BUDGET/OFFLINE/LOCAL_NETWORK/TRANSIENT/PROTOCOL or non-400 TERMINAL failure. A rung is the next attempt within `MAX_ATTEMPTS = 3`, costs no backoff and writes no knowledge; `cacheKey` stays in the policy. `ResponseFormatPolicy.kt`/`ResponseFormatKnowledge.kt` and `ResponseFormatPolicyTest` are deleted (`SttLadderPolicyTest`).
+- **Learn on success.** `SttLadderKnowledge` (`learned(baseUrl, model)`, `promptRefused`, `rememberFormat`, `rememberPromptRefused`; `LearnedSttShape(responseFormat = verbose_json, promptRefused = false)`; `InMemorySttLadderKnowledge` default) is written only on the 2xx-with-transcript branch, and only for the dimension of the rung whose request succeeded (`lastRung` survives transient retries of the same shape; a failed chain learns nothing). The runner starts from the learned format and does NOT consult prompt knowledge itself; the callers gate the prompt and ask `promptRefused(baseUrl, model)`.
+- **Sharing seam.** `SttRequestRunner.ladderKnowledge` is a public `val`; `FragmentTranscriber(..., ladderKnowledge = sttRunner.ladderKnowledge)` and `JournalReplay(..., ladderKnowledge = runner.ladderKnowledge)` default to it, so the app (wired once `ladderKnowledge = settingsStore` in `PolishedRecognitionApp`) and the analyzer (`RunCommand` builds the runner and the transcriber from it) share one object by construction; no caller keeps a session `promptDisabled` flag. `RunResult.promptRefused` / `SttRequestException.promptRefused` keep their #346 meaning.
+- **Persistence.** `SettingsStore` implements `SttLadderKnowledge` under `stt_ladder_knowledge` (`Map<normalizedBaseUrl, Map<model, {responseFormat, promptRefused}>>`, nullable fields merged per dimension, `@Synchronized`, no TTL, corrupt/missing data reads as defaults). The old #215 key `stt_response_format_json` is never read (no migration) and is removed in the same preference edit as the first write of the new key. `setSttModels(baseUrl, …)` clears the endpoint's whole entry (both dimensions); `setLlmModels` and a failed fetch do not. **Fact:** the new key sits in `polished_recognition_settings` like the old one, so `ConfigTransfer` (export/import) and the OS backup rules include it exactly as they included the old key — excluding it is outside #350.
+- **Consequence documented in code/docs.** A chain that ends in failure learns nothing, so the next fragment retries the prompt once (smallest reversible step under "learn only from confirmed success"). The #346 callers' session flag is gone; the knowledge (in-memory or persisted) is the single source for the prompt gate.
 
 ## 2026-12-29: #352 — shipped STT defaults are generated offline from the fingerprint
 
