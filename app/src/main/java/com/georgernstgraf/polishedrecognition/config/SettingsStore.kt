@@ -796,8 +796,13 @@ class SettingsStore(
         val key = normalizeBaseUrl(baseUrl)
         if (key.isEmpty()) return LearnedSttShape()
         val entry = readSttLadderKnowledge()[key]?.get(model) ?: return LearnedSttShape()
+        // #350: the key is exported/imported/backed up, so accept only the two
+        // known response formats; anything else reads as not learned.
+        val learnedFormat = entry.responseFormat?.takeIf {
+            it == SttRequestShape.VERBOSE_JSON || it == SttRequestShape.JSON
+        } ?: SttRequestShape.VERBOSE_JSON
         return LearnedSttShape(
-            responseFormat = entry.responseFormat ?: SttRequestShape.VERBOSE_JSON,
+            responseFormat = learnedFormat,
             promptRefused = entry.promptRefused ?: false
         )
     }

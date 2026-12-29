@@ -202,6 +202,26 @@ class SttLadderPolicyTest {
     }
 
     @Test
+    fun `verbose_json with prompt on a terminal failure without an http code does not step`() {
+        assertThat(next("verbose_json", true, null, SttFailure.TERMINAL)).isNull()
+    }
+
+    @Test
+    fun `verbose_json without prompt on a terminal failure without an http code does not step`() {
+        assertThat(next("verbose_json", false, null, SttFailure.TERMINAL)).isNull()
+    }
+
+    @Test
+    fun `json with prompt on a terminal failure without an http code does not step`() {
+        assertThat(next("json", true, null, SttFailure.TERMINAL)).isNull()
+    }
+
+    @Test
+    fun `json without prompt on a terminal failure without an http code does not step`() {
+        assertThat(next("json", false, null, SttFailure.TERMINAL)).isNull()
+    }
+
+    @Test
     fun `cacheKey strips trailing slashes and separates baseUrl from model`() {
         val a = SttLadderPolicy.cacheKey("https://openrouter.ai/api/v1/", "m1")
         assertThat(SttLadderPolicy.cacheKey("https://openrouter.ai/api/v1", "m1")).isEqualTo(a)

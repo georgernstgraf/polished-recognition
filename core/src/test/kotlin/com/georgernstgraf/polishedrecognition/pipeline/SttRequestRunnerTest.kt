@@ -1641,4 +1641,48 @@ class SttRequestRunnerTest {
             verify(exactly = 3) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
             assertThat(knowledge.learned(config.baseUrl, config.model)).isEqualTo(LearnedSttShape())
         }
+
+    // ---- #350 follow-up (review N1): runner-level negatives ---------------------
+
+    @Test
+    fun `a non-400 terminal answer makes exactly one request and never steps`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = InMemorySttLadderKnowledge()
+            val sent = mockSttRecording(errorWithBody(410, "gone"))
+
+            val result = runner(knowledge).run(wavFile(), config, prompt = "context tail")
+
+            assertThat(result.isFailure).isTrue()
+            val failure = failureOf(result)
+            assertThat(failure.failure).isEqualTo(SttFailure.TERMINAL)
+            assertThat(failure.httpCode).isEqualTo(410)
+            assertThat(failure.promptRefused).isFalse()
+            assertThat(sent.map { it.responseFormat }).containsExactly("verbose_json")
+            assertThat(sent.map { it.prompt }).containsExactly("context tail")
+            assertThat(delays).isEmpty()
+            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+            assertThat(knowledge.learned(config.baseUrl, config.model)).isEqualTo(LearnedSttShape())
+            Unit
+        }
+
+    @Test
+    fun `a 400 whose body names a budget makes exactly one request and never steps`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = InMemorySttLadderKnowledge()
+            val sent = mockSttRecording(errorWithBody(400, budgetBody))
+
+            val result = runner(knowledge).run(wavFile(), config, prompt = "context tail")
+
+            assertThat(result.isFailure).isTrue()
+            val failure = failureOf(result)
+            assertThat(failure.failure).isEqualTo(SttFailure.BUDGET)
+            assertThat(failure.httpCode).isEqualTo(400)
+            assertThat(failure.promptRefused).isFalse()
+            assertThat(sent.map { it.responseFormat }).containsExactly("verbose_json")
+            assertThat(sent.map { it.prompt }).containsExactly("context tail")
+            assertThat(delays).isEmpty()
+            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+            assertThat(knowledge.learned(config.baseUrl, config.model)).isEqualTo(LearnedSttShape())
+            Unit
+        }
 }

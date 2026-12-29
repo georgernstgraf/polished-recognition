@@ -210,6 +210,36 @@ class SttLadderPersistenceTest {
     }
 
     @Test
+    fun `an unknown stored response format is treated as not learned`() {
+        val normalized = SettingsStore.normalizeBaseUrl(config.baseUrl)
+        prefs().edit().putString(
+            "stt_ladder_knowledge",
+            """{"$normalized":{"${config.model}":{"responseFormat":"srt","promptRefused":false}}}"""
+        ).commit()
+
+        assertThat(store().learned(config.baseUrl, config.model))
+            .isEqualTo(LearnedSttShape(SttRequestShape.VERBOSE_JSON, promptRefused = false))
+    }
+
+    @Test
+    fun `well-formed JSON of the wrong shape reads as empty knowledge`() {
+        val normalized = SettingsStore.normalizeBaseUrl(config.baseUrl)
+        val wrongShapes = listOf(
+            "[]",
+            "\"just a string\"",
+            "123",
+            """{"$normalized":null}""",
+            """{"$normalized":{"${config.model}":null}}"""
+        )
+        wrongShapes.forEach { raw ->
+            prefs().edit().putString("stt_ladder_knowledge", raw).commit()
+            assertThat(store().learned(config.baseUrl, config.model)).isEqualTo(LearnedSttShape())
+            assertThat(store().promptRefused(config.baseUrl, config.model)).isFalse()
+        }
+        Unit
+    }
+
+    @Test
     fun `the old response format key is ignored on read and removed on the first write`() {
         val normalized = SettingsStore.normalizeBaseUrl(config.baseUrl)
         prefs().edit()
