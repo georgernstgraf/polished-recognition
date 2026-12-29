@@ -1,6 +1,7 @@
 package com.georgernstgraf.polishedrecognition.ui
 
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -90,6 +91,114 @@ class DebuggingActivityTest {
         assertThat(SettingsDraft.evidenceRetentionPosition).isEqualTo(6)
         assertThat(store.evidenceRetentionSeconds).isEqualTo(86_400L)
         assertThat(label.text.toString()).isEqualTo(EvidenceRetention.labelFor(6))
+    }
+
+    @Test
+    fun `moving the slider across the off boundary flips the viewer and back`() {
+        // Cleared prefs: the debug default is 30 days (position 9, ON) with no stored key.
+        seedFile("20261229-1600-bbbbbbbb/session.json", """{"session":"newer"}""")
+        val activity = launch()
+        val slider = activity.findViewById<SeekBar>(R.id.evidence_retention_slider)
+        val list = activity.findViewById<LinearLayout>(R.id.debugging_log_list)
+        val hint = activity.findViewById<TextView>(R.id.debugging_log_retention_off)
+        val content = activity.findViewById<TextView>(R.id.debugging_log_content)
+        val label = activity.findViewById<TextView>(R.id.evidence_retention_label)
+        assertThat(list.childCount).isEqualTo(1)
+        assertThat(hint.visibility).isEqualTo(View.GONE)
+        val before = store.evidenceRetentionSeconds
+        assertThat(prefs().contains("evidence_retention_seconds")).isFalse()
+
+        slider.progress = 0
+
+        assertThat(hint.visibility).isEqualTo(View.VISIBLE)
+        assertThat(list.childCount).isEqualTo(0)
+        assertThat(content.text.toString()).isEmpty()
+        assertThat(label.text.toString()).isEqualTo("No retention")
+        assertThat(SettingsDraft.evidenceRetentionPosition).isEqualTo(0)
+        assertThat(store.evidenceRetentionSeconds).isEqualTo(before)
+        assertThat(prefs().contains("evidence_retention_seconds")).isFalse()
+
+        slider.progress = 9
+
+        assertThat(hint.visibility).isEqualTo(View.GONE)
+        assertThat(list.childCount).isEqualTo(1)
+        assertThat((list.getChildAt(0) as TextView).text.toString())
+            .isEqualTo("20261229-1600-bbbbbbbb/session.json")
+        assertThat(content.text.toString()).isEmpty()
+        assertThat(label.text.toString()).isEqualTo("1 month")
+        assertThat(store.evidenceRetentionSeconds).isEqualTo(before)
+        assertThat(prefs().contains("evidence_retention_seconds")).isFalse()
+    }
+
+    @Test
+    fun `turning retention off and on again keeps the selected file shown`() {
+        seedFile("20261229-1600-bbbbbbbb/session.json", """{"chosen":true}""")
+        val activity = launch()
+        val slider = activity.findViewById<SeekBar>(R.id.evidence_retention_slider)
+        val list = activity.findViewById<LinearLayout>(R.id.debugging_log_list)
+        val hint = activity.findViewById<TextView>(R.id.debugging_log_retention_off)
+        val content = activity.findViewById<TextView>(R.id.debugging_log_content)
+        val before = store.evidenceRetentionSeconds
+        (list.getChildAt(0) as TextView).performClick()
+        assertThat(content.text.toString()).isEqualTo("""{"chosen":true}""")
+
+        slider.progress = 0
+
+        assertThat(hint.visibility).isEqualTo(View.VISIBLE)
+        assertThat(list.childCount).isEqualTo(0)
+        assertThat(content.text.toString()).isEmpty()
+        assertThat(activity.findViewById<TextView>(R.id.debugging_log_truncated).visibility)
+            .isEqualTo(View.GONE)
+
+        slider.progress = 9
+
+        assertThat(hint.visibility).isEqualTo(View.GONE)
+        assertThat(list.childCount).isEqualTo(1)
+        assertThat(content.text.toString()).isEqualTo("""{"chosen":true}""")
+        assertThat(store.evidenceRetentionSeconds).isEqualTo(before)
+        assertThat(prefs().contains("evidence_retention_seconds")).isFalse()
+    }
+
+    @Test
+    fun `a drag ending inside the on range rebuilds the list and keeps the selected file`() {
+        seedFile("20261229-1600-bbbbbbbb/session.json", """{"chosen":true}""")
+        val activity = launch()
+        val slider = activity.findViewById<SeekBar>(R.id.evidence_retention_slider)
+        val list = activity.findViewById<LinearLayout>(R.id.debugging_log_list)
+        val content = activity.findViewById<TextView>(R.id.debugging_log_content)
+        (list.getChildAt(0) as TextView).performClick()
+        assertThat(content.text.toString()).isEqualTo("""{"chosen":true}""")
+        // A session that lands AFTER the launch is picked up only by a rebuild.
+        seedFile("20261229-1700-cccccccc/session.json", """{"seeded":"after"}""")
+        assertThat(list.childCount).isEqualTo(1)
+
+        slider.measure(
+            View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
+        )
+        slider.layout(0, 0, slider.measuredWidth, slider.measuredHeight)
+        fun xFor(progress: Int): Float {
+            val available = (slider.width - slider.paddingLeft - slider.paddingRight).toFloat()
+            return slider.paddingLeft + available * progress / slider.max
+        }
+        fun touch(action: Int, x: Float, time: Long) {
+            val event = MotionEvent.obtain(time, time, action, x, 50f, 0)
+            slider.dispatchTouchEvent(event)
+            event.recycle()
+        }
+        val t0 = 1_000L
+        touch(MotionEvent.ACTION_DOWN, xFor(9), t0)
+        touch(MotionEvent.ACTION_MOVE, xFor(13), t0 + 50)
+        touch(MotionEvent.ACTION_UP, xFor(13), t0 + 100)
+
+        assertThat(slider.progress).isGreaterThan(0)
+        assertThat(list.childCount).isEqualTo(2)
+        val rows = (0 until list.childCount).map { (list.getChildAt(it) as TextView).text.toString() }
+        assertThat(rows).contains("20261229-1700-cccccccc/session.json")
+        assertThat(rows).contains("20261229-1600-bbbbbbbb/session.json")
+        assertThat(content.text.toString()).isEqualTo("""{"chosen":true}""")
+        assertThat(store.evidenceRetentionSeconds).isEqualTo(2_592_000L)
+        assertThat(prefs().contains("evidence_retention_seconds")).isFalse()
     }
 
     @Test

@@ -60,6 +60,7 @@ p{margin:0;}
 .value{font-size:14px;font-weight:bold;margin:0 0 2px 4px;}
 .hint{font-size:12px;color:var(--theme-muted);margin:0 0 16px 4px;}
 .off,.empty,.truncated{font-size:12px;color:var(--theme-muted);margin:0 0 8px 4px;}
+.note{font-size:12px;color:var(--theme-muted);margin:0 0 8px 4px;font-style:italic;}
 .row{font-size:14px;padding:4px;border-bottom:1px solid var(--line);}
 .row:last-child{border-bottom:none;}
 .content{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;
@@ -118,6 +119,9 @@ viewer. The code in <code>app/src/main/res/layout/</code> is the truth.</p>
       <div class="divider"></div>
 
       <h2>Logs</h2>
+      <p class="note">Mockup note: the retention-off hint, the empty hint, the row list and the
+      file content are mutually exclusive runtime states — they are shown together here so every
+      block is visible in one picture.</p>
       <p class="off" data-id="debugging_log_retention_off">Evidence retention is off — nothing is kept.
       Move the slider above to keep session files.</p>
       <p class="empty" data-id="debugging_log_empty">No retained sessions yet.</p>

@@ -71,7 +71,7 @@
     <string name="source_language_clause_title">Source Language Clause (automatic, not configurable)</string>
     <string name="source_language_clause_info">The system prompt always contains the sentence “The STT service transcribed audio spoken in &lt;Language&gt;.” when Whisper reports a language. When Whisper returns null, blank, or “unknown”, the whole sentence is dropped. This clause cannot be edited.</string>
     <string name="restore_defaults">Restore all prompts to default</string>
-    <!-- #212: the Settings overview's four category rows. The Output Control
+    <!-- #212: the Settings overview's five category rows. The Output Control
          label matches the spec verbatim; descriptions sit under each row. -->
     <string name="settings_category_providers">Providers &amp; Tokens</string>
     <string name="settings_category_providers_desc">Endpoints, API tokens and model selection</string>
