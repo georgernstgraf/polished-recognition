@@ -37,6 +37,93 @@ class NetworkGateTest {
     }
 
     @Test
+    fun `a non-VPN validated network is online (#343)`() {
+        assertThat(
+            NetworkGate.activeValidated(
+                activeValidated = true,
+                activeIsVpn = false,
+                nonVpnValidatedInternet = false
+            )
+        ).isTrue()
+        assertThat(
+            NetworkGate.activeValidated(
+                activeValidated = true,
+                activeIsVpn = false,
+                nonVpnValidatedInternet = true
+            )
+        ).isTrue()
+    }
+
+    @Test
+    fun `a non-VPN unvalidated network is offline (#343)`() {
+        assertThat(
+            NetworkGate.activeValidated(
+                activeValidated = false,
+                activeIsVpn = false,
+                nonVpnValidatedInternet = false
+            )
+        ).isFalse()
+        // an underlay never overrides an unvalidated active network
+        assertThat(
+            NetworkGate.activeValidated(
+                activeValidated = false,
+                activeIsVpn = false,
+                nonVpnValidatedInternet = true
+            )
+        ).isFalse()
+    }
+
+    @Test
+    fun `a validated VPN network is online only with a validated non-VPN underlay (#343)`() {
+        assertThat(
+            NetworkGate.activeValidated(
+                activeValidated = true,
+                activeIsVpn = true,
+                nonVpnValidatedInternet = true
+            )
+        ).isTrue()
+        // the measured always-on-VPN airplane-mode case: stale VALIDATED, no underlay
+        assertThat(
+            NetworkGate.activeValidated(
+                activeValidated = true,
+                activeIsVpn = true,
+                nonVpnValidatedInternet = false
+            )
+        ).isFalse()
+    }
+
+    @Test
+    fun `a VPN network without VALIDATED is offline even with an underlay (#343)`() {
+        assertThat(
+            NetworkGate.activeValidated(
+                activeValidated = false,
+                activeIsVpn = true,
+                nonVpnValidatedInternet = true
+            )
+        ).isFalse()
+        assertThat(
+            NetworkGate.activeValidated(
+                activeValidated = false,
+                activeIsVpn = true,
+                nonVpnValidatedInternet = false
+            )
+        ).isFalse()
+    }
+
+    @Test
+    fun `a stale VPN gate still lets loopback and LAN through and blocks public targets (#343)`() {
+        val online = NetworkGate.activeValidated(
+            activeValidated = true,
+            activeIsVpn = true,
+            nonVpnValidatedInternet = false
+        )
+        assertThat(online).isFalse()
+        assertThat(NetworkGate.shouldAttempt(online, host = "openrouter.ai")).isFalse()
+        assertThat(NetworkGate.shouldAttempt(online, host = "127.0.0.1")).isTrue()
+        assertThat(NetworkGate.shouldAttempt(online, host = "192.168.1.10")).isTrue()
+    }
+
+    @Test
     fun `only the edge from offline to validated fires`() {
         assertThat(NetworkGate.reconnectFires(validated = true, previouslyValidated = false))
             .isTrue()

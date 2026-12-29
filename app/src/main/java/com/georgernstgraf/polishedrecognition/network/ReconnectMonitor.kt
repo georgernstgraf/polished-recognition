@@ -30,8 +30,14 @@ interface ReconnectMonitor {
 
 /**
  * The production [ReconnectMonitor] over `registerDefaultNetworkCallback`:
- * the default network is the one the app's requests use, so its VALIDATED
- * capability is exactly the runner's gate.
+ * the default network is the one the app's requests use, so evaluating the
+ * SAME online predicate as the runner (`status.isValidated(network,
+ * capabilities)`, #343) keeps the monitor and the gate in agreement. Under
+ * an always-on VPN the default callback reports only the VPN network; a raw
+ * VALIDATED read would fire a false reconnect on Workbench entry in airplane
+ * mode (where the stale VPN network still claims VALIDATED) and set
+ * `previouslyValidated = true`, swallowing the real reconnect edge when
+ * airplane mode is switched off.
  *
  * The one-shot rule lives in [NetworkGate.reconnectFires] and the state it
  * needs sits here: `previouslyValidated` is updated on EVERY callback
@@ -68,8 +74,9 @@ class AndroidReconnectMonitor(
                 network: Network,
                 networkCapabilities: NetworkCapabilities
             ) {
-                val validated =
-                    networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                // #343: the gate's predicate, not the raw VALIDATED flag — a
+                // stale VPN network in airplane mode reports VALIDATED.
+                val validated = status.isValidated(network, networkCapabilities)
                 val fires = NetworkGate.reconnectFires(validated, previouslyValidated)
                 previouslyValidated = validated
                 if (fires) onValidated()

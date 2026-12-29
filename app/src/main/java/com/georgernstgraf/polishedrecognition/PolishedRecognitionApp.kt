@@ -223,7 +223,9 @@ open class PolishedRecognitionApp : Application() {
      * #186: the app's ONE answer to "is there a usable network?". A plain read
      * of `ConnectivityManager` (VALIDATED, not merely connected) — no
      * registration, no listener, so asking it per fragment costs nothing.
-     * Everything that issues a request reads it through [NetworkGate].
+     * Everything that issues a request reads it through [NetworkGate]. #343:
+     * an active VPN network needs a validated non-VPN underlay, so a stale
+     * always-on VPN in airplane mode reads as offline.
      */
     val networkStatus: NetworkStatus by lazy {
         AndroidNetworkStatus(getSystemService(ConnectivityManager::class.java))
@@ -284,6 +286,9 @@ open class PolishedRecognitionApp : Application() {
         // #337: the endpoint-aware online gate — ONE lambda for both the
         // pipeline and the runner. Public targets need a validated network;
         // loopback and LAN targets pass without one (owner decision Q1).
+        // #343: networkStatus.isValidated() itself requires a validated
+        // non-VPN underlay under an active VPN network, so a stale always-on
+        // VPN in airplane mode reads as offline here too.
         val isOnline: (String) -> Boolean = { baseUrl ->
             NetworkGate.shouldAttempt(
                 online = networkStatus.isValidated(),

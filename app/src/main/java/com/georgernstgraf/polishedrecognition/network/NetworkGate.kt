@@ -20,11 +20,45 @@ package com.georgernstgraf.polishedrecognition.network
 object NetworkGate {
 
     /**
+     * #343: turns the platform's capability read into the "is the device
+     * online?" answer — the ONE definition of online.
+     *
+     * An always-on VPN (`TRANSPORT_VPN`, e.g. the owner's OpenVPN `tun1`) can
+     * survive airplane mode as the active default network and still report
+     * `NET_CAPABILITY_VALIDATED`; reading that flag alone left the gate open
+     * and sent public requests into a DNS black hole (`UnknownHostException`,
+     * 3 `TRANSIENT` attempts, rescued). So a validated VPN network counts as
+     * online only while a validated, non-VPN INTERNET underlay is visible
+     * (`nonVpnValidatedInternet`). Everything else stays [false] — fail-closed
+     * like #186: the dictation is saved instead of sent into the void.
+     *
+     * `CONNECTED` is deliberately NOT a fallback: a captive portal is
+     * connected and must still count as offline (the #186 pitfall).
+     *
+     * Pure, because the Android read lives in [AndroidNetworkStatus] and the
+     * reconnect monitor evaluates the SAME predicate (#343: one definition of
+     * online — a raw VALIDATED read in the callback would fire a false
+     * reconnect on Workbench entry in airplane mode and swallow the real
+     * edge).
+     */
+    fun activeValidated(
+        activeValidated: Boolean,
+        activeIsVpn: Boolean,
+        nonVpnValidatedInternet: Boolean
+    ): Boolean = when {
+        !activeValidated -> false
+        !activeIsVpn -> true
+        else -> nonVpnValidatedInternet
+    }
+
+    /**
      * May a request be attempted? `online` is the platform's
      * `NET_CAPABILITY_VALIDATED` read (see [AndroidNetworkStatus]) — the same
      * signal the OS uses before it routes traffic, so "validated" is the
      * honest bar for a public target: a Wi-Fi network without internet access
-     * is not online.
+     * is not online. Since #343 [AndroidNetworkStatus] feeds `online` through
+     * [activeValidated], so a stale validated VPN network without an underlay
+     * arrives here as `false`.
      *
      * #337: a loopback or LAN target passes even while `online` is `false` —
      * it never needs the internet. An unreachable LAN target therefore costs
