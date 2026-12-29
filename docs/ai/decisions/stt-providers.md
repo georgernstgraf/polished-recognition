@@ -13,6 +13,12 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-29: #352 — shipped STT defaults are generated offline from the fingerprint
+
+- **Choice.** New offline harness subcommand `defaults` derives `core/src/main/resources/com/georgernstgraf/polishedrecognition/stt-defaults.json` from the committed fingerprint. Top-level `formatVersion` (1) + `entries`; `entries` keyed by normalized base URL, then model, with `responseFormat`, `prompt` and `fingerprintDate` per entry. Only the three app-relevant axes `baseline_verbose`, `response_format_json`, `param_prompt` feed it: `verbose_json` iff `baseline_verbose` 200/ok; `json` iff `baseline_verbose` 400 non-ok AND `response_format_json` 200/ok; `prompt` `true`/`false` on `param_prompt` 200/ok / 400 non-ok; unknown dims omitted, empty entries dropped. `:batch` models and the probe model skip by name; base URLs come from `PROVIDER_BASE` via a Python counterpart of `SettingsStore.normalizeBaseUrl` (pinned to the Kotlin test cases), unknown provider exits 2.
+- **Reason.** #355 makes the app read a single compiled-in source of measured defaults without a second hand-maintained table; the date is a required `--date YYYY-MM-DD` with no default so a stale fingerprint cannot go unnoticed, and `:core` is pure JVM so a classpath Java resource (not an asset) is the packageable location.
+- **Alternative considered.** Reading `fingerprint.tsv` at runtime — rejected (not packaged into the APK, TSV is harness bookkeeping with 831 keys); a Kotlin constant table — rejected (second source, drifts silently). Top-level date — rejected (per-entry date keeps the date with the data).
+
 ## 2026-12-29: #349 — honest SttResponse (language_probability removed) and :batch filter
 
 - **Honest `SttResponse`.** `SttResponse` declares only `text` and `language`; `languageProbability` (`language_probability`) is removed from the DTO, the seam evidence (`stt-fragment.json`) and `stt-text.json` (`SttLog`), `FragmentTranscriber.Drained`, `TranscriptionPipeline.SttResult` and `VoiceSessionController.toSttResult`. Gson ignores unknown members, so a provider that still sends the field keeps parsing. `{{source_language_clause}}` keeps the single sentence "The STT service transcribed audio spoken in <Name>." (already what `strings.xml` documents); the probability variant is gone and no prompt is migrated.

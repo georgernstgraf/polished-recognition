@@ -29,6 +29,8 @@ python3 scripts/stt-probe/probe_stt.py snapshot  --from /tmp/opencode-georg/stt-
 python3 scripts/stt-probe/probe_stt.py fingerprint \
         --from-csv docs/research/2026-12-stt-endpoints-measurements.csv \
         --out scripts/stt-probe/fingerprint.tsv                 # offline
+python3 scripts/stt-probe/probe_stt.py defaults --date 2026-12-29 \
+        --out core/src/main/resources/com/georgernstgraf/polishedrecognition/stt-defaults.json  # offline
 python3 scripts/stt-probe/probe_stt.py fingerprint --diff \
         --baseline scripts/stt-probe/fingerprint.tsv \
         --endpoint groq --model whisper-large-v3-turbo \
@@ -49,6 +51,7 @@ error.
 | `limits` | Byte and duration limit search by bisection on the cheapest representative models: duration on OGG Opus 24 kbps up to `--max-seconds` (confirmed bound 300 s), bytes on a 48 kHz WAV up to the confirmed 25 MB bound. Anything above the bound is reported as `not measured (upper bound)`. | paid, budget-capped |
 | `snapshot` | Derives the **redacted** CSV from all `*.jsonl` files in the output dir (one row per measurement, measurement fields only). | free |
 | `fingerprint` | Offline from a CSV (`--from-csv`) or live drift diff against the committed baseline (`--diff`). `--from-csv` writes the deterministic provider fingerprint with no network and no credential access. `--diff` measures the baseline cells in the filter scope, compares, re-measures each differing cell once and reports only confirmed changes. Default cap **0.20 USD per run** (`--budget-usd`); `--out` is required and must be a fresh working directory. | offline / paid, budget-capped |
+| `defaults` | Offline shipped STT defaults derived from the committed fingerprint: one deterministic entry per measured endpoint (normalized base URL) and model with the two app-relevant dimensions `responseFormat` and `prompt` plus `fingerprintDate`. No network, no credential access, no budget ledger. `--date YYYY-MM-DD` is **required**; `--baseline` defaults to `fingerprint.tsv`; `--out` omitted writes to stdout. | offline, free |
 
 ## Audio probe
 
@@ -107,6 +110,56 @@ key after the skip list). Bookkeeping/bisection axes are skipped: `catalog`,
 `limit_duration`, `limit_bytes`, `limit_duration_summary`,
 `limit_bytes_summary`. Two offline runs produce byte-identical files: 832
 lines (header + 831 keys, of which 224 have `appRelevant=true`).
+
+## Defaults
+
+`defaults` derives the shipped STT defaults from the committed fingerprint
+(`scripts/stt-probe/fingerprint.tsv`) and writes
+`core/src/main/resources/com/georgernstgraf/polishedrecognition/stt-defaults.json`
+(a `:core` Java resource; #355 reads it through
+`SttDefaults::class.java.classLoader.getResourceAsStream("com/georgernstgraf/polishedrecognition/stt-defaults.json")`).
+Regenerate with:
+
+```bash
+python3 scripts/stt-probe/probe_stt.py defaults \
+  --baseline scripts/stt-probe/fingerprint.tsv \
+  --date 2026-12-29 \
+  --out core/src/main/resources/com/georgernstgraf/polishedrecognition/stt-defaults.json
+```
+
+JSON shape: top-level `formatVersion` (`1`) and `entries` only — no top-level
+date. `entries` is keyed by the normalized base URL, then by model; each entry
+carries `responseFormat`, `prompt` and `fingerprintDate` (the `--date` value,
+repeated on every entry). `--date` has no default, so a stale date cannot go
+unnoticed. Keys are sorted, indent 2, trailing LF: the output is byte
+deterministic.
+
+Rules:
+
+- Only models with at least one of the three axes `baseline_verbose`,
+  `response_format_json` or `param_prompt` are considered; provider-level keys
+  (`model == ""`) are skipped.
+- Models ending in `:batch` and the harness probe model
+  `probe-no-such-model-332` are skipped **by name** before deriving dimensions.
+- `responseFormat`: `"verbose_json"` when `baseline_verbose` is HTTP 200 +
+  `ok`; `"json"` when `baseline_verbose` is a refusal (HTTP 400 and not `ok`)
+  AND `response_format_json` is HTTP 200 + `ok`; otherwise omitted (unknown).
+- `prompt`: `true` when `param_prompt` is HTTP 200 + `ok`; `false` when
+  `param_prompt` is a refusal (HTTP 400 and not `ok`); otherwise omitted.
+- An omitted dimension means unknown; an entry with no known dimension is
+  omitted.
+- The base URL comes from the harness `PROVIDER_BASE` table, normalized by a
+  Python counterpart of `SettingsStore.normalizeBaseUrl` (trim whitespace,
+  strip trailing slashes, lowercase scheme and authority, keep path case,
+  append exactly one `/`). An unknown provider stops the command with exit
+  code 2.
+
+On the committed baseline the output has **50 entries**: 41 `openrouter`
+(`https://openrouter.ai/api/v1/`), 7 `opencode`
+(`https://opencode.ai/inference/openai/v1/`) and 2 `groq`
+(`https://api.groq.com/openai/v1/`). Exit codes: 0 green, 2 usage/environment
+error (`defaults:` on stderr — missing or malformed `--date`, missing or
+malformed baseline, unknown provider).
 
 ## Drift diff
 

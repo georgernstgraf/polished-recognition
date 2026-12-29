@@ -1,0 +1,261 @@
+{
+  "entries": {
+    "https://api.groq.com/openai/v1/": {
+      "whisper-large-v3": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "whisper-large-v3-turbo": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      }
+    },
+    "https://opencode.ai/inference/openai/v1/": {
+      "gemini-transcribe-1": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "gpt-transcribe": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "json"
+      },
+      "grok-voice-transcribe-2.0": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "voxtral-mini-transcribe-3": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "voxtral-small-transcribe-3": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "whisper-large-v3": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "whisper-large-v3-turbo": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      }
+    },
+    "https://openrouter.ai/api/v1/": {
+      "assemblyai/universal-3-5-pro": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "assemblyai/universal-3-6-pro": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "cohere/transcribe-2": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "cohere/transcribe-2-nano": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "deepgram/nova-3": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "elevenlabs/scribe-v2": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "elevenlabs/scribe-v2-medical": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "elevenlabs/scribe-v3": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "fish-audio/transcribe-1": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "fish-audio/transcribe-1-pro": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "fish-audio/transcribe-2-pro:free": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "google/chirp-3": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "json"
+      },
+      "google/gemini-3.5-transcribe": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "inworld/inworld-stt-1.5": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "meta/muse-voice-transcribe-1.0": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "json"
+      },
+      "microsoft/azure-llm-speech": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "microsoft/mai-transcribe-2": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "microsoft/mai-transcribe-2.5": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "mistralai/voxtral-mini-3b-2507": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "json"
+      },
+      "mistralai/voxtral-mini-transcribe": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "mistralai/voxtral-mini-transcribe-3-0": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "mistralai/voxtral-mini-transcribe-3-1": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "mistralai/voxtral-small-24b-2507-stt": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "json"
+      },
+      "mistralai/voxtral-small-transcribe-3-0": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "mistralai/voxtral-small-transcribe-3-1": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "moondream/parakeet-ultra": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "nvidia/nemotron-3.5-asr-streaming-multilingual-0.6b": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "nvidia/nemotron-3.5-transcribe": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "nvidia/parakeet-tdt-0.6b-v3": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": false,
+        "responseFormat": "verbose_json"
+      },
+      "openai/gpt-4o-mini-transcribe": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "json"
+      },
+      "openai/gpt-4o-transcribe": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "json"
+      },
+      "openai/gpt-transcribe": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "json"
+      },
+      "openai/whisper-1": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "openai/whisper-large-v3": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "openai/whisper-large-v3-turbo": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "qwen/qwen-audio-3.1-asr-flash": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "json"
+      },
+      "qwen/qwen-audio-3.1-asr-flash-filetrans": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "json"
+      },
+      "qwen/qwen3-asr-0.6b": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "qwen/qwen3-asr-1.7b": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      },
+      "stepfun/stepaudio-3-asr-max": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "json"
+      },
+      "x-ai/grok-stt-2.0": {
+        "fingerprintDate": "2026-12-29",
+        "prompt": true,
+        "responseFormat": "verbose_json"
+      }
+    }
+  },
+  "formatVersion": 1
+}

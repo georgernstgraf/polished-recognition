@@ -13,8 +13,11 @@ Stdlib only (like the other scripts/*.py). Subcommands:
   snapshot   derived, redacted CSV snapshot from all JSONL measurement rows
   fingerprint  offline fingerprint from a CSV (--from-csv) or live drift diff
              against the committed baseline (--diff, paid, per-run cap 0.20)
+  defaults   offline shipped STT defaults derived from the committed
+             fingerprint (requires --date YYYY-MM-DD; no network, no
+             credentials)
   --self-test  offline checks (redaction, budget brake, classification, CSV,
-             fingerprint, diff and exit codes)
+             fingerprint, diff, defaults and exit codes)
 
 Credentials are read at runtime from ~/.local/share/opencode/auth.json and
 are never printed, logged or written to any artefact: every error body is
@@ -68,6 +71,16 @@ PROBE_DIR = Path(__file__).resolve().parent / "audio"
 PROBE_WAV = PROBE_DIR / "probe.wav"
 PROBE_OGG = PROBE_DIR / "probe.ogg"
 DEFAULT_FINGERPRINT = Path(__file__).resolve().parent / "fingerprint.tsv"
+# #352: the harness probe model used by the error_unknown_model cell; skipped
+# by name when deriving the shipped STT defaults.
+PROBE_MODEL = "probe-no-such-model-332"
+DEFAULT_DEFAULTS = (
+    Path(__file__).resolve().parent.parent.parent
+    / "core" / "src" / "main" / "resources"
+    / "com" / "georgernstgraf" / "polishedrecognition" / "stt-defaults.json"
+)
+DEFAULTS_FORMAT_VERSION = 1
+DEFAULTS_AXES = ("baseline_verbose", "response_format_json", "param_prompt")
 APP_RELEVANT_AXES = {
     "baseline_verbose", "response_format_json", "param_prompt",
     "format_ogg", "limit_duration_bound", "limit_bytes_bound",
@@ -1098,18 +1111,18 @@ def cmd_matrix(args):
         # per-endpoint error case: unknown model
         if not budget_stopped:
             fixture = fixtures["wav"]
-            estimate = pricing.estimate(provider, "probe-no-such-model-332",
+            estimate = pricing.estimate(provider, PROBE_MODEL,
                                         fixture["duration_s"] or 3.0)
             if ledger.can_spend(estimate):
                 result, encoding = send_cell(
-                    provider, "probe-no-such-model-332", "error_unknown_model",
+                    provider, PROBE_MODEL, "error_unknown_model",
                     "multipart", {"fields": [("response_format", "verbose_json")],
                                   "params": {"response_format": "verbose_json"}},
                     fixture, token, args.timeout)
                 sent += 1
                 status = result["status"]
                 ledger.append("matrix.jsonl", base_record(
-                    "matrix", provider, "probe-no-such-model-332",
+                    "matrix", provider, PROBE_MODEL,
                     axis="error_unknown_model", encoding=encoding, format="wav",
                     bytes_=fixture["bytes"], duration_s=fixture["duration_s"],
                     params={"response_format": "verbose_json"},
@@ -1560,6 +1573,103 @@ def parse_fingerprint(text):
     return rows
 
 
+def normalize_base_url(url):
+    """Python counterpart of SettingsStore.normalizeBaseUrl (#215, #352)."""
+    trimmed = url.strip().rstrip("/")
+    scheme_end = trimmed.find("://")
+    if scheme_end > 0:
+        rest = trimmed[scheme_end + 3:]
+        path_start = rest.find("/")
+        authority = (rest[:path_start] if path_start >= 0 else rest).lower()
+        path = rest[path_start:] if path_start >= 0 else ""
+        trimmed = trimmed[:scheme_end].lower() + "://" + authority + path
+    if not trimmed:
+        return ""
+    return trimmed + "/"
+
+
+def _cell_is_ok(cell):
+    return cell is not None and cell[0] == "200" and cell[1] == OK
+
+
+def _cell_is_refusal(cell):
+    return cell is not None and cell[0] == "400" and cell[1] != OK
+
+
+def defaults_entries(rows, date):
+    """Derive the shipped STT defaults from a parsed fingerprint (#352)."""
+    cells_by_model = {}
+    for provider, model, axis in rows:
+        if model == "" or axis not in DEFAULTS_AXES:
+            continue
+        if model.endswith(":batch") or model == PROBE_MODEL:
+            continue
+        cells_by_model.setdefault((provider, model), {})[axis] = rows[
+            (provider, model, axis)]
+    entries = {}
+    for (provider, model), cells in sorted(cells_by_model.items()):
+        if provider not in PROVIDER_BASE:
+            raise ValueError(f"unknown provider {provider!r} in fingerprint")
+        base = normalize_base_url(PROVIDER_BASE[provider])
+        entry = {}
+        verbose = cells.get("baseline_verbose")
+        json_cell = cells.get("response_format_json")
+        prompt_cell = cells.get("param_prompt")
+        if _cell_is_ok(verbose):
+            entry["responseFormat"] = "verbose_json"
+        elif _cell_is_refusal(verbose) and _cell_is_ok(json_cell):
+            entry["responseFormat"] = "json"
+        if _cell_is_ok(prompt_cell):
+            entry["prompt"] = True
+        elif _cell_is_refusal(prompt_cell):
+            entry["prompt"] = False
+        if not entry:
+            continue
+        entry["fingerprintDate"] = date
+        entries.setdefault(base, {})[model] = entry
+    return entries
+
+
+def render_defaults(entries):
+    payload = {"formatVersion": DEFAULTS_FORMAT_VERSION, "entries": entries}
+    return json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=True) + "\n"
+
+
+def cmd_defaults(args):
+    def fail(message):
+        print(f"defaults: {redact(str(message))}", file=sys.stderr)
+        return 2
+
+    try:
+        date = getattr(args, "date", None)
+        if not date or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(date)):
+            return fail(f"invalid --date {date!r} (expected YYYY-MM-DD)")
+        try:
+            datetime.strptime(str(date), "%Y-%m-%d")
+        except ValueError:
+            return fail(f"invalid --date {date!r} (expected YYYY-MM-DD)")
+        baseline_path = Path(getattr(args, "baseline", None) or DEFAULT_FINGERPRINT)
+        if not baseline_path.exists():
+            return fail(f"missing baseline file {baseline_path}")
+        baseline = parse_fingerprint(baseline_path.read_text(encoding="utf-8"))
+        entries = defaults_entries(baseline, str(date))
+        text = render_defaults(entries)
+        out = getattr(args, "out", None)
+        if out:
+            out_path = Path(out)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(text, encoding="utf-8")
+        else:
+            sys.stdout.write(text)
+        return 0
+    except SystemExit as exc:
+        code = exc.code
+        message = "defaults aborted" if code in (None, 0) else str(code)
+        return fail(message)
+    except Exception as exc:
+        return fail(f"{type(exc).__name__}: {exc}")
+
+
 def fingerprint_scope(baseline, endpoints=None, models=None, axes=None):
     keys = list(baseline)
     if endpoints:
@@ -1797,14 +1907,14 @@ class LiveMeasure:
             # and the $0.05 smoke cap stay meaningful for this cell).
             fixture = self._probe_slice(3.0)
             estimate = self.pricing.estimate(
-                provider, "probe-no-such-model-332",
+                provider, PROBE_MODEL,
                 fixture["duration_s"] or 3.0)
             if not self.ledger.can_spend(estimate):
                 return self._record_not_measured(
                     provider, model, axis, NOT_MEASURED_BUDGET,
                     "budget cap reached before request")
             result, encoding = send_cell(
-                provider, "probe-no-such-model-332", "error_unknown_model",
+                provider, PROBE_MODEL, "error_unknown_model",
                 "multipart",
                 {"fields": [("response_format", "verbose_json")],
                  "params": {"response_format": "verbose_json"}},
@@ -1818,7 +1928,7 @@ class LiveMeasure:
                 cost = 0.0
                 source = "none"
             record = base_record(
-                "fingerprint", provider, "probe-no-such-model-332",
+                "fingerprint", provider, PROBE_MODEL,
                 axis="error_unknown_model", encoding=encoding, format="wav",
                 bytes_=fixture["bytes"], duration_s=fixture["duration_s"],
                 params={"response_format": "verbose_json"},
@@ -2181,6 +2291,180 @@ def self_test():
             check("fingerprint-baseline-file-present", False,
                   f"{DEFAULT_FINGERPRINT} missing")
 
+    # 9) #352 shipped STT defaults from the fingerprint (offline)
+    norm_cases = [
+        ("openrouter-case", "https://OpenRouter.ai/api/v1",
+         "https://openrouter.ai/api/v1/"),
+        ("trimmed", " https://openrouter.ai/api/v1/ ",
+         "https://openrouter.ai/api/v1/"),
+        ("multi-slash", "https://openrouter.ai/api/v1///",
+         "https://openrouter.ai/api/v1/"),
+        ("empty", "", ""),
+        ("blank", "   ", ""),
+        ("no-scheme", "not a url", "not a url/"),
+        ("path-case", "https://api.example/OpenAI/v1",
+         "https://api.example/OpenAI/v1/"),
+        ("scheme-case", "HTTPS://OpenRouter.ai/api/v1/",
+         "https://openrouter.ai/api/v1/"),
+    ]
+    for label, raw, want in norm_cases:
+        got = normalize_base_url(raw)
+        check(f"defaults-normalize-{label}", got == want, f"{got!r} != {want!r}")
+
+    def dcell(status, classification):
+        return (str(status), classification,
+                "none" if classification == OK else "bad_request", "")
+
+    synth = {
+        ("groq", "m-ok", "baseline_verbose"): dcell(200, OK),
+        ("groq", "m-ok", "param_prompt"): dcell(200, OK),
+        ("groq", "m-json", "baseline_verbose"): dcell(400, "http 400"),
+        ("groq", "m-json", "response_format_json"): dcell(200, OK),
+        ("groq", "m-json", "param_prompt"): dcell(400, "http 400"),
+        ("groq", "m-json-unproven", "baseline_verbose"): dcell(400, "http 400"),
+        ("groq", "m-json-unproven", "response_format_json"): dcell(404, "http 404"),
+        ("groq", "m-json-unproven", "param_prompt"): dcell(200, OK),
+        ("groq", "m-nothing", "baseline_verbose"): dcell(404, "http 404"),
+        ("groq", "m-nothing", "param_prompt"): (
+            "", "not measured (no key)", "config", ""),
+        ("groq", "m-prompt-only", "param_prompt"): dcell(200, OK),
+        ("groq", "m-batch:batch", "param_prompt"): dcell(400, "http 400"),
+        ("groq", PROBE_MODEL, "baseline_verbose"): dcell(200, OK),
+        ("groq", "", "baseline_verbose"): dcell(200, OK),
+        ("opencode", "m-open", "baseline_verbose"): dcell(200, OK),
+        ("opencode-go", "m-go", "baseline_verbose"): dcell(200, OK),
+    }
+    ents = defaults_entries(synth, "2026-12-29")
+    groq_url = "https://api.groq.com/openai/v1/"
+    check("defaults-verbose-prompt",
+          ents[groq_url]["m-ok"] == {
+              "responseFormat": "verbose_json", "prompt": True,
+              "fingerprintDate": "2026-12-29"}, str(ents[groq_url].get("m-ok")))
+    check("defaults-json-refusal",
+          ents[groq_url]["m-json"] == {
+              "responseFormat": "json", "prompt": False,
+              "fingerprintDate": "2026-12-29"}, str(ents[groq_url].get("m-json")))
+    check("defaults-json-unproven-omits-format",
+          ents[groq_url]["m-json-unproven"] == {
+              "prompt": True, "fingerprintDate": "2026-12-29"},
+          str(ents[groq_url].get("m-json-unproven")))
+    check("defaults-unknown-omitted", "m-nothing" not in ents[groq_url])
+    check("defaults-prompt-only-omits-format",
+          ents[groq_url]["m-prompt-only"] == {
+              "prompt": True, "fingerprintDate": "2026-12-29"})
+    check("defaults-skip-batch", "m-batch:batch" not in ents[groq_url])
+    check("defaults-skip-probe-model", PROBE_MODEL not in ents[groq_url])
+    check("defaults-skip-provider-level", "" not in ents[groq_url])
+    check("defaults-provider-url-mapping",
+          set(ents) == {
+              "https://api.groq.com/openai/v1/",
+              "https://opencode.ai/inference/openai/v1/",
+              "https://opencode.ai/inference/go/openai/v1/"}
+          and "m-open" in ents["https://opencode.ai/inference/openai/v1/"]
+          and "m-go" in ents["https://opencode.ai/inference/go/openai/v1/"])
+    try:
+        defaults_entries({("nope", "m", "param_prompt"): dcell(200, OK)},
+                         "2026-12-29")
+        unknown_raised = False
+    except ValueError as exc:
+        unknown_raised = "nope" in str(exc)
+    check("defaults-unknown-provider-raises", unknown_raised)
+
+    reversed_synth = dict(reversed(list(synth.items())))
+    defaults_text = render_defaults(defaults_entries(synth, "2026-12-29"))
+    check("defaults-render-deterministic",
+          defaults_text
+          == render_defaults(defaults_entries(reversed_synth, "2026-12-29")))
+    defaults_payload = json.loads(defaults_text)
+    check("defaults-top-level-keys",
+          set(defaults_payload) == {"entries", "formatVersion"}
+          and defaults_payload["formatVersion"] == 1)
+    check("defaults-date-on-every-entry",
+          all(entry.get("fingerprintDate") == "2026-12-29"
+              for bucket in defaults_payload["entries"].values()
+              for entry in bucket.values()))
+
+    def call_main(argv):
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with contextlib.redirect_stdout(out_buf), \
+                contextlib.redirect_stderr(err_buf):
+            try:
+                rc = main(argv)
+            except SystemExit as exc:
+                rc = exc.code if isinstance(exc.code, int) else 2
+        return rc, out_buf.getvalue(), err_buf.getvalue()
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        synth_file = tmp_path / "fingerprint.tsv"
+        synth_file.write_text(render_fingerprint(synth), encoding="utf-8")
+        out_file = tmp_path / "defaults.json"
+        rc, out, err = call_main([
+            "defaults", "--baseline", str(synth_file),
+            "--out", str(out_file), "--date", "2026-12-29"])
+        check("defaults-e2e-out-file",
+              rc == 0 and out == "" and err == "" and out_file.exists()
+              and out_file.read_text(encoding="utf-8") == defaults_text,
+              f"rc={rc} out={out!r} err={err!r}")
+        rc, out, err = call_main([
+            "defaults", "--baseline", str(synth_file), "--date", "2026-12-29"])
+        check("defaults-e2e-stdout",
+              rc == 0 and out == defaults_text and err == "",
+              f"rc={rc} out={out!r} err={err!r}")
+        rc, out, err = call_main([
+            "defaults", "--baseline", str(synth_file), "--out", str(out_file)])
+        check("defaults-missing-date-exit2",
+              rc == 2 and out == "" and "--date" in err,
+              f"rc={rc} err={err!r}")
+        rc, out, err = call_main([
+            "defaults", "--baseline", str(tmp_path / "missing.tsv"),
+            "--date", "2026-12-29"])
+        check("defaults-missing-baseline-exit2",
+              rc == 2 and out == "" and err.startswith("defaults:"), err)
+        for bad_date in ("29.12.2026", "2026-02-30"):
+            rc, out, err = call_main([
+                "defaults", "--baseline", str(synth_file), "--date", bad_date])
+            check(f"defaults-malformed-date-{bad_date}-exit2",
+                  rc == 2 and out == "" and err.startswith("defaults:"), err)
+        bad_file = tmp_path / "bad.tsv"
+        bad_file.write_text("not a fingerprint\n", encoding="utf-8")
+        rc, out, err = call_main([
+            "defaults", "--baseline", str(bad_file), "--date", "2026-12-29"])
+        check("defaults-malformed-baseline-exit2",
+              rc == 2 and out == "" and err.startswith("defaults:"), err)
+        unknown_file = tmp_path / "unknown.tsv"
+        unknown_file.write_text(
+            render_fingerprint({("nope", "m", "param_prompt"): dcell(200, OK)}),
+            encoding="utf-8")
+        rc, out, err = call_main([
+            "defaults", "--baseline", str(unknown_file), "--date", "2026-12-29"])
+        check("defaults-unknown-provider-exit2",
+              rc == 2 and out == "" and err.startswith("defaults:")
+              and "nope" in err, err)
+
+    if DEFAULT_FINGERPRINT.exists():
+        if DEFAULT_DEFAULTS.exists():
+            committed_defaults_text = DEFAULT_DEFAULTS.read_text(encoding="utf-8")
+            committed_defaults = json.loads(committed_defaults_text)
+            committed_dates = {
+                entry.get("fingerprintDate")
+                for bucket in committed_defaults.get("entries", {}).values()
+                for entry in bucket.values()}
+            check("defaults-committed-single-date",
+                  len(committed_dates) == 1, str(committed_dates))
+            committed_date = (sorted(committed_dates)[0]
+                              if len(committed_dates) == 1 else "")
+            regenerated = render_defaults(defaults_entries(
+                parse_fingerprint(
+                    DEFAULT_FINGERPRINT.read_text(encoding="utf-8")),
+                committed_date))
+            check("defaults-committed-byte-identical",
+                  committed_defaults_text == regenerated)
+        else:
+            check("defaults-committed-file-present", False,
+                  f"{DEFAULT_DEFAULTS} missing")
+
     base_key = ("groq", "m", "baseline_verbose")
     base_cell = ("200", OK, "none", "text,usage")
     obs_key = ("groq", "m", "encoding_json")
@@ -2488,6 +2772,16 @@ def build_parser():
     p.add_argument("--model", default="", help="comma list filter")
     p.add_argument("--axis", default="", help="comma list filter")
     p.set_defaults(func=cmd_fingerprint)
+
+    p = sub.add_parser("defaults",
+                       help="shipped STT defaults from the committed fingerprint",
+                       parents=[common])
+    p.add_argument("--baseline", default=str(DEFAULT_FINGERPRINT))
+    p.add_argument("--out", default=None,
+                   help="defaults JSON file (stdout when omitted)")
+    p.add_argument("--date", required=True,
+                   help="fingerprint date YYYY-MM-DD (required, no default)")
+    p.set_defaults(func=cmd_defaults)
     return parser
 
 
