@@ -73,14 +73,25 @@ class FragmentTranscriberTest {
         return FragmentTranscriber.CommittedFragment(index, file, preRoll, seamForced, stitched)
     }
 
-    private fun ok(text: String, language: String? = null): Result<SttResponse> =
-        Result.success(SttResponse(text = text, language = language))
+    private fun ok(
+        text: String,
+        language: String? = null,
+        promptRefused: Boolean = false
+    ): Result<SttRequestRunner.RunResult> =
+        Result.success(
+            SttRequestRunner.RunResult(
+                response = SttResponse(text = text, language = language),
+                promptRefused = promptRefused,
+                sentAtMs = 1_000L,
+                receivedAtMs = 1_050L
+            )
+        )
 
     @Test
     fun `transcripts accumulate in fragment order regardless of offer order`() = runBlocking {
         coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
             val index = firstArg<File>().name.substringAfter("frag_").takeWhile { it.isDigit() }.toInt()
-            Result.success(SttResponse(text = "f$index"))
+            ok("f$index")
         }
 
         transcriber.start()
@@ -150,7 +161,7 @@ class FragmentTranscriberTest {
     @Test
     fun `transcribing event reports the fragment's own audio seconds`() = runBlocking {
         coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
-            Result.success(SttResponse(text = "x"))
+            ok("x")
         }
 
         transcriber.offer(fragment(0))
@@ -526,7 +537,7 @@ class FragmentTranscriberTest {
     private val prompts = mutableListOf<String?>()
 
     /** Records every runner call's prompt and answers `t<fragmentIndex>`. */
-    private fun stubPromptRecordingRunner(answer: (String?, Int) -> Result<SttResponse>) {
+    private fun stubPromptRecordingRunner(answer: (String?, Int) -> Result<SttRequestRunner.RunResult>) {
         coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
             val prompt = invocation.args[4] as String?
             prompts.add(prompt)
@@ -537,7 +548,7 @@ class FragmentTranscriberTest {
 
     @Test
     fun `previous fragment transcript is passed as the prompt`() = runBlocking {
-        stubPromptRecordingRunner { _, index -> Result.success(SttResponse(text = "t$index")) }
+        stubPromptRecordingRunner { _, index -> ok("t$index") }
 
         transcriber.start()
         (0..2).forEach { transcriber.offer(fragment(it)) }
@@ -552,7 +563,7 @@ class FragmentTranscriberTest {
     @Test
     fun `prompt carries a word-snapped seam-local tail of the previous transcript`() = runBlocking {
         val long = (1..500).joinToString(" ") { "wort$it" } // far beyond the window
-        stubPromptRecordingRunner { _, _ -> Result.success(SttResponse(text = long)) }
+        stubPromptRecordingRunner { _, _ -> ok(long) }
 
         transcriber.start()
         (0..1).forEach { transcriber.offer(fragment(it)) }
@@ -570,7 +581,7 @@ class FragmentTranscriberTest {
     fun `forced seam collapses a looped transcript before it becomes the next prompt`() = runBlocking {
         val loop = List(30) { "me" }.joinToString(" ")
         stubPromptRecordingRunner { _, index ->
-            Result.success(SttResponse(text = if (index == 0) loop else "t$index"))
+            ok(if (index == 0) loop else "t$index")
         }
 
         transcriber.start()
@@ -586,7 +597,7 @@ class FragmentTranscriberTest {
     fun `silence-aligned seam leaves a repetition untouched`() = runBlocking {
         val loop = List(30) { "me" }.joinToString(" ")
         stubPromptRecordingRunner { _, index ->
-            Result.success(SttResponse(text = if (index == 0) loop else "t$index"))
+            ok(if (index == 0) loop else "t$index")
         }
 
         transcriber.start()
@@ -600,11 +611,13 @@ class FragmentTranscriberTest {
 
     @Test
     fun `HTTP 400 on a prompted request retries without prompt and disables prompts`() = runBlocking {
+        // #346: the runner performs the prompt-less retry and reports it; the
+        // transcriber reads `promptRefused` and skips prompts for the session.
         stubPromptRecordingRunner { prompt, index ->
             if (prompt != null) {
-                Result.failure(SttRequestRunner.SttRequestException("HTTP 400", httpCode = 400))
+                ok("t$index", promptRefused = true)
             } else {
-                Result.success(SttResponse(text = "t$index"))
+                ok("t$index")
             }
         }
 
@@ -612,9 +625,9 @@ class FragmentTranscriberTest {
         (0..3).forEach { transcriber.offer(fragment(it)) }
         val drained = transcriber.drain()
 
-        // fragment 0 (no prompt) succeeds; fragment 1 fails WITH the prompt
-        // and retries without it; fragments 2..3 skip the prompt directly
-        assertThat(prompts).containsExactly(null, "t0", null, null, null).inOrder()
+        // fragment 0 (no prompt) succeeds; fragment 1 goes out WITH the prompt
+        // once (the runner's own retry is internal); fragments 2..3 skip it
+        assertThat(prompts).containsExactly(null, "t0", null, null).inOrder()
         assertThat(drained.text).isEqualTo("t0 t1 t2 t3")
         assertThat(drained.failedIndex).isNull()
     }
@@ -892,30 +905,54 @@ class FragmentTranscriberTest {
 
     @Test
     fun `HTTP 400 retry uploads the same composed file`() = runBlocking {
-        val calls = mutableListOf<Pair<String, String?>>() // upload name to prompt
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
-            val prompt = invocation.args[4] as String?
-            calls.add(firstArg<File>().name to prompt)
-            if (prompt != null) {
-                Result.failure(SttRequestRunner.SttRequestException("HTTP 400", httpCode = 400))
-            } else {
-                ok("t${thirdArg<Int>() - 1}")
-            }
+        // #346: real runner + fake API — the prompt rung is inside the runner,
+        // so the fake server sees both attempts on the same composed upload.
+        val api = mockk<OpenAiSttApiService>()
+        val promptBody =
+            """{"error":{"message":"unknown param 'prompt'","type":"invalid_request_error"}}"""
+        val sent = mutableListOf<Pair<String?, ByteArray>>() // prompt, file part bytes
+        val call = mockk<Call<SttResponse>>()
+        every { call.execute() } returnsMany listOf(
+            Response.success(SttResponse(text = "t0")),
+            errorResponse(400, promptBody),
+            Response.success(SttResponse(text = "t1"))
+        )
+        every { api.transcribeAudioSync(any(), any(), any(), any(), any()) } answers {
+            val part = invocation.args[1] as okhttp3.MultipartBody.Part
+            val buffer = okio.Buffer()
+            part.body.writeTo(buffer)
+            sent.add(
+                multipartText(invocation.args[4] as okhttp3.RequestBody?) to buffer.readByteArray()
+            )
+            call
         }
+        val logDir = tmp.newFolder("logs-400")
+        val runner = SttRequestRunner(
+            getSttApi = { api },
+            sleep = { },
+            logger = RotatingJsonLogger(logDir)
+        )
+        val real = FragmentTranscriber(
+            sttRunner = runner,
+            configProvider = { config },
+            scope = CoroutineScope(Dispatchers.Unconfined)
+        )
 
-        transcriber.start()
-        transcriber.offer(fragment(0))
-        transcriber.offer(fragment(1, preRollSeconds = 1))
-        val drained = transcriber.drain()
+        real.start()
+        real.offer(fragment(0))
+        real.offer(fragment(1, preRollSeconds = 1))
+        val drained = real.drain()
 
         // fragment 1: attempt 1 with prompt → 400 → attempt 2 WITHOUT the
         // prompt on the SAME composed upload (the pre-roll must survive a
-        // prompt fallback — the echo is acoustic)
-        assertThat(calls).containsExactly(
-            "frag_000000.wav" to null,
-            "upload_000001.wav" to "t0",
-            "upload_000001.wav" to null
-        ).inOrder()
+        // prompt fallback — the echo is acoustic). The wire's file part is
+        // always named `audio.wav`; the attempts are identified by the
+        // recorded source file name and identical bytes.
+        assertThat(sent.map { it.first }).containsExactly(null, "t0", null).inOrder()
+        assertThat(sent[1].second).isEqualTo(sent[2].second)
+        assertThat(readLog(logDir, "stt-latency")["file"]).isEqualTo("upload_000001.wav")
+        assertThat(readLog(logDir, "stt-latency_1")["file"]).isEqualTo("upload_000001.wav")
+        assertThat(readLog(logDir, "stt-latency_2")["file"]).isEqualTo("frag_000000.wav")
         assertThat(drained.text).isEqualTo("t0 t1")
         assertThat(File(tmp.root, "upload_000001.wav").exists()).isFalse()
     }
@@ -932,7 +969,7 @@ class FragmentTranscriberTest {
      */
     @Test
     fun `prompt is sent exactly across stitched seams`() = runBlocking {
-        stubPromptRecordingRunner { _, index -> Result.success(SttResponse(text = "t$index")) }
+        stubPromptRecordingRunner { _, index -> ok("t$index") }
 
         transcriber.start()
         transcriber.offer(fragment(0))
@@ -951,32 +988,50 @@ class FragmentTranscriberTest {
      */
     @Test
     fun `prompt-disabled session keeps composing pre-rolls at stitched seams`() = runBlocking {
-        val calls = mutableListOf<Pair<String, String?>>() // upload name to prompt
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
-            val prompt = invocation.args[4] as String?
-            calls.add(firstArg<File>().name to prompt)
-            if (prompt != null) {
-                Result.failure(SttRequestRunner.SttRequestException("HTTP 400", httpCode = 400))
-            } else {
-                ok("t${thirdArg<Int>() - 1}")
-            }
+        // #346: real runner + fake API — the four HTTP requests prove the
+        // prompt-less retry and the still-stitched pre-rolls after it.
+        val api = mockk<OpenAiSttApiService>()
+        val promptBody =
+            """{"error":{"message":"unknown param 'prompt'","type":"invalid_request_error"}}"""
+        val sent = mutableListOf<String?>() // prompt per request
+        val call = mockk<Call<SttResponse>>()
+        every { call.execute() } returnsMany listOf(
+            Response.success(SttResponse(text = "t0")),
+            errorResponse(400, promptBody),
+            Response.success(SttResponse(text = "t1")),
+            Response.success(SttResponse(text = "t2"))
+        )
+        every { api.transcribeAudioSync(any(), any(), any(), any(), any()) } answers {
+            sent.add(multipartText(invocation.args[4] as okhttp3.RequestBody?))
+            call
         }
+        val logDir = tmp.newFolder("logs-seams")
+        val runner = SttRequestRunner(
+            getSttApi = { api },
+            sleep = { },
+            logger = RotatingJsonLogger(logDir)
+        )
+        val real = FragmentTranscriber(
+            sttRunner = runner,
+            configProvider = { config },
+            scope = CoroutineScope(Dispatchers.Unconfined)
+        )
 
-        transcriber.start()
-        transcriber.offer(fragment(0))
-        transcriber.offer(fragment(1, preRollSeconds = 1, stitched = true))
-        transcriber.offer(fragment(2, preRollSeconds = 1, stitched = true))
-        transcriber.drain()
+        real.start()
+        real.offer(fragment(0))
+        real.offer(fragment(1, preRollSeconds = 1, stitched = true))
+        real.offer(fragment(2, preRollSeconds = 1, stitched = true))
+        val drained = real.drain()
 
         // fragment 1: prompted attempt → 400 → retry without the prompt on
         // the SAME composed upload; fragment 2: prompt already disabled,
         // but the seam still stitches — the composed pre-roll upload goes out
-        assertThat(calls).containsExactly(
-            "frag_000000.wav" to null,
-            "upload_000001.wav" to "t0",
-            "upload_000001.wav" to null,
-            "upload_000002.wav" to null
-        ).inOrder()
+        assertThat(sent).containsExactly(null, "t0", null, null).inOrder()
+        assertThat(readLog(logDir, "stt-latency")["file"]).isEqualTo("upload_000002.wav")
+        assertThat(readLog(logDir, "stt-latency_1")["file"]).isEqualTo("upload_000001.wav")
+        assertThat(readLog(logDir, "stt-latency_2")["file"]).isEqualTo("upload_000001.wav")
+        assertThat(readLog(logDir, "stt-latency_3")["file"]).isEqualTo("frag_000000.wav")
+        assertThat(drained.text).isEqualTo("t0 t1 t2")
         assertThat(File(tmp.root, "upload_000001.wav").exists()).isFalse()
         assertThat(File(tmp.root, "upload_000002.wav").exists()).isFalse()
     }
@@ -990,7 +1045,7 @@ class FragmentTranscriberTest {
             scope = CoroutineScope(Dispatchers.Unconfined),
             promptMaxChars = 800
         )
-        stubPromptRecordingRunner { _, _ -> Result.success(SttResponse(text = long)) }
+        stubPromptRecordingRunner { _, _ -> ok(long) }
 
         transcriber.start()
         transcriber.offer(fragment(0))
@@ -1161,7 +1216,7 @@ class FragmentTranscriberTest {
     fun `the display join keeps fragment order without markers when nothing failed`() = runBlocking {
         coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
             val index = firstArg<File>().name.substringAfter("frag_").takeWhile { it.isDigit() }.toInt()
-            Result.success(SttResponse(text = "f$index"))
+            ok("f$index")
         }
 
         transcriber.start()
@@ -1295,6 +1350,9 @@ class FragmentTranscriberTest {
         return buffer.readUtf8()
     }
 
+    private fun readLog(logDir: File, baseName: String): Map<*, *> =
+        com.google.gson.Gson().fromJson(File(logDir, "$baseName.json").readText(), Map::class.java)
+
     private fun errorResponse(code: Int, body: String): Response<SttResponse> =
         Response.error(code, body.toResponseBody("application/json".toMediaTypeOrNull()))
 
@@ -1303,7 +1361,8 @@ class FragmentTranscriberTest {
      * FragmentTranscriber proves the two fallbacks compose: the format-400 on
      * fragment 0 switches to json and keeps the transcript, the learned json
      * is used directly by fragments 1+ (no prompt dropped), and a LATER
-     * prompt-400 still triggers the transcriber's own prompt fallback.
+     * prompt-400 triggers the runner's own prompt rung (#346), which reports
+     * `promptRefused` so the transcriber disables prompts from there on.
      */
     @Test
     fun `format fallback keeps the prompt and a later prompt 400 still disables prompts`() =
@@ -1352,5 +1411,66 @@ class FragmentTranscriberTest {
                 .containsExactly("verbose_json", "json", "json", "json", "json").inOrder()
             assertThat(sent.map { it.second })
                 .containsExactly(null, null, "eins", "zwei", null).inOrder()
+        }
+
+    /**
+     * #346: the bundle's #148 latency pair is the SUCCESSFUL attempt's window
+     * alone — the refused 400 and a following transient 500 (plus the format
+     * retry) are excluded on the prompted fragment (index >= 1).
+     */
+    @Test
+    fun `bundle latency excludes the refused prompt attempt and a transient retry`() =
+        runBlocking {
+            val bundle = SessionBundle("test-session")
+            val api = mockk<OpenAiSttApiService>()
+            val promptBody =
+                """{"error":{"message":"unknown param 'prompt'","type":"invalid_request_error"}}"""
+            val clock = longArrayOf(0L)
+            val advances = listOf(300L, 4_000L, 2_000L, 100L)
+            val sent = mutableListOf<String?>()
+            var callIndex = 0
+            val call = mockk<Call<SttResponse>>()
+            every { call.execute() } answers {
+                clock[0] += advances[callIndex]
+                callIndex++
+                when (callIndex) {
+                    1 -> Response.success(SttResponse(text = "erster"))
+                    2 -> errorResponse(400, promptBody)
+                    3 -> errorResponse(500, "upstream unavailable")
+                    else -> Response.success(SttResponse(text = "zweiter"))
+                }
+            }
+            every { api.transcribeAudioSync(any(), any(), any(), any(), any()) } answers {
+                sent.add(multipartText(invocation.args[4] as okhttp3.RequestBody?))
+                call
+            }
+            val runner = SttRequestRunner(
+                getSttApi = { api },
+                sleep = { },
+                nowMs = { clock[0] }
+            )
+            val real = FragmentTranscriber(
+                sttRunner = runner,
+                configProvider = { config },
+                scope = CoroutineScope(Dispatchers.Unconfined),
+                bundle = bundle
+            )
+
+            real.start()
+            real.offer(fragment(0))
+            real.offer(fragment(1))
+            val drained = real.drain()
+
+            // fragment 1: prompt 400 (4 s), prompt-less 500 (2 s), prompt-less 200 (100 ms)
+            assertThat(sent).containsExactly(null, "erster", null, null).inOrder()
+            val f1 = bundle.fragments[1]!!
+            assertThat(f1.sttSentAt).isEqualTo(6_300L)
+            assertThat(f1.sttReceivedAt).isEqualTo(6_400L)
+            assertThat(f1.sttReceivedAt!! - f1.sttSentAt!!).isEqualTo(100L)
+            val f0 = bundle.fragments[0]!!
+            assertThat(f0.sttSentAt).isEqualTo(0L)
+            assertThat(f0.sttReceivedAt).isEqualTo(300L)
+            assertThat(f0.sttReceivedAt!! - f0.sttSentAt!!).isEqualTo(300L)
+            assertThat(drained.text).isEqualTo("erster zweiter")
         }
 }

@@ -49,10 +49,19 @@ import java.io.File
  * [SttFailure.LOCAL_NETWORK] failure — again without a request and without an
  * evidence record. Public and loopback targets always pass (fail-open).
  *
+ * #346: the prompt rung lives in this runner too. A request that carried a
+ * `prompt` and answers HTTP 400 is retried ONCE without the prompt (no
+ * backoff, same `stt-upload` record, next attempt within [MAX_ATTEMPTS]); the
+ * result reports [RunResult.promptRefused] (success) or
+ * [SttRequestException.promptRefused] (a failure after the rung), and the
+ * callers only read that flag for their per-session `promptDisabled` state.
+ * The format rung keeps precedence when one 400 carries both signals.
+ *
  * Writes two evidence streams:
  * - `stt-upload.json` (unchanged #115 semantics): pre-send proof that the
  *   request went out, with size/model/endpoint — on a read-timeout no
  *   response ever arrives, so this is the only immediate proof of the send.
+ *   #346: exactly ONE record per [run] (a prompt retry is no second run).
  * - `stt-latency.json` (new, #116): one completion record PER ATTEMPT with
  *   the audio duration (`durationMs`, parsed via [AudioDuration]), HTTP
  *   code, elapsed time and failure class. This is the Phase 2 per-provider
@@ -63,6 +72,8 @@ import java.io.File
  *   the provider's parsed refusal — on the success path too, so a session can
  *   be read after the fact ("how much budget was left at 14:12?"). Both
  *   fields are omitted when absent, so a pre-#75 record keeps its shape.
+ *   #346: `attempt` numbers stay continuous (1, 2, …) across the whole
+ *   ladder — the format rung and the prompt rung share the loop.
  *
  * #184 → #224: the runner receives the fragment identity (`session_id`,
  * `fragment_index`, `attempt`) and mirrors it into the LOCAL `stt-upload.json`
@@ -85,8 +96,8 @@ import java.io.File
  * `(baseUrl, model)` pair in [responseFormatKnowledge]; every later request
  * for that pair sends `json` directly, across app restarts when the app
  * persists the knowledge (the app's `SettingsStore`). The alternate attempt
- * keeps the same prompt and audio; a rejected prompt still falls back through
- * the transcriber's own 400 path. A `json` answer has no `language` /
+ * keeps the same prompt and audio; a prompt 400 then falls through the
+ * runner's own prompt rung (#346). A `json` answer has no `language` /
  * `language_probability` — the pipeline treats them as absent like any
  * provider without them. Each completion record carries the `responseFormat`
  * it tried; `stt-upload` stays unchanged (field omitted).
@@ -143,8 +154,28 @@ class SttRequestRunner(
      * so every existing call site and test keeps compiling; the app passes its
      * persistent `SettingsStore`.
      */
-    private val responseFormatKnowledge: ResponseFormatKnowledge = InMemoryResponseFormatKnowledge()
+    private val responseFormatKnowledge: ResponseFormatKnowledge = InMemoryResponseFormatKnowledge(),
+    /**
+     * #346: wall-clock seam for the #148 latency pair. Defaults to the real
+     * clock; tests inject a fake one to prove that the recorded window is the
+     * successful attempt's alone.
+     */
+    private val nowMs: () -> Long = { System.currentTimeMillis() }
 ) {
+
+    /**
+     * #346: the outcome of one [run] — the provider's envelope plus what the
+     * runner had to do to get it and the wall clock of the successful attempt.
+     */
+    data class RunResult(
+        /** The provider's transcript envelope (`text` non-null). */
+        val response: SttResponse,
+        /** True when the success required dropping a prompt the provider refused. */
+        val promptRefused: Boolean,
+        /** Wall clock of the SUCCESSFUL request alone (bundle #148 fields). */
+        val sentAtMs: Long,
+        val receivedAtMs: Long
+    )
 
     /** Successful request measurement (#116 Phase 2 profile sample). */
     data class Completion(
@@ -168,6 +199,12 @@ class SttRequestRunner(
      * shares this carrier:** `TranscriptionPipeline` raises the same exception
      * for a refused polish call, so the polish's class (`BUDGET` included) and
      * message arrive at the user through the same values as an STT failure.
+     *
+     * #346: [promptRefused] is `true` only for a run that entered the prompt
+     * rung (dropped a refused prompt) and failed afterwards; the callers read
+     * it in the failure branch so the session flag is set as before. The
+     * default keeps every other construction site (incl. the LLM failures)
+     * unchanged.
      */
     class SttRequestException(
         message: String,
@@ -176,7 +213,9 @@ class SttRequestRunner(
         /** #75: the parsed error body, when the provider sent one. */
         val providerError: ProviderError? = null,
         /** #75: limits-only response headers (`retry-after`, `x-ratelimit-*`), lowercased. */
-        val headers: Map<String, String>? = null
+        val headers: Map<String, String>? = null,
+        /** #346: the run dropped a refused prompt before this failure. */
+        val promptRefused: Boolean = false
     ) : Exception(message) {
 
         /**
@@ -234,6 +273,11 @@ class SttRequestRunner(
      * [prompt] (#117): optional Whisper conditioning prompt — the tail of
      * the previous fragment's transcript. Conditioned text is NOT echoed
      * into the output, so no join-side dedup is needed.
+     *
+     * #346: a prompt-carrying request that answers HTTP 400 (any body) is
+     * retried once without the prompt — no sleep, no knowledge written, one
+     * attempt within [MAX_ATTEMPTS]. The returned [RunResult] reports
+     * `promptRefused` and the wall clock of the successful attempt alone.
      */
     suspend fun run(
         audioFile: File,
@@ -253,7 +297,7 @@ class SttRequestRunner(
          */
         sessionId: String? = null,
         fragmentIndex: Int? = null
-    ): Result<SttResponse> {
+    ): Result<RunResult> {
         // #186: the gate, BEFORE anything observable — no upload record, no
         // latency record, no request. A fragment recorded without a usable
         // network is not a failed upload; it is a saved one.
@@ -291,15 +335,23 @@ class SttRequestRunner(
         } else {
             ResponseFormatPolicy.VERBOSE_JSON
         }
+        // #346: the prompt rung — dropped once the provider refuses it.
+        var effectivePrompt = prompt
+        var promptRefused = false
         var zeroBased = 0
         while (zeroBased < MAX_ATTEMPTS) {
             val attempt = zeroBased + 1
             val startedAt = System.nanoTime()
+            val sentAtMs = nowMs()
             var retryAfter: Long? = null
             // #215 (follow-up): set in the non-2xx branch when a verbose_json
             // request is refused for its format — decided after the record is
             // logged, acted on before the attemptsFor/backoff logic.
             var formatFallback = false
+            // #346: set in the non-2xx branch when a prompted request is
+            // refused with HTTP 400 — acted on before the attemptsFor/backoff
+            // logic, like the format rung.
+            var promptFallback = false
             // The failure is the try-block's VALUE: `val` cannot be assigned
             // from both the try body and the catch clause (Kotlin's definite
             // assignment cannot prove exclusivity).
@@ -311,9 +363,10 @@ class SttRequestRunner(
                     ),
                     model = config.model.toRequestBody("text/plain".toMediaTypeOrNull()),
                     responseFormat = responseFormat.toRequestBody("text/plain".toMediaTypeOrNull()),
-                    prompt = prompt?.toRequestBody("text/plain".toMediaTypeOrNull())
+                    prompt = effectivePrompt?.toRequestBody("text/plain".toMediaTypeOrNull())
                 ).execute()
                 val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
+                val receivedAtMs = nowMs()
                 val code = response.code()
                 // #75: limits-only headers — diagnostics, never a decision
                 // (the gateway may strip them; the body is the signal).
@@ -328,22 +381,23 @@ class SttRequestRunner(
                     if (body != null && hasTranscript(body)) {
                         logCompletion(
                             audioFile, config, mediaType, durationMs, attempt, code, elapsedMs,
-                            null, prompt, headers = headers, responseFormat = responseFormat
+                            null, effectivePrompt, headers = headers, responseFormat = responseFormat
                         )
                         if (durationMs != null) {
                             onCompletion?.invoke(Completion(config, mediaType, durationMs, elapsedMs, attempt))
                         }
-                        return Result.success(body)
+                        return Result.success(RunResult(body, promptRefused, sentAtMs, receivedAtMs))
                     }
                     logCompletion(
                         audioFile, config, mediaType, durationMs, attempt, code, elapsedMs,
-                        if (body == null) "emptyBody" else "unusableEnvelope", prompt,
+                        if (body == null) "emptyBody" else "unusableEnvelope", effectivePrompt,
                         headers = headers, responseFormat = responseFormat
                     )
                     SttRequestException(
                         "HTTP $code (unusable response body)",
                         httpCode = code,
-                        failure = SttFailureClassifier.classify(code, envelopeUnusable = true)
+                        failure = SttFailureClassifier.classify(code, envelopeUnusable = true),
+                        promptRefused = promptRefused
                     )
                 } else {
                     retryAfter = RetryAfter.parse(response.headers()["Retry-After"])
@@ -354,19 +408,26 @@ class SttRequestRunner(
                     val providerError = ProviderError.parse(errorBody)
                     logCompletion(
                         audioFile, config, mediaType, durationMs, attempt, code, elapsedMs,
-                        null, prompt, retryAfter, headers, providerError?.asMap(),
+                        null, effectivePrompt, retryAfter, headers, providerError?.asMap(),
                         responseFormat = responseFormat
                     )
                     // #215 (follow-up): a 400 naming response_format/verbose_json
                     // while we sent verbose_json → one format switch to `json`.
                     formatFallback = responseFormat == ResponseFormatPolicy.VERBOSE_JSON &&
                         ResponseFormatPolicy.isUnsupportedVerboseJson(code, providerError, errorBody)
+                    // #346: the format rung wins when one 400 carries both
+                    // signals (verbose+prompt → json+prompt → json without
+                    // prompt); any other 400 on a prompted request drops the
+                    // prompt once.
+                    promptFallback = !formatFallback && code == 400 && effectivePrompt != null
+                    if (promptFallback) promptRefused = true
                     SttRequestException(
                         httpMessage(code, retryAfter, providerError),
                         httpCode = code,
                         failure = SttFailureClassifier.classify(code, providerError = providerError),
                         providerError = providerError,
-                        headers = headers
+                        headers = headers,
+                        promptRefused = promptRefused
                     )
                 }
             } catch (e: CancellationException) {
@@ -375,7 +436,7 @@ class SttRequestRunner(
                 val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
                 logCompletion(
                     audioFile, config, mediaType, durationMs, attempt, null, elapsedMs,
-                    e.javaClass.simpleName, prompt, responseFormat = responseFormat
+                    e.javaClass.simpleName, effectivePrompt, responseFormat = responseFormat
                 )
                 // #186: a connection that died mid-request is only OFFLINE when
                 // the platform agrees the device has no validated network —
@@ -389,7 +450,8 @@ class SttRequestRunner(
                         SttFailureClassifier.classify(null, e)
                     } else {
                         SttFailure.OFFLINE
-                    }
+                    },
+                    promptRefused = promptRefused
                 )
             }
             lastFailure = failure
@@ -402,6 +464,16 @@ class SttRequestRunner(
             if (formatFallback) {
                 responseFormatKnowledge.rememberJson(config.baseUrl, config.model)
                 responseFormat = ResponseFormatPolicy.JSON
+                zeroBased += 1
+                continue
+            }
+
+            // #346: the prompt rung — drop the prompt for the NEXT ATTEMPT, no
+            // backoff, no knowledge written, inside the same MAX_ATTEMPTS
+            // bound. On the last allowed attempt the loop ends and returns
+            // this failure (promptRefused = true) with no further request.
+            if (promptFallback) {
+                effectivePrompt = null
                 zeroBased += 1
                 continue
             }

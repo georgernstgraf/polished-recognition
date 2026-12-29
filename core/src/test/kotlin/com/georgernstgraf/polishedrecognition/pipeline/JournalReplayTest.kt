@@ -1,15 +1,21 @@
 package com.georgernstgraf.polishedrecognition.pipeline
 
+import com.georgernstgraf.polishedrecognition.api.OpenAiSttApiService
 import com.georgernstgraf.polishedrecognition.api.dto.SttResponse
 import com.georgernstgraf.polishedrecognition.config.SttProviderConfig
 import com.google.common.truth.Truth.assertThat
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import retrofit2.Call as RetrofitCall
+import retrofit2.Response
 import java.io.File
 
 /**
@@ -86,9 +92,54 @@ class JournalReplayTest {
                 sessionId = arg<String?>(5),
                 fragmentIndex = arg<Int?>(6)
             )
-            Result.success(SttResponse(text = texts[calls.size - 1]))
+            Result.success(
+                SttRequestRunner.RunResult(
+                    response = SttResponse(text = texts[calls.size - 1]),
+                    promptRefused = false,
+                    sentAtMs = 1_000L,
+                    receivedAtMs = 1_050L
+                )
+            )
         }
     }
+
+    private fun runResult(text: String): Result<SttRequestRunner.RunResult> =
+        Result.success(
+            SttRequestRunner.RunResult(
+                response = SttResponse(text = text),
+                promptRefused = false,
+                sentAtMs = 1_000L,
+                receivedAtMs = 1_050L
+            )
+        )
+
+    /** Real runner over a mocked API; records the multipart prompt of every call. */
+    private fun recordingApi(
+        sent: MutableList<String?>,
+        vararg responses: Response<SttResponse>
+    ): OpenAiSttApiService {
+        val api = mockk<OpenAiSttApiService>()
+        val call = mockk<RetrofitCall<SttResponse>>()
+        every { call.execute() } returnsMany responses.toList()
+        every { api.transcribeAudioSync(any(), any(), any(), any(), any()) } answers {
+            val body = invocation.args[4] as okhttp3.RequestBody?
+            sent.add(
+                body?.let {
+                    val buffer = okio.Buffer()
+                    it.writeTo(buffer)
+                    buffer.readUtf8()
+                }
+            )
+            call
+        }
+        return api
+    }
+
+    private fun promptRefusal(): Response<SttResponse> = Response.error(
+        400,
+        """{"error":{"message":"unknown param 'prompt'","type":"invalid_request_error"}}"""
+            .toResponseBody("application/json".toMediaTypeOrNull())
+    )
 
     @Test
     fun `only the missing fragments are sent and the stored text is spliced`() = runBlocking {
@@ -179,7 +230,7 @@ class JournalReplayTest {
         coEvery { runner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
             calls += Call(firstArg<File>(), arg<String?>(4), arg<String?>(5), arg<Int?>(6))
             if (calls.size == 1) {
-                Result.success(SttResponse(text = "eins"))
+                runResult("eins")
             } else {
                 Result.failure(
                     SttRequestRunner.SttRequestException("HTTP 401", httpCode = 401, failure = SttFailure.AUTH)
@@ -218,21 +269,50 @@ class JournalReplayTest {
 
     @Test
     fun `a provider rejecting the prompt is retried once without it`() = runBlocking {
+        // #346: real runner + mocked API — the prompt rung lives in the runner
         pending(0, prompt = "alter Text")
-        coEvery { runner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
-            calls += Call(firstArg<File>(), arg<String?>(4), arg<String?>(5), arg<Int?>(6))
-            if (calls.size == 1) {
-                Result.failure(SttRequestRunner.SttRequestException("HTTP 400", httpCode = 400))
-            } else {
-                Result.success(SttResponse(text = "text"))
-            }
-        }
+        val sent = mutableListOf<String?>()
+        val api = recordingApi(
+            sent,
+            promptRefusal(),
+            Response.success(SttResponse(text = "text"))
+        )
 
-        replay().replay(session).getOrThrow()
+        JournalReplay(journal, SttRequestRunner(getSttApi = { api }, sleep = { }), { config })
+            .replay(session)
+            .getOrThrow()
 
-        assertThat(calls.map { it.prompt }).containsExactly("alter Text", null).inOrder()
-        assertThat(journal.readRecord(session, 0)!!.sttTrimmed).isEqualTo("text")
+        assertThat(sent).containsExactly("alter Text", null).inOrder()
+        val record = journal.readRecord(session, 0)!!
+        assertThat(record.state).isEqualTo(FragmentJournal.State.DONE.name)
+        assertThat(record.sttTrimmed).isEqualTo("text")
     }
+
+    @Test
+    fun `a prompt refusal in the first fragment disables the prompt for later fragments`() =
+        runBlocking {
+            pending(0, prompt = "alter Text")
+            pending(1, prompt = "zweiter Prompt")
+            val sent = mutableListOf<String?>()
+            val api = recordingApi(
+                sent,
+                promptRefusal(),
+                Response.success(SttResponse(text = "eins")),
+                Response.success(SttResponse(text = "zwei"))
+            )
+
+            val result = JournalReplay(
+                journal,
+                SttRequestRunner(getSttApi = { api }, sleep = { }),
+                { config }
+            ).replay(session).getOrThrow()
+
+            // fragment 0: prompt 400 → prompt-less retry → 200; fragment 1
+            // goes out without a prompt directly (session flag reported)
+            assertThat(sent).containsExactly("alter Text", null, null).inOrder()
+            assertThat(result.replayedCount).isEqualTo(2)
+            assertThat(result.text).isEqualTo("eins zwei")
+        }
 
     @Test
     fun `a missing audio file fails the run without a request`() = runBlocking {

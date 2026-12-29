@@ -32,13 +32,30 @@ class ReplayCommandTest {
     private val requests = mutableListOf<String>()
     private var responseText = "Hallo Welt"
 
+    /** #346: the provider refuses the `prompt` part with HTTP 400. */
+    private var refusePrompt = false
+
     @Before
     fun startServer() {
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/v1/audio/transcriptions") { exchange ->
             val body = exchange.requestBody.readBytes().toString(Charsets.ISO_8859_1)
             synchronized(requests) { requests.add(body) }
-            val json = """{"text":"$responseText"}""".toByteArray()
+            if (refusePrompt && body.contains("name=\"prompt\"")) {
+                val json =
+                    """{"error":{"message":"unknown param 'prompt'","type":"invalid_request_error"}}"""
+                        .toByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(400, json.size.toLong())
+                exchange.responseBody.use { it.write(json) }
+                return@createContext
+            }
+            val text = if (refusePrompt && body.contains("upload_000001.wav")) {
+                "UNPROMPTED-TEXT"
+            } else {
+                responseText
+            }
+            val json = """{"text":"$text"}""".toByteArray()
             exchange.responseHeaders.add("Content-Type", "application/json")
             exchange.sendResponseHeaders(200, json.size.toLong())
             exchange.responseBody.use { it.write(json) }
@@ -219,5 +236,33 @@ class ReplayCommandTest {
     fun `bareName maps the composed upload to its bare sibling`() {
         assertEquals("frag_000004.ogg", ReplayCommand.bareName("upload_000004.ogg"))
         assertEquals("frag_000004.wav", ReplayCommand.bareName("frag_000004.wav"))
+    }
+
+    @Test
+    fun `a refused prompt is a failed prompted arm, not an un-prompted transcript`() {
+        val bundles = bundle()
+        refusePrompt = true
+
+        replay(bundles.path)
+
+        // #346: frag 0 (no prompt, 200), then the prompted composed arm → 400
+        // and the runner's one prompt-less retry → 200. The wire's file part
+        // is always named `audio.wav`; the arms are told apart by their bytes.
+        val bareBytes = String(byteArrayOf(1, 2, 3, 4), Charsets.ISO_8859_1)
+        val composedBytes = String(byteArrayOf(9, 8, 7, 6, 5), Charsets.ISO_8859_1)
+        assertEquals(3, requests.size)
+        assertTrue(requests[0].contains(bareBytes))
+        assertFalse(requests[0].contains("name=\"prompt\""))
+        assertTrue(requests[1].contains(composedBytes))
+        assertTrue(requests[1].contains("name=\"prompt\""))
+        assertTrue(requests[1].contains("erste Antwort"))
+        assertTrue(requests[2].contains(composedBytes))
+        assertFalse(requests[2].contains("name=\"prompt\""))
+        // the prompted arm is recorded as an error, never as the un-prompted text
+        val json = File(tmp.root, "out/replay.json").readText()
+        assertTrue(json.contains("prompt refused"))
+        assertFalse(json.contains("UNPROMPTED-TEXT"))
+        // the recorded text stays for the diff
+        assertTrue(json.contains("zweite Antwort"))
     }
 }

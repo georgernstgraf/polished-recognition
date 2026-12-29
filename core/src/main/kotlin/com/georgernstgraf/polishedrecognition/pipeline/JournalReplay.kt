@@ -104,9 +104,9 @@ class JournalReplay(
 
         val texts = HashMap<Int, String>()
         var replayed = 0
-        // #117: a provider without prompt support rejects the field with HTTP
-        // 400 — retry that fragment without it and stop sending prompts for the
-        // rest of the run, exactly like the live worker.
+        // #117/#346: the runner retries a prompt-refusing 400 without the
+        // prompt; this run only stops sending prompts for the rest of the
+        // session once `promptRefused` was reported.
         var promptDisabled = false
 
         records.forEachIndexed { position, record ->
@@ -131,7 +131,7 @@ class JournalReplay(
             val prompt = if (promptDisabled || record.stitched == false) null else record.prompt
 
             beforeFragment(record.index)
-            var attempt = runner.run(
+            val attempt = runner.run(
                 audioFile = upload,
                 config = config,
                 chunk = record.index + 1,
@@ -139,17 +139,10 @@ class JournalReplay(
                 sessionId = sessionId,
                 fragmentIndex = record.index
             )
-            if (attempt.isFailure && prompt != null &&
-                (attempt.exceptionOrNull() as? SttRequestRunner.SttRequestException)?.httpCode == 400
-            ) {
-                promptDisabled = true
-                attempt = runner.run(
-                    audioFile = upload,
-                    config = config,
-                    chunk = record.index + 1,
-                    sessionId = sessionId,
-                    fragmentIndex = record.index
-                )
+            attempt.onSuccess { if (it.promptRefused) promptDisabled = true }
+            attempt.onFailure { error ->
+                val failure = error as? SttRequestRunner.SttRequestException
+                if (failure?.promptRefused == true) promptDisabled = true
             }
 
             val response = attempt.getOrElse { error ->
@@ -168,7 +161,7 @@ class JournalReplay(
                 return Result.failure(
                     IllegalStateException("fragment ${record.index}: ${failure.message}", failure)
                 )
-            }
+            }.response
 
             val echo = EchoTrim.trim(
                 text = response.text,

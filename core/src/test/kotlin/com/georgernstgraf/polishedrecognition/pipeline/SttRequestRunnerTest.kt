@@ -48,17 +48,19 @@ class SttRequestRunnerTest {
     }
 
     private fun runner(
-        responseFormatKnowledge: ResponseFormatKnowledge = InMemoryResponseFormatKnowledge()
+        responseFormatKnowledge: ResponseFormatKnowledge = InMemoryResponseFormatKnowledge(),
+        nowMs: () -> Long = { System.currentTimeMillis() }
     ): SttRequestRunner =
         SttRequestRunner(
             getSttApi = { sttApi },
             logger = RotatingJsonLogger(logDir),
             backoffMs = listOf(1L, 2L),
             sleep = { delays.add(it) },
-            responseFormatKnowledge = responseFormatKnowledge
+            responseFormatKnowledge = responseFormatKnowledge,
+            nowMs = nowMs
         )
 
-    private fun runner(online: () -> Boolean): SttRequestRunner =
+    private fun runnerOnline(online: () -> Boolean): SttRequestRunner =
         SttRequestRunner(
             getSttApi = { sttApi },
             logger = RotatingJsonLogger(logDir),
@@ -67,7 +69,7 @@ class SttRequestRunnerTest {
             isOnline = { online() }
         )
 
-    private fun failureOf(result: Result<SttResponse>): SttRequestRunner.SttRequestException =
+    private fun failureOf(result: Result<SttRequestRunner.RunResult>): SttRequestRunner.SttRequestException =
         result.exceptionOrNull() as SttRequestRunner.SttRequestException
 
     private fun mockStt(response: Response<SttResponse>) {
@@ -103,7 +105,7 @@ class SttRequestRunnerTest {
         val result = runner().run(wav, config, chunk = 1, chunkCount = 1)
 
         assertThat(result.isSuccess).isTrue()
-        assertThat(result.getOrThrow().text).isEqualTo("hallo welt")
+        assertThat(result.getOrThrow().response.text).isEqualTo("hallo welt")
 
         val upload = readLog("stt-upload")
         assertThat(upload["chunk"]).isEqualTo(1.0)
@@ -143,7 +145,7 @@ class SttRequestRunnerTest {
         val result = runner().run(wavFile(), config)
 
         assertThat(result.isSuccess).isTrue()
-        assertThat(result.getOrThrow().text).isEqualTo("second try")
+        assertThat(result.getOrThrow().response.text).isEqualTo("second try")
         assertThat(delays).containsExactly(1L).inOrder()
         // attempt 1 (500) rotated into _1, attempt 2 (200) is current
         assertThat((readLog("stt-latency")["attempt"] as Double).toInt()).isEqualTo(2)
@@ -434,7 +436,7 @@ class SttRequestRunnerTest {
             val result = runner().run(wavFile(), config)
 
             assertThat(result.isSuccess).isTrue()
-            assertThat(result.getOrThrow().text).isEmpty()
+            assertThat(result.getOrThrow().response.text).isEmpty()
             verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
         }
 
@@ -640,7 +642,7 @@ class SttRequestRunnerTest {
         kotlinx.coroutines.runBlocking {
             mockStt(success())
 
-            val result = runner { false }.run(wavFile(), config, chunk = 1, chunkCount = 1)
+            val result = runnerOnline { false }.run(wavFile(), config, chunk = 1, chunkCount = 1)
 
             // no attempt at all — not even the pre-send record: nothing went out
             verify(exactly = 0) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
@@ -667,7 +669,7 @@ class SttRequestRunnerTest {
             }
             every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns call
 
-            val failure = failureOf(runner { online }.run(wavFile(), config))
+            val failure = failureOf(runnerOnline { online }.run(wavFile(), config))
 
             assertThat(failure.failure).isEqualTo(SttFailure.OFFLINE)
             // one attempt: an offline request is not retried
@@ -685,7 +687,7 @@ class SttRequestRunnerTest {
             every { call.execute() } throws java.net.UnknownHostException("no dns")
             every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } returns call
 
-            val failure = failureOf(runner { true }.run(wavFile(), config))
+            val failure = failureOf(runnerOnline { true }.run(wavFile(), config))
 
             assertThat(failure.failure).isEqualTo(SttFailure.TRANSIENT)
             // the #116 retry ladder is untouched
@@ -815,6 +817,10 @@ class SttRequestRunnerTest {
     private val jsonFormatRejectedBody =
         """{"error":{"message":"The selected model does not support response_format \"json\".","type":"invalid_request_error"}}"""
 
+    /** The prompt refusal the measured OpenRouter endpoints answer (#346). */
+    private val promptRejectionBody =
+        """{"error":{"message":"unknown param 'prompt'","type":"invalid_request_error"}}"""
+
     private data class SentRequest(
         val responseFormat: String?,
         val prompt: String?
@@ -835,6 +841,35 @@ class SttRequestRunnerTest {
         val sent = mutableListOf<SentRequest>()
         val call = mockk<Call<SttResponse>>()
         every { call.execute() } returnsMany responses.toList()
+        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } answers {
+            sent.add(
+                SentRequest(
+                    responseFormat = bodyText(invocation.args[3] as okhttp3.RequestBody),
+                    prompt = bodyText(invocation.args[4] as okhttp3.RequestBody?)
+                )
+            )
+            call
+        }
+        return sent
+    }
+
+    /**
+     * Like [mockSttRecording], but `execute()` also advances [clock] by the
+     * matching [advances] entry — the deterministic #346 latency seam.
+     */
+    private fun mockSttRecordingClock(
+        clock: LongArray,
+        advances: List<Long>,
+        vararg responses: Response<SttResponse>
+    ): List<SentRequest> {
+        val sent = mutableListOf<SentRequest>()
+        val call = mockk<Call<SttResponse>>()
+        var index = 0
+        every { call.execute() } answers {
+            clock[0] += advances[index]
+            index++
+            responses[index - 1]
+        }
         every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } answers {
             sent.add(
                 SentRequest(
@@ -874,7 +909,7 @@ class SttRequestRunnerTest {
             val result = runner(knowledge).run(wavFile(), config)
 
             assertThat(result.isSuccess).isTrue()
-            val body = result.getOrThrow()
+            val body = result.getOrThrow().response
             assertThat(body.text).isEqualTo("hallo welt")
             assertThat(body.language).isNull()
             assertThat(body.languageProbability).isNull()
@@ -979,21 +1014,24 @@ class SttRequestRunnerTest {
         }
 
     @Test
-    fun `a prompt rejection 400 does not switch to json`() = kotlinx.coroutines.runBlocking {
-        val knowledge = InMemoryResponseFormatKnowledge()
-        val promptBody =
-            """{"error":{"message":"unknown param 'prompt'","type":"invalid_request_error"}}"""
-        val sent = mockSttRecording(errorWithBody(400, promptBody))
+    fun `a prompt rejection 400 retries without the prompt and does not switch to json`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = InMemoryResponseFormatKnowledge()
+            val sent = mockSttRecording(errorWithBody(400, promptRejectionBody), success())
 
-        val result = runner(knowledge).run(wavFile(), config, prompt = "context tail")
+            val result = runner(knowledge).run(wavFile(), config, prompt = "context tail")
 
-        assertThat(result.isFailure).isTrue()
-        assertThat(failureOf(result).httpCode).isEqualTo(400)
-        assertThat(sent.map { it.responseFormat }).containsExactly("verbose_json")
-        assertThat(delays).isEmpty()
-        verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
-        assertThat(knowledge.requiresJson(config.baseUrl, config.model)).isFalse()
-    }
+            assertThat(result.isSuccess).isTrue()
+            val run = result.getOrThrow()
+            assertThat(run.promptRefused).isTrue()
+            assertThat(run.response.text).isEqualTo("hallo welt")
+            assertThat(sent.map { it.responseFormat })
+                .containsExactly("verbose_json", "verbose_json").inOrder()
+            assertThat(sent.map { it.prompt }).containsExactly("context tail", null).inOrder()
+            assertThat(delays).isEmpty()
+            assertThat(knowledge.requiresJson(config.baseUrl, config.model)).isFalse()
+            verify(exactly = 2) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+        }
 
     @Test
     fun `the prompt is preserved across the format fallback`() = kotlinx.coroutines.runBlocking {
@@ -1024,5 +1062,263 @@ class SttRequestRunnerTest {
             // attempt 1 (400) switches format without sleep; attempt 2 (500)
             // waits the SECOND backoff stage (zeroBased = 1 → 2 ms here).
             assertThat(delays).containsExactly(2L).inOrder()
+        }
+
+    // ---- #346: the prompt rung lives in the runner --------------------------
+
+    @Test
+    fun `an accepted prompt makes one request and reports it as not refused`() =
+        kotlinx.coroutines.runBlocking {
+            val sent = mockSttRecording(success())
+
+            val result = runner().run(wavFile(), config, prompt = "context tail")
+
+            assertThat(result.isSuccess).isTrue()
+            assertThat(result.getOrThrow().promptRefused).isFalse()
+            assertThat(sent).hasSize(1)
+            assertThat(sent.single().prompt).isEqualTo("context tail")
+            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `a prompt refusal retries without the prompt inside one run and logs the evidence`() =
+        kotlinx.coroutines.runBlocking {
+            val sent = mockSttRecording(errorWithBody(400, promptRejectionBody), success())
+
+            val result = runner().run(wavFile(), config, prompt = "context tail")
+
+            assertThat(result.isSuccess).isTrue()
+            assertThat(result.getOrThrow().promptRefused).isTrue()
+            assertThat(sent.map { it.prompt }).containsExactly("context tail", null).inOrder()
+            assertThat(sent.map { it.responseFormat })
+                .containsExactly("verbose_json", "verbose_json").inOrder()
+            assertThat(delays).isEmpty()
+            // one stt-upload record per run — the prompt retry is no second run
+            assertThat(File(logDir, "stt-upload.json").exists()).isTrue()
+            assertThat(File(logDir, "stt-upload_1.json").exists()).isFalse()
+            val second = readLog("stt-latency")
+            assertThat((second["attempt"] as Double).toInt()).isEqualTo(2)
+            assertThat((second["httpCode"] as Double).toInt()).isEqualTo(200)
+            assertThat(second.containsKey("promptChars")).isFalse()
+            val first = readLog("stt-latency_1")
+            assertThat((first["attempt"] as Double).toInt()).isEqualTo(1)
+            assertThat((first["httpCode"] as Double).toInt()).isEqualTo(400)
+            assertThat((first["promptChars"] as Double).toInt()).isEqualTo(12)
+        }
+
+    @Test
+    fun `a prompt refusal after a format fallback ends in a prompt-less json success`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = InMemoryResponseFormatKnowledge()
+            // the format rung wins when one 400 carries both signals; here the
+            // format 400 comes first and the prompt 400 second
+            val sent = mockSttRecording(
+                errorWithBody(400, openRouterFormatBody),
+                errorWithBody(400, promptRejectionBody),
+                Response.success(SttResponse(text = "hallo welt"))
+            )
+
+            val result = runner(knowledge).run(wavFile(), config, prompt = "context tail")
+
+            assertThat(result.isSuccess).isTrue()
+            assertThat(result.getOrThrow().promptRefused).isTrue()
+            assertThat(sent.map { it.responseFormat })
+                .containsExactly("verbose_json", "json", "json").inOrder()
+            assertThat(sent.map { it.prompt })
+                .containsExactly("context tail", "context tail", null).inOrder()
+            assertThat(delays).isEmpty()
+            verify(exactly = 3) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `a one-400 format-and-prompt refusal takes the format rung first`() =
+        kotlinx.coroutines.runBlocking {
+            // one 400 body naming both signals: format wins, prompt stays on
+            // the json attempt, a later prompt 400 drops it
+            val knowledge = InMemoryResponseFormatKnowledge()
+            val bothBody =
+                """{"error":{"message":"The selected model does not support response_format \"verbose_json\" and unknown param 'prompt'.","type":"invalid_request_error"}}"""
+            val sent = mockSttRecording(
+                errorWithBody(400, bothBody),
+                errorWithBody(400, promptRejectionBody),
+                Response.success(SttResponse(text = "hallo welt"))
+            )
+
+            val result = runner(knowledge).run(wavFile(), config, prompt = "context tail")
+
+            assertThat(result.isSuccess).isTrue()
+            assertThat(result.getOrThrow().promptRefused).isTrue()
+            assertThat(sent.map { it.responseFormat })
+                .containsExactly("verbose_json", "json", "json").inOrder()
+            assertThat(sent.map { it.prompt })
+                .containsExactly("context tail", "context tail", null).inOrder()
+        }
+
+    @Test
+    fun `a non-400 failure keeps the prompt on the retry and never enters the prompt rung`() =
+        kotlinx.coroutines.runBlocking {
+            val sent = mockSttRecording(
+                errorWithBody(500, "upstream unavailable"),
+                errorWithBody(500, "upstream unavailable"),
+                errorWithBody(500, "upstream unavailable")
+            )
+
+            val result = runner().run(wavFile(), config, prompt = "context tail")
+
+            assertThat(result.isFailure).isTrue()
+            assertThat(failureOf(result).promptRefused).isFalse()
+            assertThat(sent.map { it.prompt })
+                .containsExactly("context tail", "context tail", "context tail").inOrder()
+            verify(exactly = 3) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `a prompt refusal followed by a failed prompt-less attempt reports promptRefused`() =
+        kotlinx.coroutines.runBlocking {
+            val sent = mockSttRecording(
+                errorWithBody(400, promptRejectionBody),
+                errorWithBody(400, "another refusal")
+            )
+
+            val result = runner().run(wavFile(), config, prompt = "context tail")
+
+            assertThat(result.isFailure).isTrue()
+            val failure = failureOf(result)
+            assertThat(failure.promptRefused).isTrue()
+            assertThat(failure.httpCode).isEqualTo(400)
+            assertThat(sent.map { it.prompt }).containsExactly("context tail", null).inOrder()
+        }
+
+    @Test
+    fun `the prompt rung on the last allowed attempt stays within MAX_ATTEMPTS`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = InMemoryResponseFormatKnowledge()
+            val sent = mockSttRecording(
+                errorWithBody(400, openRouterFormatBody),
+                errorWithBody(400, promptRejectionBody),
+                errorWithBody(500, "upstream unavailable")
+            )
+
+            val result = runner(knowledge).run(wavFile(), config, prompt = "context tail")
+
+            assertThat(result.isFailure).isTrue()
+            val failure = failureOf(result)
+            assertThat(failure.httpCode).isEqualTo(500)
+            assertThat(failure.promptRefused).isTrue()
+            assertThat(sent.map { it.responseFormat })
+                .containsExactly("verbose_json", "json", "json").inOrder()
+            assertThat(sent.map { it.prompt })
+                .containsExactly("context tail", "context tail", null).inOrder()
+            verify(exactly = 3) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+            assertThat(delays).isEmpty()
+        }
+
+    @Test
+    fun `attempts exhausted before the refusal send no prompt-less request (N1)`() =
+        kotlinx.coroutines.runBlocking {
+            val sent = mockSttRecording(
+                errorWithBody(500, "upstream unavailable"),
+                errorWithBody(500, "upstream unavailable"),
+                errorWithBody(400, promptRejectionBody)
+            )
+
+            val result = runner().run(wavFile(), config, prompt = "context tail")
+
+            assertThat(result.isFailure).isTrue()
+            val failure = failureOf(result)
+            assertThat(failure.httpCode).isEqualTo(400)
+            assertThat(failure.promptRefused).isTrue()
+            // every one of the three allowed attempts still carried the prompt
+            assertThat(sent.map { it.prompt })
+                .containsExactly("context tail", "context tail", "context tail").inOrder()
+            verify(exactly = 3) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+            assertThat(delays).containsExactly(1L, 2L).inOrder()
+        }
+
+    @Test
+    fun `a prompt refusal followed by retryable failures stays bounded and does not loop`() =
+        kotlinx.coroutines.runBlocking {
+            val sent = mockSttRecording(
+                errorWithBody(400, promptRejectionBody),
+                errorWithBody(500, "upstream unavailable"),
+                errorWithBody(500, "upstream unavailable")
+            )
+
+            val result = runner().run(wavFile(), config, prompt = "context tail")
+
+            assertThat(result.isFailure).isTrue()
+            assertThat(failureOf(result).promptRefused).isTrue()
+            assertThat(sent.map { it.prompt })
+                .containsExactly("context tail", null, null).inOrder()
+            // one backoff only: between attempt 2 and 3 at index 1 of backoffMs
+            assertThat(delays).containsExactly(2L).inOrder()
+            verify(exactly = 3) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `the recorded latency pair excludes the refused attempt`() =
+        kotlinx.coroutines.runBlocking {
+            val clock = longArrayOf(0L)
+            mockSttRecordingClock(
+                clock,
+                listOf(4_000L, 100L),
+                errorWithBody(400, promptRejectionBody),
+                success()
+            )
+
+            val result = runner(nowMs = { clock[0] }).run(wavFile(), config, prompt = "context tail")
+
+            assertThat(result.isSuccess).isTrue()
+            val run = result.getOrThrow()
+            assertThat(run.promptRefused).isTrue()
+            assertThat(run.sentAtMs).isEqualTo(4_000L)
+            assertThat(run.receivedAtMs).isEqualTo(4_100L)
+            val second = readLog("stt-latency")
+            assertThat((second["attempt"] as Double).toInt()).isEqualTo(2)
+            assertThat((second["httpCode"] as Double).toInt()).isEqualTo(200)
+            val first = readLog("stt-latency_1")
+            assertThat((first["attempt"] as Double).toInt()).isEqualTo(1)
+            assertThat((first["httpCode"] as Double).toInt()).isEqualTo(400)
+        }
+
+    @Test
+    fun `the success pair is the second attempt's window after a transient or format retry`() =
+        kotlinx.coroutines.runBlocking {
+            // 500 → 200 (no rung; the prompt is kept)
+            val transientClock = longArrayOf(0L)
+            val transientSent = mockSttRecordingClock(
+                transientClock,
+                listOf(3_000L, 50L),
+                errorWithBody(500, "upstream unavailable"),
+                success()
+            )
+            val transientRun = runner(nowMs = { transientClock[0] })
+                .run(wavFile("transient.wav"), config, prompt = "context tail")
+                .getOrThrow()
+            assertThat(transientRun.promptRefused).isFalse()
+            assertThat(transientRun.sentAtMs).isEqualTo(3_000L)
+            assertThat(transientRun.receivedAtMs).isEqualTo(3_050L)
+            assertThat(transientSent.map { it.prompt })
+                .containsExactly("context tail", "context tail").inOrder()
+
+            // format 400 → 200 (the format rung keeps the prompt)
+            val formatClock = longArrayOf(0L)
+            val knowledge = InMemoryResponseFormatKnowledge()
+            val formatSent = mockSttRecordingClock(
+                formatClock,
+                listOf(4_000L, 100L),
+                errorWithBody(400, openRouterFormatBody),
+                Response.success(SttResponse(text = "hallo welt"))
+            )
+            val formatRun = runner(knowledge, nowMs = { formatClock[0] })
+                .run(wavFile("format.wav"), config, prompt = "context tail")
+                .getOrThrow()
+            assertThat(formatRun.promptRefused).isFalse()
+            assertThat(formatRun.sentAtMs).isEqualTo(4_000L)
+            assertThat(formatRun.receivedAtMs).isEqualTo(4_100L)
+            assertThat(formatSent.map { it.responseFormat })
+                .containsExactly("verbose_json", "json").inOrder()
+            assertThat(formatSent.map { it.prompt })
+                .containsExactly("context tail", "context tail").inOrder()
         }
 }

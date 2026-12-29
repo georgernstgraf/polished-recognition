@@ -659,7 +659,7 @@ class TranscriptionPipeline(
             val body = result.getOrElse { error ->
                 val chunkInfo = if (audioFiles.size > 1) "chunk ${index + 1}/${audioFiles.size}: " else ""
                 return Result.failure(Exception(chunkInfo + (error.message ?: "unknown error")))
-            }
+            }.response
             transcripts.add(body.text)
             if (language == null && !body.language.isNullOrBlank()) {
                 language = body.language

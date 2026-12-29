@@ -277,7 +277,22 @@ object ReplayCommand {
         }
         val ms = System.currentTimeMillis() - startedAt
         return result.fold(
-            onSuccess = { Attempt(arm, file.name, prompt, it.text, Tokenize.tokens(it.text).size, ms) },
+            onSuccess = { run ->
+                // #346: the runner retries a prompt-refusing 400 without the
+                // prompt and reports it; for this measurement a prompted arm
+                // whose prompt was refused stays a FAILED attempt — recording
+                // the un-prompted transcript under the prompted arm would
+                // silently mis-attribute replay.json and the stitching A/B.
+                if (prompt != null && run.promptRefused) {
+                    Attempt(
+                        arm, file.name, prompt, null, null, ms,
+                        error = "prompt refused by provider (HTTP 400)"
+                    )
+                } else {
+                    val text = run.response.text
+                    Attempt(arm, file.name, prompt, text, Tokenize.tokens(text).size, ms)
+                }
+            },
             onFailure = { Attempt(arm, file.name, prompt, null, null, ms, it.message ?: it.javaClass.simpleName) }
         )
     }

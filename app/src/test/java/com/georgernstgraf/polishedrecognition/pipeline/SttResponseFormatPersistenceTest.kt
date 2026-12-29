@@ -97,7 +97,7 @@ class SttResponseFormatPersistenceTest {
         val first = runner1.run(wav("a.wav"), config)
 
         assertThat(first.isSuccess).isTrue()
-        assertThat(first.getOrThrow().language).isNull()
+        assertThat(first.getOrThrow().response.language).isNull()
         assertThat(firstSent).containsExactly("verbose_json", "json").inOrder()
         assertThat(store1.requiresJson(config.baseUrl, config.model)).isTrue()
 

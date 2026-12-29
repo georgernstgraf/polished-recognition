@@ -265,8 +265,9 @@ class FragmentTranscriber(
 
     /**
      * Set when a provider rejects the Whisper `prompt` field with HTTP 400
-     * (#117): the current request is retried without the prompt once, and
-     * every later fragment of the session skips it. Falls back gracefully
+     * (#117): the runner retries that request without the prompt inside the
+     * same [SttRequestRunner.run] and reports `promptRefused` (#346); every
+     * later fragment of the session skips the prompt. Falls back gracefully
      * on servers without prompt support.
      */
     @Volatile private var promptDisabled = false
@@ -450,9 +451,10 @@ class FragmentTranscriber(
         else promptTail(transcripts[fragment.index - 1]?.text)
         // Acoustic pre-roll (#117 round 2): the upload is composed ONCE (the
         // echoed pre-roll is acoustic — it would appear on either attempt),
-        // so BOTH attempts below upload the SAME file, which is deleted
-        // afterwards. A 400 retry on the bare fragment would silently drop
-        // the pre-roll and change the audio between attempts.
+        // so both the prompt attempt and the runner's prompt-less retry
+        // upload the SAME file, which is deleted afterwards. A 400 retry on
+        // the bare fragment would silently drop the pre-roll and change the
+        // audio between attempts.
         val upload = composeUpload(fragment)
         // the size is captured BEFORE the finally-delete — by the time the
         // outcome fold runs, a composed upload is already gone (length() = 0)
@@ -461,13 +463,9 @@ class FragmentTranscriber(
         // land on disk BEFORE the first attempt, so a kill mid-request still
         // leaves the audio (and, after a success, the text) recoverable.
         journalPending(fragment, upload, prompt)
-        // #148: wall-clock around EACH attempt — the pair that survives is
-        // the SUCCESSFUL attempt's (a 400-retry below resets both, so the
-        // failed attempt's latency never contaminates the recorded one).
-        // The bracket includes the runner's internal retry loop: it IS the
-        // request duration as the app saw it.
-        var sttSentAt: Long? = null
-        var sttReceivedAt: Long? = null
+        // #148: the recorded wall-clock pair is the SUCCESSFUL attempt's alone
+        // — it arrives on the runner's result (#346), so the refused 400 and
+        // any transient or format retry inside the run never contaminate it.
         val result = try {
             val blocked = blockedFailure
             if (blocked != null) {
@@ -485,7 +483,6 @@ class FragmentTranscriber(
                 )
             } else {
                 withContext(Dispatchers.IO) {
-                    sttSentAt = System.currentTimeMillis()
                     sttRunner.run(
                         audioFile = upload,
                         config = config,
@@ -498,28 +495,6 @@ class FragmentTranscriber(
                         sessionId = sessionId,
                         fragmentIndex = fragment.index
                     )
-                }.also { sttReceivedAt = System.currentTimeMillis() }.let { first ->
-                    // A provider without prompt support rejects the field with 400:
-                    // retry THIS fragment without it and skip prompts for the rest
-                    // of the session (#117 graceful fallback).
-                    if (first.isFailure && prompt != null &&
-                        (first.exceptionOrNull() as? SttRequestRunner.SttRequestException)?.httpCode == 400
-                    ) {
-                        promptDisabled = true
-                        withContext(Dispatchers.IO) {
-                            sttSentAt = System.currentTimeMillis()
-                            sttRunner.run(
-                                audioFile = upload,
-                                config = config,
-                                chunk = fragment.index + 1,
-                                // #184: the prompt-rejection retry is the SAME
-                                // fragment — same identity, or a server would see
-                                // two fragments.
-                                sessionId = sessionId,
-                                fragmentIndex = fragment.index
-                            )
-                        }.also { sttReceivedAt = System.currentTimeMillis() }
-                    } else first
                 }
             }
         } finally {
@@ -541,7 +516,11 @@ class FragmentTranscriber(
             if (upload != fragment.file) upload.delete()
         }
         result.fold(
-            onSuccess = { response ->
+            onSuccess = { run ->
+                // #346: the runner already retried without the prompt; reading
+                // its report is all this caller does for the session flag.
+                if (run.promptRefused) promptDisabled = true
+                val response = run.response
                 // Trim BEFORE storing: the trimmed text feeds the next
                 // fragment's prompt AND its known tail — an untrimmed echo
                 // would re-condition the decoder on the duplicated words and
@@ -582,14 +561,17 @@ class FragmentTranscriber(
                     f.sttTrimmed = stored.text
                     f.echoTokens = trim.echoTokens
                     f.prompt = prompt
-                    f.sttSentAt = sttSentAt
-                    f.sttReceivedAt = sttReceivedAt
+                    f.sttSentAt = run.sentAtMs
+                    f.sttReceivedAt = run.receivedAtMs
                     f.sttError = null
                 }
             },
             onFailure = { e ->
                 val ex = e as? SttRequestRunner.SttRequestException
                     ?: SttRequestRunner.SttRequestException(e.message ?: e.javaClass.simpleName)
+                // #346: a run that entered the prompt rung and failed
+                // afterwards still sets the session flag (today's behaviour).
+                if (ex.promptRefused) promptDisabled = true
                 failures[fragment.index] = ex
                 // #183/#75/#186: a rejected token, an exhausted budget or a
                 // session that ran out of network stops THIS session's

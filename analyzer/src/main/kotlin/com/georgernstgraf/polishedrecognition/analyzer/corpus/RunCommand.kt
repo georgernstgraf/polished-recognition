@@ -389,7 +389,7 @@ object RunCommand {
                 }
                 runCatching { sliceFile.delete() }
                 response.fold(
-                    onSuccess = { references.add(it.text) },
+                    onSuccess = { references.add(it.response.text) },
                     onFailure = { throw IllegalStateException("reference slice ${idx + 1} failed: ${it.message}") }
                 )
             }
