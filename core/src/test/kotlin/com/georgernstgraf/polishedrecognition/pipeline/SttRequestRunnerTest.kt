@@ -1107,6 +1107,23 @@ class SttRequestRunnerTest {
         }
 
     @Test
+    fun `a 400 with an unrelated body still drops the prompt once`() = kotlinx.coroutines.runBlocking {
+        // #346: the prompt rung triggers on ANY 400 with a prompt — no
+        // filter on the body text (the body need not name the prompt).
+        val sent = mockSttRecording(errorWithBody(400, "bad request"), success())
+
+        val result = runner().run(wavFile(), config, prompt = "context tail")
+
+        assertThat(result.isSuccess).isTrue()
+        assertThat(result.getOrThrow().promptRefused).isTrue()
+        assertThat(sent.map { it.prompt }).containsExactly("context tail", null).inOrder()
+        assertThat(sent.map { it.responseFormat })
+            .containsExactly("verbose_json", "verbose_json").inOrder()
+        assertThat(delays).isEmpty()
+        verify(exactly = 2) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `a prompt refusal after a format fallback ends in a prompt-less json success`() =
         kotlinx.coroutines.runBlocking {
             val knowledge = InMemoryResponseFormatKnowledge()

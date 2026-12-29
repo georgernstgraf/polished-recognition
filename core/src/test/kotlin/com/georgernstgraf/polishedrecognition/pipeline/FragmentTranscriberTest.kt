@@ -1415,8 +1415,10 @@ class FragmentTranscriberTest {
 
     /**
      * #346: the bundle's #148 latency pair is the SUCCESSFUL attempt's window
-     * alone — the refused 400 and a following transient 500 (plus the format
-     * retry) are excluded on the prompted fragment (index >= 1).
+     * alone — the refused 400 and a following transient 500 are excluded on
+     * the prompted fragment (index >= 1). The format-retry pair is pinned by
+     * `SttRequestRunnerTest` (`the success pair is the second attempt's
+     * window after a transient or format retry`).
      */
     @Test
     fun `bundle latency excludes the refused prompt attempt and a transient retry`() =

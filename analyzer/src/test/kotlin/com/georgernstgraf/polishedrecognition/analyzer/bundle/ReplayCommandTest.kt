@@ -35,6 +35,13 @@ class ReplayCommandTest {
     /** #346: the provider refuses the `prompt` part with HTTP 400. */
     private var refusePrompt = false
 
+    /**
+     * The composed upload's marker bytes (see [bundle]) as they appear in the
+     * multipart body — the wire's file part is always named `audio.wav`, so
+     * the fake server tells the arms apart by their audio bytes.
+     */
+    private val composedMarker = String(byteArrayOf(9, 8, 7, 6, 5), Charsets.ISO_8859_1)
+
     @Before
     fun startServer() {
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -50,7 +57,7 @@ class ReplayCommandTest {
                 exchange.responseBody.use { it.write(json) }
                 return@createContext
             }
-            val text = if (refusePrompt && body.contains("upload_000001.wav")) {
+            val text = if (refusePrompt && body.contains(composedMarker)) {
                 "UNPROMPTED-TEXT"
             } else {
                 responseText
@@ -249,19 +256,29 @@ class ReplayCommandTest {
         // and the runner's one prompt-less retry → 200. The wire's file part
         // is always named `audio.wav`; the arms are told apart by their bytes.
         val bareBytes = String(byteArrayOf(1, 2, 3, 4), Charsets.ISO_8859_1)
-        val composedBytes = String(byteArrayOf(9, 8, 7, 6, 5), Charsets.ISO_8859_1)
         assertEquals(3, requests.size)
         assertTrue(requests[0].contains(bareBytes))
         assertFalse(requests[0].contains("name=\"prompt\""))
-        assertTrue(requests[1].contains(composedBytes))
+        assertTrue(requests[1].contains(composedMarker))
         assertTrue(requests[1].contains("name=\"prompt\""))
         assertTrue(requests[1].contains("erste Antwort"))
-        assertTrue(requests[2].contains(composedBytes))
+        assertTrue(requests[2].contains(composedMarker))
         assertFalse(requests[2].contains("name=\"prompt\""))
-        // the prompted arm is recorded as an error, never as the un-prompted text
+        // the prompted arm is recorded as an error, never as the un-prompted
+        // text (which the fake server DID answer on the prompt-less retry)
         val json = File(tmp.root, "out/replay.json").readText()
         assertTrue(json.contains("prompt refused"))
         assertFalse(json.contains("UNPROMPTED-TEXT"))
+        val attempts = com.google.gson.Gson().fromJson(json, com.google.gson.JsonArray::class.java)
+        val fragmentOne = attempts.map { it.asJsonObject }.single { it.get("index").asInt == 1 }
+        val recorded = fragmentOne.getAsJsonArray("attempts").map { it.asJsonObject }
+            .single { it.get("arm").asString == "recorded" }
+        val error = recorded.get("error")
+        assertTrue(error != null && !error.isJsonNull && error.asString.contains("prompt refused"))
+        val text = recorded.get("text")
+        assertTrue(text == null || text.isJsonNull)
+        val tokens = recorded.get("tokens")
+        assertTrue(tokens == null || tokens.isJsonNull)
         // the recorded text stays for the diff
         assertTrue(json.contains("zweite Antwort"))
     }
