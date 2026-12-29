@@ -53,10 +53,19 @@ class SttModelListPolicyTest {
     // ---- selectModels ---------------------------------------------------------
 
     @Test
-    fun `successful transcription query is taken unfiltered`() {
-        val ids = listOf("assemblyai/universal-3-6-pro", "openai/gpt-4o")
+    fun `successful transcription query keeps all ids except the batch suffix`() {
+        val ids = listOf(
+            "assemblyai/universal-3-6-pro",
+            "mistralai/voxtral-mini-transcribe-2:batch",
+            "fish-audio/transcribe-2-pro:free",
+            "openai/gpt-4o"
+        )
         assertThat(SttModelListPolicy.selectModels(ids, transcriptionQuerySucceeded = true))
-            .containsExactlyElementsIn(ids).inOrder()
+            .containsExactly(
+                "assemblyai/universal-3-6-pro",
+                "fish-audio/transcribe-2-pro:free",
+                "openai/gpt-4o"
+            ).inOrder()
     }
 
     @Test
@@ -68,6 +77,26 @@ class SttModelListPolicyTest {
         val chatOnly = listOf("gpt-4o", "claude-sonnet")
         assertThat(SttModelListPolicy.selectModels(chatOnly, transcriptionQuerySucceeded = false))
             .containsExactlyElementsIn(chatOnly).inOrder()
+    }
+
+    @Test
+    fun `generic path drops batch suffix ids before filtering and in the fallback`() {
+        val mixed = listOf("whisper-large-v3", "x:batch", "deepgram/nova-3", "gpt-4o")
+        assertThat(SttModelListPolicy.selectModels(mixed, transcriptionQuerySucceeded = false))
+            .containsExactly("whisper-large-v3", "deepgram/nova-3").inOrder()
+
+        val chatAndBatch = listOf("gpt-4o", "x:batch", "claude-sonnet")
+        assertThat(SttModelListPolicy.selectModels(chatAndBatch, transcriptionQuerySucceeded = false))
+            .containsExactly("gpt-4o", "claude-sonnet").inOrder()
+    }
+
+    @Test
+    fun `isSyncUsable drops only the exact case-sensitive batch suffix`() {
+        assertThat(SttModelListPolicy.isSyncUsable("mistralai/voxtral:batch")).isFalse()
+        assertThat(SttModelListPolicy.isSyncUsable("x:batch-v2")).isTrue()
+        assertThat(SttModelListPolicy.isSyncUsable("x:batch:free")).isTrue()
+        assertThat(SttModelListPolicy.isSyncUsable("x:BATCH")).isTrue()
+        assertThat(SttModelListPolicy.isSyncUsable("fish-audio/transcribe-2-pro:free")).isTrue()
     }
 
     // ---- request gating + one-shot fallback (no network) ----------------------

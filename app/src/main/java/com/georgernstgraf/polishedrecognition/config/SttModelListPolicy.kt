@@ -13,10 +13,12 @@ import com.georgernstgraf.polishedrecognition.network.LocalNetworkGate
  * schema-strict providers (`docs/ai/pitfalls/stt-providers.md`, Groq 400,
  * #224), so the query is GATED to the exact host `openrouter.ai`.
  *
- * The client-side STT filter is widened beyond `whisper`/`asr`; a successful
- * transcription-modality query is taken UNFILTERED (the server already
+ * The client-side STT filter is widened beyond `whisper`/`asr`; on the
+ * transcription path there is no STT-token filter (the server already
  * filtered), and the generic path keeps the old fallback-to-all-ids when the
- * filter matches nothing.
+ * filter matches nothing. Since #349 only ids ending in `:batch` are dropped
+ * (the four OpenRouter `:batch` transcription ids answer 404 on every
+ * synchronous request, #332).
  */
 object SttModelListPolicy {
 
@@ -43,14 +45,24 @@ object SttModelListPolicy {
         STT_TOKENS.any { id.contains(it, ignoreCase = true) }
 
     /**
-     * A successful transcription-modality query returns the server-filtered
-     * list verbatim; every other provider gets the widened client filter and
-     * falls back to all ids when the filter matches nothing (old behavior).
+     * #349: only ids ending in the exact, case-sensitive suffix `:batch` are
+     * unusable synchronously — the four OpenRouter `:batch` transcription ids
+     * answer HTTP 404 on every synchronous request (#332).
+     */
+    fun isSyncUsable(id: String): Boolean = !id.endsWith(":batch")
+
+    /**
+     * #349: no STT-token filter on the transcription path; only ids ending in
+     * `:batch` are dropped there and in the generic path (the four OpenRouter
+     * ids answer sync 404, #332). Every other provider gets the widened client
+     * filter and falls back to all usable ids when the filter matches nothing
+     * (old behavior).
      */
     fun selectModels(ids: List<String>, transcriptionQuerySucceeded: Boolean): List<String> {
-        if (transcriptionQuerySucceeded) return ids
-        val filtered = ids.filter(::isSttModel)
-        return if (filtered.isNotEmpty()) filtered else ids
+        val usable = ids.filter(::isSyncUsable)
+        if (transcriptionQuerySucceeded) return usable
+        val filtered = usable.filter(::isSttModel)
+        return if (filtered.isNotEmpty()) filtered else usable
     }
 
     /** Result of the gated listing; [transcriptionQuerySucceeded] drives [selectModels]. */

@@ -285,6 +285,19 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun `getSttModels drops cached batch suffix ids at read and leaves the LLM cache alone`() {
+        store.setSttModels("https://a.example.com/v1", listOf("m1", "x:batch", "m2"))
+        store.setLlmModels("https://a.example.com/v1", listOf("l1", "x:batch"))
+        assertThat(store.getSttModels("https://a.example.com/v1"))
+            .containsExactly("m1", "m2").inOrder()
+        store.setSttModels("https://b.example.com/v1", listOf("x:batch-v2"))
+        assertThat(store.getSttModels("https://b.example.com/v1"))
+            .containsExactly("x:batch-v2")
+        assertThat(store.getLlmModels("https://a.example.com/v1"))
+            .containsExactly("l1", "x:batch").inOrder()
+    }
+
+    @Test
     fun `overwriting URL updates models in place`() {
         store.setSttModels("https://a.example.com/v1", listOf("old"))
         store.setSttModels("https://a.example.com/v1", listOf("new"))

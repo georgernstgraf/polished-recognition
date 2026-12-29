@@ -568,7 +568,13 @@ class SettingsStore(
         clearResponseFormatKnowledge(baseUrl)
     }
 
-    fun getSttModels(baseUrl: String): List<String> = getCachedModels(STT_MODEL_LISTS_KEY, baseUrl)
+    /**
+     * #349: cached reads drop ids ending in `:batch` (the four OpenRouter
+     * `:batch` ids answer sync 404, #332), so existing installs stop offering
+     * them without a re-fetch; the stored JSON stays unchanged.
+     */
+    fun getSttModels(baseUrl: String): List<String> =
+        getCachedModels(STT_MODEL_LISTS_KEY, baseUrl).filter(SttModelListPolicy::isSyncUsable)
 
     /**
      * #153: [reasoningEfforts] carries the per-model effort levels the

@@ -316,6 +316,23 @@ class ProvidersActivityTest {
         assertThat(model.error.toString()).isEqualTo(activity.getString(R.string.select_or_enter_model))
     }
 
+    // ---- #349: cached model list offers no :batch ids --------------------------
+
+    @Test
+    fun `stt model dropdown from a cached list offers no batch suffix id`() {
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        store.setSttModels("https://seed.example/v1", listOf("seed-model", "foo:batch"))
+        try {
+            val activity = launch()
+            val model = activity.findViewById<android.widget.AutoCompleteTextView>(R.id.stt_model)
+
+            assertThat((0 until model.adapter.count).map { model.adapter.getItem(it) as String })
+                .containsExactly("seed-model")
+        } finally {
+            store.setSttModels("https://seed.example/v1", emptyList())
+        }
+    }
+
     // ---- #338: endpoints without a /models route ------------------------------
 
     @Test
