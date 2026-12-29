@@ -303,8 +303,12 @@ The transcription pipeline resolves the following template variables at runtime.
   `Resources.getColor(id)` → `Context.getColor(id)`. `@Suppress("DEPRECATION")`
   stays only where no non-deprecated API exists and must be visibly justified at
   the call site — the existing exceptions are the classic `onBackPressed()` path
-  in `WorkbenchActivityTest` and `ImeWorkbenchExitTest` (#284) and the two
-  `Bundle.get` reads in `RecoveryShareTest` (#188, the API-30 shape under test);
+  in `WorkbenchActivityTest` and `ImeWorkbenchExitTest` (#284), the two
+  `Bundle.get` reads in `RecoveryShareTest` (#188, the API-30 shape under test)
+  and the `networkInfo()` helper in `AndroidNetworkStatusTest` (#343 —
+  `android.net.NetworkInfo`/`DetailedState`/`State` are deprecated in SDK 37
+  and Robolectric's `ShadowConnectivityManager.setActiveNetworkInfo`/`addNetwork`
+  only accept that class);
   no `@Suppress("UNCHECKED_CAST")` remains in test sources (`FixtureRegressionTest`
   uses `JsonObject`/`JsonArray`, Review B2). The production seams of #187 remain
   unchanged (`getParcelableExtra` in `WorkbenchActivity`, the `@Deprecated`

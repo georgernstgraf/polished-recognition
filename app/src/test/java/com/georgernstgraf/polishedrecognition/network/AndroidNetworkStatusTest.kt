@@ -1,15 +1,8 @@
-// Robolectric's ShadowConnectivityManager only exposes the deprecated
-// NetworkInfo setters (setActiveNetworkInfo/addNetwork) — no non-deprecated
-// shadow API exists for wiring an active network in a unit test (#343). The
-// production code never reads NetworkInfo.
-@file:Suppress("DEPRECATION")
-
 package com.georgernstgraf.polishedrecognition.network
 
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkInfo
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
 import org.junit.Test
@@ -92,6 +85,23 @@ class AndroidNetworkStatusTest {
     }
 
     @Test
+    fun `a second validated VPN network is not accepted as the underlay (#343)`() {
+        val vpn = activateNetwork(netId = 1)
+        shadowOf(connectivity).setNetworkCapabilities(
+            vpn,
+            capabilities(vpn = true, validated = true)
+        )
+        val otherVpn = ShadowNetwork.newInstance(2)
+        shadowOf(connectivity).addNetwork(otherVpn, networkInfo(2))
+        shadowOf(connectivity).setNetworkCapabilities(
+            otherVpn,
+            capabilities(vpn = true, validated = true)
+        )
+
+        assertThat(status.isValidated()).isFalse()
+    }
+
+    @Test
     fun `a validated VPN network with a validated non-VPN INTERNET underlay is online (#343)`() {
         val vpn = activateNetwork(netId = 1)
         shadowOf(connectivity).setNetworkCapabilities(
@@ -158,13 +168,19 @@ class AndroidNetworkStatusTest {
         return connectivity.activeNetwork!!
     }
 
-    private fun networkInfo(netId: Int): NetworkInfo =
+    // Robolectric's ShadowConnectivityManager.setActiveNetworkInfo/addNetwork
+    // only accept android.net.NetworkInfo, which Android SDK 37 deprecates
+    // (class, DetailedState and State) — there is no non-deprecated way to
+    // wire an active network through the shadow (#343). The production code
+    // never reads NetworkInfo. Suppression scoped to this helper only.
+    @Suppress("DEPRECATION")
+    private fun networkInfo(netId: Int): android.net.NetworkInfo =
         ShadowNetworkInfo.newInstance(
-            NetworkInfo.DetailedState.CONNECTED,
+            android.net.NetworkInfo.DetailedState.CONNECTED,
             netId,
             0,
             true,
-            true
+            android.net.NetworkInfo.State.CONNECTED
         )
 
     private fun capabilities(

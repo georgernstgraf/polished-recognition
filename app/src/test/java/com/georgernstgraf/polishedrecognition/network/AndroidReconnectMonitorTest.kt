@@ -47,6 +47,8 @@ class AndroidReconnectMonitorTest {
         callback.onCapabilitiesChanged(vpnNetwork, validatedVpnCapabilities)
 
         assertThat(fired).isEqualTo(0)
+        assertThat(fakeStatus.lastEventNetwork).isEqualTo(vpnNetwork)
+        assertThat(fakeStatus.lastEventCapabilities).isEqualTo(validatedVpnCapabilities)
     }
 
     @Test
@@ -107,6 +109,18 @@ class AndroidReconnectMonitorTest {
     }
 
     private class FakeNetworkStatus(var online: Boolean = false) : NetworkStatus {
+        var lastEventNetwork: Network? = null
+        var lastEventCapabilities: NetworkCapabilities? = null
+
         override fun isValidated(): Boolean = online
+
+        override fun isValidated(
+            network: Network,
+            capabilities: NetworkCapabilities
+        ): Boolean {
+            lastEventNetwork = network
+            lastEventCapabilities = capabilities
+            return online
+        }
     }
 }
