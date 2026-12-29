@@ -12,12 +12,11 @@ the redacted measurement series is versioned as
 ## TL;DR
 
 - **Endpoint existence (10 keys, free):** a synchronous `/audio/transcriptions`
-  route exists on **openrouter**, **groq** and **cortecs** (422, missing `file`
-  field). **opencode** is `unclear (auth/base)` — the key reports
-  `This API key has expired.` (re-probed 2026-12-29 after the owner renewed the
-  stored keys: still `api_key_expired` — per opencode, signing in again does
-  NOT renew an API key; a new key must be created in the OpenCode Console);
-  **zai-coding-plan** is `unclear (200)` (an
+  route exists on **openrouter**, **groq**, **cortecs** (422, missing `file`
+  field) and **opencode** (400, `Transcriptions require multipart/form-data` —
+  authenticated 2026-12-29 with opencode's OAuth access token from the device
+  flow; note opencode's console API-key renewal is separate from signing in
+  again); **zai-coding-plan** is `unclear (200)` (an
   empty POST is answered HTTP 200 with the body
   `Content type 'text/plain' not supported (code=500)`). **opencode-go**,
   **google**, **nvidia**, **deepseek** and **github-copilot** answer 404
@@ -168,7 +167,7 @@ rejected (400) and discarded; the search was repeated with `json`.
 | openrouter | `https://openrouter.ai/api/v1` | api key | 200 | 400 | `exists` | `JSON parsing failed (code=400)` |
 | groq | `https://api.groq.com/openai/v1` | api key | 200 | 400 | `exists` | `request Content-Type isn't multipart/form-data (code=invalid_multipart_form)` |
 | cortecs | `https://api.cortecs.ai/v1` | api key | 200 | 422 | `exists` | `{"detail":[{"type":"missing","loc":["body","file"],"msg":"Field required"}]}` |
-| opencode | `https://opencode.ai/inference/openai/v1` | api key | 401 | 401 | `unclear (auth/base)` | `This API key has expired. Create a new API key in OpenCode Console …` |
+| opencode | `https://opencode.ai/inference/openai/v1` | oauth access (device flow) | 200 | 400 | `exists` | `Transcriptions require multipart/form-data` |
 | zai-coding-plan | `https://api.z.ai/api/coding/paas/v4` | api key | 200 | 200 | `unclear (200)` | body `Content type 'text/plain' not supported (code=500)` on an HTTP 200 |
 | opencode-go | `https://opencode.ai/inference/go/openai/v1` | api key | 200 | 404 | `no endpoint` | — |
 | google | `https://generativelanguage.googleapis.com/v1beta/openai` | api key | 200 | 404 | `no endpoint` | — |
@@ -461,10 +460,12 @@ explicitly a later step).
    and `diarize` matched the measurement, `keyterms` did not for three OpenAI
    models; the app should keep a response-driven fallback wherever it uses a
    catalog claim.
-8. **Optional follow-ups (not part of this issue):** re-check `opencode` after
-   the owner renews the key; decide on `cortecs` (a route that exists but has
-   no transcription catalogue); re-probe `zai-coding-plan`'s non-conforming HTTP
-   200 error envelope.
+8. **Optional follow-ups (not part of this issue):** sweep `opencode`'s
+   transcription capabilities (the route exists, F2 kept it out of the matrix;
+   note the credential is an OAuth access token valid until ≈2027-01-28 — a
+   console API key is the cleaner long-term path); decide on `cortecs` (a route
+   that exists but has no transcription catalogue); re-probe
+   `zai-coding-plan`'s non-conforming HTTP 200 error envelope.
 
 ## Provenance
 
@@ -493,13 +494,19 @@ explicitly a later step).
   sent twice unchanged (control 200, probe 404 — see Method) and its `refresh`
   value was never used.
 - **Re-probe 2026-12-29 (addendum):** after the owner renewed the `opencode` /
-  `opencode-go` keys in `auth.json`, the free `endpoints` probe was re-run (all
-  ten rows replaced in the CSV; ledger unchanged, $0 spend). `opencode-go`
-  re-confirmed `no endpoint` (control 200, probe 404); `opencode` stays
-  `unclear (auth/base)` — the stored value is still rejected with
-  `api_key_expired`, i.e. the renewed entry is not a valid console API key
-  (opencode: signing in again does not renew an API key). The workspace ID in
-  the provider's console URL is masked (`wrk_…`) in the versioned artefacts.
+  `opencode-go` keys, the free `endpoints` probe was re-run twice (all ten rows
+  replaced in the CSV after each run; ledger unchanged, $0 spend). Round 1:
+  the renewed values still came back `api_key_expired` — root cause: the new
+  credentials live in opencode's SQLite store (`opencode.db`), while
+  `auth.json` still held the old key, and the new `opencode` credential is
+  OAuth from the device flow (signing in does NOT renew a console API key).
+  Round 2: the valid OAuth `access` token was synced into `auth.json` locally —
+  **`opencode` resolves to `exists`** (control 200, probe 400
+  `Transcriptions require multipart/form-data`), raising the STT-capable
+  providers to four; `opencode-go` re-confirmed `no endpoint`. The token
+  expires ≈2027-01-28; the harness sends it as Bearer and never touches the
+  `refresh` value. The workspace ID in the console URL is masked (`wrk_…`) in
+  the versioned artefacts.
 - **Versioned artefacts:** this report and
   [`2026-12-stt-endpoints-measurements.csv`](2026-12-stt-endpoints-measurements.csv)
   (redacted — no keys, no headers, no audio, no audio paths).
