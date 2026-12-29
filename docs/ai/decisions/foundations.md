@@ -12,6 +12,35 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-29: #348 — Debugging screen split from Advanced; read-only evidence log viewer
+
+AFK-run decision under epic #345. Settings gets a **fifth category screen,
+Debugging** (`ui/DebuggingActivity`, plain `Activity`, `exported="false"`),
+opened from the overview; the Advanced entry's label is renamed from
+"Advanced / Debugging" to **"Advanced"** (view id `category_advanced`
+unchanged) and its description drops "audio evidence" because a second
+"Debugging" entry now exists. The audio-evidence retention slider (label,
+`SeekBar`, value label, hint; view ids unchanged, #212 pattern) moves verbatim
+from `activity_advanced.xml` to `activity_debugging.xml`; config export/import
+stays in Advanced. **The log viewer is read-only by contract:** it reads only
+the evidence root of `AudioEvidenceStore` (now a public `val rootDir`), never
+`files/logs`; a pure `:core` `pipeline/EvidenceLogs` allow-lists text
+extensions (`json`/`log`/`txt`, case-insensitive), lists recursively with the
+session age from `SessionDirTime.of` (file `lastModified` fallback; sort age →
+file mtime → relative path descending), and reads at most 32 KB from the END
+via `seek` only after a canonical-path containment check — audio files and
+paths outside the root are never listed or opened. The viewer's retention
+hint follows the EFFECTIVE draft value
+(`SettingsValidation.evidenceRetentionPosition`); while retention is off the
+hint shows instead of the list, even if leftover files exist; the screen
+writes nothing, never calls `evict()`/`mkdirs()`, never touches the retention
+preference and shares nothing (no chooser/clipboard/FileProvider). No auto-
+selection on a cold open; a selected file survives recreation
+(`onSaveInstanceState`) and is re-shown after a list rebuild only when still
+listed. The slider edits stay in `SettingsDraft` (store written only by the
+Settings back-exit); the viewer rebuilds on an effective on/off flip and on
+drag end, not per drag tick.
+
 ## 2026-12-24: #333 — All toasts are Android system toasts; one line role; new Workbench placeholders
 
 Owner decisions Q1/Q3/Q4/Q5/Q6 (2026-12-24). **(Q1) All toasts in the app are

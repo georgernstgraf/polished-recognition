@@ -12,6 +12,7 @@ The owner edits the files and points at a block; the agent translates it into th
 | `workbench.css.sketch` | **Layout and colour** — pure CSS rules: `:root`, the state rules and one rule per element (selector = element from `workbench.html.sketch`) |
 | `workbench.html` | the **mockup** — derived from the two sketches, visible in the browser, in the gallery |
 | `ime.html` | keyboard mockup (pseudo-HTML with block numbers I1–I3) |
+| `debugging.html` | Settings overview and Debugging screen mockup (pseudo-HTML: five category buttons, evidence-retention slider, read-only log viewer) |
 
 ## Sketch convention
 

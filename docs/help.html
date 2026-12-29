@@ -225,6 +225,7 @@
     <a href="#keyboard">The keyboard</a>
     <a href="#dictating">Dictating</a>
     <a href="#language">Language &amp; prompts</a>
+    <a href="#settings">Settings &amp; debugging</a>
     <a href="#troubleshooting">Troubleshooting</a>
     <a href="#adb">ADB</a>
     <a href="#links">Links</a>
@@ -389,6 +390,17 @@
         <li><strong>Prompts</strong> — the system prompt is fully editable, with variables for the source and target language. Make the LLM format markdown, translate, or just fix punctuation. Reset individually or all at once.</li>
         <li><strong>Per-app line wrapping</strong> — the finished text is wrapped to a width you choose (default 80). The small spinner in the Workbench bar, after the polish star, picks the same width — 80, 120, 200 or <em>off</em> — and both places always show the same value. You can override the width per app you have dictated into. The wrap applies when text leaves to another app (dictation, and Copy/Share in the Workbench — Raw and Polished alike); the Workbench's own fields and the stored dictations stay unbroken, and a dictation into the app's own fields is not wrapped.</li>
     </ul>
+</section>
+
+<section id="settings">
+    <h2>Settings &amp; debugging</h2>
+    <p>Settings opens from the header of the Workbench. The overview holds the target language and five category screens — <strong>Providers &amp; Tokens</strong>, <strong>Manage Prompts</strong>, <strong>Output Control</strong>, <strong>Advanced</strong> and <strong>Debugging</strong> — followed by the voice-keyboard setup and About. Leaving Settings (back on the overview) saves the changes; there is no Save button.</p>
+    <p><strong>Advanced</strong> holds the fragment geometry, the Workbench FIFO depth, compression and the config export/import. <strong>Debugging</strong> holds the audio-evidence retention slider and the log viewer.</p>
+    <ul>
+        <li><strong>Keep session audio for diagnostics</strong> — the slider sets how long a finished dictation's uploaded fragments and its <code>session.json</code> manifest are kept on the device, from <em>No retention</em> (nothing is kept) through 1 hour, 1 day, 1 month, 1 year up to 50 years. The label below the slider always shows the chosen duration. With <em>No retention</em> nothing is written.</li>
+        <li><strong>Logs</strong> — the viewer lists the retained session text files newest first. Tap a file and its contents appear read-only below; a large file shows its end. Audio files are never listed and never opened, and the viewer changes nothing on the device. While retention is off the viewer says so instead of listing files; move the slider above to start keeping session files.</li>
+    </ul>
+    <p class="hint">The Debugging screen only reads what the retention setting kept: it never turns retention on, never deletes anything and never shares a file.</p>
 </section>
 
 <section id="troubleshooting">

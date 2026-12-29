@@ -1,18 +1,27 @@
 ---
 type: State
 title: Project State — Settings
-description: The settings overview, its four category screens and the draft/apply save model.
+description: The settings overview, its five category screens and the draft/apply save model.
 tags: [knowledge, state, settings]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-24T11:30:14Z }
-sources: ["#329", "#327", "#322", "#317", "#314", "#223", "#219", "#212", "#153", "#214", "#215"]
-verified: { by: opencode/knowledge-persistence, at: 2026-12-24T11:30:14Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-29T22:00:00Z }
+sources: ["#348", "#329", "#327", "#322", "#317", "#314", "#223", "#219", "#212", "#153", "#214", "#215"]
+verified: { by: opencode/knowledge-persistence, at: 2026-12-29T22:00:00Z }
 status: stable
 ---
 
 # Project State — Settings
 
-The settings surface as its own theme since #212 (the overview + the four category
+The settings surface as its own theme since #212 (the overview + the five category
 screens). Sections are verbatim, newest first.
+
+## #348 — Debugging screen: split from Advanced, evidence slider, log viewer (2026-12-29, implemented)
+
+- **What:** the fifth category screen `ui/DebuggingActivity.kt` (`activity_debugging.xml`, plain `Activity`, `exported="false"`, `Theme.PolishedRecognition.Plain`, root `debugging_root` / `ScrollView` `debugging_scroll`, `applyActivityInsets`) opened from the overview button `category_debugging` ("Debugging", description `settings_category_debugging_desc` "Session audio retention and the log viewer"). The overview's Advanced description `marginBottom` is 12dp (was 16dp); only the new last description carries the 16dp divider gap. The Advanced label is renamed `settings_category_advanced` "Advanced / Debugging" → "Advanced" (view id `category_advanced` unchanged, the Advanced screen heading follows the same string) and `settings_category_advanced_desc` drops "audio evidence"; no locale-specific string resource exists (`values/strings.xml` is the only string file).
+- **Moved block (#212 pattern):** the audio-evidence label, `evidence_retention_slider`, `evidence_retention_label` and `audio_evidence_hint` moved verbatim from `activity_advanced.xml` to `activity_debugging.xml` (ids and texts unchanged); Advanced keeps one `SettingsDivider` before the Config heading and `AdvancedActivity` lost the slider fields/listener/loader plus the `EvidenceRetention`, `SeekBar` and `TextView` imports.
+- **Log viewer:** pure `:core` `pipeline/EvidenceLogs` — allow-list `json`/`log`/`txt` (case-insensitive), recursive, relative paths with `/`, session age via `SessionDirTime.of` for a file below a top-level session dir (own `lastModified` otherwise), total sort age → file `lastModified` → relative path descending; `readTail` returns at most 32 KB from the END via `seek`, refuses non-text extensions and paths outside the canonical root (audio never listed or opened), never throws, never creates/writes/evicts. `AudioEvidenceStore.rootDir` is public `val` since #348. The screen shows `debugging_log_retention_off` while the EFFECTIVE retention (`SettingsValidation.evidenceRetentionPosition(draft, settings)`) is off — no rows even with files on disk, never turns retention on, writes no prefs, `evict()` or `mkdirs()`. With retention on it lists clickable `TextView` rows (theme colour via `themeColorStateList`), reads the selected file's tail into the read-only monospace `debugging_log_content` with `debugging_log_truncated` visible only when cut, and `debugging_log_empty` on an empty root. Slider edits land in `SettingsDraft.evidenceRetentionPosition` (store written only by the Settings back-exit); the viewer rebuilds only on an effective on/off flip and on drag end, and re-shows `selectedPath`, which survives recreation (`KEY_SELECTED` saved in `onSaveInstanceState`). No auto-selection on a cold open, no share/chooser/clipboard/FileProvider/permission.
+- **Tests:** new `core/.../EvidenceLogsTest` (8: text-only listing, missing root not created, session-name ordering with equal mtimes, bare-UUID dir mtime fallback, root-level own mtime + file time/path tie-break, small/large tail, audio/outside refusal); new `ui/DebuggingActivityTest` (8: persisted position 4 "1 day" + draft-only edit, debug default position 9 "1 month", explicit off via `SettingsDraft.evidenceRetentionPosition = 0` with no prefs key written, listing newest first + tap, large tail, recreation, empty root, static layout pin). `AdvancedActivityTest` slider test removed; `SettingsActivityTest` five categories + label pin + `DebuggingActivity` in the no-save list; `ScrollStateRestoreTest` (sixth screen), `SettingsInsetsTest` (seventh activity), `AppButtonPolicyTest` (five categories/descriptions, AppButton vacuum 22), `ContrastMatrix` (`SCREEN_DEBUGGING`) updated.
+- **Docs:** `docs/help.html` new section `#settings` and TOC entry "Settings &amp; debugging"; new `docs/design/ui/debugging.html` mockup entered as a third gallery tile with a `README.md` file row; no `docs/img/` change (screenshots of Debugging and the refreshed Advanced shot come from the next screenshot refresh).
+- **Verification:** `:core` `EvidenceLogsTest` green; `:app` touched classes green; forced full `./gradlew test lintDebug --rerun-tasks --no-build-cache --no-configuration-cache` green (lint "No issues found."), `assembleRelease` warning-free, four docs gates green.
 
 ## #329 — Scroll state of the settings screens and the Help WebView survives rotation/fold/resize (2026-12-24, implemented — ACCEPTED and CLOSED by the owner on 2026-12-24)
 

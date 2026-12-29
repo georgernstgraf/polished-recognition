@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings &amp; Debugging — mockup of the layout</title>
+<style>
+/* ============================================================
+   Settings and Debugging (#348). Colours follow the system theme
+   (Theme.DeviceDefault.DayNight): background ?android:attr/colorBackground,
+   text ?android:attr/textColorPrimary / textColorTertiary, dividers the
+   line role. The values here show the AOSP-close example values light/dark.
+   ============================================================ */
+:root{
+  --surface:#F2EDE3;      /* the paper background of this page, not the app */
+  --line:#E0D5BF;
+  --ink:#212121;
+  --ink-2:#4A4A4A;
+  --theme-bg:#F0F0F3;     /* ?android:attr/colorBackground (light) */
+  --theme-ink:#212121;    /* ?android:attr/textColorPrimary (light) */
+  --theme-muted:#666666;  /* ?android:attr/textColorTertiary (light) */
+  --mark:#8A5A2B;
+}
+html:has(#dark:checked){
+  --surface:#26221D; --line:#4E463C;
+  --ink:#FFFFFF; --ink-2:#C0C0C0;
+  --theme-bg:#191C1E;     /* ?android:attr/colorBackground (dark) */
+  --theme-ink:#F0F0F3;    /* ?android:attr/textColorPrimary (dark) */
+  --theme-muted:#A0A0A0;  /* ?android:attr/textColorTertiary (dark) */
+  --mark:#D9A05B;
+}
+html{background:var(--surface);}
+body{margin:0;padding:24px;background:var(--surface);color:var(--ink);
+  font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
+h1{font-size:20px;margin:0 0 6px;}
+p.lede{margin:0 0 10px;max-width:72ch;color:var(--ink-2);}
+p.lede b{color:var(--ink);}
+label.switch{display:inline-flex;align-items:center;gap:6px;margin:8px 16px 0 0;
+  font-size:13px;color:var(--ink-2);cursor:pointer;}
+a.back{font-size:13px;color:var(--ink-2);margin-left:12px;}
+main{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start;margin-top:20px;}
+
+/* ---------- the two screens as 360 dp frames ---------- */
+screen{display:block;box-sizing:border-box;width:360px;border-radius:8px;
+  background:var(--theme-bg);color:var(--theme-ink);padding:16px;}
+title,.screen-title{display:block;font-size:22px;font-weight:bold;margin:0 0 12px;}
+h2{font-size:18px;margin:0 0 8px;}
+button{display:block;width:100%;box-sizing:border-box;margin:0;padding:12px;
+  border:1px solid var(--line);border-radius:6px;background:var(--theme-bg);
+  color:var(--theme-ink);font:inherit;text-align:center;}
+p{margin:0;}
+.desc{font-size:12px;color:var(--theme-muted);margin:4px 0 12px 4px;}
+.desc.last{margin-bottom:16px;}
+.divider{height:1px;background:var(--line);margin:8px 0 16px;}
+.label{font-size:14px;margin:0 0 2px 4px;}
+.slider{position:relative;height:4px;border-radius:2px;background:var(--line);
+  margin:12px 4px 10px;}
+.slider-thumb{display:block;position:absolute;left:55%;top:-7px;width:18px;height:18px;
+  border-radius:50%;background:var(--theme-ink);}
+.value{font-size:14px;font-weight:bold;margin:0 0 2px 4px;}
+.hint{font-size:12px;color:var(--theme-muted);margin:0 0 16px 4px;}
+.off,.empty,.truncated{font-size:12px;color:var(--theme-muted);margin:0 0 8px 4px;}
+.row{font-size:14px;padding:4px;border-bottom:1px solid var(--line);}
+.row:last-child{border-bottom:none;}
+.content{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;
+  color:var(--theme-ink);padding:4px;white-space:pre-wrap;word-break:break-all;}
+</style>
+</head>
+<body>
+
+<h1>Settings &amp; Debugging</h1>
+<p class="lede">Two pictures of the Settings surface: the overview with its five
+category buttons — the renamed <b>Advanced</b> and the new <b>Debugging</b> — and
+the Debugging screen with the evidence-retention slider and the read-only log
+viewer. The code in <code>app/src/main/res/layout/</code> is the truth.</p>
+
+<label class="switch"><input type="checkbox" id="dark"> dark</label>
+<a class="back" href="index.html">← Gallery</a>
+
+<main>
+  <screen data-id="settings_root">
+    <div data-id="settings_scroll">
+      <span class="screen-title">Polished Recognition Settings</span>
+
+      <button data-id="category_providers">Providers &amp; Tokens</button>
+      <p class="desc">Endpoints, API tokens and model selection</p>
+
+      <button data-id="category_prompts">Manage Prompts</button>
+      <p class="desc">System prompt, language clauses, reset to default</p>
+
+      <button data-id="category_output">Output Control</button>
+      <p class="desc">Line wrap and per-app line wrap</p>
+
+      <button data-id="category_advanced">Advanced</button>
+      <p class="desc">Fragment geometry, FIFO depth, compression</p>
+
+      <button data-id="category_debugging">Debugging</button>
+      <p class="desc last">Session audio retention and the log viewer</p>
+
+      <div class="divider"></div>
+
+      <button data-id="set_recognition_service">Enable Voice Keyboard (IME)</button>
+    </div>
+  </screen>
+
+  <screen data-id="debugging_root">
+    <div data-id="debugging_scroll">
+      <h2>Debugging</h2>
+
+      <p class="label">Keep session audio for diagnostics</p>
+      <div class="slider" data-id="evidence_retention_slider"><span class="slider-thumb"></span></div>
+      <p class="value" data-id="evidence_retention_label">1 month</p>
+      <p class="hint">Dictated audio is retained locally for diagnostics: the actually-uploaded
+      fragments plus a session.json manifest (timestamps, statistics, transcripts, delivery)
+      under files/audio, adb-readable. The slider sets how long — from no retention (nothing is
+      written) up to 50 years. Storage pressure evicts the oldest sessions invisibly.</p>
+
+      <div class="divider"></div>
+
+      <h2>Logs</h2>
+      <p class="off" data-id="debugging_log_retention_off">Evidence retention is off — nothing is kept.
+      Move the slider above to keep session files.</p>
+      <p class="empty" data-id="debugging_log_empty">No retained sessions yet.</p>
+      <div data-id="debugging_log_list">
+        <div class="row">20261229-1600-bbbbbbbb/session.json</div>
+        <div class="row">20261229-1415-aaaaaaaa/session.json</div>
+      </div>
+      <p class="truncated" data-id="debugging_log_truncated">Showing the end of a large file.</p>
+      <p class="content" data-id="debugging_log_content">{"session":"newer","fragments":[ … ]}</p>
+    </div>
+  </screen>
+</main>
+
+</body>
+</html>
