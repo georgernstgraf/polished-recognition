@@ -58,8 +58,8 @@ reference it and never copy it (owner decision 2026-12-29, #347):
 - `scripts/stt-probe/audio/probe.wav` — PCM 16 kHz, mono, 16-bit (RIFF/WAVE),
   395 842 bytes, 12.368 s,
   SHA-256 `6c6077da4f34624953260cafae07a1760f724447f55c83d0c317dfad95528fe5`
-- `scripts/stt-probe/audio/probe.ogg` — OGG Opus 24 kbps, mono,
-  33 497 bytes, 12.374 s,
+- `scripts/stt-probe/audio/probe.ogg` — OGG Opus (nominal 24 kbps; libopus
+  VBR, about 21.7 kbit/s average), mono, 33 497 bytes, 12.374 s,
   SHA-256 `1932749f95e7b5ececc11e21c3e0057355fa1a978001cf9759ca806753534126`
 
 Generated on think with `espeak-ng` 1.52.0 and `ffmpeg` (libopus) following
@@ -112,13 +112,29 @@ lines (header + 831 keys, of which 224 have `appRelevant=true`).
 
 `fingerprint --diff --out <fresh-dir>` measures the baseline cells in the
 chosen scope with the committed probe (`audio/probe.wav` and
-`audio/probe.ogg`; no `<out>/audio` fixtures are needed — only a temporary
-`bad.wav` and the limit work files are written under `<out>/audio/`). The
-fresh directory must be empty so the ledger starts at 0; the per-run cap is
-0.20 USD by default (`--budget-usd` overrides; the smoke used 0.05). Filters
-`--endpoint`, `--model`, `--axis` restrict measurement and comparison;
-`--model` selects model-bearing keys only while the provider-level keys
-`endpoint_existence` and `error_unknown_model` follow `--endpoint`.
+`audio/probe.ogg`; no `<out>/audio` fixtures are needed — only temporary work
+files are written under `<out>/audio/`: `bad.wav`, the limit work files and
+`probe_slice_3s.wav`). The fresh directory must be empty so the ledger starts
+at 0; the per-run cap is 0.20 USD by default (`--budget-usd` overrides; the
+smoke used 0.05). Filters `--endpoint`, `--model`, `--axis` restrict
+measurement and comparison; `--model` selects model-bearing keys only; the
+provider-level keys `endpoint_existence` and `error_unknown_model` follow
+`--endpoint` and, when `--model` is given, are kept only for providers with at
+least one selected model-bearing key.
+
+The provider-level `error_unknown_model` cell sends a 3 s slice of the probe
+(`<out>/audio/probe_slice_3s.wav`), matching the baseline's 3 s fixture, so
+the cost estimate and the request agree. A 200 answer for this cell is charged
+at its `usage.cost` when the body reports one, otherwise at the estimate.
+
+Pricing precondition: a fresh `--out` contains no `pricing.json`. Only Groq
+models have a built-in price table; OpenRouter cells are priced from
+`pricing.json`, so run the free `catalog` snapshot into the same directory
+first (`python3 scripts/stt-probe/probe_stt.py catalog --out <fresh-dir>`).
+Without it every OpenRouter cell is estimated at the unknown-price fallback
+$0.01/s (a 300 s bound cell at $3.00) and the run exits 2 under the 0.20 cap.
+`opencode` and the other providers without a price source cannot be measured
+under the 0.20 cap.
 
 Confirmation rule: every differing cell is re-measured exactly **once**. A
 re-measurement equal to the fresh value is a confirmed change (exit 1); equal
