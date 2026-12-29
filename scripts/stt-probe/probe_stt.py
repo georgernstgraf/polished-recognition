@@ -11,7 +11,10 @@ Stdlib only (like the other scripts/*.py). Subcommands:
   limits     byte and duration limit search up to the confirmed bounds
              (25 MB / 300 s), Base64 overhead noted for JSON transports
   snapshot   derived, redacted CSV snapshot from all JSONL measurement rows
-  --self-test  offline checks (redaction, budget brake, classification, CSV)
+  fingerprint  offline fingerprint from a CSV (--from-csv) or live drift diff
+             against the committed baseline (--diff, paid, per-run cap 0.20)
+  --self-test  offline checks (redaction, budget brake, classification, CSV,
+             fingerprint, diff and exit codes)
 
 Credentials are read at runtime from ~/.local/share/opencode/auth.json and
 are never printed, logged or written to any artefact: every error body is
@@ -32,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import csv
 import io
 import json
@@ -58,6 +62,26 @@ CONTROL_TIMEOUT = 30.0
 UPPER_BOUND_SECONDS = 300.0
 UPPER_BOUND_BYTES = 25 * 1024 * 1024
 UNKNOWN_PRICE_PER_S = 0.01
+
+# #347: committed speech audio probe, fingerprint baseline and drift-diff axis sets.
+PROBE_DIR = Path(__file__).resolve().parent / "audio"
+PROBE_WAV = PROBE_DIR / "probe.wav"
+PROBE_OGG = PROBE_DIR / "probe.ogg"
+DEFAULT_FINGERPRINT = Path(__file__).resolve().parent / "fingerprint.tsv"
+APP_RELEVANT_AXES = {
+    "baseline_verbose", "response_format_json", "param_prompt",
+    "format_ogg", "limit_duration_bound", "limit_bytes_bound",
+}
+SKIP_FINGERPRINT_AXES = {
+    "catalog", "limit_duration", "limit_bytes",
+    "limit_duration_summary", "limit_bytes_summary",
+}
+FINGERPRINT_COLUMNS = [
+    "provider", "model", "axis", "appRelevant",
+    "httpStatus", "classification", "errorClass", "responseFields",
+]
+PROVIDER_LEVEL_AXES = {"endpoint_existence", "error_unknown_model"}
+FINGERPRINT_CAP_USD = 0.20
 
 # Provider base URLs (OpenAI-compatible roots; opencode/config for zai-coding-plan,
 # api.githubcopilot.com assumed for github-copilot — see the report).
@@ -651,6 +675,60 @@ def models_url(provider):
 # subcommand: endpoints
 # --------------------------------------------------------------------------
 
+def probe_endpoint_existence(provider, token, kind, timeout):
+    """Free endpoint-existence probe: mandatory control GET, invalid POST.
+
+    Reused by ``endpoints`` and the #347 fingerprint diff. Returns the
+    record-field dict (no ledger write, no print).
+    """
+    oauth = kind == "oauth"
+    base = PROVIDER_BASE.get(provider)
+    # 1) mandatory positive control: GET {base}/models
+    #    OAuth entries are single-shot (endpoint_call): no retry loop may
+    #    re-send the access value.
+    control = endpoint_call(
+        oauth, "GET", models_url(provider), token,
+        timeout=timeout if timeout < CONTROL_TIMEOUT else CONTROL_TIMEOUT)
+    control_status = control["status"]
+    control_text = redact(control["error"]) if control["error"] else extract_error_text(control["body"])
+
+    # 2) probe: POST {base}/audio/transcriptions with a structurally
+    #    invalid body (no file part, no model) — never a valid request.
+    #    For an OAuth entry the probe is sent ONLY when the control
+    #    answered 200 (the N9 rule); that is the second and last use of
+    #    the access value.
+    probe_status = None
+    probe_elapsed = None
+    probe_text = None
+    probe_error = None
+    if oauth and control_status != 200:
+        note = "OAuth credential: probe skipped (control call not 200)"
+    else:
+        probe = endpoint_call(
+            oauth, "POST", transcription_url(provider), token,
+            data=b"", content_type="text/plain", timeout=CONTROL_TIMEOUT)
+        probe_status = probe["status"]
+        probe_elapsed = probe["elapsedMs"]
+        probe_error = probe["error"]
+        probe_text = redact(probe["error"]) if probe["error"] else extract_error_text(probe["body"])
+        note = "structurally invalid POST (empty body, no file part)"
+
+    label = derive_endpoint_label(control_status, probe_status, oauth=oauth)
+    return {
+        "base": base,
+        "controlStatus": control_status,
+        "controlErrorText": control_text,
+        "httpStatus": probe_status,
+        "elapsedMs": probe_elapsed,
+        "classification": label,
+        "errorClass": (error_class(probe_status, probe_error)
+                       if probe_status is not None or probe_error else None),
+        "errorText": probe_text,
+        "note": note,
+        "credentialKind": kind,
+    }
+
+
 def cmd_endpoints(args):
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -676,54 +754,23 @@ def cmd_endpoints(args):
                 encoding="none", classification=NOT_MEASURED_NO_KEY,
                 error_class_="config", note="no credential in auth file"))
             continue
-        oauth = kind == "oauth"
-
-        # 1) mandatory positive control: GET {base}/models
-        #    OAuth entries are single-shot (endpoint_call): no retry loop may
-        #    re-send the access value.
-        control = endpoint_call(
-            oauth, "GET", models_url(provider), token,
-            timeout=args.timeout if args.timeout < CONTROL_TIMEOUT else CONTROL_TIMEOUT)
-        control_status = control["status"]
-        control_text = redact(control["error"]) if control["error"] else extract_error_text(control["body"])
-
-        # 2) probe: POST {base}/audio/transcriptions with a structurally
-        #    invalid body (no file part, no model) — never a valid request.
-        #    For an OAuth entry the probe is sent ONLY when the control
-        #    answered 200 (the N9 rule); that is the second and last use of
-        #    the access value.
-        probe_status = None
-        probe_elapsed = None
-        probe_text = None
-        probe_error = None
-        if oauth and control_status != 200:
-            note = "OAuth credential: probe skipped (control call not 200)"
-        else:
-            probe = endpoint_call(
-                oauth, "POST", transcription_url(provider), token,
-                data=b"", content_type="text/plain", timeout=CONTROL_TIMEOUT)
-            probe_status = probe["status"]
-            probe_elapsed = probe["elapsedMs"]
-            probe_error = probe["error"]
-            probe_text = redact(probe["error"]) if probe["error"] else extract_error_text(probe["body"])
-            note = "structurally invalid POST (empty body, no file part)"
-
-        label = derive_endpoint_label(control_status, probe_status, oauth=oauth)
+        probed = probe_endpoint_existence(provider, token, kind, args.timeout)
         record = base_record(
             "endpoints", provider, axis="endpoint_existence", encoding="none",
-            http_status=probe_status, elapsed_ms=probe_elapsed,
-            classification=label,
-            error_class_=error_class(probe_status, probe_error) if probe_status is not None or probe_error else None,
-            error_text=probe_text,
+            http_status=probed["httpStatus"], elapsed_ms=probed["elapsedMs"],
+            classification=probed["classification"],
+            error_class_=probed["errorClass"],
+            error_text=probed["errorText"],
             cost=0.0, cost_source="free",
-            note=note,
-            controlStatus=control_status,
-            controlErrorText=control_text,
-            credentialKind=kind,
-            baseUrl=base,
+            note=probed["note"],
+            controlStatus=probed["controlStatus"],
+            controlErrorText=probed["controlErrorText"],
+            credentialKind=probed["credentialKind"],
+            baseUrl=probed["base"],
         )
         ledger.append("endpoints.jsonl", record)
-        print(f"endpoints {provider:18s} control={control_status} probe={probe_status} -> {label}")
+        print(f"endpoints {provider:18s} control={probed['controlStatus']} "
+              f"probe={probed['httpStatus']} -> {probed['classification']}")
     return 0
 
 
@@ -907,6 +954,36 @@ def send_cell(provider, model, cell_axis, kind, kwargs, fixture, token,
     return result, encoding
 
 
+def matrix_cell_record(run, provider, model, axis, kind, kwargs, fixture,
+                       result, encoding, pricing, estimate):
+    """Build the JSONL record for one matrix cell response (shared helper)."""
+    status = result["status"]
+    body = result["body"]
+    usage_cost = usage_cost_from_body(body) if status == 200 else None
+    if status == 200:
+        cost = usage_cost if usage_cost is not None else estimate
+        source = "usage.cost" if usage_cost is not None else "estimate"
+        pricing.calibrate(provider, model, usage_cost, fixture["duration_s"])
+    else:
+        cost = 0.0
+        source = "none"
+    return base_record(
+        run, provider, model, axis=axis,
+        encoding=encoding,
+        format=kwargs["fixture"], bytes_=fixture["bytes"],
+        duration_s=fixture["duration_s"], params=kwargs.get("params") or {},
+        http_status=status, elapsed_ms=result["elapsedMs"],
+        classification=OK if status == 200 else (f"http {status}" if status else "network error"),
+        error_class_=error_class(status, result["error"]),
+        error_text=(redact(result["error"]) if result["error"]
+                    else (extract_error_text(body) if status != 200 else None)),
+        response_fields=response_fields_of(body) if status == 200 else None,
+        usage_cost=usage_cost,
+        cost=cost, cost_source=source,
+        note=(text_sample_of(body) if status == 200 else None),
+    )
+
+
 def model_order(out_dir):
     """OpenRouter model IDs from the catalog snapshot, cheapest first."""
     catdir = Path(out_dir) / "catalog"
@@ -1011,29 +1088,9 @@ def cmd_matrix(args):
                                              fixture, token, args.timeout)
                 sent += 1
                 status = result["status"]
-                body = result["body"]
-                usage_cost = usage_cost_from_body(body) if status == 200 else None
-                if status == 200:
-                    cost = usage_cost if usage_cost is not None else estimate
-                    source = "usage.cost" if usage_cost is not None else "estimate"
-                    pricing.calibrate(provider, model, usage_cost, fixture["duration_s"])
-                else:
-                    cost = 0.0
-                    source = "none"
-                record = base_record(
-                    "matrix", provider, model, axis=axis, encoding=encoding,
-                    format=kwargs["fixture"], bytes_=fixture["bytes"],
-                    duration_s=fixture["duration_s"], params=kwargs.get("params") or {},
-                    http_status=status, elapsed_ms=result["elapsedMs"],
-                    classification=OK if status == 200 else (f"http {status}" if status else "network error"),
-                    error_class_=error_class(status, result["error"]),
-                    error_text=(redact(result["error"]) if result["error"]
-                                else (extract_error_text(body) if status != 200 else None)),
-                    response_fields=response_fields_of(body) if status == 200 else None,
-                    usage_cost=usage_cost,
-                    cost=cost, cost_source=source,
-                    note=(text_sample_of(body) if status == 200 else None),
-                )
+                record = matrix_cell_record(
+                    "matrix", provider, model, axis, kind, kwargs, fixture,
+                    result, encoding, pricing, estimate)
                 ledger.append("matrix.jsonl", record)
                 rows += 1
                 if args.verbose:
@@ -1223,18 +1280,22 @@ def _upper_of(axis):
 
 
 def _bound_probe(label, provider, model, token, axis, ledger, pricing, value,
-                 send_fn, timeout, rf):
-    """One explicit request at exactly the confirmed upper bound."""
+                 send_fn, timeout, rf, quiet=False):
+    """One explicit request at exactly the confirmed upper bound.
+
+    Returns the written record (or the budget record when blocked).
+    """
     data, desc, duration_s = send_fn(value)
     estimate = pricing.estimate(provider, model, duration_s)
     if not ledger.can_spend(estimate):
-        ledger.append("limits.jsonl", base_record(
+        record = base_record(
             "limits", provider, model, axis=axis + "_bound", encoding="multipart",
             format=("ogg" if "duration" in axis else "wav"), bytes_=len(data),
             duration_s=round(duration_s, 2), params={"response_format": rf},
             classification=NOT_MEASURED_BUDGET, cost=0.0, cost_source="none",
-            note="budget cap reached before request"))
-        return None
+            note="budget cap reached before request")
+        ledger.append("limits.jsonl", record)
+        return record
     result = _limit_request(provider, model, token, label, desc["ctype"], data, timeout, rf)
     status = result["status"]
     usage = usage_cost_from_body(result["body"]) if status == 200 else None
@@ -1243,7 +1304,7 @@ def _bound_probe(label, provider, model, token, axis, ledger, pricing, value,
     source = ("usage.cost" if usage is not None else "estimate") if ok else "none"
     if ok:
         pricing.calibrate(provider, model, usage, duration_s)
-    ledger.append("limits.jsonl", base_record(
+    record = base_record(
         "limits", provider, model, axis=axis + "_bound", encoding="multipart",
         format=("ogg" if "duration" in axis else "wav"), bytes_=len(data),
         duration_s=round(duration_s, 2), params={"response_format": rf},
@@ -1254,9 +1315,11 @@ def _bound_probe(label, provider, model, token, axis, ledger, pricing, value,
                     else (extract_error_text(result["body"]) if not ok else None)),
         response_fields=response_fields_of(result["body"]) if ok else None,
         usage_cost=usage, cost=cost, cost_source=source,
-        note=f"upper bound probe at {value}"))
-    print(f"limits {provider}/{model}/{axis}_bound: -> {status}")
-    return status
+        note=f"upper bound probe at {value}")
+    ledger.append("limits.jsonl", record)
+    if not quiet:
+        print(f"limits {provider}/{model}/{axis}_bound: -> {status}")
+    return record
 
 
 def limit_response_format(out_dir, provider, model):
@@ -1407,6 +1470,442 @@ def cmd_snapshot(args):
 
 
 # --------------------------------------------------------------------------
+# subcommand: fingerprint (#347)
+# --------------------------------------------------------------------------
+
+def comma_list(value):
+    return [part.strip() for part in (value or "").split(",") if part.strip()]
+
+
+def is_app_relevant(axis: str) -> bool:
+    return axis in APP_RELEVANT_AXES
+
+
+def response_field_names(value):
+    """Sorted response field names from a responseFields cell/record."""
+    if value is None or value == "":
+        return ""
+    parsed = value
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+        except Exception:
+            return ""
+    if not isinstance(parsed, dict):
+        return ""
+    keys = parsed.get("_keys")
+    if not isinstance(keys, list):
+        return ""
+    return ",".join(sorted(str(name) for name in keys))
+
+
+def measurement_tuple(record):
+    """Canonical fingerprint tuple: status, class, error class, fields."""
+    status = record.get("httpStatus")
+    status_text = "" if status is None or status == "" else str(status)
+    classification = record.get("classification") or ""
+    error_cls = record.get("errorClass") or ""
+    return (status_text, str(classification), str(error_cls),
+            response_field_names(record.get("responseFields")))
+
+
+def fingerprint_rows(records):
+    """Collapse measurement rows to one deterministic tuple per key."""
+    rows = {}
+    for record in records:
+        axis = record.get("axis") or ""
+        if axis in SKIP_FINGERPRINT_AXES:
+            continue
+        key = (record.get("provider") or "", record.get("model") or "", axis)
+        tup = measurement_tuple(record)
+        current = rows.get(key)
+        if current is None or tup > current:
+            rows[key] = tup
+    return rows
+
+
+def fingerprint_from_csv(path):
+    with Path(path).open("r", encoding="utf-8", newline="") as handle:
+        return fingerprint_rows(list(csv.DictReader(handle)))
+
+
+def render_fingerprint(rows):
+    lines = ["\t".join(FINGERPRINT_COLUMNS)]
+    for key in sorted(rows):
+        provider, model, axis = key
+        status, classification, error_cls, fields = rows[key]
+        lines.append("\t".join([
+            provider, model, axis,
+            "true" if is_app_relevant(axis) else "false",
+            status, classification, error_cls, fields,
+        ]))
+    return "\n".join(lines) + "\n"
+
+
+def parse_fingerprint(text):
+    rows = {}
+    lines = text.splitlines()
+    if not lines:
+        raise ValueError("empty fingerprint file")
+    if lines[0].split("\t") != FINGERPRINT_COLUMNS:
+        raise ValueError("unexpected fingerprint header")
+    for line in lines[1:]:
+        if not line:
+            continue
+        parts = line.split("\t")
+        if len(parts) != len(FINGERPRINT_COLUMNS):
+            raise ValueError(f"malformed fingerprint line: {line[:80]}")
+        provider, model, axis, _app, status, classification, error_cls, fields = parts
+        rows[(provider, model, axis)] = (status, classification, error_cls, fields)
+    return rows
+
+
+def fingerprint_scope(baseline, endpoints=None, models=None, axes=None):
+    keys = list(baseline)
+    if endpoints:
+        keys = [k for k in keys if k[0] in endpoints]
+    if models:
+        providers_for_model = {
+            k[0] for k in keys
+            if k[2] not in PROVIDER_LEVEL_AXES and k[1] in models
+        }
+        keys = [
+            k for k in keys
+            if (k[2] not in PROVIDER_LEVEL_AXES and k[1] in models)
+            or (k[2] in PROVIDER_LEVEL_AXES and k[0] in providers_for_model)
+        ]
+    if axes:
+        keys = [k for k in keys if k[2] in axes]
+    return sorted(set(keys))
+
+
+def derived_response_format(baseline, provider, model):
+    """Deterministic response_format for format_ogg/error_bad_format cells."""
+    if provider == "openrouter":
+        json_cell = baseline.get((provider, model, "response_format_json"))
+        verbose_cell = baseline.get((provider, model, "baseline_verbose"))
+        if (json_cell is not None and json_cell[1] == OK
+                and (verbose_cell is None or verbose_cell[1] != OK)):
+            return "json"
+    return "verbose_json"
+
+
+def is_unmeasured_cell(tup):
+    return str(tup[1]).startswith("not measured")
+
+
+def is_network_error_cell(tup):
+    status, classification, error_cls, _fields = tup
+    return (classification in ("network error", "not checked (network)")
+            or error_cls in ("network", "timeout")
+            or status in ("", "None", "null"))
+
+
+def is_credential_failure_cell(tup):
+    status, classification, error_cls, _fields = tup
+    if classification == NOT_MEASURED_NO_KEY:
+        return True
+    if status in ("401", "403"):
+        return True
+    if classification in ("unclear (auth/base)", "not checked (http 401)"):
+        return True
+    if classification.startswith("not checked (http 401)"):
+        return True
+    if error_cls == "auth":
+        return True
+    return False
+
+
+def diff_fingerprints(baseline, fresh, remeasure, working_providers=None):
+    """Compare, confirm each differing cell once; returns exit 0/1/2 tuple."""
+    if working_providers is None:
+        working_providers = {
+            key[0] for key, tup in baseline.items()
+            if tup[1] in (OK, EXISTS) or tup[0] == "200"
+        }
+    keys = sorted(baseline)
+    for key in keys:
+        if key not in fresh:
+            return 2, [], [], f"no fresh measurement for {'/'.join(key)}"
+    for key in keys:
+        tup = fresh[key]
+        if key[0] in working_providers and is_credential_failure_cell(tup):
+            return 2, [], [], f"credential failure on previously working endpoint {key[0]}"
+    for key in keys:
+        tup = fresh[key]
+        if is_unmeasured_cell(tup):
+            return 2, [], [], f"not measured cell {'/'.join(key)}: {tup[1]}"
+        if is_network_error_cell(tup):
+            return 2, [], [], f"network error for cell {'/'.join(key)}: {tup[1]}"
+    changed = []
+    transient = []
+    for key in keys:
+        old = baseline[key]
+        new = fresh[key]
+        if old == new:
+            continue
+        again = remeasure(key)
+        if key[0] in working_providers and is_credential_failure_cell(again):
+            return 2, [], [], f"credential failure on previously working endpoint {key[0]}"
+        if is_unmeasured_cell(again):
+            return 2, [], [], f"not measured cell {'/'.join(key)}: {again[1]}"
+        if is_network_error_cell(again):
+            return 2, [], [], f"network error for cell {'/'.join(key)}: {again[1]}"
+        if again == new:
+            changed.append((key, old, new))
+        elif again == old:
+            transient.append((key, old, new))
+        else:
+            return 2, [], [], f"unstable re-measurement for {'/'.join(key)}"
+    if changed:
+        return 1, changed, transient, None
+    return 0, [], transient, None
+
+
+def render_issue_body(changed):
+    app_lines = []
+    observation_lines = []
+    for key, old, new in sorted(changed, key=lambda item: item[0]):
+        provider, model, axis = key
+        line = (f"- `{provider}` / `{model}` / `{axis}`: "
+                f"httpStatus `{old[0]}` -> `{new[0]}`; "
+                f"classification `{old[1]}` -> `{new[1]}`; "
+                f"errorClass `{old[2]}` -> `{new[2]}`; "
+                f"responseFields `{old[3]}` -> `{new[3]}`")
+        if is_app_relevant(axis):
+            app_lines.append(line)
+        else:
+            observation_lines.append(line)
+    lines = ["## Confirmed STT provider changes", ""]
+    if app_lines:
+        lines.extend(["### App-relevant"] + app_lines + [""])
+    if observation_lines:
+        lines.extend(["### Observation"] + observation_lines + [""])
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def fingerprint_from_csv_command(args):
+    rows = fingerprint_from_csv(Path(args.from_csv))
+    text = render_fingerprint(rows)
+    if args.out:
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(text, encoding="utf-8")
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
+class LiveMeasure:
+    """Fresh measurement of one baseline cell for ``fingerprint --diff``."""
+
+    def __init__(self, args, baseline):
+        self.args = args
+        self.baseline = baseline
+        self.out = Path(args.out)
+        self.out.mkdir(parents=True, exist_ok=True)
+        self.auth = load_auth()
+        self.ledger = Ledger(self.out, args.budget_usd)
+        self.pricing = Pricing(self.out)
+        if not PROBE_WAV.exists() or not PROBE_OGG.exists():
+            missing = [str(p) for p in (PROBE_WAV, PROBE_OGG) if not p.exists()]
+            raise SystemExit(f"{PROG}: missing audio probe: {', '.join(missing)}")
+        bad_path = audio_dir(self.out) / "bad.wav"
+        bad_path.parent.mkdir(parents=True, exist_ok=True)
+        if not bad_path.exists():
+            bad_path.write_bytes(b"not a valid audio file (#347 probe)\n")
+        paths = {"wav": PROBE_WAV, "ogg": PROBE_OGG, "bad": bad_path}
+        self.fixtures = {key: fixture_info(paths, key)
+                         for key in ("wav", "ogg", "bad")}
+        self.pcm16 = _pcm_frames(PROBE_WAV)
+        self.work = audio_dir(self.out) / "limits"
+        self.cells = {cell[0]: cell for cell in matrix_cells()}
+        self.tokens = {}
+
+    def _token(self, provider):
+        if provider not in self.tokens:
+            self.tokens[provider] = credential_for(self.auth, provider)
+        return self.tokens[provider]
+
+    def _record_not_measured(self, provider, model, axis, classification, note):
+        record = base_record(
+            "fingerprint", provider, model, axis=axis, encoding="none",
+            classification=classification, error_class_="config",
+            cost=0.0, cost_source="none", note=note)
+        self.ledger.append("fingerprint.jsonl", record)
+        return measurement_tuple(record)
+
+    def _verbose(self, provider, model, axis, record):
+        if self.args.verbose:
+            print(f"  fingerprint {provider}/{model}/{axis}: "
+                  f"{record.get('httpStatus')} cost={record.get('costUsd', 0.0):.6f}",
+                  file=sys.stderr)
+
+    def _send_duration(self, seconds):
+        self.work.mkdir(parents=True, exist_ok=True)
+        wav_path = self.work / f"dur_{seconds:.1f}s.wav"
+        ogg_path = self.work / f"dur_{seconds:.1f}s.ogg"
+        if not ogg_path.exists():
+            wav_path.write_bytes(wav_bytes_for_duration(seconds, self.pcm16))
+            encode_ogg(wav_path, ogg_path)
+        data = ogg_path.read_bytes()
+        return data, {"ctype": "audio/ogg", "name": "audio.ogg"}, seconds
+
+    def _send_bytes(self, nbytes):
+        data = wav_bytes_of(int(nbytes), self.pcm16)
+        return data, {"ctype": "audio/wav", "name": "audio.wav"}, len(data) / 96000.0
+
+    def __call__(self, key):
+        provider, model, axis = key
+        token, kind = self._token(provider)
+        if not token:
+            return self._record_not_measured(
+                provider, model, axis, NOT_MEASURED_NO_KEY,
+                "no credential in auth file")
+        if axis == "endpoint_existence":
+            probed = probe_endpoint_existence(provider, token, kind, self.args.timeout)
+            record = base_record(
+                "fingerprint", provider, axis="endpoint_existence", encoding="none",
+                http_status=probed["httpStatus"], elapsed_ms=probed["elapsedMs"],
+                classification=probed["classification"],
+                error_class_=probed["errorClass"], error_text=probed["errorText"],
+                cost=0.0, cost_source="free", note=probed["note"],
+                controlStatus=probed["controlStatus"],
+                controlErrorText=probed["controlErrorText"],
+                credentialKind=probed["credentialKind"], baseUrl=probed["base"])
+            self.ledger.append("fingerprint.jsonl", record)
+            self._verbose(provider, model, axis, record)
+            return measurement_tuple(record)
+        if axis == "error_unknown_model":
+            fixture = self.fixtures["wav"]
+            # The unknown model rejects before audio processing; estimate the
+            # 12 s probe with a bounded 3 s duration (baseline fixture size) so
+            # a $0.05 cap does not block the cell via the unknown-price fallback.
+            estimate_duration = min(fixture["duration_s"] or 3.0, 3.0)
+            estimate = self.pricing.estimate(
+                provider, "probe-no-such-model-332", estimate_duration)
+            if not self.ledger.can_spend(estimate):
+                return self._record_not_measured(
+                    provider, model, axis, NOT_MEASURED_BUDGET,
+                    "budget cap reached before request")
+            result, encoding = send_cell(
+                provider, "probe-no-such-model-332", "error_unknown_model",
+                "multipart",
+                {"fields": [("response_format", "verbose_json")],
+                 "params": {"response_format": "verbose_json"}},
+                fixture, token, self.args.timeout)
+            status = result["status"]
+            record = base_record(
+                "fingerprint", provider, "probe-no-such-model-332",
+                axis="error_unknown_model", encoding=encoding, format="wav",
+                bytes_=fixture["bytes"], duration_s=fixture["duration_s"],
+                params={"response_format": "verbose_json"},
+                http_status=status, elapsed_ms=result["elapsedMs"],
+                classification=OK if status == 200 else (
+                    f"http {status}" if status else "network error"),
+                error_class_=error_class(status, result["error"]),
+                error_text=(redact(result["error"]) if result["error"]
+                            else (extract_error_text(result["body"])
+                                  if status != 200 else None)),
+                cost=0.0, cost_source="none")
+            self.ledger.append("fingerprint.jsonl", record)
+            self._verbose(provider, model, axis, record)
+            return measurement_tuple(record)
+        if axis in ("limit_duration_bound", "limit_bytes_bound"):
+            base_axis = axis[:-len("_bound")]
+            rf = derived_response_format(self.baseline, provider, model)
+            if axis == "limit_duration_bound":
+                record = _bound_probe(
+                    "audio.ogg", provider, model, token, base_axis,
+                    self.ledger, self.pricing, UPPER_BOUND_SECONDS,
+                    self._send_duration, self.args.timeout, rf, quiet=True)
+            else:
+                record = _bound_probe(
+                    "audio.wav", provider, model, token, base_axis,
+                    self.ledger, self.pricing, UPPER_BOUND_BYTES,
+                    self._send_bytes, self.args.timeout, rf, quiet=True)
+            self._verbose(provider, model, axis, record)
+            return measurement_tuple(record)
+        cell = self.cells.get(axis)
+        if cell is None:
+            raise SystemExit(f"{PROG}: unknown matrix axis {axis}")
+        _axis, kind, kwargs = cell
+        if provider == "openrouter" and axis in ("format_ogg", "error_bad_format"):
+            rf = derived_response_format(self.baseline, provider, model)
+            kwargs = {"fields": [("response_format", rf)],
+                      "fixture": kwargs["fixture"],
+                      "params": {"response_format": rf}}
+        fixture = self.fixtures[kwargs["fixture"]]
+        estimate = self.pricing.estimate(provider, model, fixture["duration_s"] or 3.0)
+        if not self.ledger.can_spend(estimate):
+            return self._record_not_measured(
+                provider, model, axis, NOT_MEASURED_BUDGET,
+                "budget cap reached before request")
+        result, encoding = send_cell(provider, model, axis, kind, kwargs,
+                                     fixture, token, self.args.timeout)
+        record = matrix_cell_record(
+            "fingerprint", provider, model, axis, kind, kwargs, fixture,
+            result, encoding, self.pricing, estimate)
+        self.ledger.append("fingerprint.jsonl", record)
+        self._verbose(provider, model, axis, record)
+        return measurement_tuple(record)
+
+
+def cmd_fingerprint(args, _measure=None):
+    def fail(message):
+        print(f"fingerprint: {redact(str(message))}", file=sys.stderr)
+        return 2
+
+    try:
+        from_csv = getattr(args, "from_csv", None)
+        diff = bool(getattr(args, "diff", False))
+        out = getattr(args, "out", None)
+        if from_csv and diff:
+            return fail("--from-csv and --diff are exclusive")
+        if not from_csv and not diff:
+            return fail("fingerprint needs --from-csv or --diff")
+        if diff and not out:
+            return fail("--diff requires --out <dir>")
+        if from_csv:
+            return fingerprint_from_csv_command(args)
+        baseline_path = Path(getattr(args, "baseline", None) or DEFAULT_FINGERPRINT)
+        if not baseline_path.exists():
+            return fail(f"missing baseline file {baseline_path}")
+        baseline = parse_fingerprint(baseline_path.read_text(encoding="utf-8"))
+        scope = fingerprint_scope(
+            baseline,
+            comma_list(getattr(args, "endpoint", "")),
+            comma_list(getattr(args, "model", "")),
+            comma_list(getattr(args, "axis", "")),
+        )
+        baseline_scoped = {key: baseline[key] for key in scope}
+        measure = _measure if _measure is not None else LiveMeasure(args, baseline)
+        fresh = {}
+        for key in scope:
+            fresh[key] = measure(key)
+        working = {
+            key[0] for key, tup in baseline.items()
+            if tup[1] in (OK, EXISTS) or tup[0] == "200"
+        }
+        code, changed, transient, infra = diff_fingerprints(
+            baseline_scoped, fresh, measure, working_providers=working)
+        if code == 2:
+            return fail(infra or "infrastructure error")
+        if code == 1:
+            sys.stdout.write(render_issue_body(changed))
+            return 1
+        print(f"fingerprint: no change ({len(scope)} cells compared, "
+              f"{len(transient)} transient)")
+        return 0
+    except SystemExit as exc:
+        code = exc.code
+        message = "fingerprint aborted" if code in (None, 0) else str(code)
+        return fail(message)
+    except Exception as exc:
+        return fail(f"{type(exc).__name__}: {exc}")
+
+
+# --------------------------------------------------------------------------
 # self-test (offline)
 # --------------------------------------------------------------------------
 
@@ -1551,6 +2050,283 @@ def self_test():
         check(f"cell-{needed}", needed in axes)
     check("cell-count", len(axes) == 15, str(len(axes)))
 
+    # 7) #347 fingerprint canonicalisation, baseline reproduction and drift diff
+    check("fingerprint-app-relevant-set", APP_RELEVANT_AXES == {
+        "baseline_verbose", "response_format_json", "param_prompt",
+        "format_ogg", "limit_duration_bound", "limit_bytes_bound",
+    })
+    check("fingerprint-app-relevant-non-axis",
+          not is_app_relevant("encoding_json") and not is_app_relevant("error_bad_format"))
+    check("fingerprint-skip-axes", SKIP_FINGERPRINT_AXES == {
+        "catalog", "limit_duration", "limit_bytes",
+        "limit_duration_summary", "limit_bytes_summary",
+    })
+    check("fingerprint-fields-json-text",
+          response_field_names('{"_keys":["b","a"]}') == "a,b"
+          and response_field_names(None) == "")
+
+    synth = [
+        {"provider": "z", "model": "m2", "axis": "baseline_verbose",
+         "httpStatus": 200, "classification": OK, "errorClass": "none",
+         "responseFields": {"_keys": ["usage", "text"], "text": True},
+         "timestamp": "t1", "elapsedMs": 10, "costUsd": 0.5},
+        {"provider": "a", "model": "m1", "axis": "param_prompt",
+         "httpStatus": "400", "classification": "http 400",
+         "errorClass": "bad_request", "responseFields": None,
+         "timestamp": "t2", "elapsedMs": 99, "costUsd": 0.0},
+        {"provider": "a", "model": "m1", "axis": "encoding_json",
+         "httpStatus": 200, "classification": OK, "errorClass": "none",
+         "responseFields": {"_keys": ["b", "a"]},
+         "timestamp": "t3", "elapsedMs": 1, "costUsd": 0.1},
+        {"provider": "a", "model": "m1", "axis": "catalog",
+         "httpStatus": 200, "classification": OK, "errorClass": "none",
+         "responseFields": None},
+        {"provider": "a", "model": "m1", "axis": "limit_duration",
+         "httpStatus": 200, "classification": OK, "errorClass": "none",
+         "responseFields": None},
+    ]
+    synth_rows = fingerprint_rows(synth)
+    check("fingerprint-synthetic-keys",
+          sorted(synth_rows) == [
+              ("a", "m1", "encoding_json"),
+              ("a", "m1", "param_prompt"),
+              ("z", "m2", "baseline_verbose"),
+          ], str(sorted(synth_rows)))
+    check("fingerprint-fields-sorted",
+          synth_rows[("z", "m2", "baseline_verbose")][3] == "text,usage"
+          and synth_rows[("a", "m1", "encoding_json")][3] == "a,b")
+    synth_text = render_fingerprint(synth_rows)
+    synth_lines = synth_text.splitlines()
+    check("fingerprint-header", synth_lines[0] == "\t".join(FINGERPRINT_COLUMNS))
+    check("fingerprint-app-column",
+          synth_lines[1].split("\t")[3] == "false"
+          and synth_lines[2].split("\t")[3] == "true"
+          and synth_lines[3].split("\t")[3] == "true")
+    check("fingerprint-round-trip", parse_fingerprint(synth_text) == synth_rows)
+    check("fingerprint-render-deterministic",
+          render_fingerprint(fingerprint_rows(list(reversed(synth)))) == synth_text)
+
+    dup_identical = [
+        {"provider": "p", "model": "m", "axis": "baseline_verbose",
+         "httpStatus": 200, "classification": OK, "errorClass": "none",
+         "responseFields": {"_keys": ["text"]},
+         "timestamp": "t1", "elapsedMs": 10, "costUsd": 0.1},
+        {"provider": "p", "model": "m", "axis": "baseline_verbose",
+         "httpStatus": 200, "classification": OK, "errorClass": "none",
+         "responseFields": {"_keys": ["text"]},
+         "timestamp": "t2", "elapsedMs": 99, "costUsd": 0.9},
+    ]
+    dup_rows = fingerprint_rows(dup_identical)
+    check("fingerprint-identical-duplicates-collapse",
+          len(dup_rows) == 1
+          and dup_rows[("p", "m", "baseline_verbose")]
+          == ("200", OK, "none", "text"))
+    check("fingerprint-metadata-ignored",
+          render_fingerprint(fingerprint_rows(dup_identical[:1]))
+          == render_fingerprint(fingerprint_rows(dup_identical)))
+    conflict_a = {
+        "provider": "p", "model": "m", "axis": "baseline_verbose",
+        "httpStatus": 400, "classification": "http 400",
+        "errorClass": "bad_request", "responseFields": None}
+    conflict_b = {
+        "provider": "p", "model": "m", "axis": "baseline_verbose",
+        "httpStatus": 200, "classification": OK,
+        "errorClass": "none", "responseFields": {"_keys": ["text"]}}
+    max_tuple = max(measurement_tuple(conflict_a), measurement_tuple(conflict_b))
+    check("fingerprint-conflicting-duplicates-max",
+          fingerprint_rows([conflict_a, conflict_b])[("p", "m", "baseline_verbose")]
+          == max_tuple
+          and fingerprint_rows([conflict_b, conflict_a])[("p", "m", "baseline_verbose")]
+          == max_tuple)
+
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    measurements_csv = (repo_root / "docs" / "research"
+                        / "2026-12-stt-endpoints-measurements.csv")
+    if measurements_csv.exists():
+        baseline_rows = fingerprint_from_csv(measurements_csv)
+        baseline_app = sum(1 for key in baseline_rows if is_app_relevant(key[2]))
+        check("fingerprint-baseline-keys", len(baseline_rows) == 831,
+              str(len(baseline_rows)))
+        check("fingerprint-baseline-app-relevant", baseline_app == 224,
+              str(baseline_app))
+        baseline_text = render_fingerprint(baseline_rows)
+        if DEFAULT_FINGERPRINT.exists():
+            check("fingerprint-baseline-byte-identical",
+                  DEFAULT_FINGERPRINT.read_text(encoding="utf-8") == baseline_text)
+        else:
+            check("fingerprint-baseline-file-present", False,
+                  f"{DEFAULT_FINGERPRINT} missing")
+
+    base_key = ("groq", "m", "baseline_verbose")
+    base_cell = ("200", OK, "none", "text,usage")
+    obs_key = ("groq", "m", "encoding_json")
+    base = {
+        base_key: base_cell,
+        obs_key: ("200", OK, "none", "text"),
+    }
+
+    def never_called(_key):
+        raise AssertionError("remeasure must not be called")
+
+    code, changed, transient, infra = diff_fingerprints(base, dict(base), never_called)
+    check("diff-unchanged", code == 0 and not changed and not transient
+          and infra is None)
+
+    changed_cell = ("400", "http 400", "bad_request", "")
+    fresh_changed = dict(base)
+    fresh_changed[base_key] = changed_cell
+    calls = []
+
+    def remeasure_same(key):
+        calls.append(key)
+        return changed_cell
+
+    code, changed, transient, infra = diff_fingerprints(
+        base, fresh_changed, remeasure_same)
+    body = render_issue_body(changed) if changed else ""
+    check("diff-confirmed-app-exit1",
+          code == 1 and len(changed) == 1 and calls == [base_key]
+          and not transient and infra is None)
+    check("diff-body-app-section",
+          "### App-relevant" in body and "### Observation" not in body
+          and "- `groq` / `m` / `baseline_verbose`" in body
+          and "httpStatus `200` -> `400`" in body)
+
+    fresh_obs = dict(base)
+    fresh_obs[obs_key] = changed_cell
+
+    def remeasure_obs(key):
+        return fresh_obs[key]
+
+    code, changed, transient, infra = diff_fingerprints(
+        base, fresh_obs, remeasure_obs)
+    body = render_issue_body(changed) if changed else ""
+    check("diff-body-observation-section",
+          code == 1 and "### Observation" in body
+          and "### App-relevant" not in body
+          and "- `groq` / `m` / `encoding_json`" in body)
+
+    code, changed, transient, infra = diff_fingerprints(
+        base, fresh_changed, lambda key: base[key])
+    check("diff-transient-revert-exit0",
+          code == 0 and not changed and len(transient) == 1 and infra is None)
+
+    code, changed, transient, infra = diff_fingerprints(
+        base, fresh_changed, lambda key: ("500", "http 500", "server", ""))
+    check("diff-unstable-exit2",
+          code == 2 and not changed and "unstable re-measurement" in (infra or ""))
+
+    bound_key = ("groq", "m", "limit_duration_bound")
+    base_bound = dict(base)
+    base_bound[bound_key] = ("200", OK, "none", "text")
+    new_bound = ("413", "http 413", "too_large", "")
+    fresh_bound = dict(base_bound)
+    fresh_bound[bound_key] = new_bound
+    code, changed, transient, infra = diff_fingerprints(
+        base_bound, fresh_bound, lambda key: new_bound)
+    check("diff-bound-confirmed-exit1",
+          code == 1 and len(changed) == 1 and changed[0][0] == bound_key
+          and bound_key[2] in APP_RELEVANT_AXES)
+
+    for label, cell in (
+        ("http-401", ("401", "http 401", "auth", "")),
+        ("no-key", ("", NOT_MEASURED_NO_KEY, "config", "")),
+        ("auth-base", ("400", "unclear (auth/base)", "bad_request", "")),
+        ("not-checked-401", ("", "not checked (http 401)", "", "")),
+    ):
+        fresh_cred = dict(base)
+        fresh_cred[base_key] = cell
+        code, changed, transient, infra = diff_fingerprints(
+            base, fresh_cred, never_called)
+        check(f"diff-credential-{label}-exit2",
+              code == 2 and not changed
+              and "credential failure on previously working endpoint groq"
+              in (infra or ""), str(infra))
+
+    base_no_work = {("google", "", "endpoint_existence"):
+                    ("404", "no endpoint", "bad_request", "")}
+    fresh_no_key = {("google", "", "endpoint_existence"):
+                    ("", NOT_MEASURED_NO_KEY, "config", "")}
+    code, changed, transient, infra = diff_fingerprints(
+        base_no_work, fresh_no_key, never_called)
+    check("diff-not-measured-no-key-exit2",
+          code == 2 and not changed and "not measured cell" in (infra or ""))
+
+    fresh_budget = dict(base)
+    fresh_budget[base_key] = ("", NOT_MEASURED_BUDGET, "config", "")
+    code, changed, transient, infra = diff_fingerprints(
+        base, fresh_budget, never_called)
+    check("diff-not-measured-budget-exit2",
+          code == 2 and not changed and "not measured cell" in (infra or ""))
+
+    fresh_network = dict(base)
+    fresh_network[base_key] = ("", "network error", "network", "")
+    code, changed, transient, infra = diff_fingerprints(
+        base, fresh_network, never_called)
+    check("diff-network-error-exit2",
+          code == 2 and not changed and "network error" in (infra or ""))
+
+    # 8) #347 wrapper error mapping and parser defaults
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        baseline_file = tmp_path / "baseline.tsv"
+        baseline_file.write_text(render_fingerprint(base), encoding="utf-8")
+        args = build_parser().parse_args([
+            "fingerprint", "--diff", "--out", str(tmp_path / "out"),
+            "--baseline", str(baseline_file)])
+
+        def raising_measure(_key):
+            raise RuntimeError(f"boom with {fake_secret}")
+
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+            rc = cmd_fingerprint(args, _measure=raising_measure)
+        check("wrapper-exception-exit2-no-body",
+              rc == 2 and out_buf.getvalue() == "" and "boom" in err_buf.getvalue())
+        check("wrapper-exception-redacted",
+              fake_secret not in err_buf.getvalue() and REDACTED in err_buf.getvalue(),
+              err_buf.getvalue())
+
+        def sys_exit_measure(_key):
+            raise SystemExit("missing credentials file")
+
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+            rc = cmd_fingerprint(args, _measure=sys_exit_measure)
+        check("wrapper-systemexit-exit2-no-body",
+              rc == 2 and out_buf.getvalue() == ""
+              and "missing credentials file" in err_buf.getvalue())
+
+    parsed = build_parser().parse_args(["fingerprint", "--diff", "--out", "x"])
+    check("parser-fingerprint-default-budget",
+          abs(parsed.budget_usd - 0.20) < 1e-9, str(parsed.budget_usd))
+    parsed = build_parser().parse_args([
+        "fingerprint", "--diff", "--out", "x", "--budget-usd", "0.05"])
+    check("parser-fingerprint-explicit-budget",
+          abs(parsed.budget_usd - 0.05) < 1e-9, str(parsed.budget_usd))
+    parsed = build_parser().parse_args(["matrix", "--out", "x"])
+    check("parser-matrix-default-budget",
+          abs(parsed.budget_usd - HARD_CAP_USD) < 1e-9, str(parsed.budget_usd))
+
+    out_buf = io.StringIO()
+    err_buf = io.StringIO()
+    with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+        rc = main(["fingerprint", "--diff"])
+    check("fingerprint-diff-requires-out",
+          rc == 2 and out_buf.getvalue() == "" and "--out" in err_buf.getvalue())
+    out_buf = io.StringIO()
+    err_buf = io.StringIO()
+    with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+        rc = main(["fingerprint"])
+    check("fingerprint-requires-mode", rc == 2 and out_buf.getvalue() == "")
+    out_buf = io.StringIO()
+    err_buf = io.StringIO()
+    with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+        rc = main(["fingerprint", "--from-csv", "x", "--diff", "--out", "y"])
+    check("fingerprint-modes-exclusive", rc == 2 and out_buf.getvalue() == "")
+
     if failures:
         print(f"\n{len(failures)} check(s) FAILED: {', '.join(failures)}")
         return 1
@@ -1562,23 +2338,44 @@ def self_test():
 # CLI
 # --------------------------------------------------------------------------
 
+class _ProbeParser(argparse.ArgumentParser):
+    """Root parser that applies the per-subcommand budget default.
+
+    The shared ``--budget-usd`` action has to stay SUPPRESS on the
+    subparsers (argparse parses subcommands into a fresh namespace, so a
+    non-SUPPRESS default there would overwrite a cap passed before the
+    subcommand). The default is therefore applied here when no cap was
+    supplied anywhere.
+    """
+
+    def parse_args(self, args=None, namespace=None):
+        parsed = super().parse_args(args, namespace)
+        if not hasattr(parsed, "budget_usd"):
+            if getattr(parsed, "cmd", None) == "fingerprint":
+                parsed.budget_usd = FINGERPRINT_CAP_USD
+            else:
+                parsed.budget_usd = HARD_CAP_USD
+        return parsed
+
+
 def build_parser():
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--budget-usd", type=float, default=argparse.SUPPRESS,
-                        help="hard total cap in USD over all runs (default 15)")
+                        help="hard total cap in USD over all runs "
+                             "(default 15; fingerprint 0.20)")
     common.add_argument("--timeout", type=float, default=argparse.SUPPRESS,
                         help="per-request timeout in seconds (default 120)")
     common.add_argument("--verbose", action="store_true",
                         default=argparse.SUPPRESS)
 
-    parser = argparse.ArgumentParser(
+    parser = _ProbeParser(
         prog=PROG, description="Non-streaming STT endpoint probe harness (#332)",
         parents=[common])
-    parser.set_defaults(budget_usd=HARD_CAP_USD, timeout=DEFAULT_TIMEOUT,
-                        verbose=False)
+    parser.set_defaults(timeout=DEFAULT_TIMEOUT, verbose=False)
     parser.add_argument("--self-test", action="store_true",
                         help="run the offline checks and exit")
-    sub = parser.add_subparsers(dest="cmd")
+    sub = parser.add_subparsers(dest="cmd",
+                                parser_class=argparse.ArgumentParser)
 
     p = sub.add_parser("endpoints", help="free endpoint-existence probe",
                        parents=[common])
@@ -1611,6 +2408,21 @@ def build_parser():
     p.add_argument("--from", dest="from_dir", default=str(DEFAULT_OUT))
     p.add_argument("--csv", required=True)
     p.set_defaults(func=cmd_snapshot)
+
+    p = sub.add_parser("fingerprint",
+                       help="provider fingerprint from CSV or live drift diff",
+                       parents=[common])
+    p.add_argument("--from-csv", dest="from_csv", default=None,
+                   help="build the fingerprint offline from a measurement CSV")
+    p.add_argument("--diff", action="store_true",
+                   help="measure fresh and compare with the baseline")
+    p.add_argument("--out", default=None,
+                   help="fingerprint file (--from-csv) or fresh work dir (--diff)")
+    p.add_argument("--baseline", default=str(DEFAULT_FINGERPRINT))
+    p.add_argument("--endpoint", default="", help="comma list filter")
+    p.add_argument("--model", default="", help="comma list filter")
+    p.add_argument("--axis", default="", help="comma list filter")
+    p.set_defaults(func=cmd_fingerprint)
     return parser
 
 
