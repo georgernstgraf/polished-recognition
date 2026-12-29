@@ -82,11 +82,42 @@
     <string name="settings_category_advanced">Advanced</string>
     <string name="settings_category_advanced_desc">Fragment geometry, FIFO depth, compression</string>
     <string name="settings_category_debugging">Debugging</string>
-    <string name="settings_category_debugging_desc">Session audio retention and the log viewer</string>
+    <string name="settings_category_debugging_desc">Automatic fragment values, session audio retention and the log viewer</string>
     <string name="debugging_logs_section">Logs</string>
     <string name="debugging_log_retention_off_hint">Evidence retention is off — nothing is kept. Move the slider above to keep session files.</string>
     <string name="debugging_log_empty">No retained sessions yet.</string>
     <string name="debugging_log_truncated">Showing the end of a large file.</string>
+    <!-- #351: read-only panel explaining the automatic fragment size (slice)
+         and search window with the measurements they derive from. -->
+    <string name="debugging_geometry_section">Automatic fragment size and search window</string>
+    <string name="debugging_geometry_key">STT endpoint: %1$s · Model: %2$s · Encoding: %3$s</string>
+    <string name="debugging_geometry_no_provider">No STT provider configured</string>
+    <plurals name="debugging_geometry_no_measurements">
+        <item quantity="one">No measurements yet — auto starts after %1$d sample.</item>
+        <item quantity="other">No measurements yet — auto starts after %1$d samples.</item>
+    </plurals>
+    <plurals name="debugging_geometry_not_enough">
+        <item quantity="one">Not enough measurements yet — auto starts after %1$d sample.</item>
+        <item quantity="other">Not enough measurements yet — auto starts after %1$d samples.</item>
+    </plurals>
+    <string name="debugging_geometry_no_fit">The measurements give no usable latency line — the bootstrap slice stays.</string>
+    <string name="debugging_geometry_samples">Samples: %1$d</string>
+    <string name="debugging_geometry_slice_mode">Fragment size (slice): auto</string>
+    <string name="debugging_geometry_slice_mode_manual">Fragment size (slice): manual: %1$s s</string>
+    <string name="debugging_geometry_slice_auto">Auto chooses: %1$s s</string>
+    <string name="debugging_geometry_slice_auto_bootstrap">Auto chooses: %1$s s (bootstrap)</string>
+    <string name="debugging_geometry_fit">Fit: t(S) = %1$s + %2$s·S s / s</string>
+    <string name="debugging_geometry_encode_rate">Encode rate: %1$s %%/s%2$s</string>
+    <string name="debugging_geometry_encode_rate_default">" (default)"</string>
+    <string name="debugging_geometry_search_mode">Search window: auto</string>
+    <string name="debugging_geometry_search_mode_manual">Search window: manual: %1$s %%</string>
+    <string name="debugging_geometry_search_auto">Auto chooses: %1$s %%</string>
+    <string name="debugging_geometry_search_auto_bootstrap">Auto chooses: %1$s %% (bootstrap)</string>
+    <string name="debugging_geometry_search_basis">Search window in effect: %1$s %%</string>
+    <plurals name="debugging_geometry_seams">
+        <item quantity="one">Seam since last step: %1$d (%2$d forced; step after %3$d)</item>
+        <item quantity="other">Seams since last step: %1$d (%2$d forced; step after %3$d)</item>
+    </plurals>
     <!-- #212: the old "← save / back" (`save`) string was retired with the
          Save buttons themselves — leaving Settings saves via the draft. -->
     <string name="saved">Settings saved</string>

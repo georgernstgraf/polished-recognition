@@ -10,6 +10,8 @@ import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.config.EvidenceRetention
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
+import com.georgernstgraf.polishedrecognition.config.SttLatencyProfile
+import com.georgernstgraf.polishedrecognition.config.SttProviderConfig
 import com.georgernstgraf.polishedrecognition.pipeline.EvidenceLogs
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -74,6 +76,33 @@ class DebuggingActivityTest {
 
     private fun launch(): DebuggingActivity =
         Robolectric.buildActivity(DebuggingActivity::class.java).setup().get()
+
+    private fun seedProvider(baseUrl: String = "https://a/v1/", model: String = "m") {
+        store.sttProvider = SttProviderConfig(
+            displayName = "A", baseUrl = baseUrl, apiToken = "t", model = model
+        )
+        store.compressAudio = true
+    }
+
+    private fun seedLinearSamples(count: Int = SttLatencyProfile.MIN_SAMPLES) {
+        repeat(count) { i ->
+            val s = 10.0 + i * 3.0
+            store.recordSttSample(
+                "https://a/v1/", "m", "audio/ogg",
+                (s * 1000).toLong(), ((0.06 + 0.02 * s) * 1000).toLong()
+            )
+        }
+    }
+
+    private fun seedReadyProfileWithDueStep() {
+        seedProvider()
+        seedLinearSamples()
+        store.setSttProfileSearchPercent("https://a/v1/", "m", "audio/ogg", 30.0)
+        repeat(12) { store.recordSeam("https://a/v1/", "m", "audio/ogg", forced = it == 0) }
+    }
+
+    private fun text(activity: DebuggingActivity, id: Int): String =
+        activity.findViewById<TextView>(id).text.toString()
 
     @Test
     fun `slider loads the persisted position and moving it writes only the draft`() {
@@ -318,6 +347,167 @@ class DebuggingActivityTest {
         assertThat(debugging).contains("@+id/evidence_retention_label")
         assertThat(advanced).doesNotContain("evidence_retention_slider")
         assertThat(advanced).doesNotContain("evidence_retention_label")
+    }
+
+    /** #351: the read-only geometry panel. */
+
+    @Test
+    fun `geometry panel shows the no-measurements state and the key line`() {
+        seedProvider()
+        val activity = launch()
+
+        assertThat(activity.findViewById<View>(R.id.debugging_geometry_key).visibility)
+            .isEqualTo(View.VISIBLE)
+        assertThat(activity.findViewById<View>(R.id.debugging_geometry_no_provider).visibility)
+            .isEqualTo(View.GONE)
+        assertThat(text(activity, R.id.debugging_geometry_key))
+            .isEqualTo("STT endpoint: https://a/v1/ · Model: m · Encoding: audio/ogg")
+        assertThat(activity.findViewById<View>(R.id.debugging_geometry_note).visibility)
+            .isEqualTo(View.VISIBLE)
+        assertThat(text(activity, R.id.debugging_geometry_note))
+            .isEqualTo("No measurements yet — auto starts after 12 samples.")
+        assertThat(text(activity, R.id.debugging_geometry_samples)).isEqualTo("Samples: 0")
+        assertThat(text(activity, R.id.debugging_geometry_slice_mode))
+            .isEqualTo("Fragment size (slice): auto")
+        assertThat(text(activity, R.id.debugging_geometry_slice_auto))
+            .isEqualTo("Auto chooses: 21 s (bootstrap)")
+        assertThat(activity.findViewById<View>(R.id.debugging_geometry_fit).visibility)
+            .isEqualTo(View.GONE)
+        assertThat(text(activity, R.id.debugging_geometry_encode_rate))
+            .isEqualTo("Encode rate: 7.9 %/s (default)")
+        assertThat(text(activity, R.id.debugging_geometry_search_mode))
+            .isEqualTo("Search window: auto")
+        assertThat(text(activity, R.id.debugging_geometry_search_auto))
+            .isEqualTo("Auto chooses: 30 % (bootstrap)")
+        assertThat(text(activity, R.id.debugging_geometry_search_basis))
+            .isEqualTo("Search window in effect: 30 %")
+        assertThat(text(activity, R.id.debugging_geometry_seams))
+            .isEqualTo("Seams since last step: 0 (0 forced; step after 12)")
+    }
+
+    @Test
+    fun `geometry panel shows the partial and the no-fit notes`() {
+        seedProvider()
+        seedLinearSamples(count = 4)
+        val partial = launch()
+        assertThat(text(partial, R.id.debugging_geometry_note))
+            .isEqualTo("Not enough measurements yet — auto starts after 12 samples.")
+        assertThat(text(partial, R.id.debugging_geometry_samples)).isEqualTo("Samples: 4")
+        partial.finish()
+
+        prefs().edit().clear().commit()
+        seedProvider()
+        repeat(SttLatencyProfile.MIN_SAMPLES) { i ->
+            store.recordSttSample("https://a/v1/", "m", "audio/ogg", 21_000, 500L + i * 10)
+        }
+        val noFit = launch()
+        assertThat(text(noFit, R.id.debugging_geometry_note))
+            .isEqualTo("The measurements give no usable latency line — the bootstrap slice stays.")
+        assertThat(text(noFit, R.id.debugging_geometry_samples)).isEqualTo("Samples: 12")
+        assertThat(noFit.findViewById<View>(R.id.debugging_geometry_fit).visibility)
+            .isEqualTo(View.GONE)
+    }
+
+    @Test
+    fun `geometry panel shows the auto-ready values and the fit`() {
+        seedProvider()
+        seedLinearSamples()
+        store.recordEncodeSample("https://a/v1/", "m", "audio/ogg", 18_000, 1_422)
+        repeat(3) { store.recordSeam("https://a/v1/", "m", "audio/ogg", forced = it == 0) }
+        val activity = launch()
+
+        assertThat(activity.findViewById<View>(R.id.debugging_geometry_note).visibility)
+            .isEqualTo(View.GONE)
+        assertThat(text(activity, R.id.debugging_geometry_samples)).isEqualTo("Samples: 12")
+        assertThat(text(activity, R.id.debugging_geometry_slice_mode))
+            .isEqualTo("Fragment size (slice): auto")
+        assertThat(text(activity, R.id.debugging_geometry_slice_auto)).startsWith("Auto chooses: ")
+        assertThat(text(activity, R.id.debugging_geometry_slice_auto)).doesNotContain("bootstrap")
+        assertThat(activity.findViewById<View>(R.id.debugging_geometry_fit).visibility)
+            .isEqualTo(View.VISIBLE)
+        assertThat(text(activity, R.id.debugging_geometry_fit))
+            .startsWith("Fit: t(S) = 0.060 + 0.020·S")
+        assertThat(text(activity, R.id.debugging_geometry_encode_rate))
+            .isEqualTo("Encode rate: 7.9 %/s")
+        assertThat(text(activity, R.id.debugging_geometry_search_auto))
+            .isEqualTo("Auto chooses: 30 %")
+        assertThat(text(activity, R.id.debugging_geometry_seams))
+            .isEqualTo("Seams since last step: 3 (1 forced; step after 12)")
+    }
+
+    @Test
+    fun `geometry panel shows the manual value and the auto resolution`() {
+        seedProvider()
+        seedLinearSamples()
+        repeat(3) { store.recordSeam("https://a/v1/", "m", "audio/ogg", forced = false) }
+        store.sliceSecondsOverride = 30f
+        store.searchPercentOverride = 45f
+        val activity = launch()
+
+        assertThat(text(activity, R.id.debugging_geometry_slice_mode))
+            .isEqualTo("Fragment size (slice): manual: 30 s")
+        assertThat(text(activity, R.id.debugging_geometry_slice_auto)).startsWith("Auto chooses: ")
+        assertThat(text(activity, R.id.debugging_geometry_slice_auto)).doesNotContain("bootstrap")
+        assertThat(text(activity, R.id.debugging_geometry_search_mode))
+            .isEqualTo("Search window: manual: 45 %")
+        assertThat(text(activity, R.id.debugging_geometry_search_auto))
+            .isEqualTo("Auto chooses: 30 %")
+        assertThat(text(activity, R.id.debugging_geometry_search_basis))
+            .isEqualTo("Search window in effect: 45 %")
+    }
+
+    @Test
+    fun `geometry panel hides the basis without a configured provider`() {
+        val activity = launch()
+
+        assertThat(activity.findViewById<View>(R.id.debugging_geometry_key).visibility)
+            .isEqualTo(View.GONE)
+        assertThat(activity.findViewById<View>(R.id.debugging_geometry_no_provider).visibility)
+            .isEqualTo(View.VISIBLE)
+        assertThat(activity.findViewById<View>(R.id.debugging_geometry_slice_mode).visibility)
+            .isEqualTo(View.GONE)
+        assertThat(activity.findViewById<View>(R.id.debugging_geometry_samples).visibility)
+            .isEqualTo(View.GONE)
+        assertThat(activity.findViewById<View>(R.id.debugging_geometry_seams).visibility)
+            .isEqualTo(View.GONE)
+    }
+
+    @Test
+    fun `opening Debugging with a due step writes no preference key`() {
+        seedReadyProfileWithDueStep()
+        val before = prefs().all.toMap()
+        val activity = launch()
+        val after = prefs().all.toMap()
+
+        assertThat(after).isEqualTo(before)
+        assertThat(prefs().contains("search_percent_override")).isFalse()
+        assertThat(prefs().contains("slice_seconds_override")).isFalse()
+        val profile = store.sttProfile("https://a/v1/", "m", "audio/ogg")!!
+        assertThat(profile.searchPercent).isEqualTo(30.0)
+        assertThat(profile.seamsTotalAtStep).isEqualTo(0)
+        assertThat(text(activity, R.id.debugging_geometry_search_auto))
+            .isEqualTo("Auto chooses: 35 %")
+        assertThat(text(activity, R.id.debugging_geometry_seams))
+            .isEqualTo("Seams since last step: 12 (1 forced; step after 12)")
+    }
+
+    @Test
+    fun `geometry panel ids live in activity_debugging and not in activity_advanced`() {
+        val debugging = layoutFile("activity_debugging.xml").readText()
+        val advanced = layoutFile("activity_advanced.xml").readText()
+        val ids = listOf(
+            "debugging_geometry_section", "debugging_geometry_key",
+            "debugging_geometry_no_provider", "debugging_geometry_note",
+            "debugging_geometry_slice_mode", "debugging_geometry_slice_auto",
+            "debugging_geometry_samples", "debugging_geometry_fit",
+            "debugging_geometry_encode_rate", "debugging_geometry_search_mode",
+            "debugging_geometry_search_auto", "debugging_geometry_search_basis",
+            "debugging_geometry_seams"
+        )
+        for (id in ids) {
+            assertThat(debugging).contains("@+id/$id")
+            assertThat(advanced).doesNotContain(id)
+        }
     }
 
     private fun layoutFile(name: String): File {

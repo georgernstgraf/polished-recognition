@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- #348: Debugging — the audio-evidence retention slider (moved verbatim
      from activity_advanced.xml, view ids unchanged, #212 pattern) and the
-     read-only log viewer over the evidence root. -->
+     read-only log viewer over the evidence root. #351: the read-only panel
+     for the automatic fragment size and search window with their measured
+     basis sits under the heading, before the evidence slider. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/debugging_root"
@@ -31,6 +33,134 @@
             android:textStyle="bold"
             android:textColor="?android:attr/textColorPrimary"
             android:layout_marginBottom="8dp" />
+
+        <!-- #351: read-only panel — automatic fragment size (slice) and
+             search window with the measurements they derive from. -->
+        <TextView
+            android:id="@+id/debugging_geometry_section"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/debugging_geometry_section"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="?android:attr/textColorPrimary"
+            android:layout_marginBottom="8dp" />
+
+        <TextView
+            android:id="@+id/debugging_geometry_key"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:textColor="?android:attr/textColorPrimary"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:id="@+id/debugging_geometry_no_provider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/debugging_geometry_no_provider"
+            android:textSize="12sp"
+            android:textColor="?android:attr/textColorTertiary"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="8dp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/debugging_geometry_note"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:textColor="?android:attr/textColorTertiary"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="8dp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/debugging_geometry_slice_mode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="?android:attr/textColorPrimary"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="2dp" />
+
+        <TextView
+            android:id="@+id/debugging_geometry_slice_auto"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="14sp"
+            android:textColor="?android:attr/textColorPrimary"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="2dp" />
+
+        <TextView
+            android:id="@+id/debugging_geometry_samples"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:textColor="?android:attr/textColorTertiary"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="2dp" />
+
+        <TextView
+            android:id="@+id/debugging_geometry_fit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:textColor="?android:attr/textColorTertiary"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="2dp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/debugging_geometry_encode_rate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:textColor="?android:attr/textColorTertiary"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="8dp" />
+
+        <TextView
+            android:id="@+id/debugging_geometry_search_mode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="?android:attr/textColorPrimary"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="2dp" />
+
+        <TextView
+            android:id="@+id/debugging_geometry_search_auto"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="14sp"
+            android:textColor="?android:attr/textColorPrimary"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="2dp" />
+
+        <TextView
+            android:id="@+id/debugging_geometry_search_basis"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:textColor="?android:attr/textColorTertiary"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="2dp" />
+
+        <TextView
+            android:id="@+id/debugging_geometry_seams"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:textColor="?android:attr/textColorTertiary"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="16dp" />
+
+        <View style="@style/SettingsDivider" />
 
         <!-- #142: audio-evidence retention — the 0→50-years log slider
              (0 = "Keine Retention", complete off) -->

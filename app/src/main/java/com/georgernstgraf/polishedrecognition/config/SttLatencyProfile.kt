@@ -215,11 +215,34 @@ class SttLatencyProfile private constructor(
 }
 
 /**
+ * #351: one side-effect-free snapshot of the auto-sizer inputs and results —
+ * what the Debugging panel displays and what the two live resolution methods
+ * derive from. Built by [SttFragmentSizer.resolve]; contains the due step
+ * without persisting it.
+ */
+data class SizerSnapshot(
+    val configured: Boolean,
+    val endpoint: String,
+    val model: String,
+    val mediaType: String,
+    val profile: SttProviderProfile?,
+    val fit: SttLatencyProfile?,
+    val encodeRate: Double,
+    val encodeRateMeasured: Boolean,
+    val sliceOverrideSeconds: Double?,
+    val searchOverridePercent: Double?,
+    val seamsTotalInWindow: Int,
+    val seamsForcedInWindow: Int,
+    val currentSearchPercent: Double?,
+    val dueSearchPercent: Double?,
+    val autoSearchPercent: Double?,
+    val autoSliceSeconds: Double?
+)
+
+/**
  * Resolves the #124 geometry for the CURRENT STT provider: the manual
  * overrides win, otherwise the provider's measured profile drives both
- * values. **Pure read** — the owner removed the stepwise adaptation
- * (2026-11-12), so nothing is written back here and the value shown in the
- * Settings grey field is exactly the value the next session uses.
+ * values.
  *
  * - [sliceSeconds]: the cost-model search over `stop→raw ≤ 2.0 s` (see
  *   [SttLatencyProfile.chooseSlice]) — `null` when the profile is not ready
@@ -227,26 +250,83 @@ class SttLatencyProfile private constructor(
  * - [searchPercent]: the adaptive forced-rate rule (see
  *   [SttLatencyProfile.nextSearchPercent]) — `null` under the seam-sample
  *   bootstrap, the caller keeps 30 %.
+ *
+ * [resolve] and [mediaType] write nothing; the snapshot is pure. Both live
+ * methods persist a due step through one shared helper with today's exact
+ * condition (no stored search override, a provider/profile exists, 12+ seams
+ * in the window and `next != current`, #351 review note 1).
  */
 class SttFragmentSizer(private val settings: SettingsStore) {
+
+    /** The profile media type for the current compression setting. */
+    fun mediaType(): String = if (settings.compressAudio) "audio/ogg" else "audio/wav"
+
+    /**
+     * #351: one side-effect-free read of the store — provider, media type,
+     * profile, fit, encode rate, overrides, seam window, current / due /
+     * automatic search percentage and the automatic slice. Writes nothing.
+     */
+    fun resolve(): SizerSnapshot {
+        val provider = settings.sttProvider
+        val mediaType = mediaType()
+        val profile = provider?.let { settings.sttProfile(it.baseUrl, it.model, mediaType) }
+        val fit = profile?.let { SttLatencyProfile.fit(it.samples) }
+        val sliceOverride = settings.sliceSecondsOverride?.toDouble()
+        val searchOverride = settings.searchPercentOverride?.toDouble()
+        val measuredRate = profile?.encodeRate()
+        val encodeRate = measuredRate ?: if (settings.compressAudio) {
+            SttLatencyProfile.DEFAULT_ENCODE_RATE_OGG
+        } else {
+            SttLatencyProfile.DEFAULT_ENCODE_RATE_WAV
+        }
+        val windowTotal = profile?.let { it.seamsTotal - it.seamsTotalAtStep } ?: 0
+        val windowForced = profile?.let { it.seamsForced - it.seamsForcedAtStep } ?: 0
+        val current = profile?.let { it.searchPercent ?: SttLatencyProfile.BOOTSTRAP_SEARCH_PERCENT }
+        val due = if (searchOverride == null && profile != null && current != null &&
+            windowTotal >= SttLatencyProfile.MIN_SEAM_SAMPLES
+        ) {
+            val next = SttLatencyProfile.nextSearchPercent(current, windowTotal, windowForced)
+            if (next != current) next else null
+        } else {
+            null
+        }
+        val autoSearch = due ?: current
+        val effectivePercent = when {
+            searchOverride != null ->
+                if (searchOverride > 0) searchOverride else SttLatencyProfile.BOOTSTRAP_SEARCH_PERCENT
+            else -> autoSearch ?: SttLatencyProfile.BOOTSTRAP_SEARCH_PERCENT
+        }
+        val autoSlice = fit?.let { SttLatencyProfile.chooseSlice(it, encodeRate, effectivePercent) }
+        return SizerSnapshot(
+            configured = provider != null,
+            endpoint = provider?.let { SettingsStore.normalizeBaseUrl(it.baseUrl) } ?: "",
+            model = provider?.model ?: "",
+            mediaType = mediaType,
+            profile = profile,
+            fit = fit,
+            encodeRate = encodeRate,
+            encodeRateMeasured = measuredRate != null,
+            sliceOverrideSeconds = sliceOverride,
+            searchOverridePercent = searchOverride,
+            seamsTotalInWindow = windowTotal,
+            seamsForcedInWindow = windowForced,
+            currentSearchPercent = current,
+            dueSearchPercent = due,
+            autoSearchPercent = autoSearch,
+            autoSliceSeconds = autoSlice
+        )
+    }
 
     /** The slice in seconds, or `null` when auto-sizing is not ready. */
     fun sliceSeconds(): Double? {
         settings.sliceSecondsOverride?.let { override ->
             return if (override >= 1f) override.toDouble() else null
         }
-        val config = settings.sttProvider ?: return null
-        val mediaType = if (settings.compressAudio) "audio/ogg" else "audio/wav"
-        val profile = settings.sttProfile(config.baseUrl, config.model, mediaType) ?: return null
-        val fit = SttLatencyProfile.fit(profile.samples) ?: return null
-        val percent = searchPercent() ?: SttLatencyProfile.BOOTSTRAP_SEARCH_PERCENT
-        val encodeRate = profile.encodeRate()
-            ?: if (settings.compressAudio) {
-                SttLatencyProfile.DEFAULT_ENCODE_RATE_OGG
-            } else {
-                SttLatencyProfile.DEFAULT_ENCODE_RATE_WAV
-            }
-        return SttLatencyProfile.chooseSlice(fit, encodeRate, percent)
+        val snapshot = resolve()
+        if (snapshot.fit == null) return null
+        val slice = snapshot.autoSliceSeconds ?: return null
+        persistDueStep(snapshot)
+        return slice
     }
 
     /**
@@ -262,16 +342,27 @@ class SttFragmentSizer(private val settings: SettingsStore) {
         settings.searchPercentOverride?.let { override ->
             return if (override > 0) override.toDouble() else null
         }
-        val config = settings.sttProvider ?: return null
-        val mediaType = if (settings.compressAudio) "audio/ogg" else "audio/wav"
-        val profile = settings.sttProfile(config.baseUrl, config.model, mediaType) ?: return null
-        val current = profile.searchPercent ?: SttLatencyProfile.BOOTSTRAP_SEARCH_PERCENT
-        val windowTotal = profile.seamsTotal - profile.seamsTotalAtStep
-        if (windowTotal < SttLatencyProfile.MIN_SEAM_SAMPLES) return current
-        val windowForced = profile.seamsForced - profile.seamsForcedAtStep
-        val next = SttLatencyProfile.nextSearchPercent(current, windowTotal, windowForced)
-        if (next == current) return current
-        settings.setSttProfileSearchPercent(config.baseUrl, config.model, mediaType, next)
+        val snapshot = resolve()
+        if (!snapshot.configured || snapshot.profile == null) return null
+        val current = snapshot.currentSearchPercent ?: return null
+        return persistDueStep(snapshot) ?: current
+    }
+
+    /**
+     * #351 review note 1: the ONE persisting path both live methods share —
+     * today's exact write condition (a due step exists exactly when no search
+     * override is stored, a provider/profile exists, 12+ seams are in the
+     * window and `next != current`). Returns [SizerSnapshot.dueSearchPercent].
+     */
+    private fun persistDueStep(snapshot: SizerSnapshot): Double? {
+        val next = snapshot.dueSearchPercent ?: return null
+        snapshot.profile ?: return next
+        settings.setSttProfileSearchPercent(
+            snapshot.endpoint,
+            snapshot.model,
+            snapshot.mediaType,
+            next
+        )
         return next
     }
 }

@@ -917,6 +917,111 @@ class SettingsStoreTest {
         assertThat(SttFragmentSizer(store).searchPercent()).isEqualTo(45.0)
     }
 
+    /**
+     * #351: a fit-ready OGG profile (t = 0.06 + 0.02·S) at 30 % with 12
+     * seams since the last step and a forced rate above 2 % — the adaptive
+     * rule is due to step to 35 %.
+     */
+    private fun seedReadyProfileWithDueStep() {
+        store.sttProvider = SttProviderConfig(
+            displayName = "A", baseUrl = "https://a/v1/", apiToken = "t", model = "m"
+        )
+        store.compressAudio = true
+        repeat(SttLatencyProfile.MIN_SAMPLES) { i ->
+            val s = 10.0 + i * 3.0
+            store.recordSttSample(
+                "https://a/v1/", "m", "audio/ogg",
+                (s * 1000).toLong(), ((0.06 + 0.02 * s) * 1000).toLong()
+            )
+        }
+        store.setSttProfileSearchPercent("https://a/v1/", "m", "audio/ogg", 30.0)
+        repeat(12) { store.recordSeam("https://a/v1/", "m", "audio/ogg", forced = it == 0) }
+    }
+
+    @Test
+    fun `sizer keeps the manual search override and persists nothing (#351)`() {
+        seedReadyProfileWithDueStep()
+        store.searchPercentOverride = 45f
+        val profile = store.sttProfile("https://a/v1/", "m", "audio/ogg")!!
+        val fit = SttLatencyProfile.fit(profile.samples)!!
+        val encodeRate = profile.encodeRate() ?: SttLatencyProfile.DEFAULT_ENCODE_RATE_OGG
+        assertThat(SttFragmentSizer(store).sliceSeconds())
+            .isWithin(1e-9).of(SttLatencyProfile.chooseSlice(fit, encodeRate, 45.0))
+        val after = store.sttProfile("https://a/v1/", "m", "audio/ogg")!!
+        assertThat(after.searchPercent).isEqualTo(30.0)
+        assertThat(after.seamsTotalAtStep).isEqualTo(0)
+        assertThat(after.seamsForcedAtStep).isEqualTo(0)
+    }
+
+    @Test
+    fun `sizer sliceSeconds anchors the due step and uses the stepped percentage (#351)`() {
+        seedReadyProfileWithDueStep()
+        val profile = store.sttProfile("https://a/v1/", "m", "audio/ogg")!!
+        val fit = SttLatencyProfile.fit(profile.samples)!!
+        val encodeRate = profile.encodeRate() ?: SttLatencyProfile.DEFAULT_ENCODE_RATE_OGG
+        val slice = SttFragmentSizer(store).sliceSeconds()
+        assertThat(slice).isWithin(1e-9)
+            .of(SttLatencyProfile.chooseSlice(fit, encodeRate, 35.0))
+        val anchored = store.sttProfile("https://a/v1/", "m", "audio/ogg")!!
+        assertThat(anchored.searchPercent).isEqualTo(35.0)
+        assertThat(anchored.seamsTotalAtStep).isEqualTo(12)
+        assertThat(anchored.seamsForcedAtStep).isEqualTo(1)
+        assertThat(SttFragmentSizer(store).searchPercent()).isEqualTo(35.0)
+    }
+
+    @Test
+    fun `resolve returns the due step and seam window without writing (#351)`() {
+        seedReadyProfileWithDueStep()
+        val sizer = SttFragmentSizer(store)
+        val snapshot = sizer.resolve()
+        assertThat(snapshot.configured).isTrue()
+        assertThat(snapshot.endpoint).isEqualTo("https://a/v1/")
+        assertThat(snapshot.model).isEqualTo("m")
+        assertThat(snapshot.mediaType).isEqualTo("audio/ogg")
+        assertThat(snapshot.currentSearchPercent).isEqualTo(30.0)
+        assertThat(snapshot.dueSearchPercent).isEqualTo(35.0)
+        assertThat(snapshot.autoSearchPercent).isEqualTo(35.0)
+        assertThat(snapshot.seamsTotalInWindow).isEqualTo(12)
+        assertThat(snapshot.seamsForcedInWindow).isEqualTo(1)
+        assertThat(snapshot.dueSearchPercent).isNotNull()
+        val fit = snapshot.fit!!
+        assertThat(snapshot.autoSliceSeconds).isWithin(1e-9)
+            .of(SttLatencyProfile.chooseSlice(fit, snapshot.encodeRate, 35.0))
+
+        // resolve alone changes nothing in the store
+        val untouched = store.sttProfile("https://a/v1/", "m", "audio/ogg")!!
+        assertThat(untouched.searchPercent).isEqualTo(30.0)
+        assertThat(untouched.seamsTotalAtStep).isEqualTo(0)
+
+        // searchPercent returns the due step and anchors as before
+        assertThat(sizer.searchPercent()).isEqualTo(35.0)
+        val anchored = store.sttProfile("https://a/v1/", "m", "audio/ogg")!!
+        assertThat(anchored.searchPercent).isEqualTo(35.0)
+        assertThat(anchored.seamsTotalAtStep).isEqualTo(12)
+        assertThat(anchored.seamsForcedAtStep).isEqualTo(1)
+    }
+
+    @Test
+    fun `resolve keeps the slice override and the bootstrap without a provider (#351)`() {
+        val empty = SttFragmentSizer(store).resolve()
+        assertThat(empty.configured).isFalse()
+        assertThat(empty.profile).isNull()
+        assertThat(empty.autoSliceSeconds).isNull()
+        assertThat(empty.autoSearchPercent).isNull()
+        assertThat(empty.seamsTotalInWindow).isEqualTo(0)
+        assertThat(empty.seamsForcedInWindow).isEqualTo(0)
+
+        seedReadyProfileWithDueStep()
+        store.sliceSecondsOverride = 30f
+        val overridden = SttFragmentSizer(store).resolve()
+        assertThat(overridden.sliceOverrideSeconds).isEqualTo(30.0)
+        assertThat(SttFragmentSizer(store).sliceSeconds()).isEqualTo(30.0)
+        // the automatic slice is still what auto would choose (35 % due step)
+        val fit = overridden.fit!!
+        assertThat(overridden.autoSliceSeconds).isWithin(1e-9)
+            .of(SttLatencyProfile.chooseSlice(fit, overridden.encodeRate, 35.0))
+    }
+
     @Test
     fun `workbench fifo size defaults to three and clamps to the documented range (#167)`() {
         clearPrefs()
