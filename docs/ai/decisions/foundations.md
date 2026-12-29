@@ -25,9 +25,10 @@ from `activity_advanced.xml` to `activity_debugging.xml`; config export/import
 stays in Advanced. **The log viewer is read-only by contract:** it reads only
 the evidence root of `AudioEvidenceStore` (now a public `val rootDir`), never
 `files/logs`; a pure `:core` `pipeline/EvidenceLogs` allow-lists text
-extensions (`json`/`log`/`txt`, case-insensitive), lists recursively with the
-session age from `SessionDirTime.of` (file `lastModified` fallback; sort age →
-file mtime → relative path descending), and reads at most 32 KB from the END
+extensions (`json`/`log`/`txt`, case-insensitive), lists recursively but never
+enters an `uploads/` directory (audio only), takes the session age from
+`SessionDirTime.of` and caches each file's mtime in the entry (sort age →
+cached file mtime → relative path descending), and reads at most 32 KB from the END
 via `seek` only after a canonical-path containment check — audio files and
 paths outside the root are never listed or opened. The viewer's retention
 hint follows the EFFECTIVE draft value
