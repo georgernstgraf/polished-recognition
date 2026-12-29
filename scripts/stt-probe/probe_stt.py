@@ -2444,6 +2444,14 @@ def self_test():
               and "nope" in err, err)
 
     if DEFAULT_FINGERPRINT.exists():
+        committed_fingerprint = parse_fingerprint(
+            DEFAULT_FINGERPRINT.read_text(encoding="utf-8"))
+        probe_models = sorted({
+            model for (provider, model, axis) in committed_fingerprint
+            if axis == "error_unknown_model"})
+        check("defaults-probe-model-matches-fingerprint",
+              len(probe_models) == 1 and probe_models[0] == PROBE_MODEL,
+              str(probe_models))
         if DEFAULT_DEFAULTS.exists():
             committed_defaults_text = DEFAULT_DEFAULTS.read_text(encoding="utf-8")
             committed_defaults = json.loads(committed_defaults_text)
@@ -2456,9 +2464,7 @@ def self_test():
             committed_date = (sorted(committed_dates)[0]
                               if len(committed_dates) == 1 else "")
             regenerated = render_defaults(defaults_entries(
-                parse_fingerprint(
-                    DEFAULT_FINGERPRINT.read_text(encoding="utf-8")),
-                committed_date))
+                committed_fingerprint, committed_date))
             check("defaults-committed-byte-identical",
                   committed_defaults_text == regenerated)
         else:
