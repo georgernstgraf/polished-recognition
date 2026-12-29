@@ -7,10 +7,14 @@ can do: endpoint existence, request encodings (multipart vs. JSON
 response fields, parameter pass-through, audio formats, byte/duration limits
 and error cases.
 
-The harness never contains credentials and never commits audio or raw data.
-The produced report lives at `docs/research/2026-12-stt-endpoints.md`; the
-derived, redacted measurement series is versioned as
-`docs/research/2026-12-stt-endpoints-measurements.csv`.
+The harness never contains credentials and never commits raw measurement data.
+Audio is not committed either with **one exception**: the durable speech probe
+`scripts/stt-probe/audio/probe.wav` and `probe.ogg` (owner decision 2026-12-29,
+#347; see "Audio probe" below). The produced report lives at
+`docs/research/2026-12-stt-endpoints.md`; the derived, redacted measurement
+series is versioned as
+`docs/research/2026-12-stt-endpoints-measurements.csv`, and the provider
+fingerprint baseline as `scripts/stt-probe/fingerprint.tsv`.
 
 ## Running
 
@@ -22,10 +26,18 @@ python3 scripts/stt-probe/probe_stt.py limits    --budget-usd 15 --max-seconds 3
 python3 scripts/stt-probe/probe_stt.py matrix    --budget-usd 15 --out /tmp/opencode-georg/stt-probe
 python3 scripts/stt-probe/probe_stt.py snapshot  --from /tmp/opencode-georg/stt-probe \
         --csv docs/research/2026-12-stt-endpoints-measurements.csv
+python3 scripts/stt-probe/probe_stt.py fingerprint \
+        --from-csv docs/research/2026-12-stt-endpoints-measurements.csv \
+        --out scripts/stt-probe/fingerprint.tsv                 # offline
+python3 scripts/stt-probe/probe_stt.py fingerprint --diff \
+        --baseline scripts/stt-probe/fingerprint.tsv \
+        --endpoint groq --model whisper-large-v3-turbo \
+        --out /tmp/opencode-georg/issue-347/smoke --budget-usd 0.05 --verbose  # paid
 ```
 
 Options (`--budget-usd`, `--timeout`, `--verbose`) may follow the subcommand.
-Exit codes: 0 green, 1 a check failed, 2 usage/environment error.
+Exit codes: 0 green, 1 a check failed / confirmed drift, 2 usage/environment
+error.
 
 ## Subcommands
 
@@ -36,6 +48,111 @@ Exit codes: 0 green, 1 a check failed, 2 usage/environment error.
 | `matrix` | Capability matrix per endpoint × model, cheapest models first. Endpoints default to `openrouter,groq` (models from their catalogs); any other `--endpoint` has no catalog — pass `--model` with explicit names and that list IS the sweep set. Axes: multipart baseline (`file` + `model` + `response_format=verbose_json`), JSON body (`input_audio.data` base64 + `format`), `response_format` sweep (`json`/`verbose_json`/`text`/`srt`/`vtt`), parameters (`language`, `prompt`, `keyterms`, `temperature`, `timestamp_granularities`, `diarize`, and one unknown field for schema strictness), formats (WAV 16 kHz, OGG Opus 24 kbps), error cases (text bytes as `.wav`, unknown model). | paid, budget-capped |
 | `limits` | Byte and duration limit search by bisection on the cheapest representative models: duration on OGG Opus 24 kbps up to `--max-seconds` (confirmed bound 300 s), bytes on a 48 kHz WAV up to the confirmed 25 MB bound. Anything above the bound is reported as `not measured (upper bound)`. | paid, budget-capped |
 | `snapshot` | Derives the **redacted** CSV from all `*.jsonl` files in the output dir (one row per measurement, measurement fields only). | free |
+| `fingerprint` | Offline from a CSV (`--from-csv`) or live drift diff against the committed baseline (`--diff`). `--from-csv` writes the deterministic provider fingerprint with no network and no credential access. `--diff` measures the baseline cells in the filter scope, compares, re-measures each differing cell once and reports only confirmed changes. Default cap **0.20 USD per run** (`--budget-usd`); `--out` is required and must be a fresh working directory. | offline / paid, budget-capped |
+
+## Audio probe
+
+One durable speech probe is versioned in the repository so later tickets
+reference it and never copy it (owner decision 2026-12-29, #347):
+
+- `scripts/stt-probe/audio/probe.wav` — PCM 16 kHz, mono, 16-bit (RIFF/WAVE),
+  395 842 bytes, 12.368 s,
+  SHA-256 `6c6077da4f34624953260cafae07a1760f724447f55c83d0c317dfad95528fe5`
+- `scripts/stt-probe/audio/probe.ogg` — OGG Opus 24 kbps, mono,
+  33 497 bytes, 12.374 s,
+  SHA-256 `1932749f95e7b5ececc11e21c3e0057355fa1a978001cf9759ca806753534126`
+
+Generated on think with `espeak-ng` 1.52.0 and `ffmpeg` (libopus) following
+the #332 method. Sentence (voice `en-us`, rate `-s 115`; 150 gave 9.37 s,
+below the 10–15 s target):
+
+> The morning train leaves the quiet station on time while the river runs
+> past the old stone bridge and the city slowly wakes under a clear blue sky.
+
+Exact commands:
+
+```bash
+espeak-ng -v en-us -s 115 -w /tmp/opencode-georg/issue-347/probe_raw.wav \
+  "The morning train leaves the quiet station on time while the river runs past the old stone bridge and the city slowly wakes under a clear blue sky."
+ffmpeg -y -v error -i /tmp/opencode-georg/issue-347/probe_raw.wav \
+  -ar 16000 -ac 1 -c:a pcm_s16le scripts/stt-probe/audio/probe.wav
+ffmpeg -y -v error -i scripts/stt-probe/audio/probe.wav \
+  -c:a libopus -b:a 24k -ac 1 scripts/stt-probe/audio/probe.ogg
+```
+
+## Fingerprint
+
+`scripts/stt-probe/fingerprint.tsv` is the committed provider fingerprint
+baseline (TSV with header, LF line endings): columns `provider`, `model`,
+`axis`, `appRelevant`, `httpStatus`, `classification`, `errorClass`,
+`responseFields`. It is generated offline from
+`docs/research/2026-12-stt-endpoints-measurements.csv`:
+
+```bash
+python3 scripts/stt-probe/probe_stt.py fingerprint \
+  --from-csv docs/research/2026-12-stt-endpoints-measurements.csv \
+  --out scripts/stt-probe/fingerprint.tsv
+```
+
+Canonical rule: one line per `(provider, model, axis)` sorted by that triple;
+`appRelevant` is `true` exactly for the six axes `baseline_verbose`,
+`response_format_json`, `param_prompt`, `format_ogg`, `limit_duration_bound`
+and `limit_bytes_bound`; `httpStatus`, `classification` and `errorClass` are
+strings (`""` when empty); `responseFields` is the sorted list of response
+field names from the row's `responseFields._keys`, joined with `,` (`""` when
+absent). No timestamps, latency or cost columns. Identical duplicate rows
+collapse; conflicting duplicates reduce deterministically to the
+lexicographically greatest tuple (the committed baseline has no conflicting
+key after the skip list). Bookkeeping/bisection axes are skipped: `catalog`,
+`limit_duration`, `limit_bytes`, `limit_duration_summary`,
+`limit_bytes_summary`. Two offline runs produce byte-identical files: 832
+lines (header + 831 keys, of which 224 have `appRelevant=true`).
+
+## Drift diff
+
+`fingerprint --diff --out <fresh-dir>` measures the baseline cells in the
+chosen scope with the committed probe (`audio/probe.wav` and
+`audio/probe.ogg`; no `<out>/audio` fixtures are needed — only a temporary
+`bad.wav` and the limit work files are written under `<out>/audio/`). The
+fresh directory must be empty so the ledger starts at 0; the per-run cap is
+0.20 USD by default (`--budget-usd` overrides; the smoke used 0.05). Filters
+`--endpoint`, `--model`, `--axis` restrict measurement and comparison;
+`--model` selects model-bearing keys only while the provider-level keys
+`endpoint_existence` and `error_unknown_model` follow `--endpoint`.
+
+Confirmation rule: every differing cell is re-measured exactly **once**. A
+re-measurement equal to the fresh value is a confirmed change (exit 1); equal
+to the baseline it is transient and not reported (exit 0); anything else is an
+unstable measurement (exit 2). Credentials are read at runtime; an OAuth
+`refresh` value is never sent or used as a credential (`credential_for` returns
+only `key` or `access`). A credential failure (no credential, HTTP 401/403,
+`unclear (auth/base)`, `not checked (http 401)`) on a provider with at least
+one successful baseline cell is an infrastructure problem (exit 2), never a
+change.
+
+Exit codes:
+
+- **0** — no confirmed change (or only transient diffs); stdout prints
+  `fingerprint: no change (<n> cells compared, <k> transient)`.
+- **1** — at least one confirmed change; stdout is the deterministic Markdown
+  issue body (`## Confirmed STT provider changes`, with `### App-relevant` and
+  `### Observation` sections, empty sections omitted; cells sorted by
+  `(provider, model, axis)`; no date — the report ticket sets the title date).
+- **2** — infrastructure problem on stderr and no stdout body: usage error,
+  missing baseline, unreadable CSV, missing probe files, missing credentials,
+  network error, unmeasured cell (`not measured (...)`, including budget or
+  no key), cap reached, credential failure on a previously working endpoint,
+  or an unstable re-measurement. Every failure in the `--diff` wrapper maps
+  to exit 2.
+
+Example invocation (the #347 smoke run):
+
+```bash
+python3 scripts/stt-probe/probe_stt.py fingerprint --diff \
+  --baseline scripts/stt-probe/fingerprint.tsv \
+  --endpoint groq --model whisper-large-v3-turbo \
+  --out /tmp/opencode-georg/issue-347/smoke --budget-usd 0.05 --verbose
+```
 
 ## Credentials
 
@@ -48,7 +165,8 @@ of well-known token shapes, then truncated to 300 characters (on write in
 An OAuth entry bypasses the 429 retry loop (single-shot `http_request`, never
 `request_with_retry`): the positive control `GET {base}/models`, plus the probe
 only if that control answered 200 — so an unchanged `access` value goes out at
-most twice per run, and its `refresh` value is never touched. In the #332
+most twice per run, and its `refresh` value is never touched, sent or used as
+a credential (`credential_for` returns only `key` or `access`). In the #332
 measurement the `access` value went out **twice, unchanged**, to
 `api.githubcopilot.com` (`GET /models` → 200, `POST /audio/transcriptions` →
 404).
@@ -67,15 +185,17 @@ retried after `Retry-After` (capped wait), with a fixed per-request timeout.
 ## Output
 
 * Raw measurement rows: `<out>/*.jsonl` (`endpoints.jsonl`, `catalog.jsonl`,
-  `matrix.jsonl`, `limits.jsonl`) — **never committed**.
+  `matrix.jsonl`, `limits.jsonl`, `fingerprint.jsonl`) — **never committed**.
 * Audio fixtures and generated limit-test files: `<out>/audio/` — **never
-  committed**.
-* The only versioned measurement artefact is the redacted CSV snapshot
+  committed** (the one committed audio exception is the probe under
+  `scripts/stt-probe/audio/`).
+* Versioned measurement artefacts: the redacted CSV snapshot
   `docs/research/2026-12-stt-endpoints-measurements.csv` (columns: `timestamp`,
   `run`, `provider`, `host`, `model`, `axis`, `encoding`, `format`, `bytes`,
   `durationS`, `params`, `httpStatus`, `controlStatus`, `elapsedMs`,
   `classification`, `errorClass`, `errorText`, `responseFields`,
-  `usageCostUsd`, `costUsd`, `costSource`, `cumulativeCostUsd`).
+  `usageCostUsd`, `costUsd`, `costSource`, `cumulativeCostUsd`) and the
+  fingerprint baseline `scripts/stt-probe/fingerprint.tsv`.
 
 Row labels are English and pinned: `ok`, `exists`, `no endpoint`,
 `not checked`, `not measured (budget)`, `not measured (upper bound)`,
