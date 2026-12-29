@@ -1721,6 +1721,21 @@ class LiveMeasure:
         self.work = audio_dir(self.out) / "limits"
         self.cells = {cell[0]: cell for cell in matrix_cells()}
         self.tokens = {}
+        self.slice_fixture = None
+
+    def _probe_slice(self, seconds=3.0):
+        """A 3 s slice of the committed WAV probe for ``error_unknown_model``."""
+        if self.slice_fixture is None:
+            data = wav_bytes_for_duration(seconds, self.pcm16)
+            path = audio_dir(self.out) / f"probe_slice_{seconds:.0f}s.wav"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            self.slice_fixture = {
+                "path": path, "data": data, "bytes": len(data),
+                "duration_s": seconds,
+                "filename": "audio.wav", "content_type": "audio/wav",
+            }
+        return self.slice_fixture
 
     def _token(self, provider):
         if provider not in self.tokens:
@@ -1777,13 +1792,13 @@ class LiveMeasure:
             self._verbose(provider, model, axis, record)
             return measurement_tuple(record)
         if axis == "error_unknown_model":
-            fixture = self.fixtures["wav"]
-            # The unknown model rejects before audio processing; estimate the
-            # 12 s probe with a bounded 3 s duration (baseline fixture size) so
-            # a $0.05 cap does not block the cell via the unknown-price fallback.
-            estimate_duration = min(fixture["duration_s"] or 3.0, 3.0)
+            # A 3 s slice of the probe matches the baseline's 3 s fixture so
+            # the cost estimate and the request agree (the default 0.20 cap
+            # and the $0.05 smoke cap stay meaningful for this cell).
+            fixture = self._probe_slice(3.0)
             estimate = self.pricing.estimate(
-                provider, "probe-no-such-model-332", estimate_duration)
+                provider, "probe-no-such-model-332",
+                fixture["duration_s"] or 3.0)
             if not self.ledger.can_spend(estimate):
                 return self._record_not_measured(
                     provider, model, axis, NOT_MEASURED_BUDGET,
@@ -1795,6 +1810,13 @@ class LiveMeasure:
                  "params": {"response_format": "verbose_json"}},
                 fixture, token, self.args.timeout)
             status = result["status"]
+            usage_cost = usage_cost_from_body(result["body"]) if status == 200 else None
+            if status == 200:
+                cost = usage_cost if usage_cost is not None else estimate
+                source = "usage.cost" if usage_cost is not None else "estimate"
+            else:
+                cost = 0.0
+                source = "none"
             record = base_record(
                 "fingerprint", provider, "probe-no-such-model-332",
                 axis="error_unknown_model", encoding=encoding, format="wav",
@@ -1807,7 +1829,7 @@ class LiveMeasure:
                 error_text=(redact(result["error"]) if result["error"]
                             else (extract_error_text(result["body"])
                                   if status != 200 else None)),
-                cost=0.0, cost_source="none")
+                usage_cost=usage_cost, cost=cost, cost_source=source)
             self.ledger.append("fingerprint.jsonl", record)
             self._verbose(provider, model, axis, record)
             return measurement_tuple(record)
@@ -1878,6 +1900,8 @@ def cmd_fingerprint(args, _measure=None):
             comma_list(getattr(args, "model", "")),
             comma_list(getattr(args, "axis", "")),
         )
+        if not scope:
+            return fail("empty scope: no baseline cell matches the filter")
         baseline_scoped = {key: baseline[key] for key in scope}
         measure = _measure if _measure is not None else LiveMeasure(args, baseline)
         fresh = {}
@@ -2298,6 +2322,47 @@ def self_test():
         check("wrapper-systemexit-exit2-no-body",
               rc == 2 and out_buf.getvalue() == ""
               and "missing credentials file" in err_buf.getvalue())
+
+        def unchanged_measure(key):
+            return base[key]
+
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+            rc = cmd_fingerprint(args, _measure=unchanged_measure)
+        check("wrapper-exit0-no-change",
+              rc == 0
+              and out_buf.getvalue().strip()
+              == "fingerprint: no change (2 cells compared, 0 transient)"
+              and err_buf.getvalue() == "",
+              f"rc={rc} out={out_buf.getvalue()!r} err={err_buf.getvalue()!r}")
+
+        def confirmed_measure(key):
+            return changed_cell if key == base_key else base[key]
+
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+            rc = cmd_fingerprint(args, _measure=confirmed_measure)
+        check("wrapper-exit1-confirmed-body",
+              rc == 1
+              and "## Confirmed STT provider changes" in out_buf.getvalue()
+              and "### App-relevant" in out_buf.getvalue()
+              and "httpStatus `200` -> `400`" in out_buf.getvalue()
+              and err_buf.getvalue() == "",
+              f"rc={rc} out={out_buf.getvalue()!r} err={err_buf.getvalue()!r}")
+
+        empty_args = build_parser().parse_args([
+            "fingerprint", "--diff", "--out", str(tmp_path / "out"),
+            "--baseline", str(baseline_file), "--endpoint", "no-such-provider"])
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+            rc = cmd_fingerprint(empty_args, _measure=never_called)
+        check("wrapper-empty-scope-exit2",
+              rc == 2 and out_buf.getvalue() == ""
+              and "empty scope" in err_buf.getvalue(),
+              f"rc={rc} out={out_buf.getvalue()!r} err={err_buf.getvalue()!r}")
 
     parsed = build_parser().parse_args(["fingerprint", "--diff", "--out", "x"])
     check("parser-fingerprint-default-budget",
