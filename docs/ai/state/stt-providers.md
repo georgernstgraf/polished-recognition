@@ -13,6 +13,16 @@ status: stable
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
 
+## #344 — opencode transcription capability sweep (2026-12-29, addendum to #332; harness + report + CSV updated)
+
+- **Trigger:** #332 resolved opencode's `/audio/transcriptions` to `exists` (authenticated via the OAuth `access` token from the device flow, expires ≈2027-01-28 — see the #332 addendum below); F2 had kept it out of the matrix, owner ordered the sweep.
+- **Harness change (`probe_stt.py`):** `matrix` now treats an explicit `--model` list as the sweep set for non-catalog endpoints (previously the model source was hardcoded to openrouter/groq catalogs — a non-catalog endpoint yielded an empty set). No schema/redaction/budget changes; `py_compile` + `--self-test` green.
+- **Sweep:** catalog lists exactly seven `type=transcription` models (`gpt-transcribe`, `grok-voice-transcribe-2.0`, `gemini-transcribe-1`, `voxtral-mini-transcribe-3`, `voxtral-small-transcribe-3`, `whisper-large-v3`, `whisper-large-v3-turbo`); all seven × 15 axes, 106 requests, **$0.0073** (ledger total **$0.207266** of the 15 $ cap; CSV now **882 rows**).
+- **Findings (uniform on 6 of 7 models):** multipart-only (JSON `input_audio` 400); `json` 200, `text`/`srt`/`vtt` 400; **OGG Opus accepted** (unlike meta/muse on OpenRouter); `language` + `prompt` accepted; `keyterms` rejected by all seven; **`temperature` and `timestamp_granularities` accepted** (OpenRouter's catalog claims nothing here); **schema-lenient** — unknown extra fields answered 200 (unlike Groq's strict 400); unknown model → 400 `Model is unavailable.`; wrong audio → 400.
+- **Response fields (`verbose_json`):** `whisper-large-v3`/`-turbo` richest (`text`, `language`, `duration`, `segments`, `usage`); `grok-voice-transcribe-2.0` `text`+`language`+`duration`+`usage`; `gemini-transcribe-1` and both `voxtral-*` only `text`+`usage`. `language_probability` 0/7.
+- **`gpt-transcribe` is `json`-only:** `verbose_json` rejected with `unsupported_value … Use 'json' or 'text' instead.` — but `text` is rejected too (the sentence overpromises); its OGG/diarize cells are therefore not measured (format-masked), `keyterms` genuinely rejected on `json`.
+- **Detail:** report `docs/research/2026-12-stt-endpoints.md` (Capability matrix, "opencode (addendum sweep)"); CSV rows `provider=opencode, run=matrix`.
+
 ## #332 — non-streaming STT endpoints measured (2026-12-29, research complete and verified; report + redacted CSV snapshot + harness versioned)
 
 - **Deliverables:** `docs/research/2026-12-stt-endpoints.md` (sections `TL;DR`, `Method`, `Endpoint existence`, `Capability matrix`, `Limits`, `Gap analysis against the app`, `Recommendation / implementation plan`, `Provenance`), the redacted measurement series `docs/research/2026-12-stt-endpoints-measurements.csv` (776 rows), the harness `scripts/stt-probe/probe_stt.py` + `README.md`. No app code, no version bump, no `docs/FEATURES.md` sentence.

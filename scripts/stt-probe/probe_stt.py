@@ -967,12 +967,20 @@ def cmd_matrix(args):
         if not token:
             print(f"matrix {provider}: no credential — skipped")
             continue
-        models = model_order(out) if provider == "openrouter" else groq_model_order(out)
-        if provider == "groq":
-            # only whisper-family models are transcription-capable there
-            models = [m for m in models if "whisper" in m.lower()]
         only = [m.strip() for m in (args.model or "").split(",") if m.strip()]
-        if only:
+        if provider == "openrouter":
+            models = model_order(out)
+        elif provider == "groq":
+            # only whisper-family models are transcription-capable there
+            models = [m for m in groq_model_order(out) if "whisper" in m.lower()]
+        else:
+            # non-catalog endpoint: an explicit --model list IS the sweep set
+            models = only
+            if not models:
+                print(f"matrix {provider}: no catalog — pass --model with explicit "
+                      f"names — skipped")
+                continue
+        if only and provider in ("openrouter", "groq"):
             models = [m for m in models if m in only]
         print(f"matrix {provider}: {len(models)} models x {len(cells)} axes (cap {ledger.cap} USD, spent {ledger.total})")
         for model in models:

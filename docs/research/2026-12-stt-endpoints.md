@@ -63,7 +63,8 @@ the redacted measurement series is versioned as
   (882 882 B) and exactly 25 MiB WAV (26 214 400 B) with HTTP 200**. The app's
   25 MB / 300 s chunk cap is therefore inside every tested provider's
   acceptance.
-- **Budget:** 776 measurement rows, **$0.200021 of the $15 hard cap**; no cell
+- **Budget:** 882 measurement rows, **$0.207266 of the $15 hard cap**
+  ($0.200021 original sweep + $0.0073 opencode addendum); no cell
   was budget-capped.
 
 ## Method
@@ -91,11 +92,13 @@ unchanged `access` requests per run.
 checked **before** every request and resumed across runs from the JSONL rows
 (never reset). Cost per row comes from `usage.cost` when the response carries
 it (409 rows), otherwise from a duration × price estimate (40 rows); free calls
-carry 0. Ledger total: **$0.200021**.
+carry 0. Ledger total: **$0.207266** ($0.200021 original + $0.0073 opencode
+addendum).
 
 **Transport discipline.** Strictly serial (C = 1), one request at a time, 120 s
 fixed timeout, HTTP 429 would be retried after `Retry-After` (never occurred).
-Requests: 707 matrix + 56 limits + 13 free (10 endpoints + 3 catalog) = 776 rows.
+Requests: 707 matrix + 106 opencode-addendum matrix + 56 limits + 13 free
+(10 endpoints + 3 catalog) = 882 rows.
 
 **Audio fixtures** (generated with `espeak-ng` + `ffmpeg`, kept under
 `/tmp/opencode-georg/stt-probe/audio/`, never committed): one English sentence,
@@ -150,9 +153,11 @@ rejected (400) and discarded; the search was repeated with `json`.
   33.3 MiB JSON body — untested (the documentation allows JSON > 25 MB only
   for OpenAI and Groq models; Groq rejects JSON entirely, see above).
 - **`api.openai.com` directly**: no key → `not measured (no key)`.
-- **The other providers beyond the existence probe** (`opencode`, `opencode-go`,
+- **The other providers beyond the existence probe** (`opencode-go`,
   `google`, `nvidia`, `deepseek`, `zai-coding-plan`, `github-copilot`,
   `cortecs`): owner decision F2 — only OpenRouter + Groq are swept.
+  (`opencode` left this list on 2026-12-29: swept in the #344 addendum, see
+  Capability matrix.)
 - **`source_url`, `provider` routing, length/`chunking_strategy`-style
   parameters, streaming/Realtime**: out of scope (issue non-goals).
 - **Latency statistics**: `elapsedMs` is recorded per row (medians: baseline
@@ -308,6 +313,39 @@ MP3 and FLAC were generated as fixtures but not swept per model.
   (azure-llm-speech — the only 422 across the matrix), and, for Groq,
   `could not process file - is it a valid media file? (code=invalid_media_file)`.
 
+**opencode (addendum sweep 2026-12-29, #344).** Endpoint
+`https://opencode.ai/inference/openai/v1`, authenticated with opencode's OAuth
+`access` token as Bearer (device-flow credential; expires ≈2027-01-28; the
+`refresh` value was never used). Catalog lists exactly seven
+`type=transcription` models; all seven were swept × 15 axes (106 requests,
+**$0.0073** — ledger total $0.2073 of the 15 $ cap). `gpt-transcribe` accepts
+**only `response_format=json`** (`verbose_json` rejected with
+`unsupported_value … Use 'json' or 'text' instead.` — and `text` is rejected
+too, so the sentence overpromises), which masks its OGG/diarize cells as
+not measured. Everything else is uniform:
+
+| axis | result (6 of 7 models) |
+|---|---|
+| multipart baseline (`verbose_json`) | 200 |
+| JSON `input_audio` base64 | 400 — multipart-only, like Groq |
+| `response_format` | `json` 200, `text`/`srt`/`vtt` 400 (all models) |
+| OGG Opus | **200 — accepted** (unlike meta/muse on OpenRouter) |
+| `language`, `prompt` | 200 — accepted everywhere (incl. `gpt-transcribe` on `json`) |
+| `keyterms` | 400 — rejected by all seven |
+| `temperature`, `timestamp_granularities` | 200 — accepted (OpenRouter's catalog claims nothing here) |
+| `diarize` | 200 on 6; not measured for `gpt-transcribe` (masked by its `verbose_json` rejection) |
+| unknown extra field | **200 — schema-lenient** (unlike Groq's strict rejection) |
+| unknown model | 400 `Model is unavailable.` |
+| wrong audio | 400 |
+
+Response fields on `verbose_json` baselines: `whisper-large-v3` and
+`-turbo` are the richest (`text`, `language`, `duration`, `segments`,
+`usage`); `grok-voice-transcribe-2.0` adds `language` + `duration` + `usage`
+(no `segments`); `gemini-transcribe-1` and both `voxtral-*` return only
+`text` + `usage`. `language_probability`: 0/7 — no provider offers it here
+either.
+
+
 ## Limits
 
 Searched per representative model: duration (OGG Opus 24 kbps) up to 300 s,
@@ -460,10 +498,11 @@ explicitly a later step).
    and `diarize` matched the measurement, `keyterms` did not for three OpenAI
    models; the app should keep a response-driven fallback wherever it uses a
    catalog claim.
-8. **Optional follow-ups (not part of this issue):** sweep `opencode`'s
-   transcription capabilities (the route exists, F2 kept it out of the matrix;
-   note the credential is an OAuth access token valid until ≈2027-01-28 — a
-   console API key is the cleaner long-term path); decide on `cortecs` (a route
+8. **Optional follow-ups (not part of this issue):** ~~sweep `opencode`'s
+   transcription capabilities~~ — **done in the #344 addendum (2026-12-29,
+   see Capability matrix)**; open questions there: `gpt-transcribe`'s OGG/diarize
+   cells (masked by its `json`-only rule) and a console API key as the cleaner
+   long-term credential; decide on `cortecs` (a route
    that exists but has no transcription catalogue); re-probe
    `zai-coding-plan`'s non-conforming HTTP 200 error envelope.
 
@@ -480,13 +519,15 @@ explicitly a later step).
   `timestamp_granularities` 26, `keyterms` 23, `diarize` 8. Catalog price
   range per unit: 0.0 (`fish-audio/transcribe-2-pro:free`) to 0.36
   (`microsoft/azure-llm-speech`), median 3.3e-5.
-- **Requests / rows:** 776 rows in the redacted CSV — 10 `endpoints`,
-  3 `catalog`, 707 `matrix`, 56 `limits` (every row carries timestamp,
+- **Requests / rows:** 882 rows in the redacted CSV — 10 `endpoints`,
+  3 `catalog`, 813 `matrix` (707 original + 106 opencode addendum #344), 56
+  `limits` (every row carries timestamp,
   provider/host, model, axis, encoding, format, bytes, duration, params,
   httpStatus, elapsedMs, classification, errorClass, redacted errorText,
   responseFields, usageCostUsd, costUsd, costSource, cumulativeCostUsd).
-- **Cost:** **$0.200021** total against the $15 hard cap (ledger): `limits`
-  $0.137479, `matrix` $0.062542, `endpoints` and `catalog` free. Cost source:
+- **Cost:** **$0.207266** total against the $15 hard cap (ledger): `limits`
+  $0.137479, `matrix` $0.069787 ($0.062542 original + $0.0073 opencode
+  addendum), `endpoints` and `catalog` free. Cost source:
   `usage.cost` for 409 rows, estimate for 40, free for the rest. No cell was
   budget-capped.
 - **Credentials in the run:** the nine API keys were used for their endpoint
