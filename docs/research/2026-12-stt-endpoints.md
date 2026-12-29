@@ -14,7 +14,10 @@ the redacted measurement series is versioned as
 - **Endpoint existence (10 keys, free):** a synchronous `/audio/transcriptions`
   route exists on **openrouter**, **groq** and **cortecs** (422, missing `file`
   field). **opencode** is `unclear (auth/base)` — the key reports
-  `This API key has expired.`; **zai-coding-plan** is `unclear (200)` (an
+  `This API key has expired.` (re-probed 2026-12-29 after the owner renewed the
+  stored keys: still `api_key_expired` — per opencode, signing in again does
+  NOT renew an API key; a new key must be created in the OpenCode Console);
+  **zai-coding-plan** is `unclear (200)` (an
   empty POST is answered HTTP 200 with the body
   `Content type 'text/plain' not supported (code=500)`). **opencode-go**,
   **google**, **nvidia**, **deepseek** and **github-copilot** answer 404
@@ -489,6 +492,14 @@ explicitly a later step).
   probes only (never stored); the OAuth `github-copilot` `access` value was
   sent twice unchanged (control 200, probe 404 — see Method) and its `refresh`
   value was never used.
+- **Re-probe 2026-12-29 (addendum):** after the owner renewed the `opencode` /
+  `opencode-go` keys in `auth.json`, the free `endpoints` probe was re-run (all
+  ten rows replaced in the CSV; ledger unchanged, $0 spend). `opencode-go`
+  re-confirmed `no endpoint` (control 200, probe 404); `opencode` stays
+  `unclear (auth/base)` — the stored value is still rejected with
+  `api_key_expired`, i.e. the renewed entry is not a valid console API key
+  (opencode: signing in again does not renew an API key). The workspace ID in
+  the provider's console URL is masked (`wrk_…`) in the versioned artefacts.
 - **Versioned artefacts:** this report and
   [`2026-12-stt-endpoints-measurements.csv`](2026-12-stt-endpoints-measurements.csv)
   (redacted — no keys, no headers, no audio, no audio paths).
