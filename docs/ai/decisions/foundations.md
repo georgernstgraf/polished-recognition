@@ -3,14 +3,57 @@ type: Decisions
 title: Decisions — Foundations
 description: Stack, framework and platform choices the whole app rests on: manual DI, SharedPreferences storage, plain platform Views, the app shell and the test infrastructure.
 tags: [knowledge, decisions, foundations]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-30T13:05:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-30T13:05:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-30T14:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-30T14:00:00Z }
 status: stable
 ---
 
 # Decisions — Foundations
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-30: #362 — Debugging file-explorer button, B1 scope with a resolution seam and `<queries>`
+
+Owner-accepted probe result: the directory VIEW intent on the
+`com.android.externalstorage.documents` content URI
+`primary:Android/data/com.georgernstgraf.polishedrecognition/files/audio` with
+MIME `vnd.android.document/directory` opened the real `audio` folder on the
+OnePlus 7T (handler
+`com.google.android.documentsui/com.android.documentsui.files.FilesActivity`),
+session folders listed and `session.json` opens; on the Pixel 10a
+(GrapheneOS, handler `com.android.documentsui/.files.FilesActivity`) the adb
+probe's measured target is "Downloads" — the cause is an **assumption**, not
+measured, and **not an Android-11+ rule** (the 7T runs Android 12 and shows
+the folder); the built button's behaviour is unmeasured until the owner's
+device check (#360 decision 7), the A03 not attached and not tested. Scope B1
+(D1–D4): one `AppButton` `debugging_open_session_files` ("Open session files
+in a file manager") in the explorer slot, started as
+`Intent(ACTION_VIEW).setDataAndType(DocumentsContract.buildDocumentUri(
+"com.android.externalstorage.documents",
+"primary:Android/data/$packageName/files/${root.name}"),
+"vnd.android.document/directory")` — **no grant flags**, no `ClipData`, no
+share, no `file://` URI, no `FileProvider`, no package pin, no allow/deny
+list. The builder returns `null` when the evidence root is not the external
+app folder (`filesDir` fallback of `audioEvidenceStore`, N2) → path text. The
+only guard is `packageManager.resolveActivity(intent, 0) != null` at render
+time, behind the internal companion seam
+`testDirectoryResolvable: ((Intent) -> Boolean)?` (null in production) +
+`TAG = "DebuggingActivity"`. The manifest `<queries>` gains the VIEW /
+`vnd.android.document/directory` `<intent>`: without it `resolveActivity`
+finds no handler in a fresh process on API 30+ (measured on the 7T with
+`run-as` under a foreign app UID: "No activity found"; DocumentsUI was
+visible only through a runtime "queryable via interaction" entry;
+`forceQueryable` does not list it there) — B1 of the plan review; pinned by
+`SessionFilesQueryTest`. Mutually exclusive slot states: retention off → hint
+only; retention on + resolves → button only; retention on + nothing resolves
+(or launch failed) → path text only. Click catches `ActivityNotFoundException`
+only, logs `Log.w(TAG, …)`, sets `openFailed` so `refreshExplorerSlot` shows
+the path text for the rest of the visit; no crash, no preference write, no
+folder/file created; moving the slider inside the on-range does not re-resolve
+(`lastRetentionOn` gate unchanged). The Pixel limit is named generically in
+`docs/help.html` and recorded in `pitfalls/device-lab.md`. **Supersedes** the
+#360 clause "Android 11+ is expected to hide `Android/data` from file
+managers anyway": the 7T probe on Android 12 contradicts it.
 
 ## 2026-12-30: #361 — rotation-depth sweep at logger creation, generic without a stream allowlist
 
@@ -47,7 +90,7 @@ folder path as text while effective retention is on, the moved
 — 7T and Pixel locked/dozing, A03 not attached — the probe did not run and
 the button scope is standalone follow-up ticket #362; body reference to #360
 only, no sub-issue link). Android 11+ is expected to hide `Android/data`
-from file managers anyway. The epic #345 stance of #348 stays: the epic's
+from file managers anyway. *(Superseded 2026-12-30 by #362: the 7T probe on Android 12 opened the folder — the expectation does not hold; the built button and its path fallback replace the P2 path-only slot.)* The epic #345 stance of #348 stays: the epic's
 tester items 13–14 are corrected in place on its checklist thread, body,
 label and sub-issue table untouched.
 

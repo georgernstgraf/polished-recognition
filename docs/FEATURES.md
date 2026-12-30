@@ -3,7 +3,9 @@
 Short, user-visible state of the app — extended by one sentence at every
 issue close (newest on top), maintained by the agent, never by the owner.
 
-- Settings → Debugging now shows the app's log as lines newest on top — one line per log record and per keyboard lifecycle line, with local time and stream fixed on the left and the record scrolling sideways — and the session files are named by their folder path under the retention slider (no explorer button yet: the device test on 2026-12-30 could not run — both attached phones were locked or dozing and the A03 was not attached; the button stays follow-up #362. Android 11 and later is expected to hide the folder from file managers); moving the retention slider does not change the lines. (2026-12-30, #360)
+- Settings → Debugging now has an "Open session files in a file manager" button under the retention slider while retention is on: it hands the session-folder link to the phone's file manager (in the device probe on the OnePlus 7T the same link opened the app's audio folder with the session folders); where no file manager handles the folder link, the folder path is shown as text instead. The built button's behaviour is pending the owner's device check; in the probe on the Pixel 10a the same folder link opened "Downloads" instead (cause not measured). (2026-12-30, #362)
+
+- Settings → Debugging now shows the app's log as lines newest on top — one line per log record and per keyboard lifecycle line, with local time and stream fixed on the left and the record scrolling sideways — and shows the session-folder path as text under the retention slider when no file manager handles the folder link; moving the retention slider does not change the lines. (2026-12-30, #360)
 
 - Settings → Debugging has a second read-only panel that shows what the app knows about the active STT endpoint and model — the learned response format and prompt refusal, the shipped default when one exists, and the last Test STT result with its local date and time (path, latency and response fields; on failure the failure name only). (2026-12-30, #358)
 

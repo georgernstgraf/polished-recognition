@@ -3,15 +3,17 @@ type: Pitfalls
 title: Pitfalls — Testing and the Harness
 description: Robolectric, MockK, Truth, the Gradle test tasks, heap and flake behaviour — facts that only exist because of the harness.
 tags: [knowledge, pitfalls, testing]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-20T11:45:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-21T02:07:00Z }
-sources: ["#309", "#219", "#232", "#276"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-30T14:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-30T14:00:00Z }
+sources: ["#362", "#309", "#219", "#232", "#276"]
 status: stable
 ---
 
 # Pitfalls — Testing and the Harness
 
 Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this area are appended here.
+
+- **Robolectric 4.14: `checkActivities` lives on `ShadowApplication`, not `ShadowActivity` — and two `Intent`s with the same action/data/type are NOT `equals` (2026-12-30, #362).** To make `startActivity` throw `ActivityNotFoundException` in a test, call `shadowOf(app).checkActivities(true)` (the `ShadowActivity` has no such method; the compile error is `Unresolved reference 'checkActivities'`), then `performClick()` — with no registered handler the click reaches the catch branch and the test can pin it without a second seam. Separately, Truth `containsExactly(expectedIntent)` fails on the started/seam intent even when both print `Intent { act=android.intent.action.VIEW dat=content://… typ=vnd.android.document/directory }`: Truth reports "non-equal instance of same class with same string representation" because `Intent.equals` does not compare equal here — assert the fields (`action`, `data`, `type`, `flags`, `clipData`) individually instead.
 
 - **Warnings are only provable with `--warning-mode all --no-build-cache --rerun-tasks --no-configuration-cache` and a task-status check (2026-12-20, #309).** A green run with cache/configuration cache can skip compile tasks as `FROM-CACHE`/`UP-TO-DATE` and show 0 `w:` lines without having compiled anything — in the #309 audit the first CI run was docs-only and all compiles `FROM-CACHE`. **Rule:** delete build dirs before the cold audit, set the flags as above and check in the log that every `compile*Kotlin` task appears **without** `FROM-CACHE`/`UP-TO-DATE`; the warning grep alone is no proof. (`lint` report mtime remains the second lesson from #200.)
 
