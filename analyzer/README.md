@@ -64,7 +64,7 @@ now a stable reference).
 ANALYZER_STT_TOKEN=... analyzer run --corpus seam-study-01 \
     [--run-id ID] [--only SUBSTR] [--no-reference] \
     [--stt-url URL] [--model large-v3] \
-    [--axis-k 0.65] [--axis-c 100.0] [--quality-min 10.0] [--margin-k-ms 150] \
+    [--axis-k 0.75] [--axis-c 100.0] [--quality-min 20.0] [--margin-k-ms 150] \
     [--policy qgate] [--slice-seconds 21] \
     [--search-percent 30] [--pre-roll-seconds 1] [--prompt-chars 96]
 ```
@@ -102,7 +102,7 @@ production too, so this exercises the same code paths.
   "sha256": "2fded0…", "sessionId": "de_interview_60s-20261015-…",
   "durationSeconds": 60.0,
   "startedAtMs": 1760520000000, "endedAtMs": 1760520024000,
-  "knobs": { "axisK": 0.65, "axisC": 100.0, "qualityMin": 10.0,
+  "knobs": { "axisK": 0.75, "axisC": 100.0, "qualityMin": 20.0,
              "marginKMs": 150, "policy": "qgate",
              "sliceSeconds": 21.0, "searchPercent": 30.0,
              "preRollSeconds": 1.0, "promptChars": 96 },
@@ -217,7 +217,8 @@ Parses every `session.json` (the real bundle shape, round-trip-guarded by
 below the configurable threshold (`LOWQ` — seams below the gate EXPECT a
 stitch) plus `STITCHED-BUT-CLEAN` inconsistencies. This is the automated
 natural-find detector for #129: real dictations whose seams fall below the
-provisional gate tell us where the real `qualityMin` boundary sits.
+gate tell us where the real `qualityMin` boundary sits (the default is the
+production gate, `FragmentPreparer.DEFAULT_QUALITY_MIN` = 20.0).
 
 An unparseable `session.json` is **skipped with a stderr warning** — a corpus
 is real material and one bad bundle must not blind the scan (live case:
@@ -249,7 +250,7 @@ candidate hold in ALL corpora?"). `--by-knob K`: the response-curve port of
 `analyze.py quality_modes` — per knob LEVEL the mean err/100w over reliable
 runs, seam-duplication totals, unclean-seam counts, and the coordinate-
 descent winner (minimal mean err/100w, tie-break lower duplication, then
-closer to the provisional default).
+closer to the production default, read from `RunCommand.Knobs.production()`).
 
 ### `pull` — adb encapsulation (owner decision 4)
 

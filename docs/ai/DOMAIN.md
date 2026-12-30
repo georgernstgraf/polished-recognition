@@ -42,7 +42,7 @@ here conflicts with prose elsewhere, this list wins.
 | **Stitch** | The ONE per-seam decision: pre-roll + prompt + echo trim. All three or none. |
 | **Pre-roll** | The last 1 s of PCM before the cut, prepended to the **upload only** (fragment files stay gapless). |
 | **Echo trim** | Removing the pre-roll's re-transcribed text from the transcript head. |
-| **Quality threshold** (`qualityMin`) | `Q < threshold` → stitch. The only Boolean downstream of the cut. |
+| **Quality threshold** (`qualityMin`) | `Q < threshold` → stitch. The only Boolean downstream of the cut. FINAL since #129: `qualityMin` = 20.0 (axis `k` = 0.75, `c` = 100.0, margin `K` = 150 ms). |
 
 ### The Workbench (editor side, epic #166)
 

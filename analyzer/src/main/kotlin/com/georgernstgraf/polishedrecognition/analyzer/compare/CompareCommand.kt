@@ -1,6 +1,7 @@
 package com.georgernstgraf.polishedrecognition.analyzer.compare
 
 import com.georgernstgraf.polishedrecognition.analyzer.Args
+import com.georgernstgraf.polishedrecognition.analyzer.corpus.RunCommand
 import com.google.gson.Gson
 import java.io.File
 
@@ -18,7 +19,7 @@ import java.io.File
  *   reliable runs, the seam-duplication totals and the unclean-seam counts
  *   (a FLAT curve is the stability-knob signature), plus the coordinate-
  *   descent winner: minimal mean err/100w, tie-break lower seam
- *   duplication, then closer to the provisional default.
+ *   duplication, then closer to the production default.
  */
 object CompareCommand {
 
@@ -50,15 +51,12 @@ object CompareCommand {
 
     private val gson = Gson()
 
-    /** The provisional defaults (the #126/#128 knob values) — winners tie-break towards them. */
-    val PROVISIONAL_DEFAULTS = mapOf<String, Any?>(
-        "axisK" to 0.65,
-        "qualityMin" to 10.0,
-        "axisC" to 100.0,
-        "marginKMs" to 150,
-        "sliceSeconds" to 21.0,
-        "searchPercent" to 30.0
-    )
+    /**
+     * The production defaults (read from [RunCommand.Knobs.production]) —
+     * winners tie-break towards them; no hardcoded second copy of the knobs
+     * (#129).
+     */
+    val DEFAULTS: Map<String, Any?> = RunCommand.Knobs.production().asMap()
 
     fun run(args: Args) {
         val dirs = resolveDirs(args)
@@ -173,8 +171,8 @@ object CompareCommand {
             println("no results carry knob '$knob'")
             return
         }
-        val default = PROVISIONAL_DEFAULTS[knob]
-        println("response curve for knob '$knob' (provisional default $default), ${rows.size} results")
+        val default = DEFAULTS[knob]
+        println("response curve for knob '$knob' (production default $default), ${rows.size} results")
         println()
         println("%-12s %5s %4s %9s %6s %8s".format("level", "runs", "rel", "err/100w", "ovl", "unclean"))
         var best: Triple<Double, Int, Double>? = null
@@ -209,7 +207,7 @@ object CompareCommand {
             println("winner: $knob=$bestLevel")
         } else {
             println()
-            println("NO reliable runs; keeping the provisional default $knob=$default")
+            println("NO reliable runs; keeping the production default $knob=$default")
         }
     }
 

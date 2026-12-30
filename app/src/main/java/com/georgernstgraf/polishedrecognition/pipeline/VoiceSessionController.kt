@@ -87,32 +87,28 @@ class VoiceSessionController(
     /**
      * #126 silence-quality axis: the multiplicative term k in `X = k·M + c`
      * (gain-invariant separation). Study-only knob — no Settings UI
-     * (the `:analyzer` CLI drives it).
-     * **PROVISIONAL default** ([FragmentPreparer.DEFAULT_AXIS_K]) — the
-     * #129 research pass on real audio determines the real value.
+     * (the `:analyzer` CLI drives it). FINAL default since #129
+     * ([FragmentPreparer.DEFAULT_AXIS_K]).
      */
     private val fragmentAxisK: Double = FragmentPreparer.DEFAULT_AXIS_K,
     /**
      * #126 silence-quality axis: the absolute anchor c in `X = k·M + c`,
      * 16-bit amplitude units (whisper/quiet-room). Study-only knob — no
-     * Settings UI (the `:analyzer` CLI drives it).
-     * **PROVISIONAL default** — #129 decides.
+     * Settings UI (the `:analyzer` CLI drives it). FINAL since #129.
      */
     private val fragmentAxisC: Double = FragmentPreparer.DEFAULT_AXIS_C,
     /**
      * #126: the cut's minimum distance from the best candidate's over-axis
      * edges, in milliseconds. Study-only knob — no Settings UI
-     * (the `:analyzer` CLI drives it).
-     * **PROVISIONAL default** — #129 decides.
+     * (the `:analyzer` CLI drives it). FINAL since #129.
      */
     private val fragmentMarginKMs: Int = FragmentPreparer.DEFAULT_MARGIN_K_MS,
     /**
      * #128 stitching gate: the minimum silence quality a seam must reach to
      * stay BARE (no pre-roll/prompt/trim) under [SeamPolicy.Q_GATE] —
      * stitch iff `Q < fragmentQualityMin`. Study-only knob — no Settings
-     * UI (the `:analyzer` CLI drives it). **PROVISIONAL default**
-     * ([FragmentPreparer.DEFAULT_QUALITY_MIN])
-     * — the #129 research pass on real audio determines the real value.
+     * UI (the `:analyzer` CLI drives it). FINAL default since #129
+     * ([FragmentPreparer.DEFAULT_QUALITY_MIN]).
      */
     private val fragmentQualityMin: Double = FragmentPreparer.DEFAULT_QUALITY_MIN,
     /**

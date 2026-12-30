@@ -10,10 +10,10 @@
 
 ## Group 1 — Dictation quality / research
 
-### 1. Finish seam-parameter research and pull real release defaults *(from #129/#130)*
+### 1. Finish seam-parameter research and pull real release defaults *(from #129/#130)* — DONE by #129 (2026-12-30)
 **What:** Run the measurement track from #129 to the end: collect own dictations on the OnePlus (raise the retention slider), evaluate with `:analyzer pull/scan`, derive the REAL `qualityMin` from a sick seam, adopt `axisK=0.75` as default — then replace the PROVISIONAL defaults (0.65/100/10.0) in a 1.6.x patch.
 **Benefit:** Measured instead of provisional parameters — the last open quality safeguard of the word-split protection (#130).
-**Effort:** Small — infrastructure is fully in place; purely a measurement + constant change. ☐
+**Effort:** Small — infrastructure is fully in place; purely a measurement + constant change. ☑ (closed by #129 on the natural-find path: defaults 0.75 / 100.0 / 20.0; the `bist-01` follow-up stays owner-gated)
 
 ### 2. STT model comparison on real dictations *(new)*
 **What:** One-off A/B run: play the same stored dictations through gregor `large-v3`, Groq and OpenRouter transcription (quality, speed, cost); document a recommendation.

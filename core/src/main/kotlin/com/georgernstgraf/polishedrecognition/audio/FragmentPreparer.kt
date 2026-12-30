@@ -144,32 +144,29 @@ class FragmentPreparer(
     /**
      * #126 silence-quality axis: the multiplicative term k in
      * `X = k·M + c` — gain-invariant separation (scales with the room/AGC
-     * together with M). **PROVISIONAL default** — the #129 research pass on
-     * real audio determines the real value.
+     * together with M). FINAL since #129.
      */
     private val axisK: Double = DEFAULT_AXIS_K,
     /**
      * #126 silence-quality axis: the absolute anchor c in `X = k·M + c`,
      * in 16-bit amplitude units — the only absolute element (whisper/
      * quiet-room: an axis threading under everything forces the best-effort
-     * path, arming stitching). **PROVISIONAL default** — #129 decides.
+     * path, arming stitching). FINAL since #129.
      */
     private val axisC: Double = DEFAULT_AXIS_C,
     /**
      * #126: the cut's minimum distance from the best candidate's over-axis
-     * edges, in milliseconds (quantized to 10-ms frames).
-     * **PROVISIONAL default** — #129 decides.
+     * edges, in milliseconds (quantized to 10-ms frames). FINAL since #129.
      */
     private val marginKMs: Int = DEFAULT_MARGIN_K_MS,
     /**
      * #128 stitching gate: the minimum silence quality a seam must reach to
      * stay BARE under [SeamPolicy.Q_GATE] — stitch iff `Q < qualityMin`
      * (strict; Q == qualityMin is good enough). 10-ms frame units, i.e. Q
-     * ≈ the minimum pause duration in frames. **PROVISIONAL default**
+     * ≈ the minimum pause duration in frames. FINAL since #129
      * ([DEFAULT_QUALITY_MIN]) — the #126 fixtures bracket it (solid pause
-     * Q ≈ 40 → bare, whisper threading Q ≈ 2.3 → stitch); the #129
-     * research pass on real audio determines the real value. Study-only
-     * knob — no Settings UI.
+     * Q ≈ 40 → bare, whisper threading Q ≈ 2.3 → stitch). Study-only knob —
+     * no Settings UI.
      */
     private val qualityMin: Double = DEFAULT_QUALITY_MIN,
     private val pollIntervalMs: Long = 500,
@@ -321,22 +318,24 @@ class FragmentPreparer(
             (DEFAULT_SEARCH_WINDOW_SECONDS * PCM_BYTES_PER_SECOND).toInt()
 
         /**
-         * #126 provisional axis defaults — PLACEHOLDERS until the #129
-         * research pass on real audio picks the real values (study knobs,
-         * no Settings UI).
+         * #126 silence-quality axis defaults — FINAL since #129 (the research
+         * pass on the opo-2026-11 corpus is measured; study knobs, no
+         * Settings UI): k = 0.75 adopted, c = 100.0 and K = 150 ms confirmed.
          */
-        const val DEFAULT_AXIS_K = 0.65
+        const val DEFAULT_AXIS_K = 0.75
         const val DEFAULT_AXIS_C = 100.0
         const val DEFAULT_MARGIN_K_MS = 150
 
         /**
-         * #128 provisional stitching-gate threshold — PLACEHOLDER until the
-         * #129 research pass on real audio picks the real value (study
-         * knob, no Settings UI). The #126 fixtures bracket it: a solid
-         * pause reads Q ≈ 40 (bare), the whisper-threading regime Q ≈ 2.3
-         * (stitch).
+         * #128 stitching-gate threshold — FINAL since #129 (study knob, no
+         * Settings UI). The k-consistent bracket over the anchored seams at
+         * axisK = 0.75 has a lower bound of 19.94 (the highest proven-damaged
+         * seam Q, including the conservative Q̂ of the unanchored OGG seams);
+         * the smallest candidate strictly above it is 20.0 (`Q < qualityMin`
+         * strict). The #126 fixtures still bracket it: a solid pause reads
+         * Q ≈ 40 (bare), the whisper-threading regime Q ≈ 2.3 (stitch).
          */
-        const val DEFAULT_QUALITY_MIN = 10.0
+        const val DEFAULT_QUALITY_MIN = 20.0
 
         /** Acoustic pre-roll (#117 round 2): 1 s of the previous fragment. */
         const val PRE_ROLL_SECONDS = 1.0

@@ -16,8 +16,9 @@ import java.io.File
  * 2. the **Q-scan** — every seam of every session with its
  *    `stitched` / `seamForced` / Q value, flagging seams below
  *    [qThreshold]. This is the #129 natural-find detector: real dictations
- *    whose seams fall below the provisional gate tell us where the real
- *    `qualityMin` boundary sits.
+ *    whose seams fall below the gate tell us where the real `qualityMin`
+ *    boundary sits (the default is the production gate,
+ *    `FragmentPreparer.DEFAULT_QUALITY_MIN`).
  */
 object ScanCommand {
 

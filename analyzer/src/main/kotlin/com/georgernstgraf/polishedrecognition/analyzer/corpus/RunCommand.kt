@@ -200,9 +200,9 @@ object RunCommand {
 
         companion object {
             /**
-             * The FROZEN production config: the #126/#128 provisional knob
-             * defaults (#129's winners already adopted where decided) plus
-             * the #124 slice model — 21 s slice, 30 % search window.
+             * The FROZEN production config: the final #126/#128 knob defaults
+             * (determined by #129) plus the #124 slice model — 21 s slice,
+             * 30 % search window.
              */
             fun production(): Knobs = Knobs(
                 axisK = FragmentPreparer.DEFAULT_AXIS_K,
