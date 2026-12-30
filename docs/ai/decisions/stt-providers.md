@@ -5,13 +5,20 @@ description: Endpoint configuration, model listing, prompts, failure classificat
 tags: [knowledge, decisions, stt-providers]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-30T00:25:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-29T06:40:00Z }
-sources: ["#206", "#214", "#224", "#278", "#215", "#338", "#332", "#346", "#347", "#349", "#350", "#352"]
+sources: ["#206", "#214", "#224", "#278", "#215", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355"]
 status: stable
 ---
 
 # Decisions — STT, LLM and Providers
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-30: #355 — the starting shape is learned → shipped default → richest
+
+- **Choice.** One pure function `SttLadderPolicy.startingShape(known: KnownSttShape, shipped: SttDefaultShape?): SttRequestShape` resolves both dimensions per dimension in the fixed order learned shape → shipped default → richest shape (`verbose_json` + prompt); `SttRequestRunner.startingShape(baseUrl, model)` exposes it. The runner starts from that shape (`response_format` from it; no prompt when the shape refuses the prompt); `FragmentTranscriber` and `JournalReplay` ask the same function for the prompt and drop their own knowledge parameters (the stitch seam gates stay). `SttLadderKnowledge.known(baseUrl, model)` is additive and reports per-dimension learned values (`null` = unknown); `learned()`/`promptRefused()` keep their #350 meaning. The shipped lookup is `SttDefaults` (final `:core` class, lazily loaded `shipped` from the classpath resource `com/georgernstgraf/polishedrecognition/stt-defaults.json`, `formatVersion == 1` only, tolerant parse catching every `Throwable`, keys and queries normalized by `:core` `BaseUrls`, never remote); the runner takes it as last constructor parameter `sttDefaults: SttDefaults = SttDefaults.shipped`, so the app and the analyzer inherit the defaults by construction (#358 reads the same class). **#354 bypass:** a runner built with empty knowledge and `SttDefaults(emptyMap())` resolves to the richest shape and ignores learned knowledge, stated in the KDoc and pinned by a test.
+- **Normalization.** `canonicalProviderUrl`/`normalizeBaseUrl` moved unchanged from `SettingsStore` into `:core` `config/BaseUrls`; `SettingsStore` delegates, existing tests pass unchanged, new `BaseUrlsTest` pins both in `:core`.
+- **Learning unchanged.** Knowledge is still written only on the 2xx-with-transcript branch for the dimension of the rung whose request succeeded; a run that succeeds from the shipped default learns nothing. `setSttModels` still clears the endpoint's entry, so the shipped default applies again after a refresh.
+- **Reason.** A measured default removes the known first-request 400s for providers the fingerprint sweep already tested, without a second hand-maintained table; per-dimension merging keeps a learned value from one dimension while the shipped default or the richest shape fills the other.
 
 ## 2026-12-29: #350 — wording-independent ladder, learn on success, persisted format+prompt knowledge
 
