@@ -14,6 +14,7 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
  * `reconstruct` (#149): rebuilds a CONTINUOUS session WAV from a post-#142
@@ -26,11 +27,15 @@ import kotlin.math.abs
  * upload (`upload_*`) carries the pre-roll in its head — cut the pre-roll
  * off so the piece aligns with the PCM-derived `startMs`/`endMs` boundaries.
  * WAV uploads use the recorded `preRollMs` (exact there); composed OGG
- * uploads **measure** the head instead (#129): Opus chaining leaves the
- * real decoded head ~20 ms longer than the recorded `preRollMs` (truncated
- * milliseconds + per-link encoder pre-skip), so cutting `preRollMs` would
- * put ~20 ms of pre-roll at the start of every stitched OGG piece and trim
- * the same amount of fragment audio off its end.
+ * uploads **measure** the head instead (#129): the recorded `preRollMs` is
+ * the Ogg granule estimate (980 ms for a 1000-ms pre-roll), and the decoded
+ * upload's fragment start sits ~20 ms later — cutting the record would
+ * leave ~20 ms of pre-roll at the start of every stitched OGG piece and trim
+ * the same amount of fragment audio off its end. The head is found by
+ * normalized cross-correlation against the tail of the previously aligned
+ * piece, with a tail-aware length estimate (`decoded − span − tail`) as the
+ * fallback for quiet seams; the piece is then normalized to its boundary
+ * span (decoder tail padding trimmed, a small Opus link end-trim restored).
  *
  * Strictness (owner decision, 2026-10-15): a bundle whose audio is
  * INCOMPLETE is discarded whole — a fragment with `sttError`, a missing
@@ -73,22 +78,45 @@ object ReconstructCommand {
 
     /**
      * Opus/OGG **decoder padding** is not missing audio (#129, measured
-     * 2026-11-12 on the opo corpus): the decoded piece is systematically
-     * LONGER than the recorded boundary span, in two exact classes —
-     * **+12.8 ms** for bare fragments (the encoder pads the last frame to a
-     * full frame) and **+30.7 ms** for composed `upload_*` pieces (the same
-     * padding PLUS the recorded `preRollMs` being truncated: 980 ms recorded
-     * vs ~997.9 ms of real head, leaving the residue in the piece). WAV
-     * pieces: 0 ms. Under the strict ±3 ms gate 7 of 10 #129 candidate
-     * sessions were discarded although nothing was missing — that strictness
-     * exists to catch DATA GAPS, not codec silence.
+     * 2026-12-30 on the 466 OGG fragments of the opo corpus): a decoded
+     * piece's length is quantized to the Opus frame grid (20 ms at 48 kHz).
+     * Bare fragments overshoot their boundary span by **+2.8 / +7.8 /
+     * +12.8 ms** (span mod 20 = 15 / 10 / 5 — the last frame is padded) or
+     * are short by **−2.2 ms** (span mod 20 = 0 — the encoder end-trim eats
+     * into the content); WAV pieces: 0 ms. Composed `upload_*` pieces, once
+     * the head is measured (the pre-roll link's own Ogg granule is short by
+     * ~20 ms and each chain link drops 2.2 ms at its end), carry a tail of
+     * **0.7–10.7 ms** or are short by **−4.3 ms**. Under the strict ±3 ms
+     * gate 7 of 10 #129 candidate sessions were discarded although nothing
+     * was missing — that strictness exists to catch DATA GAPS, not codec
+     * silence.
      *
      * A piece that OVERSHOOTS by at most this much is trimmed back to its
-     * boundary span (and noted); anything beyond stays fatal, and a piece that
-     * is SHORT is always fatal (a real gap). 40 ms = 20 ms pre-roll record
-     * truncation + 13 ms padding + 3 ms boundary rounding, rounded up.
+     * boundary span (and noted); anything beyond stays fatal. A codec piece
+     * that is SHORT by at most [CODEC_SHORTFALL_TOLERANCE_MS] is restored to
+     * the boundary span (noted) so the reconstructed PCM stays on the
+     * session timeline; anything shorter is fatal (a real gap). 40 ms
+     * leaves generous room for the measured ≤13 ms padding plus boundary
+     * rounding (the two links of a composed upload can each contribute).
      */
     private const val PADDING_TOLERANCE_MS = 40L
+
+    /**
+     * #129: Ogg link end-trim shortfall tolerance. Each Opus chain link
+     * drops 2.2 ms at its end (measured: −2.2 ms for bare pieces, −4.3 ms
+     * for the two links of a composed piece); 10 ms covers two links plus
+     * the ±3 ms boundary rounding and still rejects a real gap.
+     */
+    private const val CODEC_SHORTFALL_TOLERANCE_MS = 10L
+
+    /** #129 composed-OGG head measurement: correlation template length. */
+    private const val CORRELATION_TEMPLATE_MS = 400L
+    /** #129 composed-OGG head measurement: search radius around preRollMs. */
+    private const val CORRELATION_RADIUS_MS = 120L
+    /** #129: minimum normalized correlation to trust the waveform match. */
+    private const val CORRELATION_MIN_SCORE = 0.80
+    /** #129: correlation must agree with the length-based estimate within this. */
+    private const val CORRELATION_AGREEMENT_MS = 40L
 
     private val prettyGson = GsonBuilder().setPrettyPrinting().create()
 
@@ -189,6 +217,8 @@ object ReconstructCommand {
             val out = ByteArrayOutputStream()
             var maxDeltaBytes = 0L
             var prevEnd: Long? = null
+            var prevAligned: ByteArray? = null
+            val bareOggPaddingBytes = mutableListOf<Long>()
             for (f in fragments) {
                 val start = f.startMs ?: throw Discard("fragment ${f.index}: no startMs recorded")
                 val end = f.endMs ?: throw Discard("fragment ${f.index}: no endMs recorded")
@@ -237,7 +267,9 @@ object ReconstructCommand {
                     } else {
                         // #129: the composed OGG head is measured, not read from
                         // the truncated preRollMs (real head ~20 ms longer).
-                        val measure = measureComposedOggHead(pcm, recordedCut, expectedBytes)
+                        val measure = measureComposedOggHead(
+                            pcm, prevAligned, recordedCut, expectedBytes, medianOrZero(bareOggPaddingBytes)
+                        )
                         notes.add(
                             "fragment ${f.index}: composed OGG head measured at " +
                                 "%.1f ms (recorded preRollMs %.1f ms, method ${measure.method})"
@@ -256,25 +288,44 @@ object ReconstructCommand {
                     throw Discard("fragment ${f.index}: pre-roll cut ($cutBytes bytes) exceeds upload PCM (${pcm.size})")
                 }
                 val piece = pcm.copyOfRange(cutBytes.toInt(), pcm.size)
+                if (codecPadded && !name.startsWith("upload_")) {
+                    val pad = piece.size - expectedBytes
+                    if (pad in 0..(PADDING_TOLERANCE_MS * BYTES_PER_MS)) bareOggPaddingBytes.add(pad)
+                }
                 val allowedOverrun = if (codecPadded) PADDING_TOLERANCE_MS * BYTES_PER_MS else TOLERANCE_MS * BYTES_PER_MS
+                val allowedShortfall =
+                    if (codecPadded) CODEC_SHORTFALL_TOLERANCE_MS * BYTES_PER_MS else TOLERANCE_MS * BYTES_PER_MS
                 val rawDelta = piece.size - expectedBytes
-                if (rawDelta < -TOLERANCE_MS * BYTES_PER_MS || rawDelta > allowedOverrun) {
+                if (rawDelta < -allowedShortfall || rawDelta > allowedOverrun) {
                     throw Discard(
                         "fragment ${f.index}: piece ${piece.size / BYTES_PER_MS} ms ≠ boundary span " +
                             "${end - start} ms (Δ ${rawDelta / BYTES_PER_MS} ms beyond the " +
                             "±$TOLERANCE_MS ms tolerance" +
-                            (if (codecPadded) ", +$PADDING_TOLERANCE_MS ms codec padding" else "") + ")"
+                            (if (codecPadded) {
+                                ", +$PADDING_TOLERANCE_MS ms codec padding and " +
+                                    "−$CODEC_SHORTFALL_TOLERANCE_MS ms codec shortfall allowed"
+                            } else "") + ")"
                     )
                 }
-                // Overshoot inside the codec-padding window: trim the decoder's
-                // padded tail. The audio start is untouched, so the alignment holds.
-                val aligned = if (rawDelta > TOLERANCE_MS * BYTES_PER_MS) {
-                    notes.add(
-                        "fragment ${f.index}: trimmed ${rawDelta / BYTES_PER_MS} ms of Opus decoder padding"
-                    )
-                    piece.copyOfRange(0, expectedBytes.toInt())
-                } else {
-                    piece
+                // Normalize the piece to its boundary span: trim decoder tail
+                // padding, restore a small Opus link end-trim — the audio start
+                // (the measured head) is untouched, so the alignment holds.
+                val aligned = when {
+                    rawDelta > 0 -> {
+                        notes.add(
+                            "fragment ${f.index}: trimmed %.1f ms of Opus decoder padding"
+                                .format(rawDelta / BYTES_PER_MS.toDouble())
+                        )
+                        piece.copyOfRange(0, expectedBytes.toInt())
+                    }
+                    rawDelta < 0 && codecPadded -> {
+                        notes.add(
+                            "fragment ${f.index}: restored %.1f ms Opus link end-trim to the boundary span"
+                                .format(-rawDelta / BYTES_PER_MS.toDouble())
+                        )
+                        piece + ByteArray((expectedBytes - piece.size).toInt())
+                    }
+                    else -> piece
                 }
                 prevEnd?.let {
                     if (start != it) {
@@ -283,6 +334,7 @@ object ReconstructCommand {
                 }
                 maxDeltaBytes = maxOf(maxDeltaBytes, abs(aligned.size - expectedBytes))
                 out.write(aligned)
+                prevAligned = aligned
                 prevEnd = end
             }
 
@@ -316,32 +368,111 @@ object ReconstructCommand {
     internal data class HeadMeasure(val headBytes: Long, val method: String)
 
     /**
-     * Measures the real head of a composed OGG upload (#129, B2). The
-     * decoded upload is `[head][fragment][tail]`; the recorded `preRollMs`
-     * is truncated and misses the Opus link pre-skip (~20 ms in the opo
-     * corpus), so cutting the recorded value leaves ~20 ms of pre-roll at
-     * the piece start and trims the same amount off the fragment end.
+     * Measures the real head of a composed OGG upload (#129, B1). The
+     * decoded upload is `[head][fragment][codec tail]`. The recorded
+     * `preRollMs` is the Ogg granule estimate (980 ms for the device's
+     * 1000-ms pre-roll), so cutting it leaves ~20 ms of pre-roll at the
+     * piece start and trims the same amount off the fragment end. The
+     * upload's decoded duration is not a reliable substitute either: the
+     * two chained links leave a tail of 0.7–10.7 ms or cut −4.3 ms
+     * (measured on all 9 composed uploads of the opo corpus), so
+     * `decoded − span` is off by up to 10.7 ms.
      *
-     * The head is **length-based** (N12 — deep-pause seams, exactly where
-     * the natural finds live, make correlation poorly conditioned): the
-     * upload's decoded duration minus the recorded boundary span. In the
-     * opo corpus the composed upload's tail residue is ~0–1 ms (measured:
-     * 1000.69 ms for upload_000002 vs 1000 ms head; 995.69 ms for
-     * upload_000004 vs a 7040-ms span), so no tail-padding subtraction is
-     * needed: cutting `decoded − span` yields a piece of exactly the
-     * recorded span. A non-positive estimate keeps the recorded cut.
+     * The head is therefore **correlated**: the last
+     * [CORRELATION_TEMPLATE_MS] of the previously aligned piece is the audio
+     * that ends at this seam, and the upload's pre-roll carries the same
+     * audio ending at the true head — the candidate with the best normalized
+     * cross-correlation within [CORRELATION_RADIUS_MS] of the recorded cut
+     * is the measured head. The peak is validated by a minimum score
+     * ([CORRELATION_MIN_SCORE]) and by agreement with the tail-aware
+     * length-based estimate `decoded − span − bareTailPadding` within
+     * [CORRELATION_AGREEMENT_MS]. In deep-pause seams, where correlation is
+     * poorly conditioned (N12), or when no previous piece is available, that
+     * tail-aware length estimate is the fallback (bare-padding median of
+     * the same bundle; 0 when the bundle has none).
      */
     internal fun measureComposedOggHead(
         pcm: ByteArray,
+        prevAligned: ByteArray?,
         recordedCutBytes: Long,
-        spanBytes: Long
+        spanBytes: Long,
+        bareTailPaddingBytes: Long
     ): HeadMeasure {
-        val lengthBased = pcm.size.toLong() - spanBytes
-        return if (lengthBased in 1..pcm.size.toLong()) {
-            HeadMeasure(lengthBased, "length")
-        } else {
-            HeadMeasure(recordedCutBytes, "recorded-fallback")
+        val decoded = pcm.size.toLong()
+        val lengthBased = (decoded - spanBytes - bareTailPaddingBytes).coerceIn(0L, decoded)
+        if (prevAligned == null || prevAligned.size < 2 * BYTES_PER_MS) {
+            return HeadMeasure(lengthBased, "length")
         }
+        val templateBytes = minOf(
+            prevAligned.size.toLong(),
+            CORRELATION_TEMPLATE_MS * BYTES_PER_MS,
+            decoded
+        ).toInt() and -2
+        if (templateBytes < 32) return HeadMeasure(lengthBased, "length")
+        val prevOff = prevAligned.size - templateBytes
+        val radius = CORRELATION_RADIUS_MS * BYTES_PER_MS
+        val lowH = maxOf(recordedCutBytes - radius, templateBytes.toLong())
+        val highH = minOf(recordedCutBytes + radius, decoded)
+        if (lowH > highH) return HeadMeasure(lengthBased, "length")
+
+        fun sampleAt(buf: ByteArray, pos: Int): Double =
+            ((buf[pos + 1].toInt() shl 8) or (buf[pos].toInt() and 0xFF)).toShort().toDouble()
+
+        fun score(h: Long): Double {
+            val p = (h - templateBytes).toInt()
+            if (p < 0 || p + templateBytes > pcm.size) return -1.0
+            var dot = 0.0
+            var ea = 0.0
+            var eb = 0.0
+            var i = 0
+            while (i < templateBytes) {
+                val x = sampleAt(pcm, p + i)
+                val y = sampleAt(prevAligned, prevOff + i)
+                dot += x * y
+                ea += x * x
+                eb += y * y
+                i += 2
+            }
+            val denom = sqrt(ea * eb)
+            return if (denom <= 0.0) 0.0 else dot / denom
+        }
+
+        // Coarse scan (16 bytes = 0.5 ms), then refine around the best hit (2 bytes = 1 sample).
+        var bestH = lowH
+        var bestScore = -1.0
+        var h = lowH
+        while (h <= highH) {
+            val s = score(h)
+            if (s > bestScore) {
+                bestScore = s
+                bestH = h
+            }
+            h += 16
+        }
+        var refinedH = bestH
+        var refinedScore = bestScore
+        var r = maxOf(lowH, bestH - 16)
+        val rEnd = minOf(highH, bestH + 16)
+        while (r <= rEnd) {
+            val s = score(r)
+            if (s > refinedScore) {
+                refinedScore = s
+                refinedH = r
+            }
+            r += 2
+        }
+        val agrees = abs(refinedH - lengthBased) <= CORRELATION_AGREEMENT_MS * BYTES_PER_MS
+        return if (refinedScore >= CORRELATION_MIN_SCORE && agrees) {
+            HeadMeasure(refinedH, "correlation(%.2f)".format(refinedScore))
+        } else {
+            HeadMeasure(lengthBased, "length")
+        }
+    }
+
+    private fun medianOrZero(values: List<Long>): Long {
+        if (values.isEmpty()) return 0L
+        val sorted = values.sorted()
+        return sorted[sorted.size / 2]
     }
 
     /**

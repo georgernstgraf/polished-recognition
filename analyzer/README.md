@@ -357,12 +357,15 @@ fragment-size sweep and future sizing studies:
 - Tiling: fragments in index order; every composed `upload_*` carries the
   pre-roll in its head — cut it so the piece aligns with the PCM-derived
   `startMs`/`endMs` boundaries. WAV cuts the recorded `preRollMs` (exact
-  there); a composed OGG upload's head is **measured** (`decoded − span`,
-  #129): Opus link pre-skip leaves the real head ~20 ms longer than the
-  truncated `preRollMs`, and cutting the record would leave ~20 ms of
-  pre-roll at the piece start and trim it off the fragment end. A bare
-  `frag_*` upload (degraded composition) is copied whole — it does NOT
-  carry the head even though `preRollMs` is recorded.
+  there); a composed OGG upload's head is **measured** (#129): the recorded
+  `preRollMs` is the Ogg granule estimate (980 ms for a 1000-ms pre-roll),
+  and cutting it would leave ~20 ms of pre-roll at the piece start and trim
+  it off the fragment end. The head is found by normalized cross-correlation
+  against the tail of the previously aligned piece (validated peak), with a
+  tail-aware length estimate `decoded − span − bare tail padding` as the
+  fallback for quiet seams. A bare `frag_*` upload (degraded composition) is
+  copied whole — it does NOT carry the head even though `preRollMs` is
+  recorded.
 - Format detection is **per fragment** from the `uploadFile` extension —
   never from `provider.compressAudio` (a session-start snapshot that is
   legitimately wrong in the two designed mixed-bundle cases: the OGG→WAV
@@ -372,13 +375,16 @@ fragment-size sweep and future sizing studies:
 - **Strict gate (owner decision):** a bundle whose audio is incomplete —
   `sttError`, missing upload file, gap/overlap, or a piece deviating more
   than ±3 ms from its boundary span — is **discarded whole**. One exception
-  is codec padding, not missing audio (#129, measured 2026-11-12): a decoded
-  OGG piece is systematically longer than its span — **+12.8 ms** for bare
-  fragments (last Opus frame padded), WAV 0 ms; composed OGG pieces are cut
-  at their measured head and come out at their boundary span. An overshoot
-  up to **40 ms** is trimmed back to the span and noted; a SHORT piece is
-  always fatal. No splicing, no silence-fill; corpus material is never
-  silently glued.
+  is Opus frame quantization, not missing audio (#129, measured 2026-12-30):
+  a decoded OGG piece's length is quantized to the 20-ms Opus frame grid —
+  bare fragments overshoot by **+2.8 / +7.8 / +12.8 ms** or fall short by
+  **−2.2 ms**, WAV pieces are 0 ms, and composed OGG pieces cut at their
+  measured head carry a tail of **0.7–10.7 ms** or a **−4.3 ms** end-trim.
+  An overshoot up to **40 ms** is trimmed back to the span and noted; a
+  codec shortfall up to **10 ms** is restored to the span (noted) so the
+  timestamp alignment holds; a longer shortfall is always fatal (a real
+  gap). No splicing, no silence-fill; corpus material is never silently
+  glued.
 - Output: `wavs/<sessionId>.wav` (16 kHz mono s16le) + a manifest entry
   (class `reconstructed`, sha256, seconds — idempotent per path), so
   `analyzer run` consumes it like any corpus WAV. `--dry-run` validates

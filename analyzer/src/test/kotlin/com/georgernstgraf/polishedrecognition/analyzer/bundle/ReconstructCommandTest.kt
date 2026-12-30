@@ -242,6 +242,44 @@ class ReconstructCommandTest {
     }
 
     @Test
+    fun `the composed OGG head measurement finds a tailed upload head within 2 ms`() {
+        fun sample(i: Int): Int = ((i * 7919 + 104729) % 20_000 - 10_000)
+        fun pcmOf(ms: Int, sampleOffset: Int) = ByteArray(ms * 32) { b ->
+            val s = sample(sampleOffset + b / 2)
+            if (b % 2 == 0) (s and 0xFF).toByte() else ((s shr 8) and 0xFF).toByte()
+        }
+        val prevMs = 2000
+        val headMs = 1000
+        val spanMs = 1000
+        val tailMs = 15
+        val prev = pcmOf(prevMs, 0)
+        // Upload = last 1000 ms of the previous piece (pre-roll) + fragment + codec tail.
+        val upload = ByteArray((headMs + spanMs + tailMs) * 32)
+        System.arraycopy(prev, (prevMs - headMs) * 32, upload, 0, headMs * 32)
+        System.arraycopy(pcmOf(spanMs, prevMs * 16), 0, upload, headMs * 32, spanMs * 32)
+
+        val measured = ReconstructCommand.measureComposedOggHead(
+            upload, prev, recordedCutBytes = 980L * 32, spanBytes = spanMs * 32L,
+            bareTailPaddingBytes = 0L
+        )
+        assertThat(measured.method).startsWith("correlation")
+        assertThat(measured.headBytes / 32.0).isWithin(2.0).of(1000.0)
+
+        // Fallback without a previous piece: tail-aware length estimate.
+        val tailAware = ReconstructCommand.measureComposedOggHead(
+            upload, null, 980L * 32, spanMs * 32L, bareTailPaddingBytes = tailMs * 32L
+        )
+        assertThat(tailAware.method).isEqualTo("length")
+        assertThat(tailAware.headBytes / 32.0).isWithin(1e-9).of(1000.0)
+
+        // Without the tail estimate the length fallback is off by the tail.
+        val noTail = ReconstructCommand.measureComposedOggHead(
+            upload, null, 980L * 32, spanMs * 32L, bareTailPaddingBytes = 0L
+        )
+        assertThat(noTail.headBytes / 32.0).isWithin(1e-9).of(1015.0)
+    }
+
+    @Test
     fun `a composed OGG piece with a truncated preRollMs starts at the fragment start (no head residue)`() {
         assumeTrue(ffmpegAvailable)
         val corpus = newCorpus()
@@ -250,9 +288,9 @@ class ReconstructCommandTest {
 
         // Session PCM: fragment 0 is loud pseudo-noise; fragment 1 starts with
         // 200 ms of silence, then more noise. The real pre-roll head is 1000 ms
-        // but the record says 980 ms (Opus link pre-skip, #129). Cutting 980
-        // leaves 20 ms of fragment 0's noise at the start of the piece — the
-        // rendered regression is that the piece's first 10 ms must be silent.
+        // but the record says 980 ms (Ogg granule estimate, #129). The decoded
+        // composed upload also carries a 15-ms codec tail, so `decoded − span`
+        // would cut 15 ms too late — the head must be measured by correlation.
         val totalMs = 10_000
         val pcm = ByteArray(totalMs * 32)
         for (i in 0 until totalMs * 32 step 2) {
@@ -266,7 +304,7 @@ class ReconstructCommandTest {
         fun range(fromMs: Int, toMs: Int) = pcm.copyOfRange(fromMs * 32, toMs * 32)
 
         encodeOgg(WavWriter.write(range(0, 5000), 16_000), File(uploads, "frag_000000.ogg"))
-        val composed = range(4000, 5000) + range(5000, 10000) // 1000 ms head + fragment 1
+        val composed = range(4000, 5000) + range(5000, 10000) + ByteArray(15 * 32) // head + fragment + tail
         encodeOgg(WavWriter.write(composed, 16_000), File(uploads, "upload_000001.ogg"))
 
         val bundle = SessionBundle("20261107-1116-headres1")
@@ -289,7 +327,10 @@ class ReconstructCommandTest {
         val r = reconstruct(corpus).single()
 
         assertThat(r.kind).isEqualTo(ReconstructCommand.Kind.RECONSTRUCTED)
-        assertThat(r.notes.joinToString("\n")).contains("composed OGG head measured")
+        val notes = r.notes.joinToString("\n")
+        assertThat(notes).contains("composed OGG head measured")
+        assertThat(notes).contains("method correlation")
+        assertThat(notes).contains("Opus decoder padding")
         val aligned = r.pcm!!
         assertThat(aligned.size).isEqualTo(totalMs * 32)
         // The first 10 ms of fragment 1 must be silence (fragment 1 starts with
@@ -301,6 +342,37 @@ class ReconstructCommandTest {
             sum += s.toDouble() * s
         }
         assertThat(kotlin.math.sqrt(sum / 160.0)).isLessThan(500.0)
+        // Alignment: correlate a 200-ms noise segment against the original.
+        // A 15-ms length-based cut would shift the seam by 15 ms.
+        val center = 5300 * 32
+        val len = 200 * 32
+        val orig = pcm.copyOfRange(center, center + len)
+        fun sampleAt(buf: ByteArray, pos: Int): Int =
+            ((buf[pos + 1].toInt() shl 8) or (buf[pos].toInt() and 0xFF)).toShort().toInt()
+        var bestLag = 0
+        var bestScore = -Double.MAX_VALUE
+        for (lagBytes in -15 * 32..15 * 32 step 2) {
+            val start = center + lagBytes
+            if (start < 0 || start + len + 1 > aligned.size) continue
+            var dot = 0.0
+            var ea = 0.0
+            var eb = 0.0
+            var i = 0
+            while (i + 1 < len) {
+                val x = sampleAt(orig, i).toDouble()
+                val y = sampleAt(aligned, start + i).toDouble()
+                dot += x * y
+                ea += x * x
+                eb += y * y
+                i += 2
+            }
+            val score = dot / kotlin.math.sqrt(ea * eb)
+            if (score > bestScore) {
+                bestScore = score
+                bestLag = lagBytes
+            }
+        }
+        assertThat(kotlin.math.abs(bestLag / 32.0)).isAtMost(2.0)
     }
 
     // --- the strict gate: incomplete bundles are discarded whole ----------
