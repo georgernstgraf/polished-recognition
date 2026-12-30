@@ -13,8 +13,9 @@ import kotlin.system.exitProcess
  *
  * Common options (mirroring the harness parser): `--out DIR`, `--from DIR`,
  * `--csv FILE`, `--budget-usd 15.0`, `--timeout 120`, `--verbose`.
- * #367 (S5) adds the two offline generators `fingerprint --from-csv` and
- * `defaults`. `--self-test` is reserved for #356 S6.
+ * #365 (S3) adds the catalog-driven `matrix` sweep. #367 (S5) adds the two
+ * offline generators `fingerprint --from-csv` and `defaults`. `--self-test`
+ * is reserved for #356 S6.
  */
 object SttProbeCommand {
 
@@ -37,7 +38,9 @@ object SttProbeCommand {
         val print: (String) -> Unit = { println(it) },
         val printErr: (String) -> Unit = { System.err.println(it) },
         /** Raw stdout writer for the offline generators (`--out` omitted). */
-        val writeOut: (String) -> Unit = { System.out.print(it) }
+        val writeOut: (String) -> Unit = { System.out.print(it) },
+        /** Process seam for the fixture metadata (`ffprobe`) and ffmpeg. */
+        val runner: Runner = ProcessRunner()
     )
 
     fun run(args: Args) {
@@ -65,6 +68,7 @@ object SttProbeCommand {
         return when (sub) {
             "endpoints" -> EndpointsCommand.run(args, seams)
             "catalog" -> CatalogCommand.run(args, seams)
+            "matrix" -> MatrixCommand.run(args, seams)
             "snapshot" -> SnapshotCommand.run(args, seams)
             "fingerprint" -> FingerprintCommand.run(args, seams)
             "defaults" -> DefaultsCommand.run(args, seams)
@@ -85,6 +89,10 @@ object SttProbeCommand {
                      [--out DIR] [--budget-usd 15.0] [--timeout 120]
           catalog    OpenRouter/Groq model-catalog snapshots + pricing.json
                      [--out DIR] [--budget-usd 15.0] [--timeout 120]
+          matrix     catalog-driven capability matrix sweep (15 axes per model)
+                     --out DIR [--endpoint openrouter,groq] [--model M,...]
+                     [--axis A,...] [--budget-usd 15.0] [--timeout 120]
+                     [--verbose]
           snapshot   redacted CSV snapshot from all JSONL rows
                      --from DIR --csv FILE
           fingerprint

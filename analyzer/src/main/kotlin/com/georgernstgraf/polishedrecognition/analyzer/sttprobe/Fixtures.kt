@@ -3,6 +3,7 @@ package com.georgernstgraf.polishedrecognition.analyzer.sttprobe
 import com.georgernstgraf.polishedrecognition.audio.WavPcm
 import com.georgernstgraf.polishedrecognition.audio.WavWriter
 import com.georgernstgraf.polishedrecognition.pipeline.SttProbeAudio
+import java.nio.file.Files
 import java.nio.file.Path
 
 /** Audio fixture metadata (port of `fixture_info`). */
@@ -121,6 +122,94 @@ object Fixtures {
         contentType: String,
         path: Path? = null
     ): FixtureInfo = FixtureInfo(key, path, data, data.size, durationS, filename, contentType)
+
+    /**
+     * Port of `fixture_paths`: the external matrix/limits input fixtures under
+     * `<out>/audio/` (espeak-ng + ffmpeg provenance; never committed).
+     */
+    fun fixturePaths(outDir: Path): Map<String, Path> {
+        val audioDir = outDir.resolve("audio")
+        return linkedMapOf(
+            "wav" to audioDir.resolve("clip_3s.wav"),
+            "wav48" to audioDir.resolve("clip_3s_48k.wav"),
+            "ogg" to audioDir.resolve("clip_3s.ogg"),
+            "mp3" to audioDir.resolve("clip_3s.mp3"),
+            "bad" to audioDir.resolve("bad.wav")
+        )
+    }
+
+    /**
+     * Port of `require_fixtures`: the five external input fixtures must exist;
+     * throws with the harness message naming every missing path.
+     */
+    fun requireFixtures(outDir: Path): Map<String, Path> {
+        val paths = fixturePaths(outDir)
+        val missing = paths.values.filter { !Files.exists(it) }.map { it.toString() }
+        if (missing.isNotEmpty()) {
+            throw IllegalStateException(
+                "${Providers.PROG}: missing audio fixtures: ${missing.joinToString(", ")} " +
+                    "(build them under ${outDir.resolve("audio")} first)"
+            )
+        }
+        return paths
+    }
+
+    /** Port of `ogg_duration`: ffprobe when available, else null (never throws). */
+    fun oggDuration(path: Path, runner: Runner = ProcessRunner()): Double? {
+        val result = runner.run(
+            listOf(
+                "ffprobe", "-v", "error", "-show_entries", "format=duration",
+                "-of", "csv=p=0", path.toString()
+            ),
+            timeoutSeconds = 60
+        )
+        if (result.exit == 0) return result.stdout.trim().toDoubleOrNull()
+        return null
+    }
+
+    /**
+     * Port of `fixture_info` over the external fixture files: bytes plus the
+     * duration (WAV header for `wav`/`wav48`, ffprobe for `ogg`, null else).
+     */
+    fun fixtureInfoFromPaths(
+        paths: Map<String, Path>,
+        key: String,
+        runner: Runner = ProcessRunner()
+    ): FixtureInfo {
+        val path = paths.getValue(key)
+        val media = MatrixCells.FIXTURE_MEDIA.getValue(key)
+        val data = Files.readAllBytes(path)
+        val duration: Double? = when (key) {
+            "wav", "wav48" -> wavDurationOfFile(path, data)
+            "ogg" -> oggDuration(path, runner)
+            else -> null
+        }
+        return FixtureInfo(key, path, data, data.size, duration, media.first, media.second)
+    }
+
+    private fun wavDurationOfFile(path: Path, data: ByteArray): Double {
+        if (data.size < 12 ||
+            String(data, 0, 4, Charsets.US_ASCII) != "RIFF" ||
+            String(data, 8, 4, Charsets.US_ASCII) != "WAVE"
+        ) {
+            throw IllegalStateException("${Providers.PROG}: $path is not a WAV file")
+        }
+        var pos = 12
+        var byteRate: Int? = null
+        var dataSize = data.size - 44
+        while (pos + 8 <= data.size) {
+            val chunkId = String(data, pos, 4, Charsets.US_ASCII)
+            val chunkSize = le32(data, pos + 4)
+            if (chunkId == "fmt ") byteRate = le32(data, pos + 16)
+            if (chunkId == "data") {
+                dataSize = minOf(chunkSize, data.size - pos - 8)
+                break
+            }
+            pos += 8 + chunkSize + (chunkSize and 1)
+        }
+        val rate = byteRate ?: throw IllegalStateException("${Providers.PROG}: no byte rate in $path")
+        return dataSize.toDouble() / rate.toDouble()
+    }
 
     private fun le32(buf: ByteArray, offset: Int): Int =
         (buf[offset].toInt() and 0xFF) or

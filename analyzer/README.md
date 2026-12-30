@@ -493,11 +493,13 @@ Host requirements for the scheduled run: a JVM 21 on `PATH`/`JAVA_HOME` for
 line in `docs/ai/STATE.md` (wiring date + 3 months): prove the run reported
 something useful or delete it.
 
-### `stt-probe` — probe harness commands (#356 S2 / #364, S5 / #367)
+### `stt-probe` — probe harness commands (#356 S2 / #364, S3 / #365, S5 / #367)
 
 ```bash
 analyzer stt-probe endpoints [--out DIR] [--budget-usd 15.0] [--timeout 120] [--verbose]
 analyzer stt-probe catalog   [--out DIR] [--budget-usd 15.0] [--timeout 120] [--verbose]
+analyzer stt-probe matrix    --out DIR [--endpoint openrouter,groq] [--model M,...]
+                             [--axis A,...] [--budget-usd 15.0] [--timeout 120] [--verbose]
 analyzer stt-probe snapshot  --from DIR --csv FILE
 analyzer stt-probe fingerprint --from-csv CSV [--out TSV]
 analyzer stt-probe defaults  --date YYYY-MM-DD [--baseline TSV] [--out FILE]
@@ -505,14 +507,17 @@ analyzer stt-probe defaults  --date YYYY-MM-DD [--baseline TSV] [--out FILE]
 
 The subcommands of the former Python harness (`scripts/stt-probe/probe_stt.py`,
 still present until #356 S6), ported onto the shared `analyzer/.../analyzer/sttprobe/`
-engine (S1 `Providers`, `Auth`, `ProbeHttp`, `ProbeRecords`, `Fixtures`). No paid
-requests: `endpoints` and `catalog` are free probes/snapshots; `snapshot`,
-`fingerprint --from-csv` and `defaults` are offline (no network, no credential access).
+engine (S1 `Providers`, `Auth`, `ProbeHttp`, `ProbeRecords`, `Fixtures`, `MatrixCells`).
+No paid requests in tests: `endpoints` and `catalog` are free probes/snapshots;
+`snapshot`, `fingerprint --from-csv` and `defaults` are offline (no network, no
+credential access); `matrix` is the budget-capped paid sweep (never run live in
+verification).
 
 | Subcommand | What it does | Output |
 |---|---|---|
 | `endpoints` | per provider in the auth file (all providers in auth order / `PROVIDER_ORDER`): mandatory positive control `GET {base}/models`, then the structurally invalid `POST {base}/audio/transcriptions` (empty body, `text/plain`); OAuth entries are single-shot (probe only after a 200 control, never retried/re-sent); free existence labels `exists` / `no endpoint` / `unclear (...)` / `not checked (...)` / `not measured (no key)` | `<out>/endpoints.jsonl` (+ `ledger.json`), one print line per probed provider |
 | `catalog` | snapshots OpenRouter `/audio/transcriptions/models` and `/models?output_modalities=transcription` (incl. `pricing.prompt`/`pricing.completion` → `pricing.json`) and Groq `/models`; credential-less providers are skipped | `<out>/catalog/<name>.json` (`retrievedAt`, `url`, `httpStatus`, `itemCount`, `label`, `body`; redacted-text body fallback), `<out>/pricing.json`, `<out>/catalog.jsonl` |
+| `matrix` | catalog-driven capability-matrix sweep: 15 axes × model. Model sets: OpenRouter from the `catalog` snapshot `openrouter_models_output_modalities_transcription.json` (cheapest first), Groq whisper-family models from `catalog/groq_models.json` (built-in `whisper-large-v3-turbo`, `whisper-large-v3` fallback); non-catalog endpoints sweep the explicit `--model` list (skipped without one); `--model` restricts catalog endpoints, `--axis` restricts the cells. OpenRouter `format_ogg`/`error_bad_format` use the catalog-derived `response_format` (`verbose_json` unless only `json` is accepted). Pre-request budget check (`--budget-usd`, default 15.0; estimates from `pricing.json` + Groq per-second prices, `$0.01/s` fallback), budget-stopped rows `not measured (budget)` (no request), per-endpoint `error_unknown_model` cell (`probe-no-such-model-332`), JSONL rows with `params`/`format`/`bytes`/`durationS`/`responseFields`/`errorClass`/cost+source and central redaction | `<out>/matrix.jsonl` + `<out>/ledger.json`, print lines (`matrix <provider>: N models x M axes`, budget stop, `matrix done: …`); `--verbose` prints one line per cell |
 | `snapshot` | reads every `*.jsonl` in `--from` in sorted file order and writes one CSV row per parsed record (`CSV_COLUMNS` header, LF endings) | the `--csv` file; prints `snapshot: <n> rows -> <csv>` |
 | `fingerprint --from-csv` | offline semantic fingerprint from the measurement CSV: skip list (`catalog`, `limit_duration*`, `limit_bytes*`), canonical tuple per `(provider, model, axis)`, identical duplicates collapse, conflicting duplicates keep the lexicographically greatest tuple, sorted keys/fields, `appRelevant` column | the deterministic TSV (`FINGERPRINT_COLUMNS` header, LF, trailing LF) into `--out`, stdout when `--out` is omitted |
 | `defaults` | offline shipped STT defaults derived from the parsed fingerprint: only `baseline_verbose` / `response_format_json` / `param_prompt`; skip `:batch` models, `probe-no-such-model-332` and provider-level keys; `responseFormat` (`verbose_json`, or `json` on verbose refusal + accepted json) and `prompt` (`true`/`false`) rules, unproven = unknown/omitted; normalized base URLs via `BaseUrls.normalizeBaseUrl`; `fingerprintDate` on every entry | JSON `{"formatVersion": 1, "entries": {...}}` (sorted keys, indent 2, `ensure_ascii`, trailing LF) into `--out`, stdout when `--out` is omitted; `--baseline` defaults to `scripts/stt-probe/fingerprint.tsv` |
@@ -521,6 +526,17 @@ requests: `endpoints` and `catalog` are free probes/snapshots; `snapshot`,
 `--from` to the same default; `--budget-usd` default 15.0; `--timeout` default 120 s (the
 endpoint control and its invalid POST use the 30 s control timeout); `--verbose` is
 accepted. `--self-test` is reserved for #356 S6.
+
+`matrix` reads the catalog step's artefacts (`catalog/*.json`, `pricing.json`) — run
+`analyzer stt-probe catalog` into the same `--out` first; without the OpenRouter
+snapshot it exits 2 with the harness message `run the catalog subcommand first (<path>
+missing)` (a missing `groq_models.json` falls back to the two built-in whisper models).
+Its inputs are the **external** fixture contract under `<out>/audio/` — `clip_3s.wav`,
+`clip_3s_48k.wav`, `clip_3s.ogg`, `clip_3s.mp3` and `bad.wav` (built outside the tool
+with espeak-ng + ffmpeg, documented in `scripts/stt-probe/README.md`; never committed
+and never built here). Missing fixtures abort before any network call with `missing
+audio fixtures: <paths> (build them under <out>/audio first)`. Like the harness, a
+missing/invalid credential file or a missing OpenRouter catalog snapshot exits 2.
 
 `defaults` requires `--date YYYY-MM-DD` (validated as a real calendar date) and exits 2
 with a `defaults:` message on stderr for a missing/malformed date, missing/malformed

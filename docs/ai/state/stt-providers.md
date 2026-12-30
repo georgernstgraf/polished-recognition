@@ -5,13 +5,21 @@ description: Failure classification, uploads, provider behaviour.
 tags: [knowledge, state, stt-providers]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-30T20:00:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-30T20:00:00Z }
-sources: ["#206", "#153", "#224", "#215", "#337", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355", "#353", "#354", "#356", "#363", "#364", "#367"]
+sources: ["#206", "#153", "#224", "#215", "#337", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355", "#353", "#354", "#356", "#363", "#364", "#365", "#367"]
 status: stable
 ---
 
 # Project State — STT, LLM and Providers
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #356 — Sweep 2: `stt-probe matrix` — catalog-driven capability matrix, Kotlin port (#365 S3) (2026-12-30, implemented)
+
+- **Code (`:analyzer` sttprobe, no app code, no Gradle/dependency change):** new `MatrixCommand.kt` (port of `cmd_matrix`: `model_order` from `catalog/openrouter_models_output_modalities_transcription.json` cheapest first, `groq_model_order` with whisper filter and built-in fallback, non-catalog endpoints sweep the explicit `--model` list or skip, `--model` filter for catalog endpoints, `--axis` filter over the 15 S1 `MatrixCells`, OpenRouter `limit_response_format` override on `format_ogg`/`error_bad_format`, catalog response-format cell params, pre-request budget check with `not measured (budget)` rows and the per-endpoint `error_unknown_model` cell on `probe-no-such-model-332`, `matrix_cell_record` + `matrix.jsonl` + ledger, verbose lines; errors exit 2 with the harness message). Additive engine use: `Fixtures.fixturePaths`/`requireFixtures`/`fixtureInfoFromPaths`/`oggDuration` (external `<out>/audio/clip_3s.{wav,48k.wav,ogg,mp3}` + `bad.wav` contract, ffprobe for OGG duration), `SttProbeCommand.Seams.runner` seam, `matrix` dispatch + usage in `SttProbeCommand.kt`/`Main.kt`.
+- **Owner-veto default recorded in #365:** the external input-fixture contract stays (fixtures built outside with espeak-ng + ffmpeg, never committed); no fixture-builder command added. Absent fixtures abort before network/auth with the harness `missing audio fixtures: … (build them under <out>/audio first)`.
+- **Parity note:** the missing-fixture/missing-catalog errors print the harness message but exit 2 (the Kotlin stt-probe error convention; Python `SystemExit(str)` exits 1).
+- **Tests:** new `MatrixCommandTest` 12 (usage listing, missing + partial fixtures before any network, OpenRouter catalog ordering incl. infinite-price tie and unknown-model cell record shape, `--model` filter preserving catalog order, Groq whisper catalog order + fallback, non-catalog endpoint skip/explicit model, `encoding_json` base64 `input_audio` JSON body, response-format override `json` vs `verbose_json` + defaults, budget-stop rows without any request, missing OpenRouter snapshot abort, credential-less provider skip, central errorText redaction). `:analyzer` forced green (`--rerun-tasks`).
+- **Docs:** `analyzer/README.md` `stt-probe` section extended (matrix command line, inputs/catalog prerequisite, outputs, budget flag, external fixture contract). S4/S6 follow.
 
 ## #356 — Sweep 2: `stt-probe fingerprint --from-csv` + `defaults` + byte-identical re-pin (#367 S5) (2026-12-30, implemented)
 
