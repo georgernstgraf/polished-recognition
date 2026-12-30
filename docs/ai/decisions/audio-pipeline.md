@@ -22,7 +22,7 @@ Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this
 - **Analyzer:** new `qrecompute` command and the composed-OGG head measurement in `reconstructBundle` (correlation against the tail of the previously aligned piece with a validated peak, tail-aware length fallback `decoded − span − bare tail padding`; codec pieces normalized to the boundary span — tail padding trimmed, ≤ 10 ms Opus link end-trim restored); the anchor pre-filter uses the named M tolerance plus a 10 % one-frame margin; `CompareCommand` now reads the production defaults from `RunCommand.Knobs.production().asMap()` (no hardcoded copy).
 - **Track A `bist-01`:** a separate owner-gated follow-up issue (owner recordings in `corpora/bist-01/raw/` → `./build.sh` → sweeps); not a sub-issue of #130, does not block #129.
 - **Closing:** #129 stays OPEN with `owner-verdict` + tester checklist (non-blocking device check); when the owner confirms or the weekly janitor closes #129 after 30 days, #130 closes right after with a referencing comment.
-- **Verification:** see [state/audio-pipeline.md](state/audio-pipeline.md) ("#129 FINAL").
+- **Verification:** see [state/audio-pipeline.md](../state/audio-pipeline.md) ("#129 FINAL").
 
 ## 2026-12-23: #327 — Ducking opt-in in the Advanced Settings, default stays a hard pause
 
