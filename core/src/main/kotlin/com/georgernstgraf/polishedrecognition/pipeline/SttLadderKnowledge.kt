@@ -58,6 +58,14 @@ interface SttLadderKnowledge {
 
     /** Records that this endpoint+model pair refuses the prompt. */
     fun rememberPromptRefused(baseUrl: String, model: String)
+
+    /**
+     * #354: replaces BOTH learned dimensions in one write — the endpoint
+     * test's confirmed success. Deliberately has no default body: an
+     * implementation merging into [rememberFormat]/[rememberPromptRefused]
+     * could never clear a stored prompt refusal.
+     */
+    fun rememberShape(baseUrl: String, model: String, shape: LearnedSttShape)
 }
 
 /**
@@ -96,5 +104,10 @@ class InMemorySttLadderKnowledge : SttLadderKnowledge {
         entries.compute(key) { _, old ->
             (old ?: KnownSttShape()).copy(promptRefused = true)
         }
+    }
+
+    override fun rememberShape(baseUrl: String, model: String, shape: LearnedSttShape) {
+        entries[SttLadderPolicy.cacheKey(baseUrl, model)] =
+            KnownSttShape(shape.responseFormat, shape.promptRefused)
     }
 }

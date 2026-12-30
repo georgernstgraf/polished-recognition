@@ -89,6 +89,47 @@ class SttRequestRunnerTest {
     private fun failureOf(result: Result<SttRequestRunner.RunResult>): SttRequestRunner.SttRequestException =
         result.exceptionOrNull() as SttRequestRunner.SttRequestException
 
+    /** #354: records every knowledge interaction (reads through `known`/`learned`, writes). */
+    private class RecordingKnowledge(
+        initial: KnownSttShape = KnownSttShape()
+    ) : SttLadderKnowledge {
+        var state: KnownSttShape = initial
+        val knownCalls = mutableListOf<String>()
+        val learnedCalls = mutableListOf<String>()
+        val writes = mutableListOf<String>()
+
+        override fun learned(baseUrl: String, model: String): LearnedSttShape {
+            learnedCalls += "$baseUrl|$model"
+            return LearnedSttShape(
+                responseFormat = state.responseFormat ?: SttRequestShape.VERBOSE_JSON,
+                promptRefused = state.promptRefused ?: false
+            )
+        }
+
+        override fun known(baseUrl: String, model: String): KnownSttShape {
+            knownCalls += "$baseUrl|$model"
+            return state
+        }
+
+        override fun promptRefused(baseUrl: String, model: String): Boolean =
+            state.promptRefused ?: false
+
+        override fun rememberFormat(baseUrl: String, model: String, responseFormat: String) {
+            writes += "format:$responseFormat"
+            state = state.copy(responseFormat = responseFormat)
+        }
+
+        override fun rememberPromptRefused(baseUrl: String, model: String) {
+            writes += "prompt"
+            state = state.copy(promptRefused = true)
+        }
+
+        override fun rememberShape(baseUrl: String, model: String, shape: LearnedSttShape) {
+            writes += "shape:${shape.responseFormat}:${shape.promptRefused}"
+            state = KnownSttShape(shape.responseFormat, shape.promptRefused)
+        }
+    }
+
     private fun mockStt(response: Response<SttResponse>) {
         val call = mockk<Call<SttResponse>>()
         every { call.execute() } returns response
@@ -1623,6 +1664,11 @@ class SttRequestRunnerTest {
                     writes += "prompt"
                     delegate.rememberPromptRefused(baseUrl, model)
                 }
+
+                override fun rememberShape(baseUrl: String, model: String, shape: LearnedSttShape) {
+                    writes += "shape"
+                    delegate.rememberShape(baseUrl, model, shape)
+                }
             }
             val sent = mockSttRecording(
                 errorWithBody(400, "bad request"),
@@ -2042,4 +2088,119 @@ class SttRequestRunnerTest {
         assertThat(prefixed.promptRefused).isTrue()
         assertThat(prefixed.atBottomRung).isTrue()
     }
+
+    // ---- #354: the optional pinned shape on run -------------------------------
+
+    @Test
+    fun `a pinned shape on a 400 terminal makes exactly one request and writes no knowledge`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = RecordingKnowledge()
+            val sent = mockSttRecording(errorWithBody(400, "bad request"))
+
+            val result = runner(knowledge).run(
+                wavFile(), config,
+                prompt = "context tail",
+                pinnedShape = SttRequestShape(SttRequestShape.VERBOSE_JSON, prompt = true)
+            )
+
+            assertThat(result.isFailure).isTrue()
+            val failure = failureOf(result)
+            assertThat(failure.failure).isEqualTo(SttFailure.TERMINAL)
+            assertThat(failure.httpCode).isEqualTo(400)
+            assertThat(sent).hasSize(1)
+            assertThat(sent.single().responseFormat).isEqualTo("verbose_json")
+            assertThat(sent.single().prompt).isEqualTo("context tail")
+            assertThat(delays).isEmpty()
+            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+            assertThat(knowledge.writes).isEmpty()
+            assertThat(knowledge.knownCalls).isEmpty()
+            assertThat(knowledge.learnedCalls).isEmpty()
+        }
+
+    @Test
+    fun `a pinned shape on a 200 succeeds and writes no knowledge`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = RecordingKnowledge()
+            val sent = mockSttRecording(success())
+
+            val result = runner(knowledge).run(
+                wavFile(), config,
+                prompt = "context tail",
+                pinnedShape = SttRequestShape(SttRequestShape.JSON, prompt = false)
+            )
+
+            assertThat(result.isSuccess).isTrue()
+            assertThat(result.getOrThrow().promptRefused).isFalse()
+            assertThat(sent.single().responseFormat).isEqualTo("json")
+            assertThat(sent.single().prompt).isNull()
+            assertThat(knowledge.writes).isEmpty()
+            assertThat(knowledge.knownCalls).isEmpty()
+            assertThat(knowledge.learnedCalls).isEmpty()
+        }
+
+    @Test
+    fun `pinnedShape null keeps the #355 starting shape and ladder behaviour`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = RecordingKnowledge()
+            val sent = mockSttRecording(errorWithBody(400, "bad request"), success())
+
+            val result = runner(knowledge).run(wavFile(), config, prompt = "context tail")
+
+            assertThat(result.isSuccess).isTrue()
+            assertThat(sent.map { it.responseFormat })
+                .containsExactly("verbose_json", "json").inOrder()
+            assertThat(sent.map { it.prompt })
+                .containsExactly("context tail", "context tail").inOrder()
+            assertThat(knowledge.writes).containsExactly("format:json")
+            assertThat(knowledge.knownCalls).hasSize(1)
+        }
+
+    @Test
+    fun `a pinned shape beats learned knowledge and shipped defaults in both dimensions`() =
+        kotlinx.coroutines.runBlocking {
+            // Knowledge says json; the shipped default says json AND refuses the prompt.
+            val knowledge = RecordingKnowledge(
+                KnownSttShape(responseFormat = SttRequestShape.JSON, promptRefused = null)
+            )
+            val defaults = defaultsFor(
+                responseFormat = SttRequestShape.JSON,
+                promptRefused = true
+            )
+
+            // Dimension 1: pinned verbose_json + pinned prompt beats both.
+            val firstSent = mockSttRecording(errorWithBody(400, "bad request"))
+            val steps = mutableListOf<SttRequestRunner.Step>()
+            val first = runner(knowledge, sttDefaults = defaults).run(
+                wavFile(), config,
+                prompt = "context tail",
+                onStep = { steps.add(it) },
+                pinnedShape = SttRequestShape(SttRequestShape.VERBOSE_JSON, prompt = true)
+            )
+
+            assertThat(first.isFailure).isTrue()
+            assertThat(failureOf(first).failure).isEqualTo(SttFailure.TERMINAL)
+            assertThat(firstSent).hasSize(1)
+            assertThat(firstSent.single().responseFormat).isEqualTo("verbose_json")
+            assertThat(firstSent.single().prompt).isEqualTo("context tail")
+            assertThat(steps).isEmpty()
+            assertThat(knowledge.writes).isEmpty()
+            assertThat(knowledge.knownCalls).isEmpty()
+            assertThat(knowledge.learnedCalls).isEmpty()
+            assertThat(knowledge.state)
+                .isEqualTo(KnownSttShape(SttRequestShape.JSON, promptRefused = null))
+
+            // Dimension 2: pinned prompt=false sends no prompt part even with a prompt string.
+            val secondSent = mockSttRecording(success())
+            val second = runner(knowledge, sttDefaults = defaults).run(
+                wavFile("b.wav"), config,
+                prompt = "context tail",
+                pinnedShape = SttRequestShape(SttRequestShape.VERBOSE_JSON, prompt = false)
+            )
+
+            assertThat(second.isSuccess).isTrue()
+            assertThat(secondSent.single().responseFormat).isEqualTo("verbose_json")
+            assertThat(secondSent.single().prompt).isNull()
+            assertThat(knowledge.writes).isEmpty()
+            assertThat(knowledge.knownCalls).isEmpty()
+        }
 }

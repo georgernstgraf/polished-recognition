@@ -289,6 +289,23 @@ class SttLadderPolicyTest {
         ).isEqualTo(SttRequestShape(SttRequestShape.VERBOSE_JSON, false))
     }
 
+    // ---- #354: the one refusal predicate --------------------------------------
+
+    @Test
+    fun `isRefusal is true only for an HTTP 400 classified TERMINAL`() {
+        assertThat(SttLadderPolicy.isRefusal(400, SttFailure.TERMINAL)).isTrue()
+        assertThat(SttLadderPolicy.isRefusal(400, SttFailure.BUDGET)).isFalse()
+        assertThat(SttLadderPolicy.isRefusal(400, SttFailure.TRANSIENT)).isFalse()
+        assertThat(SttLadderPolicy.isRefusal(400, SttFailure.AUTH)).isFalse()
+        assertThat(SttLadderPolicy.isRefusal(400, SttFailure.PROTOCOL)).isFalse()
+        assertThat(SttLadderPolicy.isRefusal(400, SttFailure.OFFLINE)).isFalse()
+        assertThat(SttLadderPolicy.isRefusal(400, SttFailure.LOCAL_NETWORK)).isFalse()
+        assertThat(SttLadderPolicy.isRefusal(401, SttFailure.TERMINAL)).isFalse()
+        assertThat(SttLadderPolicy.isRefusal(413, SttFailure.TERMINAL)).isFalse()
+        assertThat(SttLadderPolicy.isRefusal(null, SttFailure.TERMINAL)).isFalse()
+        assertThat(SttLadderPolicy.isRefusal(null, SttFailure.OFFLINE)).isFalse()
+    }
+
     @Test
     fun `partially known dimensions merge with the shipped default per dimension`() {
         assertThat(

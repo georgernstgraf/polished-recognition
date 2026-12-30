@@ -835,6 +835,17 @@ class SettingsStore(
         rememberLadderEntry(baseUrl, model) { it.copy(promptRefused = true) }
     }
 
+    /**
+     * #354: replaces BOTH learned dimensions in one persisted write — the
+     * endpoint test's confirmed success.
+     */
+    @Synchronized
+    override fun rememberShape(baseUrl: String, model: String, shape: LearnedSttShape) {
+        rememberLadderEntry(baseUrl, model) {
+            StoredLadderEntry(shape.responseFormat, shape.promptRefused)
+        }
+    }
+
     /** Read-modify-write of one dimension of one `(baseUrl, model)` entry. */
     private fun rememberLadderEntry(
         baseUrl: String,

@@ -1,3 +1,5 @@
+import org.gradle.language.jvm.tasks.ProcessResources
+
 // #146: shared pure-JVM module — the transcription/audio/API core both :app
 // and :analyzer compile against. Package names are UNCHANGED from :app so
 // :app keeps its imports; :analyzer compiles the REAL production sources.
@@ -32,6 +34,18 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("io.mockk:mockk:1.14.4")
     testImplementation("com.google.truth:truth:1.4.4")
+}
+
+// #354: package the ONE committed STT audio probe as a Java resource — the
+// files stay at scripts/stt-probe/audio/ (#347), never copied into a second
+// committed copy. The input directory is resolved at configuration time so
+// the task stays configuration-cache safe.
+tasks.named<ProcessResources>("processResources") {
+    val probeDir = rootProject.file("scripts/stt-probe/audio")
+    from(probeDir) {
+        include("probe.wav", "probe.ogg")
+        into("com/georgernstgraf/polishedrecognition/stt-probe")
+    }
 }
 
 tasks.withType<Test> {

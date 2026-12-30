@@ -376,7 +376,18 @@ class SttRequestRunner(
          * reports nothing: the live fragment path passes one, the journal
          * replay and the batch path do not (AFK decision 3).
          */
-        onStep: ((Step) -> Unit)? = null
+        onStep: ((Step) -> Unit)? = null,
+        /**
+         * #354: optional pinned request shape. When given, this call sends
+         * EXACTLY that shape — `response_format` from
+         * [SttRequestShape.responseFormat], the `prompt` part only when
+         * [SttRequestShape.prompt] is true (a passed [prompt] is dropped
+         * otherwise) — whatever is learned or shipped: [startingShape] is not
+         * consulted, the ladder decision ([SttLadderPolicy.next]) is skipped
+         * and no knowledge is written. `null` (the default) keeps the #355
+         * starting-shape and ladder behaviour.
+         */
+        pinnedShape: SttRequestShape? = null
     ): Result<RunResult> {
         // #186: the gate, BEFORE anything observable — no upload record, no
         // latency record, no request. A fragment recorded without a usable
@@ -409,8 +420,9 @@ class SttRequestRunner(
         var lastFailure: SttRequestException? = null
         var waitedMs = 0L
         // #355: one starting shape for both dimensions — learned, then shipped
-        // default, then richest. A refused prompt is never sent.
-        val start = startingShape(config.baseUrl, config.model)
+        // default, then richest. A refused prompt is never sent. #354: a pinned
+        // shape bypasses that resolution completely.
+        val start = pinnedShape ?: startingShape(config.baseUrl, config.model)
         var responseFormat = start.responseFormat
         var effectivePrompt = if (start.prompt) prompt else null
         var promptRefused = false
@@ -540,7 +552,12 @@ class SttRequestRunner(
             // failure keeps the #183/#75 table untouched.
             val current = SttRequestShape(responseFormat, effectivePrompt != null)
             lastShape = current
-            val next = SttLadderPolicy.next(current, failure.httpCode, failure.failure)
+            // #354: a pinned shape never steps — the decision logic is skipped.
+            val next = if (pinnedShape != null) {
+                null
+            } else {
+                SttLadderPolicy.next(current, failure.httpCode, failure.failure)
+            }
             if (next != null) {
                 // #353: report the step only when the next attempt is really
                 // sent — on the last allowed attempt the loop ends without

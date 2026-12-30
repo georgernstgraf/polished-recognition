@@ -42,16 +42,24 @@ object SttLadderPolicy {
     }
 
     /**
+     * #354: the ONE refusal predicate of the ladder — an HTTP 400 classified
+     * [SttFailure.TERMINAL]. [next] and the endpoint test orchestrator both
+     * ask this function, so there is no second copy of the rule.
+     */
+    fun isRefusal(httpCode: Int?, failure: SttFailure): Boolean =
+        failure == SttFailure.TERMINAL && httpCode == 400
+
+    /**
      * The next shape down the ladder, or `null` when [shape] must not step.
      *
-     * Only `failure == [SttFailure.TERMINAL] && httpCode == 400` steps at all.
-     * Format rung first: `verbose_json` becomes `json` with the prompt kept
-     * (keeps the #346 both-signal precedence). Prompt rung: once the shape
-     * already carries `json`, a prompt is dropped. At `json` without a prompt
-     * the ladder ends.
+     * Only [isRefusal] (`failure == [SttFailure.TERMINAL] && httpCode == 400`)
+     * steps at all. Format rung first: `verbose_json` becomes `json` with the
+     * prompt kept (keeps the #346 both-signal precedence). Prompt rung: once
+     * the shape already carries `json`, a prompt is dropped. At `json` without
+     * a prompt the ladder ends.
      */
     fun next(shape: SttRequestShape, httpCode: Int?, failure: SttFailure): SttRequestShape? {
-        if (failure != SttFailure.TERMINAL || httpCode != 400) return null
+        if (!isRefusal(httpCode, failure)) return null
         if (shape.responseFormat == SttRequestShape.VERBOSE_JSON) {
             return shape.copy(responseFormat = SttRequestShape.JSON)
         }
