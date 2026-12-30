@@ -3,9 +3,9 @@ type: Conventions
 title: Conventions
 description: Coding patterns, naming rules, and file-layout rules for this project.
 tags: [knowledge, conventions]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-30T01:46:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-29T23:18:00Z }
-sources: ["#324", "#323", "#315"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-30T21:47:22Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-30T21:47:22Z }
+sources: ["#372", "#324", "#323", "#315"]
 status: stable
 ---
 
@@ -433,6 +433,14 @@ The transcription pipeline resolves the following template variables at runtime.
   Europe/Vienna) auto-closes `reporter-verdict` issues after 30 days of silence —
   a comment from the reporter (or any commenter) counts as a complaint and blocks
   the close; reopen is possible at any time.
+- **Ticket status is a second axis next to the labels (2026-12-30, #372):**
+  GitHub's native issue status mirrors the lifecycle — `owner-verdict` /
+  `reporter-verdict` → `In review`, work running → `In progress`,
+  `ready to ride on` → `Todo`, new or `open questions` → `Backlog`; closing
+  an issue sets `Done` / `Not planned` by itself. The issue skills maintain it
+  through one script (`issue-status.py` in opencode-helpers — every write is
+  read back, the daily triage guard catches drift); nobody sets it by hand,
+  and a status is never written to close an issue.
 - **`docs/design/ui/` are editable depictions, not a second design truth
   (2026-12-12, #285):** `workbench.html` and `ime.html` show the layout as
   pseudo-HTML with block numbers; the owner edits them and points at a block —

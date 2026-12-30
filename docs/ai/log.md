@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2026-12-30 — #372 CLOSED (ticket status axis applied to the open tickets)
+
+- **Action:** one repository-wide `issue-status.py sync` (opencode-helpers#184) over the ten open tickets, dry run first — #129, #343, #345 and #356 moved to `In review` (implemented, `owner-verdict`), #130 (epic, `open questions`) to `Backlog`; the unlabelled tickets and #372 stayed where they were. Read back twice (script `show`, raw REST): `10 open, 0 would move`.
+- **Convention:** [CONVENTIONS.md](CONVENTIONS.md) "Owner Workflow" — the status is the second axis next to the labels; the issue skills maintain it, nobody sets it by hand.
+- **From now on:** GitHub's own close sets the status (`gh issue close` → `Done`), a reopen resets to `Backlog`, and the daily triage guard catches drift once it runs the pulled opencode-helpers guard.
+
 ## 2026-12-30 — #356 ORCHESTRATION CLOSE-OUT (S1–S6 done; epic OPEN with `owner-verdict`, awaits owner wiring)
 
 - **Code:** review fix-up `f858d45` — truthful `Args` KDoc in `Main.kt` (unknown flags are accepted silently everywhere except `qrecompute`; the removed claim came from the interleaved #129 KDoc rewrite) and the dead `== "not checked (http 401)"` branch dropped from `DriftDiff.isCredentialFailureCell` (superseded by the `startsWith` check; behaviour-identical, forced `:analyzer:test` green, pre-push suite green).
