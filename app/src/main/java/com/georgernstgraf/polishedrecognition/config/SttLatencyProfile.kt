@@ -264,7 +264,10 @@ class SttFragmentSizer(private val settings: SettingsStore) {
     /**
      * #351: one side-effect-free read of the store — provider, media type,
      * profile, fit, encode rate, overrides, seam window, current / due /
-     * automatic search percentage and the automatic slice. Writes nothing.
+     * automatic search percentage and the automatic slice. Writes nothing
+     * (reading the slice override still runs the pre-existing, value-
+     * preserving legacy-key migration in [SettingsStore.sliceSecondsOverride]
+     * on first read).
      */
     fun resolve(): SizerSnapshot {
         val provider = settings.sttProvider
@@ -317,7 +320,12 @@ class SttFragmentSizer(private val settings: SettingsStore) {
         )
     }
 
-    /** The slice in seconds, or `null` when auto-sizing is not ready. */
+    /**
+     * The slice in seconds, or `null` when auto-sizing is not ready.
+     *
+     * A due search-window step is persisted through the shared
+     * [persistDueStep] helper (the same condition as [searchPercent]).
+     */
     fun sliceSeconds(): Double? {
         settings.sliceSecondsOverride?.let { override ->
             return if (override >= 1f) override.toDouble() else null
@@ -334,9 +342,9 @@ class SttFragmentSizer(private val settings: SettingsStore) {
      *
      * The adaptive rule is WINDOWED over the seams since the last step: 12+
      * new seams in the window and a forced rate above 2 %/below 0.5 % move it
-     * by 5 %. A due step is persisted here (with the window re-anchored), so
-     * resolving the value twice can never double-step — this is the one place
-     * where reading legitimately advances the adaptation.
+     * by 5 %. A due step is persisted through the shared [persistDueStep]
+     * helper (with the window re-anchored; also used by [sliceSeconds]), so
+     * resolving the value twice can never double-step.
      */
     fun searchPercent(): Double? {
         settings.searchPercentOverride?.let { override ->

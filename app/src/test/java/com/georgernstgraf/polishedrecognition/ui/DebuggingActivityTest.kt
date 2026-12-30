@@ -421,8 +421,15 @@ class DebuggingActivityTest {
         assertThat(text(activity, R.id.debugging_geometry_samples)).isEqualTo("Samples: 12")
         assertThat(text(activity, R.id.debugging_geometry_slice_mode))
             .isEqualTo("Fragment size (slice): auto")
-        assertThat(text(activity, R.id.debugging_geometry_slice_auto)).startsWith("Auto chooses: ")
-        assertThat(text(activity, R.id.debugging_geometry_slice_auto)).doesNotContain("bootstrap")
+        val profile = store.sttProfile("https://a/v1/", "m", "audio/ogg")!!
+        val expectedSlice = SttLatencyProfile.chooseSlice(
+            SttLatencyProfile.fit(profile.samples)!!,
+            profile.encodeRate() ?: SttLatencyProfile.DEFAULT_ENCODE_RATE_OGG,
+            30.0
+        )
+        assertThat(text(activity, R.id.debugging_geometry_slice_auto)).isEqualTo(
+            "Auto chooses: ${SettingsValidation.formatNumber(expectedSlice.toFloat())} s"
+        )
         assertThat(activity.findViewById<View>(R.id.debugging_geometry_fit).visibility)
             .isEqualTo(View.VISIBLE)
         assertThat(text(activity, R.id.debugging_geometry_fit))
@@ -446,8 +453,15 @@ class DebuggingActivityTest {
 
         assertThat(text(activity, R.id.debugging_geometry_slice_mode))
             .isEqualTo("Fragment size (slice): manual: 30 s")
-        assertThat(text(activity, R.id.debugging_geometry_slice_auto)).startsWith("Auto chooses: ")
-        assertThat(text(activity, R.id.debugging_geometry_slice_auto)).doesNotContain("bootstrap")
+        val profile = store.sttProfile("https://a/v1/", "m", "audio/ogg")!!
+        val expectedSlice = SttLatencyProfile.chooseSlice(
+            SttLatencyProfile.fit(profile.samples)!!,
+            profile.encodeRate() ?: SttLatencyProfile.DEFAULT_ENCODE_RATE_OGG,
+            45.0
+        )
+        assertThat(text(activity, R.id.debugging_geometry_slice_auto)).isEqualTo(
+            "Auto chooses: ${SettingsValidation.formatNumber(expectedSlice.toFloat())} s"
+        )
         assertThat(text(activity, R.id.debugging_geometry_search_mode))
             .isEqualTo("Search window: manual: 45 %")
         assertThat(text(activity, R.id.debugging_geometry_search_auto))
