@@ -401,4 +401,12 @@
     </plurals>
     <string name="config_export_failed">Export failed</string>
     <string name="config_import_failed">Import failed</string>
+    <!-- #357: Test STT — runs the endpoint test for the STT URL, token and
+         model currently entered in the provider fields. -->
+    <string name="test_stt">Test STT</string>
+    <string name="test_stt_hint_missing">Enter the STT URL, token and model to test the endpoint.</string>
+    <string name="test_stt_progress">Testing STT endpoint…</string>
+    <string name="test_stt_latency">Latency: %1$s</string>
+    <string name="test_stt_fields">Fields: %1$s</string>
+    <string name="test_stt_transcript">Transcript: %1$s</string>
 </resources>

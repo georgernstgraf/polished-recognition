@@ -9,6 +9,7 @@ import com.google.gson.reflect.TypeToken
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
 import com.georgernstgraf.polishedrecognition.pipeline.KnownSttShape
 import com.georgernstgraf.polishedrecognition.pipeline.LearnedSttShape
+import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestResult
 import com.georgernstgraf.polishedrecognition.pipeline.SttLadderKnowledge
 import com.georgernstgraf.polishedrecognition.pipeline.SttRequestShape
 import java.util.concurrent.Executor
@@ -908,6 +909,61 @@ class SettingsStore(
         }
     }
 
+    /**
+     * #357: the last endpoint test result per endpoint and model, persisted in
+     * [SETTINGS_PREFS_NAME] under [STT_ENDPOINT_TEST_RESULTS_KEY]: a JSON
+     * `Map<normalizedBaseUrl, Map<modelId, SttEndpointTestResult>>` using the
+     * `:core` record directly (#354 schema). Pure read: missing, corrupt or
+     * unknown cell values read as `null`. A model-list refresh
+     * ([setSttModels]) clears the learned shape but never this result.
+     */
+    @Synchronized
+    fun endpointTestResult(baseUrl: String, model: String): SttEndpointTestResult? {
+        val key = normalizeBaseUrl(baseUrl)
+        if (key.isEmpty()) return null
+        return readEndpointTestResults()[key]?.get(model)
+    }
+
+    /** #357: replaces the stored result for one endpoint and model in one write. */
+    @Synchronized
+    fun rememberEndpointTestResult(baseUrl: String, model: String, result: SttEndpointTestResult) {
+        val key = normalizeBaseUrl(baseUrl)
+        if (key.isEmpty()) return
+        val map = readEndpointTestResults().toMutableMap()
+        val models = (map[key] ?: emptyMap()).toMutableMap()
+        models[model] = result
+        map[key] = models
+        prefs.edit { putString(STT_ENDPOINT_TEST_RESULTS_KEY, gson.toJson(map)) }
+    }
+
+    /** Defensive read: corrupt JSON, wrong types or unknown cell values read as empty. */
+    private fun readEndpointTestResults(): Map<String, Map<String, SttEndpointTestResult>> {
+        val json = prefs.getString(STT_ENDPOINT_TEST_RESULTS_KEY, null) ?: return emptyMap()
+        return try {
+            val parsed: Map<String, Map<String, SttEndpointTestResult?>?>? = gson.fromJson(
+                json,
+                object : TypeToken<Map<String, Map<String, SttEndpointTestResult>>>() {}.type
+            )
+            parsed?.entries?.mapNotNull { (url, models) ->
+                models?.let { m ->
+                    val valid = m.entries.mapNotNull { (id, result) ->
+                        if (result == null) return@mapNotNull null
+                        val cells: Any? = result.cells
+                        if (cells == null) return@mapNotNull null
+                        // Gson reads an unknown `cells` enum value as null.
+                        if ((cells as Map<*, *>).values.any { it == null }) {
+                            return@mapNotNull null
+                        }
+                        id to result
+                    }.toMap()
+                    url to valid
+                }
+            }?.toMap() ?: emptyMap()
+        } catch (_: Throwable) {
+            emptyMap()
+        }
+    }
+
     private fun readSttProfiles(): MutableMap<String, SttProviderProfile> {
         // A version mismatch discards all samples: pre-#119 profiles carry the
         // bogus ~1000 ms durations measured from the corrupt WAV pre-roll
@@ -1160,6 +1216,9 @@ class SettingsStore(
 
         /** #350: learned STT ladder knowledge (format + prompt refusal) per endpoint. */
         private const val STT_LADDER_KNOWLEDGE_KEY = "stt_ladder_knowledge"
+
+        /** #357: last endpoint test result per endpoint and model (never cleared by a model-list refresh). */
+        private const val STT_ENDPOINT_TEST_RESULTS_KEY = "stt_endpoint_test_results"
 
         /** #215 (follow-up) legacy key: never read, removed on the first #350 write. */
         private const val STT_RESPONSE_FORMAT_JSON_KEY = "stt_response_format_json"

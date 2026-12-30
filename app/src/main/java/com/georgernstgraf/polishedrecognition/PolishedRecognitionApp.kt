@@ -24,11 +24,13 @@ import com.georgernstgraf.polishedrecognition.pipeline.PromptStore
 import com.georgernstgraf.polishedrecognition.pipeline.AudioEvidenceStore
 import com.georgernstgraf.polishedrecognition.pipeline.CoreLog
 import com.georgernstgraf.polishedrecognition.pipeline.CoreOs
+import com.georgernstgraf.polishedrecognition.pipeline.EndpointTestRunner
 import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
 import com.georgernstgraf.polishedrecognition.pipeline.JournalReplay
 import com.georgernstgraf.polishedrecognition.api.OpenCodeSessionInterceptor
 import com.georgernstgraf.polishedrecognition.pipeline.ResponseLoggerInterceptor
 import com.georgernstgraf.polishedrecognition.pipeline.RotatingJsonLogger
+import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestOrchestrator
 import com.georgernstgraf.polishedrecognition.pipeline.SttRequestRunner
 import com.georgernstgraf.polishedrecognition.pipeline.TranscriptionPipeline
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
@@ -272,29 +274,36 @@ open class PolishedRecognitionApp : Application() {
         FragmentJournal(File(filesDir, FragmentJournal.DIR_NAME))
     }
 
+    /**
+     * #246: the Android-17 local-network gate. Both the STT runner and the
+     * polish call — and since #357 the endpoint test — share this ONE lambda:
+     * a LAN target without the grant is blocked (fail-open everywhere else —
+     * public and loopback targets are never affected, and below API 37 the
+     * permission does not exist).
+     */
+    private val canReach: (String) -> Boolean = { baseUrl ->
+        !LocalNetworkGate.blocked(
+            LocalNetworkGate.hostOf(baseUrl),
+            hasLocalNetworkPermission()
+        )
+    }
+
+    /**
+     * #337: the endpoint-aware online gate — ONE lambda for the pipeline, the
+     * runner and (since #357) the endpoint test. Public targets need a
+     * validated network; loopback and LAN targets pass without one (owner
+     * decision Q1). #343: networkStatus.isValidated() itself requires a
+     * validated non-VPN underlay under an active VPN network, so a stale
+     * always-on VPN in airplane mode reads as offline here too.
+     */
+    private val isOnline: (String) -> Boolean = { baseUrl ->
+        NetworkGate.shouldAttempt(
+            online = networkStatus.isValidated(),
+            host = LocalNetworkGate.hostOf(baseUrl)
+        )
+    }
+
     val transcriptionPipeline by lazy {
-        // #246: the Android-17 local-network gate. Both the STT runner and the
-        // polish call share this ONE lambda: a LAN target without the grant is
-        // blocked (fail-open everywhere else — public and loopback targets are
-        // never affected, and below API 37 the permission does not exist).
-        val canReach: (String) -> Boolean = { baseUrl ->
-            !LocalNetworkGate.blocked(
-                LocalNetworkGate.hostOf(baseUrl),
-                hasLocalNetworkPermission()
-            )
-        }
-        // #337: the endpoint-aware online gate — ONE lambda for both the
-        // pipeline and the runner. Public targets need a validated network;
-        // loopback and LAN targets pass without one (owner decision Q1).
-        // #343: networkStatus.isValidated() itself requires a validated
-        // non-VPN underlay under an active VPN network, so a stale always-on
-        // VPN in airplane mode reads as offline here too.
-        val isOnline: (String) -> Boolean = { baseUrl ->
-            NetworkGate.shouldAttempt(
-                online = networkStatus.isValidated(),
-                host = LocalNetworkGate.hostOf(baseUrl)
-            )
-        }
         TranscriptionPipeline(
             getSttApi = { baseUrl -> getSttApi(baseUrl) },
             getChatApi = { baseUrl -> getChatApi(baseUrl) },
@@ -344,6 +353,25 @@ open class PolishedRecognitionApp : Application() {
                 }
             )
         )
+    }
+
+    /**
+     * #357: the endpoint test orchestrator of #354, wired with the app's own
+     * STT client, the shared learned-shape store and the SAME online/local
+     * network gates as the dictation path.
+     */
+    val endpointTestOrchestrator by lazy {
+        SttEndpointTestOrchestrator(
+            getSttApi = { baseUrl -> getSttApi(baseUrl) },
+            ladderKnowledge = settingsStore,
+            isOnline = isOnline,
+            canReach = canReach
+        )
+    }
+
+    /** #357: app-side probe materialisation around [endpointTestOrchestrator]. */
+    val endpointTestRunner by lazy {
+        EndpointTestRunner(endpointTestOrchestrator, cacheDir)
     }
 
     val voiceSessionController by lazy {

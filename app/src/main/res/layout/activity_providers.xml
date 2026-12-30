@@ -97,6 +97,32 @@
             style="@style/AppButton"
             android:layout_marginBottom="8dp" />
 
+        <!-- #357: the endpoint test button and its result below validate_stt. -->
+        <Button
+            android:id="@+id/test_stt"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/test_stt"
+            style="@style/AppButton"
+            android:layout_marginBottom="8dp" />
+
+        <TextView
+            android:id="@+id/test_stt_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/test_stt_hint_missing"
+            android:textColor="?android:attr/textColorSecondary"
+            android:textSize="12sp"
+            android:visibility="gone"
+            android:layout_marginBottom="8dp" />
+
+        <TextView
+            android:id="@+id/test_stt_result"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="?android:attr/textColorSecondary"
+            android:layout_marginBottom="8dp" />
+
         <AutoCompleteTextView
             android:id="@+id/stt_model"
             android:layout_width="match_parent"

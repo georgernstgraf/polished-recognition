@@ -1,7 +1,10 @@
 package com.georgernstgraf.polishedrecognition.config
 
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
+import com.georgernstgraf.polishedrecognition.pipeline.KnownSttShape
 import com.georgernstgraf.polishedrecognition.pipeline.LearnedSttShape
+import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestOutcome
+import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestResult
 import com.georgernstgraf.polishedrecognition.pipeline.SttRequestShape
 import com.google.common.truth.Truth.assertThat
 import com.google.gson.Gson
@@ -1034,5 +1037,98 @@ class SettingsStoreTest {
         assertThat(s.workbenchFifoSize).isEqualTo(10)
         s.workbenchFifoSize = 5
         assertThat(s.workbenchFifoSize).isEqualTo(5)
+    }
+
+    // ---- #357: endpoint test results per endpoint and model -------------------
+
+    private fun sampleEndpointTestResult(
+        format: String = SttRequestShape.VERBOSE_JSON,
+        failure: String? = null
+    ) = SttEndpointTestResult(
+        cells = mapOf(
+            "response_format_json" to SttEndpointTestOutcome.ACCEPTED,
+            "param_prompt" to SttEndpointTestOutcome.ACCEPTED,
+            "format_ogg" to SttEndpointTestOutcome.ACCEPTED
+        ),
+        acceptedFormat = format,
+        encoding = "ogg",
+        responseFields = listOf("language", "text"),
+        transcript = "hello",
+        latencyMs = 42L,
+        testedAtMs = 1_700_000_000_000L,
+        failure = failure,
+        errorMessage = if (failure != null) "HTTP 401: unauthorized" else null
+    )
+
+    @Test
+    fun `endpoint test result round-trips per endpoint and model without touching the ladder`() {
+        val a1 = sampleEndpointTestResult()
+        val a2 = sampleEndpointTestResult(format = SttRequestShape.JSON)
+        val b1 = sampleEndpointTestResult(failure = "AUTH")
+        store.rememberEndpointTestResult("https://a.example/v1", "m1", a1)
+        store.rememberEndpointTestResult("https://a.example/v1", "m2", a2)
+        store.rememberEndpointTestResult("https://b.example/v1", "m1", b1)
+
+        assertThat(store.endpointTestResult("https://a.example/v1", "m1")).isEqualTo(a1)
+        assertThat(store.endpointTestResult("https://a.example/v1", "m2")).isEqualTo(a2)
+        assertThat(store.endpointTestResult("https://b.example/v1", "m1")).isEqualTo(b1)
+        assertThat(settingsPrefs().getString("stt_ladder_knowledge", null)).isNull()
+    }
+
+    @Test
+    fun `endpoint test result normalizes the base url`() {
+        val result = sampleEndpointTestResult()
+        store.rememberEndpointTestResult("https://a.example/v1", "m", result)
+
+        assertThat(store.endpointTestResult("https://a.example/v1/", "m")).isEqualTo(result)
+        assertThat(store.endpointTestResult("https://A.example/v1/", "m")).isEqualTo(result)
+    }
+
+    @Test
+    fun `replacing an endpoint test result keeps other models and endpoints`() {
+        val first = sampleEndpointTestResult()
+        val other = sampleEndpointTestResult(format = SttRequestShape.JSON)
+        store.rememberEndpointTestResult("https://a.example/v1", "m1", first)
+        store.rememberEndpointTestResult("https://a.example/v1", "m2", other)
+
+        val replacement = sampleEndpointTestResult(failure = "TERMINAL")
+        store.rememberEndpointTestResult("https://a.example/v1", "m1", replacement)
+
+        assertThat(store.endpointTestResult("https://a.example/v1", "m1")).isEqualTo(replacement)
+        assertThat(store.endpointTestResult("https://a.example/v1", "m2")).isEqualTo(other)
+    }
+
+    @Test
+    fun `corrupt endpoint test result json reads as null`() {
+        settingsPrefs().edit().putString("stt_endpoint_test_results", "not json").commit()
+        assertThat(store.endpointTestResult("https://a.example/v1", "m")).isNull()
+
+        settingsPrefs().edit()
+            .putString("stt_endpoint_test_results", """{"https://a.example/v1/":[]}""")
+            .commit()
+        assertThat(store.endpointTestResult("https://a.example/v1", "m")).isNull()
+
+        // An unknown `cells` enum value is corruption, not a usable result.
+        settingsPrefs().edit().putString(
+            "stt_endpoint_test_results",
+            """{"https://a.example/v1/":{"m":{"cells":{"format_ogg":"maybe"},"testedAtMs":1}}}"""
+        ).commit()
+        assertThat(store.endpointTestResult("https://a.example/v1", "m")).isNull()
+    }
+
+    @Test
+    fun `blank url is ignored and a model-list refresh keeps the stored endpoint test result`() {
+        store.rememberEndpointTestResult("   ", "m", sampleEndpointTestResult())
+        store.rememberEndpointTestResult("", "m", sampleEndpointTestResult())
+        assertThat(settingsPrefs().contains("stt_endpoint_test_results")).isFalse()
+        assertThat(store.endpointTestResult("", "m")).isNull()
+
+        val result = sampleEndpointTestResult()
+        store.rememberEndpointTestResult("https://a.example/v1", "m", result)
+        store.rememberFormat("https://a.example/v1", "m", SttRequestShape.JSON)
+        store.setSttModels("https://a.example/v1", listOf("m"))
+
+        assertThat(store.known("https://a.example/v1", "m")).isEqualTo(KnownSttShape())
+        assertThat(store.endpointTestResult("https://a.example/v1", "m")).isEqualTo(result)
     }
 }

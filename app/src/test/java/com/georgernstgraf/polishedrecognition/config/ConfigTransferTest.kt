@@ -4,6 +4,8 @@ import android.content.Context
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.config.ConfigTransfer.TransferException
 import com.georgernstgraf.polishedrecognition.pipeline.PromptStore
+import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestOutcome
+import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestResult
 import com.google.common.truth.Truth.assertThat
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -240,6 +242,35 @@ class ConfigTransferTest {
         assertThat(prefs.getFloat("a_float", 0f)).isEqualTo(1.5f)
         assertThat(prefs.getStringSet("a_set", null)).containsExactly("one", "two")
     }
+
+    @Test
+    fun `endpoint test results travel with the config like the ladder knowledge`() {
+        seedConfig()
+        store.rememberFormat("https://stt.example/v1", "whisper-1", "json")
+        val result = SttEndpointTestResult(
+            cells = mapOf("response_format_json" to SttEndpointTestOutcome.ACCEPTED),
+            acceptedFormat = "json",
+            encoding = "ogg",
+            responseFields = listOf("text"),
+            transcript = "hello",
+            latencyMs = 42L,
+            testedAtMs = 1L
+        )
+        store.rememberEndpointTestResult("https://stt.example/v1", "whisper-1", result)
+
+        val exported = ConfigTransfer.exportJson(context)
+        val settings = exported.getAsJsonObject("files")
+            .getAsJsonObject(SettingsStore.SETTINGS_PREFS_NAME)
+        assertThat(settings.keySet()).contains("stt_ladder_knowledge")
+        assertThat(settings.keySet()).contains("stt_endpoint_test_results")
+
+        settingsPrefs().edit().clear().commit()
+        ConfigTransfer.importJson(context, exported)
+        assertThat(freshStore().endpointTestResult("https://stt.example/v1", "whisper-1"))
+            .isEqualTo(result)
+    }
+
+    private fun freshStore() = SettingsStore(context, Executor { it.run() })
 
     @Test
     fun `pretty output is valid JSON with the same content`() {

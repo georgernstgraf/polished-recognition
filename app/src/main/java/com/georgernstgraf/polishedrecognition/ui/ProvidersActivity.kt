@@ -11,6 +11,7 @@ import android.widget.AutoCompleteTextView
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
+import android.widget.TextView
 import android.view.View
 import com.google.gson.Gson
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
@@ -20,8 +21,12 @@ import com.georgernstgraf.polishedrecognition.api.dto.ChatRequest
 import com.georgernstgraf.polishedrecognition.api.dto.ModelEntry
 import com.georgernstgraf.polishedrecognition.config.SttModelListPolicy
 import com.georgernstgraf.polishedrecognition.config.SttModelListPolicy.FetchResult
+import com.georgernstgraf.polishedrecognition.config.SttProviderConfig
 import com.georgernstgraf.polishedrecognition.network.LocalNetworkGate
 import com.georgernstgraf.polishedrecognition.network.LocalNetworkPermission
+import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestResult
+import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
+import com.georgernstgraf.polishedrecognition.service.SttFailureText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -48,6 +53,9 @@ class ProvidersActivity : Activity() {
     private val sttTokenToggle: ImageButton by lazy { findViewById(R.id.stt_token_toggle) }
     private val sttModelDropdown: AutoCompleteTextView by lazy { findViewById<AutoCompleteTextView>(R.id.stt_model) }
     private val validateSttButton: Button by lazy { findViewById(R.id.validate_stt) }
+    private val testSttButton: Button by lazy { findViewById(R.id.test_stt) }
+    private val testSttHint: TextView by lazy { findViewById(R.id.test_stt_hint) }
+    private val testSttResult: TextView by lazy { findViewById(R.id.test_stt_result) }
 
     private val llmProviderDropdown: AutoCompleteTextView by lazy { findViewById<AutoCompleteTextView>(R.id.llm_provider) }
     private val llmUrlField: EditText by lazy { findViewById(R.id.llm_url) }
@@ -63,6 +71,17 @@ class ProvidersActivity : Activity() {
 
     /** #246: the action to resume after the local-network dialog answered. */
     private var pendingLanResume: (() -> Unit)? = null
+
+    /** #357: true while the endpoint test runs — button disabled, result area shows the progress text. */
+    private var testRunning = false
+
+    /**
+     * #357: observes the session controller while the screen is resumed so a
+     * dictation that starts or ends re-evaluates the Test STT button at once.
+     */
+    private val sessionListener: (VoiceSessionController.Event) -> Unit = { event ->
+        if (event is VoiceSessionController.Event.StateChanged) updateTestSttButtonState()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,6 +101,7 @@ class ProvidersActivity : Activity() {
 
     private fun setupListeners() {
         validateSttButton.setOnClickListener { validateSttProvider() }
+        testSttButton.setOnClickListener { testSttProvider() }
         fetchLlmModelsButton.setOnClickListener { fetchLlmModels() }
         testLlmTokenButton.setOnClickListener { testLlmToken() }
 
@@ -90,25 +110,44 @@ class ProvidersActivity : Activity() {
 
         // Every user edit lands in the draft (displayable raw) and clears the
         // red error as the user corrects (the #45 contract, restored #214).
-        sttTokenField.addTextChangedListener(draftWatcher(sttTokenField) { draft.sttToken = it })
-        sttUrlField.addTextChangedListener(draftWatcher(sttUrlField) { draft.sttUrl = it })
-        sttModelDropdown.addTextChangedListener(draftWatcher(sttModelDropdown) {
-            draft.sttModel = it
-            // #153: the model decides the capability vocabulary — every model
-            // edit re-evaluates whether the reasoning row exists and what it
-            // offers.
-            updateReasoningRow()
-        })
+        sttTokenField.addTextChangedListener(draftWatcher(
+            sttTokenField,
+            write = { draft.sttToken = it },
+            onEdit = { refreshTestStt() }
+        ))
+        sttUrlField.addTextChangedListener(draftWatcher(
+            sttUrlField,
+            write = { draft.sttUrl = it },
+            onEdit = { refreshTestStt() }
+        ))
+        sttModelDropdown.addTextChangedListener(draftWatcher(
+            sttModelDropdown,
+            write = {
+                draft.sttModel = it
+                // #153: the model decides the capability vocabulary — every model
+                // edit re-evaluates whether the reasoning row exists and what it
+                // offers.
+                updateReasoningRow()
+            },
+            onEdit = { refreshTestStt() }
+        ))
 
-        llmTokenField.addTextChangedListener(draftWatcher(llmTokenField) { draft.llmToken = it })
-        llmUrlField.addTextChangedListener(draftWatcher(llmUrlField) { draft.llmUrl = it })
-        llmModelDropdown.addTextChangedListener(draftWatcher(llmModelDropdown) {
-            draft.llmModel = it
-            // #153: the model decides the capability vocabulary — every model
-            // edit re-evaluates whether the reasoning row exists and what it
-            // offers.
-            updateReasoningRow()
-        })
+        llmTokenField.addTextChangedListener(
+            draftWatcher(llmTokenField, write = { draft.llmToken = it })
+        )
+        llmUrlField.addTextChangedListener(
+            draftWatcher(llmUrlField, write = { draft.llmUrl = it })
+        )
+        llmModelDropdown.addTextChangedListener(draftWatcher(
+            llmModelDropdown,
+            write = {
+                draft.llmModel = it
+                // #153: the model decides the capability vocabulary — every model
+                // edit re-evaluates whether the reasoning row exists and what it
+                // offers.
+                updateReasoningRow()
+            }
+        ))
     }
 
     private val draft: SettingsDraft get() = SettingsDraft
@@ -120,12 +159,17 @@ class ProvidersActivity : Activity() {
      * `setError`. The silenced loads (programmatic `setText` in
      * [loadFields]/fetch) never write the draft nor touch the error.
      */
-    private fun draftWatcher(field: EditText, write: (String) -> Unit): TextWatcher = object : TextWatcher {
+    private fun draftWatcher(
+        field: EditText,
+        write: (String) -> Unit,
+        onEdit: (() -> Unit)? = null
+    ): TextWatcher = object : TextWatcher {
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
             if (silenceDraftWatchers) return
             field.error = null
             write(s?.toString() ?: "")
+            onEdit?.invoke()
         }
         override fun afterTextChanged(s: Editable?) {}
     }
@@ -153,6 +197,21 @@ class ProvidersActivity : Activity() {
             updateModelDropdown(llmModelDropdown, settings.getLlmModels(llmUrlField.text.toString()))
         }
         updateReasoningRow()
+        // #357: the button state and the stored result follow the fields as loaded.
+        updateTestSttButtonState()
+        renderStoredResult()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        app.voiceSessionController.addSecondaryListener(sessionListener)
+        updateTestSttButtonState()
+        renderStoredResult()
+    }
+
+    override fun onPause() {
+        app.voiceSessionController.removeSecondaryListener(sessionListener)
+        super.onPause()
     }
 
     private fun setupDropdowns() {
@@ -181,6 +240,7 @@ class ProvidersActivity : Activity() {
             // This dropdown isn't focusable (inputType=none), so selecting an item never moves
             // focus away from the model fields — re-run model validation explicitly (#50).
             validateModelField(sttModelDropdown)
+            refreshTestStt()
         }
 
         llmProviderDropdown.setOnItemClickListener { _, _, position, _ ->
@@ -246,6 +306,7 @@ class ProvidersActivity : Activity() {
                 if (!hasFocus) {
                     reloadModelDropdown(if (urlField === sttUrlField) sttModelDropdown else llmModelDropdown)
                     refreshTokenFieldFor(urlField === sttUrlField)
+                    if (urlField === sttUrlField) refreshTestStt()
                 }
             }
         }
@@ -332,6 +393,8 @@ class ProvidersActivity : Activity() {
                             SttModelListPolicy.ModelFieldUpdate.Clear -> sttModelDropdown.text.clear()
                         }
                         sttTokenField.error = null
+                        // #357: the fetch may have filled in the model field.
+                        refreshTestStt()
                         Toasts.short(this@ProvidersActivity, getString(R.string.token_valid))
                         Toasts.show(
                             this@ProvidersActivity,
@@ -358,6 +421,119 @@ class ProvidersActivity : Activity() {
                 validateSttButton.isEnabled = true
             }
         }
+    }
+
+    /** #357: refreshes the button state and shows the stored result of the fields' pair. */
+    private fun refreshTestStt() {
+        updateTestSttButtonState()
+        renderStoredResult()
+    }
+
+    /**
+     * #357: enabled only when URL, token and model are non-blank, no dictation
+     * is active (state non-IDLE, AFK decision 4) and no test runs. The hint
+     * appears only when one of the three fields is missing (AFK decision 10).
+     */
+    private fun updateTestSttButtonState() {
+        val missing = sttUrlField.text.isBlank() ||
+            sttTokenField.text.isBlank() ||
+            sttModelDropdown.text.isBlank()
+        val idle = app.voiceSessionController.state == VoiceSessionController.State.IDLE
+        testSttButton.isEnabled = !missing && idle && !testRunning
+        testSttHint.visibility = if (missing) View.VISIBLE else View.GONE
+    }
+
+    /**
+     * #357: runs the #354 endpoint test for the values currently entered on
+     * the screen (AFK decision 9). Stores the result BEFORE rendering; after a
+     * run the result area goes through [renderStoredResult] for the pair
+     * currently in the fields; while a new test runs the progress text
+     * replaces the old result (AFK decision 5).
+     */
+    private fun testSttProvider() {
+        val baseUrl = sttUrlField.text.toString()
+        val token = sttTokenField.text.toString()
+        val model = sttModelDropdown.text.toString()
+        if (baseUrl.isBlank() || token.isBlank() || model.isBlank()) {
+            updateTestSttButtonState()
+            return
+        }
+        if (testRunning || app.voiceSessionController.state != VoiceSessionController.State.IDLE) {
+            updateTestSttButtonState()
+            return
+        }
+        // #246: same LAN grant gate as the validation button.
+        if (!ensureLocalNetworkAccess(baseUrl) { testSttProvider() }) return
+
+        val config = SttProviderConfig(
+            displayName = sttProviderDropdown.text.toString(),
+            baseUrl = baseUrl,
+            apiToken = token,
+            model = model
+        )
+        testRunning = true
+        testSttResult.text = getString(R.string.test_stt_progress)
+        updateTestSttButtonState()
+        scope.launch {
+            try {
+                val result = testEndpointTest?.invoke(config)
+                    ?: app.endpointTestRunner.run(config)
+                settings.rememberEndpointTestResult(config.baseUrl, config.model, result)
+                testRunning = false
+                renderStoredResult()
+            } catch (e: Exception) {
+                testRunning = false
+                renderExceptionResult(e.message)
+            } finally {
+                testRunning = false
+                updateTestSttButtonState()
+            }
+        }
+    }
+
+    /**
+     * #357: renders the stored result for the endpoint and model currently in
+     * the fields; an empty area when none is stored (AFK decision 8). While a
+     * test runs it does nothing, so an edit during the run cannot show an old
+     * pair's result (N2).
+     */
+    private fun renderStoredResult() {
+        if (testRunning) return
+        val url = sttUrlField.text.toString()
+        val model = sttModelDropdown.text.toString()
+        val result = if (url.isBlank() || model.isBlank()) {
+            null
+        } else {
+            settings.endpointTestResult(url, model)
+        }
+        testSttResult.text = if (result == null) "" else resultText(result)
+    }
+
+    private fun resultText(result: SttEndpointTestResult): String {
+        if (result.failure != null) {
+            val failure = EndpointTestReport.failureName(result)
+            val base = SttFailureText.resFor(failure)?.let { getString(it) }
+                ?: getString(R.string.ime_error)
+            val detail = result.errorMessage
+            return if (detail.isNullOrBlank()) base else base + "\n" + detail
+        }
+        val lines = mutableListOf<String>()
+        EndpointTestReport.path(result)?.let { lines += it }
+        EndpointTestReport.latency(result)?.let {
+            lines += getString(R.string.test_stt_latency, it)
+        }
+        EndpointTestReport.fields(result)?.let {
+            lines += getString(R.string.test_stt_fields, it)
+        }
+        EndpointTestReport.transcript(result)?.let {
+            lines += getString(R.string.test_stt_transcript, it)
+        }
+        return lines.joinToString("\n")
+    }
+
+    private fun renderExceptionResult(message: String?) {
+        val base = getString(R.string.ime_error)
+        testSttResult.text = if (message.isNullOrBlank()) base else base + "\n" + message
     }
 
     private fun fetchLlmModels() {
@@ -677,5 +853,12 @@ class ProvidersActivity : Activity() {
 
         /** #338: test override for [ModelFetcher]; `null` in production. */
         internal var testModelFetcher: ModelFetcher? = null
+
+        /**
+         * #357: test seam for the endpoint test call; production leaves it
+         * `null` and runs [PolishedRecognitionApp.endpointTestRunner]. Tests
+         * replace it and reset it in `@After`.
+         */
+        internal var testEndpointTest: (suspend (SttProviderConfig) -> SttEndpointTestResult)? = null
     }
 }

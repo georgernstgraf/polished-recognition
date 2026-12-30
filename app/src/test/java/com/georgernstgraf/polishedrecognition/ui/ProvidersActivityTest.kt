@@ -1,13 +1,23 @@
 package com.georgernstgraf.polishedrecognition.ui
 
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.api.dto.ModelEntry
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
 import com.georgernstgraf.polishedrecognition.config.SttModelListPolicy.FetchResult
+import com.georgernstgraf.polishedrecognition.pipeline.LearnedSttShape
+import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestOrchestrator
+import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestOutcome
+import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestResult
+import com.georgernstgraf.polishedrecognition.pipeline.SttRequestShape
+import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.google.common.truth.Truth.assertThat
+import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -17,6 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
 import org.robolectric.shadows.ShadowToast
+import java.net.InetSocketAddress
 
 /**
  * #212: the ProvidersActivity tests — field ids, draft-not-prefs semantics,
@@ -27,6 +38,10 @@ class ProvidersActivityTest {
 
     private lateinit var store: SettingsStore
     private lateinit var presets: com.georgernstgraf.polishedrecognition.config.ProviderPresetLoader
+    private var server: HttpServer? = null
+    private var serverRequests = 0
+
+    private val app get() = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
 
     private fun prefs() = RuntimeEnvironment.getApplication()
         .getSharedPreferences("polished_recognition_settings", 0)
@@ -42,8 +57,23 @@ class ProvidersActivityTest {
     @After
     fun tearDown() {
         ProvidersActivity.testModelFetcher = null
+        ProvidersActivity.testEndpointTest = null
+        server?.stop(0)
+        server = null
         prefs().edit().clear().commit()
         SettingsDraft.clear()
+    }
+
+    private fun idle() = Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+
+    private fun awaitCondition(timeoutMs: Long = 5_000, predicate: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            idle()
+            if (predicate()) return
+            Thread.sleep(10)
+        }
+        error("condition never became true")
     }
 
     private fun launch(): ProvidersActivity =
@@ -395,6 +425,376 @@ class ProvidersActivityTest {
         assertThat(tokenField.error).isNull()
         assertThat(activity.field(R.id.llm_model).text.toString()).isEqualTo("seed-llm-model")
         assertThat(store.getLlmModels("https://seedllm.example/v1")).isEmpty()
+    }
+
+    // ---- #357: Test STT button and stored result ------------------------------
+
+    private fun successResult(
+        transcript: String = "hello world",
+        acceptedFormat: String = SttRequestShape.VERBOSE_JSON,
+        promptRefused: Boolean = false
+    ) = SttEndpointTestResult(
+        cells = mapOf(
+            SttEndpointTestOrchestrator.CELL_RESPONSE_FORMAT_JSON to
+                if (acceptedFormat == SttRequestShape.VERBOSE_JSON) {
+                    SttEndpointTestOutcome.NOT_TESTED
+                } else {
+                    SttEndpointTestOutcome.ACCEPTED
+                },
+            SttEndpointTestOrchestrator.CELL_PARAM_PROMPT to
+                if (promptRefused) SttEndpointTestOutcome.REFUSED else SttEndpointTestOutcome.ACCEPTED,
+            SttEndpointTestOrchestrator.CELL_FORMAT_OGG to SttEndpointTestOutcome.ACCEPTED
+        ),
+        acceptedFormat = acceptedFormat,
+        encoding = "ogg",
+        responseFields = listOf("language", "text"),
+        transcript = transcript,
+        latencyMs = 120L,
+        testedAtMs = 1L
+    )
+
+    private fun authFailureResult() = SttEndpointTestResult(
+        cells = mapOf(
+            SttEndpointTestOrchestrator.CELL_RESPONSE_FORMAT_JSON to SttEndpointTestOutcome.REFUSED,
+            SttEndpointTestOrchestrator.CELL_PARAM_PROMPT to SttEndpointTestOutcome.REFUSED,
+            SttEndpointTestOrchestrator.CELL_FORMAT_OGG to SttEndpointTestOutcome.REFUSED
+        ),
+        testedAtMs = 1L,
+        failure = "AUTH",
+        errorMessage = "HTTP 401: unauthorized"
+    )
+
+    private fun seedProvider(baseUrl: String, model: String = "test-model", token: String = "token") {
+        prefs().edit().putString(
+            "stt_provider",
+            """{"displayName":"Fake","baseUrl":"$baseUrl","apiToken":"$token","model":"$model"}"""
+        ).commit()
+    }
+
+    private fun startServer(respond: (Int) -> Pair<Int, String>): String {
+        serverRequests = 0
+        val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        srv.createContext("/v1/audio/transcriptions") { exchange ->
+            exchange.requestBody.readBytes()
+            serverRequests++
+            val (status, body) = respond(serverRequests)
+            val bytes = body.toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(status, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        srv.start()
+        server = srv
+        return "http://127.0.0.1:${srv.address.port}/v1/"
+    }
+
+    private fun ProvidersActivity.testButton() = findViewById<Button>(R.id.test_stt)
+    private fun ProvidersActivity.testHint() = findViewById<TextView>(R.id.test_stt_hint)
+    private fun ProvidersActivity.testResult() = findViewById<TextView>(R.id.test_stt_result)
+
+    @Test
+    fun `test stt is disabled with a hint when the url is missing`() {
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        var calls = 0
+        ProvidersActivity.testEndpointTest = { calls++; successResult() }
+        val activity = launch()
+        activity.field(R.id.stt_url).setText("")
+        idle()
+
+        assertThat(activity.testButton().isEnabled).isFalse()
+        assertThat(activity.testHint().visibility).isEqualTo(View.VISIBLE)
+        activity.testButton().performClick()
+        idle()
+        assertThat(calls).isEqualTo(0)
+    }
+
+    @Test
+    fun `test stt is disabled with a hint when the token is missing`() {
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        var calls = 0
+        ProvidersActivity.testEndpointTest = { calls++; successResult() }
+        val activity = launch()
+        activity.field(R.id.stt_token).setText("")
+        idle()
+
+        assertThat(activity.testButton().isEnabled).isFalse()
+        assertThat(activity.testHint().visibility).isEqualTo(View.VISIBLE)
+        activity.testButton().performClick()
+        idle()
+        assertThat(calls).isEqualTo(0)
+    }
+
+    @Test
+    fun `test stt is disabled with a hint when the model is missing`() {
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        var calls = 0
+        ProvidersActivity.testEndpointTest = { calls++; successResult() }
+        val activity = launch()
+        activity.field(R.id.stt_model).setText("")
+        idle()
+
+        assertThat(activity.testButton().isEnabled).isFalse()
+        assertThat(activity.testHint().visibility).isEqualTo(View.VISIBLE)
+        activity.testButton().performClick()
+        idle()
+        assertThat(calls).isEqualTo(0)
+    }
+
+    @Test
+    fun `test stt is disabled without a hint during a recording dictation`() {
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        var calls = 0
+        ProvidersActivity.testEndpointTest = { calls++; successResult() }
+        val controller = app.voiceSessionController
+        try {
+            try {
+                controller.start { }
+            } catch (_: Throwable) {
+            }
+            assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+            val activity = launch()
+            idle()
+
+            assertThat(activity.testButton().isEnabled).isFalse()
+            assertThat(activity.testHint().visibility).isEqualTo(View.GONE)
+            activity.testButton().performClick()
+            idle()
+            assertThat(calls).isEqualTo(0)
+        } finally {
+            if (controller.state != VoiceSessionController.State.IDLE) controller.cancel()
+        }
+    }
+
+    @Test
+    fun `test stt is disabled without a hint during a paused dictation`() {
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        var calls = 0
+        ProvidersActivity.testEndpointTest = { calls++; successResult() }
+        val controller = app.voiceSessionController
+        try {
+            try {
+                controller.start { }
+            } catch (_: Throwable) {
+            }
+            controller.pause()
+            assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
+            val activity = launch()
+            idle()
+
+            assertThat(activity.testButton().isEnabled).isFalse()
+            assertThat(activity.testHint().visibility).isEqualTo(View.GONE)
+            activity.testButton().performClick()
+            idle()
+            assertThat(calls).isEqualTo(0)
+        } finally {
+            if (controller.state != VoiceSessionController.State.IDLE) controller.cancel()
+        }
+    }
+
+    @Test
+    fun `the button follows the session state in both directions while resumed`() {
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        val controller = app.voiceSessionController
+        try {
+            val activity = launch()
+            idle()
+            assertThat(activity.testButton().isEnabled).isTrue()
+
+            try {
+                controller.start { }
+            } catch (_: Throwable) {
+            }
+            idle()
+            assertThat(activity.testButton().isEnabled).isFalse()
+
+            controller.pause()
+            idle()
+            assertThat(activity.testButton().isEnabled).isFalse()
+
+            controller.cancel()
+            idle()
+            assertThat(activity.testButton().isEnabled).isTrue()
+
+            // A new dictation disables it again.
+            try {
+                controller.start { }
+            } catch (_: Throwable) {
+            }
+            idle()
+            assertThat(activity.testButton().isEnabled).isFalse()
+        } finally {
+            if (controller.state != VoiceSessionController.State.IDLE) controller.cancel()
+        }
+    }
+
+    @Test
+    fun `progress text replaces the result and a field edit during the run shows no stale result`() {
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        store.rememberEndpointTestResult(
+            "https://seed.example/v1", "seed-model", successResult(transcript = "old")
+        )
+        val gate = CompletableDeferred<SttEndpointTestResult>()
+        var calls = 0
+        ProvidersActivity.testEndpointTest = { calls++; gate.await() }
+        val activity = launch()
+        idle()
+        assertThat(activity.testResult().text.toString()).contains("old")
+
+        activity.testButton().performClick()
+        idle()
+        assertThat(activity.testResult().text.toString())
+            .isEqualTo(activity.getString(R.string.test_stt_progress))
+        assertThat(activity.testButton().isEnabled).isFalse()
+        assertThat(calls).isEqualTo(1)
+
+        // A field edit during the run must not bring an old pair's result back.
+        activity.field(R.id.stt_model).setText("other-model")
+        idle()
+        assertThat(activity.testResult().text.toString())
+            .isEqualTo(activity.getString(R.string.test_stt_progress))
+
+        gate.complete(successResult(transcript = "fresh"))
+        awaitCondition { activity.testResult().text.toString() != activity.getString(R.string.test_stt_progress) }
+
+        // The run stored the clicked pair; the edited pair has no stored result.
+        assertThat(activity.testResult().text.toString()).isEmpty()
+        assertThat(store.endpointTestResult("https://seed.example/v1", "seed-model")?.transcript)
+            .isEqualTo("fresh")
+        assertThat(activity.testButton().isEnabled).isTrue()
+    }
+
+    @Test
+    fun `a successful result renders path, latency, fields and transcript`() {
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        ProvidersActivity.testEndpointTest = { successResult() }
+        val activity = launch()
+        activity.testButton().performClick()
+        awaitCondition { activity.testResult().text.toString().contains("Transcript:") }
+
+        val text = activity.testResult().text.toString()
+        assertThat(text).contains("verbose_json OK")
+        assertThat(text).contains("Latency: 120 ms")
+        assertThat(text).contains("Fields: language, text")
+        assertThat(text).contains("Transcript: hello world")
+        assertThat(text).doesNotContain("remembered")
+    }
+
+    @Test
+    fun `a fallback result renders the path with remembered`() {
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        ProvidersActivity.testEndpointTest = {
+            successResult(acceptedFormat = SttRequestShape.JSON, promptRefused = false)
+        }
+        val activity = launch()
+        activity.testButton().performClick()
+        awaitCondition { activity.testResult().text.toString().contains("Transcript:") }
+
+        assertThat(activity.testResult().text.toString())
+            .contains("verbose_json refused, json OK, remembered")
+    }
+
+    @Test
+    fun `a failure result renders the classified label and detail without path or remembered`() {
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        ProvidersActivity.testEndpointTest = { authFailureResult() }
+        val activity = launch()
+        activity.testButton().performClick()
+        awaitCondition {
+            activity.testResult().text.toString()
+                .contains(activity.getString(R.string.ime_stt_token_rejected))
+        }
+
+        val text = activity.testResult().text.toString()
+        assertThat(text).contains(activity.getString(R.string.ime_stt_token_rejected))
+        assertThat(text).contains("HTTP 401: unauthorized")
+        assertThat(text).doesNotContain("remembered")
+        assertThat(text).doesNotContain("verbose_json")
+        assertThat(text).doesNotContain("OK")
+    }
+
+    @Test
+    fun `the stored result survives leaving and re-entering the screen`() {
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        ProvidersActivity.testEndpointTest = { successResult(transcript = "persisted") }
+        val activity = launch()
+        activity.testButton().performClick()
+        awaitCondition { activity.testResult().text.toString().contains("persisted") }
+        val expected = activity.testResult().text.toString()
+        activity.finish()
+
+        ProvidersActivity.testEndpointTest = null
+        val relaunched = launch()
+        idle()
+        assertThat(relaunched.testResult().text.toString()).isEqualTo(expected)
+    }
+
+    @Test
+    fun `end to end success stores the result and the learned shape`() {
+        val baseUrl = startServer { 200 to """{"text":"hallo welt","language":"en"}""" }
+        seedProvider(baseUrl)
+        val activity = launch()
+        activity.testButton().performClick()
+        awaitCondition(10_000) { activity.testResult().text.toString().contains("Transcript:") }
+
+        val text = activity.testResult().text.toString()
+        assertThat(text).contains("verbose_json OK")
+        assertThat(text).contains("Fields: language, text")
+        assertThat(text).contains("Transcript: hallo welt")
+        assertThat(serverRequests).isEqualTo(1)
+        val stored = store.endpointTestResult(baseUrl, "test-model")
+        assertThat(stored).isNotNull()
+        assertThat(stored!!.failure).isNull()
+        assertThat(stored.acceptedFormat).isEqualTo(SttRequestShape.VERBOSE_JSON)
+        assertThat(store.learned(baseUrl, "test-model"))
+            .isEqualTo(LearnedSttShape(SttRequestShape.VERBOSE_JSON, promptRefused = false))
+    }
+
+    @Test
+    fun `end to end json fallback makes three requests and remembers the json shape`() {
+        val baseUrl = startServer { request ->
+            if (request <= 2) {
+                400 to """{"error":{"message":"bad request","type":"invalid_request_error"}}"""
+            } else {
+                200 to """{"text":"fallback text","language":"de"}"""
+            }
+        }
+        seedProvider(baseUrl)
+        val activity = launch()
+        activity.testButton().performClick()
+        awaitCondition(10_000) {
+            activity.testResult().text.toString().contains("Transcript:")
+        }
+
+        assertThat(activity.testResult().text.toString())
+            .contains("verbose_json refused, json OK, remembered")
+        assertThat(serverRequests).isEqualTo(3)
+        assertThat(store.learned(baseUrl, "test-model"))
+            .isEqualTo(LearnedSttShape(SttRequestShape.JSON, promptRefused = false))
+    }
+
+    @Test
+    fun `end to end auth failure stores the failure record and leaves the learned shape untouched`() {
+        val baseUrl = startServer {
+            401 to """{"error":{"message":"invalid api key","type":"invalid_request_error"}}"""
+        }
+        seedProvider(baseUrl)
+        store.rememberShape(baseUrl, "test-model", LearnedSttShape(SttRequestShape.JSON, promptRefused = true))
+        val activity = launch()
+        activity.testButton().performClick()
+        awaitCondition(10_000) {
+            activity.testResult().text.toString()
+                .contains(activity.getString(R.string.ime_stt_token_rejected))
+        }
+
+        assertThat(serverRequests).isEqualTo(1)
+        val stored = store.endpointTestResult(baseUrl, "test-model")
+        assertThat(stored).isNotNull()
+        assertThat(stored!!.failure).isEqualTo("AUTH")
+        assertThat(store.learned(baseUrl, "test-model"))
+            .isEqualTo(LearnedSttShape(SttRequestShape.JSON, promptRefused = true))
+        val text = activity.testResult().text.toString()
+        assertThat(text).contains(activity.getString(R.string.ime_stt_token_rejected))
+        assertThat(text).doesNotContain("remembered")
     }
 
     private fun fakeFetcher(
