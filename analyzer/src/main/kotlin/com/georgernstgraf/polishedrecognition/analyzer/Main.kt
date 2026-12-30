@@ -130,9 +130,9 @@ private fun usage() {
 
 /**
  * Minimal argument container: positional arguments in order, `--flag value`
- * pairs, and bare `--flag` booleans. Every `--name` is stored; commands
- * validate their own flags (`optionNames()` — a typo must never silently
- * change a run's semantics; `qrecompute` rejects unknown flags itself).
+ * pairs, and bare `--flag` booleans. Every `--name` is stored; unknown flags
+ * are accepted silently — a typo in any command except `qrecompute` (which
+ * rejects unknown flags itself via `optionNames()`) keeps the default value.
  */
 class Args(args: List<String>) {
 

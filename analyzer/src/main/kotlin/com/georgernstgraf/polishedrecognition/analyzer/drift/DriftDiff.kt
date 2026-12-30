@@ -39,11 +39,7 @@ object DriftDiff {
     fun isCredentialFailureCell(cell: FingerprintCell): Boolean {
         if (cell.classification == Labels.NOT_MEASURED_NO_KEY) return true
         if (cell.status == "401" || cell.status == "403") return true
-        if (cell.classification == "unclear (auth/base)" ||
-            cell.classification == "not checked (http 401)"
-        ) {
-            return true
-        }
+        if (cell.classification == "unclear (auth/base)") return true
         if (cell.classification.startsWith("not checked (http 401)")) return true
         if (cell.errorClass == "auth") return true
         return false
