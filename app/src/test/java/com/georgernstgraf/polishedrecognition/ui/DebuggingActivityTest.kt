@@ -1,9 +1,9 @@
 package com.georgernstgraf.polishedrecognition.ui
 
-import android.os.Bundle
+import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
-import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.SeekBar
 import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
@@ -12,7 +12,6 @@ import com.georgernstgraf.polishedrecognition.config.EvidenceRetention
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
 import com.georgernstgraf.polishedrecognition.config.SttLatencyProfile
 import com.georgernstgraf.polishedrecognition.config.SttProviderConfig
-import com.georgernstgraf.polishedrecognition.pipeline.EvidenceLogs
 import com.georgernstgraf.polishedrecognition.pipeline.LearnedSttShape
 import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestOrchestrator
 import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestOutcome
@@ -25,16 +24,20 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * #348: the Debugging screen — the moved evidence-retention slider (draft
- * only, store written by the Settings back-exit) and the read-only log
- * viewer (text files newest first, never audio, tail of large files, hint
- * while retention is off, selected row survives recreation, writes nothing).
+ * #348/#360: the Debugging screen — the moved evidence-retention slider
+ * (draft only, store written by the Settings back-exit), the aggregated log
+ * lines (newest first, read in the background on every open, independent of
+ * retention, read-only) and the explorer slot under the slider (the folder
+ * path while retention is on — P2: no explorer button — and the
+ * retention-off hint while it is off).
  */
 @RunWith(RobolectricTestRunner::class)
 class DebuggingActivityTest {
@@ -54,6 +57,17 @@ class DebuggingActivityTest {
     private fun audioRoot(): File =
         File(app.getExternalFilesDir(null) ?: app.filesDir, "audio")
 
+    private fun logRoot(): File =
+        File(app.getExternalFilesDir(null) ?: app.filesDir, "logs")
+
+    private fun seedLog(name: String, content: String, mtimeMs: Long? = null): File {
+        logRoot().mkdirs()
+        val file = File(logRoot(), name)
+        file.writeText(content)
+        if (mtimeMs != null) file.setLastModified(mtimeMs)
+        return file
+    }
+
     private fun seedFile(relativePath: String, content: String): File {
         val target = File(audioRoot(), relativePath)
         target.parentFile?.mkdirs()
@@ -70,6 +84,7 @@ class DebuggingActivityTest {
         promptsPrefs().edit().clear().commit()
         SettingsDraft.clear()
         audioRoot().deleteRecursively()
+        logRoot().deleteRecursively()
     }
 
     @After
@@ -79,10 +94,46 @@ class DebuggingActivityTest {
         promptsPrefs().edit().clear().commit()
         SettingsDraft.clear()
         audioRoot().deleteRecursively()
+        logRoot().deleteRecursively()
     }
 
     private fun launch(): DebuggingActivity =
         Robolectric.buildActivity(DebuggingActivity::class.java).setup().get()
+
+    /** Pumps the main looper until the background log read rendered its result. */
+    private fun awaitLogLoad(activity: DebuggingActivity) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            val note = activity.findViewById<TextView>(R.id.debugging_log_note)
+            if (note.text.toString() != activity.getString(R.string.debugging_log_loading)) return
+            Thread.sleep(5)
+        }
+        throw AssertionError("log lines did not finish loading")
+    }
+
+    private data class LogRow(val time: String, val stream: String, val text: String)
+
+    private fun logRows(activity: DebuggingActivity): List<LogRow> {
+        val list = activity.findViewById<ListView>(R.id.debugging_log_lines)
+        val adapter = list.adapter
+        return (0 until adapter.count).map { i ->
+            val view = adapter.getView(i, null, list)
+            LogRow(
+                view.findViewById<TextView>(R.id.log_line_time).text.toString(),
+                view.findViewById<TextView>(R.id.log_line_stream).text.toString(),
+                view.findViewById<TextView>(R.id.log_line_text).text.toString()
+            )
+        }
+    }
+
+    private fun formatTime(epochMs: Long): String =
+        DateTimeFormatter.ofPattern("MM-dd HH:mm:ss", Locale.ROOT)
+            .withZone(ZoneId.systemDefault())
+            .format(Instant.ofEpochMilli(epochMs))
+
+    private fun pathText(): String =
+        app.getString(R.string.debugging_session_files_path, audioRoot().absolutePath)
 
     private fun seedProvider(baseUrl: String = "https://a/v1/", model: String = "m") {
         store.sttProvider = SttProviderConfig(
@@ -130,25 +181,25 @@ class DebuggingActivityTest {
     }
 
     @Test
-    fun `moving the slider across the off boundary flips the viewer and back`() {
+    fun `moving the slider across the off boundary flips the explorer slot and back`() {
         // Cleared prefs: the debug default is 30 days (position 9, ON) with no stored key.
-        seedFile("20261229-1600-bbbbbbbb/session.json", """{"session":"newer"}""")
+        seedLog("stt-text.json", """{"text":"hello"}""", 1_000L)
         val activity = launch()
+        awaitLogLoad(activity)
         val slider = activity.findViewById<SeekBar>(R.id.evidence_retention_slider)
-        val list = activity.findViewById<LinearLayout>(R.id.debugging_log_list)
         val hint = activity.findViewById<TextView>(R.id.debugging_log_retention_off)
-        val content = activity.findViewById<TextView>(R.id.debugging_log_content)
+        val path = activity.findViewById<TextView>(R.id.debugging_session_files_path)
         val label = activity.findViewById<TextView>(R.id.evidence_retention_label)
-        assertThat(list.childCount).isEqualTo(1)
         assertThat(hint.visibility).isEqualTo(View.GONE)
+        assertThat(path.visibility).isEqualTo(View.VISIBLE)
+        assertThat(path.text.toString()).isEqualTo(pathText())
         val before = store.evidenceRetentionSeconds
         assertThat(prefs().contains("evidence_retention_seconds")).isFalse()
 
         slider.progress = 0
 
         assertThat(hint.visibility).isEqualTo(View.VISIBLE)
-        assertThat(list.childCount).isEqualTo(0)
-        assertThat(content.text.toString()).isEmpty()
+        assertThat(path.visibility).isEqualTo(View.GONE)
         assertThat(label.text.toString()).isEqualTo("No retention")
         assertThat(SettingsDraft.evidenceRetentionPosition).isEqualTo(0)
         assertThat(store.evidenceRetentionSeconds).isEqualTo(before)
@@ -157,56 +208,19 @@ class DebuggingActivityTest {
         slider.progress = 9
 
         assertThat(hint.visibility).isEqualTo(View.GONE)
-        assertThat(list.childCount).isEqualTo(1)
-        assertThat((list.getChildAt(0) as TextView).text.toString())
-            .isEqualTo("20261229-1600-bbbbbbbb/session.json")
-        assertThat(content.text.toString()).isEmpty()
+        assertThat(path.visibility).isEqualTo(View.VISIBLE)
         assertThat(label.text.toString()).isEqualTo("1 month")
         assertThat(store.evidenceRetentionSeconds).isEqualTo(before)
         assertThat(prefs().contains("evidence_retention_seconds")).isFalse()
     }
 
     @Test
-    fun `turning retention off and on again keeps the selected file shown`() {
-        seedFile("20261229-1600-bbbbbbbb/session.json", """{"chosen":true}""")
+    fun `a drag ending inside the on range keeps the explorer slot and the draft only`() {
         val activity = launch()
+        awaitLogLoad(activity)
         val slider = activity.findViewById<SeekBar>(R.id.evidence_retention_slider)
-        val list = activity.findViewById<LinearLayout>(R.id.debugging_log_list)
         val hint = activity.findViewById<TextView>(R.id.debugging_log_retention_off)
-        val content = activity.findViewById<TextView>(R.id.debugging_log_content)
-        val before = store.evidenceRetentionSeconds
-        (list.getChildAt(0) as TextView).performClick()
-        assertThat(content.text.toString()).isEqualTo("""{"chosen":true}""")
-
-        slider.progress = 0
-
-        assertThat(hint.visibility).isEqualTo(View.VISIBLE)
-        assertThat(list.childCount).isEqualTo(0)
-        assertThat(content.text.toString()).isEmpty()
-        assertThat(activity.findViewById<TextView>(R.id.debugging_log_truncated).visibility)
-            .isEqualTo(View.GONE)
-
-        slider.progress = 9
-
-        assertThat(hint.visibility).isEqualTo(View.GONE)
-        assertThat(list.childCount).isEqualTo(1)
-        assertThat(content.text.toString()).isEqualTo("""{"chosen":true}""")
-        assertThat(store.evidenceRetentionSeconds).isEqualTo(before)
-        assertThat(prefs().contains("evidence_retention_seconds")).isFalse()
-    }
-
-    @Test
-    fun `a drag ending inside the on range rebuilds the list and keeps the selected file`() {
-        seedFile("20261229-1600-bbbbbbbb/session.json", """{"chosen":true}""")
-        val activity = launch()
-        val slider = activity.findViewById<SeekBar>(R.id.evidence_retention_slider)
-        val list = activity.findViewById<LinearLayout>(R.id.debugging_log_list)
-        val content = activity.findViewById<TextView>(R.id.debugging_log_content)
-        (list.getChildAt(0) as TextView).performClick()
-        assertThat(content.text.toString()).isEqualTo("""{"chosen":true}""")
-        // A session that lands AFTER the launch is picked up only by a rebuild.
-        seedFile("20261229-1700-cccccccc/session.json", """{"seeded":"after"}""")
-        assertThat(list.childCount).isEqualTo(1)
+        val path = activity.findViewById<TextView>(R.id.debugging_session_files_path)
 
         slider.measure(
             View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
@@ -228,11 +242,8 @@ class DebuggingActivityTest {
         touch(MotionEvent.ACTION_UP, xFor(13), t0 + 100)
 
         assertThat(slider.progress).isGreaterThan(0)
-        assertThat(list.childCount).isEqualTo(2)
-        val rows = (0 until list.childCount).map { (list.getChildAt(it) as TextView).text.toString() }
-        assertThat(rows).contains("20261229-1700-cccccccc/session.json")
-        assertThat(rows).contains("20261229-1600-bbbbbbbb/session.json")
-        assertThat(content.text.toString()).isEqualTo("""{"chosen":true}""")
+        assertThat(hint.visibility).isEqualTo(View.GONE)
+        assertThat(path.visibility).isEqualTo(View.VISIBLE)
         assertThat(store.evidenceRetentionSeconds).isEqualTo(2_592_000L)
         assertThat(prefs().contains("evidence_retention_seconds")).isFalse()
     }
@@ -247,102 +258,126 @@ class DebuggingActivityTest {
     }
 
     @Test
-    fun `retention off shows the hint, no rows, and the viewer writes nothing`() {
-        seedFile("20261229-1415-aaaaaaaa/session.json", """{"leftover":true}""")
+    fun `retention off shows the hint in the explorer slot and the log lines still appear`() {
+        seedLog("stt-upload.json", """{"uploaded":true}""", 1_000L)
         SettingsDraft.evidenceRetentionPosition = 0
         val before = store.evidenceRetentionSeconds
 
         val activity = launch()
+        awaitLogLoad(activity)
 
         assertThat(activity.findViewById<TextView>(R.id.debugging_log_retention_off).visibility)
             .isEqualTo(View.VISIBLE)
-        assertThat(activity.findViewById<LinearLayout>(R.id.debugging_log_list).childCount).isEqualTo(0)
-        assertThat(activity.findViewById<TextView>(R.id.debugging_log_empty).visibility)
+        assertThat(activity.findViewById<TextView>(R.id.debugging_session_files_path).visibility)
+            .isEqualTo(View.GONE)
+        assertThat(logRows(activity)).hasSize(1)
+        assertThat(logRows(activity)[0].stream).isEqualTo("stt-upload")
+        assertThat(activity.findViewById<TextView>(R.id.debugging_log_note).visibility)
             .isEqualTo(View.GONE)
         assertThat(store.evidenceRetentionSeconds).isEqualTo(before)
         assertThat(prefs().contains("evidence_retention_seconds")).isFalse()
     }
 
     @Test
-    fun `retention on lists text files newest first and tapping shows the file`() {
-        store.evidenceRetentionSeconds = 86_400L
-        seedFile("20261229-1415-aaaaaaaa/session.json", """{"session":"older"}""")
-        seedFile("20261229-1600-bbbbbbbb/session.json", """{"session":"newer"}""")
-        seedFile("20261229-1600-bbbbbbbb/uploads/upload_000001.wav", "RIFF")
+    fun `missing log folder shows the empty note and is not created`() {
+        val activity = launch()
+        awaitLogLoad(activity)
+
+        val note = activity.findViewById<TextView>(R.id.debugging_log_note)
+        assertThat(note.visibility).isEqualTo(View.VISIBLE)
+        assertThat(note.text.toString()).isEqualTo("The log is empty.")
+        assertThat(logRows(activity)).isEmpty()
+        assertThat(logRoot().exists()).isFalse()
+        assertThat(activity.findViewById<TextView>(R.id.debugging_session_files_path).text.toString())
+            .isEqualTo(pathText())
+    }
+
+    @Test
+    fun `seeded json and log files show rows newest first with time stream and text`() {
+        seedLog("stt-response.json", """{"older":true}""", 1_000L)
+        seedLog("stt-response_3.json", """{"newer": true}""", 2_000L)
+        seedLog("ime-lifecycle.log", "1700000000000 pid=1 bind\n", 500L)
 
         val activity = launch()
-        val list = activity.findViewById<LinearLayout>(R.id.debugging_log_list)
-        assertThat(list.childCount).isEqualTo(2)
-        val first = list.getChildAt(0) as TextView
-        val second = list.getChildAt(1) as TextView
-        assertThat(first.text.toString()).isEqualTo("20261229-1600-bbbbbbbb/session.json")
-        assertThat(second.text.toString()).isEqualTo("20261229-1415-aaaaaaaa/session.json")
-        val rowTexts = (0 until list.childCount).map { (list.getChildAt(it) as TextView).text.toString() }
-        assertThat(rowTexts.none { it.endsWith(".wav") }).isTrue()
+        awaitLogLoad(activity)
 
-        val content = activity.findViewById<TextView>(R.id.debugging_log_content)
-        assertThat(content.text.toString()).isEmpty()
-
-        first.performClick()
-
-        assertThat(content.text.toString()).isEqualTo("""{"session":"newer"}""")
-        assertThat(activity.findViewById<TextView>(R.id.debugging_log_truncated).visibility)
+        val rows = logRows(activity)
+        assertThat(rows).containsExactly(
+            LogRow(formatTime(1_700_000_000_000L), "ime-lifecycle", "pid=1 bind"),
+            LogRow(formatTime(2_000L), "stt-response", """{"newer":true}"""),
+            LogRow(formatTime(1_000L), "stt-response", """{"older":true}""")
+        ).inOrder()
+        assertThat(activity.findViewById<TextView>(R.id.debugging_log_note).visibility)
             .isEqualTo(View.GONE)
     }
 
     @Test
-    fun `a large file shows its end and the truncated hint`() {
-        store.evidenceRetentionSeconds = 86_400L
-        val big = "HEAD-MARKER-" + "x".repeat(EvidenceLogs.MAX_TAIL_BYTES + 100) + "TAIL-MARKER"
-        seedFile("20261229-1600-bbbbbbbb/session.json", big)
+    fun `more than 500 lines show the omitted note naming the count`() {
+        for (i in 1..505) {
+            seedLog("stream_$i.json", """{"i":$i}""", i.toLong())
+        }
 
         val activity = launch()
-        (activity.findViewById<LinearLayout>(R.id.debugging_log_list).getChildAt(0) as TextView)
-            .performClick()
+        awaitLogLoad(activity)
 
-        val content = activity.findViewById<TextView>(R.id.debugging_log_content)
-        assertThat(content.text.toString()).endsWith("TAIL-MARKER")
-        assertThat(content.text.toString()).doesNotContain("HEAD-MARKER")
-        assertThat(activity.findViewById<TextView>(R.id.debugging_log_truncated).visibility)
-            .isEqualTo(View.VISIBLE)
+        val note = activity.findViewById<TextView>(R.id.debugging_log_note)
+        assertThat(note.visibility).isEqualTo(View.VISIBLE)
+        assertThat(note.text.toString())
+            .isEqualTo("Showing the newest 500 lines — 5 older lines left out.")
+        assertThat(logRows(activity)).hasSize(500)
+        assertThat(logRows(activity).first().text).isEqualTo("""{"i":505}""")
     }
 
     @Test
-    fun `the selected file survives a recreation`() {
-        store.evidenceRetentionSeconds = 86_400L
-        seedFile("20261229-1600-bbbbbbbb/session.json", """{"chosen":true}""")
+    fun `moving the retention slider never re-reads the log lines`() {
+        seedLog("stt-upload.json", """{"a":1}""", 1_000L)
+        val activity = launch()
+        awaitLogLoad(activity)
+        assertThat(logRows(activity)).hasSize(1)
+        // A file that lands AFTER the launch must not appear on a slider move.
+        seedLog("stt-text.json", """{"seeded":"after"}""", 99_000L)
 
-        val controller = Robolectric.buildActivity(DebuggingActivity::class.java).setup()
-        val activity = controller.get()
-        (activity.findViewById<LinearLayout>(R.id.debugging_log_list).getChildAt(0) as TextView)
-            .performClick()
-        assertThat(activity.findViewById<TextView>(R.id.debugging_log_content).text.toString())
-            .isEqualTo("""{"chosen":true}""")
+        val slider = activity.findViewById<SeekBar>(R.id.evidence_retention_slider)
+        slider.progress = 0
+        slider.progress = 13
+        shadowOf(Looper.getMainLooper()).idle()
 
-        val saved = Bundle()
-        controller.pause().stop()
-        controller.saveInstanceState(saved)
-        controller.destroy()
-
-        val reborn = Robolectric.buildActivity(DebuggingActivity::class.java)
-        val recreated = reborn.create(saved).get()
-        reborn.start().restoreInstanceState(saved).postCreate(saved).resume().visible()
-
-        assertThat(recreated.findViewById<TextView>(R.id.debugging_log_content).text.toString())
-            .isEqualTo("""{"chosen":true}""")
+        assertThat(logRows(activity)).hasSize(1)
+        assertThat(logRows(activity)[0].stream).isEqualTo("stt-upload")
+        assertThat(store.evidenceRetentionSeconds).isEqualTo(2_592_000L)
+        assertThat(prefs().contains("evidence_retention_seconds")).isFalse()
     }
 
     @Test
-    fun `retention on with an empty root shows the empty hint and no rows`() {
-        store.evidenceRetentionSeconds = 86_400L
+    fun `the screen re-reads the log lines on every creation`() {
+        seedLog("stt-upload.json", """{"first":true}""", 1_000L)
+        val first = Robolectric.buildActivity(DebuggingActivity::class.java).setup()
+        val activity = first.get()
+        awaitLogLoad(activity)
+        assertThat(logRows(activity)).hasSize(1)
+        first.pause().stop().destroy()
+
+        seedLog("stt-text.json", """{"second":true}""", 2_000L)
+        val second = Robolectric.buildActivity(DebuggingActivity::class.java).setup().get()
+        awaitLogLoad(second)
+
+        assertThat(logRows(second).map { it.stream }).containsExactly("stt-text", "stt-upload").inOrder()
+    }
+
+    @Test
+    fun `opening Debugging writes nothing and creates no folder or file`() {
+        val settingsBefore = prefs().all.toMap()
+        val secretsBefore = secretsPrefs().all.toMap()
+        val promptsBefore = promptsPrefs().all.toMap()
 
         val activity = launch()
+        awaitLogLoad(activity)
 
-        assertThat(activity.findViewById<TextView>(R.id.debugging_log_empty).visibility)
-            .isEqualTo(View.VISIBLE)
-        assertThat(activity.findViewById<LinearLayout>(R.id.debugging_log_list).childCount).isEqualTo(0)
-        assertThat(activity.findViewById<TextView>(R.id.debugging_log_retention_off).visibility)
-            .isEqualTo(View.GONE)
+        assertThat(prefs().all.toMap()).isEqualTo(settingsBefore)
+        assertThat(secretsPrefs().all.toMap()).isEqualTo(secretsBefore)
+        assertThat(promptsPrefs().all.toMap()).isEqualTo(promptsBefore)
+        assertThat(logRoot().exists()).isFalse()
+        assertThat(audioRoot().exists()).isFalse()
     }
 
     @Test
@@ -354,6 +389,60 @@ class DebuggingActivityTest {
         assertThat(debugging).contains("@+id/evidence_retention_label")
         assertThat(advanced).doesNotContain("evidence_retention_slider")
         assertThat(advanced).doesNotContain("evidence_retention_label")
+    }
+
+    @Test
+    fun `log section ids and the retention block order are pinned in activity_debugging`() {
+        val debugging = layoutFile("activity_debugging.xml").readText()
+        val advanced = layoutFile("activity_advanced.xml").readText()
+        val ids = listOf(
+            "debugging_session_files_path", "debugging_log_retention_off",
+            "debugging_log_note", "debugging_log_lines"
+        )
+        for (id in ids) {
+            assertThat(debugging).contains("@+id/$id")
+            assertThat(advanced).doesNotContain(id)
+        }
+        // The old viewer ids are gone.
+        for (gone in listOf(
+            "debugging_log_list", "debugging_log_content", "debugging_log_truncated",
+            "debugging_log_empty"
+        )) {
+            assertThat(debugging).doesNotContain(gone)
+        }
+        // Fixed order: slider → value label → explorer slot → hint → divider → Logs.
+        val slider = debugging.indexOf("@+id/evidence_retention_slider")
+        val label = debugging.indexOf("@+id/evidence_retention_label")
+        val path = debugging.indexOf("@+id/debugging_session_files_path")
+        val off = debugging.indexOf("@+id/debugging_log_retention_off")
+        val hint = debugging.indexOf("@string/audio_evidence_hint")
+        val logs = debugging.indexOf("@string/debugging_logs_section")
+        val note = debugging.indexOf("@+id/debugging_log_note")
+        val lines = debugging.indexOf("@+id/debugging_log_lines")
+        assertThat(slider).isLessThan(label)
+        assertThat(label).isLessThan(path)
+        assertThat(path).isLessThan(off)
+        assertThat(off).isLessThan(hint)
+        assertThat(hint).isLessThan(logs)
+        assertThat(logs).isLessThan(note)
+        assertThat(note).isLessThan(lines)
+        // P2: no explorer button in the layout.
+        assertThat(debugging).doesNotContain("debugging_open_session_files")
+    }
+
+    @Test
+    fun `row layout carries the fixed left cell and the horizontally scrolling mono text`() {
+        val row = layoutFile("item_log_line.xml").readText()
+
+        assertThat(row).contains("@+id/log_line_time")
+        assertThat(row).contains("@+id/log_line_stream")
+        assertThat(row).contains("@+id/log_line_text")
+        assertThat(row).contains("<HorizontalScrollView")
+        assertThat(row).contains("android:fontFamily=\"monospace\"")
+        assertThat(row).contains("android:maxLines=\"1\"")
+        assertThat(row).contains("android:layout_width=\"96dp\"")
+        assertThat(row).contains("android:scrollHorizontally=\"true\"")
+        assertThat(row).doesNotContain("android:clickable=\"true\"")
     }
 
     /** #351: the read-only geometry panel. */

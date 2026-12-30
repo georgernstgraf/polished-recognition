@@ -1,18 +1,22 @@
 package com.georgernstgraf.polishedrecognition.ui
 
 import android.app.Activity
-import android.graphics.Typeface
 import android.os.Bundle
 import android.view.View
-import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.config.EvidenceRetention
 import com.georgernstgraf.polishedrecognition.config.SttLatencyProfile
-import com.georgernstgraf.polishedrecognition.pipeline.EvidenceLogs
+import com.georgernstgraf.polishedrecognition.pipeline.LogTimeline
 import com.georgernstgraf.polishedrecognition.service.SttFailureText
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.ZoneId
 import java.util.Locale
 
@@ -26,12 +30,20 @@ import java.util.Locale
  * active endpoint and model, the shipped default and the last endpoint test
  * result (it only renders [SttParametersReport], writes nothing).
  *
+ * #360: the Logs section shows the app's real log as aggregated lines
+ * ([LogTimeline]: one line per record file of the log folder and per line of
+ * the keyboard lifecycle trace), newest first, read on a background thread
+ * each time the screen opens and independent of the retention slider. The
+ * old session-file list and tail view are gone. The explorer slot under the
+ * slider shows the session-folder path while retention is on (P2: the file
+ * explorer button was not built) or the retention-off hint while it is off.
+ *
  * The slider edits land in [SettingsDraft] like every column control; the
  * store is written only by the Settings back-exit ([SettingsValidation.apply]).
- * The viewer writes nothing at all: it lists the text files of the evidence
- * root newest first, shows one selected file's tail, and never lists or
- * opens audio. With retention off it shows a hint instead of the list and
- * never turns retention on.
+ * The screen writes nothing at all: no preference, no file and no folder is
+ * created, and nothing is shared. It reads the log folder through
+ * `PolishedRecognitionApp.logDir` only and never touches `jsonLogger` (whose
+ * lazy init creates the folder).
  */
 class DebuggingActivity : Activity() {
 
@@ -41,10 +53,13 @@ class DebuggingActivity : Activity() {
     private val evidenceRetentionSlider: SeekBar by lazy { findViewById(R.id.evidence_retention_slider) }
     private val evidenceRetentionLabel: TextView by lazy { findViewById(R.id.evidence_retention_label) }
     private val retentionOffHint: TextView by lazy { findViewById(R.id.debugging_log_retention_off) }
-    private val emptyHint: TextView by lazy { findViewById(R.id.debugging_log_empty) }
-    private val logList: LinearLayout by lazy { findViewById(R.id.debugging_log_list) }
-    private val truncatedHint: TextView by lazy { findViewById(R.id.debugging_log_truncated) }
-    private val logContent: TextView by lazy { findViewById(R.id.debugging_log_content) }
+    private val sessionFilesPath: TextView by lazy { findViewById(R.id.debugging_session_files_path) }
+
+    /** #360: the aggregated log lines and their note. */
+    private val logNote: TextView by lazy { findViewById(R.id.debugging_log_note) }
+    private val logLines: LogLinesListView by lazy { findViewById(R.id.debugging_log_lines) }
+    private val logAdapter = LogLinesAdapter()
+    private var loadScope: CoroutineScope? = null
 
     /** #351: the read-only geometry panel. */
     private val geometryKey: TextView by lazy { findViewById(R.id.debugging_geometry_key) }
@@ -75,11 +90,8 @@ class DebuggingActivity : Activity() {
     /** Guards the programmatic loads: only USER edits write the draft. */
     private var silenceDraftWatchers = false
 
-    /** Last rendered effective retention state (on/off) — avoids rebuilding the list per drag tick. */
+    /** Last rendered effective retention state (on/off) — avoids re-rendering the slot per drag tick. */
     private var lastRetentionOn: Boolean? = null
-
-    /** The row the user opened, kept across recreation (saved in onSaveInstanceState). */
-    private var selectedPath: String? = null
 
     private val draft: SettingsDraft get() = SettingsDraft
 
@@ -89,14 +101,22 @@ class DebuggingActivity : Activity() {
         applyActivityInsets(findViewById(R.id.debugging_root))
 
         settings = (application as PolishedRecognitionApp).settingsStore
-        logContent.typeface = Typeface.MONOSPACE
-        selectedPath = savedInstanceState?.getString(KEY_SELECTED)
+        sessionFilesPath.text = getString(
+            R.string.debugging_session_files_path,
+            (application as PolishedRecognitionApp).audioEvidenceStore.rootDir.absolutePath
+        )
+        logLines.layoutParams = logLines.layoutParams.apply {
+            height = resources.displayMetrics.heightPixels / 2
+        }
+        logLines.adapter = logAdapter
+        logLines.requestLayout()
 
         setupListeners()
         reloadFromStore()
+        loadLogLines()
     }
 
-    /** Re-loads the slider from the effective value and rebuilds the viewer. */
+    /** Re-loads the slider from the effective value and refreshes the panels. */
     private fun reloadFromStore() {
         silenceDraftWatchers = true
         val position = SettingsValidation.evidenceRetentionPosition(draft, settings)
@@ -104,9 +124,69 @@ class DebuggingActivity : Activity() {
         evidenceRetentionSlider.progress = position
         evidenceRetentionLabel.text = EvidenceRetention.labelFor(position)
         silenceDraftWatchers = false
-        refreshViewer()
+        refreshExplorerSlot()
         refreshGeometryPanel()
         refreshSttPanel()
+    }
+
+    /**
+     * #360: the explorer slot under the slider — the session-folder path
+     * while the effective retention is on (P2: no explorer button), the
+     * retention-off hint while it is off. Never writes anything.
+     */
+    private fun refreshExplorerSlot() {
+        val position = SettingsValidation.evidenceRetentionPosition(draft, settings)
+        val retentionOn = EvidenceRetention.secondsFor(position) > 0L
+        lastRetentionOn = retentionOn
+        retentionOffHint.visibility = if (retentionOn) View.GONE else View.VISIBLE
+        sessionFilesPath.visibility = if (retentionOn) View.VISIBLE else View.GONE
+    }
+
+    /**
+     * #360: reads the log folder on a background thread each time the screen
+     * is created and renders the aggregated lines; the read is cancelled with
+     * the screen. The folder comes from `PolishedRecognitionApp.logDir` and is
+     * never created here. Independent of the retention slider.
+     */
+    private fun loadLogLines() {
+        logNote.visibility = View.VISIBLE
+        logNote.text = getString(R.string.debugging_log_loading)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        loadScope = scope
+        val logDir = (application as PolishedRecognitionApp).logDir
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { LogTimeline.read(logDir) }
+            if (isFinishing || isDestroyed) return@launch
+            renderLogLines(result)
+        }
+    }
+
+    private fun renderLogLines(result: LogTimeline.Result) {
+        logAdapter.submit(result.lines)
+        when {
+            result.lines.isEmpty() -> {
+                logNote.visibility = View.VISIBLE
+                logNote.text = getString(R.string.debugging_log_empty)
+            }
+            result.omittedCount > 0 -> {
+                logNote.visibility = View.VISIBLE
+                logNote.text = resources.getQuantityString(
+                    R.plurals.debugging_log_omitted,
+                    result.omittedCount,
+                    result.omittedCount
+                )
+            }
+            else -> {
+                logNote.visibility = View.GONE
+                logNote.text = ""
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        loadScope?.cancel()
+        loadScope = null
+        super.onDestroy()
     }
 
     /**
@@ -114,6 +194,7 @@ class DebuggingActivity : Activity() {
      * [AutoSizingReport], writes no draft and no store key.
      */
     private fun refreshGeometryPanel() {
+        // #351: read-only geometry panel.
         val report = AutoSizingReport.build(settings)
         val basisViews = listOf(
             geometryNote, geometrySliceMode, geometrySliceAuto, geometrySamples,
@@ -301,78 +382,12 @@ class DebuggingActivity : Activity() {
                 evidenceRetentionLabel.text = EvidenceRetention.labelFor(progress)
                 if (!silenceDraftWatchers) draft.evidenceRetentionPosition = progress
                 val retentionOn = EvidenceRetention.secondsFor(progress) > 0L
-                if (!silenceDraftWatchers && retentionOn != lastRetentionOn) refreshViewer()
+                if (!silenceDraftWatchers && retentionOn != lastRetentionOn) refreshExplorerSlot()
             }
 
             override fun onStartTrackingTouch(bar: SeekBar?) = Unit
 
-            override fun onStopTrackingTouch(bar: SeekBar?) {
-                refreshViewer()
-            }
+            override fun onStopTrackingTouch(bar: SeekBar?) = Unit
         })
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        selectedPath?.let { outState.putString(KEY_SELECTED, it) }
-    }
-
-    /**
-     * Rebuilds the viewer from the effective retention state and the evidence
-     * root. Never writes anything: no evict, no mkdirs, no prefs.
-     */
-    private fun refreshViewer() {
-        val root = (application as PolishedRecognitionApp).audioEvidenceStore.rootDir
-        val position = SettingsValidation.evidenceRetentionPosition(draft, settings)
-        val retentionOn = EvidenceRetention.secondsFor(position) > 0L
-        lastRetentionOn = retentionOn
-
-        logList.removeAllViews()
-        truncatedHint.visibility = View.GONE
-        logContent.text = ""
-        emptyHint.visibility = View.GONE
-
-        if (!retentionOn) {
-            retentionOffHint.visibility = View.VISIBLE
-            return
-        }
-        retentionOffHint.visibility = View.GONE
-
-        val entries = EvidenceLogs.list(root)
-        if (entries.isEmpty()) {
-            emptyHint.visibility = View.VISIBLE
-            return
-        }
-        val pad = (4 * resources.displayMetrics.density).toInt()
-        for (entry in entries) {
-            val row = TextView(this).apply {
-                text = entry.relativePath
-                textSize = 14f
-                isClickable = true
-                isFocusable = true
-                setTextColor(themeColorStateList(android.R.attr.textColorPrimary))
-                setPadding(pad, pad, pad, pad)
-                setOnClickListener { showEntry(entry) }
-            }
-            logList.addView(row)
-        }
-        // Review note 1: a rebuild keeps the file the user is reading open.
-        val selected = selectedPath
-        if (selected != null) {
-            entries.firstOrNull { it.relativePath == selected }?.let { showEntry(it) }
-        }
-    }
-
-    /** Shows the tail of [entry] in the read-only content view. */
-    private fun showEntry(entry: EvidenceLogs.Entry) {
-        val root = (application as PolishedRecognitionApp).audioEvidenceStore.rootDir
-        val tail = EvidenceLogs.readTail(entry.file, root) ?: return
-        selectedPath = entry.relativePath
-        truncatedHint.visibility = if (tail.truncated) View.VISIBLE else View.GONE
-        logContent.text = tail.text
-    }
-
-    companion object {
-        private const val KEY_SELECTED = "debugging_selected_path"
     }
 }

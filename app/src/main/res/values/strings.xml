@@ -82,11 +82,16 @@
     <string name="settings_category_advanced">Advanced</string>
     <string name="settings_category_advanced_desc">Fragment geometry, FIFO depth, compression</string>
     <string name="settings_category_debugging">Debugging</string>
-    <string name="settings_category_debugging_desc">Automatic fragment values, session audio retention and the log viewer</string>
+    <string name="settings_category_debugging_desc">Automatic fragment values, session audio retention and the log lines</string>
     <string name="debugging_logs_section">Logs</string>
     <string name="debugging_log_retention_off_hint">Evidence retention is off — nothing is kept. Move the slider above to keep session files.</string>
-    <string name="debugging_log_empty">No retained sessions yet.</string>
-    <string name="debugging_log_truncated">Showing the end of a large file.</string>
+    <string name="debugging_session_files_path">Session files: %1$s</string>
+    <string name="debugging_log_loading">Loading log lines…</string>
+    <string name="debugging_log_empty">The log is empty.</string>
+    <plurals name="debugging_log_omitted">
+        <item quantity="one">Showing the newest 500 lines — %1$d older line left out.</item>
+        <item quantity="other">Showing the newest 500 lines — %1$d older lines left out.</item>
+    </plurals>
     <!-- #351: read-only panel explaining the automatic fragment size (slice)
          and search window with the measurements they derive from. -->
     <string name="debugging_geometry_section">Automatic fragment size and search window</string>

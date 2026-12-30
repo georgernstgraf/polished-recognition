@@ -179,15 +179,20 @@ open class PolishedRecognitionApp : Application() {
     }
 
     /**
+     * #360: the ONE log folder path (`<externalFilesDir>/logs`), shared by
+     * [jsonLogger] and the Debugging log reader (`LogTimeline`). Side-effect
+     * free: no `mkdirs`, the folder is created only by the logger, never by a
+     * reader.
+     */
+    val logDir: File by lazy { File(getExternalFilesDir(null) ?: filesDir, "logs") }
+
+    /**
      * #132: the per-stream log history — since #142 a SINGLE unified depth
      * for every build type (the streams are live debugging only; the
      * forensic record lives in `session.json` per session).
      */
     val jsonLogger by lazy {
-        RotatingJsonLogger(
-            File(getExternalFilesDir(null) ?: filesDir, "logs"),
-            maxCount = BuildConfig.LOG_ROTATION_DEPTH
-        )
+        RotatingJsonLogger(logDir, maxCount = BuildConfig.LOG_ROTATION_DEPTH)
     }
 
     val okHttpClient by lazy {

@@ -6,7 +6,10 @@
      basis sits under the heading, before the evidence slider. #358: the
      read-only panel for the learned STT parameters, the shipped default and
      the last endpoint test result sits between the geometry panel and the
-     evidence slider. -->
+     evidence slider. #360: the session-file list and its tail view are
+     replaced by the folder path in the explorer slot under the slider (P2:
+     no explorer button) and the Logs section shows the aggregated log lines
+     newest first. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/debugging_root"
@@ -301,6 +304,30 @@
             android:layout_marginStart="4dp"
             android:layout_marginBottom="2dp" />
 
+        <!-- #360: the explorer slot under the slider — the session-folder path
+             while the effective retention is on (P2: no explorer button), the
+             retention-off hint instead while it is off. -->
+        <TextView
+            android:id="@+id/debugging_session_files_path"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:textColor="?android:attr/textColorSecondary"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="4dp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/debugging_log_retention_off"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/debugging_log_retention_off_hint"
+            android:textSize="12sp"
+            android:textColor="?android:attr/textColorTertiary"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="4dp"
+            android:visibility="gone" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -321,53 +348,24 @@
             android:textColor="?android:attr/textColorPrimary"
             android:layout_marginBottom="8dp" />
 
+        <!-- #360: the aggregated log lines (read in the background on every
+             open, independent of the retention slider). -->
         <TextView
-            android:id="@+id/debugging_log_retention_off"
+            android:id="@+id/debugging_log_note"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/debugging_log_retention_off_hint"
             android:textSize="12sp"
             android:textColor="?android:attr/textColorTertiary"
             android:layout_marginStart="4dp"
             android:layout_marginBottom="8dp"
             android:visibility="gone" />
 
-        <TextView
-            android:id="@+id/debugging_log_empty"
+        <com.georgernstgraf.polishedrecognition.ui.LogLinesListView
+            android:id="@+id/debugging_log_lines"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/debugging_log_empty"
-            android:textSize="12sp"
-            android:textColor="?android:attr/textColorTertiary"
             android:layout_marginStart="4dp"
-            android:layout_marginBottom="8dp"
-            android:visibility="gone" />
-
-        <LinearLayout
-            android:id="@+id/debugging_log_list"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical" />
-
-        <TextView
-            android:id="@+id/debugging_log_truncated"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/debugging_log_truncated"
-            android:textSize="12sp"
-            android:textColor="?android:attr/textColorTertiary"
-            android:layout_marginStart="4dp"
-            android:layout_marginBottom="4dp"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/debugging_log_content"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textSize="12sp"
-            android:textColor="?android:attr/textColorPrimary"
-            android:focusable="false"
-            android:padding="4dp" />
+            android:layout_marginEnd="4dp" />
 
     </LinearLayout>
     </ScrollView>
