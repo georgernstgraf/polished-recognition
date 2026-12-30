@@ -30,6 +30,15 @@
             <action android:name="android.intent.action.SEND" />
             <data android:mimeType="text/plain" />
         </intent>
+        <!-- #362: Android 11+ package visibility — without this VIEW query
+             resolveActivity finds NO handler for the DocumentsUI directory link on
+             API 30+ (measured on the 7T: "No activity found" under a foreign app
+             UID, while a settings query resolved), so the button would silently
+             stay hidden on a fresh process and the path text shown. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="vnd.android.document/directory" />
+        </intent>
     </queries>
 
     <application

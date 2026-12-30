@@ -304,9 +304,20 @@
             android:layout_marginStart="4dp"
             android:layout_marginBottom="2dp" />
 
-        <!-- #360: the explorer slot under the slider — the session-folder path
-             while the effective retention is on (P2: no explorer button), the
-             retention-off hint instead while it is off. -->
+        <!-- #362: the explorer slot under the slider — with effective retention
+             on the file-manager button when a handler resolves the session-folder
+             directory link, the folder path as fallback otherwise; the retention-off
+             hint instead while retention is off. -->
+        <Button
+            android:id="@+id/debugging_open_session_files"
+            style="@style/AppButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/debugging_open_session_files"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="4dp"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/debugging_session_files_path"
             android:layout_width="match_parent"

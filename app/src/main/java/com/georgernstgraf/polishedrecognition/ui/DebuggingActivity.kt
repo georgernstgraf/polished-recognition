@@ -1,8 +1,13 @@
 package com.georgernstgraf.polishedrecognition.ui
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Bundle
+import android.provider.DocumentsContract
+import android.util.Log
 import android.view.View
+import android.widget.Button
 import android.widget.SeekBar
 import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
@@ -34,9 +39,16 @@ import java.util.Locale
  * ([LogTimeline]: one line per record file of the log folder and per line of
  * the keyboard lifecycle trace), newest first, read on a background thread
  * each time the screen opens and independent of the retention slider. The
- * old session-file list and tail view are gone. The explorer slot under the
- * slider shows the session-folder path while retention is on (P2: the file
- * explorer button was not built) or the retention-off hint while it is off.
+ * old session-file list and tail view are gone.
+ *
+ * #362: the explorer slot under the slider shows, while the effective
+ * retention is on, the "Open session files in a file manager" button when a
+ * file manager resolves the session-folder directory link
+ * (`com.android.externalstorage.documents` VIEW intent, no grant flags —
+ * backed by the `<queries>` entry in the manifest for Android 11+ package
+ * visibility), otherwise the session-folder path as text (also after a
+ * launch failure). While retention is off the retention-off hint shows
+ * instead. The slot states are mutually exclusive.
  *
  * The slider edits land in [SettingsDraft] like every column control; the
  * store is written only by the Settings back-exit ([SettingsValidation.apply]).
@@ -54,6 +66,9 @@ class DebuggingActivity : Activity() {
     private val evidenceRetentionLabel: TextView by lazy { findViewById(R.id.evidence_retention_label) }
     private val retentionOffHint: TextView by lazy { findViewById(R.id.debugging_log_retention_off) }
     private val sessionFilesPath: TextView by lazy { findViewById(R.id.debugging_session_files_path) }
+
+    /** #362: the file-manager button of the explorer slot. */
+    private val openButton: Button by lazy { findViewById(R.id.debugging_open_session_files) }
 
     /** #360: the aggregated log lines and their note. */
     private val logNote: TextView by lazy { findViewById(R.id.debugging_log_note) }
@@ -93,6 +108,9 @@ class DebuggingActivity : Activity() {
     /** Last rendered effective retention state (on/off) — avoids re-rendering the slot per drag tick. */
     private var lastRetentionOn: Boolean? = null
 
+    /** #362: a launch failed for this visit — the slot stays on the path text. */
+    private var openFailed = false
+
     private val draft: SettingsDraft get() = SettingsDraft
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -130,17 +148,45 @@ class DebuggingActivity : Activity() {
     }
 
     /**
-     * #360: the explorer slot under the slider — the session-folder path
-     * while the effective retention is on (P2: no explorer button), the
-     * retention-off hint while it is off. Never writes anything.
+     * #362/#360: the explorer slot under the slider. Mutually exclusive states:
+     * retention off → the retention-off hint only; retention on and the
+     * session-folder directory link resolves → the file-manager button only;
+     * retention on and nothing resolves (or the launch failed) → the
+     * session-folder path text only. Never writes anything.
      */
     private fun refreshExplorerSlot() {
         val position = SettingsValidation.evidenceRetentionPosition(draft, settings)
         val retentionOn = EvidenceRetention.secondsFor(position) > 0L
         lastRetentionOn = retentionOn
         retentionOffHint.visibility = if (retentionOn) View.GONE else View.VISIBLE
-        sessionFilesPath.visibility = if (retentionOn) View.VISIBLE else View.GONE
+        val intent = if (retentionOn && !openFailed) sessionFilesIntent() else null
+        val showButton = intent != null && directoryResolvable(intent)
+        openButton.visibility = if (showButton) View.VISIBLE else View.GONE
+        sessionFilesPath.visibility = if (retentionOn && !showButton) View.VISIBLE else View.GONE
     }
+
+    /**
+     * #362: the DocumentsUI directory link to the session folder
+     * (`files/audio`). Returns `null` when the evidence root is not the
+     * external app folder (the `filesDir` fallback of
+     * `PolishedRecognitionApp.audioEvidenceStore` cannot be addressed by the
+     * `primary:` URI) — the slot then shows the path text. No grant flags.
+     */
+    private fun sessionFilesIntent(): Intent? {
+        val root = (application as PolishedRecognitionApp).audioEvidenceStore.rootDir
+        val external = getExternalFilesDir(null) ?: return null
+        if (root.parentFile?.canonicalPath != external.canonicalPath) return null
+        val uri = DocumentsContract.buildDocumentUri(
+            "com.android.externalstorage.documents",
+            "primary:Android/data/$packageName/files/${root.name}"
+        )
+        return Intent(Intent.ACTION_VIEW).setDataAndType(uri, "vnd.android.document/directory")
+    }
+
+    /** #362: the only resolver guard — no allow/deny list, no package pin. */
+    private fun directoryResolvable(intent: Intent): Boolean =
+        testDirectoryResolvable?.invoke(intent)
+            ?: (packageManager.resolveActivity(intent, 0) != null)
 
     /**
      * #360: reads the log folder on a background thread each time the screen
@@ -389,5 +435,22 @@ class DebuggingActivity : Activity() {
 
             override fun onStopTrackingTouch(bar: SeekBar?) = Unit
         })
+        openButton.setOnClickListener {
+            val intent = sessionFilesIntent() ?: return@setOnClickListener
+            try {
+                startActivity(intent)
+            } catch (e: ActivityNotFoundException) {
+                Log.w(TAG, "no file manager for the session folder", e)
+                openFailed = true
+                refreshExplorerSlot()
+            }
+        }
+    }
+
+    internal companion object {
+        /** #362: log tag for the launch failure. */
+        private const val TAG = "DebuggingActivity"
+        /** #362: test seam for the directory-intent resolution; `null` in production. */
+        internal var testDirectoryResolvable: ((Intent) -> Boolean)? = null
     }
 }

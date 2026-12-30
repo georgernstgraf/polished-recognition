@@ -1,8 +1,11 @@
 package com.georgernstgraf.polishedrecognition.ui
 
+import android.content.Intent
 import android.os.Looper
+import android.provider.DocumentsContract
 import android.view.MotionEvent
 import android.view.View
+import android.widget.Button
 import android.widget.HorizontalScrollView
 import android.widget.ListView
 import android.widget.SeekBar
@@ -34,12 +37,14 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * #348/#360: the Debugging screen — the moved evidence-retention slider
+ * #348/#360/#362: the Debugging screen — the moved evidence-retention slider
  * (draft only, store written by the Settings back-exit), the aggregated log
  * lines (newest first, read in the background on every open, independent of
- * retention, read-only) and the explorer slot under the slider (the folder
- * path while retention is on — P2: no explorer button — and the
- * retention-off hint while it is off).
+ * retention, read-only) and the explorer slot under the slider (#362: the
+ * file-manager button when the session-folder directory link resolves, the
+ * folder path text as fallback, and the retention-off hint while retention is
+ * off — the slot states are mutually exclusive; the resolution is driven
+ * through [DebuggingActivity.testDirectoryResolvable]).
  */
 @RunWith(RobolectricTestRunner::class)
 class DebuggingActivityTest {
@@ -82,8 +87,18 @@ class DebuggingActivityTest {
         }
     }
 
+    /** #362: the directory intent the slot builder produces for the session folder. */
+    private fun sessionFilesIntent(): Intent = Intent(Intent.ACTION_VIEW).setDataAndType(
+        DocumentsContract.buildDocumentUri(
+            "com.android.externalstorage.documents",
+            "primary:Android/data/${app.packageName}/files/audio"
+        ),
+        "vnd.android.document/directory"
+    )
+
     @Before
     fun setUp() {
+        DebuggingActivity.testDirectoryResolvable = null
         app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         store = app.settingsStore
         prefs().edit().clear().commit()
@@ -96,6 +111,7 @@ class DebuggingActivityTest {
 
     @After
     fun tearDown() {
+        DebuggingActivity.testDirectoryResolvable = null
         prefs().edit().clear().commit()
         secretsPrefs().edit().clear().commit()
         promptsPrefs().edit().clear().commit()
@@ -190,6 +206,8 @@ class DebuggingActivityTest {
     @Test
     fun `moving the slider across the off boundary flips the explorer slot and back`() {
         // Cleared prefs: the debug default is 30 days (position 9, ON) with no stored key.
+        // #362: pin the path branch deterministically via the resolution seam.
+        DebuggingActivity.testDirectoryResolvable = { false }
         seedLog("stt-text.json", """{"text":"hello"}""", 1_000L)
         val activity = launch()
         awaitLogLoad(activity)
@@ -223,6 +241,7 @@ class DebuggingActivityTest {
 
     @Test
     fun `a drag ending inside the on range keeps the explorer slot and the draft only`() {
+        DebuggingActivity.testDirectoryResolvable = { false }
         val activity = launch()
         awaitLogLoad(activity)
         val slider = activity.findViewById<SeekBar>(R.id.evidence_retention_slider)
@@ -266,6 +285,7 @@ class DebuggingActivityTest {
 
     @Test
     fun `retention off shows the hint in the explorer slot and the log lines still appear`() {
+        DebuggingActivity.testDirectoryResolvable = { false }
         seedLog("stt-upload.json", """{"uploaded":true}""", 1_000L)
         SettingsDraft.evidenceRetentionPosition = 0
         val before = store.evidenceRetentionSeconds
@@ -305,6 +325,7 @@ class DebuggingActivityTest {
 
     @Test
     fun `missing log folder shows the empty note and is not created`() {
+        DebuggingActivity.testDirectoryResolvable = { false }
         val activity = launch()
         awaitLogLoad(activity)
 
@@ -435,8 +456,8 @@ class DebuggingActivityTest {
         val debugging = layoutFile("activity_debugging.xml").readText()
         val advanced = layoutFile("activity_advanced.xml").readText()
         val ids = listOf(
-            "debugging_session_files_path", "debugging_log_retention_off",
-            "debugging_log_note", "debugging_log_lines"
+            "debugging_open_session_files", "debugging_session_files_path",
+            "debugging_log_retention_off", "debugging_log_note", "debugging_log_lines"
         )
         for (id in ids) {
             assertThat(debugging).contains("@+id/$id")
@@ -449,9 +470,10 @@ class DebuggingActivityTest {
         )) {
             assertThat(debugging).doesNotContain(gone)
         }
-        // Fixed order: slider → value label → explorer slot → hint → divider → Logs.
+        // Fixed order: slider → value label → explorer button → path fallback → hint → divider → Logs.
         val slider = debugging.indexOf("@+id/evidence_retention_slider")
         val label = debugging.indexOf("@+id/evidence_retention_label")
+        val button = debugging.indexOf("@+id/debugging_open_session_files")
         val path = debugging.indexOf("@+id/debugging_session_files_path")
         val off = debugging.indexOf("@+id/debugging_log_retention_off")
         val hint = debugging.indexOf("@string/audio_evidence_hint")
@@ -459,14 +481,134 @@ class DebuggingActivityTest {
         val note = debugging.indexOf("@+id/debugging_log_note")
         val lines = debugging.indexOf("@+id/debugging_log_lines")
         assertThat(slider).isLessThan(label)
-        assertThat(label).isLessThan(path)
+        assertThat(label).isLessThan(button)
+        assertThat(button).isLessThan(path)
         assertThat(path).isLessThan(off)
         assertThat(off).isLessThan(hint)
         assertThat(hint).isLessThan(logs)
         assertThat(logs).isLessThan(note)
         assertThat(note).isLessThan(lines)
-        // P2: no explorer button in the layout.
-        assertThat(debugging).doesNotContain("debugging_open_session_files")
+    }
+
+    /** #362: the explorer button scope (B1). */
+
+    @Test
+    fun `a resolving directory link shows the button and hides the path and the hint`() {
+        val seen = mutableListOf<Intent>()
+        DebuggingActivity.testDirectoryResolvable = { seen += it; true }
+        val activity = launch()
+
+        assertThat(activity.findViewById<Button>(R.id.debugging_open_session_files).visibility)
+            .isEqualTo(View.VISIBLE)
+        assertThat(activity.findViewById<TextView>(R.id.debugging_session_files_path).visibility)
+            .isEqualTo(View.GONE)
+        assertThat(activity.findViewById<TextView>(R.id.debugging_log_retention_off).visibility)
+            .isEqualTo(View.GONE)
+        assertThat(seen).hasSize(1)
+        assertThat(seen.single().action).isEqualTo(sessionFilesIntent().action)
+        assertThat(seen.single().data).isEqualTo(sessionFilesIntent().data)
+        assertThat(seen.single().type).isEqualTo(sessionFilesIntent().type)
+    }
+
+    @Test
+    fun `an unresolvable directory link shows the folder path and hides the button`() {
+        DebuggingActivity.testDirectoryResolvable = { false }
+        val activity = launch()
+
+        val path = activity.findViewById<TextView>(R.id.debugging_session_files_path)
+        assertThat(path.visibility).isEqualTo(View.VISIBLE)
+        assertThat(path.text.toString()).isEqualTo(pathText())
+        assertThat(activity.findViewById<Button>(R.id.debugging_open_session_files).visibility)
+            .isEqualTo(View.GONE)
+    }
+
+    @Test
+    fun `the button click starts the directory intent without grant flags`() {
+        DebuggingActivity.testDirectoryResolvable = { true }
+        val activity = launch()
+        assertThat(prefFiles().values.none { it == null }).isTrue()
+        val filesBefore = prefFiles()
+
+        activity.findViewById<Button>(R.id.debugging_open_session_files).performClick()
+
+        val started = shadowOf(activity).nextStartedActivity
+        assertThat(started).isNotNull()
+        assertThat(started.action).isEqualTo(Intent.ACTION_VIEW)
+        assertThat(started.type).isEqualTo("vnd.android.document/directory")
+        assertThat(started.data).isEqualTo(
+            DocumentsContract.buildDocumentUri(
+                "com.android.externalstorage.documents",
+                "primary:Android/data/${app.packageName}/files/audio"
+            )
+        )
+        assertThat(
+            started.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        ).isEqualTo(0)
+        assertThat(started.clipData).isNull()
+        assertThat(prefFiles()).isEqualTo(filesBefore)
+        assertThat(audioRoot().exists()).isFalse()
+    }
+
+    @Test
+    fun `a launch failure falls back to the folder path without crashing`() {
+        DebuggingActivity.testDirectoryResolvable = { true }
+        val activity = launch()
+        val button = activity.findViewById<Button>(R.id.debugging_open_session_files)
+        val path = activity.findViewById<TextView>(R.id.debugging_session_files_path)
+        assertThat(button.visibility).isEqualTo(View.VISIBLE)
+        val filesBefore = prefFiles()
+        shadowOf(app).checkActivities(true)
+
+        button.performClick()
+
+        assertThat(button.visibility).isEqualTo(View.GONE)
+        assertThat(path.visibility).isEqualTo(View.VISIBLE)
+        assertThat(path.text.toString()).isEqualTo(pathText())
+        assertThat(prefFiles()).isEqualTo(filesBefore)
+        assertThat(audioRoot().exists()).isFalse()
+    }
+
+    @Test
+    fun `retention off shows the retention hint instead of the button`() {
+        DebuggingActivity.testDirectoryResolvable = { true }
+        val activity = launch()
+        awaitLogLoad(activity)
+        val slider = activity.findViewById<SeekBar>(R.id.evidence_retention_slider)
+        val button = activity.findViewById<Button>(R.id.debugging_open_session_files)
+        val path = activity.findViewById<TextView>(R.id.debugging_session_files_path)
+        val hint = activity.findViewById<TextView>(R.id.debugging_log_retention_off)
+        assertThat(button.visibility).isEqualTo(View.VISIBLE)
+
+        slider.progress = 0
+
+        assertThat(hint.visibility).isEqualTo(View.VISIBLE)
+        assertThat(button.visibility).isEqualTo(View.GONE)
+        assertThat(path.visibility).isEqualTo(View.GONE)
+
+        slider.progress = 9
+
+        assertThat(hint.visibility).isEqualTo(View.GONE)
+        assertThat(button.visibility).isEqualTo(View.VISIBLE)
+        assertThat(path.visibility).isEqualTo(View.GONE)
+    }
+
+    @Test
+    fun `opening Debugging with a resolving seam writes nothing and creates no folder or file`() {
+        DebuggingActivity.testDirectoryResolvable = { true }
+        assertThat(prefs().edit().putLong("evidence_retention_seconds", 86_400L).commit()).isTrue()
+        secretsPrefs().edit().putString("probe", "x").commit()
+        promptsPrefs().edit().putString("probe", "x").commit()
+        val filesBefore = prefFiles()
+        assertThat(filesBefore.values.none { it == null }).isTrue()
+
+        val activity = launch()
+        awaitLogLoad(activity)
+
+        assertThat(activity.findViewById<Button>(R.id.debugging_open_session_files).visibility)
+            .isEqualTo(View.VISIBLE)
+        assertThat(prefFiles()).isEqualTo(filesBefore)
+        assertThat(logRoot().exists()).isFalse()
+        assertThat(audioRoot().exists()).isFalse()
     }
 
     @Test

@@ -86,6 +86,7 @@
     <string name="debugging_logs_section">Logs</string>
     <string name="debugging_log_retention_off_hint">Evidence retention is off — nothing is kept. Move the slider above to keep session files.</string>
     <string name="debugging_session_files_path">Session files: %1$s</string>
+    <string name="debugging_open_session_files">Open session files in a file manager</string>
     <string name="debugging_log_loading">Loading log lines…</string>
     <string name="debugging_log_empty">The log is empty.</string>
     <plurals name="debugging_log_omitted">

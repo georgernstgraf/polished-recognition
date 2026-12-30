@@ -36,7 +36,7 @@ import javax.xml.parsers.SAXParserFactory
  *     on the first three); `wrap_width_hint` marginBottom=8dp and
  *     `app_wrap_hint` marginTop=4dp (with the 4dp Forget wrapper
  *     marginBottom → 8dp total, #322).
- *  4. Vacuum guards: at least the 22 AppButton buttons, the five allow-listed
+ *  4. Vacuum guards: at least the 23 AppButton buttons, the five allow-listed
  *     leftover buttons and the four preset ids must actually be found.
  */
 class AppButtonPolicyTest {
@@ -153,9 +153,9 @@ class AppButtonPolicyTest {
             "every text Button must wear @style/AppButton:\n" + violations.joinToString("\n")
         ).that(violations).isEmpty()
         assertWithMessage("the button scan collapsed — only $buttons Buttons found")
-            .that(buttons).isAtLeast(25)
-        assertWithMessage("expected at least the 22 AppButton buttons (17 + 5 category), found $appButtons")
-            .that(appButtons).isAtLeast(22)
+            .that(buttons).isAtLeast(26)
+        assertWithMessage("expected at least the 23 AppButton buttons (17 + 5 category + 1 debugging explorer), found $appButtons")
+            .that(appButtons).isAtLeast(23)
         assertWithMessage("the five allow-listed Workbench action-row buttons must exist")
             .that(allowedSeen).containsExactlyElementsIn(allowedWithoutAppButton)
     }
