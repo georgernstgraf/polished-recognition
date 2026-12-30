@@ -13,6 +13,10 @@ import com.georgernstgraf.polishedrecognition.config.SettingsStore
 import com.georgernstgraf.polishedrecognition.config.SttLatencyProfile
 import com.georgernstgraf.polishedrecognition.config.SttProviderConfig
 import com.georgernstgraf.polishedrecognition.pipeline.EvidenceLogs
+import com.georgernstgraf.polishedrecognition.pipeline.LearnedSttShape
+import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestOrchestrator
+import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestOutcome
+import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestResult
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Before
@@ -22,6 +26,9 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
 
 /**
  * #348: the Debugging screen — the moved evidence-retention slider (draft
@@ -517,6 +524,198 @@ class DebuggingActivityTest {
             "debugging_geometry_encode_rate", "debugging_geometry_search_mode",
             "debugging_geometry_search_auto", "debugging_geometry_search_basis",
             "debugging_geometry_seams"
+        )
+        for (id in ids) {
+            assertThat(debugging).contains("@+id/$id")
+            assertThat(advanced).doesNotContain(id)
+        }
+    }
+
+    /** #358: the read-only learned STT parameters and last test result panel. */
+
+    private val sttTestedAtMs = Instant.parse("2026-12-30T09:05:00Z").toEpochMilli()
+
+    private fun successResult() = SttEndpointTestResult(
+        cells = mapOf(
+            SttEndpointTestOrchestrator.CELL_RESPONSE_FORMAT_JSON to SttEndpointTestOutcome.NOT_TESTED,
+            SttEndpointTestOrchestrator.CELL_PARAM_PROMPT to SttEndpointTestOutcome.ACCEPTED,
+            SttEndpointTestOrchestrator.CELL_FORMAT_OGG to SttEndpointTestOutcome.ACCEPTED
+        ),
+        acceptedFormat = "verbose_json",
+        encoding = "ogg",
+        responseFields = listOf("language", "text"),
+        transcript = "hello world",
+        latencyMs = 120L,
+        testedAtMs = sttTestedAtMs
+    )
+
+    private fun failureResult(name: String? = "AUTH") = SttEndpointTestResult(
+        cells = mapOf(
+            SttEndpointTestOrchestrator.CELL_RESPONSE_FORMAT_JSON to SttEndpointTestOutcome.REFUSED,
+            SttEndpointTestOrchestrator.CELL_PARAM_PROMPT to SttEndpointTestOutcome.REFUSED,
+            SttEndpointTestOrchestrator.CELL_FORMAT_OGG to SttEndpointTestOutcome.REFUSED
+        ),
+        testedAtMs = sttTestedAtMs,
+        failure = name,
+        errorMessage = "HTTP 401: unauthorized"
+    )
+
+    private val sttRowIds = listOf(
+        R.id.debugging_stt_key, R.id.debugging_stt_learned_format,
+        R.id.debugging_stt_learned_prompt, R.id.debugging_stt_default,
+        R.id.debugging_stt_test_none, R.id.debugging_stt_test_time,
+        R.id.debugging_stt_test_path, R.id.debugging_stt_test_latency,
+        R.id.debugging_stt_test_fields
+    )
+
+    @Test
+    fun `stt panel shows the no-provider hint and hides every row`() {
+        val activity = launch()
+
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_no_provider).visibility)
+            .isEqualTo(View.VISIBLE)
+        for (id in sttRowIds) {
+            assertThat(activity.findViewById<View>(id).visibility).isEqualTo(View.GONE)
+        }
+    }
+
+    @Test
+    fun `stt panel shows nothing learned and no result`() {
+        seedProvider()
+        val activity = launch()
+
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_no_provider).visibility)
+            .isEqualTo(View.GONE)
+        assertThat(text(activity, R.id.debugging_stt_key))
+            .isEqualTo("STT endpoint: https://a/v1/ · Model: m")
+        assertThat(text(activity, R.id.debugging_stt_learned_format))
+            .isEqualTo("Response format: not learned")
+        assertThat(text(activity, R.id.debugging_stt_learned_prompt))
+            .isEqualTo("Prompt: not learned")
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_default).visibility)
+            .isEqualTo(View.GONE)
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_test_none).visibility)
+            .isEqualTo(View.VISIBLE)
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_test_time).visibility)
+            .isEqualTo(View.GONE)
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_test_path).visibility)
+            .isEqualTo(View.GONE)
+    }
+
+    @Test
+    fun `stt panel shows the learned shape and the shipped default`() {
+        seedProvider(baseUrl = "https://api.groq.com/openai/v1/", model = "whisper-large-v3")
+        store.rememberShape(
+            "https://api.groq.com/openai/v1/",
+            "whisper-large-v3",
+            LearnedSttShape("json", true)
+        )
+        val activity = launch()
+
+        assertThat(text(activity, R.id.debugging_stt_key))
+            .isEqualTo("STT endpoint: https://api.groq.com/openai/v1/ · Model: whisper-large-v3")
+        assertThat(text(activity, R.id.debugging_stt_learned_format))
+            .isEqualTo("Response format: json (learned)")
+        assertThat(text(activity, R.id.debugging_stt_learned_prompt))
+            .isEqualTo("Prompt: refused (learned)")
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_default).visibility)
+            .isEqualTo(View.VISIBLE)
+        assertThat(text(activity, R.id.debugging_stt_default))
+            .isEqualTo("Shipped default: verbose_json, prompt accepted")
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_test_none).visibility)
+            .isEqualTo(View.VISIBLE)
+    }
+
+    @Test
+    fun `stt panel hides the default line for an unknown pair`() {
+        seedProvider(baseUrl = "https://unknown.example/v1/", model = "m")
+        val activity = launch()
+
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_default).visibility)
+            .isEqualTo(View.GONE)
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_test_none).visibility)
+            .isEqualTo(View.VISIBLE)
+    }
+
+    @Test
+    fun `stt panel shows the stored success result with time path latency and fields`() {
+        seedProvider()
+        store.rememberEndpointTestResult("https://a/v1/", "m", successResult())
+        val activity = launch()
+
+        val expectedTime = SttParametersReport.timeLabel(
+            sttTestedAtMs, ZoneId.systemDefault(), Locale.getDefault()
+        )
+        assertThat(text(activity, R.id.debugging_stt_test_time))
+            .isEqualTo("Last test: $expectedTime")
+        assertThat(text(activity, R.id.debugging_stt_test_path))
+            .isEqualTo("Path: verbose_json OK")
+        assertThat(text(activity, R.id.debugging_stt_test_latency))
+            .isEqualTo("Latency: 120 ms")
+        assertThat(text(activity, R.id.debugging_stt_test_fields))
+            .isEqualTo("Fields: language, text")
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_test_none).visibility)
+            .isEqualTo(View.GONE)
+    }
+
+    @Test
+    fun `stt panel shows a failure record as time and failure name only`() {
+        seedProvider()
+        store.rememberEndpointTestResult("https://a/v1/", "m", failureResult())
+        val activity = launch()
+
+        val expectedTime = SttParametersReport.timeLabel(
+            sttTestedAtMs, ZoneId.systemDefault(), Locale.getDefault()
+        )
+        assertThat(text(activity, R.id.debugging_stt_test_time))
+            .isEqualTo("Last test failed: $expectedTime")
+        assertThat(text(activity, R.id.debugging_stt_test_path))
+            .isEqualTo("Failure: Token rejected — update in Settings")
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_test_latency).visibility)
+            .isEqualTo(View.GONE)
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_test_fields).visibility)
+            .isEqualTo(View.GONE)
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_test_none).visibility)
+            .isEqualTo(View.GONE)
+    }
+
+    @Test
+    fun `stt panel spells out the generic error label for an unknown failure name`() {
+        seedProvider()
+        store.rememberEndpointTestResult("https://a/v1/", "m", failureResult("NO_SUCH_CLASS"))
+        val activity = launch()
+
+        assertThat(text(activity, R.id.debugging_stt_test_path))
+            .isEqualTo("Failure: Transcription failed")
+    }
+
+    @Test
+    fun `opening Debugging with stored STT knowledge and result writes no preference key`() {
+        seedProvider()
+        // One sample lets the store's pre-existing one-time profile version
+        // migration write settle before the snapshot (#351 note).
+        store.recordSttSample("https://a/v1/", "m", "audio/ogg", 21_000, 500L)
+        store.rememberShape("https://a/v1/", "m", LearnedSttShape("json", true))
+        store.rememberEndpointTestResult("https://a/v1/", "m", successResult())
+        val before = prefs().all.toMap()
+        val activity = launch()
+        val after = prefs().all.toMap()
+
+        assertThat(after).isEqualTo(before)
+        assertThat(text(activity, R.id.debugging_stt_learned_format))
+            .isEqualTo("Response format: json (learned)")
+    }
+
+    @Test
+    fun `stt panel ids live in activity_debugging and not in activity_advanced`() {
+        val debugging = layoutFile("activity_debugging.xml").readText()
+        val advanced = layoutFile("activity_advanced.xml").readText()
+        val ids = listOf(
+            "debugging_stt_section", "debugging_stt_no_provider", "debugging_stt_key",
+            "debugging_stt_learned_format", "debugging_stt_learned_prompt",
+            "debugging_stt_default", "debugging_stt_test_none", "debugging_stt_test_time",
+            "debugging_stt_test_path", "debugging_stt_test_latency",
+            "debugging_stt_test_fields"
         )
         for (id in ids) {
             assertThat(debugging).contains("@+id/$id")

@@ -409,4 +409,19 @@
     <string name="test_stt_latency">Latency: %1$s</string>
     <string name="test_stt_fields">Fields: %1$s</string>
     <string name="test_stt_transcript">Transcript: %1$s</string>
+    <!-- #358: learned STT parameters and last test result — the read-only
+         panel in the Debugging screen. -->
+    <string name="debugging_stt_section">Learned STT parameters and last test result</string>
+    <string name="debugging_stt_key">STT endpoint: %1$s · Model: %2$s</string>
+    <string name="debugging_stt_learned_format">Response format: %1$s (learned)</string>
+    <string name="debugging_stt_learned_format_none">Response format: not learned</string>
+    <string name="debugging_stt_learned_prompt_refused">Prompt: refused (learned)</string>
+    <string name="debugging_stt_learned_prompt_accepted">Prompt: accepted (learned)</string>
+    <string name="debugging_stt_learned_prompt_none">Prompt: not learned</string>
+    <string name="debugging_stt_default">Shipped default: %1$s</string>
+    <string name="debugging_stt_test_none">No endpoint test result for this endpoint and model yet.</string>
+    <string name="debugging_stt_test_time">Last test: %1$s</string>
+    <string name="debugging_stt_test_failed">Last test failed: %1$s</string>
+    <string name="debugging_stt_test_path">Path: %1$s</string>
+    <string name="debugging_stt_test_failure">Failure: %1$s</string>
 </resources>

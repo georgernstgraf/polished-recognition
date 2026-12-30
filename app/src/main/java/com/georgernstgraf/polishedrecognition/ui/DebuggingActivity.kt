@@ -12,6 +12,8 @@ import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.config.EvidenceRetention
 import com.georgernstgraf.polishedrecognition.config.SttLatencyProfile
 import com.georgernstgraf.polishedrecognition.pipeline.EvidenceLogs
+import com.georgernstgraf.polishedrecognition.service.SttFailureText
+import java.time.ZoneId
 import java.util.Locale
 
 /**
@@ -20,7 +22,9 @@ import java.util.Locale
  * and the read-only log viewer over the evidence root. #351: the read-only
  * panel for the automatic fragment size and search window with the
  * measurements they derive from (it only renders [AutoSizingReport], writes
- * nothing).
+ * nothing). #358: the read-only panel for the learned STT parameters of the
+ * active endpoint and model, the shipped default and the last endpoint test
+ * result (it only renders [SttParametersReport], writes nothing).
  *
  * The slider edits land in [SettingsDraft] like every column control; the
  * store is written only by the Settings back-exit ([SettingsValidation.apply]).
@@ -56,6 +60,18 @@ class DebuggingActivity : Activity() {
     private val geometrySearchBasis: TextView by lazy { findViewById(R.id.debugging_geometry_search_basis) }
     private val geometrySeams: TextView by lazy { findViewById(R.id.debugging_geometry_seams) }
 
+    /** #358: the read-only learned STT parameters and last test result panel. */
+    private val sttKey: TextView by lazy { findViewById(R.id.debugging_stt_key) }
+    private val sttNoProvider: TextView by lazy { findViewById(R.id.debugging_stt_no_provider) }
+    private val sttLearnedFormat: TextView by lazy { findViewById(R.id.debugging_stt_learned_format) }
+    private val sttLearnedPrompt: TextView by lazy { findViewById(R.id.debugging_stt_learned_prompt) }
+    private val sttDefault: TextView by lazy { findViewById(R.id.debugging_stt_default) }
+    private val sttTestNone: TextView by lazy { findViewById(R.id.debugging_stt_test_none) }
+    private val sttTestTime: TextView by lazy { findViewById(R.id.debugging_stt_test_time) }
+    private val sttTestPath: TextView by lazy { findViewById(R.id.debugging_stt_test_path) }
+    private val sttTestLatency: TextView by lazy { findViewById(R.id.debugging_stt_test_latency) }
+    private val sttTestFields: TextView by lazy { findViewById(R.id.debugging_stt_test_fields) }
+
     /** Guards the programmatic loads: only USER edits write the draft. */
     private var silenceDraftWatchers = false
 
@@ -90,6 +106,7 @@ class DebuggingActivity : Activity() {
         silenceDraftWatchers = false
         refreshViewer()
         refreshGeometryPanel()
+        refreshSttPanel()
     }
 
     /**
@@ -192,6 +209,87 @@ class DebuggingActivity : Activity() {
             report.seamsForcedInWindow,
             report.minSeamSamples
         )
+    }
+
+    /**
+     * #358: renders what the app knows about the active STT endpoint and
+     * model — the learned request shape, the shipped default when one exists
+     * and the last endpoint test result with its time. Read-only: builds one
+     * [SttParametersReport], writes no draft and no store key.
+     */
+    private fun refreshSttPanel() {
+        val report = SttParametersReport.build(settings)
+        val rows = listOf(
+            sttKey, sttLearnedFormat, sttLearnedPrompt, sttDefault,
+            sttTestNone, sttTestTime, sttTestPath, sttTestLatency, sttTestFields
+        )
+        rows.forEach { it.visibility = View.GONE }
+        if (!report.configured) {
+            sttNoProvider.visibility = View.VISIBLE
+            return
+        }
+        sttNoProvider.visibility = View.GONE
+
+        sttKey.visibility = View.VISIBLE
+        sttKey.text = getString(R.string.debugging_stt_key, report.endpoint, report.model)
+
+        sttLearnedFormat.visibility = View.VISIBLE
+        sttLearnedFormat.text = report.learnedFormat?.let {
+            getString(R.string.debugging_stt_learned_format, it)
+        } ?: getString(R.string.debugging_stt_learned_format_none)
+
+        sttLearnedPrompt.visibility = View.VISIBLE
+        sttLearnedPrompt.text = when (report.learnedPromptRefused) {
+            true -> getString(R.string.debugging_stt_learned_prompt_refused)
+            false -> getString(R.string.debugging_stt_learned_prompt_accepted)
+            null -> getString(R.string.debugging_stt_learned_prompt_none)
+        }
+
+        val defaultDisplay = SttParametersReport.defaultDisplay(
+            report.defaultFormat,
+            report.defaultPromptRefused
+        )
+        if (report.hasDefault && defaultDisplay != null) {
+            sttDefault.visibility = View.VISIBLE
+            sttDefault.text = getString(R.string.debugging_stt_default, defaultDisplay)
+        }
+
+        val result = report.testResult
+        if (result == null) {
+            sttTestNone.visibility = View.VISIBLE
+            return
+        }
+        val time = SttParametersReport.timeLabel(
+            result.testedAtMs,
+            ZoneId.systemDefault(),
+            Locale.getDefault()
+        )
+        if (result.failure != null) {
+            // AFK decision 5: a failure shows the time and the failure name
+            // only; the provider screen's fallback label is spelled out.
+            sttTestTime.visibility = View.VISIBLE
+            sttTestTime.text = getString(R.string.debugging_stt_test_failed, time)
+            val failure = EndpointTestReport.failureName(result)
+            val label = SttFailureText.resFor(failure)?.let { getString(it) }
+                ?: getString(R.string.ime_error)
+            sttTestPath.visibility = View.VISIBLE
+            sttTestPath.text = getString(R.string.debugging_stt_test_failure, label)
+            return
+        }
+        sttTestTime.visibility = View.VISIBLE
+        sttTestTime.text = getString(R.string.debugging_stt_test_time, time)
+        EndpointTestReport.path(result)?.let {
+            sttTestPath.visibility = View.VISIBLE
+            sttTestPath.text = getString(R.string.debugging_stt_test_path, it)
+        }
+        EndpointTestReport.latency(result)?.let {
+            sttTestLatency.visibility = View.VISIBLE
+            sttTestLatency.text = getString(R.string.test_stt_latency, it)
+        }
+        EndpointTestReport.fields(result)?.let {
+            sttTestFields.visibility = View.VISIBLE
+            sttTestFields.text = getString(R.string.test_stt_fields, it)
+        }
     }
 
     private fun formatNumber(value: Double): String =
