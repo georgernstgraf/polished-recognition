@@ -493,29 +493,53 @@ Host requirements for the scheduled run: a JVM 21 on `PATH`/`JAVA_HOME` for
 line in `docs/ai/STATE.md` (wiring date + 3 months): prove the run reported
 something useful or delete it.
 
-### `stt-probe` — probe harness commands (#356 S2 / #364)
+### `stt-probe` — probe harness commands (#356 S2 / #364, S5 / #367)
 
 ```bash
 analyzer stt-probe endpoints [--out DIR] [--budget-usd 15.0] [--timeout 120] [--verbose]
 analyzer stt-probe catalog   [--out DIR] [--budget-usd 15.0] [--timeout 120] [--verbose]
 analyzer stt-probe snapshot  --from DIR --csv FILE
+analyzer stt-probe fingerprint --from-csv CSV [--out TSV]
+analyzer stt-probe defaults  --date YYYY-MM-DD [--baseline TSV] [--out FILE]
 ```
 
-The free subcommands of the former Python harness (`scripts/stt-probe/probe_stt.py`,
+The subcommands of the former Python harness (`scripts/stt-probe/probe_stt.py`,
 still present until #356 S6), ported onto the shared `analyzer/.../analyzer/sttprobe/`
 engine (S1 `Providers`, `Auth`, `ProbeHttp`, `ProbeRecords`, `Fixtures`). No paid
-requests: `endpoints` and `catalog` are free probes/snapshots, `snapshot` is offline.
+requests: `endpoints` and `catalog` are free probes/snapshots; `snapshot`,
+`fingerprint --from-csv` and `defaults` are offline (no network, no credential access).
 
 | Subcommand | What it does | Output |
 |---|---|---|
 | `endpoints` | per provider in the auth file (all providers in auth order / `PROVIDER_ORDER`): mandatory positive control `GET {base}/models`, then the structurally invalid `POST {base}/audio/transcriptions` (empty body, `text/plain`); OAuth entries are single-shot (probe only after a 200 control, never retried/re-sent); free existence labels `exists` / `no endpoint` / `unclear (...)` / `not checked (...)` / `not measured (no key)` | `<out>/endpoints.jsonl` (+ `ledger.json`), one print line per probed provider |
 | `catalog` | snapshots OpenRouter `/audio/transcriptions/models` and `/models?output_modalities=transcription` (incl. `pricing.prompt`/`pricing.completion` → `pricing.json`) and Groq `/models`; credential-less providers are skipped | `<out>/catalog/<name>.json` (`retrievedAt`, `url`, `httpStatus`, `itemCount`, `label`, `body`; redacted-text body fallback), `<out>/pricing.json`, `<out>/catalog.jsonl` |
 | `snapshot` | reads every `*.jsonl` in `--from` in sorted file order and writes one CSV row per parsed record (`CSV_COLUMNS` header, LF endings) | the `--csv` file; prints `snapshot: <n> rows -> <csv>` |
+| `fingerprint --from-csv` | offline semantic fingerprint from the measurement CSV: skip list (`catalog`, `limit_duration*`, `limit_bytes*`), canonical tuple per `(provider, model, axis)`, identical duplicates collapse, conflicting duplicates keep the lexicographically greatest tuple, sorted keys/fields, `appRelevant` column | the deterministic TSV (`FINGERPRINT_COLUMNS` header, LF, trailing LF) into `--out`, stdout when `--out` is omitted |
+| `defaults` | offline shipped STT defaults derived from the parsed fingerprint: only `baseline_verbose` / `response_format_json` / `param_prompt`; skip `:batch` models, `probe-no-such-model-332` and provider-level keys; `responseFormat` (`verbose_json`, or `json` on verbose refusal + accepted json) and `prompt` (`true`/`false`) rules, unproven = unknown/omitted; normalized base URLs via `BaseUrls.normalizeBaseUrl`; `fingerprintDate` on every entry | JSON `{"formatVersion": 1, "entries": {...}}` (sorted keys, indent 2, `ensure_ascii`, trailing LF) into `--out`, stdout when `--out` is omitted; `--baseline` defaults to `scripts/stt-probe/fingerprint.tsv` |
 
-`--out` defaults to `/tmp/opencode-<user>/stt-probe`; `--from` to the same default;
-`--budget-usd` default 15.0; `--timeout` default 120 s (the endpoint control and its
-invalid POST use the 30 s control timeout); `--verbose` is accepted. `--self-test` is
-reserved for #356 S6.
+`--out` defaults to `/tmp/opencode-<user>/stt-probe` for `endpoints`/`catalog`;
+`--from` to the same default; `--budget-usd` default 15.0; `--timeout` default 120 s (the
+endpoint control and its invalid POST use the 30 s control timeout); `--verbose` is
+accepted. `--self-test` is reserved for #356 S6.
+
+`defaults` requires `--date YYYY-MM-DD` (validated as a real calendar date) and exits 2
+with a `defaults:` message on stderr for a missing/malformed date, missing/malformed
+baseline or unknown provider; `fingerprint` exits 2 with a `fingerprint:` message for a
+missing CSV or a missing/conflicting mode. Neither writes into the repository on its own.
+
+Byte-identity re-pin checks (offline, pinned by `FingerprintCommandTest` and
+`DefaultsCommandTest`):
+
+```bash
+analyzer stt-probe fingerprint --from-csv \
+  docs/research/2026-12-stt-endpoints-measurements.csv --out /tmp/opencode-georg/fp.tsv
+cmp /tmp/opencode-georg/fp.tsv scripts/stt-probe/fingerprint.tsv        # identical (832 lines, 831 keys, 224 app-relevant)
+
+analyzer stt-probe defaults --baseline scripts/stt-probe/fingerprint.tsv \
+  --date 2026-12-29 --out /tmp/opencode-georg/defaults.json
+cmp /tmp/opencode-georg/defaults.json \
+  core/src/main/resources/com/georgernstgraf/polishedrecognition/stt-defaults.json  # identical (50 entries)
+```
 
 Credentials: the runtime auth file `~/.local/share/opencode/auth.json` only (`key`
 wins over `access`; `refresh` is never used as a credential; every secret value is

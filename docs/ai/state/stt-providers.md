@@ -3,15 +3,22 @@ type: State
 title: Project State — STT, LLM and Providers
 description: Failure classification, uploads, provider behaviour.
 tags: [knowledge, state, stt-providers]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-30T18:00:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-30T18:00:00Z }
-sources: ["#206", "#153", "#224", "#215", "#337", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355", "#353", "#354", "#356", "#363", "#364"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-30T20:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-30T20:00:00Z }
+sources: ["#206", "#153", "#224", "#215", "#337", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355", "#353", "#354", "#356", "#363", "#364", "#367"]
 status: stable
 ---
 
 # Project State — STT, LLM and Providers
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #356 — Sweep 2: `stt-probe fingerprint --from-csv` + `defaults` + byte-identical re-pin (#367 S5) (2026-12-30, implemented)
+
+- **Code (`:analyzer` sttprobe, no app code, no Gradle/dependency change):** new `FingerprintCommand.kt` (port of `fingerprint_from_csv`/`fingerprint_from_csv_command` + `fingerprint_rows`/`measurement_tuple` over CSV strings: RFC-4180 `csv.DictReader` parser, `SKIP_FINGERPRINT_AXES`, identical duplicates collapse, conflicting duplicates keep the lexicographically greatest tuple, sorted fields via the S1 `Fingerprint.responseFieldNames`; renders with the S1 `Fingerprint.render`, stdout when `--out` omitted, `fingerprint:` stderr/exit 2 on missing CSV or mode conflict) and `DefaultsCommand.kt` (port of `defaults_entries`/`render_defaults`/`cmd_defaults`: three axes only, skip `:batch`/`probe-no-such-model-332`/provider-level keys, verbose→json refusal rule, prompt true/false rule, unproven omitted, `fingerprintDate` per entry, `BaseUrls.normalizeBaseUrl`, unknown provider raises, JSON `formatVersion` 1 sorted keys indent 2 `ensure_ascii` trailing LF via `PythonJson`, `--date` required + validated, `defaults:` stderr/exit 2, stdout when `--out` omitted). `SttProbeCommand.kt` dispatches `fingerprint`/`defaults`, extends `usage()` and gains an additive `writeOut` seam; `Main.kt` usage text updated. `drift/Fingerprint.kt`, `PythonJson.kt` structure and all committed data artifacts untouched.
+- **Re-pin result (the S5 gate):** `fingerprint --from-csv docs/research/2026-12-stt-endpoints-measurements.csv` reproduces `scripts/stt-probe/fingerprint.tsv` **byte-identically** (832 lines, 831 keys, 224 app-relevant; openrouter 681, opencode 107, groq 36). `defaults --baseline scripts/stt-probe/fingerprint.tsv --date 2026-12-29` reproduces `core/src/main/resources/com/georgernstgraf/polishedrecognition/stt-defaults.json` **byte-identically** (50 entries: 41 OpenRouter, 7 opencode, 2 groq; single `fingerprintDate` 2026-12-29). Both pinned by JUnit tests reading the committed files and by a CLI `cmp` run; no baseline or defaults content changed.
+- **Tests:** new `FingerprintCommandTest` 9 (committed CSV→TSV byte-identity + counts, CLI `--out` nested dirs and stdout, synthetic rows incl. unmeasured/error-only/missing-price/quoted-comma cells, skip axes, sorted fields, app-relevant column, identical duplicate collapse/metadata ignored, conflicting duplicate max in both orders, determinism, CSV parser quoted commas/quotes/newlines/blank/short rows, errors), new `DefaultsCommandTest` 9 (committed byte-identity + 50/41/7/2 counts, CLI file/stdout, 8 normalize cases, all harness `self_test` defaults rules on a synthetic fingerprint, unknown provider raises/exits 2, deterministic render/top-level keys/date on every entry, probe-model constant matches baseline, missing/malformed date/baseline exit 2, real-date validation). `:analyzer` forced green (`--rerun-tasks`, 171 tests); full `test lintDebug` forced green; four docs gates green; `probe_stt.py --self-test` PASS (harness untouched).
+- **Docs:** `analyzer/README.md` `stt-probe` section extended (two commands, inputs/outputs, re-pin `cmp` commands); `scripts/stt-probe/README.md` untouched (S6 rewrites it). S3/S4/S6 follow.
 
 ## #356 — Sweep 2: `stt-probe` group `endpoints`/`catalog`/`snapshot` (#364 S2) (2026-12-30, implemented)
 

@@ -25,8 +25,8 @@ import kotlin.system.exitProcess
  * - `replay`   — bundle mode: re-send the EXACT uploads the device sent (#129)
  * - `qrecompute` — bundle mode: Q re-computation at the recorded seams (#129)
  * - `drift`    — weekly STT drift sweep from the committed fingerprint (#356)
- * - `stt-probe` — free probe harness commands: `endpoints`, `catalog`,
- *                 `snapshot` (#356 S2/#364)
+ * - `stt-probe` — probe harness commands: `endpoints`, `catalog`, `snapshot`
+ *                 (#356 S2/#364), `fingerprint`, `defaults` (#356 S5/#367)
  *
  * Dispatch is a plain `when` — no heavyweight arg-parsing dependency (owner
  * decision; see analyzer/README.md for the full command surface).
@@ -98,13 +98,16 @@ private fun usage() {
                     [--baseline FILE] [--auth-file FILE] [--timeout S]
                     [--gh GH] [--git GIT]) — always exits 0, one status line
           stt-probe
-                   free STT probe harness commands on the shared probe engine
-                   (endpoints, catalog, snapshot):
+                   STT probe harness commands on the shared probe engine
+                   (endpoints, catalog, snapshot, fingerprint, defaults):
                      stt-probe endpoints [--out DIR] [--budget-usd 15.0]
                                          [--timeout 120] [--verbose]
                      stt-probe catalog   [--out DIR] [--budget-usd 15.0]
                                          [--timeout 120] [--verbose]
                      stt-probe snapshot  --from DIR --csv FILE
+                     stt-probe fingerprint --from-csv CSV [--out TSV]
+                     stt-probe defaults  --date YYYY-MM-DD [--baseline TSV]
+                                         [--out FILE]
 
         STT credentials: --stt-token or ANALYZER_STT_TOKEN (never committed);
         endpoint: --stt-url or ANALYZER_STT_URL (default the local whisper

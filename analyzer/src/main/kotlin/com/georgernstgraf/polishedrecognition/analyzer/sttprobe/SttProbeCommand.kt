@@ -13,7 +13,8 @@ import kotlin.system.exitProcess
  *
  * Common options (mirroring the harness parser): `--out DIR`, `--from DIR`,
  * `--csv FILE`, `--budget-usd 15.0`, `--timeout 120`, `--verbose`.
- * `--self-test` is reserved for #356 S6.
+ * #367 (S5) adds the two offline generators `fingerprint --from-csv` and
+ * `defaults`. `--self-test` is reserved for #356 S6.
  */
 object SttProbeCommand {
 
@@ -34,7 +35,9 @@ object SttProbeCommand {
         val endpoints: ProviderEndpoints = ProviderEndpoints(),
         val authPath: Path = Auth.defaultPath(),
         val print: (String) -> Unit = { println(it) },
-        val printErr: (String) -> Unit = { System.err.println(it) }
+        val printErr: (String) -> Unit = { System.err.println(it) },
+        /** Raw stdout writer for the offline generators (`--out` omitted). */
+        val writeOut: (String) -> Unit = { System.out.print(it) }
     )
 
     fun run(args: Args) {
@@ -63,6 +66,8 @@ object SttProbeCommand {
             "endpoints" -> EndpointsCommand.run(args, seams)
             "catalog" -> CatalogCommand.run(args, seams)
             "snapshot" -> SnapshotCommand.run(args, seams)
+            "fingerprint" -> FingerprintCommand.run(args, seams)
+            "defaults" -> DefaultsCommand.run(args, seams)
             else -> {
                 seams.printErr("${Providers.PROG}: unknown subcommand: $sub")
                 seams.print(usage())
@@ -82,6 +87,11 @@ object SttProbeCommand {
                      [--out DIR] [--budget-usd 15.0] [--timeout 120]
           snapshot   redacted CSV snapshot from all JSONL rows
                      --from DIR --csv FILE
+          fingerprint
+                     offline fingerprint TSV from a measurement CSV
+                     --from-csv CSV [--out TSV]
+          defaults   shipped STT defaults JSON from the committed fingerprint
+                     --date YYYY-MM-DD [--baseline TSV] [--out FILE]
 
         credentials: ~/.local/share/opencode/auth.json (runtime only, never
         committed; `key` else `access`, `refresh` is never used).
