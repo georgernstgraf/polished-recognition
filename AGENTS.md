@@ -156,7 +156,7 @@ verification, so a pushed fix nobody has run is an unverified fix:
 
 ```bash
 adb devices
-# known serials: f6de166c (OnePlus 7T HD1903) / R7SRB06XF5K (SM-A032F) / 68251JEA307489 (Pixel 10a)
+# known serials: f6de166c (OnePlus 7T HD1903) / R7SRB06XF5K (SM-A032F) / 68251JEA307489 (Pixel 10a) / d890cc9e (klte, SM-G900F Galaxy S5, Android 10)
 ANDROID_SERIAL=<serial> ./gradlew installRelease
 ```
 
