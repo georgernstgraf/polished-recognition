@@ -397,7 +397,9 @@ class DebuggingActivityTest {
     fun `opening Debugging writes nothing and creates no folder or file`() {
         // Seed one key in each of the three preference files so they exist on
         // disk, then compare both the maps and the files themselves.
-        store.evidenceRetentionSeconds = 86_400L
+        // Commit synchronously so the on-disk snapshot below is deterministic
+        // (the store setter uses apply()).
+        assertThat(prefs().edit().putLong("evidence_retention_seconds", 86_400L).commit()).isTrue()
         secretsPrefs().edit().putString("probe", "x").commit()
         promptsPrefs().edit().putString("probe", "x").commit()
         val settingsBefore = prefs().all.toMap()

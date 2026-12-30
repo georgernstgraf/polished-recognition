@@ -216,6 +216,22 @@ class LogTimelineTest {
     }
 
     @Test
+    fun `an unreadable record file is dropped without a line and without counting as omitted`() {
+        val dir = logDir()
+        seed(dir, "a.json", """{"a":1}""", 1_000L)
+        seed(dir, "b.json", """{"a":2}""", 2_000L)
+        seed(dir, "c.json", """{"a":3}""", 3_000L)
+        val unreadable = seed(dir, "broken.json", """{"a":4}""", 4_000L)
+        unreadable.setReadable(false)
+        assertThat(unreadable.canRead()).isFalse()
+
+        val result = LogTimeline.read(dir)
+
+        assertThat(result.lines.map { it.stream }).containsExactly("c", "b", "a").inOrder()
+        assertThat(result.omittedCount).isEqualTo(0)
+    }
+
+    @Test
     fun `read is read-only and writes no file`() {
         val dir = logDir()
         seed(dir, "stt.json", """{"a":1}""", 1_000L)
