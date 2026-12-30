@@ -6,6 +6,7 @@ import com.georgernstgraf.polishedrecognition.pipeline.SttRequestRunner
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.georgernstgraf.polishedrecognition.service.PolishedVoiceInputIME
 import com.georgernstgraf.polishedrecognition.service.SttFailureText
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Before
 import org.junit.Test
@@ -59,6 +60,7 @@ class ToastTextPolicyTest {
         "ime_stt_budget_exhausted",
         "ime_stt_offline",
         "ime_stt_local_network",
+        "ime_stt_check_settings",
         "ime_rescue_saved",
         "ime_error",
         "ime_mic_blocked",
@@ -312,6 +314,46 @@ class ToastTextPolicyTest {
                     .that(text).isEqualTo(service.getString(mapped))
             }
         }
+    }
+
+    @Test
+    fun `bottom-rung failureText fits two lines and the plain TERMINAL stays one line (#353)`() {
+        val bottom = service.failureText(
+            SttRequestRunner.SttRequestException(
+                "fragment 2/4: HTTP 400",
+                400,
+                SttFailure.TERMINAL,
+                atBottomRung = true
+            )
+        )
+        assertThat(bottom).isEqualTo(
+            service.getString(R.string.ime_error) + "\n" +
+                service.getString(R.string.ime_stt_check_settings)
+        )
+        assertThat(bottom.split("\n").size).isAtMost(2)
+        assertThat(bottom.length).isAtMost(MAX_TOAST_CHARS)
+
+        val plain = service.failureText(
+            SttRequestRunner.SttRequestException("HTTP 400", 400, SttFailure.TERMINAL)
+        )
+        assertThat(plain).isEqualTo(service.getString(R.string.ime_error))
+        assertThat(plain.split("\n").size).isEqualTo(1)
+    }
+
+    @Test
+    fun `a bottom-rung TERMINAL rescue toast carries neither the error label nor the hint (#353)`() {
+        val partial = VoiceSessionController.Event.PartialInfo(
+            failedIndex = 1,
+            chunkCount = 2,
+            failure = SttFailure.TERMINAL,
+            message = "HTTP 400",
+        )
+
+        val text = service.rescueText(partial)
+
+        assertThat(text).isEqualTo(service.getString(R.string.ime_rescue_saved))
+        assertThat(text).doesNotContain(service.getString(R.string.ime_error))
+        assertThat(text).doesNotContain(service.getString(R.string.ime_stt_check_settings))
     }
 
     private fun moduleDir(): File {

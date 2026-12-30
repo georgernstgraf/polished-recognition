@@ -38,4 +38,17 @@ object SttFailureText {
         SttFailure.LOCAL_NETWORK -> R.string.ime_stt_local_network
         SttFailure.TRANSIENT, SttFailure.TERMINAL, null -> null
     }
+
+    /**
+     * #353: the hint shown after a TERMINAL failure that failed at the
+     * ladder's bottom rung — "Check your STT settings", or `null` when no
+     * hint applies (AFK decision 4). Composes with [resFor]: the existing
+     * failure text keeps its label and the hint follows on a second line.
+     */
+    fun bottomRungHint(failure: SttFailure?, atBottomRung: Boolean): Int? =
+        if (failure == SttFailure.TERMINAL && atBottomRung) {
+            R.string.ime_stt_check_settings
+        } else {
+            null
+        }
 }

@@ -188,6 +188,18 @@ class VoiceSessionController(
         data class StateChanged(val state: State) : Event()
         data class StageChanged(val stage: TranscriptionPipeline.TranscriptionStage) : Event()
         /**
+         * #353: a live fragment's ladder stepped down to a simpler request
+         * shape — the IME shows the step in its stage line while it runs.
+         * Emitted on Main like [StageChanged]; IME-only.
+         */
+        data class LadderStep(val step: SttRequestRunner.Step) : Event()
+
+        /**
+         * #353: the live fragment's request ended — the IME returns to its
+         * previous status text. Emitted on Main; IME-only.
+         */
+        object LadderStepEnded : Event()
+        /**
          * A finished pipeline result (#118). [redelivered] is true when this
          * event came out of the [pendingResult] hold — nobody was bound when
          * it completed (rotation re-delivery, #83) — rather than a live emit.
@@ -516,6 +528,10 @@ class VoiceSessionController(
         // input. Not replayed; the next tick repaints the transcript.
         onDisplayChanged = { text, markers ->
             emit(Event.DisplayChanged(text, markers))
+        },
+        // #353: ladder steps are an IME-only stage display.
+        onLadderStep = { step ->
+            if (step == null) emit(Event.LadderStepEnded) else emit(Event.LadderStep(step))
         }
     )
 
@@ -1337,14 +1353,9 @@ class VoiceSessionController(
                         )
                         // #183: the failure CLASS rides along — the IME turns
                         // AUTH into "token rejected, fix it in Settings" instead
-                        // of showing a bare "HTTP 401".
-                        return Result.failure(
-                            SttRequestRunner.SttRequestException(
-                                "$where: ${failure.message}",
-                                httpCode = failure.httpCode,
-                                failure = failure.failure
-                            )
-                        )
+                        // of showing a bare "HTTP 401". #353: the prefix helper
+                        // carries EVERY field (incl. atBottomRung) to the IME.
+                        return Result.failure(failure.withMessagePrefix("$where: "))
                     }
                     rescuePartial = Event.PartialInfo(
                         failedIndex = failedIndex,

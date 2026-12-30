@@ -2864,4 +2864,51 @@ class VoiceSessionControllerTest {
         journal.sessionDir(sid).deleteRecursively()
         clearSessionFiles()
     }
+
+    /**
+     * #353 mandatory controller test: an STT endpoint answering HTTP 400 on
+     * every request walks the format rung and reaches the bottom rung. The
+     * events carry the step and its end, and the Completed failure keeps the
+     * TERMINAL class and `atBottomRung = true` through the controller's
+     * re-wrap (the `withMessagePrefix` helper).
+     */
+    @Test
+    fun `a bottom-rung 400 emits ladder step events and keeps the bottom-rung flag (#353)`() {
+        clearSessionFiles()
+        settings.compressAudio = false
+        val ctx = RuntimeEnvironment.getApplication()
+        File(ctx.cacheDir, "session.pcm").writeBytes(ByteArray(40_000))
+        File(ctx.cacheDir, "session.meta").writeText("""{"durationMs":1250,"sessionId":"testsess"}""")
+        every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } answers {
+            mockSttCall(Response.error<SttResponse>(400, "no shape works".toResponseBody()))
+        }
+
+        val controller = newController()
+        controller.restore()
+        val events = mutableListOf<VoiceSessionController.Event>()
+        controller.attach { events.add(it) }
+
+        controller.stopAndTranscribe()
+        awaitEvents(events) { e ->
+            e.filterIsInstance<VoiceSessionController.Event.Completed>().isNotEmpty()
+        }
+
+        val steps = events.filterIsInstance<VoiceSessionController.Event.LadderStep>()
+        assertThat(steps).hasSize(1)
+        assertThat(steps.single().step.from.responseFormat)
+            .isEqualTo(SttRequestShape.VERBOSE_JSON)
+        assertThat(steps.single().step.to.responseFormat)
+            .isEqualTo(SttRequestShape.JSON)
+        assertThat(steps.single().step.httpCode).isEqualTo(400)
+        assertThat(events.filterIsInstance<VoiceSessionController.Event.LadderStepEnded>())
+            .isNotEmpty()
+
+        val completed = events.filterIsInstance<VoiceSessionController.Event.Completed>().last()
+        val failure = completed.result.exceptionOrNull() as SttRequestRunner.SttRequestException
+        assertThat(failure.message).contains("fragment 1/1")
+        assertThat(failure.failure).isEqualTo(SttFailure.TERMINAL)
+        assertThat(failure.httpCode).isEqualTo(400)
+        assertThat(failure.atBottomRung).isTrue()
+        clearSessionFiles()
+    }
 }

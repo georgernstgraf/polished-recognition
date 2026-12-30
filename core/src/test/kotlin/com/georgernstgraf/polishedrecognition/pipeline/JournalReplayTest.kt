@@ -86,7 +86,7 @@ class JournalReplayTest {
     private fun replay(): JournalReplay = JournalReplay(journal, runner, { config })
 
     private fun answerWith(vararg texts: String) {
-        coEvery { runner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { runner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             calls += Call(
                 file = firstArg<File>(),
                 prompt = arg<String?>(4),
@@ -228,7 +228,7 @@ class JournalReplayTest {
     fun `a failure records its class and keeps the journal as it is`() = runBlocking {
         pending(0)
         pending(1)
-        coEvery { runner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { runner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             calls += Call(firstArg<File>(), arg<String?>(4), arg<String?>(5), arg<Int?>(6))
             if (calls.size == 1) {
                 runResult("eins")
@@ -254,7 +254,7 @@ class JournalReplayTest {
     @Test
     fun `a protocol failure is marked NEEDS_MANUAL`() = runBlocking {
         pending(0)
-        coEvery { runner.run(any(), any(), any(), any(), any(), any(), any()) } returns
+        coEvery { runner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns
             Result.failure(
                 SttRequestRunner.SttRequestException(
                     "HTTP 200 without a transcript",

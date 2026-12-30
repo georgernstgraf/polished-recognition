@@ -193,6 +193,10 @@ class PolishedRecognitionService : RecognitionService() {
                 // keyboard-less SpeechRecognizer caller has no editor field
                 // of its own to grow the text in.
                 is VoiceSessionController.Event.DisplayChanged -> Unit
+                // #353: ladder steps are an IME-only stage display — nothing
+                // for a secondary caller (its toast path carries no hint).
+                is VoiceSessionController.Event.LadderStep,
+                is VoiceSessionController.Event.LadderStepEnded -> Unit
                 is VoiceSessionController.Event.Completed -> {
                     awaitingResult = false
                     controller.removeSecondaryListener(secondaryListener)

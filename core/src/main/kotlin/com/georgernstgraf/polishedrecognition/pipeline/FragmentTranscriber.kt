@@ -153,7 +153,14 @@ class FragmentTranscriber(
      * dispatcher (main in production) so a listener may write to the editor
      * synchronously. `null` in tests that do not care.
      */
-    private val onDisplayChanged: ((text: String, pendingMarkers: Int) -> Unit)? = null
+    private val onDisplayChanged: ((text: String, pendingMarkers: Int) -> Unit)? = null,
+    /**
+     * #353: ladder-step hook — receives each step while the runner walks the
+     * ladder and the closing `null` when the request ended (success, failure
+     * or cancellation). Called on the worker's context. `null` in the batch
+     * path, the journal replay and tests that do not care.
+     */
+    private val onLadderStep: ((SttRequestRunner.Step?) -> Unit)? = null
 ) {
 
     data class CommittedFragment(
@@ -476,18 +483,25 @@ class FragmentTranscriber(
                 )
             } else {
                 withContext(Dispatchers.IO) {
-                    sttRunner.run(
-                        audioFile = upload,
-                        config = config,
-                        chunk = fragment.index + 1,
-                        prompt = prompt,
-                        // #184, wire copy reverted in #224: the fragment's
-                        // durable identity — the same pair a retry repeats —
-                        // is recorded locally (stt-upload record + journal),
-                        // it never rides the multipart body.
-                        sessionId = sessionId,
-                        fragmentIndex = fragment.index
-                    )
+                    try {
+                        sttRunner.run(
+                            audioFile = upload,
+                            config = config,
+                            chunk = fragment.index + 1,
+                            prompt = prompt,
+                            // #184, wire copy reverted in #224: the fragment's
+                            // durable identity — the same pair a retry repeats —
+                            // is recorded locally (stt-upload record + journal),
+                            // it never rides the multipart body.
+                            sessionId = sessionId,
+                            fragmentIndex = fragment.index,
+                            // #353: report each ladder step to the caller; the
+                            // closing `null` fires in the finally below.
+                            onStep = { step -> onLadderStep?.invoke(step) }
+                        )
+                    } finally {
+                        onLadderStep?.invoke(null)
+                    }
                 }
             }
         } finally {

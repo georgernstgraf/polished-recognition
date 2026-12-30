@@ -117,4 +117,58 @@ class SttFailureTextTest {
         assertThat(text).isEqualTo(service.getString(R.string.ime_stt_local_network))
         assertThat(text).doesNotContain("Local network access not granted — saved for later")
     }
+
+    @Test
+    fun `bottomRungHint only maps TERMINAL at the bottom rung (#353)`() {
+        assertThat(SttFailureText.bottomRungHint(SttFailure.TERMINAL, true))
+            .isEqualTo(R.string.ime_stt_check_settings)
+        assertThat(SttFailureText.bottomRungHint(SttFailure.TERMINAL, false)).isNull()
+        for (failure in SttFailure.values()) {
+            if (failure == SttFailure.TERMINAL) continue
+            assertThat(SttFailureText.bottomRungHint(failure, true)).isNull()
+        }
+        assertThat(SttFailureText.bottomRungHint(null, true)).isNull()
+    }
+
+    @Test
+    fun `failureText appends the hint after a bottom-rung TERMINAL failure (#353)`() {
+        val text = service.failureText(
+            SttRequestRunner.SttRequestException(
+                "HTTP 400",
+                400,
+                SttFailure.TERMINAL,
+                atBottomRung = true
+            )
+        )
+
+        assertThat(text).isEqualTo(
+            service.getString(R.string.ime_error) + "\n" +
+                service.getString(R.string.ime_stt_check_settings)
+        )
+    }
+
+    @Test
+    fun `failureText stays one line for a TERMINAL failure without the bottom-rung flag (#353)`() {
+        val text = service.failureText(
+            SttRequestRunner.SttRequestException("HTTP 400", 400, SttFailure.TERMINAL)
+        )
+
+        assertThat(text).isEqualTo(service.getString(R.string.ime_error))
+        assertThat(text).doesNotContain("\n")
+    }
+
+    @Test
+    fun `failureText keeps the AUTH label only even at the bottom rung (#353)`() {
+        val text = service.failureText(
+            SttRequestRunner.SttRequestException(
+                "HTTP 401",
+                401,
+                SttFailure.AUTH,
+                atBottomRung = true
+            )
+        )
+
+        assertThat(text).isEqualTo(service.getString(R.string.ime_stt_token_rejected))
+        assertThat(text).doesNotContain(service.getString(R.string.ime_stt_check_settings))
+    }
 }

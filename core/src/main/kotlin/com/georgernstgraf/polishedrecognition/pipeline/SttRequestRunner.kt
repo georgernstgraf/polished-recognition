@@ -216,6 +216,13 @@ class SttRequestRunner(
     )
 
     /**
+     * #353: one ladder step — the shape that failed and the shape the next
+     * attempt carries. [httpCode] is the failure's HTTP code (400 on a ladder
+     * step, `null` when absent).
+     */
+    data class Step(val from: SttRequestShape, val to: SttRequestShape, val httpCode: Int?)
+
+    /**
      * Final failure after all attempts; [httpCode] is set for HTTP failures and
      * [failure] carries the #183 class the caller acts on (the transcriber
      * stops a session on AUTH/BUDGET, the journal marks PROTOCOL as manual
@@ -244,7 +251,13 @@ class SttRequestRunner(
         /** #75: limits-only response headers (`retry-after`, `x-ratelimit-*`), lowercased. */
         val headers: Map<String, String>? = null,
         /** #346: the run dropped a refused prompt before this failure. */
-        val promptRefused: Boolean = false
+        val promptRefused: Boolean = false,
+        /**
+         * #353: the failed attempt was sent at the ladder's bottom rung —
+         * `response_format = json` and no prompt. Independent of the failure
+         * class; the IME's hint additionally requires a TERMINAL failure.
+         */
+        val atBottomRung: Boolean = false
     ) : Exception(message) {
 
         /**
@@ -262,6 +275,36 @@ class SttRequestRunner(
                 headers?.let { put("headers", it) }
             }
         }
+
+        /**
+         * #353: the same failure carrying `atBottomRung = true` (the failed
+         * attempt was sent at the ladder's bottom rung); every other field
+         * carried.
+         */
+        fun withBottomRung(): SttRequestException =
+            if (atBottomRung) this else copyWith(atBottomRung = true)
+
+        /**
+         * #353: the same failure with a message prefix — every field carried
+         * (`httpCode`, `failure`, `providerError`, `headers`, `promptRefused`,
+         * `atBottomRung`), so a re-wrap on the way to the IME cannot drop
+         * one (AFK decision 11).
+         */
+        fun withMessagePrefix(prefix: String): SttRequestException =
+            copyWith(message = "$prefix${message ?: ""}")
+
+        private fun copyWith(
+            message: String? = this.message,
+            atBottomRung: Boolean = this.atBottomRung
+        ): SttRequestException = SttRequestException(
+            message ?: "",
+            httpCode = httpCode,
+            failure = failure,
+            providerError = providerError,
+            headers = headers,
+            promptRefused = promptRefused,
+            atBottomRung = atBottomRung
+        )
     }
 
     /**
@@ -326,7 +369,15 @@ class SttRequestRunner(
          * path) logs no fragment identity.
          */
         sessionId: String? = null,
-        fragmentIndex: Int? = null
+        fragmentIndex: Int? = null,
+        /**
+         * #353: ladder-step hook — invoked synchronously before each rung
+         * whose next attempt will actually be sent, with the shape that
+         * failed and the shape the next attempt carries. `null` (the default)
+         * reports nothing: the live fragment path passes one, the journal
+         * replay and the batch path do not (AFK decision 3).
+         */
+        onStep: ((Step) -> Unit)? = null
     ): Result<RunResult> {
         // #186: the gate, BEFORE anything observable — no upload record, no
         // latency record, no request. A fragment recorded without a usable
@@ -367,6 +418,9 @@ class SttRequestRunner(
         // #350: the rung that produced the current shape. Reset only when a
         // new rung fires; preserved across transient retries of the same shape.
         var lastRung: Rung? = null
+        // #353: the shape of the last attempted request — the loop-end
+        // fallback decides `atBottomRung` from it.
+        var lastShape = SttRequestShape()
         var zeroBased = 0
         while (zeroBased < MAX_ATTEMPTS) {
             val attempt = zeroBased + 1
@@ -486,8 +540,15 @@ class SttRequestRunner(
             // It bypasses the TERMINAL-attempts=1 stop below; every other
             // failure keeps the #183/#75 table untouched.
             val current = SttRequestShape(responseFormat, effectivePrompt != null)
+            lastShape = current
             val next = SttLadderPolicy.next(current, failure.httpCode, failure.failure)
             if (next != null) {
+                // #353: report the step only when the next attempt is really
+                // sent — on the last allowed attempt the loop ends without
+                // another request (AFK decision 11).
+                if (zeroBased + 1 < MAX_ATTEMPTS) {
+                    onStep?.invoke(Step(current, next, failure.httpCode))
+                }
                 lastRung = if (next.responseFormat != current.responseFormat) Rung.FORMAT else Rung.PROMPT
                 responseFormat = next.responseFormat
                 effectivePrompt = if (next.prompt) prompt else null
@@ -506,21 +567,31 @@ class SttRequestRunner(
             // cannot be fixed by asking again, and a broken envelope breaks the
             // same way twice. MAX_ATTEMPTS stays the hard bound.
             val allowed = minOf(attemptsFor(failure.failure), MAX_ATTEMPTS)
-            if (attempt >= allowed) return Result.failure(failure)
+            if (attempt >= allowed) return Result.failure(failure.atLadderBottom(current))
             // null = do not retry: the server asked for longer than we are
             // willing to wait, or this request's whole budget is spent.
-            val wait = nextWaitMs(zeroBased, retryAfter, waitedMs) ?: return Result.failure(failure)
+            val wait = nextWaitMs(zeroBased, retryAfter, waitedMs)
+                ?: return Result.failure(failure.atLadderBottom(current))
             if (wait > 0) {
                 sleep(wait)
                 waitedMs += wait
             }
             zeroBased += 1
         }
-        return Result.failure(lastFailure ?: SttRequestException("unknown STT failure"))
+        return Result.failure(
+            lastFailure?.atLadderBottom(lastShape) ?: SttRequestException("unknown STT failure")
+        )
     }
 
     /** #350: which rung produced the current request shape. */
     private enum class Rung { FORMAT, PROMPT }
+
+    /**
+     * #353: the failed attempt's shape was the ladder's bottom rung —
+     * `response_format = json` and no prompt.
+     */
+    private fun SttRequestException.atLadderBottom(shape: SttRequestShape): SttRequestException =
+        if (shape.responseFormat == SttRequestShape.JSON && !shape.prompt) withBottomRung() else this
 
     /** #350: the same failure carrying `promptRefused = true` (prompt rung ran). */
     private fun SttRequestException.withPromptRefused(): SttRequestException =
@@ -530,7 +601,8 @@ class SttRequestRunner(
             failure = failure,
             providerError = providerError,
             headers = headers,
-            promptRefused = true
+            promptRefused = true,
+            atBottomRung = atBottomRung
         )
 
     /**

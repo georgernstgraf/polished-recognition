@@ -103,6 +103,10 @@ open class PolishedVoiceInputIME : InputMethodService() {
     private var workbenchButton: ImageButton? = null
     private var recTimer: TextView? = null
     private var stageText: TextView? = null
+    /** #353: the last text set by [VoiceSessionController.Event.StageChanged]. */
+    private var statusText: String? = null
+    /** #353: the active ladder step text, shown instead of [statusText] while a step runs. */
+    private var activeStepText: String? = null
     /**
      * #229/#232: the dictation transcript — the take's text grows in the bar,
      now at the TOP of the bar inside [transcriptScroll]. The CONTENT is
@@ -1340,7 +1344,14 @@ open class PolishedVoiceInputIME : InputMethodService() {
     internal fun handleEvent(event: VoiceSessionController.Event) {
         when (event) {
             is VoiceSessionController.Event.StateChanged -> {
+                // #353: a cancelled request can drop the explicit
+                // LadderStepEnded, so the idle transition clears the active
+                // step text too (AFK decision 10).
+                if (event.state == VoiceSessionController.State.IDLE) activeStepText = null
                 applyUiState()
+                // #353: even when the UiSignature suppressed the repaint
+                // above, the stage line must follow the cleared step text.
+                renderStage()
                 when (event.state) {
                     VoiceSessionController.State.RECORDING -> {
                         startMicForeground()
@@ -1372,7 +1383,7 @@ open class PolishedVoiceInputIME : InputMethodService() {
             }
             is VoiceSessionController.Event.DisplayChanged -> handleDisplayChanged(event)
             is VoiceSessionController.Event.StageChanged -> {
-                stageText?.text = when (val stage = event.stage) {
+                statusText = when (val stage = event.stage) {
                     is TranscriptionPipeline.TranscriptionStage.CompressingAudio ->
                         getString(R.string.ime_stage_compressing)
                     is TranscriptionPipeline.TranscriptionStage.RequestingStt ->
@@ -1387,6 +1398,24 @@ open class PolishedVoiceInputIME : InputMethodService() {
                             stage.wordCount
                         )
                 }
+                // #353: the next stage change ends an active ladder step too.
+                activeStepText = null
+                renderStage()
+            }
+            is VoiceSessionController.Event.LadderStep -> {
+                // #353: the format rung (format differs) or the prompt rung.
+                val step = event.step
+                activeStepText =
+                    if (step.to.responseFormat != step.from.responseFormat) {
+                        getString(R.string.ime_stage_switching_format)
+                    } else {
+                        getString(R.string.ime_stage_retrying_no_prompt)
+                    }
+                renderStage()
+            }
+            is VoiceSessionController.Event.LadderStepEnded -> {
+                activeStepText = null
+                renderStage()
             }
             is VoiceSessionController.Event.CancelledWithTranscripts -> {
                 // #113 salvage: the cancel destroyed a session whose fragments
@@ -1439,12 +1468,18 @@ open class PolishedVoiceInputIME : InputMethodService() {
      */
     internal fun failureText(error: Throwable?): String {
         val detail = error?.message
-        val failure = (error as? SttRequestRunner.SttRequestException)?.failure
+        val ex = error as? SttRequestRunner.SttRequestException
+        val failure = ex?.failure
         if (error != null) {
             Log.w(TAG, "transcription failed (class=$failure): ${detail ?: "(no message)"}", error)
         }
-        val hint = SttFailureText.resFor(failure) ?: return getString(R.string.ime_error)
-        return getString(hint)
+        val base = SttFailureText.resFor(failure)?.let { getString(it) }
+            ?: getString(R.string.ime_error)
+        // #353: a TERMINAL failure at the ladder's bottom rung adds the hint
+        // on a second line (AFK decision 5); every other failure stays one line.
+        val hint = SttFailureText.bottomRungHint(failure, ex?.atBottomRung == true)
+            ?: return base
+        return base + "\n" + getString(hint)
     }
 
     /**
@@ -1890,6 +1925,22 @@ open class PolishedVoiceInputIME : InputMethodService() {
         breathStarts = 0
     }
 
+    /**
+     * #353: paints the stage line from the last stage text and the active
+     * ladder step — the step replaces the status while it runs, and the
+     * visibility rule also lifts the PROCESSING-only line while a step is
+     * active (AFK decision 1).
+     */
+    private fun renderStage() {
+        stageText?.text = activeStepText ?: statusText
+        stageText?.visibility =
+            if (controller.state == VoiceSessionController.State.PROCESSING || activeStepText != null) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+    }
+
     private fun applyUiState() {
         val ms = sendButton ?: return
         val pr = pauseResumeButton ?: return
@@ -1985,10 +2036,10 @@ open class PolishedVoiceInputIME : InputMethodService() {
         applyAlpha()
         // #201/#204 (owner): a bar with nothing buffered looks like a plain
         // PAUSE at 0:00 — the timer is the only text. The stage line belongs
-        // to PROCESSING alone (its events write it); no sentence explains the
-        // new-take button, whose content description already says "New take".
-        stageText?.visibility =
-            if (s == VoiceSessionController.State.PROCESSING) View.VISIBLE else View.GONE
+        // to PROCESSING and, since #353, to a running ladder step (its handlers
+        // call [renderStage]); no sentence explains the new-take button, whose
+        // content description already says "New take".
+        renderStage()
         // #229: the transcript's VISIBILITY is bar state (a pure function of
         // the session state + the session gate, so the #118 signature scheme
         // covers it). Hidden also CLEARS the content, so a fresh take never

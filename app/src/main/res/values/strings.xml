@@ -176,6 +176,9 @@
     <string name="ime_stage_stt">Transcribing (STT)\u2026</string>
     <!-- #116: live drain progress — pending audio seconds during the fragment STT drain, word count during the single LLM pass. -->
     <string name="ime_stage_stt_seconds">STT \u00b7 %1$ds audio</string>
+    <!-- #353: a running ladder step replaces the stage line while the request steps down. -->
+    <string name="ime_stage_switching_format">Switching response format\u2026</string>
+    <string name="ime_stage_retrying_no_prompt">Retrying without prompt\u2026</string>
     <plurals name="ime_stage_llm_words">
         <item quantity="one">%1$d word \u2192 LLM</item>
         <item quantity="other">%1$d words \u2192 LLM</item>
@@ -216,6 +219,8 @@
          permission; the audio is saved and transcribes once granted. Loopback
          (localhost/127.0.0.1) never needs it. -->
     <string name="ime_stt_local_network">Local network — allow in Providers</string>
+    <!-- #353: a TERMINAL failure at the ladder's bottom rung adds this hint on a second line. -->
+    <string name="ime_stt_check_settings">Check your STT settings</string>
     <!-- #186: a raw-mode rescue is not a completion — say where the rest waits. -->
     <string name="ime_rescue_saved">Saved — Retry STT in Workbench.</string>
     <string name="ime_mic_blocked">Microphone unavailable — tap to retry</string>

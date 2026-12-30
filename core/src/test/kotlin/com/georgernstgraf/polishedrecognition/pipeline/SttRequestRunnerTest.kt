@@ -1800,4 +1800,234 @@ class SttRequestRunnerTest {
             assertThat(knowledge.known(config.baseUrl, config.model)).isEqualTo(KnownSttShape())
             Unit
         }
+
+    // ---- #353: ladder steps and the bottom-rung flag -------------------------
+
+    @Test
+    fun `a format rung reports one step with from, to and the http code (#353)`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = InMemorySttLadderKnowledge()
+            mockSttRecording(
+                errorWithBody(400, openRouterFormatBody),
+                Response.success(SttResponse(text = "hallo welt"))
+            )
+            val steps = mutableListOf<SttRequestRunner.Step>()
+
+            val result = runner(knowledge).run(wavFile(), config, onStep = { steps.add(it) })
+
+            assertThat(result.isSuccess).isTrue()
+            assertThat(steps).containsExactly(
+                SttRequestRunner.Step(
+                    from = SttRequestShape(SttRequestShape.VERBOSE_JSON, false),
+                    to = SttRequestShape(SttRequestShape.JSON, false),
+                    httpCode = 400
+                )
+            ).inOrder()
+        }
+
+    @Test
+    fun `a prompt rung reports one step keeping the format and dropping the prompt (#353)`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = InMemorySttLadderKnowledge()
+            knowledge.rememberFormat(config.baseUrl, config.model, SttRequestShape.JSON)
+            mockSttRecording(
+                errorWithBody(400, promptRejectionBody),
+                Response.success(SttResponse(text = "hallo welt"))
+            )
+            val steps = mutableListOf<SttRequestRunner.Step>()
+
+            val result = runner(knowledge)
+                .run(wavFile(), config, prompt = "context tail", onStep = { steps.add(it) })
+
+            assertThat(result.isSuccess).isTrue()
+            assertThat(steps).containsExactly(
+                SttRequestRunner.Step(
+                    from = SttRequestShape(SttRequestShape.JSON, true),
+                    to = SttRequestShape(SttRequestShape.JSON, false),
+                    httpCode = 400
+                )
+            ).inOrder()
+        }
+
+    @Test
+    fun `both rungs report the format step first and the prompt step second (#353)`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = InMemorySttLadderKnowledge()
+            mockSttRecording(
+                errorWithBody(400, openRouterFormatBody),
+                errorWithBody(400, promptRejectionBody),
+                Response.success(SttResponse(text = "hallo welt"))
+            )
+            val steps = mutableListOf<SttRequestRunner.Step>()
+
+            val result = runner(knowledge)
+                .run(wavFile(), config, prompt = "context tail", onStep = { steps.add(it) })
+
+            assertThat(result.isSuccess).isTrue()
+            assertThat(steps).containsExactly(
+                SttRequestRunner.Step(
+                    from = SttRequestShape(SttRequestShape.VERBOSE_JSON, true),
+                    to = SttRequestShape(SttRequestShape.JSON, true),
+                    httpCode = 400
+                ),
+                SttRequestRunner.Step(
+                    from = SttRequestShape(SttRequestShape.JSON, true),
+                    to = SttRequestShape(SttRequestShape.JSON, false),
+                    httpCode = 400
+                )
+            ).inOrder()
+        }
+
+    @Test
+    fun `a non-400 terminal failure raises no step and is not at the bottom rung (#353)`() =
+        kotlinx.coroutines.runBlocking {
+            mockStt(httpError(413))
+            val steps = mutableListOf<SttRequestRunner.Step>()
+
+            val result = runner().run(wavFile(), config, onStep = { steps.add(it) })
+
+            assertThat(result.isFailure).isTrue()
+            assertThat(failureOf(result).failure).isEqualTo(SttFailure.TERMINAL)
+            assertThat(failureOf(result).atBottomRung).isFalse()
+            assertThat(steps).isEmpty()
+        }
+
+    @Test
+    fun `auth, transient, budget and protocol failures raise no step (#353)`() =
+        kotlinx.coroutines.runBlocking {
+            val steps = mutableListOf<SttRequestRunner.Step>()
+
+            mockStt(httpError(401))
+            assertThat(runner().run(wavFile("a.wav"), config, onStep = { steps.add(it) }).isFailure)
+                .isTrue()
+
+            mockStt(httpError(500))
+            assertThat(runner().run(wavFile("b.wav"), config, onStep = { steps.add(it) }).isFailure)
+                .isTrue()
+
+            mockStt(errorWithBody(400, budgetBody))
+            assertThat(runner().run(wavFile("c.wav"), config, onStep = { steps.add(it) }).isFailure)
+                .isTrue()
+
+            mockStt(Response.success(envelopeWithoutText()))
+            assertThat(runner().run(wavFile("d.wav"), config, onStep = { steps.add(it) }).isFailure)
+                .isTrue()
+
+            assertThat(steps).isEmpty()
+        }
+
+    @Test
+    fun `the bottom-rung 400 raises no step for the failure itself and sets atBottomRung (#353)`() =
+        kotlinx.coroutines.runBlocking {
+            mockSttMany(
+                errorWithBody(400, openRouterFormatBody),
+                errorWithBody(400, "no shape works")
+            )
+            val steps = mutableListOf<SttRequestRunner.Step>()
+
+            val result = runner().run(wavFile(), config, onStep = { steps.add(it) })
+
+            assertThat(result.isFailure).isTrue()
+            val failure = failureOf(result)
+            assertThat(failure.failure).isEqualTo(SttFailure.TERMINAL)
+            assertThat(failure.httpCode).isEqualTo(400)
+            assertThat(failure.atBottomRung).isTrue()
+            // only the format rung that actually ran was reported
+            assertThat(steps).containsExactly(
+                SttRequestRunner.Step(
+                    from = SttRequestShape(SttRequestShape.VERBOSE_JSON, false),
+                    to = SttRequestShape(SttRequestShape.JSON, false),
+                    httpCode = 400
+                )
+            ).inOrder()
+        }
+
+    @Test
+    fun `a 404 on an unknown model makes one request, raises no step and is not at the bottom rung (#353)`() =
+        kotlinx.coroutines.runBlocking {
+            mockStt(errorWithBody(404, """{"error":{"message":"model not found"}}"""))
+            val steps = mutableListOf<SttRequestRunner.Step>()
+
+            val result = runner().run(wavFile(), config, onStep = { steps.add(it) })
+
+            assertThat(result.isFailure).isTrue()
+            val failure = failureOf(result)
+            assertThat(failure.failure).isEqualTo(SttFailure.TERMINAL)
+            assertThat(failure.httpCode).isEqualTo(404)
+            assertThat(failure.atBottomRung).isFalse()
+            assertThat(steps).isEmpty()
+            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `a rung decided on the last allowed attempt raises no step (#353)`() =
+        kotlinx.coroutines.runBlocking {
+            mockSttRecording(
+                errorWithBody(500, "upstream unavailable"),
+                errorWithBody(500, "upstream unavailable"),
+                errorWithBody(400, openRouterFormatBody)
+            )
+            val steps = mutableListOf<SttRequestRunner.Step>()
+
+            val result = runner().run(wavFile(), config, onStep = { steps.add(it) })
+
+            assertThat(result.isFailure).isTrue()
+            val failure = failureOf(result)
+            assertThat(failure.httpCode).isEqualTo(400)
+            assertThat(failure.atBottomRung).isFalse()
+            assertThat(steps).isEmpty()
+            verify(exactly = 3) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `a run started at the bottom rung sets atBottomRung on a failure (#353)`() =
+        kotlinx.coroutines.runBlocking {
+            mockStt(errorWithBody(400, "no shape works"))
+            val steps = mutableListOf<SttRequestRunner.Step>()
+
+            val result = runner(sttDefaults = defaultsFor(responseFormat = SttRequestShape.JSON))
+                .run(wavFile(), config, onStep = { steps.add(it) })
+
+            assertThat(result.isFailure).isTrue()
+            val failure = failureOf(result)
+            assertThat(failure.failure).isEqualTo(SttFailure.TERMINAL)
+            assertThat(failure.atBottomRung).isTrue()
+            assertThat(steps).isEmpty()
+        }
+
+    @Test
+    fun `atBottomRung defaults to false and after a failure without a step (#353)`() =
+        kotlinx.coroutines.runBlocking {
+            assertThat(SttRequestRunner.SttRequestException("x").atBottomRung).isFalse()
+
+            mockStt(httpError(500))
+            val result = runner().run(wavFile(), config)
+            assertThat(failureOf(result).atBottomRung).isFalse()
+        }
+
+    @Test
+    fun `withMessagePrefix carries every field of the failure (#353)`() {
+        val providerError = ProviderError.parse(
+            """{"error":{"message":"bad","type":"invalid_request_error"}}"""
+        )
+        val original = SttRequestRunner.SttRequestException(
+            message = "HTTP 400",
+            httpCode = 400,
+            failure = SttFailure.TERMINAL,
+            providerError = providerError,
+            headers = mapOf("retry-after" to "5"),
+            promptRefused = true,
+            atBottomRung = true
+        )
+
+        val prefixed = original.withMessagePrefix("fragment 2/4: ")
+
+        assertThat(prefixed.message).isEqualTo("fragment 2/4: HTTP 400")
+        assertThat(prefixed.httpCode).isEqualTo(400)
+        assertThat(prefixed.failure).isEqualTo(SttFailure.TERMINAL)
+        assertThat(prefixed.providerError).isEqualTo(providerError)
+        assertThat(prefixed.headers).isEqualTo(mapOf("retry-after" to "5"))
+        assertThat(prefixed.promptRefused).isTrue()
+        assertThat(prefixed.atBottomRung).isTrue()
+    }
 }

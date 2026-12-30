@@ -92,7 +92,7 @@ class FragmentTranscriberTest {
 
     @Test
     fun `transcripts accumulate in fragment order regardless of offer order`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             val index = firstArg<File>().name.substringAfter("frag_").takeWhile { it.isDigit() }.toInt()
             ok("f$index")
         }
@@ -110,7 +110,7 @@ class FragmentTranscriberTest {
 
     @Test
     fun `language comes from the first fragment reporting one`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returnsMany
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returnsMany
             listOf(ok("eins"), ok("zwei", language = "de", ), ok("drei", language = "fr"))
 
         transcriber.start()
@@ -123,7 +123,7 @@ class FragmentTranscriberTest {
 
     @Test
     fun `failed fragment is isolated and reported at the lowest failed index`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returnsMany
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returnsMany
             listOf(
                 ok("eins"),
                 Result.failure(SttRequestRunner.SttRequestException("HTTP 429", httpCode = 429)),
@@ -145,7 +145,7 @@ class FragmentTranscriberTest {
     @Test
     fun `offer is idempotent per index`() = runBlocking {
         var calls = 0
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             calls++
             ok("once")
         }
@@ -163,7 +163,7 @@ class FragmentTranscriberTest {
 
     @Test
     fun `transcribing event reports the fragment's own audio seconds`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             ok("x")
         }
 
@@ -178,7 +178,7 @@ class FragmentTranscriberTest {
 
     @Test
     fun `drain after cancel returns an empty snapshot`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns ok("eins")
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns ok("eins")
 
         transcriber.start()
         transcriber.offer(fragment(0))
@@ -205,7 +205,7 @@ class FragmentTranscriberTest {
      */
     @Test
     fun `peek is non-destructive and cancel still returns the same text`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returnsMany
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returnsMany
             listOf(ok("eins"), ok("zwei"))
 
         transcriber.start()
@@ -231,7 +231,7 @@ class FragmentTranscriberTest {
     fun `peek is null while nothing was transcribed`() = runBlocking {
         assertThat(transcriber.peek()).isNull()
 
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns
             Result.failure(SttRequestRunner.SttRequestException("HTTP 500", httpCode = 500))
         transcriber.start()
         transcriber.offer(fragment(0))
@@ -275,7 +275,7 @@ class FragmentTranscriberTest {
     @Test
     fun `a budget failure stops the session's remaining fragments after one request`() = runBlocking {
         val journal = FragmentJournal(tmp.newFolder("journal"))
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns
             Result.failure(budgetFailure())
 
         val t = journaledTranscriber(journal)
@@ -285,7 +285,7 @@ class FragmentTranscriberTest {
 
         // ONE request for a three-fragment session: a spend cap cannot clear
         // between attempts or between fragments
-        coVerify(exactly = 1) { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) }
         assertThat(drained.failedIndex).isEqualTo(0)
         assertThat(drained.chunkCount).isEqualTo(3)
         assertThat(drained.failure!!.failure).isEqualTo(SttFailure.BUDGET)
@@ -314,7 +314,7 @@ class FragmentTranscriberTest {
             scope = CoroutineScope(Dispatchers.Unconfined),
             bundle = bundle
         )
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns
             Result.failure(budgetFailure())
 
         t.start()
@@ -338,7 +338,7 @@ class FragmentTranscriberTest {
             scope = CoroutineScope(Dispatchers.Unconfined),
             bundle = bundle
         )
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns
             Result.failure(SttRequestRunner.SttRequestException("read timeout", failure = SttFailure.TRANSIENT))
 
         t.start()
@@ -352,15 +352,15 @@ class FragmentTranscriberTest {
 
     @Test
     fun `resetting failures clears the budget latch so a topped-up budget can retry`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns
             Result.failure(budgetFailure())
         transcriber.start()
         transcriber.offer(fragment(0))
         transcriber.offer(fragment(1))
         transcriber.drain()
-        coVerify(exactly = 1) { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) }
 
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns ok("zwei")
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns ok("zwei")
         transcriber.resetFailures()
         val drained = transcriber.drain()
 
@@ -370,7 +370,7 @@ class FragmentTranscriberTest {
 
     @Test
     fun `an auth failure stops the session's remaining fragments without requests`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns
             Result.failure(authFailure())
 
         transcriber.start()
@@ -381,7 +381,7 @@ class FragmentTranscriberTest {
 
         // exactly ONE request: the latch turns the rest into immediate
         // failures instead of three more 401s against the provider
-        coVerify(exactly = 1) { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) }
         assertThat(drained.failedIndex).isEqualTo(0)
         assertThat(drained.chunkCount).isEqualTo(3)
         assertThat(drained.failure!!.failure).isEqualTo(SttFailure.AUTH)
@@ -390,21 +390,21 @@ class FragmentTranscriberTest {
 
     @Test
     fun `resetting failures clears the auth latch so a fixed token can retry`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns
             Result.failure(authFailure())
         transcriber.start()
         transcriber.offer(fragment(0))
         transcriber.offer(fragment(1))
         transcriber.drain()
-        coVerify(exactly = 1) { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) }
 
         // the user replaced the token and tapped Send again: resetFailures is
         // the moment the latch MUST be gone, or the retry would stay silent
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns ok("zwei")
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns ok("zwei")
         transcriber.resetFailures()
         val drained = transcriber.drain()
 
-        coVerify(exactly = 3) { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 3) { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) }
         assertThat(drained.failure).isNull()
         assertThat(drained.chunkCount).isEqualTo(2)
         assertThat(drained.text).isNotEmpty()
@@ -413,7 +413,7 @@ class FragmentTranscriberTest {
     @Test
     fun `a protocol failure is journaled as needs manual`() = runBlocking<Unit> {
         val journal = FragmentJournal(File(tmp.root, "journal"))
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns
             Result.failure(
                 SttRequestRunner.SttRequestException(
                     "HTTP 200 (unusable response body)",
@@ -501,7 +501,7 @@ class FragmentTranscriberTest {
 
     @Test
     fun `unexpected worker exception is recorded as fragment failure`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } throws RuntimeException("boom")
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } throws RuntimeException("boom")
 
         transcriber.start()
         transcriber.offer(fragment(0))
@@ -513,7 +513,7 @@ class FragmentTranscriberTest {
 
     @Test
     fun `resetFailures re-queues only the failed fragments`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returnsMany
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returnsMany
             listOf(
                 ok("eins"),
                 Result.failure(SttRequestRunner.SttRequestException("read timeout")),
@@ -526,7 +526,7 @@ class FragmentTranscriberTest {
         assertThat(first.failedIndex).isEqualTo(1)
 
         // retry: fragment 1 gets a fresh attempt, 0 and 2 stay cached
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns ok("zwei")
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns ok("zwei")
         transcriber.resetFailures()
         val second = transcriber.drain()
 
@@ -541,7 +541,7 @@ class FragmentTranscriberTest {
 
     /** Records every runner call's prompt and answers `t<fragmentIndex>`. */
     private fun stubPromptRecordingRunner(answer: (String?, Int) -> Result<SttRequestRunner.RunResult>) {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             val prompt = invocation.args[4] as String?
             prompts.add(prompt)
             val index = firstArg<File>().name.substringAfter("frag_").takeWhile { it.isDigit() }.toInt()
@@ -658,7 +658,7 @@ class FragmentTranscriberTest {
     @Test
     fun `pre-roll is prepended to the upload and the composed file is deleted`() = runBlocking {
         val uploaded = mutableListOf<Pair<String, ByteArray>>() // name to bytes AT CALL TIME
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             val file = firstArg<File>()
             uploaded.add(file.name to file.readBytes())
             ok("t${thirdArg<Int>() - 1}")
@@ -700,7 +700,7 @@ class FragmentTranscriberTest {
             audioEvidenceEnabled = { true }
         )
         val uploaded = mutableListOf<Pair<String, ByteArray>>() // name to bytes AT CALL TIME
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             val file = firstArg<File>()
             uploaded.add(file.name to file.readBytes())
             ok("t${thirdArg<Int>() - 1}")
@@ -739,7 +739,7 @@ class FragmentTranscriberTest {
             audioEvidenceStore = store, // store wired, toggle OFF (the release default)
             audioEvidenceEnabled = { false }
         )
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             ok("t${thirdArg<Int>() - 1}")
         }
 
@@ -766,7 +766,7 @@ class FragmentTranscriberTest {
             scope = CoroutineScope(Dispatchers.Unconfined),
             bundle = bundle
         )
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers { ok("text") }
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers { ok("text") }
 
         timingTranscriber.start()
         timingTranscriber.offer(fragment(0)) // bare upload
@@ -799,7 +799,7 @@ class FragmentTranscriberTest {
             scope = CoroutineScope(Dispatchers.Unconfined),
             bundle = bundle
         )
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns
             Result.failure(SttRequestRunner.SttRequestException("HTTP 500", httpCode = 500))
 
         timingTranscriber.start()
@@ -817,7 +817,7 @@ class FragmentTranscriberTest {
     @Test
     fun `missing pre-roll file uploads the bare fragment`() = runBlocking {
         val uploaded = mutableListOf<File>()
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             uploaded.add(firstArg())
             ok("t${thirdArg<Int>() - 1}")
         }
@@ -834,7 +834,7 @@ class FragmentTranscriberTest {
 
     @Test
     fun `echoed pre-roll text is trimmed against the previous transcript tail`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             when (thirdArg<Int>() - 1) {
                 0 -> ok("Der Patient klagt über Schmerzen")
                 else -> ok("Der Patient klagt über Schmerzen und Fieber")
@@ -853,7 +853,7 @@ class FragmentTranscriberTest {
 
     @Test
     fun `echo trim matches a single tail token`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             when (thirdArg<Int>() - 1) {
                 0 -> ok("Der Patient klagt über Schmerzen")
                 else -> ok("Schmerzen und Fieber")
@@ -871,7 +871,7 @@ class FragmentTranscriberTest {
 
     @Test
     fun `echo trim keeps everything when no match exists`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             when (thirdArg<Int>() - 1) {
                 0 -> ok("Der Patient klagt über Schmerzen")
                 else -> ok("Völlig neuer Gedanke beginnt hier")
@@ -890,7 +890,7 @@ class FragmentTranscriberTest {
 
     @Test
     fun `a fully echoed fragment trims to empty`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             ok("Der Patient klagt über Schmerzen")
         }
 
@@ -906,7 +906,7 @@ class FragmentTranscriberTest {
 
     @Test
     fun `trim runs only when the upload carried a pre-roll`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             when (thirdArg<Int>() - 1) {
                 0 -> ok("Der Patient klagt über Schmerzen")
                 else -> ok("Der Patient klagt über Schmerzen und Fieber")
@@ -1092,7 +1092,7 @@ class FragmentTranscriberTest {
             logger = RotatingJsonLogger(logDir),
             seamEvidence = true
         )
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             when (thirdArg<Int>() - 1) {
                 0 -> ok("Der Patient klagt über Schmerzen und Fieber")
                 else -> ok("und Fieber am Abend stärker")
@@ -1135,7 +1135,7 @@ class FragmentTranscriberTest {
         val journal = FragmentJournal(tmp.newFolder("journal"))
         var stateAtRequest: String? = null
         var audioAtRequest = 0L
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             stateAtRequest = journal.readRecord(journalSession, 0)?.state
             audioAtRequest = File(
                 journal.sessionDir(journalSession),
@@ -1156,7 +1156,7 @@ class FragmentTranscriberTest {
     @Test
     fun `a transcribed fragment is journaled DONE with its transcript`() = runBlocking {
         val journal = FragmentJournal(tmp.newFolder("journal"))
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns ok("hallo welt")
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns ok("hallo welt")
 
         val t = journaledTranscriber(journal)
         t.start()
@@ -1172,7 +1172,7 @@ class FragmentTranscriberTest {
     @Test
     fun `a finally-failed fragment stays PENDING with its error and its audio`() = runBlocking {
         val journal = FragmentJournal(tmp.newFolder("journal"))
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns
             Result.failure(SttRequestRunner.SttRequestException("HTTP 429", httpCode = 429))
 
         val t = journaledTranscriber(journal)
@@ -1192,7 +1192,7 @@ class FragmentTranscriberTest {
     fun `a journal failure never fails the fragment`() = runBlocking {
         // an unwritable root: every journal call reports failure
         val journal = FragmentJournal(tmp.newFile("not-a-dir"))
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns ok("trotzdem")
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns ok("trotzdem")
 
         val t = journaledTranscriber(journal)
         t.start()
@@ -1207,7 +1207,7 @@ class FragmentTranscriberTest {
     fun `without a session id nothing is journaled`() = runBlocking {
         val root = tmp.newFolder("journal")
         val journal = FragmentJournal(root)
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns ok("x")
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns ok("x")
 
         val t = journaledTranscriber(journal, sessionId = null)
         t.start()
@@ -1222,7 +1222,7 @@ class FragmentTranscriberTest {
     @Test
     fun `each fragment request carries its session id and fragment index`() = runBlocking {
         val seen = mutableListOf<Pair<String?, Int?>>()
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             seen += arg<String?>(5) to arg<Int?>(6)
             ok(if (seen.size == 1) "eins" else "zwei")
         }
@@ -1241,7 +1241,7 @@ class FragmentTranscriberTest {
 
     @Test
     fun `the display join keeps fragment order without markers when nothing failed`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             val index = firstArg<File>().name.substringAfter("frag_").takeWhile { it.isDigit() }.toInt()
             ok("f$index")
         }
@@ -1257,7 +1257,7 @@ class FragmentTranscriberTest {
 
     @Test
     fun `one marker per contiguous failed gap - never per failed fragment`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returnsMany
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returnsMany
             listOf(
                 ok("eins"),
                 Result.failure(SttRequestRunner.SttRequestException("HTTP 500", httpCode = 500)),
@@ -1286,7 +1286,7 @@ class FragmentTranscriberTest {
             scope = CoroutineScope(Dispatchers.Unconfined),
             onDisplayChanged = { text, markers -> ticks += text to markers }
         )
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returnsMany
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returnsMany
             listOf(
                 ok("eins"),
                 Result.failure(SttRequestRunner.SttRequestException("HTTP 500", httpCode = 500)),
@@ -1311,7 +1311,7 @@ class FragmentTranscriberTest {
      */
     @Test
     fun `a local-network failure latches the session without further requests`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns
             Result.failure(localNetworkFailure())
         val journal = FragmentJournal(File(tmp.root, "journal-lan"))
         val lan = FragmentTranscriber(
@@ -1327,7 +1327,7 @@ class FragmentTranscriberTest {
         lan.offer(fragment(2))
         val drained = lan.drain()
 
-        coVerify(exactly = 1) { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) }
         assertThat(drained.failedIndex).isEqualTo(0)
         assertThat(drained.chunkCount).isEqualTo(3)
         assertThat(drained.failure!!.failure).isEqualTo(SttFailure.LOCAL_NETWORK)
@@ -1349,20 +1349,20 @@ class FragmentTranscriberTest {
     @Test
     fun `resetting failures clears the local-network latch so a granted permission can retry`() =
         runBlocking {
-            coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns
+            coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns
                 Result.failure(localNetworkFailure())
             transcriber.start()
             transcriber.offer(fragment(0))
             transcriber.offer(fragment(1))
             transcriber.drain()
-            coVerify(exactly = 1) { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 1) { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) }
 
             // the user granted the permission in Providers, then tapped Send
-            coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) } returns ok("zwei")
+            coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns ok("zwei")
             transcriber.resetFailures()
             val drained = transcriber.drain()
 
-            coVerify(exactly = 3) { sttRunner.run(any(), any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 3) { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) }
             assertThat(drained.failure).isNull()
             assertThat(drained.chunkCount).isEqualTo(2)
             assertThat(drained.text).isNotEmpty()
@@ -1642,4 +1642,98 @@ class FragmentTranscriberTest {
             assertThat(promptsSent).containsExactly(null, null).inOrder()
             assertThat(drained.text).isEqualTo("t0 t1")
         }
+
+    // ---- #353: ladder steps forwarded to the caller -------------------------
+
+    @Test
+    fun `onLadderStep receives the step then null on a stepped success (#353)`() = runBlocking {
+        val api = mockk<OpenAiSttApiService>()
+        val formatBody =
+            """{"error":{"message":"The selected model does not support response_format \"verbose_json\".","type":"invalid_request_error"}}"""
+        val call = mockk<Call<SttResponse>>()
+        every { call.execute() } returnsMany listOf(
+            errorResponse(400, formatBody),
+            Response.success(SttResponse(text = "ok"))
+        )
+        every { api.transcribeAudioSync(any(), any(), any(), any(), any()) } returns call
+        val events = mutableListOf<SttRequestRunner.Step?>()
+        val real = FragmentTranscriber(
+            sttRunner = SttRequestRunner(getSttApi = { api }, sleep = { }),
+            configProvider = { config },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            onLadderStep = { events.add(it) }
+        )
+
+        real.start()
+        real.offer(fragment(0))
+        val drained = real.drain()
+
+        assertThat(drained.text).isEqualTo("ok")
+        assertThat(events).containsExactly(
+            SttRequestRunner.Step(
+                from = SttRequestShape(SttRequestShape.VERBOSE_JSON, false),
+                to = SttRequestShape(SttRequestShape.JSON, false),
+                httpCode = 400
+            ),
+            null
+        ).inOrder()
+    }
+
+    @Test
+    fun `onLadderStep receives only the closing null on a first-attempt success (#353)`() = runBlocking {
+        val api = mockk<OpenAiSttApiService>()
+        val call = mockk<Call<SttResponse>>()
+        every { call.execute() } returns Response.success(SttResponse(text = "ok"))
+        every { api.transcribeAudioSync(any(), any(), any(), any(), any()) } returns call
+        val events = mutableListOf<SttRequestRunner.Step?>()
+        val real = FragmentTranscriber(
+            sttRunner = SttRequestRunner(getSttApi = { api }, sleep = { }),
+            configProvider = { config },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            onLadderStep = { events.add(it) }
+        )
+
+        real.start()
+        real.offer(fragment(0))
+        val drained = real.drain()
+
+        assertThat(drained.text).isEqualTo("ok")
+        assertThat(events).containsExactly(null)
+        Unit
+    }
+
+    @Test
+    fun `onLadderStep still receives the closing null on a failure (#353)`() = runBlocking {
+        val api = mockk<OpenAiSttApiService>()
+        val formatBody =
+            """{"error":{"message":"The selected model does not support response_format \"verbose_json\".","type":"invalid_request_error"}}"""
+        val call = mockk<Call<SttResponse>>()
+        every { call.execute() } returnsMany listOf(
+            errorResponse(400, formatBody),
+            errorResponse(400, "no shape works")
+        )
+        every { api.transcribeAudioSync(any(), any(), any(), any(), any()) } returns call
+        val events = mutableListOf<SttRequestRunner.Step?>()
+        val real = FragmentTranscriber(
+            sttRunner = SttRequestRunner(getSttApi = { api }, sleep = { }),
+            configProvider = { config },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            onLadderStep = { events.add(it) }
+        )
+
+        real.start()
+        real.offer(fragment(0))
+        val drained = real.drain()
+
+        assertThat(drained.failedIndex).isEqualTo(0)
+        assertThat(drained.failure!!.atBottomRung).isTrue()
+        assertThat(events).containsExactly(
+            SttRequestRunner.Step(
+                from = SttRequestShape(SttRequestShape.VERBOSE_JSON, false),
+                to = SttRequestShape(SttRequestShape.JSON, false),
+                httpCode = 400
+            ),
+            null
+        ).inOrder()
+    }
 }
