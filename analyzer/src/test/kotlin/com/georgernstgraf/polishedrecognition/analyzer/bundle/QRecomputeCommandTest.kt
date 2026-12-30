@@ -53,7 +53,7 @@ class QRecomputeCommandTest {
     /** One simulated device seam: boundary + the recorded quality block. */
     private class SimBoundary(
         val endMs: Long,
-        val quality: Map<String, Any?>,
+        val quality: MutableMap<String, Any?>,
         val forced: Boolean
     )
 
@@ -115,11 +115,20 @@ class QRecomputeCommandTest {
         pcm: ByteArray,
         frags: Int,
         ogg: Boolean,
-        qScaleBySeam: List<Double>
+        qScaleBySeam: List<Double>,
+        mScale: Double = 1.0
     ) {
         val dir = File(corpus, "bundles/$sessionId")
         val uploads = File(dir, "uploads").apply { mkdirs() }
         val (bounds, boundaries) = simulate(pcm, frags, qScaleBySeam)
+        if (mScale != 1.0) {
+            for (b in boundaries) {
+                val m = b.quality["M"] as Double
+                val scaledM = m * mScale
+                b.quality["M"] = scaledM
+                b.quality["X"] = 0.65 * scaledM + 100.0
+            }
+        }
         val bundle = SessionBundle(sessionId)
         bundle.provider = SessionBundle.ProviderInfo(
             sttBaseUrl = "http://x/v1/", sttModel = "m",
@@ -217,6 +226,29 @@ class QRecomputeCommandTest {
             assertThat(r.cutDeviationMs!!).isWithin(1e-9).of(0.0)
         }
         assertThat(summary.anchoredOgg).isEqualTo(anchored.size)
+    }
+
+    @Test
+    fun `an OGG seam with M between 10 and 15 percent off still anchors (pre-filter not tighter than tolerance)`() {
+        assumeTrue(ffmpegAvailable)
+        val corpus = newCorpus()
+        val frags = 3
+        val pcm = makePcm(65_000)
+        buildBundle(
+            corpus, "20261107-1116-ogg00003", pcm, frags, ogg = true,
+            qScaleBySeam = listOf(1.0, 1.0), mScale = 1.12
+        )
+
+        val summary = QRecomputeCommand.execute(corpus, null, null, null, "test")!!
+
+        val oggRows = summary.rows.filter { it.ogg == true }
+        assertThat(oggRows).hasSize(2)
+        assertThat(oggRows.map { it.status }).containsExactly("anchored", "anchored")
+        for (r in oggRows) {
+            // Between the old 10 % pre-filter slack and the named 15 % tolerance.
+            assertThat(r.deviationM!!).isGreaterThan(0.10)
+            assertThat(r.deviationM!!).isLessThan(0.15)
+        }
     }
 
     @Test

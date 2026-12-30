@@ -187,8 +187,12 @@ analyzer-side re-tilings. Purely acoustic: no STT token, no network.
   within a named tolerance, deviation per seam in the report; the tolerance
   is calibrated/proven on the WAV sessions (exact — the upload PCM is the
   device PCM) and sized for OGG from measured Opus variance (M/max/X 15 %,
-  min 50 %, Q 25 % + 1.0). Outside the tolerance a seam is `unanchored` and
-  keeps its recorded Q in the report — never silently guessed.
+  min 50 %, Q 25 % + 1.0). The window pre-filter compares M against a
+  frame-quantized approximate mean and is deliberately looser than the
+  named tolerance (named M tolerance + 10 % one-frame margin), so it never
+  censors a window the exact check would accept. Outside the tolerance a
+  seam is `unanchored` and keeps its recorded Q in the report — never
+  silently guessed.
 - **Sweep output:** per seam the recorded Q, the recomputed Q at k=0.65 and
   k=0.75, the cut offset and its k=0.75 delta (the axis changes the cut
   position too), the forced→found switches, the per-metric deviations, and

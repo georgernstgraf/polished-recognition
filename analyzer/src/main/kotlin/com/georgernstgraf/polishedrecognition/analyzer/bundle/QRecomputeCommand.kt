@@ -95,6 +95,20 @@ object QRecomputeCommand {
 
     private const val EXACT_EPS = 1e-6
 
+    /**
+     * B2: margin on top of the named M tolerance for the anchor's
+     * window pre-filter. The pre-filter compares the recorded M against a
+     * frame-quantized approximate mean ([SessionLevels.approximateMean]) —
+     * a window may start mid-frame and the exact mean drops the trailing
+     * partial frame — so the pre-filter must never reject a window the
+     * exact check would accept. The effective pre-filter slack for OGG is
+     * `relativeM + 0.10 = 25 %` (the named 15 % tolerance plus this
+     * one-frame margin); for the exact WAV sessions it stays 10 % as
+     * before. The authoritative acceptance remains [mismatch] with the
+     * named tolerance.
+     */
+    private const val PRE_FILTER_FRAME_MARGIN = 0.10
+
     internal fun toleranceFor(ogg: Boolean): AnchorTolerance =
         if (ogg) OGG_TOLERANCE else WAV_TOLERANCE
 
@@ -582,7 +596,8 @@ object QRecomputeCommand {
             if (cutOffset < 0 || cutOffset > windowBytes) continue
             if ((cutOffset - frameBytes / 2) % frameBytes != 0L) continue
             val approx = levels.approximateMean(windowStartBytes, windowEndBytes)
-            if (!approx.isNaN() && abs(approx - recorded.mean) > 0.10 * max(1.0, recorded.mean)) continue
+            val preFilterSlack = tolerance.relativeM + PRE_FILTER_FRAME_MARGIN
+            if (!approx.isNaN() && abs(approx - recorded.mean) > preFilterSlack * max(1.0, recorded.mean)) continue
 
             val window = pcm.copyOfRange(windowStartBytes.toInt(), windowEndBytes.toInt())
             val r65 = SilenceQuality.evaluate(
