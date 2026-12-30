@@ -1403,15 +1403,20 @@ open class PolishedVoiceInputIME : InputMethodService() {
                 renderStage()
             }
             is VoiceSessionController.Event.LadderStep -> {
-                // #353: the format rung (format differs) or the prompt rung.
-                val step = event.step
-                activeStepText =
-                    if (step.to.responseFormat != step.from.responseFormat) {
-                        getString(R.string.ime_stage_switching_format)
-                    } else {
-                        getString(R.string.ime_stage_retrying_no_prompt)
-                    }
-                renderStage()
+                // #353: ignore a late step of a cancelled request while the
+                // controller is idle — it must not re-show the step line in
+                // the idle bar (N2).
+                if (controller.state != VoiceSessionController.State.IDLE) {
+                    // #353: the format rung (format differs) or the prompt rung.
+                    val step = event.step
+                    activeStepText =
+                        if (step.to.responseFormat != step.from.responseFormat) {
+                            getString(R.string.ime_stage_switching_format)
+                        } else {
+                            getString(R.string.ime_stage_retrying_no_prompt)
+                        }
+                    renderStage()
+                }
             }
             is VoiceSessionController.Event.LadderStepEnded -> {
                 activeStepText = null

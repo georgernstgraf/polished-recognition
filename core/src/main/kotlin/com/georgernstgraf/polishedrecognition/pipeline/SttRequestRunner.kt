@@ -287,7 +287,7 @@ class SttRequestRunner(
          * #353: the same failure with a message prefix — every field carried
          * (`httpCode`, `failure`, `providerError`, `headers`, `promptRefused`,
          * `atBottomRung`), so a re-wrap on the way to the IME cannot drop
-         * one (AFK decision 11).
+         * one (plan section 4.2).
          */
         fun withMessagePrefix(prefix: String): SttRequestException =
             copyWith(message = "$prefix${message ?: ""}")

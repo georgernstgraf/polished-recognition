@@ -138,7 +138,7 @@ class ImeLadderStepTest {
 
     @Test
     fun `a prompt rung shows the retrying-without-prompt text (#353)`() {
-        val view = inputView()
+        val view = processing()
         val text = stage(view)
 
         service.handleEvent(VoiceSessionController.Event.LadderStep(promptStep))
@@ -192,6 +192,10 @@ class ImeLadderStepTest {
     @Test
     fun `the idle transition clears the step text without a closing event (#353)`() {
         val view = inputView()
+        controller.transcriptEnabled = true
+        pauseViaSnapshot()
+        view.findViewById<View>(R.id.ime_pause_resume_button).performClick()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
         val text = stage(view)
 
         service.handleEvent(VoiceSessionController.Event.LadderStep(formatStep))
@@ -199,11 +203,22 @@ class ImeLadderStepTest {
         assertThat(text.text.toString())
             .isEqualTo(service.getString(R.string.ime_stage_switching_format))
 
-        service.handleEvent(
-            VoiceSessionController.Event.StateChanged(VoiceSessionController.State.IDLE)
-        )
+        controller.cancel()
 
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
+        assertThat(text.visibility).isEqualTo(View.GONE)
+        assertThat(text.text.toString())
+            .doesNotContain(service.getString(R.string.ime_stage_switching_format))
+    }
+
+    @Test
+    fun `a late step event is ignored while the controller is idle (#353)`() {
+        val view = inputView()
+        assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
+        val text = stage(view)
+
+        service.handleEvent(VoiceSessionController.Event.LadderStep(formatStep))
+
         assertThat(text.visibility).isEqualTo(View.GONE)
         assertThat(text.text.toString())
             .doesNotContain(service.getString(R.string.ime_stage_switching_format))
