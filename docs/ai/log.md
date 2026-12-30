@@ -1,5 +1,12 @@
 # Persistence Log
 
+## 2026-12-30 — #353 tester item corrected for the shipped defaults of #355 (drift fix)
+
+- **Observation (owner question during the device check of #345, 2026-12-30):** the tester item of #353 promised "Switching response format…" on any `json`-only model. Since #355 a `json`-only model with a shipped default starts at `json`; the first request succeeds and no step runs. Every `json`-only model of the fingerprint of 2026-12-29 has a shipped default.
+- **Update:** [HANDOFF.md](HANDOFF.md) (#353 entry, tester clause; `generated` and `verified`), [state/stt-providers.md](state/stt-providers.md) (#355 section, one bullet on the device-check consequence; `generated`), [log.md](log.md) (this entry).
+- **Also corrected outside the repository:** the tester item in the closing comment of #353, and items 2 and 8 plus the first precondition bullet of the collected checklist comment on #345 (which now lists the ten OpenRouter models that ship with the default `json`).
+- **No change:** code, tests, [STATE.md](STATE.md), [index.md](index.md), [HISTORY.md](HISTORY.md).
+
 ## 2026-12-30 — #358 Debugging panel: learned STT parameters and last test result (implemented, verified, closed)
 
 - **Code (`e9588552`; review follow-ups `de9f3b40`, `3ddbaf0f`):** second read-only panel in the Debugging screen, between the panel for fragment size and search window and the evidence slider. It shows what the app knows about the active STT endpoint and model: the learned request shape (response format and prompt refusal, or that nothing is learned), the shipped default when the app has one for this pair (the line is omitted otherwise) and the result of the last endpoint test (#357) of exactly this pair with its local date and time to the minute — path, latency and returned fields; a failed test shows "Last test failed:" with the failure text; for another pair the panel says that there is no test result yet. The pure `ui/SttParametersReport` assembles the lines and the rendering of the provider screen is reused; the panel has no input and no reset button and writes nothing; learning and storage are unchanged.
