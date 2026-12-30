@@ -2,8 +2,6 @@ package com.georgernstgraf.polishedrecognition.analyzer.sttprobe
 
 import com.georgernstgraf.polishedrecognition.analyzer.Args
 import com.google.gson.JsonObject
-import java.math.BigDecimal
-import java.math.RoundingMode
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Locale
@@ -125,7 +123,7 @@ internal object LimitsCommand {
                         low = minOf(10.0, maxSeconds), high = maxSeconds,
                         tol = maxOf(10.0, maxSeconds * 0.05),
                         upper = ProbeConstants.UPPER_BOUND_SECONDS,
-                        midFn = { lo, hi -> pythonRound((lo + hi) / 2.0, 1) },
+                        midFn = { lo, hi -> roundTo((lo + hi) / 2.0, 1) },
                         midText = { it.toString() },
                         summaryField = "duration",
                         send = sendDuration, timeout = timeout, rf = rf, seams = seams
@@ -159,14 +157,6 @@ internal object LimitsCommand {
             return 2
         }
     }
-
-    /**
-     * CPython `round(value, digits)` for floats: half-even on the exact binary
-     * value (`BigDecimal(double)`, not the shortest decimal string, which can
-     * disagree on values like 137.575).
-     */
-    private fun pythonRound(value: Double, digits: Int): Double =
-        BigDecimal(value).setScale(digits, RoundingMode.HALF_EVEN).toDouble()
 
     /** Port of `send_duration`: generate (cached) WAV+OGG for a bisect duration. */
     private fun sendDuration(
@@ -250,7 +240,7 @@ internal object LimitsCommand {
                     baseRecord(
                         run = "limits", provider = provider, model = model, axis = axis,
                         encoding = "multipart", format = format, bytes = sent.data.size,
-                        durationS = pythonRound(sent.durationS, 2),
+                        durationS = roundTo(sent.durationS, 2),
                         params = MatrixCells.params("response_format" to rf),
                         classification = Labels.NOT_MEASURED_BUDGET,
                         cost = 0.0, costSource = "none",
@@ -280,7 +270,7 @@ internal object LimitsCommand {
                 baseRecord(
                     run = "limits", provider = provider, model = model, axis = axis,
                     encoding = "multipart", format = format, bytes = sent.data.size,
-                    durationS = pythonRound(sent.durationS, 2),
+                    durationS = roundTo(sent.durationS, 2),
                     params = MatrixCells.params("response_format" to rf),
                     httpStatus = status, elapsedMs = result.elapsedMs,
                     classification = if (ok) Labels.OK
@@ -357,7 +347,7 @@ internal object LimitsCommand {
             val record = baseRecord(
                 run = "limits", provider = provider, model = model, axis = axis + "_bound",
                 encoding = "multipart", format = format, bytes = sent.data.size,
-                durationS = pythonRound(sent.durationS, 2),
+                durationS = roundTo(sent.durationS, 2),
                 params = MatrixCells.params("response_format" to rf),
                 classification = Labels.NOT_MEASURED_BUDGET,
                 cost = 0.0, costSource = "none",
@@ -378,7 +368,7 @@ internal object LimitsCommand {
         val record = baseRecord(
             run = "limits", provider = provider, model = model, axis = axis + "_bound",
             encoding = "multipart", format = format, bytes = sent.data.size,
-            durationS = pythonRound(sent.durationS, 2),
+            durationS = roundTo(sent.durationS, 2),
             params = MatrixCells.params("response_format" to rf),
             httpStatus = status, elapsedMs = result.elapsedMs,
             classification = if (ok) Labels.OK

@@ -65,14 +65,20 @@ class SttProbeCommandTest {
     }
 
     @Test
-    fun `self-test is reserved and exits with 2`() {
-        val errors = mutableListOf<String>()
-        val seams = SttProbeCommand.Seams(
-            print = { },
-            printErr = { errors.add(it) }
-        )
-        assertThat(SttProbeCommand.execute(Args(listOf("--self-test")), seams)).isEqualTo(2)
-        assertThat(errors.single()).contains("reserved for #356 S6")
+    fun `self-test flag and subcommand run the offline parity matrix`() {
+        for (args in listOf(listOf("--self-test"), listOf("self-test"))) {
+            val lines = mutableListOf<String>()
+            val errors = mutableListOf<String>()
+            val seams = SttProbeCommand.Seams(
+                print = { lines.add(it) },
+                printErr = { errors.add(it) }
+            )
+            assertThat(SttProbeCommand.execute(Args(args), seams)).isEqualTo(0)
+            assertThat(errors).isEmpty()
+            assertThat(lines.last()).isEqualTo("all self-test checks PASS (offline, no network)")
+            assertThat(lines.count { it.startsWith("PASS ") }).isEqualTo(125)
+            assertThat(lines.none { it.startsWith("FAIL ") }).isTrue()
+        }
     }
 
     @Test

@@ -27,7 +27,8 @@ import kotlin.system.exitProcess
  * - `drift`    — weekly STT drift sweep from the committed fingerprint (#356)
  * - `stt-probe` — probe harness commands: `endpoints`, `catalog`, `snapshot`
  *                 (#356 S2/#364), `matrix` (#356 S3/#365), `limits`
- *                 (#356 S4/#366), `fingerprint`, `defaults` (#356 S5/#367)
+ *                 (#356 S4/#366), `fingerprint`, `defaults` (#356 S5/#367),
+ *                 `self-test` / `--self-test` (#356 S6/#368)
  *
  * Dispatch is a plain `when` — no heavyweight arg-parsing dependency (owner
  * decision; see analyzer/README.md for the full command surface).
@@ -118,6 +119,7 @@ private fun usage() {
                      stt-probe fingerprint --from-csv CSV [--out TSV]
                      stt-probe defaults  --date YYYY-MM-DD [--baseline TSV]
                                          [--out FILE]
+                     stt-probe self-test (alias `--self-test`, offline parity)
 
         STT credentials: --stt-token or ANALYZER_STT_TOKEN (never committed);
         endpoint: --stt-url or ANALYZER_STT_URL (default the local whisper

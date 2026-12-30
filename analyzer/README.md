@@ -503,7 +503,7 @@ Host requirements for the scheduled run: a JVM 21 on `PATH`/`JAVA_HOME` for
 line in `docs/ai/STATE.md` (wiring date + 3 months): prove the run reported
 something useful or delete it.
 
-### `stt-probe` — probe harness commands (#356 S2 / #364, S3 / #365, S4 / #366, S5 / #367)
+### `stt-probe` — probe harness commands (#356 S2 / #364, S3 / #365, S4 / #366, S5 / #367, S6 / #368)
 
 ```bash
 analyzer stt-probe endpoints [--out DIR] [--budget-usd 15.0] [--timeout 120] [--verbose]
@@ -515,10 +515,12 @@ analyzer stt-probe limits    --out DIR [--max-seconds 300] [--model M,...] [--bo
 analyzer stt-probe snapshot  --from DIR --csv FILE
 analyzer stt-probe fingerprint --from-csv CSV [--out TSV]
 analyzer stt-probe defaults  --date YYYY-MM-DD [--baseline TSV] [--out FILE]
+analyzer stt-probe self-test   # offline parity matrix (alias: stt-probe --self-test)
 ```
 
 The subcommands of the former Python harness (`scripts/stt-probe/probe_stt.py`,
-still present until #356 S6), ported onto the shared `analyzer/.../analyzer/sttprobe/`
+retired in #356 S6 / #368; git history and `docs/research/` keep the record),
+ported onto the shared `analyzer/.../analyzer/sttprobe/`
 engine (S1 `Providers`, `Auth`, `ProbeHttp`, `ProbeRecords`, `Fixtures`, `MatrixCells`).
 No paid requests in tests: `endpoints` and `catalog` are free probes/snapshots;
 `snapshot`, `fingerprint --from-csv` and `defaults` are offline (no network, no
@@ -534,12 +536,20 @@ verification).
 | `snapshot` | reads every `*.jsonl` in `--from` in sorted file order and writes one CSV row per parsed record (`CSV_COLUMNS` header, LF endings) | the `--csv` file; prints `snapshot: <n> rows -> <csv>` |
 | `fingerprint --from-csv` | offline semantic fingerprint from the measurement CSV: skip list (`catalog`, `limit_duration*`, `limit_bytes*`), canonical tuple per `(provider, model, axis)`, identical duplicates collapse, conflicting duplicates keep the lexicographically greatest tuple, sorted keys/fields, `appRelevant` column | the deterministic TSV (`FINGERPRINT_COLUMNS` header, LF, trailing LF) into `--out`, stdout when `--out` is omitted |
 | `defaults` | offline shipped STT defaults derived from the parsed fingerprint: only `baseline_verbose` / `response_format_json` / `param_prompt`; skip `:batch` models, `probe-no-such-model-332` and provider-level keys; `responseFormat` (`verbose_json`, or `json` on verbose refusal + accepted json) and `prompt` (`true`/`false`) rules, unproven = unknown/omitted; normalized base URLs via `BaseUrls.normalizeBaseUrl`; `fingerprintDate` on every entry | JSON `{"formatVersion": 1, "entries": {...}}` (sorted keys, indent 2, `ensure_ascii`, trailing LF) into `--out`, stdout when `--out` is omitted; `--baseline` defaults to `scripts/stt-probe/fingerprint.tsv` |
+| `self-test` | offline parity self-test of the whole probe engine (125 checks, port of the retired Python harness `self_test()` matrix: redaction, endpoint labels, ledger/JSONL/CSV snapshot, cost parsing, multipart/WAV, 15 matrix cells, fingerprint canonicalisation and baseline byte-identity, defaults incl. committed byte-identity, drift diff/confirm, option defaults, exit-code convention, CPython-exact rounding tie cases); alias `--self-test` | `PASS <name>` / `FAIL <name> <detail>` per check, summary `all self-test checks PASS (offline, no network)`; exit 0 only when all pass, 1 otherwise; no network, no credentials (the committed-file checks run when the repo checkout is present) |
 
 `--out` defaults to `/tmp/opencode-<user>/stt-probe` for `endpoints`/`catalog`;
 `--from` to the same default; `--budget-usd` default 15.0; `--timeout` default 120 s (the
 endpoint control and its invalid POST use the 30 s control timeout); `--max-seconds`
-(limits) defaults to 300; `--verbose` is accepted. `--self-test` is reserved for
-#356 S6.
+(limits) defaults to 300; `--verbose` is accepted.
+
+`analyzer stt-probe self-test` (alias `analyzer stt-probe --self-test`) runs the offline
+parity matrix (no network, no credentials; exit 0 all-pass, 1 any fail); it is wired into
+JUnit (`SelfTestCommandTest`) so `./gradlew test` and the pre-push hook cover it. The
+`scripts/pre-push` hook carries no extra CLI self-test line (#368 decision). Exit codes of
+the whole `stt-probe` group: **0** success, **1** reserved, **2** environment / usage /
+infrastructure error (the Kotlin convention; the retired Python harness exited 1 for
+`SystemExit(str)` — recorded deviation, asserted in the self-test).
 
 `matrix` reads the catalog step's artefacts (`catalog/*.json`, `pricing.json`) — run
 `analyzer stt-probe catalog` into the same `--out` first; without the OpenRouter

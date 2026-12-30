@@ -15,8 +15,11 @@ import kotlin.system.exitProcess
  * `--csv FILE`, `--budget-usd 15.0`, `--timeout 120`, `--verbose`.
  * #365 (S3) adds the catalog-driven `matrix` sweep; #366 (S4) the byte and
  * duration limit search `limits`. #367 (S5) adds the two offline generators
- * `fingerprint --from-csv` and `defaults`. `--self-test` is reserved for
- * #356 S6.
+ * `fingerprint --from-csv` and `defaults`. #368 (S6) adds the offline
+ * parity matrix `self-test` (alias `--self-test`).
+ *
+ * Exit-code convention (#368): 0 success, 1 reserved, 2 environment / usage /
+ * infrastructure error.
  */
 object SttProbeCommand {
 
@@ -50,9 +53,8 @@ object SttProbeCommand {
     }
 
     fun execute(args: Args, seams: Seams): Int {
-        if (args.flag("self-test")) {
-            seams.printErr("${Providers.PROG}: --self-test is reserved for #356 S6")
-            return 2
+        if (args.flag("self-test") || args.positionals.firstOrNull() == "self-test") {
+            return SelfTestCommand.run(seams)
         }
         val sub = args.positionals.firstOrNull()
         val wantsHelp = args.flag("help") || args.flag("h") ||
@@ -105,7 +107,10 @@ object SttProbeCommand {
                      --from-csv CSV [--out TSV]
           defaults   shipped STT defaults JSON from the committed fingerprint
                      --date YYYY-MM-DD [--baseline TSV] [--out FILE]
+          self-test  offline parity self-test of the whole probe engine
+                     (alias `--self-test`; no network, no credentials)
 
+        exit codes: 0 success, 1 reserved, 2 environment/usage/infrastructure.
         credentials: ~/.local/share/opencode/auth.json (runtime only, never
         committed; `key` else `access`, `refresh` is never used).
         """.trimIndent()

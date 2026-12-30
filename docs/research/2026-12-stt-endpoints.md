@@ -74,6 +74,8 @@ the redacted measurement series is versioned as
 budget brake, endpoint classification and the CSV export offline). Subcommands
 `endpoints`, `catalog`, `matrix`, `limits`, `snapshot`; details in
 [`scripts/stt-probe/README.md`](../../scripts/stt-probe/README.md).
+*Tooling since superseded by the Kotlin CLI `analyzer stt-probe` / `analyzer
+drift` (#356/#368); the Python harness was retired on 2026-12-30.*
 
 **Credentials.** Read at runtime from `~/.local/share/opencode/auth.json` only;
 never logged or written. Every error body is scrubbed of the exact secret
@@ -556,7 +558,9 @@ explicitly a later step).
   catalog snapshots (`catalog/*.json`), the audio fixtures and generated
   limit-test files (`audio/`), `ledger.json`, `pricing.json`.
 - **Tool:** `scripts/stt-probe/probe_stt.py` (stdlib only, `--self-test`
-  offline), documented in `scripts/stt-probe/README.md`.
+  offline), documented in `scripts/stt-probe/README.md` — since superseded by
+  the Kotlin CLI `analyzer stt-probe` / `analyzer drift` (#356/#368); the
+  Python harness was retired on 2026-12-30.
 - **Small-print on the ledger:** a two-model smoke pass (≈ $0.0002) preceded
   the full sweep and is not part of the CSV; a first qwen limits pass with
   `verbose_json` (all 400) was discarded. Both are reflected here, neither

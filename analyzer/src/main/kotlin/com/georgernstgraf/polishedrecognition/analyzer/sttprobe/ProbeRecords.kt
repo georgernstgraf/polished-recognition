@@ -24,9 +24,18 @@ val PROBE_PRETTY_GSON: Gson = GsonBuilder().disableHtmlEscaping().setPrettyPrint
 fun nowIso(): String =
     Instant.now().truncatedTo(ChronoUnit.SECONDS).toString().replace("+00:00", "Z")
 
-/** Python `round(value, digits)` with half-even rounding. */
-fun roundTo(value: Double, digits: Int): Double =
-    BigDecimal.valueOf(value).setScale(digits, RoundingMode.HALF_EVEN).toDouble()
+/**
+ * CPython `round(value, digits)` for floats (#368): half-even on the exact
+ * binary value (`BigDecimal(double)`, not the shortest decimal string, which
+ * can disagree on values like `137.575 -> 137.57`). Every Python `round` call
+ * of the ported harness goes through this helper. Non-finite values pass
+ * through unchanged (Python returns `inf`/`nan` as-is when `ndigits` is
+ * given).
+ */
+fun roundTo(value: Double, digits: Int): Double {
+    if (!value.isFinite()) return value
+    return BigDecimal(value).setScale(digits, RoundingMode.HALF_EVEN).toDouble()
+}
 
 private fun JsonObject.addScalar(name: String, value: Any?) {
     when (value) {

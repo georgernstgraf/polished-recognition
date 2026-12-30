@@ -5,13 +5,22 @@ description: Endpoint configuration, model listing, prompts, failure classificat
 tags: [knowledge, decisions, stt-providers]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-30T17:00:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-30T17:00:00Z }
-sources: ["#206", "#214", "#224", "#278", "#215", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355", "#353", "#354", "#357", "#356", "#363"]
+sources: ["#206", "#214", "#224", "#278", "#215", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355", "#353", "#354", "#357", "#356", "#363", "#368"]
 status: stable
 ---
 
 # Decisions — STT, LLM and Providers
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-30: #356 — `stt-probe self-test` parity, Python harness retired, engine-wide CPython rounding, exit-code convention (#368 S6)
+
+- **Choice — self-test in Kotlin.** `analyzer stt-probe self-test` (alias `--self-test`, `SelfTestCommand.kt`) ports the offline check matrix of the retired Python harness `self_test()`: 125 checks over redaction, endpoint labels, ledger/JSONL/CSV snapshot, cost parsing, multipart/WAV, the 15 matrix cells, fingerprint canonicalisation + committed baseline byte-identity, shipped defaults + committed byte-identity, drift diff/confirm rules, option defaults, the Kotlin exit-code convention and CPython rounding tie cases. Prints `PASS <name>`/`FAIL <name> <detail>`, exit 0 only when all pass, 1 otherwise; offline (no network, no credentials); temp dirs cleaned in `finally`; `SelfTestCommandTest` runs it inside `./gradlew test`, so the pre-push hook covers it — `scripts/pre-push` carries no separate CLI self-test line (decision).
+- **Choice — Python harness retired.** `scripts/stt-probe/probe_stt.py` is deleted (#368; git history and `docs/research/` keep the record — owner-veto default DELETE, not archive-in-tree); `scripts/stt-probe/` keeps `audio/probe.{wav,ogg}`, `fingerprint.tsv` and the rewritten `README.md`. The Kotlin CLI in `:analyzer` is now THE implementation; the external fixture contract for `matrix`/`limits` is kept unchanged.
+- **Choice — rounding parity.** `ProbeRecords.roundTo` is now CPython-exact (`BigDecimal(double)` half-even, moved from the S4 `LimitsCommand` local helper into the engine) and used everywhere the harness rounded: drift `durationS` (`DriftMeasure`), cost/ledger (`ProbeRecords`), limit durations/mids (`LimitsCommand`). The shortest-decimal `BigDecimal.valueOf` form disagreed on binary-below-tie values (e.g. `137.575 → 137.57`); the tie cases are pinned in `ProbeRoundingTest` and the self-test.
+- **Choice — exit codes.** `stt-probe` keeps the Kotlin convention **0** success, **1** reserved (`self-test` any-fail), **2** environment/usage/infrastructure; documented in both READMEs and asserted in the self-test. Recorded deviation: Python `SystemExit(str)` exited 1 for the same errors. `analyzer drift` keeps its own always-exit-0 status-line contract (#363).
+- **Reason.** The Kotlin port replaces the 2 800-line Python harness only after parity is provable: the self-test matrix is the executable parity gate (run in JUnit/pre-push), the committed data artefacts pin the formats byte-identically, and one engine-wide rounding helper removes the last S4 parity debt.
+- **Tradeoff / known limits.** The six Python `wrapper-*` checks and the `fingerprint --diff` parser checks have no direct subject any more (`--diff` is `analyzer drift`, always exit 0, default cap 5.0 USD per owner F2; no `--out`); they are mapped to the equivalent drift/scope checks and `DriftCommandTest`, and reported as deviated in the #368 report. `docs/ai/log.md` and past sections keep their historical `probe_stt.py` mentions; code KDoc in `:core` (`SttEndpointTestOrchestrator.kt`) and `sttprobe/` keeps the port-provenance reference.
 
 ## 2026-12-30: #356 — Weekly STT drift sweep as step 0: `analyzer drift` and the shared Kotlin probe engine (#363 S1)
 
