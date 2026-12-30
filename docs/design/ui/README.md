@@ -13,6 +13,7 @@ The owner edits the files and points at a block; the agent translates it into th
 | `workbench.html` | the **mockup** — derived from the two sketches, visible in the browser, in the gallery |
 | `ime.html` | keyboard mockup (pseudo-HTML with block numbers I1–I3) |
 | `debugging.html` | Settings overview and Debugging screen mockup (pseudo-HTML: five category buttons, automatic fragment size and search window panel, evidence-retention slider, read-only log viewer) |
+| `providers.html` | Providers &amp; Tokens mockup (pseudo-HTML: the STT section with Validate &amp; Fetch Models, the Test STT button, its missing-configuration hint and the stored result area) |
 
 ## Sketch convention
 

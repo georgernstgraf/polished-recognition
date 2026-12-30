@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Providers &amp; Tokens — mockup of the STT section</title>
+<style>
+/* ============================================================
+   Providers & Tokens (#357). Colours follow the system theme
+   (Theme.DeviceDefault.DayNight): background ?android:attr/colorBackground,
+   text ?android:attr/textColorPrimary / textColorSecondary. The values here
+   show the AOSP-close example values light/dark.
+   ============================================================ */
+:root{
+  --surface:#F2EDE3;      /* the paper background of this page, not the app */
+  --line:#E0D5BF;
+  --ink:#212121;
+  --ink-2:#4A4A4A;
+  --theme-bg:#F0F0F3;     /* ?android:attr/colorBackground (light) */
+  --theme-ink:#212121;    /* ?android:attr/textColorPrimary (light) */
+  --theme-muted:#666666;  /* ?android:attr/textColorSecondary (light) */
+  --mark:#8A5A2B;
+}
+html:has(#dark:checked){
+  --surface:#26221D; --line:#4E463C;
+  --ink:#FFFFFF; --ink-2:#C0C0C0;
+  --theme-bg:#191C1E;     /* ?android:attr/colorBackground (dark) */
+  --theme-ink:#F0F0F3;    /* ?android:attr/textColorPrimary (dark) */
+  --theme-muted:#A0A0A0;  /* ?android:attr/textColorSecondary (dark) */
+  --mark:#D9A05B;
+}
+html{background:var(--surface);}
+body{margin:0;padding:24px;background:var(--surface);color:var(--ink);
+  font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;}
+h1{font-size:20px;margin:0 0 6px;}
+p.lede{margin:0 0 10px;max-width:72ch;color:var(--ink-2);}
+p.lede b{color:var(--ink);}
+label.switch{display:inline-flex;align-items:center;gap:6px;margin:8px 16px 0 0;
+  font-size:13px;color:var(--ink-2);cursor:pointer;}
+a.back{font-size:13px;color:var(--ink-2);margin-left:12px;}
+main{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start;margin-top:20px;}
+
+/* ---------- the screen as a 360 dp frame ---------- */
+screen{display:block;box-sizing:border-box;width:360px;border-radius:8px;
+  background:var(--theme-bg);color:var(--theme-ink);padding:16px;}
+h2{font-size:18px;margin:0 0 8px;}
+.field{display:block;padding:8px;margin:0 0 8px;
+  border:1px solid var(--line);border-radius:6px;
+  font-size:14px;color:var(--theme-ink);}
+button{display:block;padding:12px;margin:0 0 8px;
+  border:1px solid var(--line);border-radius:6px;background:var(--theme-bg);
+  color:var(--theme-ink);font:inherit;text-align:center;}
+button.disabled{color:var(--theme-muted);}
+.hint{font-size:12px;color:var(--theme-muted);margin:0 0 8px;}
+.result{font-size:13px;color:var(--theme-muted);margin:0 0 8px;
+  white-space:pre-line;}
+</style>
+</head>
+<body>
+
+<h1>Providers &amp; Tokens</h1>
+<p class="lede">The STT section of the <b>Providers &amp; Tokens</b> screen: the
+provider, URL, token and model fields, <b>Validate &amp; Fetch Models</b>, and
+below it the <b>Test STT</b> button with its missing-configuration hint and
+the stored result area (path, latency, fields, transcript — or the classified
+failure line with its detail). The code in
+<code>app/src/main/res/layout/</code> is the truth.</p>
+
+<label class="switch"><input type="checkbox" id="dark"> dark</label>
+<a class="back" href="index.html">← Gallery</a>
+
+<main>
+  <screen data-id="providers_root">
+    <div data-id="providers_scroll">
+      <h2>STT</h2>
+
+      <div class="field" data-id="stt_provider">Groq</div>
+      <div class="field" data-id="stt_url">https://api.groq.com/openai/v1/</div>
+      <div class="field" data-id="stt_token">••••••••••••</div>
+
+      <button data-id="validate_stt">Validate &amp; Fetch Models</button>
+
+      <button data-id="test_stt">Test STT</button>
+      <p class="hint" data-id="test_stt_hint">Enter the STT URL, token and model to test the endpoint.</p>
+      <p class="result" data-id="test_stt_result">verbose_json OK
+Latency: 840 ms
+Fields: language, text
+Transcript: The quick brown fox jumps over the lazy dog.</p>
+
+      <div class="field" data-id="stt_model">whisper-large-v3-turbo</div>
+    </div>
+  </screen>
+</main>
+
+</body>
+</html>

@@ -3,6 +3,8 @@
 Short, user-visible state of the app — extended by one sentence at every
 issue close (newest on top), maintained by the agent, never by the owner.
 
+- Provider settings has a "Test STT" button below Validate & Fetch Models: it tests the STT URL, token and model currently entered (disabled while one is missing or a dictation is running), shows the working request path, latency, response fields and probe transcript — or the same classified error the keyboard shows — and keeps the last result per endpoint and model. (2026-12-30, #357)
+
 - While a dictation falls back to a simpler request shape, the keyboard's top bar says so ("Switching response format…", "Retrying without prompt…"); when no shape works the error adds "Check your STT settings". (2026-12-30, #353)
 
 - When you dictate with a provider and model the app already knows, the first request now starts with the measured working format and prompt setting — a known `json`-only model transcribes without a failed first request — while a shape learned on your device still wins and fetching the model list returns to the shipped default. (2026-12-30, #355)
