@@ -4,6 +4,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
+import android.widget.HorizontalScrollView
 import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.pipeline.LogTimeline
@@ -48,6 +49,9 @@ class LogLinesAdapter : BaseAdapter() {
         holder.time.text = timeFormatter.format(Instant.ofEpochMilli(line.timeMs))
         holder.stream.text = line.stream
         holder.text.text = line.text
+        // #360: a recycled row must not keep the previous line's sideways
+        // offset (the scroll view clamps only on scrollTo, not on layout).
+        holder.scroller.scrollTo(0, 0)
         return view
     }
 
@@ -55,5 +59,6 @@ class LogLinesAdapter : BaseAdapter() {
         val time: TextView = view.findViewById(R.id.log_line_time)
         val stream: TextView = view.findViewById(R.id.log_line_stream)
         val text: TextView = view.findViewById(R.id.log_line_text)
+        val scroller: HorizontalScrollView = view.findViewById(R.id.log_line_scroller)
     }
 }

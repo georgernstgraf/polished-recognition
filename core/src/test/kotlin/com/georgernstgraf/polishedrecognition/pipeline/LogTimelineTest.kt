@@ -153,10 +153,10 @@ class LogTimelineTest {
     }
 
     @Test
-    fun `record files older than the newest 500 are not read but still count as omitted`() {
+    fun `record files older than the newest 500 stay out of the emitted lines and count as omitted`() {
         val dir = logDir()
-        // The oldest record is far too large in size terms only if read; it stays
-        // unread because 500 newer records exist, so it can never enter the top 500.
+        // The oldest record is far too large in size terms only if read; 500 newer
+        // records exist, so it stays out of the emitted top 500 either way.
         val huge = File(dir, "old.json")
         huge.writeText("x".repeat((LogTimeline.MAX_FILE_BYTES + 1).toInt()))
         huge.setLastModified(1L)

@@ -151,7 +151,7 @@ object ContrastMatrix {
         return Screen(SCREEN_ADVANCED, activity.findViewById(android.R.id.content))
     }
 
-    /** #348: the Debugging screen — retention slider and the read-only log viewer. */
+    /** #348/#360: the Debugging screen — retention slider and the read-only log lines. */
     private fun debugging(themeRes: Int): Screen {
         val activity = launch(DebuggingActivity::class.java, themeRes)
         return Screen(SCREEN_DEBUGGING, activity.findViewById(android.R.id.content))

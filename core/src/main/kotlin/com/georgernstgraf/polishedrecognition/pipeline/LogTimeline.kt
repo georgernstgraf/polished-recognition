@@ -62,24 +62,16 @@ object LogTimeline {
             return Result(emptyList(), 0)
         }
 
-        val jsonFiles = mutableListOf<JsonCandidate>()
-        val logFiles = mutableListOf<LogCandidate>()
+        val jsonFiles = mutableListOf<Candidate>()
+        val logFiles = mutableListOf<Candidate>()
         for (file in files) {
             val extension = file.extension.lowercase()
+            // #360 review: File.lastModified() returns 0 on failure and never throws.
+            val timeMs = file.lastModified()
             if (extension == "json") {
-                val timeMs = try {
-                    file.lastModified()
-                } catch (_: Throwable) {
-                    0L
-                }
-                jsonFiles += JsonCandidate(file, timeMs)
+                jsonFiles += Candidate(file, timeMs)
             } else if (extension == "log") {
-                val timeMs = try {
-                    file.lastModified()
-                } catch (_: Throwable) {
-                    0L
-                }
-                logFiles += LogCandidate(file, timeMs)
+                logFiles += Candidate(file, timeMs)
             }
         }
 
@@ -88,25 +80,32 @@ object LogTimeline {
         // and never re-read in the comparator.
         val newestJson = jsonFiles
             .sortedWith(
-                compareByDescending<JsonCandidate> { it.timeMs }
+                compareByDescending<Candidate> { it.timeMs }
                     .thenBy { it.file.name }
             )
             .take(MAX_LINES)
 
         val candidates = mutableListOf<Line>()
+        var unreadableJson = 0
         for (candidate in newestJson) {
-            readJsonLine(candidate)?.let { candidates += it }
+            val line = readJsonLine(candidate)
+            if (line == null) {
+                // Unreadable records are dropped on both sides: no line, no count.
+                unreadableJson++
+            } else {
+                candidates += line
+            }
         }
 
         var logLines = 0
         for (candidate in logFiles) {
             val lines = readLogLines(candidate)
-            if (lines == null) continue // above the size bound → ignored entirely, counts 0
+            if (lines == null) continue // above the size bound or unreadable → ignored entirely, counts 0
             logLines += lines.size
             candidates += lines
         }
 
-        val totalCandidates = jsonFiles.size + logLines
+        val totalCandidates = (jsonFiles.size - unreadableJson) + logLines
         val sorted = candidates.sortedWith(
             compareByDescending<Line> { it.timeMs }
                 .thenBy { it.stream }
@@ -117,10 +116,9 @@ object LogTimeline {
         return Result(emitted, omitted)
     }
 
-    private data class JsonCandidate(val file: File, val timeMs: Long)
-    private data class LogCandidate(val file: File, val timeMs: Long)
+    private data class Candidate(val file: File, val timeMs: Long)
 
-    private fun readJsonLine(candidate: JsonCandidate): Line? {
+    private fun readJsonLine(candidate: Candidate): Line? {
         val stream = candidate.file.nameWithoutExtension.replace(ROTATION_SUFFIX, "")
         val text = try {
             val length = candidate.file.length()
@@ -153,7 +151,7 @@ object LogTimeline {
      * Reads the lines of a `.log` file; `null` when the file is above
      * [MAX_FILE_BYTES] (ignored entirely) or cannot be read.
      */
-    private fun readLogLines(candidate: LogCandidate): List<Line>? {
+    private fun readLogLines(candidate: Candidate): List<Line>? {
         return try {
             val length = candidate.file.length()
             if (length > MAX_FILE_BYTES) return null

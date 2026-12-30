@@ -33,6 +33,7 @@
     </LinearLayout>
 
     <HorizontalScrollView
+        android:id="@+id/log_line_scroller"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"

@@ -3,6 +3,7 @@ package com.georgernstgraf.polishedrecognition.ui
 import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
+import android.widget.HorizontalScrollView
 import android.widget.ListView
 import android.widget.SeekBar
 import android.widget.TextView
@@ -13,6 +14,7 @@ import com.georgernstgraf.polishedrecognition.config.SettingsStore
 import com.georgernstgraf.polishedrecognition.config.SttLatencyProfile
 import com.georgernstgraf.polishedrecognition.config.SttProviderConfig
 import com.georgernstgraf.polishedrecognition.pipeline.LearnedSttShape
+import com.georgernstgraf.polishedrecognition.pipeline.LogTimeline
 import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestOrchestrator
 import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestOutcome
 import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestResult
@@ -68,11 +70,16 @@ class DebuggingActivityTest {
         return file
     }
 
-    private fun seedFile(relativePath: String, content: String): File {
-        val target = File(audioRoot(), relativePath)
-        target.parentFile?.mkdirs()
-        target.writeText(content)
-        return target
+    /** The three preference files as they sit on disk (null = the file does not exist). */
+    private fun prefFiles(): Map<String, String?> {
+        val dir = File(app.dataDir, "shared_prefs")
+        return listOf(
+            SettingsStore.SETTINGS_PREFS_NAME,
+            SettingsStore.SECRETS_PREFS_NAME,
+            "polished_recognition_prompts"
+        ).associateWith { name ->
+            File(dir, "$name.xml").takeIf { it.isFile }?.readText()
+        }
     }
 
     @Before
@@ -279,6 +286,24 @@ class DebuggingActivityTest {
     }
 
     @Test
+    fun `the loading note shows right after launch before the background read renders`() {
+        seedLog("stt-upload.json", """{"a":1}""", 1_000L)
+        // create() only: the main looper is not pumped, so the loading state set
+        // synchronously in onCreate is observable before the background read renders.
+        val controller = Robolectric.buildActivity(DebuggingActivity::class.java).create()
+        val activity = controller.get()
+
+        val note = activity.findViewById<TextView>(R.id.debugging_log_note)
+        assertThat(note.visibility).isEqualTo(View.VISIBLE)
+        assertThat(note.text.toString()).isEqualTo(activity.getString(R.string.debugging_log_loading))
+        assertThat(logRows(activity)).isEmpty()
+
+        controller.start().resume().visible()
+        awaitLogLoad(activity)
+        assertThat(logRows(activity)).hasSize(1)
+    }
+
+    @Test
     fun `missing log folder shows the empty note and is not created`() {
         val activity = launch()
         awaitLogLoad(activity)
@@ -340,6 +365,10 @@ class DebuggingActivityTest {
         val slider = activity.findViewById<SeekBar>(R.id.evidence_retention_slider)
         slider.progress = 0
         slider.progress = 13
+        // A re-read sets the loading note synchronously (DebuggingActivity.loadLogLines);
+        // the note must stay GONE right after the slider moves.
+        assertThat(activity.findViewById<TextView>(R.id.debugging_log_note).visibility)
+            .isEqualTo(View.GONE)
         shadowOf(Looper.getMainLooper()).idle()
 
         assertThat(logRows(activity)).hasSize(1)
@@ -366,9 +395,16 @@ class DebuggingActivityTest {
 
     @Test
     fun `opening Debugging writes nothing and creates no folder or file`() {
+        // Seed one key in each of the three preference files so they exist on
+        // disk, then compare both the maps and the files themselves.
+        store.evidenceRetentionSeconds = 86_400L
+        secretsPrefs().edit().putString("probe", "x").commit()
+        promptsPrefs().edit().putString("probe", "x").commit()
         val settingsBefore = prefs().all.toMap()
         val secretsBefore = secretsPrefs().all.toMap()
         val promptsBefore = promptsPrefs().all.toMap()
+        val filesBefore = prefFiles()
+        assertThat(filesBefore.values.none { it == null }).isTrue()
 
         val activity = launch()
         awaitLogLoad(activity)
@@ -376,6 +412,7 @@ class DebuggingActivityTest {
         assertThat(prefs().all.toMap()).isEqualTo(settingsBefore)
         assertThat(secretsPrefs().all.toMap()).isEqualTo(secretsBefore)
         assertThat(promptsPrefs().all.toMap()).isEqualTo(promptsBefore)
+        assertThat(prefFiles()).isEqualTo(filesBefore)
         assertThat(logRoot().exists()).isFalse()
         assertThat(audioRoot().exists()).isFalse()
     }
@@ -443,6 +480,38 @@ class DebuggingActivityTest {
         assertThat(row).contains("android:layout_width=\"96dp\"")
         assertThat(row).contains("android:scrollHorizontally=\"true\"")
         assertThat(row).doesNotContain("android:clickable=\"true\"")
+    }
+
+    @Test
+    fun `a recycled row resets its horizontal scroll offset`() {
+        val activity = launch()
+        val list = activity.findViewById<ListView>(R.id.debugging_log_lines)
+        val adapter = LogLinesAdapter()
+        adapter.submit(
+            listOf(
+                LogTimeline.Line(1_000L, "stt-upload", "a very long record"),
+                LogTimeline.Line(2_000L, "stt-text", "second record")
+            )
+        )
+
+        val first = adapter.getView(0, null, list)
+        val scroller = first.findViewById<HorizontalScrollView>(R.id.log_line_scroller)
+        // Robolectric measures every text width as the same constant, so give the
+        // child a minimum width to create a real horizontal scroll range.
+        scroller.findViewById<TextView>(R.id.log_line_text).minimumWidth = 2_000
+        scroller.measure(
+            View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY)
+        )
+        scroller.layout(0, 0, 200, 100)
+        scroller.scrollTo(500, 0)
+        assertThat(scroller.scrollX).isEqualTo(500)
+
+        val rebound = adapter.getView(1, first, list)
+
+        assertThat(rebound).isSameInstanceAs(first)
+        assertThat(rebound.findViewById<HorizontalScrollView>(R.id.log_line_scroller).scrollX)
+            .isEqualTo(0)
     }
 
     /** #351: the read-only geometry panel. */
