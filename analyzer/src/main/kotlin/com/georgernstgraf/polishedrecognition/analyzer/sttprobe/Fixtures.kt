@@ -154,6 +154,26 @@ object Fixtures {
         return paths
     }
 
+    /**
+     * Port of `_pcm_frames`: the raw PCM bytes of a 16-bit mono WAV (skips the
+     * header by walking the RIFF chunks). Raises with the harness message when
+     * no `data` chunk exists.
+     */
+    fun pcmFrames(path: Path): ByteArray {
+        val data = Files.readAllBytes(path)
+        var pos = 12
+        while (pos + 8 <= data.size) {
+            val chunkId = String(data, pos, 4, Charsets.US_ASCII)
+            val size = le32(data, pos + 4)
+            if (chunkId == "data") {
+                val end = minOf(data.size, pos + 8 + size)
+                return data.copyOfRange(pos + 8, end)
+            }
+            pos += 8 + size + (size and 1)
+        }
+        error("${Providers.PROG}: no data chunk in $path")
+    }
+
     /** Port of `ogg_duration`: ffprobe when available, else null (never throws). */
     fun oggDuration(path: Path, runner: Runner = ProcessRunner()): Double? {
         val result = runner.run(

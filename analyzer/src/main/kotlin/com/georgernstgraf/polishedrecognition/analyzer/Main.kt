@@ -26,8 +26,8 @@ import kotlin.system.exitProcess
  * - `qrecompute` — bundle mode: Q re-computation at the recorded seams (#129)
  * - `drift`    — weekly STT drift sweep from the committed fingerprint (#356)
  * - `stt-probe` — probe harness commands: `endpoints`, `catalog`, `snapshot`
- *                 (#356 S2/#364), `matrix` (#356 S3/#365), `fingerprint`,
- *                 `defaults` (#356 S5/#367)
+ *                 (#356 S2/#364), `matrix` (#356 S3/#365), `limits`
+ *                 (#356 S4/#366), `fingerprint`, `defaults` (#356 S5/#367)
  *
  * Dispatch is a plain `when` — no heavyweight arg-parsing dependency (owner
  * decision; see analyzer/README.md for the full command surface).
@@ -100,13 +100,18 @@ private fun usage() {
                     [--gh GH] [--git GIT]) — always exits 0, one status line
           stt-probe
                    STT probe harness commands on the shared probe engine
-                   (endpoints, catalog, matrix, snapshot, fingerprint, defaults):
+                   (endpoints, catalog, matrix, limits, snapshot, fingerprint,
+                   defaults):
                      stt-probe endpoints [--out DIR] [--budget-usd 15.0]
                                          [--timeout 120] [--verbose]
                      stt-probe catalog   [--out DIR] [--budget-usd 15.0]
                                          [--timeout 120] [--verbose]
                      stt-probe matrix    --out DIR [--endpoint openrouter,groq]
                                          [--model M,...] [--axis A,...]
+                                         [--budget-usd 15.0] [--timeout 120]
+                                         [--verbose]
+                     stt-probe limits    --out DIR [--max-seconds 300]
+                                         [--model M,...] [--bound-only]
                                          [--budget-usd 15.0] [--timeout 120]
                                          [--verbose]
                      stt-probe snapshot  --from DIR --csv FILE

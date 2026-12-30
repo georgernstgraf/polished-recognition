@@ -5,13 +5,21 @@ description: Failure classification, uploads, provider behaviour.
 tags: [knowledge, state, stt-providers]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-30T20:00:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-30T20:00:00Z }
-sources: ["#206", "#153", "#224", "#215", "#337", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355", "#353", "#354", "#356", "#363", "#364", "#365", "#367"]
+sources: ["#206", "#153", "#224", "#215", "#337", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355", "#353", "#354", "#356", "#363", "#364", "#365", "#366", "#367"]
 status: stable
 ---
 
 # Project State — STT, LLM and Providers
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #356 — Sweep 2: `stt-probe limits` — byte and duration limit search, Kotlin port (#366 S4) (2026-12-30, implemented)
+
+- **Code (`:analyzer` sttprobe, no app code, no Gradle/dependency change):** new `LimitsCommand.kt` (port of `cmd_limits`/`_run_binary_search`/`_bound_probe`/`_limit_request`/`limit_response_format` reuse: targets `openrouter` `openai/whisper-large-v3-turbo` + `qwen/qwen-audio-3.1-asr-flash`, `groq` `whisper-large-v3-turbo` + `whisper-large-v3`, `--model` filter, credential-less providers skipped; `--bound-only` sends the two `*_bound` probes at exactly `--max-seconds` (default 300 s) OGG / 25 MiB WAV; full bisection duration low `min(10, max)`, high `max`, mid rounded to 0.1, tol `max(10, 5 %)`; bytes low 200 000, high 25 MiB, integer mid, tol 1 000 000; classifications `limit found` / `upper bound reached` / `not measured (no accepted size)`; per-step + `*_summary` records into `limits.jsonl` with `params`/`format`/`bytes`/`durationS`/`responseFields`/`errorClass`/cost+source/central redaction; generated payloads under `<out>/audio/limits/` via `Fixtures.wavBytesForDuration`/`wavBytesOf` + ffmpeg OGG libopus 24 kbps, cached per duration; pre-request budget check with `not measured (budget)` rows; OpenRouter `response_format` from the `catalog/openrouter_audio_transcriptions_models.json` snapshot via `MatrixCommand.limitResponseFormat`; errors exit 2 with the harness message). Additive engine use: `Fixtures.pcmFrames` (port of `_pcm_frames`), `SttProbeCommand.Seams.runner` seam for ffmpeg; `limits` dispatch + usage in `SttProbeCommand.kt`/`Main.kt`.
+- **Owner-veto default recorded in #366:** the external input-fixture contract stays (`<out>/audio/clip_3s.{wav,48k.wav,ogg,mp3}` + `bad.wav`, espeak-ng+ffmpeg provenance, never committed); no fixture-builder command. Absent fixtures abort before network/auth with the harness `missing audio fixtures: … (build them under <out>/audio first)`.
+- **Parity notes:** the Python `ogg_clip_dur = ogg_duration(...) or 3.0` local is dead in `cmd_limits` and is omitted (no spurious ffprobe). Record `durationS` re-rounds and the duration mid use CPython float rounding (`BigDecimal(double)` half-even; e.g. `137.575 → 137.57`) rather than the S1 `roundTo` shortest-decimal helper. Errors print the harness message with the Kotlin stt-probe convention exit 2 (Python exits 1 for `SystemExit(str)`); S6 reviews exit-code parity.
+- **Tests:** new `LimitsCommandTest` 8 (usage listing, missing + partial fixtures before any network, `--bound-only` 300 s OGG / 25 MiB WAV requests + records + prints, OpenRouter catalog response-format `json` override, credential-less skip + `--model` filter, bisection decision sequence + exact mids/tolerances/summary classifications + central errorText redaction, `upper bound reached` + byte-search budget stop rows, invalid `--max-seconds` exit 2). `:analyzer` forced green (`--rerun-tasks`).
+- **Docs:** `analyzer/README.md` `stt-probe` section extended (`limits` command line, targets/flags, bisection rules, outputs, fixture prerequisite, catalog override). S6 follows.
 
 ## #356 — Sweep 2: `stt-probe matrix` — catalog-driven capability matrix, Kotlin port (#365 S3) (2026-12-30, implemented)
 

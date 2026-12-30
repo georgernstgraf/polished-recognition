@@ -503,13 +503,15 @@ Host requirements for the scheduled run: a JVM 21 on `PATH`/`JAVA_HOME` for
 line in `docs/ai/STATE.md` (wiring date + 3 months): prove the run reported
 something useful or delete it.
 
-### `stt-probe` — probe harness commands (#356 S2 / #364, S3 / #365, S5 / #367)
+### `stt-probe` — probe harness commands (#356 S2 / #364, S3 / #365, S4 / #366, S5 / #367)
 
 ```bash
 analyzer stt-probe endpoints [--out DIR] [--budget-usd 15.0] [--timeout 120] [--verbose]
 analyzer stt-probe catalog   [--out DIR] [--budget-usd 15.0] [--timeout 120] [--verbose]
 analyzer stt-probe matrix    --out DIR [--endpoint openrouter,groq] [--model M,...]
                              [--axis A,...] [--budget-usd 15.0] [--timeout 120] [--verbose]
+analyzer stt-probe limits    --out DIR [--max-seconds 300] [--model M,...] [--bound-only]
+                             [--budget-usd 15.0] [--timeout 120] [--verbose]
 analyzer stt-probe snapshot  --from DIR --csv FILE
 analyzer stt-probe fingerprint --from-csv CSV [--out TSV]
 analyzer stt-probe defaults  --date YYYY-MM-DD [--baseline TSV] [--out FILE]
@@ -528,14 +530,16 @@ verification).
 | `endpoints` | per provider in the auth file (all providers in auth order / `PROVIDER_ORDER`): mandatory positive control `GET {base}/models`, then the structurally invalid `POST {base}/audio/transcriptions` (empty body, `text/plain`); OAuth entries are single-shot (probe only after a 200 control, never retried/re-sent); free existence labels `exists` / `no endpoint` / `unclear (...)` / `not checked (...)` / `not measured (no key)` | `<out>/endpoints.jsonl` (+ `ledger.json`), one print line per probed provider |
 | `catalog` | snapshots OpenRouter `/audio/transcriptions/models` and `/models?output_modalities=transcription` (incl. `pricing.prompt`/`pricing.completion` → `pricing.json`) and Groq `/models`; credential-less providers are skipped | `<out>/catalog/<name>.json` (`retrievedAt`, `url`, `httpStatus`, `itemCount`, `label`, `body`; redacted-text body fallback), `<out>/pricing.json`, `<out>/catalog.jsonl` |
 | `matrix` | catalog-driven capability-matrix sweep: 15 axes × model. Model sets: OpenRouter from the `catalog` snapshot `openrouter_models_output_modalities_transcription.json` (cheapest first), Groq whisper-family models from `catalog/groq_models.json` (built-in `whisper-large-v3-turbo`, `whisper-large-v3` fallback); non-catalog endpoints sweep the explicit `--model` list (skipped without one); `--model` restricts catalog endpoints, `--axis` restricts the cells. OpenRouter `format_ogg`/`error_bad_format` use the catalog-derived `response_format` (`verbose_json` unless only `json` is accepted). Pre-request budget check (`--budget-usd`, default 15.0; estimates from `pricing.json` + Groq per-second prices, `$0.01/s` fallback), budget-stopped rows `not measured (budget)` (no request), per-endpoint `error_unknown_model` cell (`probe-no-such-model-332`), JSONL rows with `params`/`format`/`bytes`/`durationS`/`responseFields`/`errorClass`/cost+source and central redaction | `<out>/matrix.jsonl` + `<out>/ledger.json`, print lines (`matrix <provider>: N models x M axes`, budget stop, `matrix done: …`); `--verbose` prints one line per cell |
+| `limits` | byte and duration limit search up to the confirmed bounds. Targets: `openrouter` (`openai/whisper-large-v3-turbo`, `qwen/qwen-audio-3.1-asr-flash`) and `groq` (`whisper-large-v3-turbo`, `whisper-large-v3`), restricted by `--model`; credential-less providers are skipped. `--bound-only` sends only the two `*_bound` probes at exactly 300 s OGG / 25 MiB WAV (or `--max-seconds`); otherwise duration (`low = min(10, max)`, `high = max`, mid rounded to 0.1, tol `max(10, 5 %)`) and bytes (`low = 200 000`, `high = 25 MiB`, integer mid, tol `1 000 000`) are bisected over real generated payloads (`<out>/audio/limits/`, WAV via WavWriter + ffmpeg OGG libopus 24 kbps, cached per duration). OpenRouter `response_format` follows the transcription catalog snapshot (`verbose_json` unless only `json` is accepted). Per-step budget check (`--budget-usd`, default 15.0) with `not measured (budget)` rows and no request; classifications `limit found` / `upper bound reached` / `not measured (no accepted size)`; JSONL rows with `params`/`format`/`bytes`/`durationS`/`responseFields`/`errorClass`/cost+source and central redaction; summary records `limit_duration_summary`/`limit_bytes_summary` | `<out>/limits.jsonl` + `<out>/ledger.json` + generated files under `<out>/audio/limits/`, print lines (`limits <provider>/<model>: …`, per-mid lines, `limits done: ledger total … USD`) |
 | `snapshot` | reads every `*.jsonl` in `--from` in sorted file order and writes one CSV row per parsed record (`CSV_COLUMNS` header, LF endings) | the `--csv` file; prints `snapshot: <n> rows -> <csv>` |
 | `fingerprint --from-csv` | offline semantic fingerprint from the measurement CSV: skip list (`catalog`, `limit_duration*`, `limit_bytes*`), canonical tuple per `(provider, model, axis)`, identical duplicates collapse, conflicting duplicates keep the lexicographically greatest tuple, sorted keys/fields, `appRelevant` column | the deterministic TSV (`FINGERPRINT_COLUMNS` header, LF, trailing LF) into `--out`, stdout when `--out` is omitted |
 | `defaults` | offline shipped STT defaults derived from the parsed fingerprint: only `baseline_verbose` / `response_format_json` / `param_prompt`; skip `:batch` models, `probe-no-such-model-332` and provider-level keys; `responseFormat` (`verbose_json`, or `json` on verbose refusal + accepted json) and `prompt` (`true`/`false`) rules, unproven = unknown/omitted; normalized base URLs via `BaseUrls.normalizeBaseUrl`; `fingerprintDate` on every entry | JSON `{"formatVersion": 1, "entries": {...}}` (sorted keys, indent 2, `ensure_ascii`, trailing LF) into `--out`, stdout when `--out` is omitted; `--baseline` defaults to `scripts/stt-probe/fingerprint.tsv` |
 
 `--out` defaults to `/tmp/opencode-<user>/stt-probe` for `endpoints`/`catalog`;
 `--from` to the same default; `--budget-usd` default 15.0; `--timeout` default 120 s (the
-endpoint control and its invalid POST use the 30 s control timeout); `--verbose` is
-accepted. `--self-test` is reserved for #356 S6.
+endpoint control and its invalid POST use the 30 s control timeout); `--max-seconds`
+(limits) defaults to 300; `--verbose` is accepted. `--self-test` is reserved for
+#356 S6.
 
 `matrix` reads the catalog step's artefacts (`catalog/*.json`, `pricing.json`) — run
 `analyzer stt-probe catalog` into the same `--out` first; without the OpenRouter
@@ -547,6 +551,15 @@ with espeak-ng + ffmpeg, documented in `scripts/stt-probe/README.md`; never comm
 and never built here). Missing fixtures abort before any network call with `missing
 audio fixtures: <paths> (build them under <out>/audio first)`. Like the harness, a
 missing/invalid credential file or a missing OpenRouter catalog snapshot exits 2.
+
+`limits` reads the same external fixture contract (`clip_3s.wav` and `clip_3s_48k.wav`
+supply the PCM frames for the generated search payloads; `clip_3s.ogg`, `clip_3s.mp3`
+and `bad.wav` are required by the shared contract but not used by the search). Its
+OpenRouter `response_format` override uses the catalog snapshot
+`catalog/openrouter_audio_transcriptions_models.json` when present and otherwise
+falls back to `verbose_json`; `--max-seconds` defaults to 300. It is a budget-capped
+paid search (never run live in verification); `--bound-only` sends the two bound
+probes without bisection.
 
 `defaults` requires `--date YYYY-MM-DD` (validated as a real calendar date) and exits 2
 with a `defaults:` message on stderr for a missing/malformed date, missing/malformed

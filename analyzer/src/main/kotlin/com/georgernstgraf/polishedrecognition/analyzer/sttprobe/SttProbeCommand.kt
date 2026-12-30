@@ -13,9 +13,10 @@ import kotlin.system.exitProcess
  *
  * Common options (mirroring the harness parser): `--out DIR`, `--from DIR`,
  * `--csv FILE`, `--budget-usd 15.0`, `--timeout 120`, `--verbose`.
- * #365 (S3) adds the catalog-driven `matrix` sweep. #367 (S5) adds the two
- * offline generators `fingerprint --from-csv` and `defaults`. `--self-test`
- * is reserved for #356 S6.
+ * #365 (S3) adds the catalog-driven `matrix` sweep; #366 (S4) the byte and
+ * duration limit search `limits`. #367 (S5) adds the two offline generators
+ * `fingerprint --from-csv` and `defaults`. `--self-test` is reserved for
+ * #356 S6.
  */
 object SttProbeCommand {
 
@@ -69,6 +70,7 @@ object SttProbeCommand {
             "endpoints" -> EndpointsCommand.run(args, seams)
             "catalog" -> CatalogCommand.run(args, seams)
             "matrix" -> MatrixCommand.run(args, seams)
+            "limits" -> LimitsCommand.run(args, seams)
             "snapshot" -> SnapshotCommand.run(args, seams)
             "fingerprint" -> FingerprintCommand.run(args, seams)
             "defaults" -> DefaultsCommand.run(args, seams)
@@ -93,6 +95,9 @@ object SttProbeCommand {
                      --out DIR [--endpoint openrouter,groq] [--model M,...]
                      [--axis A,...] [--budget-usd 15.0] [--timeout 120]
                      [--verbose]
+          limits     byte and duration limit search up to the confirmed bounds
+                     --out DIR [--max-seconds 300] [--model M,...] [--bound-only]
+                     [--budget-usd 15.0] [--timeout 120] [--verbose]
           snapshot   redacted CSV snapshot from all JSONL rows
                      --from DIR --csv FILE
           fingerprint
