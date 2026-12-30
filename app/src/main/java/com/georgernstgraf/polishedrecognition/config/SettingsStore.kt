@@ -7,6 +7,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
+import com.georgernstgraf.polishedrecognition.pipeline.KnownSttShape
 import com.georgernstgraf.polishedrecognition.pipeline.LearnedSttShape
 import com.georgernstgraf.polishedrecognition.pipeline.SttLadderKnowledge
 import com.georgernstgraf.polishedrecognition.pipeline.SttRequestShape
@@ -792,18 +793,27 @@ class SettingsStore(
      * removed with the first write of the new key.
      */
     @Synchronized
-    override fun learned(baseUrl: String, model: String): LearnedSttShape {
+    override fun known(baseUrl: String, model: String): KnownSttShape {
         val key = normalizeBaseUrl(baseUrl)
-        if (key.isEmpty()) return LearnedSttShape()
-        val entry = readSttLadderKnowledge()[key]?.get(model) ?: return LearnedSttShape()
+        if (key.isEmpty()) return KnownSttShape()
+        val entry = readSttLadderKnowledge()[key]?.get(model) ?: return KnownSttShape()
         // #350: the key is exported/imported/backed up, so accept only the two
         // known response formats; anything else reads as not learned.
         val learnedFormat = entry.responseFormat?.takeIf {
             it == SttRequestShape.VERBOSE_JSON || it == SttRequestShape.JSON
-        } ?: SttRequestShape.VERBOSE_JSON
-        return LearnedSttShape(
+        }
+        return KnownSttShape(
             responseFormat = learnedFormat,
-            promptRefused = entry.promptRefused ?: false
+            promptRefused = entry.promptRefused
+        )
+    }
+
+    @Synchronized
+    override fun learned(baseUrl: String, model: String): LearnedSttShape {
+        val shape = known(baseUrl, model)
+        return LearnedSttShape(
+            responseFormat = shape.responseFormat ?: SttRequestShape.VERBOSE_JSON,
+            promptRefused = shape.promptRefused ?: false
         )
     }
 
@@ -1055,16 +1065,7 @@ class SettingsStore(
          * provider and share one token. The path is kept verbatim (it can be
          * case-sensitive on self-hosted endpoints).
          */
-        fun canonicalProviderUrl(url: String): String {
-            val trimmed = url.trim().trimEnd('/')
-            val schemeEnd = trimmed.indexOf("://")
-            if (schemeEnd <= 0) return trimmed
-            val rest = trimmed.substring(schemeEnd + 3)
-            val pathStart = rest.indexOf('/')
-            val authority = (if (pathStart >= 0) rest.substring(0, pathStart) else rest).lowercase()
-            val path = if (pathStart >= 0) rest.substring(pathStart) else ""
-            return trimmed.substring(0, schemeEnd).lowercase() + "://" + authority + path
-        }
+        fun canonicalProviderUrl(url: String): String = BaseUrls.canonicalProviderUrl(url)
 
         /**
          * #215 (F3 + "small extra"): the endpoint URL the app actually uses —
@@ -1075,11 +1076,7 @@ class SettingsStore(
          * input stays empty; other invalid URLs stay invalid (no validation
          * softening — Retrofit still rejects them).
          */
-        fun normalizeBaseUrl(url: String): String {
-            val canonical = canonicalProviderUrl(url)
-            if (canonical.isEmpty()) return ""
-            return "$canonical/"
-        }
+        fun normalizeBaseUrl(url: String): String = BaseUrls.normalizeBaseUrl(url)
 
         /**
          * #101: the backup-excluded file holding the API tokens — the

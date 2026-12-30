@@ -153,14 +153,7 @@ class FragmentTranscriber(
      * dispatcher (main in production) so a listener may write to the editor
      * synchronously. `null` in tests that do not care.
      */
-    private val onDisplayChanged: ((text: String, pendingMarkers: Int) -> Unit)? = null,
-    /**
-     * #350: learned ladder knowledge — defaults to the runner's public
-     * instance, so the live path, the journal replay and the analyzer share
-     * one knowledge object by construction. The prompt is gated on
-     * `promptRefused(baseUrl, model)`.
-     */
-    private val ladderKnowledge: SttLadderKnowledge = sttRunner.ladderKnowledge
+    private val onDisplayChanged: ((text: String, pendingMarkers: Int) -> Unit)? = null
 ) {
 
     data class CommittedFragment(
@@ -443,7 +436,9 @@ class FragmentTranscriber(
         // #128: the prompt is gated on the SAME seam decision as the
         // pre-roll (`stitched`, made by the preparer under the active
         // SeamPolicy) — prompt and pre-roll can never disagree.
-        val prompt = if (ladderKnowledge.promptRefused(config.baseUrl, config.model) ||
+        // #355: the prompt is gated on the runner's starting shape (learned →
+        // shipped default → richest), the same decision the runner uses.
+        val prompt = if (!sttRunner.startingShape(config.baseUrl, config.model).prompt ||
             !fragment.stitched
         ) null
         else promptTail(transcripts[fragment.index - 1]?.text)

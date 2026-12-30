@@ -57,8 +57,8 @@ import java.io.File
  * writes no knowledge; [SttLadderKnowledge] is written only when the request
  * of that rung succeeds. The result reports [RunResult.promptRefused]
  * (success) or [SttRequestException.promptRefused] (a failure after the
- * prompt rung); the callers ask the knowledge whether the endpoint refuses
- * prompts.
+ * prompt rung). Since #355 the starting shape comes from [startingShape]
+ * (learned → shipped default → richest); the runner and the callers use it.
  *
  * Writes two evidence streams:
  * - `stt-upload.json` (unchanged #115 semantics): pre-send proof that the
@@ -89,16 +89,18 @@ import java.io.File
  * `stt-upload.json` entries: [RotatingJsonLogger] shifts history per call,
  * so two entries per request would halve the 9-slot depth of both streams.
  *
- * #215 (follow-up) / #350: the wire sends `response_format=verbose_json` by
- * default because it carries `language` in one call. A provider that refuses
- * it (HTTP 400) steps down to `json` via [SttLadderPolicy]; the runner starts
- * from the learned format in [ladderKnowledge] for `(baseUrl, model)`, and
- * learns a dimension only when the request of that rung succeeded (across app
- * restarts when the app's `SettingsStore` persists it). The alternate attempt
- * keeps the same prompt and audio. A `json` answer has no `language` — the
- * pipeline treats it as absent like any provider without it. Each completion
- * record carries the `responseFormat` it tried; `stt-upload` stays unchanged
- * (field omitted).
+ * #215 (follow-up) / #350 / #355: the wire sends `response_format=verbose_json`
+ * by default because it carries `language` in one call. A provider that refuses
+ * it (HTTP 400) steps down to `json` via [SttLadderPolicy]. The starting shape
+ * is resolved by [startingShape] per dimension — learned in [ladderKnowledge],
+ * then the shipped default in [sttDefaults], then the richest shape — and the
+ * runner sends no prompt when that shape refuses the prompt. A dimension is
+ * learned only when the request of that rung succeeded (across app restarts
+ * when the app's `SettingsStore` persists it). The alternate attempt keeps the
+ * same prompt and audio. A `json` answer has no `language` — the pipeline
+ * treats it as absent like any provider without it. Each completion record
+ * carries the `responseFormat` it tried; `stt-upload` stays unchanged (field
+ * omitted).
  */
 class SttRequestRunner(
     private val getSttApi: (String) -> OpenAiSttApiService,
@@ -161,8 +163,34 @@ class SttRequestRunner(
      * clock; tests inject a fake one to prove that the recorded window is the
      * successful attempt's alone.
      */
-    private val nowMs: () -> Long = { System.currentTimeMillis() }
+    private val nowMs: () -> Long = { System.currentTimeMillis() },
+    /**
+     * #355: the shipped default request shapes per `(normalizedBaseUrl, model)`
+     * (AFK decisions 5 and 7). Defaults to the lazily loaded `:core` resource,
+     * so the app and the analyzer inherit the same defaults by construction;
+     * an empty instance makes [startingShape] fall straight through to the
+     * richest shape (the #354 bypass).
+     */
+    private val sttDefaults: SttDefaults = SttDefaults.shipped
 ) {
+
+    /**
+     * #355: the starting request shape for one endpoint+model pair — per
+     * dimension learned shape, then the shipped default, then the richest
+     * shape ([SttRequestShape]).
+     *
+     * #354 bypass: a runner built with an empty knowledge object
+     * (`InMemorySttLadderKnowledge()`) and `SttDefaults(emptyMap())` resolves
+     * to the richest shape ([SttRequestShape]()) for every pair and ignores
+     * learned knowledge — the endpoint test starts there without a second
+     * code path.
+     */
+    fun startingShape(baseUrl: String, model: String): SttRequestShape =
+        SttLadderPolicy.startingShape(
+            ladderKnowledge.known(baseUrl, model),
+            sttDefaults.defaultFor(baseUrl, model)
+        )
+
 
     /**
      * #346: the outcome of one [run] — the provider's envelope plus what the
@@ -330,11 +358,11 @@ class SttRequestRunner(
 
         var lastFailure: SttRequestException? = null
         var waitedMs = 0L
-        // #350: start from the learned format for this endpoint+model; the
-        // runner does not consult prompt knowledge itself — the callers gate
-        // the prompt.
-        var responseFormat = ladderKnowledge.learned(config.baseUrl, config.model).responseFormat
-        var effectivePrompt = prompt
+        // #355: one starting shape for both dimensions — learned, then shipped
+        // default, then richest. A refused prompt is never sent.
+        val start = startingShape(config.baseUrl, config.model)
+        var responseFormat = start.responseFormat
+        var effectivePrompt = if (start.prompt) prompt else null
         var promptRefused = false
         // #350: the rung that produced the current shape. Reset only when a
         // new rung fires; preserved across transient retries of the same shape.

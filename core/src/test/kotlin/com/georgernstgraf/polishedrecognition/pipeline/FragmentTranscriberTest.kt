@@ -48,6 +48,9 @@ class FragmentTranscriberTest {
     @Before
     fun setUp() {
         progresses.clear()
+        // #355: the transcriber asks the runner for the starting shape; the
+        // relaxed mock answers the richest shape by default.
+        every { sttRunner.startingShape(any(), any()) } returns SttRequestShape()
         transcriber = FragmentTranscriber(
             sttRunner = sttRunner,
             configProvider = { config },
@@ -1592,5 +1595,51 @@ class FragmentTranscriberTest {
                 .containsExactly(null, "t0", "t0", null, null).inOrder()
             assertThat(readLog(logDir, "stt-latency").containsKey("promptChars")).isFalse()
             assertThat(drained.text).isEqualTo("t0 t1 t2")
+        }
+
+    /**
+     * #355: a shipped default that refuses the prompt gates a fresh
+     * transcriber over a real runner — no prompt part leaves, without a prior
+     * 400; the seam gate stays intact (a stitched fragment 1 would carry the
+     * prompt when the shape allows it).
+     */
+    @Test
+    fun `a shipped prompt refusal default gates the prompt without a prior 400`() =
+        runBlocking {
+            val api = mockk<OpenAiSttApiService>()
+            val promptsSent = mutableListOf<String?>()
+            var successes = 0
+            val call = mockk<Call<SttResponse>>()
+            every { call.execute() } answers {
+                Response.success(SttResponse(text = "t${successes++}"))
+            }
+            every { api.transcribeAudioSync(any(), any(), any(), any(), any()) } answers {
+                promptsSent.add(multipartText(invocation.args[4] as okhttp3.RequestBody?))
+                call
+            }
+            val defaults = SttDefaults(
+                mapOf(
+                    config.baseUrl to mapOf(
+                        config.model to SttDefaultShape(promptRefused = true)
+                    )
+                )
+            )
+            val real = FragmentTranscriber(
+                sttRunner = SttRequestRunner(
+                    getSttApi = { api },
+                    sleep = { },
+                    sttDefaults = defaults
+                ),
+                configProvider = { config },
+                scope = CoroutineScope(Dispatchers.Unconfined)
+            )
+
+            real.start()
+            real.offer(fragment(0))
+            real.offer(fragment(1))
+            val drained = real.drain()
+
+            assertThat(promptsSent).containsExactly(null, null).inOrder()
+            assertThat(drained.text).isEqualTo("t0 t1")
         }
 }

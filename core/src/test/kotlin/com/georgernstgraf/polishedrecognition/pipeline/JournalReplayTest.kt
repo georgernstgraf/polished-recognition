@@ -56,7 +56,7 @@ class JournalReplayTest {
         root = tmp.newFolder("journal")
         journal = FragmentJournal(root, now = { clock++ })
         runner = mockk()
-        every { runner.ladderKnowledge } returns InMemorySttLadderKnowledge()
+        every { runner.startingShape(any(), any()) } returns SttRequestShape()
     }
 
     private fun audio(name: String, bytes: Int = 96): File =
@@ -387,4 +387,32 @@ class JournalReplayTest {
         assertThat(progress.map { it.total }.distinct()).containsExactly(2)
         assertThat(progress.size).isEqualTo(2)
     }
+
+    /**
+     * #355: a shipped default that refuses the prompt drops the recorded
+     * prompt on a fresh replay — no prompt part leaves, without a prior 400.
+     */
+    @Test
+    fun `a shipped prompt refusal default drops the recorded prompt without a prior 400`() =
+        runBlocking {
+            pending(0, prompt = "alter Text")
+            val sent = mutableListOf<String?>()
+            val api = recordingApi(sent, Response.success(SttResponse(text = "text")))
+            val defaults = SttDefaults(
+                mapOf(
+                    config.baseUrl to mapOf(
+                        config.model to SttDefaultShape(promptRefused = true)
+                    )
+                )
+            )
+
+            val result = JournalReplay(
+                journal,
+                SttRequestRunner(getSttApi = { api }, sleep = { }, sttDefaults = defaults),
+                { config }
+            ).replay(session).getOrThrow()
+
+            assertThat(sent).containsExactly(null)
+            assertThat(result.text).isEqualTo("text")
+        }
 }

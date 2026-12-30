@@ -49,7 +49,8 @@ class SttRequestRunnerTest {
 
     private fun runner(
         ladderKnowledge: SttLadderKnowledge = InMemorySttLadderKnowledge(),
-        nowMs: () -> Long = { System.currentTimeMillis() }
+        nowMs: () -> Long = { System.currentTimeMillis() },
+        sttDefaults: SttDefaults = SttDefaults.shipped
     ): SttRequestRunner =
         SttRequestRunner(
             getSttApi = { sttApi },
@@ -57,8 +58,24 @@ class SttRequestRunnerTest {
             backoffMs = listOf(1L, 2L),
             sleep = { delays.add(it) },
             ladderKnowledge = ladderKnowledge,
-            nowMs = nowMs
+            nowMs = nowMs,
+            sttDefaults = sttDefaults
         )
+
+    /** #355: a one-entry shipped-defaults lookup for this test's config pair. */
+    private fun defaultsFor(
+        responseFormat: String? = null,
+        promptRefused: Boolean? = null
+    ): SttDefaults = SttDefaults(
+        mapOf(
+            config.baseUrl to mapOf(
+                config.model to SttDefaultShape(
+                    responseFormat = responseFormat,
+                    promptRefused = promptRefused
+                )
+            )
+        )
+    )
 
     private fun runnerOnline(online: () -> Boolean): SttRequestRunner =
         SttRequestRunner(
@@ -1591,6 +1608,9 @@ class SttRequestRunnerTest {
                 override fun learned(baseUrl: String, model: String) =
                     delegate.learned(baseUrl, model)
 
+                override fun known(baseUrl: String, model: String) =
+                    delegate.known(baseUrl, model)
+
                 override fun promptRefused(baseUrl: String, model: String) =
                     delegate.promptRefused(baseUrl, model)
 
@@ -1683,6 +1703,101 @@ class SttRequestRunnerTest {
             assertThat(delays).isEmpty()
             verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
             assertThat(knowledge.learned(config.baseUrl, config.model)).isEqualTo(LearnedSttShape())
+            Unit
+        }
+
+    // ---- #355: the starting shape comes from learned → shipped default → richest ---
+
+    @Test
+    fun `a shipped default json starts the request directly without a prior 400`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = InMemorySttLadderKnowledge()
+            val sent = mockSttRecording(success())
+
+            val result = runner(knowledge, sttDefaults = defaultsFor(responseFormat = SttRequestShape.JSON))
+                .run(wavFile(), config, prompt = "context tail")
+
+            assertThat(result.isSuccess).isTrue()
+            assertThat(sent.map { it.responseFormat }).containsExactly("json")
+            assertThat(sent.map { it.prompt }).containsExactly("context tail")
+            assertThat(delays).isEmpty()
+            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+            // a default-start success learns nothing
+            assertThat(knowledge.known(config.baseUrl, config.model)).isEqualTo(KnownSttShape())
+            assertThat(knowledge.learned(config.baseUrl, config.model)).isEqualTo(LearnedSttShape())
+            Unit
+        }
+
+    @Test
+    fun `a learned format overrides the shipped default`() = kotlinx.coroutines.runBlocking {
+        val knowledge = InMemorySttLadderKnowledge()
+        knowledge.rememberFormat(config.baseUrl, config.model, SttRequestShape.VERBOSE_JSON)
+        val sent = mockSttRecording(success())
+
+        val result = runner(knowledge, sttDefaults = defaultsFor(responseFormat = SttRequestShape.JSON))
+            .run(wavFile(), config)
+
+        assertThat(result.isSuccess).isTrue()
+        assertThat(sent.map { it.responseFormat }).containsExactly("verbose_json")
+        verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+        Unit
+    }
+
+    @Test
+    fun `an unknown endpoint or model starts at the richest shape`() =
+        kotlinx.coroutines.runBlocking {
+            val sent = mockSttRecording(success())
+
+            val result = runner(
+                sttDefaults = defaultsFor(responseFormat = SttRequestShape.JSON)
+            ).run(wavFile(), config.copy(model = "other-model"), prompt = "context tail")
+
+            assertThat(result.isSuccess).isTrue()
+            assertThat(sent.map { it.responseFormat }).containsExactly("verbose_json")
+            assertThat(sent.map { it.prompt }).containsExactly("context tail")
+            Unit
+        }
+
+    @Test
+    fun `empty knowledge and empty defaults resolve to the richest shape and ignore learned knowledge`() =
+        kotlinx.coroutines.runBlocking {
+            // #354 bypass: the endpoint test builds a runner with empty
+            // knowledge and empty defaults and starts at the richest shape.
+            val learnedElsewhere = InMemorySttLadderKnowledge()
+            learnedElsewhere.rememberFormat(config.baseUrl, config.model, SttRequestShape.JSON)
+            learnedElsewhere.rememberPromptRefused(config.baseUrl, config.model)
+            val bypass = runner(
+                ladderKnowledge = InMemorySttLadderKnowledge(),
+                sttDefaults = SttDefaults(emptyMap())
+            )
+
+            assertThat(bypass.startingShape(config.baseUrl, config.model))
+                .isEqualTo(SttRequestShape())
+
+            val sent = mockSttRecording(success())
+            val result = bypass.run(wavFile(), config, prompt = "context tail")
+
+            assertThat(result.isSuccess).isTrue()
+            assertThat(sent.map { it.responseFormat }).containsExactly("verbose_json")
+            assertThat(sent.map { it.prompt }).containsExactly("context tail")
+            Unit
+        }
+
+    @Test
+    fun `a shipped prompt refusal drops the prompt the caller passed`() =
+        kotlinx.coroutines.runBlocking {
+            val knowledge = InMemorySttLadderKnowledge()
+            val sent = mockSttRecording(success())
+
+            val result = runner(knowledge, sttDefaults = defaultsFor(promptRefused = true))
+                .run(wavFile(), config, prompt = "context tail")
+
+            assertThat(result.isSuccess).isTrue()
+            assertThat(sent.map { it.responseFormat }).containsExactly("verbose_json")
+            assertThat(sent.map { it.prompt }).containsExactly(null)
+            assertThat(result.getOrThrow().promptRefused).isFalse()
+            verify(exactly = 1) { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) }
+            assertThat(knowledge.known(config.baseUrl, config.model)).isEqualTo(KnownSttShape())
             Unit
         }
 }

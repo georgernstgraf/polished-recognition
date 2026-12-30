@@ -6,8 +6,9 @@ package com.georgernstgraf.polishedrecognition.pipeline
  *
  * The default is the full request the app prefers: `verbose_json` (returns
  * `text` and `language` in one call) with the prompt enabled. The ladder
- * policy ([SttLadderPolicy.next]) walks down from here; the runner starts from
- * the learned format while the callers gate the prompt.
+ * policy ([SttLadderPolicy.next]) walks down from here; since #355 the
+ * starting shape is resolved once by [SttLadderPolicy.startingShape] (learned
+ * → shipped default → richest) and both the runner and the callers use it.
  */
 data class SttRequestShape(
     val responseFormat: String = VERBOSE_JSON,

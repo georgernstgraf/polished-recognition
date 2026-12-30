@@ -228,4 +228,81 @@ class SttLadderPolicyTest {
         assertThat(SttLadderPolicy.cacheKey("https://openrouter.ai/api/v1/", "m2")).isNotEqualTo(a)
         assertThat(SttLadderPolicy.cacheKey("https://other.example/v1/", "m1")).isNotEqualTo(a)
     }
+
+    // ---- #355: starting shape — learned → shipped default → richest ----------
+
+    @Test
+    fun `a learned format overrides the shipped default`() {
+        assertThat(
+            SttLadderPolicy.startingShape(
+                KnownSttShape(responseFormat = SttRequestShape.JSON),
+                SttDefaultShape(responseFormat = SttRequestShape.VERBOSE_JSON, promptRefused = false)
+            )
+        ).isEqualTo(SttRequestShape(SttRequestShape.JSON, true))
+    }
+
+    @Test
+    fun `the shipped default overrides the richest shape`() {
+        assertThat(
+            SttLadderPolicy.startingShape(
+                KnownSttShape(),
+                SttDefaultShape(responseFormat = SttRequestShape.JSON, promptRefused = true)
+            )
+        ).isEqualTo(SttRequestShape(SttRequestShape.JSON, false))
+    }
+
+    @Test
+    fun `nothing known and no default leads to the richest shape`() {
+        assertThat(SttLadderPolicy.startingShape(KnownSttShape(), null))
+            .isEqualTo(SttRequestShape())
+        assertThat(SttLadderPolicy.startingShape(KnownSttShape(), SttDefaultShape()))
+            .isEqualTo(SttRequestShape())
+    }
+
+    @Test
+    fun `a learned prompt refusal beats a shipped prompt acceptance`() {
+        assertThat(
+            SttLadderPolicy.startingShape(
+                KnownSttShape(promptRefused = true),
+                SttDefaultShape(responseFormat = SttRequestShape.VERBOSE_JSON, promptRefused = false)
+            )
+        ).isEqualTo(SttRequestShape(SttRequestShape.VERBOSE_JSON, false))
+    }
+
+    @Test
+    fun `a learned prompt acceptance beats a shipped prompt refusal`() {
+        assertThat(
+            SttLadderPolicy.startingShape(
+                KnownSttShape(promptRefused = false),
+                SttDefaultShape(responseFormat = SttRequestShape.VERBOSE_JSON, promptRefused = true)
+            )
+        ).isEqualTo(SttRequestShape(SttRequestShape.VERBOSE_JSON, true))
+    }
+
+    @Test
+    fun `a shipped prompt refusal applies when nothing was learned`() {
+        assertThat(
+            SttLadderPolicy.startingShape(
+                KnownSttShape(),
+                SttDefaultShape(responseFormat = null, promptRefused = true)
+            )
+        ).isEqualTo(SttRequestShape(SttRequestShape.VERBOSE_JSON, false))
+    }
+
+    @Test
+    fun `partially known dimensions merge with the shipped default per dimension`() {
+        assertThat(
+            SttLadderPolicy.startingShape(
+                KnownSttShape(responseFormat = null, promptRefused = true),
+                SttDefaultShape(responseFormat = SttRequestShape.JSON, promptRefused = false)
+            )
+        ).isEqualTo(SttRequestShape(SttRequestShape.JSON, false))
+
+        assertThat(
+            SttLadderPolicy.startingShape(
+                KnownSttShape(responseFormat = SttRequestShape.JSON, promptRefused = null),
+                SttDefaultShape(responseFormat = SttRequestShape.VERBOSE_JSON, promptRefused = true)
+            )
+        ).isEqualTo(SttRequestShape(SttRequestShape.JSON, false))
+    }
 }

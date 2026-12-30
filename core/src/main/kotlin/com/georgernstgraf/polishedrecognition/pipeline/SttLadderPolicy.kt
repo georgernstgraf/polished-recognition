@@ -21,6 +21,27 @@ package com.georgernstgraf.polishedrecognition.pipeline
 object SttLadderPolicy {
 
     /**
+     * #355: the ONE starting-shape decision for both dimensions, per dimension
+     * in the fixed order learned shape → shipped default → richest shape
+     * ([SttRequestShape()]: `verbose_json` with the prompt enabled).
+     *
+     * An unknown learned dimension (`null` in [KnownSttShape]) falls through
+     * to the matching [SttDefaultShape] dimension, then to the richest shape.
+     */
+    fun startingShape(known: KnownSttShape, shipped: SttDefaultShape?): SttRequestShape {
+        val responseFormat = known.responseFormat
+            ?: shipped?.responseFormat
+            ?: SttRequestShape.VERBOSE_JSON
+        val prompt = when {
+            known.promptRefused == true -> false
+            known.promptRefused == false -> true
+            shipped?.promptRefused == true -> false
+            else -> true
+        }
+        return SttRequestShape(responseFormat = responseFormat, prompt = prompt)
+    }
+
+    /**
      * The next shape down the ladder, or `null` when [shape] must not step.
      *
      * Only `failure == [SttFailure.TERMINAL] && httpCode == 400` steps at all.

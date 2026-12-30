@@ -61,14 +61,7 @@ class JournalReplay(
      * live dictation — a recovery re-run must never compete with the
      * latency-critical live path for the same provider. Default: no gate.
      */
-    private val beforeFragment: suspend (fragmentIndex: Int) -> Unit = {},
-    /**
-     * #350: learned ladder knowledge — defaults to the runner's public
-     * instance, so the recovery re-run and the live path share one knowledge
-     * object by construction. The recorded prompt is gated on
-     * `promptRefused(baseUrl, model)`.
-     */
-    private val ladderKnowledge: SttLadderKnowledge = runner.ladderKnowledge
+    private val beforeFragment: suspend (fragmentIndex: Int) -> Unit = {}
 ) {
 
     /** [processed] of [total] fragments handled (spliced or replayed). */
@@ -131,7 +124,10 @@ class JournalReplay(
             // anchor. Contiguous indices are the norm; using the previous
             // RECORD keeps a sparse session honest.
             val knownTail = records.getOrNull(position - 1)?.let { texts[it.index] }
-            val prompt = if (ladderKnowledge.promptRefused(config.baseUrl, config.model) ||
+            // #355: the recorded prompt is gated on the runner's starting
+            // shape (learned → shipped default → richest), the same decision
+            // the runner uses.
+            val prompt = if (!runner.startingShape(config.baseUrl, config.model).prompt ||
                 record.stitched == false
             ) null else record.prompt
 

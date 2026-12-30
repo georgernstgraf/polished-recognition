@@ -29,6 +29,11 @@ import java.util.concurrent.Executor
  * (new store + new runner), is reset when the model list for that endpoint is
  * fetched again (`setSttModels`), and replaces the old #215 key
  * `stt_response_format_json` (never read, removed on the first write).
+ *
+ * #355: the starting shape combines this learned knowledge with the shipped
+ * defaults (learned → shipped default → richest). The #350 fixture pair is
+ * deliberately absent from the shipped defaults; exactly one test runs over
+ * the shipped defaults, the others inject a synthetic defaults file.
  */
 @RunWith(RobolectricTestRunner::class)
 class SttLadderPersistenceTest {
@@ -37,10 +42,10 @@ class SttLadderPersistenceTest {
     val tmp = TemporaryFolder()
 
     private val config = SttProviderConfig(
-        displayName = "OpenRouter",
-        baseUrl = "https://openrouter.ai/api/v1/",
+        displayName = "Custom",
+        baseUrl = "https://custom.example/v1/",
         apiToken = "token",
-        model = "meta/muse-voice-transcribe-1.0"
+        model = "test-model"
     )
 
     private val promptBody =
@@ -254,4 +259,153 @@ class SttLadderPersistenceTest {
         assertThat(store().learned(config.baseUrl, config.model).responseFormat)
             .isEqualTo(SttRequestShape.JSON)
     }
+
+    // ---- #355: shipped defaults + learned knowledge -------------------------
+
+    /** A small synthetic defaults file: `config` pair starts `json` + prompt allowed. */
+    private fun syntheticDefaults(
+        responseFormat: String = SttRequestShape.JSON,
+        prompt: Boolean = true
+    ): SttDefaults = SttDefaults.fromJson(
+        (
+            """{"formatVersion":1,"entries":{"https://custom.example/v1/":{"test-model":""" +
+                """{"responseFormat":"$responseFormat","prompt":$prompt}}}}"""
+            ).byteInputStream()
+    )
+
+    @Test
+    fun `known reports each learned dimension and stays unknown before any learning`() {
+        val store = store()
+        assertThat(store.known(config.baseUrl, config.model)).isEqualTo(KnownSttShape())
+
+        store.rememberFormat(config.baseUrl, config.model, SttRequestShape.JSON)
+        assertThat(store.known(config.baseUrl, config.model))
+            .isEqualTo(KnownSttShape(responseFormat = SttRequestShape.JSON, promptRefused = null))
+
+        store.rememberPromptRefused(config.baseUrl, config.model)
+        assertThat(store.known(config.baseUrl, config.model))
+            .isEqualTo(KnownSttShape(responseFormat = SttRequestShape.JSON, promptRefused = true))
+
+        store.setSttModels(config.baseUrl, listOf(config.model))
+        assertThat(store.known(config.baseUrl, config.model)).isEqualTo(KnownSttShape())
+    }
+
+    @Test
+    fun `the shipped default starts json, a learned format overrides it and a refresh returns to it`() =
+        runBlocking {
+            val store = store()
+            val firstSent = mutableListOf<String>()
+            val api1 = recordingApi(firstSent, Response.success(SttResponse(text = "eins")))
+            val first = SttRequestRunner(
+                getSttApi = { api1 },
+                sleep = { },
+                ladderKnowledge = store,
+                sttDefaults = syntheticDefaults()
+            ).run(wav("a.wav"), config)
+
+            assertThat(first.isSuccess).isTrue()
+            assertThat(firstSent).containsExactly("json")
+            // a default-start success learns nothing
+            assertThat(store.known(config.baseUrl, config.model)).isEqualTo(KnownSttShape())
+
+            // learned knowledge overrides the shipped default
+            store.rememberFormat(config.baseUrl, config.model, SttRequestShape.VERBOSE_JSON)
+            val secondSent = mutableListOf<String>()
+            val api2 = recordingApi(secondSent, Response.success(SttResponse(text = "zwei")))
+            val second = SttRequestRunner(
+                getSttApi = { api2 },
+                sleep = { },
+                ladderKnowledge = store,
+                sttDefaults = syntheticDefaults()
+            ).run(wav("b.wav"), config)
+
+            assertThat(second.isSuccess).isTrue()
+            assertThat(secondSent).containsExactly("verbose_json")
+
+            // a model-list refresh clears the learned override → the default applies again
+            store.setSttModels(config.baseUrl, listOf(config.model))
+            val thirdSent = mutableListOf<String>()
+            val api3 = recordingApi(thirdSent, Response.success(SttResponse(text = "drei")))
+            val third = SttRequestRunner(
+                getSttApi = { api3 },
+                sleep = { },
+                ladderKnowledge = store,
+                sttDefaults = syntheticDefaults()
+            ).run(wav("c.wav"), config)
+
+            assertThat(third.isSuccess).isTrue()
+            assertThat(thirdSent).containsExactly("json")
+            Unit
+        }
+
+    @Test
+    fun `a shipped prompt refusal default drops the caller prompt on a fresh runner`() =
+        runBlocking {
+            val store = store()
+            val prompts = mutableListOf<String?>()
+            val api = promptRefusingApi(prompts)
+            val result = SttRequestRunner(
+                getSttApi = { api },
+                sleep = { },
+                ladderKnowledge = store,
+                sttDefaults = syntheticDefaults(prompt = false)
+            ).run(wav("a.wav"), config, prompt = "context tail")
+
+            assertThat(result.isSuccess).isTrue()
+            assertThat(prompts).containsExactly(null)
+            assertThat(store.known(config.baseUrl, config.model)).isEqualTo(KnownSttShape())
+            Unit
+        }
+
+    @Test
+    fun `the real shipped defaults start gpt-transcribe at json and a refresh restores it`() =
+        runBlocking {
+            val shippedConfig = SttProviderConfig(
+                displayName = "OpenCode",
+                baseUrl = "https://opencode.ai/inference/openai/v1/",
+                apiToken = "token",
+                model = "gpt-transcribe"
+            )
+            val store = store()
+
+            // fresh install: the shipped default `json` applies, one request
+            val firstSent = mutableListOf<String>()
+            val api1 = recordingApi(firstSent, Response.success(SttResponse(text = "eins")))
+            val first = SttRequestRunner(
+                getSttApi = { api1 },
+                sleep = { },
+                ladderKnowledge = store
+            ).run(wav("a.wav"), shippedConfig)
+            assertThat(first.isSuccess).isTrue()
+            assertThat(firstSent).containsExactly("json")
+
+            // learned knowledge overrides the shipped default
+            store.rememberFormat(
+                shippedConfig.baseUrl,
+                shippedConfig.model,
+                SttRequestShape.VERBOSE_JSON
+            )
+            val secondSent = mutableListOf<String>()
+            val api2 = recordingApi(secondSent, Response.success(SttResponse(text = "zwei")))
+            val second = SttRequestRunner(
+                getSttApi = { api2 },
+                sleep = { },
+                ladderKnowledge = store
+            ).run(wav("b.wav"), shippedConfig)
+            assertThat(second.isSuccess).isTrue()
+            assertThat(secondSent).containsExactly("verbose_json")
+
+            // a model-list refresh clears the learned override → the shipped default applies
+            store.setSttModels(shippedConfig.baseUrl, listOf(shippedConfig.model))
+            val thirdSent = mutableListOf<String>()
+            val api3 = recordingApi(thirdSent, Response.success(SttResponse(text = "drei")))
+            val third = SttRequestRunner(
+                getSttApi = { api3 },
+                sleep = { },
+                ladderKnowledge = store
+            ).run(wav("c.wav"), shippedConfig)
+            assertThat(third.isSuccess).isTrue()
+            assertThat(thirdSent).containsExactly("json")
+            Unit
+        }
 }
