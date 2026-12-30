@@ -3,6 +3,8 @@
 Short, user-visible state of the app — extended by one sentence at every
 issue close (newest on top), maintained by the agent, never by the owner.
 
+- Settings → Debugging has a second read-only panel that shows what the app knows about the active STT endpoint and model — the learned response format and prompt refusal, the shipped default when one exists, and the last Test STT result with its local date and time (path, latency and response fields; on failure the failure name only). (2026-12-30, #358)
+
 - Provider settings has a "Test STT" button below Validate & Fetch Models: it tests the STT URL, token and model currently entered (disabled while one is missing or a dictation is running), shows the working request path, latency, response fields and probe transcript — or the same classified error the keyboard shows — and keeps the last result per endpoint and model. (2026-12-30, #357)
 
 - While a dictation falls back to a simpler request shape, the keyboard's top bar says so ("Switching response format…", "Retrying without prompt…"); when no shape works the error adds "Check your STT settings". (2026-12-30, #353)

@@ -73,7 +73,8 @@ p{margin:0;}
 <p class="lede">Two pictures of the Settings surface: the overview with its five
 category buttons — the renamed <b>Advanced</b> and the new <b>Debugging</b> — and
 the Debugging screen with the read-only panel for the automatic fragment size
-and search window, the evidence-retention slider and the read-only log viewer.
+and search window, the read-only panel for the learned STT parameters and the
+last test result, the evidence-retention slider and the read-only log viewer.
 The code in <code>app/src/main/res/layout/</code> is the truth.</p>
 
 <label class="switch"><input type="checkbox" id="dark"> dark</label>
@@ -120,6 +121,18 @@ The code in <code>app/src/main/res/layout/</code> is the truth.</p>
       <p class="label" data-id="debugging_geometry_search_auto">Auto chooses: 30 %</p>
       <p class="hint" data-id="debugging_geometry_search_basis">Search window in effect: 30 %</p>
       <p class="hint" data-id="debugging_geometry_seams">Seams since last step: 3 (1 forced; step after 12)</p>
+
+      <div class="divider"></div>
+
+      <h2 data-id="debugging_stt_section">Learned STT parameters and last test result</h2>
+      <p class="hint" data-id="debugging_stt_key">STT endpoint: https://api.groq.com/openai/v1/ · Model: whisper-large-v3-turbo</p>
+      <p class="hint" data-id="debugging_stt_learned_format">Response format: verbose_json (learned)</p>
+      <p class="hint" data-id="debugging_stt_learned_prompt">Prompt: accepted (learned)</p>
+      <p class="hint" data-id="debugging_stt_default">Shipped default: verbose_json, prompt accepted</p>
+      <p class="value" data-id="debugging_stt_test_time">Last test: 2026-12-30 09:15</p>
+      <p class="hint" data-id="debugging_stt_test_path">Path: verbose_json OK</p>
+      <p class="hint" data-id="debugging_stt_test_latency">Latency: 840 ms</p>
+      <p class="hint" data-id="debugging_stt_test_fields">Fields: language, text</p>
 
       <div class="divider"></div>
 

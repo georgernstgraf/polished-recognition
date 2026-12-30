@@ -3,7 +3,7 @@ type: Decisions
 title: Decisions — Foundations
 description: Stack, framework and platform choices the whole app rests on: manual DI, SharedPreferences storage, plain platform Views, the app shell and the test infrastructure.
 tags: [knowledge, decisions, foundations]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-30T00:25:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-30T04:30:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
 status: stable
 ---
@@ -11,6 +11,31 @@ status: stable
 # Decisions — Foundations
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-30: #358 — Debugging learned-STT-parameters panel is a thin read-only report
+
+AFK-run decision under epic #345. The Debugging screen gets a second read-only
+panel between the geometry panel and the audio-evidence block, ending in its
+own `SettingsDivider`: what the app knows about the ACTIVE STT endpoint and
+model — the learned request shape (response format and prompt refusal, per
+dimension, `null` = not learned), the shipped default when
+`SttDefaults.defaultFor` yields one (line omitted otherwise, AFK decision 3)
+and the last endpoint test result (#357) for exactly this normalized endpoint
+and model (AFK decision 2). A pure `ui/SttParametersReport` (pattern
+`AutoSizingReport`, no Android types) maps one read each of
+`SettingsStore.sttProvider` + `normalizeBaseUrl`, `known(endpoint, model)`,
+`defaultFor(endpoint, model)` and `endpointTestResult(endpoint, model)`;
+`timeLabel(testedAtMs, zone, locale)` formats `yyyy-MM-dd HH:mm` (AFK decision
+6) and `defaultDisplay(format, promptRefused)` words the shipped default
+(one-dimension defaults show only that dimension). Rendering reuses
+`EndpointTestReport.path/latency/fields/failureName`, `SttFailureText.resFor`
+and the `test_stt_latency`/`test_stt_fields` strings (AFK decision 4); a
+failure record shows the time (`Last test failed:`) and the failure label only
+(with `R.string.ime_error` spelled out when the provider screen falls back to
+it), latency and fields hidden (AFK decision 5); the transcript is not shown.
+Plain platform `TextView`s, theme attributes only, no input, no listener, no
+reset button, no draft or store write; no change to learning, storage or the
+endpoint test. `docs/design/ui/debugging.html` carries every new `data-id`.
 
 ## 2026-12-30: #351 — Debugging geometry panel reads one side-effect-free sizer snapshot
 
