@@ -5,13 +5,20 @@ description: Endpoint configuration, model listing, prompts, failure classificat
 tags: [knowledge, decisions, stt-providers]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-30T00:25:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-29T06:40:00Z }
-sources: ["#206", "#214", "#224", "#278", "#215", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355"]
+sources: ["#206", "#214", "#224", "#278", "#215", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355", "#353"]
 status: stable
 ---
 
 # Decisions — STT, LLM and Providers
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-30: #353 — ladder steps in the IME, bottom-rung hint
+
+- **Choice.** `SttRequestRunner.run` gains a defaulted last parameter `onStep: ((Step) -> Unit)? = null` with a nested `Step(from, to, httpCode)` data class, invoked synchronously only when the next attempt is actually sent (none for non-rung failures or a rung decided on the last allowed attempt; AFK decisions 3 and 11). A `run` parameter, not a constructor callback, because one runner is shared by the live fragment path, `JournalReplay` and the batch path. `FragmentTranscriber` gains last constructor parameter `onLadderStep: ((Step?) -> Unit)? = null`, forwards each step and emits the closing `null` in a `finally` around the runner call (success, failure, cancellation). `VoiceSessionController` adds `Event.LadderStep(step)` and `Event.LadderStepEnded`, wired in `buildTranscriber()`, and re-wraps a fragment failure with `SttRequestException.withMessagePrefix("$where: ")`; `PolishedRecognitionService.handleEvent` ignores both events (IME-only). `SttRequestException` gains `atBottomRung: Boolean = false` (the failed attempt was `json` without prompt), `withBottomRung()` and `withMessagePrefix(prefix)` carrying every field. The IME shows the step in the existing `ime_stage_text` — `ime_stage_switching_format` "Switching response format…" when the format changes, else `ime_stage_retrying_no_prompt` "Retrying without prompt…" — visible when `PROCESSING` or a step is active; the previous status returns on `LadderStepEnded` or the next `StageChanged`, and `StateChanged(IDLE)` clears the step text too (AFK decisions 1, 2, 10). Only `SttFailure.TERMINAL` + `atBottomRung` appends "Check your STT settings" (`SttFailureText.bottomRungHint`, `ime_stt_check_settings`) on a second line in `failureText` (AFK decisions 4, 5, 6); the raw-mode rescue toast carries no hint (AFK decision 13). No translation (AFK decision 8), no layout or `data-id` change, no change to `SttLadderPolicy` or the wire shape.
+- **Reason.** The user sees what the ladder is doing, and a bottom-rung failure points at Settings; showing the step in the stage line reuses the one existing status element (ticket's alternative accepted as AFK decision 1) without a new view.
+- **Tradeoff / known limit.** A step in RECORDING/PAUSED transiently shows the stage line in the top row (wrap-content head still inside the wrapping `FlexRow`); steps on the batch path (`TranscriptionPipeline.runStt`) and `JournalReplay` are not shown; the bottom-rung rule is shape-based, so a 404 at an already-learned `json` shape without prompt also sets `atBottomRung` while the default `verbose_json` shape never steps on 404 (Groq) and shows the plain error.
+- **Also stored elsewhere.** The IME side (`ime_stage_text` visibility rule, `failureText`) lives in [ime-field.md](ime-field.md); the #308 entry is amended for the step visibility.
 
 ## 2026-12-30: #355 — the starting shape is learned → shipped default → richest
 

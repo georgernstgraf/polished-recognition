@@ -3,6 +3,8 @@
 Short, user-visible state of the app — extended by one sentence at every
 issue close (newest on top), maintained by the agent, never by the owner.
 
+- While a dictation falls back to a simpler request shape, the keyboard's top bar says so ("Switching response format…", "Retrying without prompt…"); when no shape works the error adds "Check your STT settings". (2026-12-30, #353)
+
 - When you dictate with a provider and model the app already knows, the first request now starts with the measured working format and prompt setting — a known `json`-only model transcribes without a failed first request — while a shape learned on your device still wins and fetching the model list returns to the shipped default. (2026-12-30, #355)
 
 - Settings → Debugging has a read-only panel that explains the automatic fragment size and search window: it names the STT endpoint, model and encoding, shows the mode (auto or manual) and the value auto resolves to, and the measured basis — sample count (auto starts at 12 samples), fitted latency line, encode rate and seam counters since the last step. (2026-12-29, #351)
