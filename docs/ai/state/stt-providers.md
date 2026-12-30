@@ -3,15 +3,22 @@ type: State
 title: Project State — STT, LLM and Providers
 description: Failure classification, uploads, provider behaviour.
 tags: [knowledge, state, stt-providers]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-30T17:00:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-30T17:00:00Z }
-sources: ["#206", "#153", "#224", "#215", "#337", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355", "#353", "#354", "#356", "#363"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-30T18:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-30T18:00:00Z }
+sources: ["#206", "#153", "#224", "#215", "#337", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355", "#353", "#354", "#356", "#363", "#364"]
 status: stable
 ---
 
 # Project State — STT, LLM and Providers
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #356 — Sweep 2: `stt-probe` group `endpoints`/`catalog`/`snapshot` (#364 S2) (2026-12-30, implemented)
+
+- **Code (`:analyzer` sttprobe, no app code, no Gradle/dependency change):** new `analyzer/.../analyzer/sttprobe/` command files on the S1 engine — `SttProbeCommand.kt` (group dispatch `stt-probe <subcommand>`, usage, common options `--out` default `/tmp/opencode-<user>/stt-probe`, `--from`, `--csv`, `--budget-usd` default 15.0, `--timeout` default 120, `--verbose`; `--self-test` reserved for S6), `EndpointsCommand.kt` (port of `cmd_endpoints`/`probe_endpoint_existence`: auth-order + `PROVIDER_ORDER`, mandatory control GET + invalid POST, OAuth single-shot, 429 retry for API keys, labels, `endpoints.jsonl` with `controlStatus`/`controlErrorText`/`credentialKind`/`baseUrl`), `CatalogCommand.kt` (port of `cmd_catalog`: three snapshots into `<out>/catalog/` with `retrievedAt`/`url`/`httpStatus`/`itemCount`/`label`/`body`, `pricing.json` sorted, `catalog.jsonl`, skipped credential-less provider, redacted body fallback), `SnapshotCommand.kt` (port of `cmd_snapshot`: `CSV_COLUMNS` header, sorted `*.jsonl`, compact sorted JSON cells for `params`/`responseFields`, `errorText` re-redacted for foreign rows, nulls → empty, LF, `snapshot: <n> rows -> <csv>`), `PythonJson.kt` (Python `json.dumps` shapes: `ensure_ascii`, `sort_keys`, `indent=1`, Python float repr, CSV cell form). `Main.kt` dispatches `stt-probe` and lists the group + subcommands in `usage()`. S1 engine changed only additively: `Auth.providers()` accessor (auth-file key order for `endpoints`).
+- **Parity note:** JSONL rows are written by the S1 `baseRecord`/`Ledger` pair with the S1 `PROBE_GSON` (Gson omits null-valued keys, so e.g. a null `httpStatus`/`errorClass`/`errorText` is absent from the row where Python `json.dumps` would write `null`); flagged for the S1 engine, not changed in S2. Snapshot files (`catalog/*.json`, `pricing.json`) and the CSV match Python (indent=1, sorted pricing keys, Python float repr, Python csv QUOTE_MINIMAL, double redaction).
+- **Tests:** new `EndpointsCommandTest` 5 (fake `HttpServer`: provider order, control+probe labels, OAuth single-shot incl. 429 not retried, API-key 429 retry with clamped Retry-After, secret redaction, config branches, missing auth/option errors), `CatalogCommandTest` 4 (three snapshots with indent=1, exact `pricing.json`, `catalog.jsonl` records, skipped provider, redacted failure body), `SnapshotCommandTest` 4 (header/order/JSON cells/double redaction/nulls, CSV quoting, no-auth + malformed lines, missing source/`--csv`), `SttProbeCommandTest` 4 (main + group usage, unknown/missing subcommand, reserved `--self-test`, defaults/Args). `:analyzer` green forced (`--rerun-tasks`).
+- **Docs:** `analyzer/README.md` `stt-probe` section (commands, outputs, credentials); `scripts/stt-probe/README.md`/`probe_stt.py`/`fingerprint.tsv` untouched (S6 retires the harness). S3–S6 follow.
 
 ## #356 — Sweep 2: weekly drift run as step 0, Kotlin `analyzer drift` + shared probe engine (#363 S1) (2026-12-30, implemented)
 

@@ -9,6 +9,7 @@ import com.georgernstgraf.polishedrecognition.analyzer.compare.CompareCommand
 import com.georgernstgraf.polishedrecognition.analyzer.corpus.PullCommand
 import com.georgernstgraf.polishedrecognition.analyzer.corpus.RunCommand
 import com.georgernstgraf.polishedrecognition.analyzer.drift.DriftCommand
+import com.georgernstgraf.polishedrecognition.analyzer.sttprobe.SttProbeCommand
 import kotlin.system.exitProcess
 
 /**
@@ -24,6 +25,8 @@ import kotlin.system.exitProcess
  * - `replay`   — bundle mode: re-send the EXACT uploads the device sent (#129)
  * - `qrecompute` — bundle mode: Q re-computation at the recorded seams (#129)
  * - `drift`    — weekly STT drift sweep from the committed fingerprint (#356)
+ * - `stt-probe` — free probe harness commands: `endpoints`, `catalog`,
+ *                 `snapshot` (#356 S2/#364)
  *
  * Dispatch is a plain `when` — no heavyweight arg-parsing dependency (owner
  * decision; see analyzer/README.md for the full command surface).
@@ -43,6 +46,7 @@ fun main(args: Array<String>) {
         "replay" -> ReplayCommand.run(Args(args.drop(1)))
         "qrecompute" -> QRecomputeCommand.run(Args(args.drop(1)))
         "drift" -> DriftCommand.run(Args(args.drop(1)))
+        "stt-probe" -> SttProbeCommand.run(Args(args.drop(1)))
         "help", "--help", "-h" -> usage()
         else -> {
             System.err.println("unknown command: ${args[0]}")
@@ -93,6 +97,14 @@ private fun usage() {
                     [--budget-usd 5.0] [--endpoint openrouter,groq,opencode]
                     [--baseline FILE] [--auth-file FILE] [--timeout S]
                     [--gh GH] [--git GIT]) — always exits 0, one status line
+          stt-probe
+                   free STT probe harness commands on the shared probe engine
+                   (endpoints, catalog, snapshot):
+                     stt-probe endpoints [--out DIR] [--budget-usd 15.0]
+                                         [--timeout 120] [--verbose]
+                     stt-probe catalog   [--out DIR] [--budget-usd 15.0]
+                                         [--timeout 120] [--verbose]
+                     stt-probe snapshot  --from DIR --csv FILE
 
         STT credentials: --stt-token or ANALYZER_STT_TOKEN (never committed);
         endpoint: --stt-url or ANALYZER_STT_URL (default the local whisper

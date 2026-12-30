@@ -18,6 +18,12 @@ import java.nio.file.Paths
  */
 class Auth(private val data: JsonObject) {
 
+    /**
+     * Auth entry names in file order (#364: the `endpoints` command walks the
+     * providers in auth order, like `cmd_endpoints`).
+     */
+    fun providers(): List<String> = data.keySet().toList()
+
     /** Returns `(token, kind)` where kind is `"api"` or `"oauth"`; `(null, null)` when absent. */
     fun credentialFor(provider: String): Pair<String?, String?> {
         val entry = data.get(provider)

@@ -492,6 +492,38 @@ Host requirements for the scheduled run: a JVM 21 on `PATH`/`JAVA_HOME` for
 line in `docs/ai/STATE.md` (wiring date + 3 months): prove the run reported
 something useful or delete it.
 
+### `stt-probe` — probe harness commands (#356 S2 / #364)
+
+```bash
+analyzer stt-probe endpoints [--out DIR] [--budget-usd 15.0] [--timeout 120] [--verbose]
+analyzer stt-probe catalog   [--out DIR] [--budget-usd 15.0] [--timeout 120] [--verbose]
+analyzer stt-probe snapshot  --from DIR --csv FILE
+```
+
+The free subcommands of the former Python harness (`scripts/stt-probe/probe_stt.py`,
+still present until #356 S6), ported onto the shared `analyzer/.../analyzer/sttprobe/`
+engine (S1 `Providers`, `Auth`, `ProbeHttp`, `ProbeRecords`, `Fixtures`). No paid
+requests: `endpoints` and `catalog` are free probes/snapshots, `snapshot` is offline.
+
+| Subcommand | What it does | Output |
+|---|---|---|
+| `endpoints` | per provider in the auth file (all providers in auth order / `PROVIDER_ORDER`): mandatory positive control `GET {base}/models`, then the structurally invalid `POST {base}/audio/transcriptions` (empty body, `text/plain`); OAuth entries are single-shot (probe only after a 200 control, never retried/re-sent); free existence labels `exists` / `no endpoint` / `unclear (...)` / `not checked (...)` / `not measured (no key)` | `<out>/endpoints.jsonl` (+ `ledger.json`), one print line per probed provider |
+| `catalog` | snapshots OpenRouter `/audio/transcriptions/models` and `/models?output_modalities=transcription` (incl. `pricing.prompt`/`pricing.completion` → `pricing.json`) and Groq `/models`; credential-less providers are skipped | `<out>/catalog/<name>.json` (`retrievedAt`, `url`, `httpStatus`, `itemCount`, `label`, `body`; redacted-text body fallback), `<out>/pricing.json`, `<out>/catalog.jsonl` |
+| `snapshot` | reads every `*.jsonl` in `--from` in sorted file order and writes one CSV row per parsed record (`CSV_COLUMNS` header, LF endings) | the `--csv` file; prints `snapshot: <n> rows -> <csv>` |
+
+`--out` defaults to `/tmp/opencode-<user>/stt-probe`; `--from` to the same default;
+`--budget-usd` default 15.0; `--timeout` default 120 s (the endpoint control and its
+invalid POST use the 30 s control timeout); `--verbose` is accepted. `--self-test` is
+reserved for #356 S6.
+
+Credentials: the runtime auth file `~/.local/share/opencode/auth.json` only (`key`
+wins over `access`; `refresh` is never used as a credential; every secret value is
+registered for redaction before any output). `snapshot` registers the exact secrets
+when the file exists (best effort — a missing/bad auth file never fails the export)
+and **re-redacts `errorText` on export**, even for hand-edited/foreign rows: a
+double-redaction layer against a leak from older tool versions. `params` and
+`responseFields` are compact sorted JSON cells, nulls become empty CSV cells.
+
 ## The loop-mask port (the analysis heart)
 
 - **`:core` `pipeline/LoopMask`** — `loop_spans`/`compress_loops`, verbatim
