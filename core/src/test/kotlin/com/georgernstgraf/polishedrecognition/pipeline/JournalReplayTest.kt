@@ -320,9 +320,11 @@ class JournalReplayTest {
         }
 
     /**
-     * #350 guard (B1/N1): the replay is constructed exactly like production —
-     * no knowledge argument — and derives the runner's knowledge. With two
-     * separate objects record 1 would repeat the 400 walk.
+     * #350/#355 guard (B1/N1): the replay is constructed exactly like
+     * production and gates the prompt on the runner's `startingShape`, which
+     * reads the runner's own knowledge. Record 0 learns the refusal on the
+     * runner, so record 1 goes out prompt-less directly instead of repeating
+     * the 400 walk.
      */
     @Test
     fun `the second record sends no prompt and no 400 walk because the replay inherits the runner knowledge`() =

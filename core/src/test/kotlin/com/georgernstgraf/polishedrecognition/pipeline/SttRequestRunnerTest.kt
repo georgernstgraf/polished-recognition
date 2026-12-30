@@ -1746,15 +1746,25 @@ class SttRequestRunnerTest {
     @Test
     fun `an unknown endpoint or model starts at the richest shape`() =
         kotlinx.coroutines.runBlocking {
-            val sent = mockSttRecording(success())
+            val defaults = defaultsFor(responseFormat = SttRequestShape.JSON)
 
-            val result = runner(
-                sttDefaults = defaultsFor(responseFormat = SttRequestShape.JSON)
-            ).run(wavFile(), config.copy(model = "other-model"), prompt = "context tail")
+            val unknownModel = mockSttRecording(success())
+            val byModel = runner(sttDefaults = defaults)
+                .run(wavFile("model.wav"), config.copy(model = "other-model"), prompt = "context tail")
+            assertThat(byModel.isSuccess).isTrue()
+            assertThat(unknownModel.map { it.responseFormat }).containsExactly("verbose_json")
+            assertThat(unknownModel.map { it.prompt }).containsExactly("context tail")
 
-            assertThat(result.isSuccess).isTrue()
-            assertThat(sent.map { it.responseFormat }).containsExactly("verbose_json")
-            assertThat(sent.map { it.prompt }).containsExactly("context tail")
+            val unknownEndpoint = mockSttRecording(success())
+            val byUrl = runner(sttDefaults = defaults)
+                .run(
+                    wavFile("endpoint.wav"),
+                    config.copy(baseUrl = "https://other.example/v1/"),
+                    prompt = "context tail"
+                )
+            assertThat(byUrl.isSuccess).isTrue()
+            assertThat(unknownEndpoint.map { it.responseFormat }).containsExactly("verbose_json")
+            assertThat(unknownEndpoint.map { it.prompt }).containsExactly("context tail")
             Unit
         }
 
@@ -1763,14 +1773,14 @@ class SttRequestRunnerTest {
         kotlinx.coroutines.runBlocking {
             // #354 bypass: the endpoint test builds a runner with empty
             // knowledge and empty defaults and starts at the richest shape.
-            val learnedElsewhere = InMemorySttLadderKnowledge()
-            learnedElsewhere.rememberFormat(config.baseUrl, config.model, SttRequestShape.JSON)
-            learnedElsewhere.rememberPromptRefused(config.baseUrl, config.model)
+            val bypassKnowledge = InMemorySttLadderKnowledge()
             val bypass = runner(
-                ladderKnowledge = InMemorySttLadderKnowledge(),
+                ladderKnowledge = bypassKnowledge,
                 sttDefaults = SttDefaults(emptyMap())
             )
 
+            assertThat(bypassKnowledge.known(config.baseUrl, config.model))
+                .isEqualTo(KnownSttShape())
             assertThat(bypass.startingShape(config.baseUrl, config.model))
                 .isEqualTo(SttRequestShape())
 
@@ -1780,6 +1790,8 @@ class SttRequestRunnerTest {
             assertThat(result.isSuccess).isTrue()
             assertThat(sent.map { it.responseFormat }).containsExactly("verbose_json")
             assertThat(sent.map { it.prompt }).containsExactly("context tail")
+            assertThat(bypassKnowledge.known(config.baseUrl, config.model))
+                .isEqualTo(KnownSttShape())
             Unit
         }
 

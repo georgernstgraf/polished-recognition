@@ -108,7 +108,11 @@ class SttDefaults(private val entries: Map<String, Map<String, SttDefaultShape>>
                         promptRefused = prompt?.let { !it }
                     )
                 }
-                if (models.isNotEmpty()) result[url] = models
+                // Two raw keys that normalize to the same URL merge their
+                // model maps instead of overwriting each other.
+                if (models.isNotEmpty()) {
+                    result[url] = (result[url] ?: emptyMap()) + models
+                }
             }
             return result
         }

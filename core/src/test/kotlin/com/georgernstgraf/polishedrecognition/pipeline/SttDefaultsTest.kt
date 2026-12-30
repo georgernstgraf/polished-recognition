@@ -73,6 +73,30 @@ class SttDefaultsTest {
     }
 
     @Test
+    fun `two raw keys that normalize to the same URL merge their model maps`() {
+        val defaults = fromJson(
+            """{
+              "formatVersion": 1,
+              "entries": {
+                "https://Api.Example/v1": {
+                  "model-a": {"responseFormat":"json","prompt":true}
+                },
+                "https://api.example/v1/": {
+                  "model-b": {"responseFormat":"verbose_json","prompt":false}
+                }
+              }
+            }"""
+        )
+
+        assertThat(defaults.defaultFor("https://api.example/v1/", "model-a"))
+            .isEqualTo(SttDefaultShape(responseFormat = SttRequestShape.JSON, promptRefused = false))
+        assertThat(defaults.defaultFor("https://api.example/v1/", "model-b"))
+            .isEqualTo(
+                SttDefaultShape(responseFormat = SttRequestShape.VERBOSE_JSON, promptRefused = true)
+            )
+    }
+
+    @Test
     fun `a null stream gives no defaults`() {
         assertThat(SttDefaults.fromJson(null).defaultFor("https://api.example/v1/", "model-a"))
             .isNull()

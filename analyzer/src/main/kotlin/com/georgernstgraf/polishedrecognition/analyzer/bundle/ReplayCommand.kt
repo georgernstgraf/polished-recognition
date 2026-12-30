@@ -265,6 +265,28 @@ object ReplayCommand {
         index: Int,
         total: Int
     ): Attempt {
+        // #355: a prompted arm on an endpoint+model whose starting shape
+        // refuses the prompt must not be sent — the runner would silently
+        // drop the prompt (RunResult.promptRefused stays false), and recording
+        // the un-prompted transcript under a prompted arm would mis-attribute
+        // replay.json and the stitching A/B (#346 guarantee). Record a failed
+        // attempt with its own error and send nothing.
+        // #355: a prompted arm on an endpoint+model whose starting shape
+        // refuses the prompt must not be sent — the runner would silently
+        // drop the prompt (RunResult.promptRefused stays false), and recording
+        // the un-prompted transcript under a prompted arm would mis-attribute
+        // replay.json and the stitching A/B (#346 guarantee). Record a failed
+        // attempt with its own error and send nothing.
+        if (prompt != null && !pipeline.runner.startingShape(
+                pipeline.providerConfig.baseUrl,
+                pipeline.providerConfig.model
+            ).prompt
+        ) {
+            return Attempt(
+                arm, file.name, prompt, null, null, null,
+                error = "prompt not sent: refused by the learned or shipped starting shape"
+            )
+        }
         val startedAt = System.currentTimeMillis()
         val result = runBlocking {
             pipeline.runner.run(

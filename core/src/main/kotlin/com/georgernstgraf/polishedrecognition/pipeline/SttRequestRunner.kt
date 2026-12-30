@@ -191,7 +191,6 @@ class SttRequestRunner(
             sttDefaults.defaultFor(baseUrl, model)
         )
 
-
     /**
      * #346: the outcome of one [run] — the provider's envelope plus what the
      * runner had to do to get it and the wall clock of the successful attempt.

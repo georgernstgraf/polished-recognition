@@ -781,16 +781,8 @@ class SettingsStore(
     // ---- #350: learned STT request-shape knowledge ---------------------------
 
     /**
-     * #350: the learned ladder knowledge (format and prompt refusal per
-     * `(baseUrl, model)`), persisted APP-LOCAL in [SETTINGS_PREFS_NAME]
-     * (`MODE_PRIVATE`) under [STT_LADDER_KNOWLEDGE_KEY]: a JSON
-     * `Map<normalizedBaseUrl, Map<modelId, {responseFormat, promptRefused}>>`
-     * with nullable fields merged per dimension. A model's capabilities do
-     * not change, so the knowledge survives process restarts; a fresh
-     * model-list refresh for that endpoint clears it
-     * ([clearSttLadderKnowledge], called from [setSttModels]). The old #215
-     * key `stt_response_format_json` is never read (no migration) and is
-     * removed with the first write of the new key.
+     * #355: the stored dimensions only — a `null` field means never learned,
+     * so the starting-shape resolution can fall back to the shipped default.
      */
     @Synchronized
     override fun known(baseUrl: String, model: String): KnownSttShape {
@@ -808,6 +800,18 @@ class SettingsStore(
         )
     }
 
+    /**
+     * #350: the learned ladder knowledge (format and prompt refusal per
+     * `(baseUrl, model)`), persisted APP-LOCAL in [SETTINGS_PREFS_NAME]
+     * (`MODE_PRIVATE`) under [STT_LADDER_KNOWLEDGE_KEY]: a JSON
+     * `Map<normalizedBaseUrl, Map<modelId, {responseFormat, promptRefused}>>`
+     * with nullable fields merged per dimension. A model's capabilities do
+     * not change, so the knowledge survives process restarts; a fresh
+     * model-list refresh for that endpoint clears it
+     * ([clearSttLadderKnowledge], called from [setSttModels]). The old #215
+     * key `stt_response_format_json` is never read (no migration) and is
+     * removed with the first write of the new key.
+     */
     @Synchronized
     override fun learned(baseUrl: String, model: String): LearnedSttShape {
         val shape = known(baseUrl, model)

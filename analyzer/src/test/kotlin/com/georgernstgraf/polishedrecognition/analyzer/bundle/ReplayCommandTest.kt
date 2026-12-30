@@ -286,4 +286,55 @@ class ReplayCommandTest {
         // the recorded text stays for the diff
         assertTrue(json.contains("zweite Antwort"))
     }
+
+    @Test
+    fun `a prompt refused by the starting shape is a failed arm and sends nothing`() {
+        val bundles = bundle()
+        refusePrompt = true
+
+        replay(bundles.path, "--repeat", "2", "--ab")
+
+        // fragment 0: 2 unprompted requests (--repeat 2); fragment 1
+        // recorded#1: the ladder walk (verbose+prompt 400 → json+prompt 400 →
+        // json unprompted 200, which learns the refusal); recorded#2 and
+        // bare+prompt: refused by the starting shape, NO request; bare: 1
+        // unprompted request.
+        assertEquals(6, requests.size)
+
+        val json = File(tmp.root, "out/replay.json").readText()
+        val fragments = com.google.gson.Gson().fromJson(json, com.google.gson.JsonArray::class.java)
+        val fragmentOne = fragments.map { it.asJsonObject }.single { it.get("index").asInt == 1 }
+        val attempts = fragmentOne.getAsJsonArray("attempts").map { it.asJsonObject }
+        assertEquals(
+            setOf("recorded#1", "recorded#2", "bare", "bare+prompt"),
+            attempts.map { it.get("arm").asString }.toSet()
+        )
+
+        // no prompted arm carries the un-prompted transcript (or any text/tokens)
+        val prompted = attempts.filter {
+            val prompt = it.get("prompt")
+            prompt != null && !prompt.isJsonNull
+        }
+        assertEquals(3, prompted.size)
+        prompted.forEach { attempt ->
+            val arm = attempt.get("arm").asString
+            val text = attempt.get("text")
+            assertTrue("prompted $arm must carry no text", text == null || text.isJsonNull)
+            val tokens = attempt.get("tokens")
+            assertTrue("prompted $arm must carry no tokens", tokens == null || tokens.isJsonNull)
+            val error = attempt.get("error")?.takeIf { it.isJsonPrimitive }?.asString ?: ""
+            assertTrue("prompted $arm must name the refusal", error.isNotEmpty())
+        }
+        // the second and the A/B prompted arm were refused BEFORE any request
+        attempts.single { it.get("arm").asString == "recorded#2" }.let {
+            assertTrue(it.get("error").asString.contains("prompt not sent"))
+        }
+        attempts.single { it.get("arm").asString == "bare+prompt" }.let {
+            assertTrue(it.get("error").asString.contains("prompt not sent"))
+        }
+        // the unprompted bare arm is the only one that carries text
+        val bare = attempts.single { it.get("arm").asString == "bare" }
+        assertEquals("Hallo Welt", bare.get("text").asString)
+        assertFalse("UNPROMPTED-TEXT" in json)
+    }
 }
