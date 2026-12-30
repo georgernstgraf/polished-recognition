@@ -7,6 +7,7 @@ import com.georgernstgraf.polishedrecognition.analyzer.bundle.ReportCommand
 import com.georgernstgraf.polishedrecognition.analyzer.compare.CompareCommand
 import com.georgernstgraf.polishedrecognition.analyzer.corpus.PullCommand
 import com.georgernstgraf.polishedrecognition.analyzer.corpus.RunCommand
+import com.georgernstgraf.polishedrecognition.analyzer.drift.DriftCommand
 import kotlin.system.exitProcess
 
 /**
@@ -20,6 +21,7 @@ import kotlin.system.exitProcess
  * - `pull`     — adb encapsulation: device bundles -> corpora/<name>/bundles/
  * - `reconstruct` — post-#142 bundles -> continuous session WAVs for the corpus (#149)
  * - `replay`   — bundle mode: re-send the EXACT uploads the device sent (#129)
+ * - `drift`    — weekly STT drift sweep from the committed fingerprint (#356)
  *
  * Dispatch is a plain `when` — no heavyweight arg-parsing dependency (owner
  * decision; see analyzer/README.md for the full command surface).
@@ -37,6 +39,7 @@ fun main(args: Array<String>) {
         "pull" -> PullCommand.run(Args(args.drop(1)))
         "reconstruct" -> ReconstructCommand.run(Args(args.drop(1)))
         "replay" -> ReplayCommand.run(Args(args.drop(1)))
+        "drift" -> DriftCommand.run(Args(args.drop(1)))
         "help", "--help", "-h" -> usage()
         else -> {
             System.err.println("unknown command: ${args[0]}")
@@ -75,6 +78,13 @@ private fun usage() {
                    (--corpus NAME [--session ID] [--repeat N] [--ab] [--limit N]
                     [--only-stitched] [--run-id ID] [--stt-url URL] [--model M])
                    — --ab adds the stitching A/B (composed vs bare vs bare+prompt)
+          drift    weekly STT drift sweep from the committed fingerprint baseline;
+                   measures the selected endpoints' cells, confirms each diff
+                   once and keeps at most one open `STT drift ` issue
+                   (--repo DIR [--weekday mon] [--today YYYY-MM-DD]
+                    [--budget-usd 5.0] [--endpoint openrouter,groq,opencode]
+                    [--baseline FILE] [--auth-file FILE] [--timeout S]
+                    [--gh GH] [--git GIT]) — always exits 0, one status line
 
         STT credentials: --stt-token or ANALYZER_STT_TOKEN (never committed);
         endpoint: --stt-url or ANALYZER_STT_URL (default the local whisper
