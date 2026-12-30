@@ -1,5 +1,6 @@
 package com.georgernstgraf.polishedrecognition.analyzer
 
+import com.georgernstgraf.polishedrecognition.analyzer.bundle.QRecomputeCommand
 import com.georgernstgraf.polishedrecognition.analyzer.bundle.ReconstructCommand
 import com.georgernstgraf.polishedrecognition.analyzer.bundle.ReplayCommand
 import com.georgernstgraf.polishedrecognition.analyzer.bundle.ScanCommand
@@ -21,6 +22,7 @@ import kotlin.system.exitProcess
  * - `pull`     — adb encapsulation: device bundles -> corpora/<name>/bundles/
  * - `reconstruct` — post-#142 bundles -> continuous session WAVs for the corpus (#149)
  * - `replay`   — bundle mode: re-send the EXACT uploads the device sent (#129)
+ * - `qrecompute` — bundle mode: Q re-computation at the recorded seams (#129)
  * - `drift`    — weekly STT drift sweep from the committed fingerprint (#356)
  *
  * Dispatch is a plain `when` — no heavyweight arg-parsing dependency (owner
@@ -39,6 +41,7 @@ fun main(args: Array<String>) {
         "pull" -> PullCommand.run(Args(args.drop(1)))
         "reconstruct" -> ReconstructCommand.run(Args(args.drop(1)))
         "replay" -> ReplayCommand.run(Args(args.drop(1)))
+        "qrecompute" -> QRecomputeCommand.run(Args(args.drop(1)))
         "drift" -> DriftCommand.run(Args(args.drop(1)))
         "help", "--help", "-h" -> usage()
         else -> {
@@ -78,6 +81,11 @@ private fun usage() {
                    (--corpus NAME [--session ID] [--repeat N] [--ab] [--limit N]
                     [--only-stitched] [--run-id ID] [--stt-url URL] [--model M])
                    — --ab adds the stitching A/B (composed vs bare vs bare+prompt)
+          qrecompute
+                   re-evaluate Q at the recorded seam windows under the recorded
+                   and candidate knobs, print the qualityMin bracket
+                   (--corpus NAME [--run-id ID] [--session ID] [--out DIR]
+                    [--damage-from DIR]) — purely acoustic, no STT/network
           drift    weekly STT drift sweep from the committed fingerprint baseline;
                    measures the selected endpoints' cells, confirms each diff
                    once and keeps at most one open `STT drift ` issue
@@ -95,8 +103,9 @@ private fun usage() {
 
 /**
  * Minimal argument container: positional arguments in order, `--flag value`
- * pairs, and bare `--flag` booleans. Unknown flags fail loudly (a typo must
- * never silently change a run's semantics).
+ * pairs, and bare `--flag` booleans. Every `--name` is stored; commands
+ * validate their own flags (`optionNames()` — a typo must never silently
+ * change a run's semantics; `qrecompute` rejects unknown flags itself).
  */
 class Args(args: List<String>) {
 
@@ -133,6 +142,9 @@ class Args(args: List<String>) {
     fun optInt(name: String, default: Int): Int = opt(name)?.toIntOrNull() ?: default
 
     fun flag(name: String): Boolean = options.containsKey(name)
+
+    /** The names of all `--name` options seen (a command validates its own). */
+    fun optionNames(): Set<String> = options.keys.toSet()
 
     fun requireOne(name: String): String =
         opt(name) ?: throw IllegalArgumentException("missing required --$name")

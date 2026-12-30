@@ -90,15 +90,6 @@ object ReconstructCommand {
      */
     private const val PADDING_TOLERANCE_MS = 40L
 
-    /** #129 composed-OGG head measurement: correlation template length. */
-    private const val CORRELATION_TEMPLATE_MS = 400L
-    /** #129 composed-OGG head measurement: search radius around preRollMs. */
-    private const val CORRELATION_RADIUS_MS = 120L
-    /** #129: minimum normalized correlation to trust the waveform match. */
-    private const val CORRELATION_MIN_SCORE = 0.80
-    /** #129: correlation must agree with the length-based estimate within this. */
-    private const val CORRELATION_AGREEMENT_MS = 40L
-
     private val prettyGson = GsonBuilder().setPrettyPrinting().create()
 
     enum class Kind { RECONSTRUCTED, DISCARDED, SKIPPED }
@@ -198,8 +189,6 @@ object ReconstructCommand {
             val out = ByteArrayOutputStream()
             var maxDeltaBytes = 0L
             var prevEnd: Long? = null
-            var prevAligned: ByteArray? = null
-            val bareOggPaddingBytes = mutableListOf<Long>()
             for (f in fragments) {
                 val start = f.startMs ?: throw Discard("fragment ${f.index}: no startMs recorded")
                 val end = f.endMs ?: throw Discard("fragment ${f.index}: no endMs recorded")
@@ -248,10 +237,7 @@ object ReconstructCommand {
                     } else {
                         // #129: the composed OGG head is measured, not read from
                         // the truncated preRollMs (real head ~20 ms longer).
-                        val tailPad = medianOrZero(bareOggPaddingBytes)
-                        val measure = measureComposedOggHead(
-                            pcm, prevAligned, recordedCut, expectedBytes, tailPad
-                        )
+                        val measure = measureComposedOggHead(pcm, recordedCut, expectedBytes)
                         notes.add(
                             "fragment ${f.index}: composed OGG head measured at " +
                                 "%.1f ms (recorded preRollMs %.1f ms, method ${measure.method})"
@@ -270,10 +256,6 @@ object ReconstructCommand {
                     throw Discard("fragment ${f.index}: pre-roll cut ($cutBytes bytes) exceeds upload PCM (${pcm.size})")
                 }
                 val piece = pcm.copyOfRange(cutBytes.toInt(), pcm.size)
-                if (codecPadded && !name.startsWith("upload_")) {
-                    val pad = piece.size - expectedBytes
-                    if (pad in 0..PADDING_TOLERANCE_MS * BYTES_PER_MS) bareOggPaddingBytes.add(pad)
-                }
                 val allowedOverrun = if (codecPadded) PADDING_TOLERANCE_MS * BYTES_PER_MS else TOLERANCE_MS * BYTES_PER_MS
                 val rawDelta = piece.size - expectedBytes
                 if (rawDelta < -TOLERANCE_MS * BYTES_PER_MS || rawDelta > allowedOverrun) {
@@ -301,7 +283,6 @@ object ReconstructCommand {
                 }
                 maxDeltaBytes = maxOf(maxDeltaBytes, abs(aligned.size - expectedBytes))
                 out.write(aligned)
-                prevAligned = aligned
                 prevEnd = end
             }
 
@@ -336,99 +317,31 @@ object ReconstructCommand {
 
     /**
      * Measures the real head of a composed OGG upload (#129, B2). The
-     * decoded upload is `[head][fragment][decoder padding]`; the recorded
-     * `preRollMs` is truncated and misses the Opus link pre-skip (~20 ms in
-     * the opo corpus), so cutting it leaves ~20 ms of pre-roll at the piece
-     * start and trims the same amount off the fragment end.
+     * decoded upload is `[head][fragment][tail]`; the recorded `preRollMs`
+     * is truncated and misses the Opus link pre-skip (~20 ms in the opo
+     * corpus), so cutting the recorded value leaves ~20 ms of pre-roll at
+     * the piece start and trims the same amount off the fragment end.
      *
-     * Two estimates, correlation first (N12): the last [CORRELATION_TEMPLATE_MS]
-     * of the previously aligned piece is the audio that ends at this seam;
-     * the upload's pre-roll carries the same audio at `head − template` —
-     * the offset with the best normalized cross-correlation within
-     * [CORRELATION_RADIUS_MS] of the recorded cut is the measured head. In
-     * deep-pause seams the correlation is poorly conditioned (N12), so the
-     * length-based estimate `decoded − span − barePadding` is the fallback
-     * (and a sanity check: a peak more than [CORRELATION_AGREEMENT_MS] away
-     * from it is not trusted).
+     * The head is **length-based** (N12 — deep-pause seams, exactly where
+     * the natural finds live, make correlation poorly conditioned): the
+     * upload's decoded duration minus the recorded boundary span. In the
+     * opo corpus the composed upload's tail residue is ~0–1 ms (measured:
+     * 1000.69 ms for upload_000002 vs 1000 ms head; 995.69 ms for
+     * upload_000004 vs a 7040-ms span), so no tail-padding subtraction is
+     * needed: cutting `decoded − span` yields a piece of exactly the
+     * recorded span. A non-positive estimate keeps the recorded cut.
      */
     internal fun measureComposedOggHead(
         pcm: ByteArray,
-        prevAligned: ByteArray?,
         recordedCutBytes: Long,
-        spanBytes: Long,
-        bareTailPaddingBytes: Long
+        spanBytes: Long
     ): HeadMeasure {
-        val decoded = pcm.size.toLong()
-        val lengthBased = (decoded - spanBytes - bareTailPaddingBytes).coerceAtLeast(0L)
-        if (prevAligned == null || prevAligned.size < 2 * BYTES_PER_MS) {
-            return HeadMeasure(lengthBased, "length")
-        }
-        val templateBytes = minOf(
-            prevAligned.size.toLong(),
-            CORRELATION_TEMPLATE_MS * BYTES_PER_MS,
-            decoded
-        ).toInt() and -2
-        if (templateBytes < 32) return HeadMeasure(lengthBased, "length")
-        val prevOff = prevAligned.size - templateBytes
-        val radius = CORRELATION_RADIUS_MS * BYTES_PER_MS
-        val lowH = maxOf(recordedCutBytes - radius, templateBytes.toLong())
-        val highH = minOf(recordedCutBytes + radius, decoded)
-        if (lowH > highH) return HeadMeasure(lengthBased, "length")
-
-        fun score(h: Long): Double {
-            val p = (h - templateBytes).toInt()
-            if (p < 0 || p + templateBytes > pcm.size) return -1.0
-            var dot = 0.0
-            var ea = 0.0
-            var eb = 0.0
-            var i = 0
-            while (i < templateBytes) {
-                val x = ((pcm[p + i + 1].toInt() shl 8) or (pcm[p + i].toInt() and 0xFF)).toShort().toInt()
-                val y = ((prevAligned[prevOff + i + 1].toInt() shl 8) or (prevAligned[prevOff + i].toInt() and 0xFF)).toShort().toInt()
-                dot += x.toDouble() * y
-                ea += x.toDouble() * x
-                eb += y.toDouble() * y
-                i += 2
-            }
-            val denom = kotlin.math.sqrt(ea * eb)
-            return if (denom <= 0.0) 0.0 else dot / denom
-        }
-
-        // Coarse scan (16 bytes = 0.5 ms), then refine around the best hit.
-        var bestH = lowH
-        var bestScore = -1.0
-        var h = lowH
-        while (h <= highH) {
-            val s = score(h)
-            if (s > bestScore) {
-                bestScore = s
-                bestH = h
-            }
-            h += 16
-        }
-        var refinedH = bestH
-        var refinedScore = bestScore
-        var r = maxOf(lowH, bestH - 16)
-        while (r <= minOf(highH, bestH + 16)) {
-            val s = score(r)
-            if (s > refinedScore) {
-                refinedScore = s
-                refinedH = r
-            }
-            r += 2
-        }
-        val agrees = kotlin.math.abs(refinedH - lengthBased) <= CORRELATION_AGREEMENT_MS * BYTES_PER_MS
-        return if (refinedScore >= CORRELATION_MIN_SCORE && agrees) {
-            HeadMeasure(refinedH, "correlation(%.2f)".format(refinedScore))
-        } else {
+        val lengthBased = pcm.size.toLong() - spanBytes
+        return if (lengthBased in 1..pcm.size.toLong()) {
             HeadMeasure(lengthBased, "length")
+        } else {
+            HeadMeasure(recordedCutBytes, "recorded-fallback")
         }
-    }
-
-    private fun medianOrZero(values: List<Long>): Long {
-        if (values.isEmpty()) return 0L
-        val sorted = values.sorted()
-        return sorted[sorted.size / 2]
     }
 
     /**

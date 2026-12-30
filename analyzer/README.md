@@ -168,6 +168,43 @@ the recorded text.
 
 Output: table + `results/<run-id>/replay.json` (LOCAL-ONLY).
 
+### `qrecompute` — bundle mode: Q re-computation at the recorded seams (#129)
+
+```bash
+analyzer qrecompute --corpus <name> [--run-id ID] [--session ID] [--out DIR] [--damage-from DIR]
+```
+
+Re-evaluates the `SilenceQuality` metric on the reconstructed session PCM at
+the DEVICE's recorded cut windows — under the recorded knobs (axis k=0.65,
+c=100, margin 150 ms) and under the candidate knobs (k=0.75) — instead of
+analyzer-side re-tilings. Purely acoustic: no STT token, no network.
+
+- **Window anchor:** `sliceBytes`/`searchWindowBytes` are not recorded in
+  `session.json`; the anchor searches the #124 geometry (slice ≥ fragment
+  length, search window 10–60 %, defaults 21 s / 30 %) for the window that
+  reproduces the recorded quality block (M/min/max/X/Q) and the recorded cut
+  position `startMs_i`. Anchor rule: cut position frame-exact, M/min/max/X/Q
+  within a named tolerance, deviation per seam in the report; the tolerance
+  is calibrated/proven on the WAV sessions (exact — the upload PCM is the
+  device PCM) and sized for OGG from measured Opus variance (M/max/X 15 %,
+  min 50 %, Q 25 % + 1.0). Outside the tolerance a seam is `unanchored` and
+  keeps its recorded Q in the report — never silently guessed.
+- **Sweep output:** per seam the recorded Q, the recomputed Q at k=0.65 and
+  k=0.75, the cut offset and its k=0.75 delta (the axis changes the cut
+  position too), the forced→found switches, the per-metric deviations, and
+  an aggregate over the candidate `qualityMin` grid ({1, 5, 10, 20, 40, 80}
+  then doubling) with the corpus stitch share.
+- **Bracket:** the report computes the k-consistent `qualityMin` bracket
+  (Klammerregel): lower bound = highest Q of every proven-damaged seam at
+  k=0.75, an unanchored damaged seam entering through `Q̂ = recorded Q(0.65)
+  × r_max` (r_max from anchored, non-forced seams in `[Q/2; 2·Q]`, fallback
+  `Q ≥ 1` when that band holds < 20 seams; the seam that sets r_max is
+  named); chosen = smallest candidate strictly above the lower bound;
+  coverage outranks the cost bound. Damaged seams come from the corpus's
+  `results/*/replay.json` A/B arms (composed text ≠ bare text), or from
+  `--damage-from DIR`.
+- Output: tables + `results/<run-id>/qrecompute.json` (LOCAL-ONLY).
+
 ### `scan` — bundle mode (the #129 natural-find detector)
 
 ```bash
@@ -317,10 +354,14 @@ daily driver's real dictations become corpus material for the #129
 fragment-size sweep and future sizing studies:
 
 - Tiling: fragments in index order; every composed `upload_*` carries the
-  pre-roll in its head — cut `preRollMs` so the piece aligns with the
-  PCM-derived `startMs`/`endMs` boundaries. A bare `frag_*` upload
-  (degraded composition) is copied whole — it does NOT carry the head even
-  though `preRollMs` is recorded.
+  pre-roll in its head — cut it so the piece aligns with the PCM-derived
+  `startMs`/`endMs` boundaries. WAV cuts the recorded `preRollMs` (exact
+  there); a composed OGG upload's head is **measured** (`decoded − span`,
+  #129): Opus link pre-skip leaves the real head ~20 ms longer than the
+  truncated `preRollMs`, and cutting the record would leave ~20 ms of
+  pre-roll at the piece start and trim it off the fragment end. A bare
+  `frag_*` upload (degraded composition) is copied whole — it does NOT
+  carry the head even though `preRollMs` is recorded.
 - Format detection is **per fragment** from the `uploadFile` extension —
   never from `provider.compressAudio` (a session-start snapshot that is
   legitimately wrong in the two designed mixed-bundle cases: the OGG→WAV
@@ -332,11 +373,11 @@ fragment-size sweep and future sizing studies:
   than ±3 ms from its boundary span — is **discarded whole**. One exception
   is codec padding, not missing audio (#129, measured 2026-11-12): a decoded
   OGG piece is systematically longer than its span — **+12.8 ms** for bare
-  fragments (last Opus frame padded) and **+30.7 ms** for composed
-  `upload_*` pieces (same padding + the recorded `preRollMs` being truncated
-  to 980 ms), WAV 0 ms. An overshoot up to **40 ms** is trimmed back to the
-  span and noted; a SHORT piece is always fatal. No splicing,
-  no silence-fill; corpus material is never silently glued.
+  fragments (last Opus frame padded), WAV 0 ms; composed OGG pieces are cut
+  at their measured head and come out at their boundary span. An overshoot
+  up to **40 ms** is trimmed back to the span and noted; a SHORT piece is
+  always fatal. No splicing, no silence-fill; corpus material is never
+  silently glued.
 - Output: `wavs/<sessionId>.wav` (16 kHz mono s16le) + a manifest entry
   (class `reconstructed`, sha256, seconds — idempotent per path), so
   `analyzer run` consumes it like any corpus WAV. `--dry-run` validates
