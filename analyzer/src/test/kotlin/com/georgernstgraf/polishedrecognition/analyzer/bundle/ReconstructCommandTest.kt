@@ -241,6 +241,68 @@ class ReconstructCommandTest {
         assertThat(r.pcm!!.contentEquals(original)).isTrue()
     }
 
+    @Test
+    fun `a composed OGG piece with a truncated preRollMs starts at the fragment start (no head residue)`() {
+        assumeTrue(ffmpegAvailable)
+        val corpus = newCorpus()
+        val dir = File(corpus, "bundles/20261107-1116-headres1")
+        val uploads = File(dir, "uploads").apply { mkdirs() }
+
+        // Session PCM: fragment 0 is loud pseudo-noise; fragment 1 starts with
+        // 200 ms of silence, then more noise. The real pre-roll head is 1000 ms
+        // but the record says 980 ms (Opus link pre-skip, #129). Cutting 980
+        // leaves 20 ms of fragment 0's noise at the start of the piece — the
+        // rendered regression is that the piece's first 10 ms must be silent.
+        val totalMs = 10_000
+        val pcm = ByteArray(totalMs * 32)
+        for (i in 0 until totalMs * 32 step 2) {
+            val ms = i / 32
+            val sample = if (ms < 5000 || ms >= 5200) {
+                (((i / 2) * 7919 + 104729) % 20_000 - 10_000)
+            } else 0
+            pcm[i] = (sample and 0xFF).toByte()
+            pcm[i + 1] = ((sample shr 8) and 0xFF).toByte()
+        }
+        fun range(fromMs: Int, toMs: Int) = pcm.copyOfRange(fromMs * 32, toMs * 32)
+
+        encodeOgg(WavWriter.write(range(0, 5000), 16_000), File(uploads, "frag_000000.ogg"))
+        val composed = range(4000, 5000) + range(5000, 10000) // 1000 ms head + fragment 1
+        encodeOgg(WavWriter.write(composed, 16_000), File(uploads, "upload_000001.ogg"))
+
+        val bundle = SessionBundle("20261107-1116-headres1")
+        bundle.provider = SessionBundle.ProviderInfo(
+            sttBaseUrl = "http://x/v1/", sttModel = "m",
+            llmBaseUrl = null, llmModel = null, rawMode = false, compressAudio = true
+        )
+        val f0 = bundle.fragment(0)
+        f0.startMs = 0
+        f0.endMs = 5000
+        f0.uploadFile = "frag_000000.ogg"
+        val f1 = bundle.fragment(1)
+        f1.startMs = 5000
+        f1.endMs = 10_000
+        f1.uploadFile = "upload_000001.ogg"
+        f1.preRollMs = 980 // truncated record — real head in the upload is 1000 ms
+        f1.stitched = true
+        File(dir, "session.json").writeText(bundle.write())
+
+        val r = reconstruct(corpus).single()
+
+        assertThat(r.kind).isEqualTo(ReconstructCommand.Kind.RECONSTRUCTED)
+        assertThat(r.notes.joinToString("\n")).contains("composed OGG head measured")
+        val aligned = r.pcm!!
+        assertThat(aligned.size).isEqualTo(totalMs * 32)
+        // The first 10 ms of fragment 1 must be silence (fragment 1 starts with
+        // 200 ms of silence); the old 980-ms cut led with 20 ms of noise.
+        var sum = 0.0
+        val from = 5000 * 32
+        for (i in from until from + 10 * 32 step 2) {
+            val s = ((aligned[i + 1].toInt() shl 8) or (aligned[i].toInt() and 0xFF)).toShort().toInt()
+            sum += s.toDouble() * s
+        }
+        assertThat(kotlin.math.sqrt(sum / 160.0)).isLessThan(500.0)
+    }
+
     // --- the strict gate: incomplete bundles are discarded whole ----------
 
     @Test
