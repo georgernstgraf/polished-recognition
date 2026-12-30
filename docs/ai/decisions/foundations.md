@@ -3,7 +3,7 @@ type: Decisions
 title: Decisions — Foundations
 description: Stack, framework and platform choices the whole app rests on: manual DI, SharedPreferences storage, plain platform Views, the app shell and the test infrastructure.
 tags: [knowledge, decisions, foundations]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-30T11:30:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-30T10:26:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
 status: stable
 ---
