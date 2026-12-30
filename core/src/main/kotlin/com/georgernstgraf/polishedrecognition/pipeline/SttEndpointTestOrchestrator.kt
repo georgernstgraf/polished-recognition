@@ -101,7 +101,9 @@ class SttEndpointTestOrchestrator(
     /**
      * Runs the endpoint test for [config] with the probe files [probeWav] and
      * [probeOgg] (materialised from [SttProbeAudio] by the caller) and the
-     * conditioning sentence [prompt].
+     * conditioning sentence [prompt]. The file extensions drive the wire media
+     * type ([SttRequestRunner]), so a swapped pair is rejected before any
+     * request: [probeWav] must end in `.wav`, [probeOgg] in `.ogg`.
      */
     suspend fun run(
         config: SttProviderConfig,
@@ -109,6 +111,12 @@ class SttEndpointTestOrchestrator(
         probeOgg: File,
         prompt: String = DEFAULT_PROMPT
     ): SttEndpointTestResult {
+        require(probeWav.extension.equals("wav", ignoreCase = true)) {
+            "probeWav must be a .wav file (got ${probeWav.name})"
+        }
+        require(probeOgg.extension.equals("ogg", ignoreCase = true)) {
+            "probeOgg must be an .ogg file (got ${probeOgg.name})"
+        }
         val cells = linkedMapOf(
             CELL_RESPONSE_FORMAT_JSON to SttEndpointTestOutcome.NOT_TESTED,
             CELL_PARAM_PROMPT to SttEndpointTestOutcome.NOT_TESTED,

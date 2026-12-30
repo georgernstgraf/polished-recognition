@@ -48,6 +48,12 @@ class SttEndpointTestOrchestratorTest {
 
     private data class FakeResponse(val status: Int, val body: String)
 
+    /**
+     * This spy never reaches the runner: the orchestrator hands its own runner
+     * an own in-memory knowledge, so its `known`/`learned` recording stays
+     * empty by construction. The wire assertions are the proof; the spy records
+     * the one `rememberShape` write the orchestrator itself performs.
+     */
     private class SpyKnowledge(initial: KnownSttShape = KnownSttShape()) : SttLadderKnowledge {
         var state: KnownSttShape = initial
         val knownCalls = mutableListOf<String>()
@@ -455,4 +461,57 @@ class SttEndpointTestOrchestratorTest {
             assertThat(knowledge.state)
                 .isEqualTo(KnownSttShape(SttRequestShape.VERBOSE_JSON, promptRefused = false))
         }
+
+    @Test
+    fun `an abort on the WAV fallback keeps format_ogg refused and the other cells not tested`() =
+        runBlocking {
+            val knowledge = SpyKnowledge(
+                KnownSttShape(SttRequestShape.JSON, promptRefused = true)
+            )
+            responder = { request ->
+                if (request.fileContentType == "audio/ogg") {
+                    errorResponse()
+                } else {
+                    errorResponse(code = 401, message = "invalid api key")
+                }
+            }
+
+            val result = orchestrator(knowledge).run(config, wavFile, oggFile)
+
+            assertThat(requests).hasSize(7)
+            assertThat(requests.map { it.fileContentType }.take(6))
+                .containsExactly(
+                    "audio/ogg", "audio/ogg", "audio/ogg",
+                    "audio/ogg", "audio/ogg", "audio/ogg"
+                ).inOrder()
+            assertThat(requests.last().fileContentType).isEqualTo("audio/wav")
+            assertThat(result.cells[SttEndpointTestOrchestrator.CELL_FORMAT_OGG])
+                .isEqualTo(SttEndpointTestOutcome.REFUSED)
+            assertThat(result.cells[SttEndpointTestOrchestrator.CELL_RESPONSE_FORMAT_JSON])
+                .isEqualTo(SttEndpointTestOutcome.NOT_TESTED)
+            assertThat(result.cells[SttEndpointTestOrchestrator.CELL_PARAM_PROMPT])
+                .isEqualTo(SttEndpointTestOutcome.NOT_TESTED)
+            assertThat(result.failure).isEqualTo("AUTH")
+            assertThat(result.errorMessage).contains("invalid api key")
+            assertThat(result.acceptedFormat).isNull()
+            assertThat(result.encoding).isNull()
+            assertThat(result.transcript).isNull()
+            assertThat(result.latencyMs).isNull()
+            assertThat(knowledge.writes).isEmpty()
+            assertThat(knowledge.state)
+                .isEqualTo(KnownSttShape(SttRequestShape.JSON, promptRefused = true))
+        }
+
+    @Test
+    fun `swapped or misnamed probe files are rejected before any request`() = runBlocking {
+        val swapped = runCatching { orchestrator().run(config, oggFile, wavFile) }.exceptionOrNull()
+        assertThat(swapped).isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(swapped!!.message).contains("probeWav")
+
+        val misnamedOgg = runCatching { orchestrator().run(config, wavFile, wavFile) }.exceptionOrNull()
+        assertThat(misnamedOgg).isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(misnamedOgg!!.message).contains("probeOgg")
+
+        assertThat(requests).isEmpty()
+    }
 }
