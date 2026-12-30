@@ -1,5 +1,13 @@
 # Persistence Log
 
+## 2026-12-30 — #360 Debugging Logs: aggregated log lines, session-folder path (implemented, verified; P2: no explorer button)
+
+- **Code (`bd73373`):** new pure `:core` `pipeline/LogTimeline` (json record per file with write time, rotation-free stream and compact JSON, `.log` lines with the epoch-ms token stripped, deterministic newest-first order, cap 500 + omitted count, 1 MB bounds, 20,000-character cut; never writes or creates). `PolishedRecognitionApp.logDir` is the ONE log-folder path shared with `jsonLogger` (no `mkdirs`). The Debugging screen reads it in the background on every `onCreate` (cancelled on destroy), shows the rows in a platform `ListView` (`LogLinesListView` hands the drag back to the page `ScrollView` at the list edge; `LogLinesAdapter`; `item_log_line.xml`: fixed left time+stream, horizontal monospace line). Old viewer, `EvidenceLogs` and `EvidenceLogsTest` deleted. Explorer slot under the slider: folder path text while retention is on, moved retention-off hint while off. **P2:** pre-check at 10:55 CET found no operable phone (7T and Pixel locked/dozing, A03 not attached) → probe not run, no button scope, standalone follow-up **#362**, all three phones "not tested".
+- **Tests:** `LogTimelineTest` 15, `DebuggingActivityTest` 32, `EvidenceLogsTest` 11 deleted.
+- **Verification:** targeted green; full forced `./gradlew test lintDebug --rerun-tasks --no-build-cache --no-configuration-cache` green (`2080 tests (`:core` 478, `:app` 1545 with 12 skipped, `:analyzer` 57), no failure, lint "No issues found."`), `assembleRelease` warning-free, four docs gates green; no version bump/release.
+- **Update:** [HANDOFF.md](HANDOFF.md), [STATE.md](STATE.md), [state/settings.md](state/settings.md), [decisions/foundations.md](decisions/foundations.md), [DECISIONS.md](DECISIONS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [pitfalls/testing.md](pitfalls/testing.md), [pitfalls/device-lab.md](pitfalls/device-lab.md), counters (`decisions/index.md`, `state/index.md`, [index.md](index.md)), [docs/FEATURES.md](../FEATURES.md), `docs/help.html`, `docs/design/ui/debugging.html`, `docs/design/ui/index.html`, `docs/design/ui/README.md`.
+- **No change:** version/tag/release, screenshots/`docs/img/`, [HISTORY.md](HISTORY.md).
+
 ## 2026-12-30 — #353 tester item corrected for the shipped defaults of #355 (drift fix)
 
 - **Observation (owner question during the device check of #345, 2026-12-30):** the tester item of #353 promised "Switching response format…" on any `json`-only model. Since #355 a `json`-only model with a shipped default starts at `json`; the first request succeeds and no step runs. Every `json`-only model of the fingerprint of 2026-12-29 has a shipped default.

@@ -74,8 +74,10 @@ p{margin:0;}
 category buttons — the renamed <b>Advanced</b> and the new <b>Debugging</b> — and
 the Debugging screen with the read-only panel for the automatic fragment size
 and search window, the read-only panel for the learned STT parameters and the
-last test result, the evidence-retention slider and the read-only log viewer.
-The code in <code>app/src/main/res/layout/</code> is the truth.</p>
+last test result, the evidence-retention slider with the session-folder path
+under it (no explorer button built) and the Logs section with the aggregated
+log lines newest first. The code in <code>app/src/main/res/layout/</code> is
+the truth.</p>
 
 <label class="switch"><input type="checkbox" id="dark"> dark</label>
 <a class="back" href="index.html">← Gallery</a>
@@ -98,7 +100,7 @@ The code in <code>app/src/main/res/layout/</code> is the truth.</p>
       <p class="desc">Fragment geometry, FIFO depth, compression</p>
 
       <button data-id="category_debugging">Debugging</button>
-      <p class="desc last">Automatic fragment values, session audio retention and the log viewer</p>
+      <p class="desc last">Automatic fragment values, session audio retention and the log lines</p>
 
       <div class="divider"></div>
 
@@ -139,6 +141,12 @@ The code in <code>app/src/main/res/layout/</code> is the truth.</p>
       <p class="label">Keep session audio for diagnostics</p>
       <div class="slider" data-id="evidence_retention_slider"><span class="slider-thumb"></span></div>
       <p class="value" data-id="evidence_retention_label">1 month</p>
+      <p class="hint" data-id="debugging_session_files_path">Session files: /storage/emulated/0/Android/data/com.georgernstgraf.polishedrecognition/files/audio</p>
+      <p class="off" data-id="debugging_log_retention_off">Evidence retention is off — nothing is kept.
+      Move the slider above to keep session files.</p>
+      <p class="note">Mockup note: the explorer slot under the slider shows either the session-folder
+      path (effective retention on; no explorer button is built, Android 11+ hides this folder from
+      file managers) or the retention-off hint (effective retention off).</p>
       <p class="hint">Dictated audio is retained locally for diagnostics: the actually-uploaded
       fragments plus a session.json manifest (timestamps, statistics, transcripts, delivery)
       under files/audio, adb-readable. The slider sets how long — from no retention (nothing is
@@ -147,18 +155,16 @@ The code in <code>app/src/main/res/layout/</code> is the truth.</p>
       <div class="divider"></div>
 
       <h2>Logs</h2>
-      <p class="note">Mockup note: the retention-off hint, the empty hint, the row list and the
-      file content are mutually exclusive runtime states — they are shown together here so every
-      block is visible in one picture.</p>
-      <p class="off" data-id="debugging_log_retention_off">Evidence retention is off — nothing is kept.
-      Move the slider above to keep session files.</p>
-      <p class="empty" data-id="debugging_log_empty">No retained sessions yet.</p>
-      <div data-id="debugging_log_list">
-        <div class="row">20261229-1600-bbbbbbbb/session.json</div>
-        <div class="row">20261229-1415-aaaaaaaa/session.json</div>
+      <p class="note">Mockup note: the Logs section is independent of the retention slider and
+      always shows the aggregated log lines (newest first) or the loading / empty note. The note
+      (loading, empty, omitted-lines) is shown when it applies; the lines are shown together here
+      so every block is visible in one picture.</p>
+      <p class="note" data-id="debugging_log_note">Showing the newest 500 lines — 12 older lines left out.</p>
+      <div data-id="debugging_log_lines">
+        <div class="row"><code>12-30 06:15:35</code> <b>stt-upload</b> <code>{"attempt":1,"fragment":2,"bytes":184320,"mediaType":"audio/ogg"}</code></div>
+        <div class="row"><code>12-30 06:15:33</code> <b>ime-lifecycle</b> <code>pid=2214 onStartInputView churn=render:1 fgs:0 notify:1 breath:0</code></div>
+        <div class="row"><code>12-30 06:15:30</code> <b>stt-text</b> <code>{"text":"Hello world","language":"en"}</code></div>
       </div>
-      <p class="truncated" data-id="debugging_log_truncated">Showing the end of a large file.</p>
-      <p class="content" data-id="debugging_log_content">{"session":"newer","fragments":[ … ]}</p>
     </div>
   </screen>
 </main>

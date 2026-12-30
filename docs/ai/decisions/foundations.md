@@ -3,7 +3,7 @@ type: Decisions
 title: Decisions — Foundations
 description: Stack, framework and platform choices the whole app rests on: manual DI, SharedPreferences storage, plain platform Views, the app shell and the test infrastructure.
 tags: [knowledge, decisions, foundations]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-30T04:30:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-30T11:30:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
 status: stable
 ---
@@ -11,6 +11,39 @@ status: stable
 # Decisions — Foundations
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-30: #360 — Debugging Logs show aggregated log lines; session files via path text (P2)
+
+The Logs section of the Debugging screen shows the app's real log as lines
+instead of the evidence root's `*.json` session files (owner decision on #360).
+New pure `:core` `pipeline/LogTimeline` reads the log folder
+(`PolishedRecognitionApp.logDir`, `<externalFilesDir>/logs`, also used by
+`jsonLogger`) read-only: `*.json` records become one line each (time = file
+write time; stream = base name without rotation index; text = JSON
+re-serialized compact, raw with collapsed whitespace when invalid; >1 MB =
+one placeholder naming its size), `*.log` trace lines become one line each
+(leading epoch-ms token + one separating space stripped, otherwise file write
+time and whole trimmed line; blank lines skipped; >1 MB file ignored
+entirely). Order time desc → stream asc → text asc; at most 500 lines (only
+the newest 500 record files are read); `omittedCount` in the result drives
+the omitted-lines note; line text cut at 20,000 characters with a marker.
+The screen reads in the background on every `onCreate`
+(`CoroutineScope(SupervisorJob() + Dispatchers.Main)` + `Dispatchers.IO`),
+never writes, never creates the folder, and never depends on the retention
+slider; rows are a platform recycling `ListView` subclass
+(`LogLinesListView` hands a vertical drag at its end back to the page
+`ScrollView`), fixed left cell time+stream, sideways-scrolling monospace line.
+`pipeline/EvidenceLogs` and its test are deleted (supersedes the #348 viewer).
+**Session files:** the explorer slot under the retention slider shows the
+folder path as text while effective retention is on, the moved
+`debugging_log_retention_off` hint while it is off; **no explorer button**
+(P2: at implementation time 2026-12-30 10:55 CET no owner phone was operable
+— 7T and Pixel locked/dozing, A03 not attached — the probe did not run and
+the button scope is standalone follow-up ticket #362; body reference to #360
+only, no sub-issue link). Android 11+ is expected to hide `Android/data`
+from file managers anyway. The epic #345 stance of #348 stays: the epic's
+tester items 13–14 are corrected in place on its checklist thread, body,
+label and sub-issue table untouched.
 
 ## 2026-12-30: #358 — Debugging learned-STT-parameters panel is a thin read-only report
 
@@ -94,6 +127,8 @@ selection on a cold open; a selected file survives recreation
 listed. The slider edits stay in `SettingsDraft` (store written only by the
 Settings back-exit); the viewer rebuilds on an effective on/off flip and on
 drag end, not per drag tick.
+
+**Superseded in part by #360:** the log viewer (`EvidenceLogs`) was replaced by aggregated log lines (`LogTimeline`) and the session-folder path in the explorer slot (P2, follow-up #362).
 
 ## 2026-12-24: #333 — All toasts are Android system toasts; one line role; new Workbench placeholders
 
