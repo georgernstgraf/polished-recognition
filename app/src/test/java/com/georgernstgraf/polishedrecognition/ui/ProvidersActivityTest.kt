@@ -39,6 +39,8 @@ class ProvidersActivityTest {
     private lateinit var store: SettingsStore
     private lateinit var presets: com.georgernstgraf.polishedrecognition.config.ProviderPresetLoader
     private var server: HttpServer? = null
+
+    @Volatile
     private var serverRequests = 0
 
     private val app get() = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
@@ -538,6 +540,29 @@ class ProvidersActivityTest {
         activity.testButton().performClick()
         idle()
         assertThat(calls).isEqualTo(0)
+    }
+
+    @Test
+    fun `a preset switch without a vault token disables test stt and shows the hint`() {
+        RuntimeEnvironment.getApplication()
+            .getSharedPreferences(SettingsStore.SECRETS_PREFS_NAME, 0)
+            .edit().clear().commit()
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        val presetName = presets.sttPresetNames().first()
+        val activity = launch()
+        idle()
+        assertThat(activity.testButton().isEnabled).isTrue()
+
+        val dropdown = activity.findViewById<android.widget.AutoCompleteTextView>(R.id.stt_provider)
+        val position = (0 until dropdown.adapter.count)
+            .first { dropdown.adapter.getItem(it) == presetName }
+        dropdown.onItemClickListener!!.onItemClick(null, null, position, position.toLong())
+        idle()
+
+        assertThat(activity.field(R.id.stt_token).text.toString()).isEmpty()
+        assertThat(activity.field(R.id.stt_model).text.toString()).isEmpty()
+        assertThat(activity.testButton().isEnabled).isFalse()
+        assertThat(activity.testHint().visibility).isEqualTo(View.VISIBLE)
     }
 
     @Test

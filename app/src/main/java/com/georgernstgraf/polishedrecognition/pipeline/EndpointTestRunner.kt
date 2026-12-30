@@ -14,12 +14,18 @@ import java.util.UUID
  * its own) and deletes the probe directory in a `finally` (also on exception).
  * Each run gets its own directory below `cacheDir/stt-endpoint-test/` so two
  * runs never share probe files; the file names stay `probe.wav` and
- * `probe.ogg`.
+ * `probe.ogg`. Creating the runner deletes leftover run directories of an
+ * interrupted previous process once.
  */
 class EndpointTestRunner(
     private val orchestrator: SttEndpointTestOrchestrator,
     private val cacheDir: File
 ) {
+
+    init {
+        // A process death mid-run skips the finally: clear leftovers once.
+        File(cacheDir, ROOT_DIR_NAME).deleteRecursively()
+    }
 
     suspend fun run(config: SttProviderConfig): SttEndpointTestResult =
         withContext(Dispatchers.IO) {
