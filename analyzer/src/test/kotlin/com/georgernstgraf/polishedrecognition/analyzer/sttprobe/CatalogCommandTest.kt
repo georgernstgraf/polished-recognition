@@ -112,10 +112,12 @@ class CatalogCommandTest {
             return SttProbeCommand.execute(Args(all), seams)
         }
 
-        fun records(): List<com.google.gson.JsonObject> =
+        fun rawLines(): List<String> =
             Files.readAllLines(out.resolve("catalog.jsonl"))
                 .filter { it.isNotBlank() }
-                .map { JsonParser().parse(it).asJsonObject }
+
+        fun records(): List<com.google.gson.JsonObject> =
+            rawLines().map { JsonParser().parse(it).asJsonObject }
     }
 
     private fun happyResponder(): (RecordedRequest) -> FakeResponse = { req ->
@@ -205,7 +207,18 @@ class CatalogCommandTest {
         assertThat(first.get("httpStatus").asInt).isEqualTo(200)
         assertThat(first.get("classification").asString).isEqualTo("ok")
         assertThat(first.get("errorClass").asString).isEqualTo("none")
-        assertThat(first.get("errorText").let { it == null || it.isJsonNull }).isTrue()
+        // Python `json.dumps` parity: null-valued keys are present with literal null
+        assertThat(first.has("errorText")).isTrue()
+        assertThat(first.get("errorText").isJsonNull).isTrue()
+        assertThat(first.has("model")).isTrue()
+        assertThat(first.get("model").isJsonNull).isTrue()
+        val firstLine = h.rawLines()[0]
+        assertThat(firstLine).contains("\"model\":null")
+        assertThat(firstLine).contains("\"durationS\":null")
+        assertThat(firstLine).contains("\"errorText\":null")
+        assertThat(firstLine).contains("\"responseFields\":null")
+        assertThat(firstLine).contains("\"usageCostUsd\":null")
+        assertThat(firstLine).contains("\"controlStatus\":null")
         assertThat(first.get("costUsd").asDouble).isEqualTo(0.0)
         assertThat(first.get("costSource").asString).isEqualTo("free")
         assertThat(first.get("cumulativeCostUsd").asDouble).isEqualTo(0.0)

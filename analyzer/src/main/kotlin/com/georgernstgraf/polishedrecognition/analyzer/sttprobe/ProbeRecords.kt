@@ -14,8 +14,8 @@ import java.nio.file.StandardOpenOption
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
-/** Shared Gson without HTML escaping (the harness writes plain JSON text). */
-val PROBE_GSON: Gson = GsonBuilder().disableHtmlEscaping().create()
+/** Shared Gson without HTML escaping and with null-valued keys kept (Python `json.dumps` parity). */
+val PROBE_GSON: Gson = GsonBuilder().disableHtmlEscaping().serializeNulls().create()
 
 /** Shared pretty Gson for the local work-dir artefacts (ledger, pricing). */
 val PROBE_PRETTY_GSON: Gson = GsonBuilder().disableHtmlEscaping().setPrettyPrinting().create()

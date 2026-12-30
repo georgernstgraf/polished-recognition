@@ -123,10 +123,12 @@ class EndpointsCommandTest {
             return SttProbeCommand.execute(Args(all), seams)
         }
 
-        fun records(): List<com.google.gson.JsonObject> =
+        fun rawLines(): List<String> =
             Files.readAllLines(out.resolve("endpoints.jsonl"))
                 .filter { it.isNotBlank() }
-                .map { JsonParser().parse(it).asJsonObject }
+
+        fun records(): List<com.google.gson.JsonObject> =
+            rawLines().map { JsonParser().parse(it).asJsonObject }
     }
 
     @Test
@@ -196,7 +198,17 @@ class EndpointsCommandTest {
         assertThat(copilot.get("credentialKind").asString).isEqualTo("oauth")
         assertThat(copilot.get("note").asString)
             .isEqualTo("OAuth credential: probe skipped (control call not 200)")
-        assertThat(copilot.get("errorClass").let { it == null || it.isJsonNull }).isTrue()
+        // Python `json.dumps` parity: null-valued keys are present with literal null
+        assertThat(copilot.has("errorClass")).isTrue()
+        assertThat(copilot.get("errorClass").isJsonNull).isTrue()
+        assertThat(copilot.has("httpStatus")).isTrue()
+        assertThat(copilot.get("httpStatus").isJsonNull).isTrue()
+        assertThat(copilot.has("errorText")).isTrue()
+        assertThat(copilot.get("errorText").isJsonNull).isTrue()
+        val copilotLine = h.rawLines()[3]
+        assertThat(copilotLine).contains("\"httpStatus\":null")
+        assertThat(copilotLine).contains("\"errorClass\":null")
+        assertThat(copilotLine).contains("\"errorText\":null")
 
         // custom-provider: no base URL known
         val custom = records[4]

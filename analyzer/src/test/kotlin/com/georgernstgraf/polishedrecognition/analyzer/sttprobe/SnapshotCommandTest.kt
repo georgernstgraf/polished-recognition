@@ -2,6 +2,7 @@ package com.georgernstgraf.polishedrecognition.analyzer.sttprobe
 
 import com.georgernstgraf.polishedrecognition.analyzer.Args
 import com.google.common.truth.Truth.assertThat
+import com.google.gson.JsonParser
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -178,6 +179,34 @@ class SnapshotCommandTest {
 
         assertThat(text).doesNotContain("FAKE-SECRET-0123456789")
         assertThat(text).contains("[REDACTED]")
+    }
+
+    @Test
+    fun `engine jsonl null keys flow into the csv cells and empty top-level columns`() {
+        val h = Harness()
+        val params = JsonParser().parse("{\"a\":null,\"b\":1}").asJsonObject
+        val ledger = Ledger(h.src, 15.0)
+        ledger.append(
+            "engine.jsonl",
+            baseRecord(
+                run = "catalog", provider = "openrouter", axis = "catalog",
+                encoding = "none", params = params, cost = 0.0, costSource = "free"
+            )
+        )
+        val raw = Files.readString(h.src.resolve("engine.jsonl"))
+        assertThat(raw).contains("\"model\":null")
+        assertThat(raw).contains("\"errorText\":null")
+        assertThat(raw).contains("\"params\":{\"a\":null,\"b\":1}")
+
+        assertThat(h.run()).isEqualTo(0)
+        val cells = parseCsvLine(Files.readAllLines(h.csv)[1])
+        val index = SttProbeCommand.CSV_COLUMNS.withIndex().associate { it.value to it.index }
+        // compact sorted JSON cells keep the null key, like `json.dumps`
+        assertThat(cells[index.getValue("params")]).isEqualTo("{\"a\":null,\"b\":1}")
+        // top-level nulls still become empty columns
+        assertThat(cells[index.getValue("model")]).isEqualTo("")
+        assertThat(cells[index.getValue("errorText")]).isEqualTo("")
+        assertThat(cells[index.getValue("usageCostUsd")]).isEqualTo("")
     }
 
     @Test
