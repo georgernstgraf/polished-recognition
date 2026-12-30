@@ -3,8 +3,8 @@ type: Decisions
 title: Decisions — Build, Release and Distribution
 description: Gradle and toolchain, signing, CI, lint gates, versioning, the Play and F-Droid channels, listing assets and the repo docs.
 tags: [knowledge, decisions, build-release]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-23T20:35:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-23T20:35:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-30T17:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-30T17:00:00Z }
 sources: ["#324", "#328", "#248", "#329", "#330", "#310", "#309", "#298", "#299", "#300", "#301"]
 status: stable
 ---
@@ -12,6 +12,12 @@ status: stable
 # Decisions — Build, Release and Distribution
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-30: #330 — Play Product Requirements from 15.02.2027 (Memory Usage Optimization, DEX Code Optimization) verified: no gap, re-check February 2027
+
+- **Finding (primary sources retrieved 2026-12-30):** Play Console Help `answer/18852573` ("Preview: Memory Usage Optimization") — from **15.02.2027** apps must keep Anonymous RSS + Swap and bitmap memory within the thresholds (Android vitals daily P90 over a rolling 7-day period; mobile and tablet in scope, reported on Android 16+; lowest RAM tier 4 GB: 2 GB Foreground, 1 GB User-perceived services/Background; bitmap 200 MB services/background, 400 MB cached) — and apps with **> 10 MB DEX code** must reach at least **25 %** in each applicable metric (Obfuscation, Optimization, Shrinking; all form factors). `answer/17492799` now routes Memory/DEX to 18852573 and keeps Zero-Tap Sign-In restoration (from April 2027; N/A for this app: no user accounts/login, FAQ quote there — not in 18852573); `answer/18948494` lists the enforcement actions. `ACCESS_LOCAL_NETWORK` (25.08.2027) remains the owner point from #246, not duplicated.
+- **Decision/consequence:** No code change in #330. DEX threshold **not applicable**: release AAB at HEAD (`c65e33d`, 1.8.1/10801) has one `base/dex/classes.dex` of 1.958.460 B (≈ 1,87 MiB), far below 10 MB; R8 9.1.31 with `proguard-android-optimize.txt` and keep-only `proguard-rules.pro` produces mapping/seeds/usage artifacts (R8 full mode not disabled). Memory: no `Bitmap`/`BitmapFactory` in production code, only WebView in Help and a 602.322 B GIF asset; local `dumpsys meminfo` (Workbench on Pixel 10a Android 17: PSS 74.382 KB / RSS 220.324 KB; OnePlus 7T Android 12: PSS 35.827 KB / RSS 139.572 KB) is orientation only (phones locked, no emulator; Help/IME-RECORDING not exercisable) — Android vitals (P90, Android 16+) stays the authoritative source, console counter-check an optional owner item. **No gap, no follow-up issue.**
+- **Deadline:** normal release flow before **15.02.2027**; watch line "Re-Prüfung Februar 2027 (#330)" in `STATE.md`/`HANDOFF.md`, no new automation. No code, no version bump, no release, no `docs/FEATURES.md` sentence. Detail: [state/build-release.md](../state/build-release.md) ("#330").
 
 ## 2026-12-23: #324 — `settings-advanced-config` as the 16th screenshot state (config export/import section) and 8 dark phone store shots
 
