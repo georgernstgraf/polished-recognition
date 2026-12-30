@@ -535,7 +535,10 @@ class DebuggingActivityTest {
 
     private val sttTestedAtMs = Instant.parse("2026-12-30T09:05:00Z").toEpochMilli()
 
-    private fun successResult() = SttEndpointTestResult(
+    private fun successResult(
+        latencyMs: Long? = 120L,
+        responseFields: List<String> = listOf("language", "text")
+    ) = SttEndpointTestResult(
         cells = mapOf(
             SttEndpointTestOrchestrator.CELL_RESPONSE_FORMAT_JSON to SttEndpointTestOutcome.NOT_TESTED,
             SttEndpointTestOrchestrator.CELL_PARAM_PROMPT to SttEndpointTestOutcome.ACCEPTED,
@@ -543,9 +546,9 @@ class DebuggingActivityTest {
         ),
         acceptedFormat = "verbose_json",
         encoding = "ogg",
-        responseFields = listOf("language", "text"),
+        responseFields = responseFields,
         transcript = "hello world",
-        latencyMs = 120L,
+        latencyMs = latencyMs,
         testedAtMs = sttTestedAtMs
     )
 
@@ -624,6 +627,36 @@ class DebuggingActivityTest {
             .isEqualTo("Shipped default: verbose_json, prompt accepted")
         assertThat(activity.findViewById<View>(R.id.debugging_stt_test_none).visibility)
             .isEqualTo(View.VISIBLE)
+    }
+
+    @Test
+    fun `stt panel shows an accepted prompt as learned`() {
+        seedProvider()
+        store.rememberShape("https://a/v1/", "m", LearnedSttShape("verbose_json", false))
+        val activity = launch()
+
+        assertThat(text(activity, R.id.debugging_stt_learned_prompt))
+            .isEqualTo("Prompt: accepted (learned)")
+    }
+
+    @Test
+    fun `stt panel hides latency and fields when the success record carries none`() {
+        seedProvider()
+        store.rememberEndpointTestResult(
+            "https://a/v1/",
+            "m",
+            successResult(latencyMs = null, responseFields = emptyList())
+        )
+        val activity = launch()
+
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_test_time).visibility)
+            .isEqualTo(View.VISIBLE)
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_test_path).visibility)
+            .isEqualTo(View.VISIBLE)
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_test_latency).visibility)
+            .isEqualTo(View.GONE)
+        assertThat(activity.findViewById<View>(R.id.debugging_stt_test_fields).visibility)
+            .isEqualTo(View.GONE)
     }
 
     @Test
