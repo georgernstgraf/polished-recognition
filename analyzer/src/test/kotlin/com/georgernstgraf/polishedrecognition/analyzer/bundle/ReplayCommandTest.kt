@@ -122,6 +122,19 @@ class ReplayCommandTest {
         )
     }
 
+    /** Runs [replay] and returns the report printed to stdout. */
+    private fun replayOutput(vararg extra: String): String {
+        val original = System.out
+        val buffer = java.io.ByteArrayOutputStream()
+        try {
+            System.setOut(java.io.PrintStream(buffer, true))
+            replay(*extra)
+        } finally {
+            System.setOut(original)
+        }
+        return buffer.toString()
+    }
+
     @Test
     fun `replay sends the recorded bytes, model and prompt`() {
         val bundles = bundle()
@@ -292,7 +305,7 @@ class ReplayCommandTest {
         val bundles = bundle()
         refusePrompt = true
 
-        replay(bundles.path, "--repeat", "2", "--ab")
+        val output = replayOutput(bundles.path, "--repeat", "2", "--ab")
 
         // fragment 0: 2 unprompted requests (--repeat 2); fragment 1
         // recorded#1: the ladder walk (verbose+prompt 400 → json+prompt 400 →
@@ -336,5 +349,13 @@ class ReplayCommandTest {
         val bare = attempts.single { it.get("arm").asString == "bare" }
         assertEquals("Hallo Welt", bare.get("text").asString)
         assertFalse("UNPROMPTED-TEXT" in json)
+        // the report counts the unsent prompted arms separately from failed
+        // requests and names the real reason in its hint
+        assertTrue(output.contains("(1 request(s) failed)  (2 prompted arm(s) not sent)"))
+        assertTrue(
+            output.contains(
+                "hint: 2 prompted arm(s) were not sent because the endpoint refuses the prompt."
+            )
+        )
     }
 }

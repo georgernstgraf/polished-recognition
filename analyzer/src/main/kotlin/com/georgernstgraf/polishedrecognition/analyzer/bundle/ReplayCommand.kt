@@ -51,6 +51,9 @@ object ReplayCommand {
 
     private val gson = GsonBuilder().setPrettyPrinting().create()
 
+    /** #355: error prefix of a prompted arm the starting shape refused before sending. */
+    private const val PROMPT_NOT_SENT_PREFIX = "prompt not sent"
+
     /** 16 kHz mono s16le: 32 bytes per millisecond. */
     private val BYTES_PER_MS = FragmentPreparer.PCM_BYTES_PER_SECOND / 1000L
 
@@ -271,12 +274,6 @@ object ReplayCommand {
         // the un-prompted transcript under a prompted arm would mis-attribute
         // replay.json and the stitching A/B (#346 guarantee). Record a failed
         // attempt with its own error and send nothing.
-        // #355: a prompted arm on an endpoint+model whose starting shape
-        // refuses the prompt must not be sent — the runner would silently
-        // drop the prompt (RunResult.promptRefused stays false), and recording
-        // the un-prompted transcript under a prompted arm would mis-attribute
-        // replay.json and the stitching A/B (#346 guarantee). Record a failed
-        // attempt with its own error and send nothing.
         if (prompt != null && !pipeline.runner.startingShape(
                 pipeline.providerConfig.baseUrl,
                 pipeline.providerConfig.model
@@ -284,7 +281,7 @@ object ReplayCommand {
         ) {
             return Attempt(
                 arm, file.name, prompt, null, null, null,
-                error = "prompt not sent: refused by the learned or shipped starting shape"
+                error = "$PROMPT_NOT_SENT_PREFIX: refused by the learned or shipped starting shape"
             )
         }
         val startedAt = System.currentTimeMillis()
@@ -324,7 +321,13 @@ object ReplayCommand {
     private fun report(results: List<FragmentReplay>, skipped: Int) {
         val recorded = results.mapNotNull { r -> r.attempts.firstOrNull { it.arm.startsWith("recorded") }?.let { r to it } }
         val identical = recorded.count { (r, a) -> a.text != null && a.text.trim() == r.recorded?.trim() }
-        val failed = results.sumOf { r -> r.attempts.count { it.error != null } }
+        val allAttempts = results.flatMap { it.attempts }
+        // #355: a "prompt not sent" arm never reached the network — count it
+        // separately from failed requests and give it its own hint.
+        val promptNotSent = allAttempts.count { it.error?.startsWith(PROMPT_NOT_SENT_PREFIX) == true }
+        val failed = allAttempts.count {
+            it.error != null && it.error?.startsWith(PROMPT_NOT_SENT_PREFIX) != true
+        }
 
         println("replayed ${results.size} fragments (${skipped} skipped: no sttRaw/upload)")
         println()
@@ -343,12 +346,19 @@ object ReplayCommand {
         }
         println()
         println("identical to the recorded text: $identical/${recorded.size}" +
-            (if (failed > 0) "  ($failed request(s) failed)" else ""))
+            (if (failed > 0) "  ($failed request(s) failed)" else "") +
+            (if (promptNotSent > 0) "  ($promptNotSent prompted arm(s) not sent)" else ""))
         if (failed > 0) {
             println(
                 "  hint: HTTP 400 usually means the endpoint no longer accepts the " +
                     "RECORDED model name (a bundle keeps the model it was sent with) — " +
                     "re-run with --model <current>, or --stt-url <current endpoint>."
+            )
+        }
+        if (promptNotSent > 0) {
+            println(
+                "  hint: $promptNotSent prompted arm(s) were not sent because the " +
+                    "endpoint refuses the prompt."
             )
         }
 
