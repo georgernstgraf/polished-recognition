@@ -3,7 +3,7 @@ type: Decisions
 title: Decisions — Foundations
 description: Stack, framework and platform choices the whole app rests on: manual DI, SharedPreferences storage, plain platform Views, the app shell and the test infrastructure.
 tags: [knowledge, decisions, foundations]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-30T00:25:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
 status: stable
 ---
@@ -20,10 +20,12 @@ their measured basis: the active `SttProviderProfile` key (normalised STT
 endpoint, model, encoding), per setting the mode (auto or manual), the value
 auto resolves to now (also under a manual override), and the basis (samples,
 the fit `t(S) = a + b·S`, encode rate, search percentage, seam counters since
-the last step). **`SttFragmentSizer` gets one side-effect-free
+the last step). **`SttFragmentSizer` gets one
 `resolve(): SizerSnapshot`** (one store read: provider, media type, profile,
 fit, effective encode rate + measured flag, overrides, seam window,
-current/due/automatic search percentage, automatic slice) plus `mediaType()`
+current/due/automatic search percentage, automatic slice) that is
+side-effect-free except for the store's existing one-time migration of the
+pre-#124 slice-override key on its first read, plus `mediaType()`
 as the single source of `"audio/ogg"`/`"audio/wav"`; the panel calls only
 `resolve()` and writes nothing. **`sliceSeconds()` and `searchPercent()` keep
 today's behavior exactly** (`searchPercent()` the persisting entry; both share
