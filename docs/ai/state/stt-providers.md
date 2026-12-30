@@ -3,15 +3,33 @@ type: State
 title: Project State — STT, LLM and Providers
 description: Failure classification, uploads, provider behaviour.
 tags: [knowledge, state, stt-providers]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-30T00:25:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-30T01:20:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-29T23:18:00Z }
-sources: ["#206", "#153", "#224", "#215", "#337", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355", "#353"]
+sources: ["#206", "#153", "#224", "#215", "#337", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355", "#353", "#354"]
 status: stable
 ---
 
 # Project State — STT, LLM and Providers
 
 Moved out of `STATE.md` in #206; sections are verbatim, newest first. The current status line, focus and pending items stay in `STATE.md`.
+
+## #354 — Endpoint test 1: `:core` orchestrator finds the best request shape through the app's own ladder (2026-12-30, implemented)
+
+- **Code:** new pure-JVM `pipeline/SttEndpointTestOrchestrator` (+ `SttEndpointTestResult`, `SttEndpointTestOutcome` `accepted`/`refused`/`not_tested`, cell-name constants): `run(config, probeWav, probeOgg, prompt = DEFAULT_PROMPT)` walks OGG first then WAV, starting at `SttRequestShape(verbose_json, prompt = true)`, sending each rung through its OWN `SttRequestRunner` (`logger = null`, `onCompletion = null`) with the new optional `pinnedShape` parameter. A rung counts refused only on `SttLadderPolicy.isRefusal(httpCode, failure)` (HTTP 400 `TERMINAL`), is repeated once (a spurious 400 confirmed away), then stepped by `SttLadderPolicy.next`; any other failure aborts at once (`SttRequestException.failure` + message, no repeat, no other encoding); request budget ≤ 2 × 3 rungs × 2 encodings = 12. On success it calls `SttLadderKnowledge.rememberShape(baseUrl, model, LearnedSttShape(format, promptRefused))` once (both dimensions, also after a WAV-only success); total failure and abort write nothing; the app knowledge is never read during the walk. New `SttLadderKnowledge.rememberShape` has no default body; implemented by `InMemorySttLadderKnowledge` (replace), `SettingsStore` (one `rememberLadderEntry` write replacing both stored fields) and the runner test double. New `pipeline/SttProbeAudio` reads the probe through the class loader from resources packaged by `core/build.gradle.kts` `processResources` out of the ONE committed `scripts/stt-probe/audio/probe.{wav,ogg}` (no second copy, configuration-cache safe). `SttLadderPolicy.isRefusal` extracted and used by `next` and the orchestrator. `SttRequestRunner.run` gains last defaulted parameter `pinnedShape: SttRequestShape? = null`: when set, exactly that shape is sent (format from the shape; prompt only when `shape.prompt`, else a passed prompt is dropped), `startingShape` is not consulted (learned knowledge and shipped defaults bypassed), the ladder decision is skipped and no knowledge is written; `null` keeps #355 behaviour.
+- **Result record schema (`SttEndpointTestResult`, Gson-serialisable; nullable fields omitted when null):**
+  - `cells`: object mapping the harness cell names to `"accepted" | "refused" | "not_tested"` — keys `response_format_json`, `param_prompt`, `format_ogg`.
+  - `acceptedFormat`: `"verbose_json" | "json"` (null on failure/abort).
+  - `encoding`: `"ogg" | "wav"` (null on failure/abort).
+  - `responseFields`: sorted array of the fields the app sees after parsing (`["language","text"]` when `language` came back, `["text"]` otherwise; `[]` on failure/abort).
+  - `transcript`: accepted transcript string (null on failure/abort).
+  - `latencyMs`: `receivedAtMs − sentAtMs` of the successful request alone (null on failure/abort).
+  - `testedAtMs`: wall-clock ms at record creation (`nowMs`).
+  - `failure`: `SttFailure` name of the abort/total failure, e.g. `"TERMINAL"`, `"AUTH"` (null on success).
+  - `errorMessage`: classified message (`SttRequestException.message`, provider sentence included) (null on success).
+  - **Cell mapping:** rung 1 (`verbose_json`) accepted → `not_tested`/`accepted`/`accepted`; rung 2 (`json`) accepted → `accepted`/`accepted`/`accepted`; rung 3 (`json`, no prompt) accepted → `accepted`/`refused`/`accepted`; a WAV-only success keeps its rung row with `format_ogg = refused`; total failure → all three `refused`; abort → `not_tested` except confirmed refusals (only `format_ogg` when the OGG walk was exhausted before the abort in WAV).
+- **Tests:** new core `SttEndpointTestOrchestratorTest` 10 (acceptance 1–10: verbose first request, json-only 3 requests, prompt refused 5 requests, OGG refused + WAV accepted 7 requests/cells/filenames, spurious 400 confirmed away + latency from second request, total failure 12 requests + all cells refused + spy untouched, 401 abort after 1 request + abort row all `not_tested`, learned knowledge ignored and `known()`/`learned()` never called, replace both dimensions in one `rememberShape` write); new core `SttProbeAudioTest` 1 (SHA-256 of resources == committed files == README hex, sizes 395842/33497); `SttLadderPolicyTest` 49 (+1 `isRefusal` table); `SttRequestRunnerTest` 91 (+4 pinned shape: 400 one request/no write, 200 success/no write, `null` keeps the ladder, pinned verbose_json+prompt beats learned json + shipped json/prompt-refusing default in both dimensions without reading `known()`); app new `SttEndpointTestProfileTest` 3 (Robolectric + real `SettingsStore`: success writes the learned shape and leaves `sttProfile(..., "audio/wav" | "audio/ogg")` null; total failure leaves knowledge untouched; pre-existing json + prompt refusal replaced in both dimensions with one `rememberShape` call).
+- **Verification:** `:core:processResources` lists `probe.wav` (395842) and `probe.ogg` (33497); configuration-cache run reused; `:app:assembleDebug` APK lists both under `com/georgernstgraf/polishedrecognition/stt-probe/`; targeted forced core run green (orchestrator 10, probe 1, runner 91, policy 49); targeted forced app run green (`SttEndpointTestProfileTest` 3); full forced `test lintDebug` green (`:core` 472, `:app` 1487/12 skipped, `:analyzer` 57; lint "No issues found."); four docs gates green; pre-push green; no ADB/device step here (orchestrator owns it).
+- **Decisions:** #354 AFK decisions 1–10 + amendment of 6 (one committed probe packaged by `:core`; OGG first; one `rememberShape` replace on success only; response fields app-visible sorted; prompt constant `"The quick brown fox jumps over the lazy dog."`; optional pinned shape parameter; refusal = `isRefusal` only; cells table; write after WAV-only success; no evidence records).
 
 ## #353 — Ladder 3: ladder steps in the IME and the bottom-rung hint (2026-12-30, implemented, verified)
 

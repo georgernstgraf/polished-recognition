@@ -3,15 +3,21 @@ type: Decisions
 title: Decisions — STT, LLM and Providers
 description: Endpoint configuration, model listing, prompts, failure classification, retries, uploads, language handling and latency.
 tags: [knowledge, decisions, stt-providers]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-30T00:25:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-30T01:20:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-29T06:40:00Z }
-sources: ["#206", "#214", "#224", "#278", "#215", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355", "#353"]
+sources: ["#206", "#214", "#224", "#278", "#215", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355", "#353", "#354"]
 status: stable
 ---
 
 # Decisions — STT, LLM and Providers
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-30: #354 — endpoint test orchestrator in `:core` (one request path, pinned shape replaces learned shape)
+
+- **Choice.** A pure-JVM `SttEndpointTestOrchestrator` finds the best request shape for one endpoint+model through the app's own request path (`SttRequestRunner`, never a second path): it walks OGG first then WAV from `SttRequestShape(verbose_json, prompt = true)`, ignoring learned knowledge and shipped defaults; each rung is sent with the new optional `SttRequestRunner.run` parameter `pinnedShape: SttRequestShape? = null` (when set, exactly that shape goes on the wire — format from the shape, prompt only when `shape.prompt` — `startingShape` is not consulted, the ladder decision is skipped and no knowledge is written; `null` keeps #355 behaviour). A rung is refused only on the shared predicate `SttLadderPolicy.isRefusal(httpCode, failure)` (HTTP 400 `TERMINAL`), repeated once (spurious 400 confirmed away), then stepped by `SttLadderPolicy.next`; any other failure aborts the whole test at once with its `SttFailure` + message. On success it calls `SttLadderKnowledge.rememberShape(baseUrl, model, LearnedSttShape(format, promptRefused))` once — replacing BOTH dimensions in one write, also after a WAV-only success; the method has no default body because a merging default could never clear a stored prompt refusal. On total failure/abort nothing is written. `SttEndpointTestResult` records `cells` (`response_format_json`, `param_prompt`, `format_ogg`: `accepted`/`refused`/`not_tested`), `acceptedFormat`, `encoding`, sorted `responseFields`, `transcript`, `latencyMs` (successful request alone), `testedAtMs`, `failure`, `errorMessage`. The prompt sentence is the `:core` constant `"The quick brown fox jumps over the lazy dog."` (overridable). The single committed probe (`scripts/stt-probe/audio/probe.{wav,ogg}`) is packaged as a `:core` Java resource by `processResources` and read through the class loader via `SttProbeAudio`; no second committed copy. The orchestrator's own runner has `logger = null` and `onCompletion = null` (no evidence record, no latency profile sample).
+- **Reason.** The endpoint test must test the real request path with the real ladder semantics, and the learned knowledge must be replaced from the test result only on a confirmed success; pinning the shape keeps one additive runner API change and avoids a scratch knowledge object.
+- **Tradeoff / known limit.** A prompt refusal costs 5 requests (rungs 1 and 2 refused twice, rung 3 accepted) because the ladder is format-first; a WAV-only success still learns the shape (encoding is not a learned dimension) while `format_ogg` stays `refused` in the result; the endpoint test is the second, deliberate writer of `SttLadderKnowledge` beside the runner. No UI (#357), no other axes, no user-visible change.
 
 ## 2026-12-30: #353 — ladder steps in the IME, bottom-rung hint
 
