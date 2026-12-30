@@ -3,8 +3,8 @@ type: Architecture
 title: Architecture
 description: Living structural map of the app — modules, surfaces, and data flows.
 tags: [knowledge, architecture]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-30T11:43:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-30T11:43:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-30T13:05:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-30T13:05:00Z }
 sources: ["#315"]
 status: stable
 ---
@@ -25,7 +25,7 @@ Three Gradle modules; **zero drift** — `:analyzer` compiles the REAL productio
 | Module | Type | Content |
 |--------|------|---------|
 | `:app` | Android application | The IME/service/UI + Android-bound pieces (recorder, OpusOggTranscoder, SettingsStore, OpenAiChatApiService). Depends on `:core`. |
-| `:core` | Kotlin-JVM library | The transcription/audio/API core, package names UNCHANGED: `audio/` (SilenceQuality, PcmConditioner, SeamPolicy, SeamOverlap, WavAssembler, WavChunker, WavReader, WavWriter, WavPcm, AudioDuration, FragmentPreparer, PcmSource, AudioTranscoder), `pipeline/` (RotatingJsonLogger, SessionBundle, FragmentJournal + SessionDirTime (#182), FragmentTranscriber, SttRequestRunner, AudioEvidenceStore, LogTimeline (#360), PipelineOutcome, CoreLog, CoreOs, **LoopMask** — the #122/#129 loop-mask port, #123's production loop-guard core, **EchoTrim** — the extracted #117 echo-trim, **JournalReplay** — the #185 recovery re-run), `api/` (OpenAiSttApiService + dto), `config/` (SttProviderConfig). Pure JVM by contract: no `android.*`/`androidx.*`; platform Log/Process behind the `CoreLog`/`CoreOs` shims. |
+| `:core` | Kotlin-JVM library | The transcription/audio/API core, package names UNCHANGED: `audio/` (SilenceQuality, PcmConditioner, SeamPolicy, SeamOverlap, WavAssembler, WavChunker, WavReader, WavWriter, WavPcm, AudioDuration, FragmentPreparer, PcmSource, AudioTranscoder), `pipeline/` (RotatingJsonLogger — #361 sweeps record files above the rotation depth at creation, SessionBundle, FragmentJournal + SessionDirTime (#182), FragmentTranscriber, SttRequestRunner, AudioEvidenceStore, LogTimeline (#360), PipelineOutcome, CoreLog, CoreOs, **LoopMask** — the #122/#129 loop-mask port, #123's production loop-guard core, **EchoTrim** — the extracted #117 echo-trim, **JournalReplay** — the #185 recovery re-run), `api/` (OpenAiSttApiService + dto), `config/` (SttProviderConfig). Pure JVM by contract: no `android.*`/`androidx.*`; platform Log/Process behind the `CoreLog`/`CoreOs` shims. |
 | `:analyzer` | Kotlin-JVM application | The PC-side corpus-first analysis CLI (`analyzer/README.md` is canonical for its commands + corpus convention): `analysis/` (the #122/#129 analysis-core port: seam attribution, cleanliness, stats, reliability filter), `corpus/` (manifest convention, `run`, `pull`), `bundle/` (`scan`, `report`, `reconstruct` (#149 — post-#142 bundles → continuous session WAVs; strict whole-bundle discard gate; per-fragment format detection; OGG via ffmpeg), session.json read DTOs — round-trip-guarded), `compare/`. Kotlin 2.2.10 pinned in the root build (AGP 9.1.1's built-in version); Java-21 toolchain in every module. |
 
 ## Components

@@ -3,14 +3,20 @@ type: Decisions
 title: Decisions — Foundations
 description: Stack, framework and platform choices the whole app rests on: manual DI, SharedPreferences storage, plain platform Views, the app shell and the test infrastructure.
 tags: [knowledge, decisions, foundations]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-30T10:26:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-21T17:00:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-30T13:05:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-30T13:05:00Z }
 status: stable
 ---
 
 # Decisions — Foundations
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-30: #361 — rotation-depth sweep at logger creation, generic without a stream allowlist
+
+- The logger deletes every `<stream>_<i>.json` whose index `i` lies above its own `maxCount` once, in the `init` block (`sweepOrphanRotationFiles`). The rule is **generic in the stream name** — retired streams (for example `stt-shadow`, removed in #143) lose only their files above the depth, never the rotation window itself. This resolves the tension between the issue's goal ("every `<stream>_<i>.json` above the depth") and its non-goal ("the last rotation files of retired streams stay"): the non-goal covers the within-depth files, which the sweep keeps.
+- Suffix parsing is numeric: leading zeros count numerically (`x_033.json` = 33, deleted at depth 32); a pure digit suffix too large for a `Long` counts as above the depth and is deleted; anything else (non-numeric suffix, uppercase extension, empty stream prefix) stays untouched.
+- Best-effort by contract: the sweep never throws and never breaks logging; `log()` behavior, depth and record format are unchanged.
 
 ## 2026-12-30: #360 — Debugging Logs show aggregated log lines; session files via path text (P2)
 

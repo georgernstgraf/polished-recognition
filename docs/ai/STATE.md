@@ -3,13 +3,15 @@ type: State
 title: Project State
 description: Current project status and pointers to the open threads.
 tags: [knowledge, state]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-30T11:43:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-30T11:43:00Z }
+generated: { by: opencode/knowledge-persistence, at: 2026-12-30T13:05:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-30T13:05:00Z }
 sources: ["#358", "#357", "#359", "#354", "#353", "#355", "#351", "#350", "#352", "#348", "#349", "#346", "#347", "#345", "#344", "#332", "#337", "#342", "#339", "#341", "#338", "#335", "#334", "#333", "#319", "#331", "#324", "#328", "#248", "#329", "#330", "#327", "#322", "#325", "#317", "#323", "#316", "#315", "#314", "#312", "#310", "#215", "#311", "#309", "#308", "#307", "#298", "#302", "#303", "#304", "#305", "#156", "#237"]
 status: stable
 ---
 
 # Project State
+
+**#361 — RotatingJsonLogger: delete leftover record files above the current rotation depth: IMPLEMENTED, verified and CLOSED (closing; autonomously closable — no user-visible behavior, no tester checklist, no `owner-verdict`; commit `67ae36d` + the closing knowledge commit).** At logger creation the `init` block sweeps every `<stream>_<i>.json` whose numeric index lies above the logger's depth (generic, no stream allowlist; leading zeros numeric, digit-suffix overflow counts as above the depth, other shapes stay; best-effort, never throws). `RotatingJsonLoggerTest` 7 → 13; full forced suite green in the pre-push hook (2089 tests, 0 failures, lint "No issues found."); release installed on 7T (`13:00:53`) and Pixel 10a (`13:00:43`), A03 not attached; takes effect at the phones' next app start. Detail: [decisions/foundations.md](decisions/foundations.md) (2026-12-30 #361).
 
 **#360 — Debugging screen: aggregated log lines newest first with sideways scroll; session files via a folder path (standalone, not part of #345): IMPLEMENTED, verified and CLOSED (closing; code review approved in round 3 after fix rounds for B1/B2 and B3; the issue carries `owner-verdict` and awaits the owner's device check; closing commits `c980efc`, `8a5456c`, `686408d` + the closing knowledge commit).** The Logs section shows the app's log as lines (new pure `:core` `LogTimeline`: one line per `*.json` record and per `*.log` lifecycle line, cap 500 with omitted note, 20k cut, 1 MB bounds, deterministic order; background read on every open via `PolishedRecognitionApp.logDir`, independent of retention, writes nothing; platform `ListView` `LogLinesListView` with edge hand-off to the page `ScrollView`, `LogLinesAdapter`, `item_log_line.xml`). The old session-file list, tail view, `EvidenceLogs` and `EvidenceLogsTest` are deleted. **P2 branch** (operability pre-check 2026-12-30 10:55 CET: `f6de166c` `deviceLocked=1`/`mWakefulness=Dozing`, `68251JEA307489` `deviceLocked=1`/`mWakefulness=Dozing`, `R7SRB06XF5K` not attached — no operable owner phone): probe not run, no explorer button scope, the explorer slot shows the folder path text (`debugging_session_files_path`) while retention is on and the retention-off hint while off; standalone follow-up ticket **#362** for the button (body reference to #360 only, no sub-issue link); all three phones "not tested". Tests: `LogTimelineTest` 16, `DebuggingActivityTest` 34. Detail: [state/settings.md](state/settings.md) ("#360"), decision: [decisions/foundations.md](decisions/foundations.md) (2026-12-30 #360), pitfalls: [pitfalls/testing.md](pitfalls/testing.md), [pitfalls/device-lab.md](pitfalls/device-lab.md).
 
