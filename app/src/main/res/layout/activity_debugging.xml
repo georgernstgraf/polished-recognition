@@ -6,10 +6,13 @@
      basis sits under the heading, before the evidence slider. #358: the
      read-only panel for the learned STT parameters, the shipped default and
      the last endpoint test result sits between the geometry panel and the
-     evidence slider. #360: the session-file list and its tail view are
-     replaced by the folder path in the explorer slot under the slider (P2:
-     no explorer button) and the Logs section shows the aggregated log lines
-     newest first. -->
+     evidence slider. #360: the old session-file list and its tail view are
+     gone and the Logs section shows the aggregated log lines newest first.
+     #362: the explorer slot under the slider carries the file-manager button
+     `debugging_open_session_files`; the folder path
+     `debugging_session_files_path` stays as the fallback when no file
+     manager resolves the folder link (or the launch failed), and the
+     retention-off hint shows while retention is off. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/debugging_root"

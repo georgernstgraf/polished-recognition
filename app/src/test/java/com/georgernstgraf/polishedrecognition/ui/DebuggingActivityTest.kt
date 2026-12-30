@@ -566,6 +566,53 @@ class DebuggingActivityTest {
         assertThat(path.text.toString()).isEqualTo(pathText())
         assertThat(prefFiles()).isEqualTo(filesBefore)
         assertThat(audioRoot().exists()).isFalse()
+
+        // #362 (N3): the launch failure sticks across retention flips.
+        val slider = activity.findViewById<SeekBar>(R.id.evidence_retention_slider)
+        val hint = activity.findViewById<TextView>(R.id.debugging_log_retention_off)
+        slider.progress = 0
+        assertThat(hint.visibility).isEqualTo(View.VISIBLE)
+        assertThat(button.visibility).isEqualTo(View.GONE)
+        assertThat(path.visibility).isEqualTo(View.GONE)
+        slider.progress = 9
+        assertThat(hint.visibility).isEqualTo(View.GONE)
+        assertThat(button.visibility).isEqualTo(View.GONE)
+        assertThat(path.visibility).isEqualTo(View.VISIBLE)
+        assertThat(path.text.toString()).isEqualTo(pathText())
+    }
+
+    @Test
+    fun `the session-files intent builder builds the primary directory VIEW intent`() {
+        val external = File(app.getExternalFilesDir(null), "session-intent-test")
+        val root = File(external, "audio")
+
+        val intent = DebuggingActivity.buildSessionFilesIntent(root, external, app.packageName)
+
+        assertThat(intent).isNotNull()
+        assertThat(intent!!.action).isEqualTo(Intent.ACTION_VIEW)
+        assertThat(intent.type).isEqualTo("vnd.android.document/directory")
+        assertThat(intent.data).isEqualTo(
+            DocumentsContract.buildDocumentUri(
+                "com.android.externalstorage.documents",
+                "primary:Android/data/${app.packageName}/files/audio"
+            )
+        )
+    }
+
+    @Test
+    fun `the session-files intent builder returns null without external storage`() {
+        val root = File(app.filesDir, "audio")
+
+        assertThat(DebuggingActivity.buildSessionFilesIntent(root, null, app.packageName)).isNull()
+    }
+
+    @Test
+    fun `the session-files intent builder returns null when the root is not under the external folder`() {
+        val external = File(app.getExternalFilesDir(null), "session-intent-other")
+        val root = File(app.filesDir, "audio")
+
+        assertThat(DebuggingActivity.buildSessionFilesIntent(root, external, app.packageName))
+            .isNull()
     }
 
     @Test

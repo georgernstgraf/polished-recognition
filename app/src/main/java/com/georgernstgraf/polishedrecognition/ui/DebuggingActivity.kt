@@ -22,6 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.ZoneId
 import java.util.Locale
 
@@ -174,13 +175,7 @@ class DebuggingActivity : Activity() {
      */
     private fun sessionFilesIntent(): Intent? {
         val root = (application as PolishedRecognitionApp).audioEvidenceStore.rootDir
-        val external = getExternalFilesDir(null) ?: return null
-        if (root.parentFile?.canonicalPath != external.canonicalPath) return null
-        val uri = DocumentsContract.buildDocumentUri(
-            "com.android.externalstorage.documents",
-            "primary:Android/data/$packageName/files/${root.name}"
-        )
-        return Intent(Intent.ACTION_VIEW).setDataAndType(uri, "vnd.android.document/directory")
+        return buildSessionFilesIntent(root, getExternalFilesDir(null), packageName)
     }
 
     /** #362: the only resolver guard — no allow/deny list, no package pin. */
@@ -452,5 +447,26 @@ class DebuggingActivity : Activity() {
         private const val TAG = "DebuggingActivity"
         /** #362: test seam for the directory-intent resolution; `null` in production. */
         internal var testDirectoryResolvable: ((Intent) -> Boolean)? = null
+
+        /**
+         * #362: pure builder of the DocumentsUI directory link to the session
+         * folder (`files/audio`). Returns `null` when there is no external app
+         * folder or the root is not directly under it (the `filesDir` fallback
+         * of `PolishedRecognitionApp.audioEvidenceStore` cannot be addressed
+         * by the `primary:` URI). No grant flags.
+         */
+        internal fun buildSessionFilesIntent(
+            root: File,
+            external: File?,
+            packageName: String,
+        ): Intent? {
+            if (external == null) return null
+            if (root.parentFile?.canonicalPath != external.canonicalPath) return null
+            val uri = DocumentsContract.buildDocumentUri(
+                "com.android.externalstorage.documents",
+                "primary:Android/data/$packageName/files/${root.name}"
+            )
+            return Intent(Intent.ACTION_VIEW).setDataAndType(uri, "vnd.android.document/directory")
+        }
     }
 }
