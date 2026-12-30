@@ -543,6 +543,32 @@ class ProvidersActivityTest {
     }
 
     @Test
+    fun `a url focus loss without editing refreshes the button after the silenced token refill`() {
+        RuntimeEnvironment.getApplication()
+            .getSharedPreferences(SettingsStore.SECRETS_PREFS_NAME, 0)
+            .edit().clear().commit()
+        prefs().edit().putString("stt_provider", STT_SEED).commit()
+        // The displayed token is blank (draft wins); the vault holds the
+        // seed endpoint's token, so the focus-loss refill is the only change.
+        SettingsDraft.sttToken = ""
+        val activity = launch()
+        idle()
+        assertThat(activity.field(R.id.stt_token).text.toString()).isEmpty()
+        assertThat(activity.testButton().isEnabled).isFalse()
+        assertThat(activity.testHint().visibility).isEqualTo(View.VISIBLE)
+
+        activity.field(R.id.stt_url).requestFocus()
+        idle()
+        // Moving focus away without editing triggers the silenced refill.
+        activity.field(R.id.stt_model).requestFocus()
+        idle()
+
+        assertThat(activity.field(R.id.stt_token).text.toString()).isEqualTo("t")
+        assertThat(activity.testButton().isEnabled).isTrue()
+        assertThat(activity.testHint().visibility).isEqualTo(View.GONE)
+    }
+
+    @Test
     fun `a preset switch without a vault token disables test stt and shows the hint`() {
         RuntimeEnvironment.getApplication()
             .getSharedPreferences(SettingsStore.SECRETS_PREFS_NAME, 0)
