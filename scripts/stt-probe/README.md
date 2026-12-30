@@ -163,6 +163,13 @@ malformed baseline, unknown provider).
 
 ## Drift diff
 
+> **Scheduled path since #356/#363:** the weekly drift sweep runs as
+> `analyzer drift` in the `:analyzer` module (Kotlin, shared probe engine in
+> `analyzer/.../analyzer/sttprobe/`, documented in `analyzer/README.md`). The
+> Python harness below stays in place and green until its retirement sub-issue
+> (#356 S6); `fingerprint --diff` and `analyzer drift` share the same #347
+> fingerprint contract.
+
 `fingerprint --diff --out <fresh-dir>` measures the baseline cells in the
 chosen scope with the committed probe (`audio/probe.wav` and
 `audio/probe.ogg`; no `<out>/audio` fixtures are needed — only temporary work

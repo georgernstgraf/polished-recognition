@@ -346,6 +346,111 @@ fragment-size sweep and future sizing studies:
 
 Typical pipeline: `pull` → `reconstruct` → `run` (the fragment-size sweep).
 
+### `drift` — weekly STT drift sweep (#356/#363)
+
+```bash
+analyzer drift [--repo DIR] [--weekday mon] [--today YYYY-MM-DD] \
+    [--budget-usd 5.0] [--endpoint openrouter,groq,opencode] \
+    [--baseline FILE] [--auth-file FILE] [--timeout 120] \
+    [--gh GH] [--git GIT]
+```
+
+Step 0 of the weekly merged janitor/triage automation: it compares live
+provider behaviour against the committed fingerprint baseline
+(`scripts/stt-probe/fingerprint.tsv`, 831 keys) and keeps **at most one open
+`STT drift ` issue** in the repository. It commits nothing, writes nothing
+into the repository, updates no fingerprint, adds no label and closes
+nothing. The Kotlin implementation lives in `analyzer/.../analyzer/drift/`
+(`Fingerprint`, `DriftDiff`, `DriftMeasure`, `DriftIssue`, `DriftCommand`);
+the shared probe engine (`Providers`, `Auth`, `ProbeHttp`, `ProbeRecords`,
+`Fixtures`, `MatrixCells`) lives in `analyzer/.../analyzer/sttprobe/` and is
+the base for the remaining `analyzer stt-probe` subcommands (#356 S2–S6).
+
+Flags and defaults:
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--repo DIR` | `user.dir` | repository clone for the gates and the `gh` calls |
+| `--weekday DAY` | `mon` (env `DRIFT_WEEKDAY`) | weekday gate; `mon`/`tue`/… or a full day name; overridable at wiring |
+| `--today YYYY-MM-DD` | local date | date override (tests, dry weekday checks) |
+| `--budget-usd N` | **5.0** | per-run cap of the fresh ledger (5.0 USD, owner decision F2) |
+| `--endpoint LIST` | `openrouter,groq,opencode` | scope of the baseline keys (824 keys / 224 app-relevant); the 7 other `endpoint_existence` keys stay out |
+| `--baseline FILE` | `<repo>/scripts/stt-probe/fingerprint.tsv` | committed fingerprint baseline |
+| `--auth-file FILE` | `~/.local/share/opencode/auth.json` | runtime credentials (`key` else `access`; `refresh` is never used) |
+| `--timeout S` | `120` | per-request timeout (the control call and the catalog fetch use 30 s) |
+| `--gh BIN` / `--git BIN` | `gh` / `git` | binaries for the issue handling and the dirty-clone gate |
+
+Gates, in order (before any network, credential or `gh` access):
+
+1. **Weekday gate** — local date (`--today` overrides); a different weekday
+   prints `drift: skipped (not the selected weekday Mon)`.
+2. **Dirty-clone gate** — read-only `git -C <repo> status --porcelain` and
+   `git -C <repo> rev-list origin/main..HEAD`; anything local or unpushed
+   prints `drift: skipped (clone not clean)`.
+3. A fresh temp work directory is created per run under
+   `/tmp/opencode-<user>` (else `java.io.tmpdir`), holds the ledger, pricing
+   table, `fingerprint.jsonl`/`limits.jsonl` and the generated fixtures, and
+   is deleted in `finally`.
+
+Measurement and diff (port of the #347 harness `LiveMeasure`/`diff_fingerprints`):
+
+- The scope is measured serially (C=1) with the committed speech probe
+  (`scripts/stt-probe/audio/probe.{wav,ogg}` via `SttProbeAudio`): provider
+  `endpoint_existence` probes (OAuth single-shot: control GET, invalid POST
+  only after a 200 control), the `error_unknown_model` cell on a 3 s slice,
+  the `limit_duration_bound` (300 s OGG via ffmpeg) and `limit_bytes_bound`
+  (25 MiB WAV) probes and the 15 matrix axes; OpenRouter's derived
+  `response_format` rule applies to `format_ogg`/`error_bad_format`. API-key
+  requests retry HTTP 429 up to twice (Retry-After clamped 1..60 s).
+- Catalog-first: the free OpenRouter `GET /models?output_modalities=transcription`
+  snapshot fills `<work>/pricing.json` before measuring (best effort; without
+  it the `$0.01/s` fallback applies and the cap stops the run).
+- Every differing cell is re-measured **once**: equal to the fresh value =
+  confirmed change, equal to the baseline = transient (not reported), anything
+  else = unstable (infrastructure error). Credential failures on a previously
+  working provider, `not measured (...)` cells, network errors and missing
+  cells are infrastructure problems, never a provider change.
+- Issue title: `STT drift <YYYY-MM-DD> (app-relevant)` iff at least one
+  confirmed bullet is app-relevant, else `STT drift <YYYY-MM-DD> (observation)`.
+  Body: `## Confirmed STT provider changes` with `### App-relevant` /
+  `### Observation` sections (empty sections omitted), sorted bullets, no
+  date.
+- `gh` handling: `issue list --state open --limit 100 --json number,title,body,comments`,
+  filter titles starting `STT drift `; create with `--body-file -` and **no
+  labels and no milestone**; comment only new bullets (bullet identity = the
+  full rendered line) in the same two-section shape; silent when the open
+  issue already lists every changed cell; several open issues → the one with
+  the highest overlap (tie: lowest number), never a second issue. A `gh`
+  failure is reported in the status line, never thrown. It never closes,
+  edits or labels.
+- **Always exit 0** on every scheduled path (skip, no change, confirmed
+  change, infrastructure, `gh` failure, unexpected exception) and prints one
+  status line (`drift: …`); the line is optionally appended to
+  `/tmp/opencode-<user>/stt-drift.log` outside the repository.
+
+Wiring on the automation host (owner follow-up, not in git) — the merged
+janitor/triage action runs drift first, then the triage guard, ordered with
+`;` and bounded by `timeout` (never `&&`, a failed or slow drift must never
+block the triage):
+
+```sh
+cd /home/georg/repos/georgernstgraf/polished-recognition
+{ ./gradlew -q :analyzer:installDist && timeout --kill-after=1m 120m \
+    analyzer/build/install/analyzer/bin/analyzer drift \
+      --repo /home/georg/repos/georgernstgraf/polished-recognition \
+      --weekday mon --timeout 30 ; } ;
+/home/georg/repos/georgernstgraf/opencode-helpers/scripts/issue-triage-guard.sh \
+  /home/georg/repos/georgernstgraf/polished-recognition
+```
+
+Host requirements for the scheduled run: a JVM 21 on `PATH`/`JAVA_HOME` for
+`./gradlew` (the Java-21 toolchain) and for `bin/analyzer`; `ffmpeg` on
+`PATH` (the 300 s OGG bound fixture); `gh` authenticated for the repository
+(`issue list/create/comment` only); the runtime credential file with
+`openrouter`, `groq` and `opencode` entries. The review date is the watch
+line in `docs/ai/STATE.md` (wiring date + 3 months): prove the run reported
+something useful or delete it.
+
 ## The loop-mask port (the analysis heart)
 
 - **`:core` `pipeline/LoopMask`** — `loop_spans`/`compress_loops`, verbatim

@@ -3,15 +3,23 @@ type: Decisions
 title: Decisions — STT, LLM and Providers
 description: Endpoint configuration, model listing, prompts, failure classification, retries, uploads, language handling and latency.
 tags: [knowledge, decisions, stt-providers]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-30T01:55:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-30T01:55:00Z }
-sources: ["#206", "#214", "#224", "#278", "#215", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355", "#353", "#354", "#357"]
+generated: { by: opencode/knowledge-persistence, at: 2026-12-30T17:00:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2026-12-30T17:00:00Z }
+sources: ["#206", "#214", "#224", "#278", "#215", "#338", "#332", "#346", "#347", "#349", "#350", "#352", "#355", "#353", "#354", "#357", "#356", "#363"]
 status: stable
 ---
 
 # Decisions — STT, LLM and Providers
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
+
+## 2026-12-30: #356 — Weekly STT drift sweep as step 0: `analyzer drift` and the shared Kotlin probe engine (#363 S1)
+
+- **Choice.** The original #356 deliverable ships as `analyzer drift` in `:analyzer` (Java-21 toolchain, `allWarningsAsErrors`, no new dependency, no Gradle change) with the shared probe engine in `analyzer/.../analyzer/sttprobe/` (`Providers`, `Auth`, `ProbeHttp`, `ProbeRecords` = `baseRecord`/`Ledger`/`Pricing`, `Fixtures`, `MatrixCells`, `Runner`) and the drift command in `analyzer/.../analyzer/drift/` (`Fingerprint`, `DriftDiff`, `DriftMeasure`, `DriftIssue`, `DriftCommand`). The raw probe client is lab-only on OkHttp/Gson and reuses `:core` value classes (`SttProbeAudio`, `BaseUrls`, `LogRedaction`, `WavPcm`/`WavWriter`/`AudioDuration`); the production request path (`OpenAiSttApiService`/`SttRequestRunner`/`SttLadderPolicy`) stays untouched (owner decision O2, raw probe client confirmed). The drift path ports the #347 harness fingerprint contract 1:1: TSV parse/render (831 keys / 224 app-relevant, byte-identical round-trip), `fingerprint_scope`, derived OpenRouter `response_format`, `LiveMeasure` cells, confirm-once diff, exit 0/1/2 rules, issue body and title formats.
+- **Scheduling contract (owner decisions F2–F5).** The run is step 0 of the owner's merged janitor/triage job: weekday gate first (default `mon`, env `DRIFT_WEEKDAY`, overridable at wiring), then the dirty-clone gate (`git status --porcelain`, `git rev-list origin/main..HEAD`) — both before any network/auth/`gh`; fresh per-run work dir (`/tmp/opencode-<user>` else `java.io.tmpdir`) deleted in `finally`; per-run cap **5.0 USD** (`--budget-usd`, one constant); default scope `openrouter,groq,opencode` = 824 baseline keys (224 app-relevant; the 7 other `endpoint_existence` keys stay out); catalog-first free OpenRouter pricing fetch; **always exit 0** on every scheduled path with one status line (optionally appended to `/tmp/opencode-<user>/stt-drift.log` outside the repo). The command never commits, writes the repo, updates the fingerprint, labels or closes.
+- **One open issue rule.** `gh issue list --state open --limit 100 --json number,title,body,comments`, titles starting `STT drift `; create with `--body-file -` and **no labels and no milestone**; comment only new bullets in the same two-section shape (bullet identity = full rendered line); silence on identical cells; several open → highest overlap (tie lowest number), never a second issue; bullet parsing ignores non-bullet text; a `gh` failure is logged, never thrown. Title `STT drift <YYYY-MM-DD> (app-relevant)` iff any app bullet else `(observation)`.
+- **Reason.** The scheduling side of #347 must not wait for the remaining harness rewrite, and the drift path becomes the first consumer of the shared Kotlin probe engine the S2–S6 sub-issues build on; the port is pinned against the committed baseline and the harness `--self-test` cases so the Python harness can stay in place and green until S6.
+- **Tradeoff / known limits.** The first live run may report a probe-size effect (baseline rows measured with 3 s clips vs the 12.4 s probe, #347 limit) — a stable difference is a confirmed change resolved by updating the fingerprint. `opencode` has no price source → `$0.01/s` fallback estimate; an expired credential reports `credential failure on previously working endpoint opencode` as infrastructure (internal exit 2 → status line, process exit 0), never a provider change. OAuth single-shot applies to the `endpoint_existence` control/probe (the harness rule); matrix cells use the retry-aware request as before. The triage→janitor merge and the step-0 wiring on think, the two observed scheduled runs and the three-month review (`STATE.md` watch line `Watch — STT drift sweep review (#356): 2027-03-30`, re-dated at wiring) stay owner-side.
 
 ## 2026-12-30: #357 — Test STT in provider settings: endpoint test result stored per endpoint and model
 
