@@ -1249,10 +1249,11 @@ class FragmentTranscriberTest {
         transcriber.start()
         transcriber.offer(fragment(0))
         transcriber.offer(fragment(1))
-        transcriber.drain()
+        val drained = transcriber.drain()
 
         assertThat(transcriber.displayText()).isEqualTo("f0 f1")
         assertThat(transcriber.pendingMarkerCount()).isEqualTo(0)
+        assertThat(drained.text).isEqualTo("f0 f1")
     }
 
     @Test
@@ -1343,22 +1344,6 @@ class FragmentTranscriberTest {
         }
 
     @Test
-    fun `no seam marker hook keeps the preview unchanged`() = runBlocking {
-        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
-            val index = firstArg<File>().name.substringAfter("frag_").takeWhile { it.isDigit() }.toInt()
-            ok("f$index")
-        }
-
-        transcriber.start()
-        transcriber.offer(fragment(0))
-        transcriber.offer(fragment(1))
-        val drained = transcriber.drain()
-
-        assertThat(transcriber.displayText()).isEqualTo("f0 f1")
-        assertThat(drained.text).isEqualTo("f0 f1")
-    }
-
-    @Test
     fun `no seam marker across a failed gap - the pending marker stays`() = runBlocking {
         val t = FragmentTranscriber(
             sttRunner = sttRunner,
@@ -1380,6 +1365,32 @@ class FragmentTranscriberTest {
         assertThat(t.displayText())
             .isEqualTo("eins ${FragmentTranscriber.PENDING_MARKER} vier")
         assertThat(t.pendingMarkerCount()).isEqualTo(1)
+    }
+
+    @Test
+    fun `an empty successful fragment after a failed gap still gets no seam marker`() = runBlocking {
+        val t = FragmentTranscriber(
+            sttRunner = sttRunner,
+            configProvider = { config },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            seamMarker = { index, _, _ -> "M$index" }
+        )
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returnsMany
+            listOf(
+                ok("eins"),
+                Result.failure(SttRequestRunner.SttRequestException("HTTP 500", httpCode = 500)),
+                ok(" "),
+                ok("vier")
+            )
+
+        t.start()
+        (0..3).forEach { t.offer(fragment(it)) }
+        val drained = t.drain()
+
+        assertThat(t.displayText())
+            .isEqualTo("eins ${FragmentTranscriber.PENDING_MARKER} vier")
+        assertThat(t.pendingMarkerCount()).isEqualTo(1)
+        assertThat(drained.text).isEqualTo("eins vier")
     }
 
     @Test

@@ -1254,6 +1254,9 @@ class VoiceSessionControllerTest {
     fun `cancel with transcribed fragments salvages the joined transcript`() {
         clearSessionFiles()
         settings.compressAudio = true
+        // #371: with the seam-markers switch on, the preview carries markers
+        // while the salvage text stays marker-free.
+        settings.seamMarkers = true
         every { transcoder.transcode(any(), any()) } answers {
             secondArg<File>().apply { writeBytes(firstArg()) }
         }
@@ -1283,6 +1286,9 @@ class VoiceSessionControllerTest {
         val salvaged = events.filterIsInstance<VoiceSessionController.Event.CancelledWithTranscripts>()
         assertThat(salvaged).hasSize(1)
         assertThat(salvaged.single().text).isEqualTo("part 1 part 2 part 3 part 4")
+        assertThat(salvaged.single().text).doesNotContain("⌁")
+        assertThat(salvaged.single().text).doesNotContain("⟿")
+        assertThat(salvaged.single().text).doesNotContain("⁀")
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
         // The salvage fires only for transcript-bearing sessions; a second
         // cancel (now IDLE, nothing left) stays silent.
