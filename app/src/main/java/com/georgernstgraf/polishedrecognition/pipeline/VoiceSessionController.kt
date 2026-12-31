@@ -528,6 +528,14 @@ class VoiceSessionController(
         // #353: ladder steps are an IME-only stage display.
         onLadderStep = { step ->
             if (step == null) emit(Event.LadderStepEnded) else emit(Event.LadderStep(step))
+        },
+        // #371: display-only seam markers in the IME preview transcript. Read
+        // at transcriber build (once per session); default off → null →
+        // preview byte-identical. Never touches the delivery text.
+        seamMarker = if (settings.seamMarkers) {
+            { index, stitched, seamForced -> SeamMarkerPolicy.marker(index, stitched, seamForced) }
+        } else {
+            null
         }
     )
 

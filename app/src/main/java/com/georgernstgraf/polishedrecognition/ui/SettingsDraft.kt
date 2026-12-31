@@ -70,6 +70,8 @@ object SettingsDraft {
     var crossAppKeep: Boolean? = null
     /** #327: duck other apps' audio instead of pausing it while capturing. */
     var audioFocusDuck: Boolean? = null
+    /** #371: display-only seam markers in the IME dictation preview. */
+    var seamMarkers: Boolean? = null
     var evidenceRetentionPosition: Int? = null
 
     /** True while no field carries a pending edit — the overview's back-exit applies nothing. */
@@ -84,7 +86,7 @@ object SettingsDraft {
             sliceAuto == null && sliceSeconds == null && searchAuto == null && searchPercent == null &&
             workbenchFifoSize == null && compressAudio == null &&
             imeTranscript == null &&
-            crossAppKeep == null && audioFocusDuck == null &&
+            crossAppKeep == null && audioFocusDuck == null && seamMarkers == null &&
             evidenceRetentionPosition == null
 
     /** Discards every pending edit (called after the apply, and by tests between scenarios). */
@@ -114,6 +116,7 @@ object SettingsDraft {
         imeTranscript = null
         crossAppKeep = null
         audioFocusDuck = null
+        seamMarkers = null
         evidenceRetentionPosition = null
     }
 }

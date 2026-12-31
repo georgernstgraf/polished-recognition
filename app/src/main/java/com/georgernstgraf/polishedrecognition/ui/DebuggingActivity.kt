@@ -8,6 +8,7 @@ import android.provider.DocumentsContract
 import android.util.Log
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.SeekBar
 import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
@@ -51,12 +52,16 @@ import java.util.Locale
  * launch failure). While retention is off the retention-off hint shows
  * instead. The slot states are mutually exclusive.
  *
- * The slider edits land in [SettingsDraft] like every column control; the
- * store is written only by the Settings back-exit ([SettingsValidation.apply]).
- * The screen writes nothing at all: no preference, no file and no folder is
- * created, and nothing is shared. It reads the log folder through
- * `PolishedRecognitionApp.logDir` only and never touches `jsonLogger` (whose
- * lazy init creates the folder).
+ * #371: the checkbox `debugging_seam_markers` shows the display-only seam
+ * markers in the IME dictation preview (preview only — the committed text
+ * never carries a marker); its edit lands in [SettingsDraft] too.
+ *
+ * The slider and checkbox edits land in [SettingsDraft] like every column
+ * control; the store is written only by the Settings back-exit
+ * ([SettingsValidation.apply]). Opening the screen writes nothing at all: no
+ * preference, no file and no folder is created, and nothing is shared. It
+ * reads the log folder through `PolishedRecognitionApp.logDir` only and never
+ * touches `jsonLogger` (whose lazy init creates the folder).
  */
 class DebuggingActivity : Activity() {
 
@@ -70,6 +75,9 @@ class DebuggingActivity : Activity() {
 
     /** #362: the file-manager button of the explorer slot. */
     private val openButton: Button by lazy { findViewById(R.id.debugging_open_session_files) }
+
+    /** #371: preview-only seam markers (draft only; store written on the Settings back-exit). */
+    private val seamMarkersCheckbox: CheckBox by lazy { findViewById(R.id.debugging_seam_markers) }
 
     /** #360: the aggregated log lines and their note. */
     private val logNote: TextView by lazy { findViewById(R.id.debugging_log_note) }
@@ -142,6 +150,7 @@ class DebuggingActivity : Activity() {
         evidenceRetentionSlider.max = EvidenceRetention.MAX_POSITION
         evidenceRetentionSlider.progress = position
         evidenceRetentionLabel.text = EvidenceRetention.labelFor(position)
+        seamMarkersCheckbox.isChecked = SettingsValidation.seamMarkers(draft, settings)
         silenceDraftWatchers = false
         refreshExplorerSlot()
         refreshGeometryPanel()
@@ -430,6 +439,9 @@ class DebuggingActivity : Activity() {
 
             override fun onStopTrackingTouch(bar: SeekBar?) = Unit
         })
+        seamMarkersCheckbox.setOnCheckedChangeListener { _, checked ->
+            if (!silenceDraftWatchers) draft.seamMarkers = checked
+        }
         openButton.setOnClickListener {
             val intent = sessionFilesIntent() ?: return@setOnClickListener
             try {

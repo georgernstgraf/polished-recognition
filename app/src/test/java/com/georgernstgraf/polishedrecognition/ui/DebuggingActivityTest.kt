@@ -6,6 +6,7 @@ import android.provider.DocumentsContract
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.HorizontalScrollView
 import android.widget.ListView
 import android.widget.SeekBar
@@ -488,6 +489,55 @@ class DebuggingActivityTest {
         assertThat(hint).isLessThan(logs)
         assertThat(logs).isLessThan(note)
         assertThat(note).isLessThan(lines)
+    }
+
+    /** #371: the preview-only seam markers checkbox. */
+
+    @Test
+    fun `seam markers checkbox loads the effective value and toggling writes only the draft`() {
+        store.seamMarkers = true
+        val activity = launch()
+        val box = activity.findViewById<CheckBox>(R.id.debugging_seam_markers)
+        assertThat(box.isChecked).isTrue()
+        val filesBefore = prefFiles()
+
+        box.isChecked = false
+
+        assertThat(SettingsDraft.seamMarkers).isFalse()
+        assertThat(store.seamMarkers).isTrue()
+        assertThat(prefFiles()).isEqualTo(filesBefore)
+
+        // A pending draft value wins over the store on the next load.
+        SettingsDraft.seamMarkers = true
+        activity.finish()
+        val second = launch()
+        assertThat(second.findViewById<CheckBox>(R.id.debugging_seam_markers).isChecked).isTrue()
+    }
+
+    @Test
+    fun `seam markers checkbox is default off and its hint and layout order are pinned`() {
+        val activity = launch()
+        val box = activity.findViewById<CheckBox>(R.id.debugging_seam_markers)
+        val hint = activity.findViewById<TextView>(R.id.debugging_seam_markers_hint)
+        assertThat(box.isChecked).isFalse()
+        assertThat(hint.text.toString()).isEqualTo(activity.getString(R.string.debugging_seam_markers_hint))
+        assertThat(hint.text.toString()).contains("⌁")
+        assertThat(hint.text.toString()).contains("⟿")
+        assertThat(hint.text.toString()).contains("⁀")
+        assertThat(hint.text.toString()).contains("session.json")
+
+        val debugging = layoutFile("activity_debugging.xml").readText()
+        val advanced = layoutFile("activity_advanced.xml").readText()
+        for (id in listOf("debugging_seam_markers", "debugging_seam_markers_hint")) {
+            assertThat(debugging).contains("@+id/$id")
+            assertThat(advanced).doesNotContain(id)
+        }
+        assertThat(debugging.indexOf("@string/audio_evidence_hint"))
+            .isLessThan(debugging.indexOf("@+id/debugging_seam_markers"))
+        assertThat(debugging.indexOf("@+id/debugging_seam_markers"))
+            .isLessThan(debugging.indexOf("@+id/debugging_seam_markers_hint"))
+        assertThat(debugging.indexOf("@+id/debugging_seam_markers_hint"))
+            .isLessThan(debugging.indexOf("@string/debugging_logs_section"))
     }
 
     /** #362: the explorer button scope (B1). */

@@ -39,6 +39,9 @@
     <string name="search_percent_auto">Search window: auto</string>    <string name="search_percent" formatted="false">Search window in % of the slice</string>
     <string name="search_percent_hint" formatted="false">The last N % of the slice is the only region where a cut may land — it is where the app looks for a pause. Auto keeps it as small as possible while almost every seam still finds a silence. Manual: 10–60 %.</string>
     <string name="audio_evidence">Keep session audio for diagnostics</string>    <string name="audio_evidence_hint">Dictated audio is retained locally for diagnostics: the actually-uploaded fragments plus a session.json manifest (timestamps, statistics, transcripts, delivery) under files/audio, adb-readable. The slider sets how long — from no retention (nothing is written) up to 50 years. Storage pressure evicts the oldest sessions invisibly.</string>
+    <!-- #371: preview-only seam markers — glyphs, index mapping, retention and preview boundaries. -->
+    <string name="debugging_seam_markers">Show seam markers in the dictation preview</string>
+    <string name="debugging_seam_markers_hint">Preview only — the committed text never carries a marker. Markers sit at fragment boundaries in the keyboard transcript (requires Show the dictation transcript in the keyboard to be on): ⌁ = good pause, no stitching; ⟿ = pause too shallow or quiet, stitched (safety net: pre-roll, prompt attempt, echo trim — usually the seam to check); ⁀ = no pause found, cut forced at the quietest moment, and always stitched as well (forced always means stitched, but stitched does not mean forced). The number is the 0-based index of the following fragment and matches fragments[index] (stitched, seamForced) in session.json, which is written only while session audio retention is on. Stitched does not mean a prompt was sent: the provider can refuse the prompt while the safety net stays active. A fragment that transcribed to empty text adds no marker of its own; the next fragment\'s marker still appears.</string>
     <string name="target_language">Target language</string>
     <string name="target_language_hint">Enter language names in English (e.g. "German" not "Deutsch", "Italian" not "Italiano"). "LLM, keep language" polishes without translating. Tap to pick, long-press to edit or add.</string>
     <string name="delete_language">Delete this language</string>
@@ -82,7 +85,7 @@
     <string name="settings_category_advanced">Advanced</string>
     <string name="settings_category_advanced_desc">Fragment geometry, FIFO depth, compression</string>
     <string name="settings_category_debugging">Debugging</string>
-    <string name="settings_category_debugging_desc">Automatic fragment values, session audio retention and the log lines</string>
+    <string name="settings_category_debugging_desc">Automatic fragment values, session audio retention, preview seam markers and the log lines</string>
     <string name="debugging_logs_section">Logs</string>
     <string name="debugging_log_retention_off_hint">Evidence retention is off — nothing is kept. Move the slider above to keep session files.</string>
     <string name="debugging_session_files_path">Session files: %1$s</string>

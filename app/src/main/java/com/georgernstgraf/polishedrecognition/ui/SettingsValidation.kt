@@ -102,6 +102,9 @@ object SettingsValidation {
     fun audioFocusDuck(draft: SettingsDraft, store: SettingsStore): Boolean =
         draft.audioFocusDuck ?: store.audioFocusDuck
 
+    fun seamMarkers(draft: SettingsDraft, store: SettingsStore): Boolean =
+        draft.seamMarkers ?: store.seamMarkers
+
     fun evidenceRetentionPosition(draft: SettingsDraft, store: SettingsStore): Int =
         draft.evidenceRetentionPosition
             ?: EvidenceRetention.positionFor(store.evidenceRetentionSeconds)
@@ -276,6 +279,7 @@ object SettingsValidation {
         store.imeTranscript = imeTranscript(draft, store)
         store.crossAppKeep = crossAppKeep(draft, store)
         store.audioFocusDuck = audioFocusDuck(draft, store)
+        store.seamMarkers = seamMarkers(draft, store)
         store.evidenceRetentionSeconds =
             EvidenceRetention.secondsFor(evidenceRetentionPosition(draft, store))
 

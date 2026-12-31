@@ -328,6 +328,46 @@ class SettingsValidationTest {
         assertThat(SettingsDraft.isEmpty).isTrue()
     }
 
+    // ---- #371: preview-only seam markers in the draft/apply flow -------------
+
+    @Test
+    fun `seamMarkers draft wins over store and null falls back`() {
+        store.seamMarkers = false
+        assertThat(SettingsValidation.seamMarkers(SettingsDraft, store)).isFalse()
+        SettingsDraft.seamMarkers = true
+        assertThat(SettingsValidation.seamMarkers(SettingsDraft, store)).isTrue()
+        SettingsDraft.clear()
+        store.seamMarkers = true
+        assertThat(SettingsValidation.seamMarkers(SettingsDraft, store)).isTrue()
+        SettingsDraft.seamMarkers = false
+        assertThat(SettingsValidation.seamMarkers(SettingsDraft, store)).isFalse()
+    }
+
+    @Test
+    fun `a pending seam markers toggle alone makes the draft non-empty`() {
+        assertThat(SettingsDraft.isEmpty).isTrue()
+        SettingsDraft.seamMarkers = true
+        assertThat(SettingsDraft.isEmpty).isFalse()
+        SettingsDraft.clear()
+        assertThat(SettingsDraft.isEmpty).isTrue()
+    }
+
+    @Test
+    fun `apply persists the pending seam markers and an untouched draft keeps the stored value`() {
+        store.seamMarkers = false
+        SettingsDraft.seamMarkers = true
+        SettingsValidation.apply(
+            RuntimeEnvironment.getApplication(), SettingsDraft, store, promptStore, emptySet()
+        )
+        assertThat(store.seamMarkers).isTrue()
+
+        SettingsDraft.clear()
+        SettingsValidation.apply(
+            RuntimeEnvironment.getApplication(), SettingsDraft, store, promptStore, emptySet()
+        )
+        assertThat(store.seamMarkers).isTrue()
+    }
+
     // ---- #153: the reasoning effort in the draft/apply flow -------------------
 
     @Test

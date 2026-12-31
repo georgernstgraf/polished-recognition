@@ -351,6 +351,25 @@
             android:layout_marginStart="4dp"
             android:layout_marginBottom="16dp" />
 
+        <!-- #371: preview-only seam markers in the IME dictation transcript
+             (display only — the committed text never carries a marker). -->
+        <CheckBox
+            android:id="@+id/debugging_seam_markers"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/debugging_seam_markers"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:id="@+id/debugging_seam_markers_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/debugging_seam_markers_hint"
+            android:textSize="12sp"
+            android:textColor="?android:attr/textColorTertiary"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="16dp" />
+
         <View style="@style/SettingsDivider" />
 
         <TextView

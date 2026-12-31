@@ -2617,6 +2617,70 @@ class VoiceSessionControllerTest {
     }
 
     /**
+     * #371: the seam-markers switch wires the display-only hook into the
+     * preview tick only. Switch ON → the `DisplayChanged` text carries the
+     * marker at the fragment boundary; switch OFF → byte-identical preview.
+     * Either way `Event.Completed` (the delivered text) carries no glyph.
+     */
+    @Test
+    fun `seam markers appear only in the preview tick - the completed text stays byte-identical`() {
+        val pcm = speechWithPause(96_000, 48_000 until 64_000) // Q = 50, bare seam
+
+        fun runOnce(markers: Boolean): Pair<List<VoiceSessionController.Event>, String> {
+            clearSessionFiles()
+            settings.compressAudio = false
+            settings.seamMarkers = markers
+            val cacheDir = RuntimeEnvironment.getApplication().cacheDir
+            File(cacheDir, "session.pcm").writeBytes(pcm)
+            File(cacheDir, "session.meta").writeText(
+                """{"durationMs":${pcm.size / 32},"sessionId":"testsess"}"""
+            )
+            val responses = listOf("eins zwei", "und fertig")
+            var callIndex = 0
+            every { sttApi.transcribeAudioSync(any(), any(), any(), any(), any()) } answers {
+                val text = responses[callIndex++]
+                mockSttCall(Response.success(SttResponse(text = text, language = null)))
+            }
+            coEvery { pipeline.finishTranscription(any(), any()) } answers {
+                Result.success(firstArg<TranscriptionPipeline.SttResult>().text)
+            }
+            val controller = newController(
+                fragmentBytes = 32_000,
+                fragmentSearchBytes = 32_000,
+                fragmentPreRollBytes = 32_000
+            )
+            controller.restore()
+            val events = mutableListOf<VoiceSessionController.Event>()
+            controller.attach { events.add(it) }
+            controller.stopAndTranscribe()
+            controller.awaitIdle()
+            val completed = events.filterIsInstance<VoiceSessionController.Event.Completed>()
+            assertThat(completed).hasSize(1)
+            val text = completed.single().result.getOrThrow()
+            clearSessionFiles()
+            return events to text
+        }
+
+        val (offEvents, offText) = runOnce(false)
+        val (onEvents, onText) = runOnce(true)
+
+        val offPreview = offEvents
+            .filterIsInstance<VoiceSessionController.Event.DisplayChanged>()
+            .last().text
+        val onPreview = onEvents
+            .filterIsInstance<VoiceSessionController.Event.DisplayChanged>()
+            .last().text
+
+        assertThat(offPreview).isEqualTo("eins zwei und fertig")
+        assertThat(onPreview).isEqualTo("eins zwei ⌁1 und fertig")
+        assertThat(onText).isEqualTo(offText)
+        assertThat(onText).isEqualTo("eins zwei und fertig")
+        assertThat(onText).doesNotContain("⌁")
+        assertThat(onText).doesNotContain("⟿")
+        assertThat(onText).doesNotContain("⁀")
+    }
+
+    /**
      * [VoiceSessionController.fragmentQualityMin] plumbing: the SAME
      * solid-pause seam (Q = 50) flips from bare (default threshold 10) to
      * stitched when the threshold rises above the measured quality (60) —

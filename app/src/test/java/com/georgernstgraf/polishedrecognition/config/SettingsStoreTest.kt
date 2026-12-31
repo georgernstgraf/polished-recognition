@@ -169,6 +169,23 @@ class SettingsStoreTest {
         assertThat(settingsPrefs().getBoolean("audio_focus_duck", false)).isTrue()
     }
 
+    // ---- #371: preview-only seam markers ------------------------------------
+
+    @Test
+    fun `seamMarkers defaults to off`() {
+        clearPrefs()
+        assertThat(freshStore().seamMarkers).isFalse()
+        // #200: a pure read — no key may be materialised.
+        assertThat(settingsPrefs().contains("debug_seam_markers")).isFalse()
+    }
+
+    @Test
+    fun `seamMarkers saves and loads on`() {
+        store.seamMarkers = true
+        assertThat(store.seamMarkers).isTrue()
+        assertThat(settingsPrefs().getBoolean("debug_seam_markers", false)).isTrue()
+    }
+
     // ---- #142: audio-evidence retention (0→50-years slider) -------------------
 
     @Test

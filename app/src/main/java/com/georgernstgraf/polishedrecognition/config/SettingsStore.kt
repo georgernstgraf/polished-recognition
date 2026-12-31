@@ -263,6 +263,20 @@ class SettingsStore(
         set(value) = prefs.edit { putBoolean(AUDIO_FOCUS_DUCK_KEY, value) }
 
     /**
+     * #371: show seam markers in the IME dictation preview only — preview
+     * only, the committed text never carries a marker. The markers ride on
+     * the display join (`FragmentTranscriber.displayJoin` →
+     * `Event.DisplayChanged`), never on `Drained.text`/`Event.Completed` or
+     * any stored artefact. Default OFF; read once per session when the
+     * transcriber is built. A normal config setting — no migration, no backup
+     * exclusion; [ConfigTransfer] carries it with the prefs dump
+     * automatically.
+     */
+    var seamMarkers: Boolean
+        get() = prefs.getBoolean(SEAM_MARKERS_KEY, false)
+        set(value) = prefs.edit { putBoolean(SEAM_MARKERS_KEY, value) }
+
+    /**
      * #229: the dictation transcript in the keyboard bar — the take's text
      * grows in the bar while it is transcribed, and the target field is
      * untouched until Send (#231: the composing preview machinery is removed,
@@ -1197,6 +1211,7 @@ class SettingsStore(
         private const val LAST_SHARE_COMPONENT_KEY = "last_share_component"
         private const val RAW_MODE_KEY = "raw_mode"
         private const val IME_TRANSCRIPT_KEY = "ime_transcript"
+        private const val SEAM_MARKERS_KEY = "debug_seam_markers"
         private const val CROSS_APP_KEEP_KEY = "cross_app_keep"
         private const val AUDIO_FOCUS_DUCK_KEY = "audio_focus_duck"
         private const val COMPRESS_AUDIO_KEY = "compress_audio"

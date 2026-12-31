@@ -298,6 +298,16 @@ class ImeTranscriptTest {
         assertThat(view.text.toString()).isEqualTo("hallo <pending> welt")
     }
 
+    @Test
+    fun `a seam marker tick shows in the transcript without a composing write`() {
+        val view = liveTake()
+
+        tick(view, "eins ⌁1 zwei")
+
+        assertThat(view.text.toString()).isEqualTo("eins ⌁1 zwei")
+        assertThat(service.editor.composingWrites).isEqualTo(0)
+    }
+
     // ---------------------------------------------------------- visibility
 
     @Test
