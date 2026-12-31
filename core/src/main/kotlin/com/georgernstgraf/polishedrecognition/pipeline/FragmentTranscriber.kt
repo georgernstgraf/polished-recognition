@@ -160,7 +160,18 @@ class FragmentTranscriber(
      * or cancellation). Called on the worker's context. `null` in the batch
      * path, the journal replay and tests that do not care.
      */
-    private val onLadderStep: ((SttRequestRunner.Step?) -> Unit)? = null
+    private val onLadderStep: ((SttRequestRunner.Step?) -> Unit)? = null,
+    /**
+     * #371: optional display-only seam marker hook — invoked at a fragment's
+     * start boundary in [displayJoin] when the previous fragment transcribed
+     * successfully (even if blank). Receives the 0-based index of the
+     * FOLLOWING fragment plus its `stitched`/`seamForced` facts from
+     * [offered] and returns a standalone token (e.g. `⟿2`) or `null` for no
+     * marker. Guarded at the call site (#205 rule): a throwing hook degrades
+     * to no marker and never fails the fragment or loses the display tick.
+     * Display only — [snapshot]'s delivered text never carries it.
+     */
+    private val seamMarker: ((index: Int, stitched: Boolean, seamForced: Boolean) -> String?)? = null
 ) {
 
     data class CommittedFragment(
@@ -885,7 +896,18 @@ class FragmentTranscriber(
         for (i in 0..max) {
             val text = transcripts[i]?.text
             if (!text.isNullOrBlank()) {
+                // #371: the boundary at this fragment's start carries the seam
+                // marker only when the previous fragment transcribed
+                // successfully (a blank successful neighbour still leaves the
+                // marker here — N1) and no failure gap sits directly before
+                // it (the <pending> marker owns that hole).
+                val marker = if (i > 0 && transcripts.containsKey(i - 1) && !inGap) {
+                    seamMarkerAt(i)
+                } else {
+                    null
+                }
                 if (sb.isNotEmpty()) sb.append(' ')
+                if (!marker.isNullOrBlank()) sb.append(marker).append(' ')
                 sb.append(text)
                 inGap = false
             } else if (failures.containsKey(i)) {
@@ -899,6 +921,24 @@ class FragmentTranscriber(
             }
         }
         return sb.toString() to markers
+    }
+
+    /**
+     * #371: guarded seam-marker hook call (#205 rule, mirroring
+     * [notifyDisplay]): cancellation propagates, any other throwable turns
+     * into "no marker" plus a warning — never a fragment failure.
+     */
+    private fun seamMarkerAt(index: Int): String? {
+        val hook = seamMarker ?: return null
+        val fragment = offered[index] ?: return null
+        return try {
+            hook(index, fragment.stitched, fragment.seamForced)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            CoreLog.w(TAG, "seam marker failed: ${e.message}")
+            null
+        }
     }
 
     private fun notifyDisplay() {

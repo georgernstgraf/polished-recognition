@@ -1304,6 +1304,150 @@ class FragmentTranscriberTest {
         ).inOrder()
     }
 
+    // ---- #371: display-only seam markers in the preview join ----------------
+
+    @Test
+    fun `a seam marker sits between consecutive fragments and never in the delivered text`() =
+        runBlocking {
+            val seen = mutableListOf<Triple<Int, Boolean, Boolean>>()
+            val t = FragmentTranscriber(
+                sttRunner = sttRunner,
+                configProvider = { config },
+                scope = CoroutineScope(Dispatchers.Unconfined),
+                seamMarker = { index, stitched, seamForced ->
+                    seen += Triple(index, stitched, seamForced)
+                    when {
+                        seamForced -> "F$index"
+                        stitched -> "S$index"
+                        else -> "B$index"
+                    }
+                }
+            )
+            coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returnsMany
+                listOf(ok("eins"), ok("zwei"), ok("drei"))
+
+            t.start()
+            t.offer(fragment(0, seamForced = false, stitched = false))
+            t.offer(fragment(1, seamForced = false, stitched = true))
+            t.offer(fragment(2, seamForced = true, stitched = true))
+            val drained = t.drain()
+
+            assertThat(t.displayText()).isEqualTo("eins S1 zwei F2 drei")
+            assertThat(seen).containsExactly(
+                Triple(1, true, false),
+                Triple(2, true, true)
+            ).inOrder()
+            assertThat(t.pendingMarkerCount()).isEqualTo(0)
+            // I7: the delivered text stays marker-free.
+            assertThat(drained.text).isEqualTo("eins zwei drei")
+        }
+
+    @Test
+    fun `no seam marker hook keeps the preview unchanged`() = runBlocking {
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
+            val index = firstArg<File>().name.substringAfter("frag_").takeWhile { it.isDigit() }.toInt()
+            ok("f$index")
+        }
+
+        transcriber.start()
+        transcriber.offer(fragment(0))
+        transcriber.offer(fragment(1))
+        val drained = transcriber.drain()
+
+        assertThat(transcriber.displayText()).isEqualTo("f0 f1")
+        assertThat(drained.text).isEqualTo("f0 f1")
+    }
+
+    @Test
+    fun `no seam marker across a failed gap - the pending marker stays`() = runBlocking {
+        val t = FragmentTranscriber(
+            sttRunner = sttRunner,
+            configProvider = { config },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            seamMarker = { index, _, _ -> "M$index" }
+        )
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returnsMany
+            listOf(
+                ok("eins"),
+                Result.failure(SttRequestRunner.SttRequestException("HTTP 500", httpCode = 500)),
+                ok("vier")
+            )
+
+        t.start()
+        (0..2).forEach { t.offer(fragment(it)) }
+        t.drain()
+
+        assertThat(t.displayText())
+            .isEqualTo("eins ${FragmentTranscriber.PENDING_MARKER} vier")
+        assertThat(t.pendingMarkerCount()).isEqualTo(1)
+    }
+
+    @Test
+    fun `a throwing seam marker hook never fails the fragment or loses the tick`() = runBlocking {
+        val ticks = mutableListOf<Pair<String, Int>>()
+        val t = FragmentTranscriber(
+            sttRunner = sttRunner,
+            configProvider = { config },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            onDisplayChanged = { text, markers -> ticks += text to markers },
+            seamMarker = { _, _, _ -> throw IllegalStateException("boom") }
+        )
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returnsMany
+            listOf(ok("eins"), ok("zwei"))
+
+        t.start()
+        t.offer(fragment(0))
+        t.offer(fragment(1))
+        val drained = t.drain()
+
+        assertThat(drained.failedIndex).isNull()
+        assertThat(drained.failure).isNull()
+        assertThat(drained.text).isEqualTo("eins zwei")
+        assertThat(t.displayText()).isEqualTo("eins zwei")
+        assertThat(ticks).containsExactly("eins" to 0, "eins zwei" to 0).inOrder()
+    }
+
+    @Test
+    fun `an empty successful fragment adds no marker of its own but the next fragment keeps its marker`() =
+        runBlocking {
+            val t = FragmentTranscriber(
+                sttRunner = sttRunner,
+                configProvider = { config },
+                scope = CoroutineScope(Dispatchers.Unconfined),
+                seamMarker = { index, _, _ -> "M$index" }
+            )
+            coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returnsMany
+                listOf(ok("eins"), ok(" "), ok("drei"))
+
+            t.start()
+            (0..2).forEach { t.offer(fragment(it)) }
+            val drained = t.drain()
+
+            assertThat(t.displayText()).isEqualTo("eins M2 drei")
+            assertThat(t.pendingMarkerCount()).isEqualTo(0)
+            assertThat(drained.text).isEqualTo("eins drei")
+        }
+
+    @Test
+    fun `the seam marker never leaks into prompts or the delivered text`() = runBlocking {
+        val t = FragmentTranscriber(
+            sttRunner = sttRunner,
+            configProvider = { config },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            seamMarker = { index, _, _ -> "⟿$index" }
+        )
+        stubPromptRecordingRunner { _, index -> ok("t$index") }
+
+        t.start()
+        t.offer(fragment(0))
+        t.offer(fragment(1))
+        val drained = t.drain()
+
+        assertThat(prompts).containsExactly(null, "t0").inOrder()
+        assertThat(t.displayText()).isEqualTo("t0 ⟿1 t1")
+        assertThat(drained.text).isEqualTo("t0 t1")
+    }
+
     /**
      * #246: an ungranted LAN permission is session-wide — the first fragment
      * latches the session, every further fragment fails WITHOUT a request and
