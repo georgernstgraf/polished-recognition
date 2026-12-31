@@ -83,4 +83,38 @@ class WavReaderTest {
             WavReader.read(buildWav(16000, 1, 8, byteArrayOf(1, 2)))
         }
     }
+
+    @Test
+    fun `reads a canonical header without the audio body`() {
+        // #370: only the 44 header bytes exist; the body may live in a file.
+        val full = buildWav(44_100, 1, 16, ByteArray(4))
+        val header = full.copyOfRange(0, 44)
+        val parsed = WavReader.readHeader(header)
+        assertThat(parsed.sampleRate).isEqualTo(44_100)
+        assertThat(parsed.dataSize).isEqualTo(4)
+    }
+
+    @Test
+    fun `the header-only check rejects a non-canonical wav shape`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            WavReader.readHeader(buildWav(16000, 2, 16, byteArrayOf(1, 2)).copyOfRange(0, 44))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            WavReader.readHeader(buildWav(16000, 1, 8, byteArrayOf(1, 2)).copyOfRange(0, 44))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            WavReader.readHeader(ByteArray(44))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            WavReader.readHeader(ByteArray(20))
+        }
+    }
+
+    @Test
+    fun `read still rejects a header whose body is missing`() {
+        val header = buildWav(16000, 1, 16, ByteArray(4)).copyOfRange(0, 44)
+        assertThrows(IllegalArgumentException::class.java) {
+            WavReader.read(header)
+        }
+    }
 }

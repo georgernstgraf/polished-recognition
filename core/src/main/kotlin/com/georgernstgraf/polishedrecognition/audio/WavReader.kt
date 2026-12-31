@@ -7,9 +7,28 @@ package com.georgernstgraf.polishedrecognition.audio
  */
 object WavReader {
 
+    /**
+     * #370: the validated canonical header alone — only the first 44 bytes are
+     * inspected, so a large file can be checked WITHOUT loading its audio body
+     * (`read(wav)` needs the whole file in memory).
+     */
+    data class Header(val sampleRate: Int, val dataSize: Int)
+
     data class Pcm(val sampleRate: Int, val data: ByteArray)
 
     fun read(wav: ByteArray): Pcm {
+        val header = readHeader(wav)
+        require(44 + header.dataSize <= wav.size) { "Truncated data chunk" }
+        return Pcm(sampleRate = header.sampleRate, data = wav.copyOfRange(44, 44 + header.dataSize))
+    }
+
+    /**
+     * Validates the first 44 bytes of a canonical WAV: RIFF/WAVE, `fmt ` with
+     * PCM mono 16-bit, a positive sample rate and a `data` chunk with a
+     * positive size. The body is not read and its presence is not checked
+     * here (callers that stream the file check that themselves).
+     */
+    fun readHeader(wav: ByteArray): Header {
         require(wav.size >= 44) { "WAV too short (${wav.size} bytes)" }
         require(tag(wav, 0) == "RIFF") { "Not a RIFF file" }
         require(tag(wav, 8) == "WAVE") { "Not a WAVE file" }
@@ -22,8 +41,7 @@ object WavReader {
         require(tag(wav, 36) == "data") { "Missing data chunk" }
         val dataSize = readIntLE(wav, 40)
         require(dataSize > 0) { "No audio data" }
-        require(44 + dataSize <= wav.size) { "Truncated data chunk" }
-        return Pcm(sampleRate = sampleRate, data = wav.copyOfRange(44, 44 + dataSize))
+        return Header(sampleRate = sampleRate, dataSize = dataSize)
     }
 
     private fun tag(buf: ByteArray, offset: Int): String =
