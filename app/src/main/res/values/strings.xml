@@ -277,6 +277,16 @@
     <string name="workbench_newer">Newer dictation</string>
     <string name="workbench_empty">Nothing stored yet — dictate into the field and the first transcript becomes a new dictation</string>
     <string name="workbench_new">New dictation</string>
+    <!-- #370: the ＋ button's runtime tooltip names its long-press action; the
+         contentDescription stays "New dictation". -->
+    <string name="workbench_new_tooltip">Touch and hold to transcribe an audio file</string>
+    <string name="workbench_audio_busy">Wait until the current dictation is done</string>
+    <string name="workbench_audio_no_provider">Configure an STT provider first</string>
+    <string name="workbench_audio_started">Transcribing audio file…</string>
+    <string name="workbench_audio_done">Audio file transcribed</string>
+    <string name="workbench_audio_no_speech">No speech recognised — nothing stored</string>
+    <string name="workbench_audio_failed">Could not transcribe the audio file</string>
+    <string name="workbench_audio_unavailable">No file picker available</string>
     <string name="workbench_polish">Polish</string>
     <string name="workbench_promote">Make Polished the new RAW</string>
     <string name="workbench_clear_polished">Touch and hold to clear the polished text</string>

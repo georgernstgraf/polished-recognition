@@ -1,5 +1,6 @@
 package com.georgernstgraf.polishedrecognition.ui
 
+import android.animation.ObjectAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.PendingIntent
@@ -20,6 +21,7 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.util.Log
 import android.view.View
+import android.view.animation.LinearInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.AutoCompleteTextView
 import android.widget.Button
@@ -41,6 +43,7 @@ import com.georgernstgraf.polishedrecognition.pipeline.LineWrapPolicy
 import com.georgernstgraf.polishedrecognition.dictation.Dictation
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
 import com.georgernstgraf.polishedrecognition.network.ReconnectMonitor
+import com.georgernstgraf.polishedrecognition.pipeline.FileTranscriptionCoordinator
 import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
 import com.georgernstgraf.polishedrecognition.pipeline.TranscriptionPipeline
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
@@ -438,6 +441,19 @@ class WorkbenchActivity : Activity() {
         }
     }
 
+    /**
+     * #370: the visible Workbench's claim on the picked-file transcription
+     * outcome — registered in [onResume], cleared in [onPause]. The listener
+     * identity guards the clear so an old activity cannot drop a newer one's.
+     */
+    private val fileResultListener: (FileTranscriptionCoordinator.Outcome) -> Boolean = { outcome ->
+        onFileTranscriptionResult(outcome)
+    }
+
+    /** #370: the in-flight rotation of the ＋ icon while a picked file runs. */
+    private var newButtonAnimator: ObjectAnimator? = null
+    private var fileTranscriptionShown = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app = application as PolishedRecognitionApp
@@ -579,6 +595,7 @@ class WorkbenchActivity : Activity() {
     override fun onResume() {
         super.onResume()
         visible = true
+        app.fileTranscriptionCoordinator.onResult = fileResultListener
         controller.addSecondaryListener(sessionListener)
         // D9: the spinner is seeded from the global settings at display time;
         // the choice lives for this visit only and is never written back.
@@ -621,6 +638,9 @@ class WorkbenchActivity : Activity() {
 
     override fun onPause() {
         visible = false
+        if (app.fileTranscriptionCoordinator.onResult === fileResultListener) {
+            app.fileTranscriptionCoordinator.onResult = null
+        }
         // #186: leaving the screen stops the reconnect trigger — the user may
         // keep using the phone while offline; nothing uploads behind them.
         monitor.stop()
@@ -640,6 +660,8 @@ class WorkbenchActivity : Activity() {
         draftHandler.removeCallbacks(draftSave)
         polishJob?.cancel()
         rawTop.stopRotation()
+        newButtonAnimator?.cancel()
+        newButtonAnimator = null
         scope.cancel()
         super.onDestroy()
     }
@@ -930,6 +952,13 @@ class WorkbenchActivity : Activity() {
 
     private fun wireActions() {
         newButton.setOnClickListener { newEntry() }
+        // #370: long-press on ＋ opens the audio-file picker; the tap stays
+        // `newEntry()` and the button stays enabled for tap during a file job.
+        newButton.setOnLongClickListener {
+            startAudioPicker()
+            true
+        }
+        newButton.tooltipText = getString(R.string.workbench_new_tooltip)
         settingsButton.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
@@ -1872,6 +1901,7 @@ class WorkbenchActivity : Activity() {
         prevButton.isEnabled = actions.prev
         nextButton.isEnabled = actions.next
         newButton.isEnabled = actions.new
+        applyFileTranscriptionState()
         // #244/#251/#256: every action of a field lives in its bars; the
         // caption rows that mirrored three of them are gone. #291: one Raw bar
         // and one Polished bar remain.
@@ -1986,6 +2016,127 @@ class WorkbenchActivity : Activity() {
         setSectionExpanded(isRaw = true, expanded = true)
         rawField.requestFocus()
         revealSoftKeyboard()
+    }
+
+    // ---------------------------------------- #370: audio-file transcription
+
+    private fun audioPickRefusal(): Int? = when {
+        controller.state != VoiceSessionController.State.IDLE -> R.string.workbench_audio_busy
+        app.fileTranscriptionCoordinator.isRunning() -> R.string.workbench_audio_busy
+        app.recoveryCoordinator.isRunning() -> R.string.workbench_audio_busy
+        app.settingsStore.sttProvider == null -> R.string.workbench_audio_no_provider
+        else -> null
+    }
+
+    /**
+     * #370: the long-press picker — SAF `ACTION_OPEN_DOCUMENT` filtered to
+     * audio, the same Material-free route as `AdvancedActivity` (no androidx
+     * ActivityResult API, no `<queries>` entry, no storage permission). A
+     * busy session, a running file job, a recovery run or a missing provider
+     * is refused with a short toast BEFORE the picker opens.
+     */
+    private fun startAudioPicker() {
+        audioPickRefusal()?.let { reason ->
+            Toasts.show(this, getString(reason))
+            return
+        }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "audio/*"
+        }
+        runCatching { startActivityForResult(intent, REQUEST_PICK_AUDIO) }
+            .onFailure {
+                Log.w(TAG, "audio picker unavailable", it)
+                Toasts.show(this, getString(R.string.workbench_audio_unavailable))
+            }
+    }
+
+    /**
+     * #370: the classic Activity result route of the app (#61). Re-checks
+     * the SAME busy guard — a dictation or a recovery run can have started
+     * while the picker was open — before handing the Uri to the app-scoped
+     * job. `RESULT_CANCELED` or a missing Uri is a no-op.
+     */
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_PICK_AUDIO) return
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        audioPickRefusal()?.let { reason ->
+            Toasts.show(this, getString(reason))
+            return
+        }
+        when (app.fileTranscriptionCoordinator.start(uri)) {
+            FileTranscriptionCoordinator.StartResult.Started -> {
+                Toasts.short(this, getString(R.string.workbench_audio_started))
+                updateChrome()
+            }
+            FileTranscriptionCoordinator.StartResult.Busy ->
+                Toasts.show(this, getString(R.string.workbench_audio_busy))
+            FileTranscriptionCoordinator.StartResult.NoProvider ->
+                Toasts.show(this, getString(R.string.workbench_audio_no_provider))
+        }
+    }
+
+    /**
+     * #370: the visible Workbench owns the append (`review N1`): materialise a
+     * typed compose slot first, `appendVerified` (the #341 save-failure toast
+     * is the store's own listener), reload onto the new page, silent
+     * clipboard delivery. Return `true` claims the outcome so the coordinator
+     * never writes a second time.
+     */
+    private fun onFileTranscriptionResult(
+        outcome: FileTranscriptionCoordinator.Outcome
+    ): Boolean {
+        if (!visible || isFinishing || isDestroyed) return false
+        when (outcome) {
+            is FileTranscriptionCoordinator.Outcome.Success -> {
+                commitEdits()
+                materialiseCompose()
+                val created = store.appendVerified(outcome.text)
+                if (created != null) {
+                    reload(Selection.Stored(created.id))
+                    deliver(outcome.text, notify = false)
+                    Toasts.show(this, getString(R.string.workbench_audio_done))
+                }
+            }
+            FileTranscriptionCoordinator.Outcome.NoSpeech -> {
+                Toasts.show(this, getString(R.string.workbench_audio_no_speech))
+            }
+            is FileTranscriptionCoordinator.Outcome.Failed -> {
+                Log.w(TAG, "file transcription failed: ${outcome.message}")
+                Toasts.show(this, getString(R.string.workbench_audio_failed))
+            }
+        }
+        updateChrome()
+        return true
+    }
+
+    /**
+     * #370: the #302 in-flight idiom on the ＋ icon — alpha 0.4 plus a
+     * continuous 360° rotation while a picked file is transcribed, reset on
+     * every exit path. Idempotent ([updateChrome] runs on every keystroke).
+     * The button stays enabled for tap (`F7`).
+     */
+    private fun applyFileTranscriptionState() {
+        val running = app.fileTranscriptionCoordinator.isRunning()
+        if (running == fileTranscriptionShown) return
+        fileTranscriptionShown = running
+        newButton.alpha = if (running) POLISHING_ALPHA else 1f
+        if (running) {
+            val animator = ObjectAnimator.ofFloat(newButton, View.ROTATION, 0f, 360f).apply {
+                duration = NEW_ROTATION_MS
+                interpolator = LinearInterpolator()
+                repeatCount = ObjectAnimator.INFINITE
+            }
+            newButtonAnimator = animator
+            animator.start()
+        } else {
+            newButtonAnimator?.cancel()
+            newButtonAnimator = null
+            newButton.rotation = 0f
+        }
     }
 
     // ------------------------------------------- #282: the IME take hand-over
@@ -2915,6 +3066,12 @@ class WorkbenchActivity : Activity() {
          * the text swap ("Polishing…") is gone with the button's text.
          */
         const val POLISHING_ALPHA = 0.4f
+
+        /** #370: one rotation per second for the ＋ in-flight state (#302 idiom). */
+        const val NEW_ROTATION_MS = 1000L
+
+        /** #370: the request code of the audio-file picker (classic result route). */
+        const val REQUEST_PICK_AUDIO = 2233
 
         /**
          * #189: the summary chevrons were text glyphs; the #209 follow-up

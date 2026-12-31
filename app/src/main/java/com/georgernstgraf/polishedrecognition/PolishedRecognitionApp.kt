@@ -22,8 +22,11 @@ import com.georgernstgraf.polishedrecognition.network.NetworkStatus
 import com.georgernstgraf.polishedrecognition.network.ReconnectMonitor
 import com.georgernstgraf.polishedrecognition.pipeline.PromptStore
 import com.georgernstgraf.polishedrecognition.pipeline.AudioEvidenceStore
+import com.georgernstgraf.polishedrecognition.pipeline.ChunkYieldGate
 import com.georgernstgraf.polishedrecognition.pipeline.CoreLog
 import com.georgernstgraf.polishedrecognition.pipeline.CoreOs
+import com.georgernstgraf.polishedrecognition.pipeline.FileTranscriptionCoordinator
+import com.georgernstgraf.polishedrecognition.audio.PickedAudioSource
 import com.georgernstgraf.polishedrecognition.pipeline.EndpointTestRunner
 import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
 import com.georgernstgraf.polishedrecognition.pipeline.JournalReplay
@@ -436,6 +439,29 @@ open class PolishedRecognitionApp : Application() {
             dictationStore = dictationStore,
             controller = { voiceSessionController },
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        )
+    }
+
+    /**
+     * #370: the app-scoped audio-file transcription job of the Workbench ＋
+     * long-press — survives rotation and Back, not process death (no
+     * foreground service). Yields to a live dictation or a recovery run at
+     * every chunk boundary through [ChunkYieldGate].
+     */
+    val fileTranscriptionCoordinator by lazy {
+        FileTranscriptionCoordinator(
+            settingsStore = settingsStore,
+            dictationStore = dictationStore,
+            pipeline = transcriptionPipeline,
+            pickedAudio = PickedAudioSource(this),
+            context = this,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            beforeChunk = {
+                ChunkYieldGate(
+                    controller = { voiceSessionController },
+                    recoveryRunning = { recoveryCoordinator.isRunning() }
+                ).await()
+            }
         )
     }
 

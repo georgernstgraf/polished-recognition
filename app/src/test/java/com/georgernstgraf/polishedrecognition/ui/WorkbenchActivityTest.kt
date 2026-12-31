@@ -1,5 +1,8 @@
 package com.georgernstgraf.polishedrecognition.ui
 
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -16,6 +19,7 @@ import com.georgernstgraf.polishedrecognition.config.SttProviderConfig
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
 import com.georgernstgraf.polishedrecognition.network.NetworkGate
 import com.georgernstgraf.polishedrecognition.network.ReconnectMonitor
+import com.georgernstgraf.polishedrecognition.pipeline.FileTranscriptionCoordinator
 import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
 import com.georgernstgraf.polishedrecognition.pipeline.TranscriptionPipeline
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
@@ -31,8 +35,13 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowAlertDialog
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.InputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * #169 (epic #166 D5/D6/D15), #173 and #178: the screen, the compose slot, the
@@ -2577,6 +2586,240 @@ class WorkbenchActivityTest {
         } finally {
             unblockDictationWrites()
         }
+    }
+
+    // ---------------------------------------- #370: audio-file transcription
+
+    private fun WorkbenchActivity.newButton() = findViewById<ImageButton>(R.id.workbench_new)
+
+    @Test
+    fun `long-pressing new starts an audio document picker for result`() {
+        configureSttProvider()
+        val activity = launch()
+        org.robolectric.shadows.ShadowToast.reset()
+
+        val handled = activity.newButton().performLongClick()
+
+        assertThat(handled).isTrue()
+        val started = shadowOf(activity).nextStartedActivityForResult!!
+        assertThat(started.intent.action).isEqualTo(Intent.ACTION_OPEN_DOCUMENT)
+        assertThat(started.intent.categories).contains(Intent.CATEGORY_OPENABLE)
+        assertThat(started.intent.type).isEqualTo("audio/*")
+        assertThat(org.robolectric.shadows.ShadowToast.shownToastCount()).isEqualTo(0)
+    }
+
+    @Test
+    fun `a cancelled audio picker does nothing`() {
+        configureSttProvider()
+        val activity = launch()
+        activity.newButton().performLongClick()
+        val started = shadowOf(activity).nextStartedActivityForResult!!
+        org.robolectric.shadows.ShadowToast.reset()
+
+        shadowOf(activity).receiveResult(started.intent, Activity.RESULT_CANCELED, null)
+        idle()
+
+        assertThat(context.fileTranscriptionCoordinator.isRunning()).isFalse()
+        assertThat(DictationStore(context).loadAll()).isEmpty()
+        assertThat(org.robolectric.shadows.ShadowToast.shownToastCount()).isEqualTo(0)
+    }
+
+    @Test
+    fun `long-press is refused while a dictation is active`() {
+        configureSttProvider()
+        val activity = launch()
+        val controller = context.voiceSessionController
+        try {
+            try {
+                controller.start { }
+            } catch (_: Throwable) {
+            }
+            assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
+            org.robolectric.shadows.ShadowToast.reset()
+
+            val handled = activity.newButton().performLongClick()
+
+            assertThat(handled).isTrue()
+            assertThat(shadowOf(activity).nextStartedActivityForResult).isNull()
+            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+                .isEqualTo("Wait until the current dictation is done")
+        } finally {
+            controller.cancel()
+        }
+    }
+
+    @Test
+    fun `long-press is refused without an STT provider`() {
+        val activity = launch()
+        org.robolectric.shadows.ShadowToast.reset()
+
+        activity.newButton().performLongClick()
+
+        assertThat(shadowOf(activity).nextStartedActivityForResult).isNull()
+        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            .isEqualTo("Configure an STT provider first")
+    }
+
+    @Test
+    fun `the busy guard is re-checked when the picker returns`() {
+        configureSttProvider()
+        val activity = launch()
+        activity.newButton().performLongClick()
+        val started = shadowOf(activity).nextStartedActivityForResult!!
+        val controller = context.voiceSessionController
+        try {
+            try {
+                controller.start { }
+            } catch (_: Throwable) {
+            }
+            org.robolectric.shadows.ShadowToast.reset()
+
+            shadowOf(activity).receiveResult(
+                started.intent,
+                Activity.RESULT_OK,
+                Intent().setData(Uri.parse("content://test/audio"))
+            )
+            idle()
+
+            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+                .isEqualTo("Wait until the current dictation is done")
+            assertThat(context.fileTranscriptionCoordinator.isRunning()).isFalse()
+            assertThat(DictationStore(context).loadAll()).isEmpty()
+        } finally {
+            controller.cancel()
+        }
+    }
+
+    @Test
+    fun `a completed audio job reloads onto the new page and keeps polished empty`() {
+        configureSttProvider()
+        val activity = launch()
+        org.robolectric.shadows.ShadowToast.reset()
+
+        val claimed = context.fileTranscriptionCoordinator.onResult!!
+            .invoke(FileTranscriptionCoordinator.Outcome.Success("file transcript"))
+        idle()
+
+        assertThat(claimed).isTrue()
+        val stored = DictationStore(context).loadAll()
+        assertThat(stored.map { it.raw }).containsExactly("file transcript")
+        assertThat(stored.single().polished).isNull()
+        assertThat(activity.position()).isEqualTo("1 / 1")
+        assertThat(activity.raw().text()).isEqualTo("file transcript")
+        assertThat(activity.polished().text.toString()).isEmpty()
+        assertThat(clipboardText()).isEqualTo("file transcript")
+        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            .isEqualTo("Audio file transcribed")
+    }
+
+    @Test
+    fun `a typed compose draft is materialised before the file transcript lands`() {
+        configureSttProvider()
+        val activity = launch()
+        activity.raw().setText("typed draft")
+        org.robolectric.shadows.ShadowToast.reset()
+
+        context.fileTranscriptionCoordinator.onResult!!
+            .invoke(FileTranscriptionCoordinator.Outcome.Success("file transcript"))
+        idle()
+
+        assertThat(DictationStore(context).loadAll().map { it.raw })
+            .containsExactly("typed draft", "file transcript")
+        assertThat(activity.position()).isEqualTo("2 / 2")
+        assertThat(activity.raw().text()).isEqualTo("file transcript")
+    }
+
+    @Test
+    fun `a blank file result shows no speech and stores nothing`() {
+        configureSttProvider()
+        val activity = launch()
+        org.robolectric.shadows.ShadowToast.reset()
+
+        val claimed = context.fileTranscriptionCoordinator.onResult!!
+            .invoke(FileTranscriptionCoordinator.Outcome.NoSpeech)
+        idle()
+
+        assertThat(claimed).isTrue()
+        assertThat(DictationStore(context).loadAll()).isEmpty()
+        assertThat(activity.position()).isEqualTo("new")
+        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            .isEqualTo("No speech recognised — nothing stored")
+    }
+
+    @Test
+    fun `the new button tooltip names the long-press action and tap still opens a new entry`() {
+        configureSttProvider()
+        val activity = launch()
+
+        assertThat(activity.newButton().tooltipText.toString())
+            .isEqualTo(context.getString(R.string.workbench_new_tooltip))
+        assertThat(activity.newButton().contentDescription.toString())
+            .isEqualTo(context.getString(R.string.workbench_new))
+
+        activity.click(R.id.workbench_new)
+        idle()
+
+        assertThat(activity.raw().hasFocus()).isTrue()
+    }
+
+    @Test
+    fun `tap on new works while a file job runs, a second long-press is refused`() {
+        configureSttProvider()
+        val activity = launch()
+        val latch = CountDownLatch(1)
+        val uri = Uri.parse("content://test/audio-running")
+        val blocking = object : InputStream() {
+            override fun read(): Int {
+                latch.await(5, TimeUnit.SECONDS)
+                return -1
+            }
+
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                latch.await(5, TimeUnit.SECONDS)
+                return -1
+            }
+        }
+        shadowOf(context.contentResolver).registerInputStream(
+            uri,
+            blocking as InputStream
+        )
+        val coordinator = context.fileTranscriptionCoordinator
+        try {
+            activity.newButton().performLongClick()
+            val started = shadowOf(activity).nextStartedActivityForResult!!
+            shadowOf(activity).receiveResult(
+                started.intent,
+                Activity.RESULT_OK,
+                Intent().setData(uri)
+            )
+            idle()
+            assertThat(coordinator.isRunning()).isTrue()
+            assertThat(activity.newButton().alpha).isEqualTo(0.4f)
+            org.robolectric.shadows.ShadowToast.reset()
+
+            // ＋ stays enabled for the normal tap while a file job runs.
+            assertThat(activity.newButton().isEnabled).isTrue()
+            activity.click(R.id.workbench_new)
+            idle()
+            assertThat(activity.raw().hasFocus()).isTrue()
+
+            // A second long-press is refused by the busy guard.
+            activity.newButton().performLongClick()
+            assertThat(shadowOf(activity).nextStartedActivityForResult).isNull()
+            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+                .isEqualTo("Wait until the current dictation is done")
+        } finally {
+            latch.countDown()
+            val deadline = System.currentTimeMillis() + 5_000
+            while (coordinator.isRunning() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(10)
+                idle()
+            }
+            idle()
+            idle()
+        }
+        assertThat(coordinator.isRunning()).isFalse()
+        assertThat(activity.newButton().alpha).isEqualTo(1f)
     }
 
     /**
