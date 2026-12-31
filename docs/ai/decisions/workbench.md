@@ -11,6 +11,24 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-31: #370 — Workbench ＋ long-press: picked audio file → STT-only Raw of a new dictation, streaming O(1) memory
+
+Plan decisions F1–F8 from the triage round (2026-12-31), implemented as approved:
+
+- **F1 — Landing:** the transcript becomes the **Raw of a new stored dictation**; a typed compose slot is materialised first (`newEntry()` form); a shown stored page is never edited. Clipboard silent delivery only while the Workbench is visible (`onTranscriptArrived` NEW branch).
+- **F2 — Formats:** a canonical WAV validated header-only (`WavReader.readHeader`, 44 bytes) is only re-chunked; everything else (incl. OGG — **no pass-through**) is decoded by the platform codec to real 16-bit mono WAV at the source sample rate (no resampling); chunks are always named `.wav`.
+- **F3 — Size/duration:** the bound is the decoded PCM: chunks are produced **lazily, one at a time**, uploaded and deleted right after (`FileAudioChunkStream` + `PcmAudioSource` pull seam; a chunk file is created on its first PCM byte, so an exact multiple has no empty trailing chunk); one generous `FileAudioChunkPolicy.MAX_DECODED_SECONDS = 3 h` cap (short toast, nothing stored); the copy cap `MAX_SOURCE_BYTES = 2 GiB` only guards the copy. Chunk limits come from `WavChunker.MAX_CHUNK_BYTES`/`MAX_CHUNK_SECONDS` via `FileAudioChunkPolicy`.
+- **F4 — STT only:** chunks go through `TranscriptionPipeline.sttRequestRunner.run(...)` per chunk with `chunk`/`chunkCount` (chunkCount from the source estimate, null when unknown); never `transcribe`/`finishTranscription`; no LLM pass, no `forceRawMode`, no polished text/summary. Joined per `runStt` (non-blank chunks joined with `" "`, trimmed).
+- **F5 — Concurrency:** refuse while `controller.state != IDLE`, a file job runs or `recoveryCoordinator.isRunning()` (busy toast); one file job at a time. Reverse direction: `ChunkYieldGate` before each chunk upload waits while a dictation or recovery run is active.
+- **F6 — Scope:** app-scoped `FileTranscriptionCoordinator` in `PolishedRecognitionApp` beside `RecoveryCoordinator`; survives rotation and Back, **not** process death (no foreground service in v1); temp dirs under `cacheDir/file-transcribe-*` are swept at the start of the next job.
+- **F7 — Feedback:** #302 in-flight idiom on `workbench_new` (alpha 0.4 + endless rotation), start/end toasts, no status line; **＋ stays enabled for tap** (`newEntry()`); a second long-press is refused by the busy guard.
+- **F8 — Tooltip:** runtime `workbench_new_tooltip` ("Touch and hold to transcribe an audio file"); `contentDescription` stays `workbench_new`; the consuming long-click suppressing the platform tooltip is an unverified platform assumption, so `docs/help.html` documents the long-press explicitly.
+- **Review B1 — blank transcript is no dictation:** a blank joined transcript stores nothing (`Outcome.NoSpeech`, short toast), temp cleaned, in-flight state reset; a missing STT provider is refused before the picker, re-checked in `onActivityResult` and in `coordinator.start` (`StartResult.NoProvider`).
+- **Review N1 — write ownership:** the outcome is delivered once; a visible Workbench listener claims it (`true`) and appends via `appendVerified` + `reload` + silent clipboard + end toast; without a visible listener the coordinator appends via `appendVerified` itself so the dictation appears at the top of the ring next time.
+- **Review B2 — docs only:** `docs/design/ui/*` untouched (no new view id, no bar text; `workbench.html` is derived from the sketches); `docs/help.html` + `docs/FEATURES.md` updated, `./gradlew stageHelpAssets` as the bundling check.
+- **Tests:** `:core` `FileAudioChunkPolicyTest` 15, `WavReaderTest` +3, `PcmMixdownTest` 4; `:app` `PickedAudioSourceTest` 5, `WavPcmAudioSourceTest` 4, `FileTranscriptionCoordinatorTest` 9, `ChunkYieldGateTest` 4, `WorkbenchActivityTest` +10, `ToastTextPolicyTest` extended.
+- **Open:** owner device check (`owner-verdict` planned by the orchestrator): real picker, real codec formats, long-file chunking/flat memory, rotation/Back, guards, no-speech file, missing provider.
+
 ## 2026-12-28: #341 — A failed dictation write becomes visible; return semantics stay unchanged
 
 Owner decisions Q1–Q3 (2026-12-28) from the approved plan:

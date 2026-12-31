@@ -5,13 +5,15 @@ description: Robolectric, MockK, Truth, the Gradle test tasks, heap and flake be
 tags: [knowledge, pitfalls, testing]
 generated: { by: opencode/knowledge-persistence, at: 2026-12-30T15:25:00Z }
 verified: { by: opencode/knowledge-persistence, at: 2026-12-30T15:25:00Z }
-sources: ["#362", "#309", "#219", "#232", "#276"]
+sources: ["#370", "#362", "#309", "#219", "#232", "#276"]
 status: stable
 ---
 
 # Pitfalls — Testing and the Harness
 
 Moved out of `PITFALLS.md` in #206; entries are verbatim. New pitfalls in this area are appended here.
+
+- **Robolectric's `ContentResolver.openInputStream` on an unregistered Uri does NOT return null — it returns an `UnregisteredInputStream` that throws `UnsupportedOperationException` on the first read (2026-12-31, #370).** A copy helper that only guards the `openInputStream` call against `null`/exceptions still leaks the exception from the read loop; wrap the whole stream copy (open + read loop) and turn every failure into the path's typed failure (`FileAudioException`), deleting the partial target. Tests: `shadowOf(contentResolver).registerInputStream(uri, ByteArrayInputStream(...))`; an unregistered Uri then exercises the typed-failure branch. Second #370 trap: the app-scoped coordinator runs on `Dispatchers.Default`/`Dispatchers.Main` under Robolectric — wait for `isRunning() == false` and idle the main looper before asserting the delivered result or the reset in-flight UI state.
 
 - **Robolectric 4.14: `checkActivities` lives on `ShadowApplication`, not `ShadowActivity` — and two `Intent`s with the same action/data/type are NOT `equals` (2026-12-30, #362).** To make `startActivity` throw `ActivityNotFoundException` in a test, call `shadowOf(app).checkActivities(true)` (the `ShadowActivity` has no such method; the compile error is `Unresolved reference 'checkActivities'`), then `performClick()` — with no registered handler the click reaches the catch branch and the test can pin it without a second seam. Separately, Truth `containsExactly(expectedIntent)` fails on the started/seam intent even when both print `Intent { act=android.intent.action.VIEW dat=content://… typ=vnd.android.document/directory }`: Truth reports "non-equal instance of same class with same string representation" because `Intent.equals` does not compare equal here — assert the fields (`action`, `data`, `type`, `flags`, `clipData`) individually instead.
 
