@@ -3,6 +3,8 @@
 Short, user-visible state of the app — extended by one sentence at every
 issue close (newest on top), maintained by the agent, never by the owner.
 
+- Settings → Debugging has a "Show seam markers in the dictation preview" switch: with it on, the keyboard's dictation preview marks every fragment boundary (⌁ good pause, ⟿ stitched seam, ⁀ forced cut, plus the following fragment's index matching session.json) while the committed text stays unchanged and carries no marker. (2026-12-31, #371)
+
 - Touch and hold the Workbench's ＋ button to pick an audio file: its transcript becomes the Raw text of a new dictation (STT only — no polish runs, Polished stays empty), chunks are uploaded one at a time with flat memory, and a file without recognisable speech stores nothing. (2026-12-31, #370)
 
 - Settings → Debugging now has an "Open session files in a file manager" button under the retention slider while retention is on: it hands the session-folder link to the phone's file manager (in the device probe on the OnePlus 7T the same link opened the app's audio folder with the session folders); where no file manager handles the folder link, the folder path is shown as text instead. The built button's behaviour is pending the owner's device check; in the probe on the Pixel 10a the same folder link opened "Downloads" instead (cause not measured). (2026-12-30, #362)

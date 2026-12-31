@@ -14,6 +14,12 @@ status: stable
 The settings surface as its own theme since #212 (the overview + the five category
 screens). Sections are verbatim, newest first.
 
+## #371 — Debugging screen: preview-only seam-markers switch (2026-12-31, implemented; owner device check pending)
+
+- **What:** `SettingsStore.seamMarkers` (`debug_seam_markers`, default false, pure getter, not in `ConfigTransfer.EXCLUDED_KEYS`), `SettingsDraft.seamMarkers` (isEmpty/clear), `SettingsValidation.seamMarkers` + `apply` write; `activity_debugging.xml` platform `CheckBox` `debugging_seam_markers` + `TextView` `debugging_seam_markers_hint` after `audio_evidence_hint` and before the Logs divider; `DebuggingActivity` loads the effective value in `reloadFromStore()` behind `silenceDraftWatchers`, listener writes only the draft, KDoc corrected (opening the screen writes nothing; edits via draft, persisted on the Settings back-exit); strings `debugging_seam_markers`, `debugging_seam_markers_hint`, extended `settings_category_debugging_desc` (no ticket number, theme attributes only, no new `AppButton`).
+- **Tests:** `SettingsStoreTest` default off pure read + save/load; `SettingsValidationTest` draft wins/fallback, isEmpty, apply persist/untouched; `DebuggingActivityTest` checkbox effective value + draft-only + pref files unchanged, default off/hint/layout order; `AppButtonPolicyTest` unchanged, `XmlColorPolicyTest` green.
+- **Docs:** mockup `debugging.html` (data-ids, lede, category desc), `docs/design/ui/index.html`, `README.md`, `docs/help.html`, `docs/FEATURES.md`.
+
 ## #362 — Debugging screen: file explorer button for the session files (2026-12-30, implemented; standalone follow-up of #360)
 
 - **What:** the explorer slot of `ui/DebuggingActivity.kt` (`activity_debugging.xml`) gains `debugging_open_session_files` (`Button`, `@style/AppButton`, text `debugging_open_session_files` "Open session files in a file manager", `gone` in XML) between `evidence_retention_label` and `debugging_session_files_path`. Layout order: slider → value label → button → path fallback → `debugging_log_retention_off` hint → `audio_evidence_hint` → divider → Logs. `debugging_session_files_path` and `debugging_log_retention_off_hint` unchanged; no new permission, no version bump, no release.

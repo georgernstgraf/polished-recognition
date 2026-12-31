@@ -76,7 +76,11 @@ the Debugging screen with the read-only panel for the automatic fragment size
 and search window, the read-only panel for the learned STT parameters and the
 last test result, the evidence-retention slider with the file-manager button
 under it (the session-folder path as text where no file manager handles the
-folder link) and the Logs section with the aggregated log lines newest first.
+folder link), the preview-only seam-markers switch under the retention block
+and the Logs section with the aggregated log lines newest first. The slider and
+the seam-markers checkbox are edited through the settings draft like every
+Settings control (persisted when you leave Settings); the markers appear only
+in the keyboard's dictation preview — the committed text never carries one.
 The code in <code>app/src/main/res/layout/</code> is the truth.</p>
 
 <label class="switch"><input type="checkbox" id="dark"> dark</label>
@@ -100,7 +104,7 @@ The code in <code>app/src/main/res/layout/</code> is the truth.</p>
       <p class="desc">Fragment geometry, FIFO depth, compression</p>
 
       <button data-id="category_debugging">Debugging</button>
-      <p class="desc last">Automatic fragment values, session audio retention and the log lines</p>
+      <p class="desc last">Automatic fragment values, session audio retention, preview seam markers and the log lines</p>
 
       <div class="divider"></div>
 
@@ -156,6 +160,9 @@ The code in <code>app/src/main/res/layout/</code> is the truth.</p>
       fragments plus a session.json manifest (timestamps, statistics, transcripts, delivery)
       under files/audio, adb-readable. The slider sets how long — from no retention (nothing is
       written) up to 50 years. Storage pressure evicts the oldest sessions invisibly.</p>
+
+      <p class="label" data-id="debugging_seam_markers"><input type="checkbox"> Show seam markers in the dictation preview</p>
+      <p class="hint" data-id="debugging_seam_markers_hint">Preview only — the committed text never carries a marker. Markers sit at fragment boundaries in the keyboard transcript (requires Show the dictation transcript in the keyboard to be on): ⌁ = good pause, no stitching; ⟿ = pause too shallow or quiet, stitched (safety net: pre-roll, prompt attempt, echo trim — usually the seam to check); ⁀ = no pause found, cut forced at the quietest moment, and always stitched as well. The number is the 0-based index of the following fragment and matches fragments[index] (stitched, seamForced) in session.json, written only while session audio retention is on. A fragment that transcribed to empty text adds no marker of its own; the next fragment's marker still appears.</p>
 
       <div class="divider"></div>
 

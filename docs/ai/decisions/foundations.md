@@ -12,6 +12,12 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2026-12-31: #371 — Debugging seam-markers switch follows the draft/apply model; preview-only boundary
+
+- **Choice**: new boolean setting `debug_seam_markers` (`SettingsStore.seamMarkers`, snake_case, default false, pure getter — #200), setter only through `SettingsValidation.apply` via `SettingsDraft.seamMarkers` (isEmpty/clear extended); not in `ConfigTransfer.EXCLUDED_KEYS` → travels with export/import/backup. The Debugging screen adds a platform `CheckBox` `debugging_seam_markers` + hint `debugging_seam_markers_hint` under the retention block (after `audio_evidence_hint`, before the Logs divider), loaded in `reloadFromStore()` behind `silenceDraftWatchers`, listener writes only the draft; opening the screen still writes nothing; KDoc corrected from "writes nothing at all" to "edited via the settings draft, persisted only on the Settings back-exit". Hint and `docs/help.html` teach the three glyph cases distinguishably, the index mapping to `session.json` (`fragments[index]`, `stitched`/`seamForced`), the retention condition, the preview-only byte-identical boundary, the `ime_transcript` dependency, the "stitched ≠ a prompt was sent" nuance and the N1 empty-fragment exception; public docs carry no ticket number.
+- **Reason**: owner decisions F3/F4/F5 and the 2026-12-31 follow-up ("forced and stitched always come together" corrected to "forced ⇒ stitched, stitched ⇏ forced"); every Settings edit belongs in the draft/apply model (#212), and the Debugging screen persists only on the Settings back-exit even though it now changes one setting.
+- **Tradeoff**: the hint is long (three cases + boundaries), deliberately so — the Debugging screen is the place the owner asked for; no own colours (theme attributes, `XmlColorPolicyTest`), no new `AppButton` (`AppButtonPolicyTest` counts unchanged).
+
 ## 2026-12-30: #362 — Debugging file-explorer button, B1 scope with a resolution seam and `<queries>`
 
 Owner-accepted probe result: the directory VIEW intent on the
