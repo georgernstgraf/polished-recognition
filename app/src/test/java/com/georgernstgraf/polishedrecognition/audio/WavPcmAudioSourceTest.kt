@@ -52,6 +52,8 @@ class WavPcmAudioSourceTest {
             var total = 0
             while (true) {
                 val chunk = stream.nextChunk() ?: break
+                // The stream produces lazily: exactly one chunk file exists.
+                assertThat(outDir.listFiles()!!.map { it.name }).containsExactly(chunk.name)
                 val parsed = WavReader.read(chunk.readBytes())
                 assertThat(parsed.sampleRate).isEqualTo(10)
                 assertThat(parsed.data.size).isAtMost(20)

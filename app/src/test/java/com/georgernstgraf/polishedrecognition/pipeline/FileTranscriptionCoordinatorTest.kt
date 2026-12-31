@@ -166,9 +166,15 @@ class FileTranscriptionCoordinatorTest {
         val pcm = ByteArray(12_000) { (it % 89).toByte() }
         val uploaded = mutableListOf<WavReader.Pcm>()
         val uploadedPaths = mutableListOf<File>()
+        // Snapshot per upload: the directory listing at the moment the runner
+        // is called, and whether the chunk uploaded before still exists.
+        val listings = mutableListOf<List<String>>()
+        val previousStillExists = mutableListOf<Boolean>()
         var call = 0
         coEvery { runner.run(any(), any(), any(), any()) } answers {
             val file = firstArg<File>()
+            uploadedPaths.lastOrNull()?.let { previousStillExists += it.exists() }
+            listings += file.parentFile!!.listFiles()!!.map { it.name }.sorted()
             uploadedPaths += file
             uploaded += WavReader.read(file.readBytes())
             call++
@@ -183,6 +189,13 @@ class FileTranscriptionCoordinatorTest {
         assertThat(uploaded.sumOf { it.data.size }).isEqualTo(12_000)
         assertThat(uploadedPaths.none { it.exists() }).isTrue()
         assertThat(dictations.loadAll().map { it.raw }).containsExactly("first second")
+        // At the second upload the first chunk is already gone and the
+        // directory holds exactly the source copy plus the current chunk.
+        assertThat(previousStillExists).containsExactly(false)
+        val sourceName = listings.first().single { it.startsWith("source.") }
+        assertThat(listings).hasSize(2)
+        assertThat(listings[0]).containsExactly(sourceName, "chunk-1.wav")
+        assertThat(listings[1]).containsExactly(sourceName, "chunk-2.wav")
     }
 
     @Test
