@@ -23,6 +23,8 @@ issue close (newest on top), maintained by the agent, never by the owner.
 
 - When a provider refuses the response format or the prompt, the app now finds a working request shape without depending on the provider's error wording, and remembers the working shape for that endpoint and model — across app starts and until the model list is refreshed. (2026-12-29, #350)
 
+- With an always-on VPN connected, a dictation to a public provider in airplane mode now stops immediately with "offline" instead of being sent into the dead tunnel (the VPN's stale connection used to make the app believe it was online, and the dictation only failed later at name resolution); local and home-network providers keep working offline, and online dictation behaves as before. (2027-01-01, #343)
+
 - Settings has a new "Debugging" entry: it holds the "Keep session audio for diagnostics" slider (moved from Advanced, where the config export and import remain) and a read-only log viewer that lists the retained session text files newest first and shows the file you tap — audio files are never listed or opened, and the viewer changes nothing on the device. (2026-12-29, #348)
 
 - The STT model list on OpenRouter no longer offers batch-only models that always fail. (2026-12-29, #349)

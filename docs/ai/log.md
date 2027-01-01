@@ -1,5 +1,12 @@
 # Persistence Log
 
+## 2027-01-01 — #343 CLOSED (owner device check passed; loopback-server knowledge recovered)
+
+- Owner verdict on the Pixel 10a `68251JEA307489`: all four tester-checklist checkpoints passed — public provider + airplane mode ⇒ immediate `OFFLINE` with zero uploads (VPN on and off), loopback `http://127.0.0.1:8178/v1/` with VPN + airplane delivers as usual (#337 unchanged), airplane off ⇒ online as before with automatic healing of the offline-saved dictations. `owner-verdict` removed, issue closed, pipeline state archived.
+- Device knowledge recovered ([pitfalls/device-lab.md](pitfalls/device-lab.md), 2027-01-01 entry): the loopback STT server is a Termux whisper.cpp build (`~/whisper.cpp`, model `ggml-base-q5_1`), nothing auto-starts it (the boot script starts sshd only), it was down after a reboot, and adb cannot reach into Termux (RUN_COMMAND permission refused for the shell, protected BOOT_COMPLETED, user build) — restart/control by typing into the Termux session (`input text` with `%s` spaces + `input keyevent 66`, Ctrl+C via `input keycombination 113 31`), verify via `adb forward` + curl (404 on `/v1/models` = expected stock answer).
+- Owner observation diagnosed mid-check: the Providers "Test STT" button (#357) is disabled while a voice session is active (gate needs `IDLE`) with NO feedback for that case — the hint covers missing fields only; "Validate & Fetch Models" has no such gate, hence felt alive next to the dead one. UX-gap candidate against #357, NOT filed (owner approval pending; recorded in the close notes `/tmp/opencode-georg/close-notes-343.txt`).
+- Docs: [state/session-lifecycle.md](state/session-lifecycle.md) "#343" heading + close bullet, [HANDOFF.md](HANDOFF.md) and [STATE.md](STATE.md) #343 entries → CLOSED, [pitfalls/device-lab.md](pitfalls/device-lab.md) new Termux entry (device-lab counter 31→32, pitfalls total 324→325), [FEATURES.md](../FEATURES.md) #343 sentence, frontmatter bumps.
+
 ## 2027-01-01 — #371 CLOSED (owner device check passed)
 
 - Owner confirmed the preview-only seam markers work ("funktioniert!") on Pixel 10a `68251JEA307489` and OnePlus 7T `f6de166c`; fresh in-place `installRelease` of the pushed HEAD `349df3a` on both devices right before the check.

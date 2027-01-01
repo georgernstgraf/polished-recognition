@@ -17,4 +17,4 @@ router; entries live here. An entry is a top-level `-` item of the theme body �
 * [workbench.md](workbench.md) - Pitfalls — Workbench: The Workbench store and its pages: instances, focus rules, and the dictation ring. (9 entries)
 * [recognition-service.md](recognition-service.md) - Pitfalls — RecognitionService: The bound Android speech service and its caller-facing contract. (8 entries)
 * [testing.md](testing.md) - Pitfalls — Testing and the Harness: Robolectric, MockK, Truth, the Gradle test tasks, heap and flake behaviour — facts that only exist because of the harness. (33 entries)
-* [device-lab.md](device-lab.md) - Pitfalls — Devices and the Lab: Oplus/OnePlus, Samsung and Pixel/GrapheneOS behaviour, adb and shell tricks, emulators and the on-device capture pipeline. (31 entries)
+* [device-lab.md](device-lab.md) - Pitfalls — Devices and the Lab: Oplus/OnePlus, Samsung and Pixel/GrapheneOS behaviour, adb and shell tricks, emulators and the on-device capture pipeline. (32 entries)

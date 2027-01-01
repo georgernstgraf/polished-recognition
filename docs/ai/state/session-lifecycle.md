@@ -3,21 +3,21 @@ type: State
 title: Project State — Session Lifecycle
 description: Pause/resume/cancel, auto-start, rotation resilience, the journal and recovery.
 tags: [knowledge, state, session-lifecycle]
-generated: { by: opencode/knowledge-persistence, at: 2026-12-01T10:00:00Z }
-verified: { by: opencode/knowledge-persistence, at: 2026-12-01T10:00:00Z }
-sources: ["#233", "#230", "#226", "#225", "#219", "#217"]
+generated: { by: opencode/knowledge-persistence, at: 2027-01-01T21:15:00Z }
+verified: { by: opencode/knowledge-persistence, at: 2027-01-01T21:15:00Z }
+sources: ["#343", "#233", "#230", "#226", "#225", "#219", "#217"]
 status: stable
 ---
 
 # Project State — Session Lifecycle
 
-## #343 — public-provider offline gate under an always-on VPN in airplane mode (2026-12-29, implemented, verified, awaiting owner device check)
+## #343 — public-provider offline gate under an always-on VPN in airplane mode (2026-12-29, implemented, verified; owner device check PASSED 2027-01-01 — CLOSED)
 
 - **Was (measured in the #337 counter-probe on the Pixel 10a `68251JEA307489`):** the owner's always-on OpenVPN (`de.blinkt.openvpn`, network 101, `tun1`) stays the active default network in airplane mode and still reports `NET_CAPABILITY_VALIDATED`; `AndroidNetworkStatus.isValidated()` read only that flag, so the public-provider gate stayed open and the request left the device (DNS `UnknownHostException`, 3 `TRANSIENT` attempts, rescued) instead of being saved offline.
 - **Code (commit `08f0e25`):** `NetworkGate.activeValidated(activeValidated, activeIsVpn, nonVpnValidatedInternet)` — validated non-VPN ⇒ online; validated VPN ⇒ only with a validated non-VPN underlay; unvalidated ⇒ offline; `shouldAttempt`/`reconnectFires`/`LocalNetworkGate` unchanged. `AndroidNetworkStatus` detects `TRANSPORT_VPN`, scans `allNetworks` (visibly justified `@Suppress("DEPRECATION")`) for a candidate `!=` active with `NET_CAPABILITY_INTERNET` + `NET_CAPABILITY_VALIDATED` and no `TRANSPORT_VPN`, and exposes `NetworkStatus.isValidated(network, capabilities)` (default delegates to `isValidated()`, `isValidated()` reuses it). `AndroidReconnectMonitor.onCapabilitiesChanged` calls that predicate instead of reading VALIDATED from the raw callback capabilities; `start()` still seeds from `status.isValidated()`, `onLost` still resets. `PolishedRecognitionApp` wiring unchanged (KDoc only); no new permission; `CONNECTED`/`NetworkInfo.isConnected()` never read.
 - **Tests:** `NetworkGateTest` +5 (full `activeValidated` matrix, stale-VPN loopback/LAN bypass), `AndroidNetworkStatusTest` (9, Robolectric; one call-site `@Suppress("DEPRECATION")` on the `networkInfo()` helper only — `android.net.NetworkInfo` incl. `DetailedState`/`State` is deprecated in Android SDK 37 and Robolectric's non-deprecated `ShadowConnectivityManager.setActiveNetworkInfo`/`addNetwork` only accept that class, while `ShadowNetworkInfo.newInstance` uses the non-deprecated `State` overload; plus a second validated VPN network is pinned as not an underlay), `AndroidReconnectMonitorTest` (4, Robolectric + fake `NetworkStatus` overriding the per-event overload and recording its `network`/`capabilities` arguments, `ShadowConnectivityManager.setNetworkCallbacksEnabled(true)` / `networkCallbacks`); `LocalNetworkGateTest`, `SttRequestRunnerTest`, `TranscriptionPipelineTest`, `WorkbenchActivityTest` unchanged.
 - **Docs:** [CONVENTIONS.md](../CONVENTIONS.md) (API Patterns), [ARCHITECTURE.md](../ARCHITECTURE.md) (`NetworkGate`/`AndroidNetworkStatus`/`ReconnectMonitor`), [DOMAIN.md](../DOMAIN.md) ("Offline session"), [decisions/session-lifecycle.md](../decisions/session-lifecycle.md) + [DECISIONS.md](../DECISIONS.md), [pitfalls/session-lifecycle.md](../pitfalls/session-lifecycle.md).
-- **Open (user action):** device check on the Pixel 10a `68251JEA307489` with always-on OpenVPN + airplane mode (tester checklist points 1–4); `docs/FEATURES.md` sentence at close; `owner-verdict` label instead of autonomous close. No version bump, no release.
+- **Closed (2027-01-01):** owner device check on the Pixel 10a `68251JEA307489` PASSED — all four tester-checklist checkpoints: VPN off + airplane + public target ⇒ immediate `OFFLINE`, no upload; VPN connected + airplane + public target (the bug path) ⇒ the same, zero requests; VPN + airplane + loopback `http://127.0.0.1:8178/v1/` ⇒ text delivered (#337 bypass unchanged); airplane off ⇒ public dictation works as before and the offline-saved dictations heal automatically. `docs/FEATURES.md` sentence added; `owner-verdict` removed, issue closed. No version bump, no release. Device note: the loopback server itself is a Termux whisper.cpp build that nothing auto-starts — it was down after a reboot and had to be restarted for checkpoint 3; start/control procedure in [pitfalls/device-lab.md](../pitfalls/device-lab.md) (2027-01-01 entry).
 
 ## #284 — Back from the Workbench starts no dictation: a one-shot bind gate (2026-12-12, `24871c9` — CLOSED, owner verdict "ist abgenommen, funktioniert")
 
