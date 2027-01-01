@@ -1,5 +1,11 @@
 # Persistence Log
 
+## 2027-01-01 — #371 CLOSED (owner device check passed)
+
+- Owner confirmed the preview-only seam markers work ("funktioniert!") on Pixel 10a `68251JEA307489` and OnePlus 7T `f6de166c`; fresh in-place `installRelease` of the pushed HEAD `349df3a` on both devices right before the check.
+- Pipeline bookkeeping: plan review approved in round 2 (round 1: 2 blocking — ime-field theme/#205 guard, REQUIRED device-install step — both fixed); code review approved in round 2 (round 1 blocking: unpinned `!inGap` gap-guard → pinned by `349df3a` with a mutation check; N1–N3 folded). Labels `owner-verdict` + `ready to ride on` removed, issue closed, pipeline state archived.
+- Small open thread (non-blocking): glyph rendering on the klte (Android 10) — device was not attached during install; check on the next install.
+
 ## 2026-12-31 — #371 IMPLEMENTED and verified (worker; preview-only seam markers)
 
 - **Code:** `:core` `FragmentTranscriber` defaulted display-only `seamMarker` hook + guarded `seamMarkerAt(index)` (#205 rule), `displayJoin()` markers only between consecutive successful fragments (empty-successful N1, no gap marker, `pendingMarkerCount`/`Drained`/`snapshot` unchanged); `:app` `pipeline/SeamMarkerPolicy` (pure: `⌁`/`⟿`/`⁀`, precedence forced over stitched, glyph + 0-based index of the following fragment); `VoiceSessionController.buildTranscriber()` wires the hook only with `settings.seamMarkers`; `SettingsStore.seamMarkers` (`debug_seam_markers`, default false, pure getter); `SettingsDraft`/`SettingsValidation`; `DebuggingActivity` `CheckBox` `debugging_seam_markers` + hint under the retention block (draft only); `activity_debugging.xml`, `strings.xml` (three-case hint, `settings_category_debugging_desc` extended). `PolishedVoiceInputIME`/`EditorPort`/`WorkbenchActivity`/`PolishedRecognitionService` untouched; committed text byte-identical on/off.
