@@ -18,9 +18,9 @@ directories here — this bundle describes one project, not a fleet.
 * [DOMAIN.md](DOMAIN.md) - Canonical vocabulary (slice, search window, cut, fragment, seam, Mitschrift, Take, Send …)
 
 ## Theme Bundles
-* [decisions/](decisions/index.md) - What was decided and why, in eight theme concepts (323 entries)
-* [pitfalls/](pitfalls/index.md) - What does not work and why, in ten theme concepts (325 entries)
-* [state/](state/index.md) - Per-issue shipped work, in eight theme concepts (179 sections)
+* [decisions/](decisions/index.md) - What was decided and why, in eight theme concepts (324 entries)
+* [pitfalls/](pitfalls/index.md) - What does not work and why, in ten theme concepts (326 entries)
+* [state/](state/index.md) - Per-issue shipped work, in eight theme concepts (181 sections)
 
 The three bundles share their slugs where a theme exists, so one theme is one look: `foundations`,
 `build-release`, `ime-field`, `session-lifecycle`, `audio-pipeline`,

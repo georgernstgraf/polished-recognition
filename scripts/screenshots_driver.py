@@ -703,10 +703,13 @@ class Driver:
         time.sleep(3.2)
 
     # ------------------------------------------------------------ toast gate
-    # #333: ALL app toasts are Android system toasts now; a required state must
-    # never capture a visible toast. The gate polls `dumpsys window` for the
-    # system toast window (`Window{… u0 Toast}`, `ty=TOAST`, window type 2005)
-    # and waits until it is gone, failing the capture when it stays visible.
+    # #333/#374: `Toasts.short` and the #88 long-press hint are Android system
+    # toasts (the persistent `Toasts.show` bubbles are app-drawn views and do
+    # NOT open a system toast window — they stay until OK and the screenshot
+    # states do not raise one); a required state must never capture a visible
+    # system toast. The gate polls `dumpsys window` for the system toast
+    # window (`Window{… u0 Toast}`, `ty=TOAST`, window type 2005) and waits
+    # until it is gone, failing the capture when it stays visible.
     # The all-windows accessibility dump does NOT expose the Android 12+ toast
     # node on API 35 (it only carries the status-bar clock), so the window
     # probe is the signal; where the System UI exposes no toast window the

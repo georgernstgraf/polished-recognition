@@ -3,6 +3,8 @@
 Short, user-visible state of the app — extended by one sentence at every
 issue close (newest on top), maintained by the agent, never by the owner.
 
+- Informative messages now appear as stacked bubbles that stay until you tap OK — in the keyboard and in the app's windows (an Activity keeps them at the bottom above the navigation bar and keyboard) — and a message raised while no window is open appears the next time you open the keyboard or the app; short confirmations like "Settings saved" still vanish by themselves. (2027-01-02, #374; owner device check pending)
+
 - Unfinished dictations in the Workbench no longer offer Retry STT, Share audio or Dismiss: an unhealed page says "Not yet healed" with the last try time and the problem, and heals on its own when the app comes to the foreground, when you use the keyboard, when the network comes back while the Workbench is open, after a successful dictation or when you tap its status block; "Keep last N dictations" counts only your stored dictations — unhealed pages never count toward it and never disappear on their own — and a page whose text was already transcribed offers only Restore text. (2027-01-01, #375; updated 2027-01-02 after the device check)
 
 - Settings → Debugging has a "Show seam markers in the dictation preview" switch: with it on, the keyboard's dictation preview marks every fragment boundary (⌁ good pause, ⟿ stitched seam, ⁀ forced cut, plus the following fragment's index matching session.json) while the committed text stays unchanged and carries no marker. (2026-12-31, #371)
