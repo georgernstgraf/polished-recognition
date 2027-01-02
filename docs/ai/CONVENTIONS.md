@@ -223,8 +223,11 @@ The transcription pipeline resolves the following template variables at runtime.
   backs off and re-asks, and the only 4xx re-send is a MODIFIED request (the
   #122 prompt drop on a 400 that names our own parameter). A 4xx whose BODY
   names a spend wall is BUDGET (#75) — one request, never retried. Session-level
-  recovery (`RecoveryCoordinator`) replays a failed session once per process
-  through the current code — a NEW request shape after a fix, not a repeat.
+  recovery (`RecoveryCoordinator`) retries every unfinished session — AUTH and
+  BUDGET included — at every wake, paced to at most one FAILED real request per
+  60 s process-wide (`RecoveryPacing`, #375); what never repeats unchanged is a
+  spend-wall 4xx (#75): BUDGET fails the attempt and heals only after the owner
+  fixes token/budget.
 - **Every STT failure is classified BEFORE anything acts on it**
   (`pipeline/SttFailureClassifier`, pure): TRANSIENT (IOException/timeouts,
   408, 429, 5xx), AUTH (401/403), BUDGET (#75: a 4xx whose error BODY names a
@@ -305,9 +308,8 @@ The transcription pipeline resolves the following template variables at runtime.
   `Resources.getColor(id)` → `Context.getColor(id)`. `@Suppress("DEPRECATION")`
   stays only where no non-deprecated API exists and must be visibly justified at
   the call site — the existing exceptions are the classic `onBackPressed()` path
-  in `WorkbenchActivityTest` and `ImeWorkbenchExitTest` (#284), the two
-  `Bundle.get` reads in `RecoveryShareTest` (#188, the API-30 shape under test)
-  and the `networkInfo()` helper in `AndroidNetworkStatusTest` (#343 —
+  in `WorkbenchActivityTest` and `ImeWorkbenchExitTest` (#284) and the
+  `networkInfo()` helper in `AndroidNetworkStatusTest` (#343 —
   `android.net.NetworkInfo`/`DetailedState`/`State` are deprecated in SDK 37
   and Robolectric's `ShadowConnectivityManager.setActiveNetworkInfo`/`addNetwork`
   only accept that class);
