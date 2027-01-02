@@ -11,6 +11,17 @@ status: stable
 
 # Project State — Workbench
 
+## #375 — the leftover page's status block replaces the three buttons; the ring cap counts unhealed leftovers (2027-01-01, implemented; owner device check pending)
+
+Detailed decision record: [decisions/workbench.md](../decisions/workbench.md) (2027-01-01 #375).
+
+- **Layout / strings:** `workbench_leftover_status` (title + body, plain platform TextViews, 8dp gap, GONE) between `workbench_stamp` and `workbench_leftover_actions`; the three leftover buttons are gone; the damaged dismiss button id/string becomes `workbench_dismiss_damaged`; `workbench_leftover_detail` has two placeholders (`%1$d s · %2$d fragment[·s]`); new `workbench_leftover_status_title`/`_body`/`workbench_leftover_not_tried`; reworded `workbench_leftover_hint`/`_completed`, `ime_rescue_saved` ("Saved — transcribes automatically.").
+- **Activity:** `bindPageActions` (unfinished → status + action row GONE; completed → Restore only; damaged unchanged), `bindLeftoverStatus` through `ui/LeftoverStatus`, `leftoverDetail` without the reason, `appendDictation`/`appendDictationVerified` (mixed cap around `store.append(raw, prune = false)`), `recoverLeftovers`/`refreshPages` run `app.workbenchFifo.enforce(0)` before the scan, `onRecoveryFinished()` silent rescan only.
+- **Ring cap:** `ui/WorkbenchFifo.plan` (pure; Q2 completed leftovers never count) + `dictation/WorkbenchFifoEnforcer.enforce(reserve)` (excludes the live session and `recoveryCoordinator.activeRunSessionIds()`; dictation → `DictationStore.deleteById`, leftover → `markDismissed(sid, REASON_FIFO_EVICTED)`); wired in `PolishedRecognitionApp` (`workbenchFifo`, `storeDictation`, `storeDictationVerified`), `FileTranscriptionCoordinator.storeDictation`, `SettingsValidation` FIFO shrink, the activity's append paths.
+- **Docs:** `docs/design/ui/workbench.html` (status block), `scripts/screenshots_driver.py` (waits on `workbench_leftover_status`), `docs/help.html` (automatic healing + status block, no Retry STT), `docs/FEATURES.md`.
+- **Tests:** `WorkbenchFifoTest` (new, pure), `WorkbenchFifoEnforcerTest` (new), `WorkbenchActivityTest`, `WorkbenchLayoutPolicyTest`, `AppButtonPolicyTest`, `ToastTextPolicyTest`, `SettingsValidationTest` (+FIFO shrink), `DictationStoreTest` (`deleteById`).
+- **Open:** owner device check (plan §8 checklist; README screenshots `docs/img/workbench-leftover-*.png` still show the old buttons — follow-up, plan appendix N5).
+
 ## #370 — Workbench ＋ long-press: pick an audio file → STT-only Raw of a new dictation, streaming O(1) memory (2026-12-31, implemented; owner device check pending)
 
 Detailed decision record: [decisions/workbench.md](../decisions/workbench.md) (2026-12-31 #370).

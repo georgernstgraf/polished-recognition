@@ -3,6 +3,8 @@
 Short, user-visible state of the app — extended by one sentence at every
 issue close (newest on top), maintained by the agent, never by the owner.
 
+- Unfinished dictations in the Workbench no longer offer Retry STT, Share audio or Dismiss: an unhealed page says "Not yet healed" with the last try time and the problem, and heals on its own when the app comes to the foreground, when you use the keyboard, when the network comes back or after a successful dictation; unhealed pages count toward "Keep last N dictations" together with your stored dictations, and a page whose text was already transcribed offers only Restore text. (2027-01-01, #375)
+
 - Settings → Debugging has a "Show seam markers in the dictation preview" switch: with it on, the keyboard's dictation preview marks every fragment boundary (⌁ good pause, ⟿ stitched seam, ⁀ forced cut, plus the following fragment's index matching session.json) while the committed text stays unchanged and carries no marker. (2026-12-31, #371)
 
 - Touch and hold the Workbench's ＋ button to pick an audio file: its transcript becomes the Raw text of a new dictation (STT only — no polish runs, Polished stays empty), chunks are uploaded one at a time with flat memory, and a file without recognisable speech stores nothing. (2026-12-31, #370)

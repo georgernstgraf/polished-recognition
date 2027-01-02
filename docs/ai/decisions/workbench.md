@@ -11,6 +11,13 @@ status: stable
 
 Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this area are appended here.
 
+## 2027-01-01: #375 — the leftover page's status block replaces the three buttons; the ring cap counts unhealed leftovers
+
+- **Choice**: (a) **Unfinished leftover page**: NO buttons at all; a status block `workbench_leftover_status` (`workbench_leftover_status_title` "Not yet healed", `workbench_leftover_status_body` "Not transcribed yet, last try: %1$s, problem: %2$s. Upon healing, the dictation will get put onto the ring.", `workbench_leftover_not_tried` "not tried yet") — plain platform `TextView`s, no own colour, no surface. Last try = the tiered `WorkbenchStamp` of `SessionSummary.lastReplayAttemptAtMs` (`markReplayAttempt` before every replay), problem = the existing `reasonLabel`. Pure composition in `ui/LeftoverStatus`. (b) **When-line** keeps started time + `workbench_leftover_detail` with TWO placeholders (`%1$d s · %2$d fragment[·s]`); the reason appears once, as `problem:` in the status block (Q1). (c) **Completed leftover** (Q5): status block GONE, action row with ONLY Restore text, reworded `workbench_leftover_hint_completed`. **Damaged page** (#339): unchanged; its dismiss button id becomes `workbench_dismiss_damaged`. (d) **Deleted**: `workbench_retry_stt`/`workbench_share_audio`/`workbench_dismiss_leftover` (views + strings), `recovery/RecoveryShare`, `recovery/RecoveryAudio`, both tests, the `.recovery` FileProvider + `res/xml/recovery_paths.xml`, the manual-recovery strings (Q4; `recovery_cancel` stays for the damaged dialog). (e) **Ring cap** (Q2): `ui/WorkbenchFifo.plan` + `dictation/WorkbenchFifoEnforcer` — stored dictations AND unhealed leftovers, one comparator (`WorkbenchPages`), `coerceAtLeast(1)`, evicting a dictation via `DictationStore.deleteById` and a leftover via `markDismissed(sid, REASON_FIFO_EVICTED = "fifo_evicted")` (tombstone first, Q3); completed leftovers add 0; `excluded()` spares the live dictation's session and a recovery run's candidates (`activeRunSessionIds()`); append call sites pass `prune = false` and run `enforce(1)`/`enforce(0)` around the write (`PolishedRecognitionApp.storeDictation`/`storeDictationVerified`, the activity's `appendDictation`); enforce also on Workbench entry/`refreshPages` and on a Settings FIFO shrink.
+- **Reason**: the owner's issue #375 — a leftover must not present manual actions for work the app can do itself, and it must not stick forever; the cap has to be able to remove an unhealed leftover, or the ring fills with dead pages.
+- **Tradeoff**: completed leftovers never count (the ring can show more than the cap). Eviction of a leftover is silent apart from the tombstone (the page simply disappears).
+- **Verification**: `:core` `FragmentJournalTest` (+4), `:app` `RecoveryCoordinatorTest` (rewritten), `RecoveryPacingTest` (new), `RecoveryReasonTest`, `RecoveryActionsTest`, `WorkbenchFifoTest` (new), `WorkbenchFifoEnforcerTest` (new), `WorkbenchActivityTest`, `WorkbenchLayoutPolicyTest`, `AppButtonPolicyTest`, `ToastTextPolicyTest`, `BackgroundRecoveryTriggerTest` (rewritten), IME/service trigger pins; full suite + lint + cold release audit green.
+
 ## 2026-12-31: #370 — Workbench ＋ long-press: picked audio file → STT-only Raw of a new dictation, streaming O(1) memory
 
 Plan decisions F1–F8 from the triage round (2026-12-31), implemented as approved:
@@ -1491,6 +1498,7 @@ the newest dictation and never creates")** — the page model below is binding.
 - **NO version bump (owner policy).**
 
 ## 2026-11-19: Epic #166 — the Workbench, and what the grilling settled (#167–#172)
+
 
 The full decision set D1–D15 lives in issue #166's "Grilling complete" comment
 (the spec). This entry records the implementation-shaping consequences.
