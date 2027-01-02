@@ -18,7 +18,8 @@ Moved out of `DECISIONS.md` in #206; entries are verbatim. New decisions in this
 - **Choice**: (a) **Un-wedge the healer**: the `beforeFragment` yield gate is `recovery/LivePathGate(state, now, sleep, deadlineMs = 30_000, pollMs = 250)` — RECORDING/PROCESSING waits are bounded to 30 s per gate entry; on the deadline it throws `LivePathBusyAfterDeadline`. `JournalReplay.replay` catches a non-cancellation exception out of `beforeFragment` and returns `ReplayBlocked(message, cause)` — zero requests, journal untouched, `RecoveryRequestPolicy.madeRealRequest` stays false (outside pacing), so the run ends, `running` resets and the next wake retries. `RecoveryCoordinator` publishes `@Volatile runStartedAtMs` (set in `start()` with `runIds`, cleared in `finally`; injectable `now`); `wakeRecovery`'s in-flight branch logs `recovery wake trigger=$trigger skipped: run in flight since=$since` and a `Log.w` wedge hint when older than 10 minutes. (b) **Reconnect edge tracks the GLOBAL predicate**: `AndroidReconnectMonitor` keeps `registerDefaultNetworkCallback` and adds `registerNetworkCallback(NetworkRequest.Builder().addCapability(NET_CAPABILITY_INTERNET).build())`; every callback path on either registration re-evaluates `status.isValidated()` (the #343 read the request gate uses) and fires on its false→true edge (`NetworkGate.reconnectFires`); `onLost` recomputes the global read instead of clearing blindly; `start()` seeds `previouslyValidated = status.isValidated()`; `stop()` unregisters both (idempotent, exceptions swallowed).
 - **Reason**: the owner's device check (Pixel 10a, plane 2027-01-02): auto-heal dead since 05:19 (a controller parked in PROCESSING wedged the unbounded gate forever; every later in-flight wake printed the hardcoded `candidates=0 started=false` lie); and the always-on OpenVPN swallowed the reconnect edge because `registerDefaultNetworkCallback` reports only the VPN network, whose per-callback capabilities can stay VALIDATED across the real wifi drop/return.
 - **Tradeoff**: a wedged live path now costs one 30-s wait per fragment boundary per run (bounded, blocked failure) instead of a permanent wedge; the second registration costs one extra `ConnectivityManager` callback pair the first since #186 (still one monitor per visible screen, stopped in `onPause`).
-- **Verification**: `LivePathGateTest` (new), `JournalReplayTest` (+1), `RecoveryCoordinatorTest` (+2), `BackgroundRecoveryTriggerTest` (+1 source pin), `AndroidReconnectMonitorTest` (rewritten, 6); full suite + lint + cold release audit green.
+- **Fix round 2 (code review B2):** the busy-gate deadline is NOT written into the session's sticky `lastReplayFailure` — `Single.Failed.livePathBusy` (the `ReplayBlocked` cause chain holds `LivePathBusyAfterDeadline`) skips `markReplayFailure`, so the status block keeps the real reason (OFFLINE/AUTH) instead of "live path busy after 30 s" forever; the outcome Failure message still carries the gate text; other blocked causes (missing journal audio, no provider config, #226) still record as before.
+- **Verification**: `LivePathGateTest` (new), `JournalReplayTest` (+1), `RecoveryCoordinatorTest` (+3 incl. round 2), `BackgroundRecoveryTriggerTest` (+1 source pin), `AndroidReconnectMonitorTest` (rewritten, 7); full suite + lint + cold release audit green.
 
 ## 2027-01-01: #375 — leftovers heal by themselves (event-driven); one failed real request per 60 s; rotation instead of exclusion; no manual Retry STT
 
@@ -50,14 +51,19 @@ rescued). The #186/#337 rule stays; the "online" answer gets one more condition:
   saved instead of sent into the void. `CONNECTED` / `NetworkInfo.isConnected()`
   is never used as a fallback — a captive portal is connected and must count as
   offline (the #186 pitfall).
-- **`ReconnectMonitor`** evaluates the SAME predicate:
+- **`ReconnectMonitor`** evaluated the SAME predicate:
   `NetworkStatus.isValidated(network, capabilities)` (default delegates to
   `isValidated()`, `AndroidNetworkStatus` overrides it and reuses it from
   `isValidated()`). A raw VALIDATED read in `onCapabilitiesChanged` would fire
   a false reconnect on Workbench entry in airplane mode and set
   `previouslyValidated = true`, swallowing the real edge when airplane mode is
   switched off (owner Q3). `start()` still seeds from `status.isValidated()`;
-  one monitor per visible screen unchanged.
+  one monitor per visible screen unchanged. **Superseded 2027-01-02 (#375 fix
+  round 1):** the per-event predicate was itself the swallowed-edge bug under
+  the owner's always-on VPN — the monitor now evaluates the GLOBAL
+  `status.isValidated()` on every callback of BOTH registrations (default +
+  `INTERNET` underlay; the underlay arrives while the VPN is the default
+  network), and `onLost` recomputes the global read.
 - **Wiring unchanged**: `PolishedRecognitionApp` keeps the ONE `isOnline` lambda
   over `networkStatus.isValidated()`; `SttRequestRunner`, `TranscriptionPipeline`,
   `canReach`/`LocalNetworkGate`, `SavedTokenGuard`/`HttpTokenProbe` untouched;
