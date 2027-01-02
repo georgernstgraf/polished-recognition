@@ -14,7 +14,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 
 /**
  * #374: the shared Activity host (`installToastBubbles`) — the overlay is the
@@ -89,46 +88,68 @@ class ToastHostTest {
     }
 
     @Test
-    fun `the overlay pads itself by system bars and ime and stays unconsumed`() {
+    fun `the overlay pads itself by system bars and ime and returns the insets unconsumed`() {
         val view = overlay()
         val insets = WindowInsetsCompat.Builder()
             .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(0, 63, 0, 48))
             .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 900))
             .build()
 
-        ViewCompat.dispatchApplyWindowInsets(view, insets)
+        val returned = ViewCompat.dispatchApplyWindowInsets(view, insets)
 
         assertThat(view.paddingTop).isEqualTo(63)
         assertThat(view.paddingBottom).isEqualTo(900)
 
-        // A sibling still receives the same insets (they stay unconsumed).
-        val sibling = View(RuntimeEnvironment.getApplication())
-        ViewCompat.dispatchApplyWindowInsets(sibling, insets)
-        assertThat(sibling.paddingBottom).isEqualTo(0)
+        // The listener returns the dispatched insets unchanged: they stay
+        // unconsumed for siblings and ancestors (captured return value of the
+        // real dispatch through the installed listener).
+        assertThat(returned.isConsumed).isFalse()
+
+        // Probe: a listener that really consumes reports consumed — the
+        // assertion above is not vacuous.
+        val probe = View(activity)
+        ViewCompat.setOnApplyWindowInsetsListener(probe) { _, _ -> WindowInsetsCompat.CONSUMED }
+        assertThat(ViewCompat.dispatchApplyWindowInsets(probe, insets).isConsumed).isTrue()
 
         // Re-dispatch keeps the base padding arithmetic idempotent.
-        ViewCompat.dispatchApplyWindowInsets(view, insets)
+        val again = ViewCompat.dispatchApplyWindowInsets(view, insets)
         assertThat(view.paddingTop).isEqualTo(63)
         assertThat(view.paddingBottom).isEqualTo(900)
+        assertThat(again.isConsumed).isFalse()
     }
 
     @Test
-    fun `the overlay host is detached when the activity finishes`() {
+    fun `removing the overlay from the content detaches the host and clears its bubbles`() {
+        val content = activity.findViewById<ViewGroup>(android.R.id.content)
+        val view = overlay()
+        val column = column()
         Toasts.show(activity, "shown")
-        assertThat(column().rowCount()).isEqualTo(1)
+        assertThat(view.visibility).isEqualTo(View.VISIBLE)
+        assertThat(column.rowCount()).isEqualTo(1)
 
-        // A replacement host on top renders the same shared queue.
-        val replacement = object : Toasts.ToastHost {
+        content.removeView(view)
+
+        // The window-detach path rendered the leaving host empty...
+        assertThat(column.rowCount()).isEqualTo(0)
+        assertThat(column.visibility).isEqualTo(View.GONE)
+        // ...and the host left the stack: a later show no longer reaches the
+        // removed column, the message stays pending for the next host.
+        Toasts.show(activity, "after detach")
+        assertThat(column.rowCount()).isEqualTo(0)
+        assertThat(Toasts.pendingTexts()).containsExactly("shown", "after detach").inOrder()
+
+        val next = object : Toasts.ToastHost {
             var last: List<ToastMessage> = emptyList()
             override fun render(messages: List<ToastMessage>) {
                 last = messages
             }
         }
-        Toasts.attachHost(replacement)
+        Toasts.attachHost(next)
         try {
-            assertThat(replacement.last.map { it.text }).containsExactly("shown")
+            assertThat(next.last.map { it.text })
+                .containsExactly("shown", "after detach").inOrder()
         } finally {
-            Toasts.detachHost(replacement)
+            Toasts.detachHost(next)
         }
     }
 }

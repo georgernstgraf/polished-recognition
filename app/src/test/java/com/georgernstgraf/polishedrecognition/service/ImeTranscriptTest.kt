@@ -234,6 +234,46 @@ class ImeTranscriptTest {
     }
 
     @Test
+    fun `shown bubbles are a fixed row - the column caps at half the rest and shrinks the transcript cap`() {
+        val scroll = liveTakeScroll()
+        val root = rootView
+        val configRow = root.findViewById<View>(R.id.ime_row_top)
+        val actionRow = root.findViewById<View>(R.id.ime_row_buttons)
+        val metrics = app.resources.displayMetrics
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(
+            metrics.widthPixels - root.paddingLeft - root.paddingRight,
+            View.MeasureSpec.EXACTLY,
+        )
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        configRow.measure(widthSpec, heightSpec)
+        actionRow.measure(widthSpec, heightSpec)
+        val fixedRows = root.paddingTop + root.paddingBottom +
+            configRow.measuredHeight + actionRow.measuredHeight
+
+        // Baseline without bubbles: transcript cap = half of the remaining space.
+        val baselineCap = ImeTranscriptHeightPolicy.maxHeight(metrics.heightPixels, fixedRows)
+        assertThat(scroll.maxHeightPx).isEqualTo(baselineCap)
+        assertThat(baselineCap).isGreaterThan(0)
+
+        // A pending bubble makes the IME host visible: the column itself is
+        // capped at half of the remaining space and measured as a fixed row.
+        Toasts.show(service, "A persistent bubble")
+        val host = (root as android.view.ViewGroup).getChildAt(0) as MaxHeightScrollView
+        assertThat(host.visibility).isEqualTo(View.VISIBLE)
+        assertThat(host.maxHeightPx).isEqualTo(baselineCap)
+        val measuredBubbleHeight = host.measuredHeight
+        assertThat(measuredBubbleHeight).isGreaterThan(0)
+        assertThat(measuredBubbleHeight).isAtMost(baselineCap)
+
+        // Transcript cap = (display height - fixed rows - measured bubble height) / 2.
+        val expectedTranscriptCap = ImeTranscriptHeightPolicy.maxHeight(
+            metrics.heightPixels, fixedRows + measuredBubbleHeight
+        )
+        assertThat(scroll.maxHeightPx).isEqualTo(expectedTranscriptCap)
+        assertThat(expectedTranscriptCap).isLessThan(baselineCap)
+    }
+
+    @Test
     fun `a growing take keeps the newest tail in view`() {
         val scroll = liveTakeScroll()
         val text = rootView.findViewById<TextView>(R.id.dictation_transcript)
