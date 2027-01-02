@@ -909,6 +909,11 @@ open class PolishedVoiceInputIME : InputMethodService() {
             Toasts.show(this, getString(R.string.ime_mic_blocked))
         }
         if (action != AutoStartPolicy.EntryAction.NONE) requestAutoStart(action)
+        // #375: using the IME is a healer wake-up — once per bind, after the
+        // rotation/entry decision (a FREEZE / PROVISIONAL_FREEZE bind returned
+        // above and wakes nothing). A no-op while a run is active or the pacing
+        // blocks; the app's test seam suppresses it in the Robolectric suite.
+        app.wakeRecovery("ime-bind")
     }
 
     /**
@@ -1030,8 +1035,8 @@ open class PolishedVoiceInputIME : InputMethodService() {
                             // #341: read back the append — a failed write must
                             // not announce the text as saved.
                             val created =
-                                (application as PolishedRecognitionApp).dictationStore
-                                    .appendVerified(salvage)
+                                (application as PolishedRecognitionApp)
+                                    .storeDictationVerified(salvage)
                             controller.cancel()
                             // #219: only with the keep ON — AFTER the cancel, so
                             // this toast replaces the #113 salvage toast (a fresh
@@ -1101,18 +1106,19 @@ open class PolishedVoiceInputIME : InputMethodService() {
     }
 
     /**
-     * #217: the out-of-band transcription kick for a released take. A manual
-     * run ([RecoveryCoordinator.startManual]) is always allowed and yields to
-     * a live dictation at every fragment boundary (#185), so the recovery of
-     * the released journal starts at the cross-app moment and completes as
-     * soon as the fresh take's own uploads are done. The `onFinished` slot is
+     * #217/#375: the out-of-band wake-up for a released take. Since #375 this
+     * is one healer wake-up like every other trigger — the released take is
+     * one of the oldest-first candidates and the run yields to a live
+     * dictation at every fragment boundary (#185), so the recovery of the
+     * released journal starts at the cross-app moment and completes as soon
+     * as the fresh take's own uploads are done. The `onFinished` slot is
      * deliberately NOT touched — it belongs to the visible screen (the
-     * Workbench); a failed kick stays a recoverable leftover behind the
-     * Workbench banner. `open` for the tests: the app singleton's coordinator
-     * would attempt REAL requests from a unit-test JVM.
+     * Workbench); a failed wake stays a recoverable leftover page. `open` for
+     * the tests: the app singleton's coordinator would attempt REAL requests
+     * from a unit-test JVM.
      */
     protected open fun kickRecovery(sessionId: String) {
-        (application as PolishedRecognitionApp).recoveryCoordinator.startManual(sessionId)
+        (application as PolishedRecognitionApp).wakeRecovery("ime-kick")
     }
 
     /**
@@ -1297,6 +1303,9 @@ open class PolishedVoiceInputIME : InputMethodService() {
             startMicForeground()
             controller.start { handleEvent(it) }
             scheduleMicGuard()
+            // #375: recording start is a healer wake-up (same process, direct
+            // call) — a no-op while a run is active or the pacing blocks.
+            (application as PolishedRecognitionApp).wakeRecovery("ime-record")
         } else {
             startActivity(PermissionTrampolineActivity.microphone(this))
         }
@@ -1548,6 +1557,13 @@ open class PolishedVoiceInputIME : InputMethodService() {
         } else if (insertable) {
             insertResultText(text)
             inserted = true
+        }
+        // #375: a CLEAN live delivery (`partial == null`) wakes the healer —
+        // regardless of `inserted`: a held delivery (`inserted == false`) still
+        // counts because STT and polish succeeded and only the field was
+        // unreachable. A rescue (partial != null) wakes nothing.
+        if (partial == null) {
+            (application as PolishedRecognitionApp).wakeRecovery("ime-delivered")
         }
         val messages = mutableListOf<String>()
         // #186: a raw-mode rescue is not a clean success — a fragment is

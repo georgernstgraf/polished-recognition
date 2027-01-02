@@ -29,7 +29,6 @@ import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -50,7 +49,6 @@ import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.georgernstgraf.polishedrecognition.recovery.RecoveryCoordinator
 import com.georgernstgraf.polishedrecognition.recovery.RecoveryReason
 import com.georgernstgraf.polishedrecognition.recovery.RecoveryRestore
-import com.georgernstgraf.polishedrecognition.recovery.RecoveryShare
 import android.service.chooser.ChooserResult
 import androidx.core.content.ContextCompat
 import com.georgernstgraf.polishedrecognition.service.MaxHeightScrollView
@@ -103,8 +101,9 @@ import kotlin.math.ceil
  * dictation **or** a [WorkbenchPage.Leftover] (an unfinished journal session,
  * ordered by its start — [WorkbenchPages]). A leftover page has no text at all:
  * Raw is read-only and non-focusable (the IME must never commit into it),
- * [DictationTarget] is NEW there, the stamp line carries its reason, and the
- * four recovery actions sit on the page itself. The #185 recovery screen is retired
+ * [DictationTarget] is NEW there; #375 replaced the four recovery actions with
+ * a plain status block (see [LeftoverStatus]) and the page heals by itself on
+ * every wake-up. The #185 recovery screen is retired
  * with that; the Workbench is the only screen and the only owner of
  * [RecoveryCoordinator.onFinished].
  *
@@ -195,11 +194,20 @@ class WorkbenchActivity : Activity() {
     /** #188: the page's "when" line — empty on the compose slot, so GONE there. */
     private lateinit var stampLabel: TextView
 
-    /** #188: the four actions of a leftover page — GONE on every other page. */
+    /**
+     * #375: the status block of an unfinished leftover ("Not yet healed",
+     * last-try time, short problem label) — it replaces the three buttons the
+     * page used to carry. GONE on every other page.
+     */
+    private lateinit var leftoverStatus: LinearLayout
+    private lateinit var leftoverStatusTitle: TextView
+    private lateinit var leftoverStatusBody: TextView
+
+    /** #188/#375: the actions row of a completed leftover or a damaged page. */
     private lateinit var leftoverActions: LinearLayout
-    private lateinit var retryButton: Button
     private lateinit var restoreButton: Button
-    private lateinit var shareButton: Button
+
+    /** #339/#375: the dismiss button of a damaged page (renamed id). */
     private lateinit var dismissButton: Button
 
     /** #339 (F2): the Restore action of a restorable damaged page (temp rest). */
@@ -337,12 +345,6 @@ class WorkbenchActivity : Activity() {
     /** #339: the file name of the shown page when it is a damaged file. */
     private var currentDamaged: String? = null
 
-    /**
-     * #188: the session this screen last asked for a MANUAL re-run, so a
-     * finished run can tell "it became text" from "it is still pending".
-     */
-    private var manualSession: String? = null
-
     /** The transient compose slot's content, while it is not yet materialised. */
     private var composeRaw = ""
     private var composePolished = ""
@@ -368,14 +370,6 @@ class WorkbenchActivity : Activity() {
         { text, language ->
             app.transcriptionPipeline.polishWithSummary(text, language)
         }
-
-    /**
-     * #188: the manual re-run of one journal session, injectable for the same
-     * reason (the retry path must be testable without a request).
-     */
-    internal var retryRunner: (String) -> Boolean = { sessionId ->
-        app.recoveryCoordinator.startManual(sessionId)
-    }
 
     /**
      * #186: the foreground-only reconnect trigger. `null` ⇒ the app's real
@@ -431,13 +425,27 @@ class WorkbenchActivity : Activity() {
 
     private val sessionListener: (VoiceSessionController.Event) -> Unit = { event ->
         when (event) {
-            is VoiceSessionController.Event.Completed -> {
-                event.result.getOrNull()?.let { onTranscriptArrived(it) }
-            }
+            is VoiceSessionController.Event.Completed -> onCompletedEvent(event)
             is VoiceSessionController.Event.StateChanged -> {
                 if (event.state == VoiceSessionController.State.RECORDING) onRecordingStarted()
             }
             else -> Unit
+        }
+    }
+
+    /**
+     * #375: one [VoiceSessionController.Event.Completed] on the Workbench
+     * surface. The transcript lands first ([onTranscriptArrived] stores it, so
+     * the FIFO cap sees the new dictation); a CLEAN delivery (`partial ==
+     * null`) then wakes the healer — a rescue (partial != null) wakes nothing.
+     * `internal` for the trigger test.
+     */
+    internal fun onCompletedEvent(event: VoiceSessionController.Event.Completed) {
+        event.result.getOrNull()?.let { text ->
+            onTranscriptArrived(text)
+            if (event.partial == null && visible) {
+                app.wakeRecovery("workbench-delivered")
+            }
         }
     }
 
@@ -485,11 +493,12 @@ class WorkbenchActivity : Activity() {
         positionLabel = findViewById(R.id.workbench_position)
         emptyHint = findViewById(R.id.workbench_empty_hint)
         stampLabel = findViewById(R.id.workbench_stamp)
+        leftoverStatus = findViewById(R.id.workbench_leftover_status)
+        leftoverStatusTitle = findViewById(R.id.workbench_leftover_status_title)
+        leftoverStatusBody = findViewById(R.id.workbench_leftover_status_body)
         leftoverActions = findViewById(R.id.workbench_leftover_actions)
-        retryButton = findViewById(R.id.workbench_retry_stt)
         restoreButton = findViewById(R.id.workbench_restore_text)
-        shareButton = findViewById(R.id.workbench_share_audio)
-        dismissButton = findViewById(R.id.workbench_dismiss_leftover)
+        dismissButton = findViewById(R.id.workbench_dismiss_damaged)
         restoreTempButton = findViewById(R.id.workbench_restore_temp)
         prevButton = findViewById(R.id.workbench_prev)
         nextButton = findViewById(R.id.workbench_next)
@@ -623,7 +632,7 @@ class WorkbenchActivity : Activity() {
         }
         // #185: entering the Workbench is the moment the leftovers are picked
         // up — the feedback Toast comes before any request goes out.
-        app.recoveryCoordinator.onFinished = { outcome -> onRecoveryFinished(outcome) }
+        app.recoveryCoordinator.onFinished = { onRecoveryFinished() }
         recoverLeftovers()
         // #186: while this screen is visible, a validated network is the
         // moment a saved dictation becomes transcribable. Foreground only —
@@ -779,23 +788,28 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #185: entering the Workbench (and every finished run) picks the
-     * leftovers up and retries what can heal by itself (#225: everything but
-     * AUTH/BUDGET, once per process). #226: the AUTO path is fully silent —
-     * no pre-request toast, no outcome toast; the only visible effect of
-     * healing is the page disappearing. The run itself yields to a live
-     * dictation at every fragment boundary.
+     * #185/#375: entering the Workbench and a reconnect refresh the pages and
+     * wake the healer through the app's ONE entry point
+     * ([PolishedRecognitionApp.wakeRecovery]) — never `startAuto` directly, so
+     * the test seam covers this trigger too. The wake-up reads the journal
+     * itself and the coordinator applies the pacing and the oldest-first
+     * order. The path is fully silent: the only visible effect of healing is
+     * the page disappearing. The run yields to a live dictation at every
+     * fragment boundary.
      */
     private fun recoverLeftovers() {
         recoverRequests++
-        val coordinator = app.recoveryCoordinator
         scope.launch {
-            val scanned = scanLeftovers()
+            // #375: entering the Workbench enforces the mixed ring cap first
+            // (a shrunken cap or newly arriving leftovers evict on entry), then
+            // the scan shows where things stand.
+            val scanned = withContext(ioDispatcher) {
+                app.workbenchFifo.enforce(0)
+                scanLeftovers()
+            }
             leftovers = scanned
             syncPositions()
-            if (coordinator.isRunning()) return@launch
-            val auto = scanned.map { it.summary }.filter { coordinator.shouldAutoRecover(it) }
-            if (auto.isNotEmpty()) coordinator.startAuto(auto)
+            app.wakeRecovery("workbench-rescan")
         }
     }
 
@@ -814,61 +828,19 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #188: one [RecoveryCoordinator.Outcome], one reload — the Workbench is
+     * #188/#375: one finished healer run, one silent rescan — the Workbench is
      * the only owner of the coordinator's single `onFinished` slot now.
      *
-     * #226: only a MANUAL run (the Retry STT button) speaks. An AUTO run
-     * (process start, Workbench entry, reconnect) is silent — it rescans so a
-     * healed page disappears under no-one's eyes, and a failed one keeps its
-     * page with the replay failure now recorded on the session (the when-line
-     * names it).
-     *
-     * A recovered session leaves the ring, so the page that was shown is gone;
-     * [refreshPages] then selects the **newest stored page**, which is exactly
-     * where the recovered text landed ("it moved to the top"). Any content the
-     * user typed into the compose slot meanwhile is materialised first, so the
-     * jump never eats a draft.
+     * #226/#375: the healer has no manual path any more (the Retry STT button
+     * went with #375), so every run is silent: it rescans so a healed page
+     * disappears under no-one's eyes, and a failed one keeps its page with the
+     * last-try instant and the problem label in the status block.
      */
-    private fun onRecoveryFinished(outcome: RecoveryCoordinator.Outcome) {
+    private fun onRecoveryFinished() {
         if (isFinishing || isDestroyed) return
-        if (!outcome.manual) {
-            scope.launch {
-                leftovers = scanLeftovers()
-                syncPositions()
-            }
-            return
-        }
-        val retried = manualSession
-        manualSession = null
-        val failure = outcome.failures.firstOrNull()
-        if (failure != null) {
-            // #333 (Q6): the short system-toast label only; the technical
-            // cause stays in the log and on the leftover page's when-line.
-            Log.w(TAG, "manual recovery failed session=${failure.sessionId}: ${failure.message}")
-        }
-        val message = when {
-            failure != null -> getString(R.string.recovery_failed)
-            outcome.recovered > 0 ->
-                resources.getQuantityString(R.plurals.recovery_recovered, outcome.recovered, outcome.recovered)
-            else -> resources.getQuantityString(
-                R.plurals.recovery_still_pending,
-                outcome.stillPending,
-                outcome.stillPending
-            )
-        }
-        Toasts.show(this, message)
-        commitEdits()
-        materialiseCompose()
-        refreshPages { merged ->
-            val stillPending = merged.any {
-                it is WorkbenchPage.Leftover && it.summary.sessionId == retried
-            }
-            if (retried != null && !stillPending) {
-                val newest = merged.lastOrNull { it is WorkbenchPage.Stored }
-                if (newest != null) Selection.Stored(WorkbenchPages.idOf(newest)) else Selection.Compose
-            } else {
-                currentSelection()
-            }
+        scope.launch {
+            leftovers = scanLeftovers()
+            syncPositions()
         }
     }
 
@@ -882,7 +854,12 @@ class WorkbenchActivity : Activity() {
      */
     private fun refreshPages(select: (List<WorkbenchPage>) -> Selection) {
         scope.launch {
-            leftovers = scanLeftovers()
+            // #375: the mixed ring cap runs before the rescan (a new dictation
+            // can push an unhealed leftover over the cap).
+            leftovers = withContext(ioDispatcher) {
+                app.workbenchFifo.enforce(0)
+                scanLeftovers()
+            }
             val merged = mergedPages()
             applyPages(merged, select(merged), rewriteFields = true)
         }
@@ -962,16 +939,9 @@ class WorkbenchActivity : Activity() {
         settingsButton.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
-        retryButton.setOnClickListener { retryLeftover() }
         restoreButton.setOnClickListener { restoreLeftover() }
-        shareButton.setOnClickListener { shareLeftover() }
-        dismissButton.setOnClickListener {
-            if (pages.getOrNull(index) is WorkbenchPage.Damaged) {
-                confirmDismissDamaged()
-            } else {
-                confirmDismissLeftover()
-            }
-        }
+        // #375: the only dismiss left is the damaged page's (#339).
+        dismissButton.setOnClickListener { confirmDismissDamaged() }
         restoreTempButton.setOnClickListener { restoreDamagedTemp() }
         prevButton.setOnClickListener { navigate(older = true) }
         nextButton.setOnClickListener { navigate(older = false) }
@@ -1745,10 +1715,10 @@ class WorkbenchActivity : Activity() {
 
     /**
      * #188: the when-line under the header. A stored page shows its last
-     * change; a leftover continues the same line with its size and the reason
-     * it never became text (seconds · fragments · reason, from
-     * [RecoveryReason] — this screen invents no rule). The compose slot has no
-     * instant, so only the word count can appear there.
+     * change; a leftover continues the same line with its size (#375: seconds ·
+     * fragment(s) only — the reason moved into the status block body, where
+     * [RecoveryReason] still supplies it). The compose slot has no instant, so
+     * only the word count can appear there.
      *
      * #262: the line also carries the live word count ("14:31 · 18 words"),
      * counted from Raw and, when Raw is empty, from Polished — the same source
@@ -1816,13 +1786,17 @@ class WorkbenchActivity : Activity() {
             }
         )
 
+    /**
+     * #375 (Q1): the when-line's leftover detail is seconds · fragment(s) —
+     * the reason moved into the status block body ("problem: …") and appears
+     * there exactly once.
+     */
     private fun leftoverDetail(summary: FragmentJournal.SessionSummary): String =
         resources.getQuantityString(
             R.plurals.workbench_leftover_detail,
             summary.fragmentCount,
             (summary.durationMs / 1000L).toInt(),
-            summary.fragmentCount,
-            reasonLabel(summary)
+            summary.fragmentCount
         )
 
     /** #185: the one reason a leftover shows — never a rule written here. */
@@ -1938,23 +1912,28 @@ class WorkbenchActivity : Activity() {
     }
 
     /**
-     * #188: the four actions on a leftover page — the enablement rule is
-     * #185's [RecoveryActions] unchanged (retry needs a provider, audio and an
-     * idle device; restore exists only for a completed session; dismiss is only
-     * blocked while a run is under way).
+     * #188/#375: the page's actions and status block — the enablement rule is
+     * [RecoveryActions] (restore exists only for a completed session and is
+     * only blocked while a run is under way).
+     *
+     * - **unfinished leftover**: status block VISIBLE ("Not yet healed",
+     *   last try, problem label), action row GONE — the healer and the FIFO cap
+     *   are the only actors.
+     * - **completed leftover** (Q5): status block GONE, action row VISIBLE with
+     *   ONLY Restore text, no Dismiss.
+     * - **damaged page** (#339): status block GONE, action row as before
+     *   (Dismiss always, Restore temp for a restorable rest).
      */
     private fun bindPageActions(
         page: WorkbenchPage.Leftover?,
         damaged: WorkbenchPage.Damaged?
     ) {
-        leftoverActions.visibility =
-            if (page != null || damaged != null) View.VISIBLE else View.GONE
         if (damaged != null) {
             // #339: the shared action row, reduced to the damaged page's
             // actions: Dismiss always, Restore only for a restorable temp rest.
-            retryButton.visibility = View.GONE
+            leftoverStatus.visibility = View.GONE
+            leftoverActions.visibility = View.VISIBLE
             restoreButton.visibility = View.GONE
-            shareButton.visibility = View.GONE
             restoreTempButton.visibility =
                 if (damaged.entry.restorable) View.VISIBLE else View.GONE
             restoreTempButton.isEnabled = damaged.entry.restorable
@@ -1963,21 +1942,37 @@ class WorkbenchActivity : Activity() {
             return
         }
         restoreTempButton.visibility = View.GONE
-        if (page == null) return
+        if (page == null) {
+            leftoverStatus.visibility = View.GONE
+            leftoverActions.visibility = View.GONE
+            return
+        }
+        val completed = page.summary.completed
         val actions = RecoveryActions.enabled(
-            completed = page.summary.completed,
-            hasAudio = page.hasAudio,
-            busy = app.recoveryCoordinator.isRunning(),
-            providerConfigured = app.settingsStore.sttProvider != null
+            completed = completed,
+            busy = app.recoveryCoordinator.isRunning()
         )
-        retryButton.visibility = if (actions.restore) View.GONE else View.VISIBLE
-        retryButton.isEnabled = actions.reRun
+        dismissButton.visibility = View.GONE
         restoreButton.visibility = if (actions.restore) View.VISIBLE else View.GONE
         restoreButton.isEnabled = actions.restore
-        shareButton.visibility = View.VISIBLE
-        shareButton.isEnabled = actions.share
-        dismissButton.visibility = View.VISIBLE
-        dismissButton.isEnabled = actions.dismiss
+        leftoverActions.visibility = if (completed && actions.restore) View.VISIBLE else View.GONE
+        leftoverStatus.visibility = if (completed) View.GONE else View.VISIBLE
+        if (!completed) bindLeftoverStatus(page.summary)
+    }
+
+    /** #375: the status block text of an unfinished leftover. */
+    private fun bindLeftoverStatus(summary: FragmentJournal.SessionSummary) {
+        leftoverStatusTitle.text = getString(R.string.workbench_leftover_status_title)
+        leftoverStatusBody.text = LeftoverStatus.body(
+            template = getString(R.string.workbench_leftover_status_body),
+            lastTry = LeftoverStatus.lastTry(
+                summary.lastReplayAttemptAtMs,
+                System.currentTimeMillis(),
+                locale()
+            ),
+            notTried = getString(R.string.workbench_leftover_not_tried),
+            problem = reasonLabel(summary)
+        )
     }
 
     // ------------------------------------------------------------- navigation
@@ -2094,7 +2089,7 @@ class WorkbenchActivity : Activity() {
             is FileTranscriptionCoordinator.Outcome.Success -> {
                 commitEdits()
                 materialiseCompose()
-                val created = store.appendVerified(outcome.text)
+                val created = appendDictationVerified(outcome.text)
                 if (created != null) {
                     reload(Selection.Stored(created.id))
                     deliver(outcome.text, notify = false)
@@ -2206,6 +2201,26 @@ class WorkbenchActivity : Activity() {
     // ------------------------------------------------------- compose slot
 
     /**
+     * #375: the ONE append of this screen — the app's mixed ring cap (stored
+     * dictations AND unhealed leftovers) runs around the write: `enforce(1)`
+     * before, the store's own `prune` stays off (`prune = false`), `enforce(0)`
+     * after. The activity keeps its own store instance so its #341
+     * save-failure listener stays attached.
+     */
+    private fun appendDictation(raw: String): Dictation {
+        app.workbenchFifo.enforce(1)
+        val created = store.append(raw, prune = false)
+        app.workbenchFifo.enforce(0)
+        return created
+    }
+
+    /** #375: [appendDictation] plus the #341 read-back — `null` when it did not land. */
+    private fun appendDictationVerified(raw: String): Dictation? {
+        val created = appendDictation(raw)
+        return created.takeIf { store.loadAll().any { d -> d.id == created.id } }
+    }
+
+    /**
      * #173 decision 2: a compose slot with **any** content becomes a real
      * dictation; a pristine one is discarded. Returns the id when an entry was
      * created. The caller decides whether to re-render.
@@ -2217,7 +2232,7 @@ class WorkbenchActivity : Activity() {
         // A dictation without raw text is rejected on read, so polished-only
         // content (never produced by a read-only slot, kept for symmetry with
         // the stored shape) becomes Raw.
-        val created = store.append(composeRaw.ifBlank { composePolished })
+        val created = appendDictation(composeRaw.ifBlank { composePolished })
         if (composeRaw.isNotBlank() && composePolished.isNotBlank()) {
             store.updatePolished(created.id, composePolished)
         }
@@ -2233,22 +2248,6 @@ class WorkbenchActivity : Activity() {
     }
 
     // ------------------------------------------------- leftover page actions
-
-    /**
-     * Retry STT: the explicit re-run of THIS session ([RecoveryCoordinator.startManual]).
-     * A refused start (another run won) is said out loud instead of silently
-     * doing nothing.
-     */
-    private fun retryLeftover() {
-        val page = pages.getOrNull(index) as? WorkbenchPage.Leftover ?: return
-        val sessionId = page.summary.sessionId
-        if (!retryRunner(sessionId)) {
-            Toasts.show(this, getString(R.string.recovery_busy))
-            return
-        }
-        manualSession = sessionId
-        updateChrome()
-    }
 
     /** Restore text: the stored transcript of a completed session, no request. */
     private fun restoreLeftover() {
@@ -2293,10 +2292,8 @@ class WorkbenchActivity : Activity() {
      * store first, the journal only when it really holds the new dictation.
      */
     private val restoreTarget = object : RecoveryRestore.Target {
-        override fun store(text: String): String? {
-            val created = store.append(text)
-            return created.id.takeIf { id -> store.loadAll().any { it.id == id } }
-        }
+        override fun store(text: String): String? =
+            appendDictationVerified(text)?.id
 
         override fun drop(sessionId: String) {
             app.fragmentJournal.deleteSession(sessionId)
@@ -2483,57 +2480,6 @@ class WorkbenchActivity : Activity() {
             PendingIntent.FLAG_UPDATE_CURRENT
         }
 
-    /** Share audio: the reconstructed WAV (or the OGG pieces) through a chooser. */
-    private fun shareLeftover() {
-        val page = pages.getOrNull(index) as? WorkbenchPage.Leftover ?: return
-        val sessionId = page.summary.sessionId
-        val authority = "$packageName.recovery"
-        scope.launch {
-            val files = withContext(ioDispatcher) {
-                RecoveryShare.files(
-                    sessionId,
-                    app.fragmentJournal.sessionDir(sessionId),
-                    app.fragmentJournal.readRecords(sessionId),
-                    cacheDir
-                )
-            }
-            val uris = files.mapNotNull { file ->
-                RecoveryShare.uriOf(file) { target ->
-                    FileProvider.getUriForFile(this@WorkbenchActivity, authority, target)
-                }
-            }
-            val intent = RecoveryShare.intent(uris)
-            if (intent == null) {
-                Toasts.show(
-                    this@WorkbenchActivity,
-                    getString(R.string.recovery_share_empty)
-                )
-                return@launch
-            }
-            startActivity(Intent.createChooser(intent, getString(R.string.recovery_chooser)))
-        }
-    }
-
-    /** Dismiss: it asks first — a leftover is never dropped without a word. */
-    private fun confirmDismissLeftover() {
-        val page = pages.getOrNull(index) as? WorkbenchPage.Leftover ?: return
-        AlertDialog.Builder(this)
-            .setTitle(R.string.recovery_dismiss_title)
-            .setMessage(R.string.recovery_dismiss_message)
-            .setPositiveButton(R.string.recovery_dismiss_ok) { _, _ ->
-                dismissLeftover(page.summary.sessionId)
-            }
-            .setNegativeButton(R.string.recovery_cancel, null)
-            .show()
-    }
-
-    private fun dismissLeftover(sessionId: String) {
-        scope.launch {
-            withContext(ioDispatcher) { app.fragmentJournal.markDismissed(sessionId) }
-            refreshPages { currentSelection() }
-        }
-    }
-
     // ------------------------------------------------ damaged page (#339)
 
     /**
@@ -2578,7 +2524,7 @@ class WorkbenchActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle(R.string.workbench_damaged_dismiss_title)
             .setMessage(R.string.workbench_damaged_dismiss_message)
-            .setPositiveButton(R.string.workbench_dismiss_leftover) { _, _ ->
+            .setPositiveButton(R.string.workbench_dismiss_damaged) { _, _ ->
                 dismissDamaged(page.entry.fileName)
             }
             .setNegativeButton(R.string.recovery_cancel, null)
@@ -3017,7 +2963,7 @@ class WorkbenchActivity : Activity() {
             DictationTarget.RAW_EDIT -> {
                 val id = currentId
                 if (id == null) {
-                    reload(Selection.Stored(store.append(rawField.text.toString().ifBlank { text }).id))
+                    reload(Selection.Stored(appendDictation(rawField.text.toString().ifBlank { text }).id))
                 } else {
                     // The IME wrote into Raw, so the store discards the
                     // polished slot; the field follows the stored result.
@@ -3031,7 +2977,7 @@ class WorkbenchActivity : Activity() {
             }
             DictationTarget.NEW -> {
                 val raw = rawField.text.toString().ifBlank { text }
-                val created = store.append(raw)
+                val created = appendDictation(raw)
                 if (composePolished.isNotBlank()) {
                     store.updatePolished(created.id, composePolished)
                 }

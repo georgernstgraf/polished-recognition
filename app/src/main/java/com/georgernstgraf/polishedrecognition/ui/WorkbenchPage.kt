@@ -24,9 +24,9 @@ sealed interface WorkbenchPage {
     /**
      * A journal session that never became text (#185's leftover).
      *
-     * [hasAudio] is the one fact the journal summary does not carry and the
-     * action rule needs (share/retry without audio would promise a file the
-     * app does not have); the caller decides it off the main thread.
+     * [hasAudio] is the one fact the journal summary does not carry — the
+     * caller decides it off the main thread. (Since #375 the leftover page has
+     * no manual actions; the fact stays for the page model and the FIFO.)
      */
     data class Leftover(
         val summary: FragmentJournal.SessionSummary,

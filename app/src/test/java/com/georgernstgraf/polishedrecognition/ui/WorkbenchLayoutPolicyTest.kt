@@ -230,6 +230,7 @@ class WorkbenchLayoutPolicyTest {
         ).that(childrenOf("workbench_content")).containsExactly(
             "<LinearLayout>",
             "workbench_stamp",
+            "workbench_leftover_status",
             "workbench_leftover_actions",
             "workbench_empty_hint",
             "raw_bar_top",
@@ -267,6 +268,7 @@ class WorkbenchLayoutPolicyTest {
         val order = orderOf(
             "workbench_prev",
             "workbench_stamp",
+            "workbench_leftover_status",
             "workbench_leftover_actions",
             "workbench_empty_hint",
             "raw_bar_top",
@@ -281,7 +283,12 @@ class WorkbenchLayoutPolicyTest {
         val violations = mutableListOf<String>()
         // The header opens the page; the when-line and the leftover actions
         // stay above the field zones (#191).
-        for (id in listOf("workbench_stamp", "workbench_leftover_actions", "workbench_empty_hint")) {
+        for (id in listOf(
+            "workbench_stamp",
+            "workbench_leftover_status",
+            "workbench_leftover_actions",
+            "workbench_empty_hint",
+        )) {
             if (at(id) < at("workbench_prev")) {
                 violations += "$id must follow the header (#191)"
             }
@@ -326,6 +333,7 @@ class WorkbenchLayoutPolicyTest {
         ).that(contentChildren).containsExactly(
             "<LinearLayout>",
             "workbench_stamp",
+            "workbench_leftover_status",
             "workbench_leftover_actions",
             "workbench_empty_hint",
             "raw_bar_top",
@@ -867,24 +875,30 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #191/#244: the leftover actions still sit directly under the when-line
-     * and above the field zones.
+     * #191/#244/#375: the status block and the actions row still sit directly
+     * under the when-line and above the field zones.
      */
     @Test
-    fun `the leftover actions sit directly under the when-line`() {
+    fun `the leftover status and actions sit directly under the when-line`() {
         val order = orderOf(
             "workbench_stamp",
+            "workbench_leftover_status",
             "workbench_leftover_actions",
             "raw_bar_top",
         )
         fun at(id: String) = order.getValue(id)
 
         val violations = mutableListOf<String>()
-        if (at("workbench_leftover_actions") < at("workbench_stamp")) {
-            violations += "workbench_leftover_actions must follow workbench_stamp (#191)"
+        for (id in listOf("workbench_leftover_status", "workbench_leftover_actions")) {
+            if (at(id) < at("workbench_stamp")) {
+                violations += "$id must follow workbench_stamp (#191)"
+            }
+            if (at(id) > at("raw_bar_top")) {
+                violations += "$id must precede the field zones (#191)"
+            }
         }
-        if (at("workbench_leftover_actions") > at("raw_bar_top")) {
-            violations += "workbench_leftover_actions must precede the field zones (#191)"
+        if (at("workbench_leftover_status") > at("workbench_leftover_actions")) {
+            violations += "the status block must precede the actions row (#375)"
         }
 
         assertWithMessage("the #191 order on an incomplete page is out of order:\n" +
@@ -892,8 +906,10 @@ class WorkbenchLayoutPolicyTest {
     }
 
     /**
-     * #191: the row must never scroll on its own and must never have a fixed
-     * width — the long labels wrap inside equal-weight buttons instead.
+     * #191/#375: the actions row must never scroll on its own and must never
+     * have a fixed width — the long labels wrap inside equal-weight buttons.
+     * Since #375 it carries Restore text (completed leftover), Restore temp and
+     * Dismiss (damaged pages, #339) — the three leftover buttons are gone.
      */
     @Test
     fun `the leftover actions are a wrapping-safe horizontal row`() {
@@ -905,15 +921,13 @@ class WorkbenchLayoutPolicyTest {
 
         val buttons = parse(layout).filter {
             it.attributes["android:id"] in setOf(
-                "@+id/workbench_retry_stt",
                 "@+id/workbench_restore_text",
                 "@+id/workbench_restore_temp",
-                "@+id/workbench_share_audio",
-                "@+id/workbench_dismiss_leftover",
+                "@+id/workbench_dismiss_damaged",
             )
         }
-        assertWithMessage("the leftover row declares no Button at all — the scan is vacuous")
-            .that(buttons).hasSize(5)
+        assertWithMessage("the action row declares no Button at all — the scan is vacuous")
+            .that(buttons).hasSize(3)
         val fixed = buttons.filter {
             it.attributes["android:layout_width"] != "0dp" ||
                 it.attributes["android:layout_weight"] != "1"
@@ -922,6 +936,51 @@ class WorkbenchLayoutPolicyTest {
             "layout_weight=\"${it.attributes["android:layout_weight"]}\"" }
         assertWithMessage("each leftover button must divide the row by weight, not by a " +
             "fixed width (#191):\n" + fixed.joinToString("\n")).that(fixed).isEmpty()
+    }
+
+    /**
+     * #375: the leftover page's three buttons are gone — no retry / share /
+     * manual dismiss view or string survives.
+     */
+    @Test
+    fun `the removed leftover buttons and strings are gone (#375)`() {
+        val ids = parse(layout).mapNotNull { it.attributes["android:id"] }
+        for (gone in listOf(
+            "@+id/workbench_retry_stt",
+            "@+id/workbench_share_audio",
+            "@+id/workbench_dismiss_leftover",
+        )) {
+            assertWithMessage("$gone must not exist any more (#375)")
+                .that(ids).doesNotContain(gone)
+        }
+        val strings = File(layout.parentFile!!.parentFile!!, "values/strings.xml").readText()
+        for (gone in listOf(
+            "workbench_retry_stt",
+            "workbench_share_audio",
+            "workbench_dismiss_leftover",
+        )) {
+            assertWithMessage("the string $gone must not exist any more (#375)")
+                .that(strings).doesNotContain("\"$gone\"")
+        }
+    }
+
+    /**
+     * #375: the status block is a plain pair of TextViews — no colour of its
+     * own and no surface (CONVENTIONS: a Workbench row never paints a surface
+     * of its own).
+     */
+    @Test
+    fun `the leftover status block is plain text without its own colour (#375)`() {
+        val block = elementById("workbench_leftover_status")
+        assertWithMessage("the status block must declare no background")
+            .that(block.attributes.containsKey("android:background")).isFalse()
+        for (id in listOf("workbench_leftover_status_title", "workbench_leftover_status_body")) {
+            val view = elementById(id)
+            assertWithMessage("$id must not declare a background")
+                .that(view.attributes.containsKey("android:background")).isFalse()
+            assertWithMessage("$id must use a theme colour attribute")
+                .that(view.attributes["android:textColor"]).startsWith("?android:attr/textColor")
+        }
     }
 
     /**

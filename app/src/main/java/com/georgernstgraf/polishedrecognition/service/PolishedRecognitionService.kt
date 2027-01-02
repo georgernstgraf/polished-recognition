@@ -137,6 +137,19 @@ class PolishedRecognitionService : RecognitionService() {
      * raw-mode rescue detail so both flows from #118 question 1 are covered by
      * evidence. Best-effort: logging must never break delivery.
      */
+    /**
+     * #375: a CLEAN live delivery on the service surface wakes the healer.
+     * The guard is `partial == null`, NOT "non-blank rescue": [isBlankRescue]
+     * only catches the EMPTY rescue, so a non-empty partial rescue travels
+     * through the success branch and must not wake (a rescue really missed a
+     * fragment). `internal` for the trigger test.
+     */
+    internal fun wakeHealerAfterDelivery(event: VoiceSessionController.Event.Completed) {
+        if (event.partial == null) {
+            (application as PolishedRecognitionApp).wakeRecovery("service-delivered")
+        }
+    }
+
     private fun logServiceInsertion(
         text: String,
         event: VoiceSessionController.Event.Completed
@@ -233,6 +246,7 @@ class PolishedRecognitionService : RecognitionService() {
                                 stopSelf()
                             } else {
                                 logServiceInsertion(text, event)
+                                wakeHealerAfterDelivery(event)
                                 // Re-learn on successful delivery (#100): the session
                                 // already recorded the target at start (#102 amendment);
                                 // this captures the actual delivery and is throttled.

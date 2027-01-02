@@ -10,6 +10,7 @@ import com.georgernstgraf.polishedrecognition.audio.FileAudioSourceFactory
 import com.georgernstgraf.polishedrecognition.audio.PcmAudioSource
 import com.georgernstgraf.polishedrecognition.audio.PickedAudioSource
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
+import com.georgernstgraf.polishedrecognition.dictation.Dictation
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
 import com.georgernstgraf.polishedrecognition.ui.Toasts
 import kotlinx.coroutines.CancellationException
@@ -65,7 +66,15 @@ class FileTranscriptionCoordinator(
     private val beforeChunk: suspend () -> Unit,
     private val openSource: (File) -> PcmAudioSource = FileAudioSourceFactory::open,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main
+    private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
+    /**
+     * #375: the ONE dictation write — production passes the app's helper (the
+     * mixed ring cap runs around the append); the default is the plain
+     * verified store write for the tests.
+     */
+    private val storeDictation: (String) -> Dictation? = { text ->
+        dictationStore.appendVerified(text)
+    }
 ) {
 
     sealed interface StartResult {
@@ -185,7 +194,7 @@ class FileTranscriptionCoordinator(
         if (claimed) return
         when (outcome) {
             is Outcome.Success -> {
-                val created = dictationStore.appendVerified(outcome.text)
+                val created = storeDictation(outcome.text)
                 if (created == null) {
                     Log.w(TAG, "background file transcription could not be stored")
                 }

@@ -1,6 +1,7 @@
 package com.georgernstgraf.polishedrecognition.ui
 
 import android.content.Context
+import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.config.EvidenceRetention
 import com.georgernstgraf.polishedrecognition.config.LlmProviderConfig
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
@@ -300,12 +301,19 @@ object SettingsValidation {
         }
 
         // #172 (epic #166 D2): persist the FIFO depth, then prune at once —
-        // a shrunk cap must not leave orphan dictation files.
+        // a shrunk cap must not leave orphan dictation files. #375: the cap
+        // counts stored dictations AND unhealed leftovers, so the app's mixed
+        // enforcer does the pruning (it reads the just-written depth live).
         if (CHECK_WORKBENCH_FIFO_SIZE !in failed) {
             val fifoSize = fifoText(draft, store).trim().toIntOrNull()
             if (fifoSize != null) {
                 store.workbenchFifoSize = fifoSize
-                DictationStore(context, fifoSize = { store.workbenchFifoSize }).pruneToSize()
+                val app = context.applicationContext as? PolishedRecognitionApp
+                if (app != null) {
+                    app.workbenchFifo.enforce(0)
+                } else {
+                    DictationStore(context, fifoSize = { store.workbenchFifoSize }).pruneToSize()
+                }
             }
         }
 

@@ -14,6 +14,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
+import com.georgernstgraf.polishedrecognition.TestPolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
 import com.georgernstgraf.polishedrecognition.config.SttProviderConfig
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
@@ -77,7 +78,6 @@ class WorkbenchActivityTest {
         // the recording itself is covered by BackgroundRecoveryTriggerTest
         // and the coordinator tests.
         context.recoveryCoordinator.recordReplayFailures = false
-        context.backgroundRecoveryStarted = true
     }
 
     @After
@@ -168,6 +168,13 @@ class WorkbenchActivityTest {
 
     private fun WorkbenchActivity.stamp() =
         findViewById<TextView>(R.id.workbench_stamp).text.toString()
+
+    /** #375: the status block of an unfinished leftover. */
+    private fun WorkbenchActivity.statusTitle() =
+        findViewById<TextView>(R.id.workbench_leftover_status_title).text.toString()
+
+    private fun WorkbenchActivity.statusBody() =
+        findViewById<TextView>(R.id.workbench_leftover_status_body).text.toString()
 
     private fun WorkbenchActivity.click(id: Int) = findViewById<View>(id).performClick()
 
@@ -1490,24 +1497,45 @@ class WorkbenchActivityTest {
     }
 
     @Test
-    fun `a leftover page shows its reason and a raw field that cannot take focus`() {
+    fun `a leftover page shows the status block instead of the buttons (#375)`() {
         seedLeftover()
         val activity = launch()
 
         activity.showNewest()
 
         assertThat(activity.position()).isEqualTo("1 / 1")
-        // the when-line: the start plus seconds, fragments and the reason
+        // the when-line: the start plus seconds and fragments ONLY (#375 Q1)
         assertThat(activity.stamp()).contains("7 s")
         assertThat(activity.stamp()).contains("1 fragment")
-        assertThat(activity.stamp()).contains("STT token rejected")
+        assertThat(activity.stamp()).doesNotContain("STT token rejected")
+        // the status block carries the reason once, as `problem: `
+        assertThat(activity.visible(R.id.workbench_leftover_status)).isTrue()
+        assertThat(activity.statusTitle()).isEqualTo("Not yet healed")
+        assertThat(activity.statusBody()).contains("not tried yet")
+        assertThat(activity.statusBody()).contains("problem: STT token rejected")
+        assertThat(activity.statusBody())
+            .contains("Upon healing, the dictation will get put onto the ring.")
+        // an unfinished leftover offers no actions at all
+        assertThat(activity.visible(R.id.workbench_leftover_actions)).isFalse()
+        assertThat(activity.visible(R.id.workbench_restore_text)).isFalse()
         assertThat(activity.raw().text()).isEmpty()
         assertThat(activity.raw().isEnabled).isFalse()
         assertThat(activity.raw().isFocusable).isFalse()
         assertThat(activity.raw().requestFocus()).isFalse()
         assertThat(activity.findViewById<TextView>(R.id.workbench_empty_hint).text.toString())
-            .isEqualTo("Not transcribed yet — Retry STT or start a new dictation")
-        assertThat(activity.visible(R.id.workbench_leftover_actions)).isTrue()
+            .isEqualTo("Not transcribed yet — it heals by itself; a new dictation is always possible")
+    }
+
+    @Test
+    fun `the status block shows the last-try stamp once the healer tried (#375)`() {
+        seedLeftover()
+        journal.markReplayAttempt(leftoverSession)
+        val activity = launch()
+
+        activity.showNewest()
+
+        assertThat(activity.statusBody()).doesNotContain("not tried yet")
+        assertThat(Regex("last try: \\d{2}:\\d{2},").containsMatchIn(activity.statusBody())).isTrue()
     }
 
     @Test
@@ -1565,7 +1593,7 @@ class WorkbenchActivityTest {
         activity.showNewest()
         repeat(3) {
             labels += activity.position()
-            if (activity.visible(R.id.workbench_leftover_actions)) leftoverPages++
+            if (activity.visible(R.id.workbench_leftover_status)) leftoverPages++
             activity.click(R.id.workbench_prev)
         }
 
@@ -1574,73 +1602,24 @@ class WorkbenchActivityTest {
     }
 
     /**
-     * #185's "an unfinished session offers a re-run — disabled without a
-     * provider", carried over: the retry lives on the page now.
+     * #185/#375: a completed session offers the stored text — and nothing else.
+     * Q5: no status block, no Dismiss, and the reason left the when-line.
      */
     @Test
-    fun `an unfinished leftover offers retry - disabled without a provider`() {
-        seedLeftover()
-        val activity = launch()
-        activity.showNewest()
-
-        assertThat(activity.visible(R.id.workbench_retry_stt)).isTrue()
-        assertThat(activity.enabled(R.id.workbench_retry_stt)).isFalse()
-        assertThat(activity.visible(R.id.workbench_restore_text)).isFalse()
-        assertThat(activity.enabled(R.id.workbench_dismiss_leftover)).isTrue()
-        assertThat(activity.enabled(R.id.workbench_share_audio)).isTrue()
-    }
-
-    @Test
-    fun `a retry tap asks the coordinator for exactly that session`() {
-        configureSttProvider()
-        seedLeftover()
-        val activity = launch()
-        activity.showNewest()
-        var asked: String? = null
-        activity.retryRunner = { sessionId ->
-            asked = sessionId
-            true
-        }
-
-        assertThat(activity.enabled(R.id.workbench_retry_stt)).isTrue()
-        activity.click(R.id.workbench_retry_stt)
-
-        assertThat(asked).isEqualTo(leftoverSession)
-    }
-
-    @Test
-    fun `a refused retry says so instead of doing nothing`() {
-        configureSttProvider()
-        seedLeftover()
-        val activity = launch()
-        activity.showNewest()
-        activity.retryRunner = { false }
-
-        org.robolectric.shadows.ShadowToast.reset()
-        activity.click(R.id.workbench_retry_stt)
-
-        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
-            .isEqualTo("A recovery is already running")
-    }
-
-    /**
-     * #185's "a completed session offers the stored text instead of a re-run",
-     * carried over.
-     */
-    @Test
-    fun `a completed leftover offers restore instead of retry`() {
+    fun `a completed leftover offers restore only - no status block, no dismiss (#375)`() {
         seedLeftover(failureClass = null, completed = true)
         val activity = launch()
         activity.showNewest()
 
         assertThat(activity.visible(R.id.workbench_restore_text)).isTrue()
         assertThat(activity.enabled(R.id.workbench_restore_text)).isTrue()
-        assertThat(activity.visible(R.id.workbench_retry_stt)).isFalse()
-        assertThat(activity.stamp()).contains("transcribed — text available")
-        // #219: the hint must not contradict the when-line — a COMPLETED
-        // leftover announces restore/share/dismiss, never "Not transcribed yet".
+        assertThat(activity.visible(R.id.workbench_leftover_actions)).isTrue()
+        assertThat(activity.visible(R.id.workbench_leftover_status)).isFalse()
+        assertThat(activity.visible(R.id.workbench_dismiss_damaged)).isFalse()
+        assertThat(activity.stamp()).doesNotContain("transcribed — text available")
+        // the reworded hint carries the statement instead of the when-line
         assertThat(activity.findViewById<TextView>(R.id.workbench_empty_hint).text.toString())
-            .isEqualTo("Transcribed — restore the text, share the audio, or dismiss.")
+            .isEqualTo("Transcribed — restore the text to the Workbench.")
 
         org.robolectric.shadows.ShadowToast.reset()
         activity.click(R.id.workbench_restore_text)
@@ -1698,34 +1677,6 @@ class WorkbenchActivityTest {
         assertThat(activity.position()).isEqualTo("2 / 2")
     }
 
-    /**
-     * #185's "dismissing asks first, then records the reason and removes the
-     * row", carried over — the page disappears instead of a row.
-     */
-    @Test
-    fun `dismissing a leftover asks first, then records the reason and drops the page`() {
-        seedLeftover(failureClass = "TERMINAL")
-        val activity = launch()
-        activity.showNewest()
-
-        activity.click(R.id.workbench_dismiss_leftover)
-        idle()
-
-        val dialog = ShadowAlertDialog.getLatestAlertDialog()!!
-        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
-        idle()
-
-        assertThat(journal.recoverableSessions()).isEmpty()
-        val marker = journal.readSession(leftoverSession)!!
-        assertThat(marker.dismissReason).isEqualTo(FragmentJournal.REASON_USER_DISCARDED)
-        assertThat(marker.dismissedAtMs).isNotNull()
-        // only the tombstone is left — the audio is gone
-        assertThat(journal.sessionDir(leftoverSession).listFiles()!!.map { it.name })
-            .containsExactly(FragmentJournal.SESSION_FILE)
-        assertThat(activity.position()).isEqualTo("new")
-        assertThat(activity.visible(R.id.workbench_leftover_actions)).isFalse()
-    }
-
     // --- #339: damaged files are pages, not silent disappearances ---
 
     private fun dictationDir() =
@@ -1760,12 +1711,12 @@ class WorkbenchActivityTest {
         assertThat(activity.findViewById<TextView>(R.id.workbench_empty_hint).text.toString())
             .isEqualTo("Could not be loaded — the file is damaged or incomplete. Dismiss to delete it.")
         assertThat(activity.visible(R.id.workbench_leftover_actions)).isTrue()
-        assertThat(activity.visible(R.id.workbench_retry_stt)).isFalse()
+        // #375: a damaged page carries no status block
+        assertThat(activity.visible(R.id.workbench_leftover_status)).isFalse()
         assertThat(activity.visible(R.id.workbench_restore_text)).isFalse()
         assertThat(activity.visible(R.id.workbench_restore_temp)).isFalse()
-        assertThat(activity.visible(R.id.workbench_share_audio)).isFalse()
-        assertThat(activity.visible(R.id.workbench_dismiss_leftover)).isTrue()
-        assertThat(activity.enabled(R.id.workbench_dismiss_leftover)).isTrue()
+        assertThat(activity.visible(R.id.workbench_dismiss_damaged)).isTrue()
+        assertThat(activity.enabled(R.id.workbench_dismiss_damaged)).isTrue()
         // no text action, no language choice — the page carries no text
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_language)).isFalse()
         assertThat(activity.enabledInBar(R.id.raw_bar_top, R.id.raw_bar_polish)).isFalse()
@@ -1779,7 +1730,7 @@ class WorkbenchActivityTest {
         activity.showNewest()
         activity.click(R.id.workbench_prev)
 
-        activity.click(R.id.workbench_dismiss_leftover)
+        activity.click(R.id.workbench_dismiss_damaged)
         idle()
         val dialog = ShadowAlertDialog.getLatestAlertDialog()!!
         assertThat(dialog.isShowing).isTrue()
@@ -1811,7 +1762,7 @@ class WorkbenchActivityTest {
         assertThat(activity.position()).isEqualTo("1 / 2")
         assertThat(activity.visible(R.id.workbench_restore_temp)).isTrue()
         assertThat(activity.enabled(R.id.workbench_restore_temp)).isTrue()
-        assertThat(activity.visible(R.id.workbench_dismiss_leftover)).isTrue()
+        assertThat(activity.visible(R.id.workbench_dismiss_damaged)).isTrue()
         assertThat(activity.findViewById<TextView>(R.id.workbench_empty_hint).text.toString())
             .isEqualTo("An interrupted save can be restored. Restore to keep it.")
         assertThat(activity.stamp()).contains("interrupted save")
@@ -1898,7 +1849,7 @@ class WorkbenchActivityTest {
 
         assertThat(recreated.position()).isEqualTo("1 / 2")
         assertThat(recreated.raw().isEnabled).isFalse()
-        assertThat(recreated.visible(R.id.workbench_dismiss_leftover)).isTrue()
+        assertThat(recreated.visible(R.id.workbench_dismiss_damaged)).isTrue()
     }
 
     @Test
@@ -1915,37 +1866,14 @@ class WorkbenchActivityTest {
         assertThat(DictationStore(context).loadDamaged()).hasSize(1)
     }
 
-    @Test
-    fun `a failed MANUAL run lands as a short toast - the cause stays on the page`() {
-        seedLeftover()
-        val activity = launch()
-        activity.showNewest()
-
-        org.robolectric.shadows.ShadowToast.reset()
-        context.recoveryCoordinator.onFinished!!.invoke(
-            RecoveryCoordinator.Outcome(
-                recovered = 0,
-                failures = listOf(RecoveryCoordinator.Failure(leftoverSession, "HTTP 500")),
-                skipped = 0,
-                manual = true
-            )
-        )
-        idle()
-
-        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
-            .isEqualTo("Re-run failed")
-        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
-            .doesNotContain("HTTP 500")
-    }
-
     /**
-     * #226: the AUTO path is fully silent — no toast on failure (or success);
-     * the page stays with the replay failure recorded on the session, the
-     * when-line names it. The only visible effect of healing is the page
+     * #226/#375: a healer run is fully silent — no toast on failure (or
+     * success); the page stays with the last-try instant and the problem label
+     * in its status block. The only visible effect of healing is the page
      * disappearing.
      */
     @Test
-    fun `a failed AUTO run is silent - no toast, no page jump`() {
+    fun `a failed run is silent - no toast, no page jump`() {
         seedLeftover()
         val activity = launch()
         activity.showNewest()
@@ -1955,8 +1883,7 @@ class WorkbenchActivityTest {
             RecoveryCoordinator.Outcome(
                 recovered = 0,
                 failures = listOf(RecoveryCoordinator.Failure(leftoverSession, "HTTP 500")),
-                skipped = 0,
-                manual = false
+                skipped = 0
             )
         )
         idle()
@@ -1967,22 +1894,59 @@ class WorkbenchActivityTest {
     }
 
     /**
-     * #226: a recorded replay failure is the freshest fact — the when-line
-     * shows it INSTEAD of the class reason (the class only says why the
-     * PROVIDER refused; the replay failure says why the re-run could not even
-     * ask).
+     * #226/#375: a recorded replay failure is the freshest fact — the status
+     * block's problem label shows it INSTEAD of the class reason (the class
+     * only says why the PROVIDER refused; the replay failure says why the
+     * re-run could not even ask).
      */
     @Test
-    fun `a recorded replay failure replaces the class reason on the when-line`() {
+    fun `a recorded replay failure is the status block's problem label`() {
         seedLeftover(failureClass = "AUTH")
         journal.markReplayFailure(leftoverSession, "fragment 0: journal audio is missing")
 
         val activity = launch()
         activity.showNewest()
 
-        assertThat(activity.stamp())
-            .contains("recovery failed: fragment 0: journal audio is missing")
-        assertThat(activity.stamp()).doesNotContain("STT token rejected")
+        assertThat(activity.statusBody())
+            .contains("problem: recovery failed: fragment 0: journal audio is missing")
+        assertThat(activity.statusBody()).doesNotContain("STT token rejected")
+        assertThat(activity.stamp()).doesNotContain("recovery failed")
+    }
+
+    // ------------------------------------------- #375: the wake-up triggers
+
+    private val testApp get() = context as TestPolishedRecognitionApp
+
+    @Test
+    fun `entering the workbench wakes the healer through the app entry point (#375)`() {
+        testApp.clearWakeTriggers()
+
+        launch()
+
+        assertThat(testApp.wakeTriggers).contains("workbench-rescan")
+    }
+
+    @Test
+    fun `a clean delivery on the workbench wakes the healer - a rescue does not (#375)`() {
+        val activity = launch()
+        testApp.clearWakeTriggers()
+
+        activity.onCompletedEvent(
+            VoiceSessionController.Event.Completed(result = Result.success("Hallo"))
+        )
+        assertThat(testApp.wakeTriggers).contains("workbench-delivered")
+
+        testApp.clearWakeTriggers()
+        activity.onCompletedEvent(
+            VoiceSessionController.Event.Completed(
+                result = Result.success("Hallo"),
+                partial = VoiceSessionController.Event.PartialInfo(
+                    failedIndex = 1,
+                    chunkCount = 2
+                )
+            )
+        )
+        assertThat(testApp.wakeTriggers).isEmpty()
     }
 
     // --------------------------------------------- #262: the live word count
@@ -2374,7 +2338,7 @@ class WorkbenchActivityTest {
         assertThat(activity.visible(R.id.workbench_none_yet_raw)).isFalse()
         assertThat(activity.visible(R.id.workbench_none_yet_polished)).isFalse()
         assertThat(activity.findViewById<TextView>(R.id.workbench_empty_hint).text.toString())
-            .isEqualTo("Not transcribed yet — Retry STT or start a new dictation")
+            .isEqualTo("Not transcribed yet — it heals by itself; a new dictation is always possible")
     }
 
     /**
@@ -2414,8 +2378,12 @@ class WorkbenchActivityTest {
 
         assertThat(activity.position()).isEqualTo("1 / 1")
         assertThat(activity.stamp()).contains("7 s")
-        assertThat(activity.stamp()).contains("Offline — saved, will transcribe when online")
-        assertThat(activity.visible(R.id.workbench_leftover_actions)).isTrue()
+        // #375: the reason lives in the status block, not on the when-line
+        assertThat(activity.statusBody())
+            .contains("Offline — saved, will transcribe when online")
+        assertThat(activity.stamp()).doesNotContain("Offline — saved")
+        assertThat(activity.visible(R.id.workbench_leftover_status)).isTrue()
+        assertThat(activity.visible(R.id.workbench_leftover_actions)).isFalse()
     }
 
     /**

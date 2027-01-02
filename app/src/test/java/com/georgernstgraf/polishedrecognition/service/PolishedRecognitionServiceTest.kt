@@ -4,6 +4,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import com.georgernstgraf.polishedrecognition.TestPolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.pipeline.SttFailure
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.google.common.truth.Truth.assertThat
@@ -11,7 +12,9 @@ import io.mockk.every
 import io.mockk.mockk
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class PolishedRecognitionServiceTest {
@@ -91,5 +94,37 @@ class PolishedRecognitionServiceTest {
         assertThat(PolishedRecognitionService.isBlankRescue(partial, "erster Teil")).isFalse()
         assertThat(PolishedRecognitionService.isBlankRescue(null, "")).isFalse()
         assertThat(PolishedRecognitionService.isBlankRescue(null, "hello")).isFalse()
+    }
+
+    /**
+     * #375: a CLEAN live delivery on the service surface wakes the healer.
+     * The guard is `partial == null`, NOT "non-blank rescue": a non-empty
+     * partial rescue passes `isBlankRescue` (travels through the success
+     * branch) and must not wake — a rescue really missed a fragment.
+     */
+    @Test
+    fun `a clean service delivery wakes the healer - a partial rescue does not (#375)`() {
+        val app = RuntimeEnvironment.getApplication() as TestPolishedRecognitionApp
+        app.clearWakeTriggers()
+        val service = Robolectric.buildService(PolishedRecognitionService::class.java).create().get()
+        val partial = VoiceSessionController.Event.PartialInfo(1, 2, SttFailure.TRANSIENT, "HTTP 500")
+
+        service.wakeHealerAfterDelivery(
+            VoiceSessionController.Event.Completed(result = Result.success("Hallo"))
+        )
+        assertThat(app.wakeTriggers).contains("service-delivered")
+
+        // a non-empty partial rescue reaches the success branch but wakes nothing
+        assertThat(PolishedRecognitionService.isBlankRescue(partial, "erster Teil")).isFalse()
+        app.clearWakeTriggers()
+        service.wakeHealerAfterDelivery(
+            VoiceSessionController.Event.Completed(
+                result = Result.success("erster Teil"),
+                partial = partial
+            )
+        )
+        assertThat(app.wakeTriggers).isEmpty()
+
+        service.onDestroy()
     }
 }

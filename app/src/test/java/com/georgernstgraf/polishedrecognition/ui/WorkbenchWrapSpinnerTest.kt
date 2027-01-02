@@ -47,7 +47,6 @@ class WorkbenchWrapSpinnerTest {
         File(context.filesDir, DictationStore.DIR_NAME).deleteRecursively()
         File(context.filesDir, FragmentJournal.DIR_NAME).deleteRecursively()
         context.recoveryCoordinator.recordReplayFailures = false
-        context.backgroundRecoveryStarted = true
         SettingsDraft.clear()
     }
 

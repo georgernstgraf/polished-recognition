@@ -173,7 +173,8 @@
 
             <!--
               #188: the "when" line of the shown page. A stored dictation shows its
-              last change, a leftover its start plus seconds · fragments · reason.
+              last change, a leftover its start plus seconds · fragment(s) (#375:
+              the reason moved into the status block below).
               #262: it also carries the live word count and sits centred under the
               header group. Only the word count can appear on the compose slot,
               so the line stays hidden while the page is empty.
@@ -189,11 +190,46 @@
                 android:visibility="gone" />
 
             <!--
-              #188/#191: the four actions of an unfinished dictation — directly
-              under the when-line, so the reason and the way out sit together.
-              Visible only while a leftover page is shown; every enable state comes
-              from RecoveryActions, never from XML. Equal weights keep the long
-              labels inside the page on a narrow screen.
+              #375: the status block of an unfinished leftover — it replaces the
+              three buttons (Retry STT / Share audio / Dismiss). "Not yet healed",
+              the last-try time and the short problem label; the when-line above
+              carries only seconds · fragment(s). Plain platform TextViews, no
+              own colour and no surface (CONVENTIONS: a Workbench row never
+              paints a surface of its own). Visible only while an unfinished
+              leftover is shown.
+            -->
+            <LinearLayout
+                android:id="@+id/workbench_leftover_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/workbench_leftover_status_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/workbench_leftover_status_title"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/workbench_leftover_status_body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!--
+              #188/#191: the actions row — directly under the when-line. #375: an
+              unfinished leftover shows NO actions (the healer and the FIFO cap
+              are the only actors); a completed leftover keeps Restore text and
+              a damaged page (#339) keeps Dismiss (+ Restore for a restorable
+              temp). Every enable state comes from RecoveryActions, never from
+              XML. Equal weights keep the labels inside the page on a narrow
+              screen.
             -->
             <LinearLayout
                 android:id="@+id/workbench_leftover_actions"
@@ -203,14 +239,6 @@
                 android:layout_marginTop="8dp"
                 android:orientation="horizontal"
                 android:visibility="gone">
-
-                <Button
-                    android:id="@+id/workbench_retry_stt"
-                    style="?android:attr/buttonBarButtonStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/workbench_retry_stt" />
 
                 <Button
                     android:id="@+id/workbench_restore_text"
@@ -233,22 +261,13 @@
                     android:visibility="gone" />
 
                 <Button
-                    android:id="@+id/workbench_share_audio"
+                    android:id="@+id/workbench_dismiss_damaged"
                     style="?android:attr/buttonBarButtonStyle"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:layout_marginStart="8dp"
-                    android:text="@string/workbench_share_audio" />
-
-                <Button
-                    android:id="@+id/workbench_dismiss_leftover"
-                    style="?android:attr/buttonBarButtonStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginStart="8dp"
-                    android:text="@string/workbench_dismiss_leftover" />
+                    android:text="@string/workbench_dismiss_damaged" />
             </LinearLayout>
 
             <TextView
@@ -263,8 +282,9 @@
             <!-- ============================================================
                  #288 (Q8 = M1), #291: NO SECTION CONTAINERS. The page is ONE
                  flat stack in `workbench_content` — header · stamp · leftover
-                 actions · empty hint · raw_bar_top · Raw preview · Raw field
-                 · workbench_field_divider · Polished preview · Polished field.
+                 status · leftover actions · empty hint · raw_bar_top · Raw
+                 preview · Raw field · workbench_field_divider · Polished
+                 preview · Polished field (#375 added the status block).
                  The sticky range is DERIVED from the top bar (ui/StickyBars +
                  `applyStickyBars`): raw_bar_top down to the content's bottom
                  edge (#302 Q2).

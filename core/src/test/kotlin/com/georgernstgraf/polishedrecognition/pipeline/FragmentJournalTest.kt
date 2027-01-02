@@ -415,12 +415,93 @@ class FragmentJournalTest {
     }
 
     @Test
-    fun `recoverable sessions are listed newest first`() {
+    fun `recoverable sessions are listed oldest first (#375)`() {
         val j = journal()
         j.writePending(older, record(0), audio("n0.wav"))
         j.writePending(newer, record(0), audio("n1.wav"))
 
         assertThat(j.recoverableSessions().map { it.sessionId })
-            .containsExactly(newer, older).inOrder()
+            .containsExactly(older, newer).inOrder()
+    }
+
+    @Test
+    fun `the session order puts undated sessions last and ties by session id (#375)`() {
+        fun s(id: String, at: Long?) = FragmentJournal.SessionSummary(
+            sessionId = id,
+            startedAtMs = at,
+            completed = false,
+            fragmentCount = 1,
+            doneCount = 0,
+            pendingCount = 1,
+            needsManualCount = 0,
+            durationMs = 0L,
+            totalBytes = 0L,
+            failureClass = null,
+            failureHttpCode = null
+        )
+
+        val sorted = listOf(s("b", null), s("z", 2L), s("a", 2L), s("m", 1L))
+            .sortedWith(FragmentJournal.SESSION_ORDER)
+
+        assertThat(sorted.map { it.sessionId })
+            .containsExactly("m", "a", "z", "b").inOrder()
+    }
+
+    @Test
+    fun `markReplayAttempt records the last try without touching the failure evidence (#375)`() {
+        val j = journal()
+        j.writePending(session, record(0), audio("a0.wav"))
+
+        assertThat(j.markReplayAttempt(session)).isTrue()
+
+        val marker = j.readSession(session)!!
+        assertThat(marker.lastReplayAttemptAtMs).isNotNull()
+        assertThat(marker.lastReplayFailure).isNull()
+        assertThat(marker.lastReplayFailureAtMs).isNull()
+        assertThat(j.recoverableSessions().single().lastReplayAttemptAtMs)
+            .isEqualTo(marker.lastReplayAttemptAtMs)
+    }
+
+    @Test
+    fun `markReplayAttempt leaves a recorded replay failure alone and needs a marker (#375)`() {
+        val j = journal()
+        j.writePending(session, record(0), audio("a1.wav"))
+        j.markReplayFailure(session, "fragment 0: journal audio is missing")
+        val failureAt = j.readSession(session)!!.lastReplayFailureAtMs
+
+        assertThat(j.markReplayAttempt(session)).isTrue()
+
+        val marker = j.readSession(session)!!
+        assertThat(marker.lastReplayFailure).isEqualTo("fragment 0: journal audio is missing")
+        assertThat(marker.lastReplayFailureAtMs).isEqualTo(failureAt)
+        assertThat(marker.lastReplayAttemptAtMs).isNotNull()
+        assertThat(j.markReplayAttempt("20990101-0000-deadbeef")).isFalse()
+    }
+
+    @Test
+    fun `an old session marker without the attempt stamp reads back as null (#375)`() {
+        val j = journal()
+        j.writePending(session, record(0), audio("a2.wav"))
+
+        // an older file: the field does not exist at all
+        assertThat(j.readSession(session)!!.lastReplayAttemptAtMs).isNull()
+        assertThat(j.recoverableSessions().single().lastReplayAttemptAtMs).isNull()
+    }
+
+    @Test
+    fun `a fifo eviction dismisses with its own reason and keeps the tombstone (#375)`() {
+        val j = journal()
+        j.writePending(session, record(0), audio("f0.wav", 200))
+
+        assertThat(j.markDismissed(session, FragmentJournal.REASON_FIFO_EVICTED)).isTrue()
+
+        assertThat(FragmentJournal.REASON_FIFO_EVICTED).isEqualTo("fifo_evicted")
+        val marker = j.readSession(session)!!
+        assertThat(marker.dismissReason).isEqualTo(FragmentJournal.REASON_FIFO_EVICTED)
+        assertThat(marker.dismissedAtMs).isNotNull()
+        // only the tombstone is left and the session is gone from the list
+        assertThat(j.sessionDir(session).listFiles()!!.map { it.name })
+            .containsExactly(FragmentJournal.SESSION_FILE)
+        assertThat(j.recoverableSessions()).isEmpty()
     }
 }

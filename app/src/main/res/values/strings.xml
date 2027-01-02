@@ -231,7 +231,7 @@
     <!-- #353: a TERMINAL failure at the ladder's bottom rung adds this hint on a second line. -->
     <string name="ime_stt_check_settings">Check your STT settings</string>
     <!-- #186: a raw-mode rescue is not a completion — say where the rest waits. -->
-    <string name="ime_rescue_saved">Saved — Retry STT in Workbench.</string>
+    <string name="ime_rescue_saved">Saved — transcribes automatically.</string>
     <string name="ime_mic_blocked">Microphone unavailable — tap to retry</string>
     <!-- #207: an unreadable send holds its result instead of dropping it. The
          first toast says the text is waiting for a readable field; the second
@@ -321,8 +321,8 @@
       gone with the banner — leftovers never announce themselves.
     -->
     <plurals name="workbench_leftover_detail">
-        <item quantity="one">%1$d s · %2$d fragment · %3$s</item>
-        <item quantity="other">%1$d s · %2$d fragments · %3$s</item>
+        <item quantity="one">%1$d s · %2$d fragment</item>
+        <item quantity="other">%1$d s · %2$d fragments</item>
     </plurals>
     <!-- #262: the when-line's second part — the live word count of the page.
          "one" drops the digit: "14:31 · one word" reads better than "1 word"
@@ -331,14 +331,19 @@
         <item quantity="one">one word</item>
         <item quantity="other">%1$d words</item>
     </plurals>
-    <string name="workbench_retry_stt">Retry STT</string>
     <string name="workbench_restore_text">Restore text</string>
-    <string name="workbench_share_audio">Share audio</string>
-    <string name="workbench_dismiss_leftover">Dismiss</string>
-    <string name="workbench_leftover_hint">Not transcribed yet — Retry STT or start a new dictation</string>
-    <!-- #219: the reason-aware hint for a COMPLETED leftover — it must not
-         contradict the when-line's "transcribed — text available". -->
-    <string name="workbench_leftover_hint_completed">Transcribed — restore the text, share the audio, or dismiss.</string>
+    <!-- #339: the dismiss button of a damaged page (kept apart from the removed
+         workbench_dismiss_leftover of the pre-#375 leftover page). -->
+    <string name="workbench_dismiss_damaged">Dismiss</string>
+    <!-- #375: the status block of an unfinished leftover, in place of the old
+         Retry STT / Share audio / Dismiss buttons. -->
+    <string name="workbench_leftover_status_title">Not yet healed</string>
+    <string name="workbench_leftover_status_body">Not transcribed yet, last try: %1$s, problem: %2$s. Upon healing, the dictation will get put onto the ring.</string>
+    <string name="workbench_leftover_not_tried">not tried yet</string>
+    <string name="workbench_leftover_hint">Not transcribed yet — it heals by itself; a new dictation is always possible</string>
+    <!-- #219/#375: the hint of a COMPLETED leftover — Restore text is the only
+         action it carries. -->
+    <string name="workbench_leftover_hint_completed">Transcribed — restore the text to the Workbench.</string>
     <!--
       #339: a stored dictation file that could not be loaded. The Workbench
       shows it as a read-only page (no text, never focused) with its reason,
@@ -375,28 +380,13 @@
     <string name="recovery_reason_offline">Offline — saved, will transcribe when online</string>
     <!-- #246: the leftover row of an Android-17 LAN-permission block. -->
     <string name="recovery_reason_local_network">Local network access not granted — saved, transcribes once allowed</string>
-    <plurals name="recovery_recovered">
-        <item quantity="one">Recovered %1$d dictation into Workbench</item>
-        <item quantity="other">Recovered %1$d dictations into Workbench</item>
-    </plurals>
-    <plurals name="recovery_still_pending">
-        <item quantity="one">%1$d pending — open in Workbench</item>
-        <item quantity="other">%1$d pending — open in Workbench</item>
-    </plurals>
-    <string name="recovery_failed">Re-run failed</string>
-    <!-- #226: the when-line's reason segment when a replay failed before any
-         request — the freshest fact about why the session cannot heal. -->
+    <!-- #375: the reason segment of the status block when a replay failed before
+         any request — the freshest fact about why the session cannot heal. -->
     <string name="recovery_failed_reason">recovery failed: %1$s</string>
-    <string name="recovery_busy">A recovery is already running</string>
-    <string name="recovery_dismiss_title">Dismiss this dictation?</string>
-    <string name="recovery_dismiss_message">The audio will be deleted. A record that you dismissed it is kept, so nothing disappears silently.</string>
-    <string name="recovery_dismiss_ok">Dismiss</string>
     <string name="recovery_cancel">Cancel</string>
     <string name="recovery_restored">Text restored to the Workbench</string>
     <string name="recovery_restore_empty">No stored text to restore</string>
     <string name="recovery_store_failed">Could not store the transcript</string>
-    <string name="recovery_share_empty">No audio left to share</string>
-    <string name="recovery_chooser">Share audio</string>
     <!-- #223: the plaintext config export/import (Settings → Advanced). The
          file carries the API keys IN PLAINTEXT — the export dialog and the
          section hint both warn, and the suggested file name is the second

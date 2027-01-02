@@ -1,10 +1,12 @@
 package com.georgernstgraf.polishedrecognition
 
+import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Process
 import android.util.Log
 import com.georgernstgraf.polishedrecognition.api.OpenAiChatApiService
@@ -12,7 +14,9 @@ import com.georgernstgraf.polishedrecognition.api.OpenAiSttApiService
 import com.georgernstgraf.polishedrecognition.config.ProviderPresetLoader
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
 import com.georgernstgraf.polishedrecognition.config.SttFragmentSizer
+import com.georgernstgraf.polishedrecognition.dictation.Dictation
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
+import com.georgernstgraf.polishedrecognition.dictation.WorkbenchFifoEnforcer
 import com.georgernstgraf.polishedrecognition.network.AndroidNetworkStatus
 import com.georgernstgraf.polishedrecognition.network.AndroidReconnectMonitor
 import com.georgernstgraf.polishedrecognition.network.LocalNetworkGate
@@ -38,6 +42,7 @@ import com.georgernstgraf.polishedrecognition.pipeline.SttRequestRunner
 import com.georgernstgraf.polishedrecognition.pipeline.TranscriptionPipeline
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.georgernstgraf.polishedrecognition.recovery.RecoveryCoordinator
+import com.georgernstgraf.polishedrecognition.recovery.RecoveryPacing
 import com.georgernstgraf.polishedrecognition.ui.CrashDialogActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -139,11 +144,38 @@ open class PolishedRecognitionApp : Application() {
             priority = Thread.MIN_PRIORITY
             start()
         }
-        startBackgroundRecovery()
+        // #375: the event-driven healer — no recovery runs on process start
+        // any more; the FIRST Activity that starts is the foreground wake-up
+        // (IME use, a reconnect and a clean live delivery wake the same
+        // entry point).
+        registerActivityLifecycleCallbacks(foregroundCallbacks)
     }
 
-    /** #226: guards [startBackgroundRecovery] — the trigger fires once. */
-    internal var backgroundRecoveryStarted = false
+    /** #375: how many Activities are between onStart and onStop (foreground count). */
+    private var startedActivities = 0
+
+    /**
+     * #375: the foreground wake-up — a 0 → 1 transition of the started-Activity
+     * count. A second Activity in the same foreground (a Settings detour, a
+     * dialog) does not fire; after all Activities stopped the next start
+     * does.
+     */
+    private val foregroundCallbacks = object : Application.ActivityLifecycleCallbacks {
+        override fun onActivityStarted(activity: Activity) {
+            startedActivities++
+            if (startedActivities == 1) wakeRecovery("foreground")
+        }
+
+        override fun onActivityStopped(activity: Activity) {
+            if (startedActivities > 0) startedActivities--
+        }
+
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+        override fun onActivityResumed(activity: Activity) = Unit
+        override fun onActivityPaused(activity: Activity) = Unit
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+        override fun onActivityDestroyed(activity: Activity) = Unit
+    }
 
     /**
      * #246: is Android 17's `ACCESS_LOCAL_NETWORK` granted? Only ever
@@ -160,24 +192,31 @@ open class PolishedRecognitionApp : Application() {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**
-     * #226: the FIRST recovery trigger — the process itself. A dictation that
-     * failed (overnight, mid-take) heals the next time the process comes up,
-     * without the Workbench ever being opened: leftovers never announce
-     * themselves, so the automatic path must not depend on entering a screen.
-     * The same [RecoveryCoordinator] filter and the same `autoAttempted` set
-     * as the Workbench path — one attempt per session per process across all
-     * triggers — and the run yields to a live dictation at every fragment
-     * boundary. Fully silent (#226): an outcome goes nowhere visible.
+     * #375: the ONE wake-up entry point of the healer. Every trigger calls
+     * this — app foreground entry, the IME (bind, recording start, a released
+     * take), the Workbench's reconnect and rescan, a clean live delivery —
+     * and production code never calls [RecoveryCoordinator.startAuto]
+     * directly. Reads the journal off the main thread on [appScope], passes
+     * the list to the coordinator (which filters, orders and paces) and logs
+     * one line. Cheap when nothing is recoverable: an empty journal directory
+     * is one `listFiles` and the coordinator refuses to start.
+     *
+     * `internal open` is the TEST SEAM (#276/#375): the Robolectric suite's
+     * [TestPolishedRecognitionApp] overrides it, records the trigger and with
+     * its default suppression calls no super — a seeded session never starts
+     * a coordinator run and never writes the journal.
      */
-    internal fun startBackgroundRecovery() {
-        if (backgroundRecoveryStarted) return
-        backgroundRecoveryStarted = true
+    internal open fun wakeRecovery(trigger: String) {
         appScope.launch {
             val coordinator = recoveryCoordinator
-            if (coordinator.isRunning()) return@launch
-            val auto = fragmentJournal.recoverableSessions()
-                .filter { coordinator.shouldAutoRecover(it) }
-            if (auto.isNotEmpty()) coordinator.startAuto(auto)
+            if (coordinator.isRunning()) {
+                Log.i(TAG, "recovery wake trigger=$trigger candidates=0 started=false")
+                return@launch
+            }
+            val recoverable = fragmentJournal.recoverableSessions()
+            val candidates = recoverable.count { coordinator.shouldAutoRecover(it) }
+            val started = coordinator.startAuto(recoverable)
+            Log.i(TAG, "recovery wake trigger=$trigger candidates=$candidates started=$started")
         }
     }
 
@@ -430,7 +469,52 @@ open class PolishedRecognitionApp : Application() {
         DictationStore(this, fifoSize = { settingsStore.workbenchFifoSize })
     }
 
-    /** #185: owns the automatic and manual re-runs of leftover sessions. */
+    /**
+     * #375: the process-wide healer pacing — at most one FAILED real network
+     * request per 60 s, shared by every wake-up trigger. One instance for the
+     * process, exactly like the coordinator.
+     */
+    val recoveryPacing = RecoveryPacing()
+
+    /**
+     * #375: the Workbench's ring cap over stored dictations AND unhealed
+     * leftovers (Q2). Excluded from eviction: the live dictation's journal
+     * session and every session id of a recovery run in flight.
+     */
+    val workbenchFifo by lazy {
+        WorkbenchFifoEnforcer(
+            store = dictationStore,
+            journal = fragmentJournal,
+            cap = { settingsStore.workbenchFifoSize },
+            excluded = {
+                buildSet {
+                    voiceSessionController.activeSessionId()?.let(::add)
+                    addAll(recoveryCoordinator.activeRunSessionIds())
+                }
+            }
+        )
+    }
+
+    /**
+     * #375: the ONE dictation write of the app — the mixed ring cap runs
+     * around it: `enforce(1)` BEFORE the append (leaving room for it), the
+     * append with `prune = false` (the store's stored-only prune must not
+     * pre-empt the mixed rule), `enforce(0)` after.
+     */
+    fun storeDictation(raw: String): Dictation {
+        workbenchFifo.enforce(1)
+        val created = dictationStore.append(raw, prune = false)
+        workbenchFifo.enforce(0)
+        return created
+    }
+
+    /** #375: [storeDictation] plus the #341 read-back — `null` when it did not land. */
+    fun storeDictationVerified(raw: String): Dictation? {
+        val created = storeDictation(raw)
+        return created.takeIf { dictationStore.loadAll().any { it.id == created.id } }
+    }
+
+    /** #185: owns the automatic re-runs of leftover sessions (#375: the only path). */
     val recoveryCoordinator by lazy {
         RecoveryCoordinator(
             journal = fragmentJournal,
@@ -438,7 +522,9 @@ open class PolishedRecognitionApp : Application() {
             pipeline = transcriptionPipeline,
             dictationStore = dictationStore,
             controller = { voiceSessionController },
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            pacing = recoveryPacing,
+            storeDictation = { text -> storeDictation(text) }
         )
     }
 
@@ -461,7 +547,9 @@ open class PolishedRecognitionApp : Application() {
                     controller = { voiceSessionController },
                     recoveryRunning = { recoveryCoordinator.isRunning() }
                 ).await()
-            }
+            },
+            // #375: the background append runs the mixed ring cap too.
+            storeDictation = { text -> storeDictationVerified(text) }
         )
     }
 

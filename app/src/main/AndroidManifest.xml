@@ -95,20 +95,8 @@
             android:exported="false"
             android:theme="@style/Theme.PolishedRecognition.Plain" />
 
-    <!--
-      #185/#188: hands the recovery audio to a share target. The journal lives
-      under files/ (read-only grant per URI) and the reconstructed WAV under
-      cache/; both are private to the app until the chooser grants them.
-    -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.recovery"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/recovery_paths" />
-        </provider>
+    <!-- #375: the .recovery FileProvider (Share audio) is deleted with the
+         leftover page's three buttons. -->
 
         <activity
             android:name=".ui.HelpActivity"

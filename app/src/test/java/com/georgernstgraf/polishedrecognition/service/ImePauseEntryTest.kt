@@ -166,6 +166,19 @@ class ImePauseEntryTest {
         assertThat(controller.pausedPackage()).isEqualTo(pkg)
     }
 
+    // --- #375: the IME bind wakes the healer --------------------------------
+
+    @Test
+    fun `a bind wakes the healer (#375)`() {
+        val testApp = app as com.georgernstgraf.polishedrecognition.TestPolishedRecognitionApp
+        testApp.clearWakeTriggers()
+        service.onCreateInputView()
+
+        service.onStartInputView(field(), false)
+
+        assertThat(testApp.wakeTriggers).contains("ime-bind")
+    }
+
     // --- same app: always continue ------------------------------------------
 
     @Test

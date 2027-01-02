@@ -5,7 +5,8 @@ import org.junit.Test
 
 /**
  * #185: the reason shown per row and the auto-retry rule — both derived from
- * the #183 failure classes, never invented by the UI.
+ * the #183 failure classes, never invented by the UI. #375: every unfinished
+ * session is auto-retryable; `COMPLETED` is not a failure.
  */
 class RecoveryReasonTest {
 
@@ -18,11 +19,9 @@ class RecoveryReasonTest {
     }
 
     @Test
-    fun `a recorded budget wall gets its own reason and is never retried automatically`() {
-        // #75: the provider said "over budget" — waiting cannot clear it, so
-        // the row must say so and the automatic path must leave it alone
+    fun `a recorded budget wall gets its own reason`() {
+        // #75: the provider said "over budget" — the row must say so
         assertThat(RecoveryReason.of(false, "BUDGET")).isEqualTo(RecoveryReason.Kind.BUDGET)
-        assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.BUDGET)).isFalse()
     }
 
     @Test
@@ -37,24 +36,25 @@ class RecoveryReasonTest {
     }
 
     @Test
-    fun `a protocol or terminal failure is retried automatically, a dead token and a budget wall never`() {
-        // #225: a TERMINAL/PROTOCOL failure may be shaped by our own shipped
-        // code (the #224 Groq 400s) — obsolete after the fix, so the session
-        // is replayed through the current code. AUTH and BUDGET stay manual.
+    fun `every unfinished session is auto-retryable - only COMPLETED is not (#375)`() {
+        // #375 supersedes #225: the user fixes the token or the budget in
+        // Settings and the next wake-up heals — the healer has no manual Retry
+        // STT to lean on any more. The pacing, not an exclusion, bounds the cost.
         assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.NETWORK)).isTrue()
         assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.INTERRUPTED)).isTrue()
         assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.PROTOCOL)).isTrue()
         assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.TERMINAL)).isTrue()
+        assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.AUTH)).isTrue()
+        assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.BUDGET)).isTrue()
+        assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.OFFLINE)).isTrue()
+        assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.LOCAL_NETWORK)).isTrue()
 
-        assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.AUTH)).isFalse()
-        assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.BUDGET)).isFalse()
         assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.COMPLETED)).isFalse()
     }
 
     @Test
     fun `a session recorded offline has its own reason and heals by waiting`() {
-        // #186: it never reached the provider, so waiting is exactly what
-        // helps — the ring retries it on entry, on a reconnect and by hand
+        // #186: it never reached the provider, so waiting is exactly what helps
         assertThat(RecoveryReason.of(false, "OFFLINE")).isEqualTo(RecoveryReason.Kind.OFFLINE)
         assertThat(RecoveryReason.autoRetryable(RecoveryReason.Kind.OFFLINE)).isTrue()
     }

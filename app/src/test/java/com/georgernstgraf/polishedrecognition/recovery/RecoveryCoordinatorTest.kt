@@ -6,6 +6,8 @@ import com.georgernstgraf.polishedrecognition.dictation.Dictation
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
 import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
 import com.georgernstgraf.polishedrecognition.pipeline.JournalReplay
+import com.georgernstgraf.polishedrecognition.pipeline.SttFailure
+import com.georgernstgraf.polishedrecognition.pipeline.SttRequestRunner
 import com.georgernstgraf.polishedrecognition.pipeline.TranscriptionPipeline
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.google.common.truth.Truth.assertThat
@@ -24,9 +26,10 @@ import org.robolectric.RobolectricTestRunner
 import java.io.File
 
 /**
- * #185: the recovery run — what gets stored, what is deleted (and never the
- * other way round), which sessions are retried automatically, and the
- * once-per-process guard.
+ * #185/#375: the recovery run — what gets stored, what is deleted (and never the
+ * other way round), which sessions the healer retries automatically, the
+ * oldest-first order, the real-request pacing and the rotation that keeps a
+ * deterministically failing zombie from starving younger healable pages.
  */
 @RunWith(RobolectricTestRunner::class)
 class RecoveryCoordinatorTest {
@@ -40,13 +43,20 @@ class RecoveryCoordinatorTest {
     private lateinit var controller: VoiceSessionController
     private lateinit var dictations: DictationStore
     private lateinit var coordinator: RecoveryCoordinator
+    private lateinit var pacing: RecoveryPacing
 
     private val outcomes = mutableListOf<RecoveryCoordinator.Outcome>()
     private var clock = 1_700_000_000_000L
+    private var pacingClock = 10_000_000_000L
     private var activeSession: String? = null
+    private var tokenFixed = false
+
+    /** Every replay the coordinator asked for, in call order. */
+    private val replayed = mutableListOf<String>()
 
     private val session = "20260101-1200-aaaaaaaa"
     private val other = "20260102-0900-bbbbbbbb"
+    private val third = "20260103-0900-cccccccc"
 
     @Before
     fun setUp() {
@@ -59,6 +69,7 @@ class RecoveryCoordinatorTest {
         every { controller.state } returns VoiceSessionController.State.IDLE
         every { controller.activeSessionId() } answers { activeSession }
         dictations = DictationStore(context, fifoSize = { 10 })
+        pacing = RecoveryPacing(now = { pacingClock })
         coordinator = RecoveryCoordinator(
             journal = journal,
             replay = replay,
@@ -67,7 +78,8 @@ class RecoveryCoordinatorTest {
             controller = { controller },
             scope = CoroutineScope(Dispatchers.Unconfined),
             ioDispatcher = Dispatchers.Unconfined,
-            mainDispatcher = Dispatchers.Unconfined
+            mainDispatcher = Dispatchers.Unconfined,
+            pacing = pacing
         )
         coordinator.onFinished = { outcomes += it }
     }
@@ -88,38 +100,56 @@ class RecoveryCoordinatorTest {
 
     private fun allDictations(): List<Dictation> = dictations.loadAll()
 
+    /** A replay failure that really asked the provider. */
+    private fun realFailure(
+        message: String = "fragment 0: HTTP 500",
+        failure: SttFailure = SttFailure.TERMINAL
+    ): Result<JournalReplay.ReplayResult> = Result.failure(
+        IllegalStateException(
+            message,
+            SttRequestRunner.SttRequestException(message, 500, failure)
+        )
+    )
+
+    /** A replay failure that never reached the network (offline gate, missing audio). */
+    private fun gatedFailure(failure: SttFailure = SttFailure.OFFLINE): Result<JournalReplay.ReplayResult> =
+        Result.failure(
+            IllegalStateException(
+                "fragment 0: $failure",
+                SttRequestRunner.SttRequestException("fragment 0: $failure", null, failure)
+            )
+        )
+
+    private fun replayAnswers(answer: (String) -> Result<JournalReplay.ReplayResult>) {
+        coEvery { replay.replay(any(), any()) } answers {
+            val id = firstArg<String>()
+            replayed += id
+            answer(id)
+        }
+    }
+
+    private fun healable(id: String, text: String = "Hallo Welt.") {
+        coEvery { replay.replay(id, any()) } coAnswers {
+            replayed += id
+            Result.success(JournalReplay.ReplayResult("hallo welt", 2, 1))
+        }
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success(text)
+    }
+
     @Test
-    fun `a network failure is retried automatically, a dead token never`() {
+    fun `every unfinished session is retried automatically - AUTH and BUDGET included (#375)`() {
         seed(session, failureClass = "TRANSIENT")
         seed(other, failureClass = "AUTH")
+        seed(third, failureClass = "BUDGET")
 
         assertThat(coordinator.shouldAutoRecover(summaryOf(session))).isTrue()
-        assertThat(coordinator.shouldAutoRecover(summaryOf(other))).isFalse()
+        assertThat(coordinator.shouldAutoRecover(summaryOf(other))).isTrue()
+        assertThat(coordinator.shouldAutoRecover(summaryOf(third))).isTrue()
     }
 
     @Test
-    fun `a terminal failure is auto-attempted once per process, a budget wall never`() {
-        // #225: a TERMINAL failure may be shaped by our own shipped code (the
-        // #224 Groq 400s) — the fixed app heals its own residue with one
-        // replay per process. A budget wall is never asked again (#75).
-        seed(session, failureClass = "TERMINAL")
-        seed(other, failureClass = "BUDGET")
-
-        assertThat(coordinator.shouldAutoRecover(summaryOf(session))).isTrue()
-        assertThat(coordinator.shouldAutoRecover(summaryOf(other))).isFalse()
-
-        coEvery { replay.replay(session, any()) } returns
-            Result.failure(IllegalStateException("still broken"))
-        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success("x")
-
-        assertThat(coordinator.startAuto(listOf(summaryOf(session)))).isTrue()
-        assertThat(coordinator.shouldAutoRecover(summaryOf(session))).isFalse()
-        assertThat(coordinator.startAuto(listOf(summaryOf(session)))).isFalse()
-    }
-
-    @Test
-    fun `an interrupted session and a completed one are treated differently`() {
-        seed(session)
+    fun `a completed session is never auto-recovered`() {
+        seed(session, failureClass = "TRANSIENT")
         seed(other, failureClass = "TRANSIENT")
         journal.markCompleted(other)
 
@@ -136,26 +166,11 @@ class RecoveryCoordinatorTest {
     }
 
     @Test
-    fun `an automatic attempt is made only once per process`() {
-        seed(session, failureClass = "TRANSIENT")
-        coEvery { replay.replay(session, any()) } returns
-            Result.failure(IllegalStateException("offline"))
-        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success("x")
-
-        assertThat(coordinator.startAuto(listOf(summaryOf(session)))).isTrue()
-        assertThat(coordinator.shouldAutoRecover(summaryOf(session))).isFalse()
-        assertThat(coordinator.startAuto(listOf(summaryOf(session)))).isFalse()
-    }
-
-    @Test
     fun `a successful run stores the polished text and deletes the journal session`() {
         seed(session, failureClass = "TRANSIENT")
-        coEvery { replay.replay(session, any()) } returns
-            Result.success(JournalReplay.ReplayResult("hallo welt", 2, 1))
-        coEvery { pipeline.finishTranscription(any(), any()) } returns
-            Result.success("Hallo Welt.")
+        healable(session, "Hallo Welt.")
 
-        assertThat(coordinator.startManual(session)).isTrue()
+        assertThat(coordinator.startAuto(listOf(summaryOf(session)))).isTrue()
 
         assertThat(allDictations().map { it.raw }).containsExactly("Hallo Welt.")
         assertThat(journal.sessionDir(session).exists()).isFalse()
@@ -171,7 +186,7 @@ class RecoveryCoordinatorTest {
         coEvery { pipeline.finishTranscription(any(), any()) } returns
             Result.failure(IllegalStateException("LLM post-processing failed: HTTP 500"))
 
-        coordinator.startManual(session)
+        coordinator.startAuto(listOf(summaryOf(session)))
 
         assertThat(allDictations().map { it.raw }).containsExactly("hallo welt")
         assertThat(journal.sessionDir(session).exists()).isFalse()
@@ -180,10 +195,9 @@ class RecoveryCoordinatorTest {
     @Test
     fun `a failed re-run keeps the journal and reports the reason`() {
         seed(session, failureClass = "TRANSIENT")
-        coEvery { replay.replay(session, any()) } returns
-            Result.failure(IllegalStateException("fragment 0: HTTP 500"))
+        coEvery { replay.replay(session, any()) } returns realFailure()
 
-        coordinator.startManual(session)
+        coordinator.startAuto(listOf(summaryOf(session)))
 
         assertThat(allDictations()).isEmpty()
         assertThat(journal.sessionDir(session).exists()).isTrue()
@@ -200,12 +214,308 @@ class RecoveryCoordinatorTest {
         }
         coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success("Text")
 
-        assertThat(coordinator.startManual(session)).isTrue()
+        assertThat(coordinator.startAuto(listOf(summaryOf(session)))).isTrue()
         assertThat(coordinator.isRunning()).isTrue()
-        assertThat(coordinator.startManual(session)).isFalse()
+        assertThat(coordinator.startAuto(listOf(summaryOf(session)))).isFalse()
 
         gate.complete(Unit)
         assertThat(coordinator.isRunning()).isFalse()
         assertThat(allDictations()).hasSize(1)
+    }
+
+    @Test
+    fun `an automatic attempt is made only once per process`() {
+        seed(session, failureClass = "TRANSIENT")
+        coEvery { replay.replay(session, any()) } returns realFailure()
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success("x")
+
+        assertThat(coordinator.startAuto(listOf(summaryOf(session)))).isTrue()
+        // #375: the session is NOT excluded any more — it stays a candidate
+        assertThat(coordinator.shouldAutoRecover(summaryOf(session))).isTrue()
+        // but the failed real request paces the process: inside the window no run starts
+        assertThat(coordinator.startAuto(listOf(summaryOf(session)))).isFalse()
+    }
+
+    @Test
+    fun `the oldest session is replayed first (#375)`() {
+        seed(session, failureClass = "TRANSIENT")
+        seed(other, failureClass = "TRANSIENT")
+        seed(third, failureClass = "TRANSIENT")
+        replayAnswers { Result.success(JournalReplay.ReplayResult("text", 1, 1)) }
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success("Text")
+
+        assertThat(coordinator.startAuto(journal.recoverableSessions())).isTrue()
+
+        assertThat(replayed).containsExactly(session, other, third).inOrder()
+    }
+
+    @Test
+    fun `a successful heal continues immediately with the next session (#375)`() {
+        seed(session)
+        seed(other)
+        replayAnswers { Result.success(JournalReplay.ReplayResult("text", 1, 1)) }
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success("Text")
+
+        assertThat(coordinator.startAuto(journal.recoverableSessions())).isTrue()
+
+        assertThat(allDictations()).hasSize(2)
+        assertThat(outcomes.single().recovered).isEqualTo(2)
+    }
+
+    @Test
+    fun `a failed real request sets the 60 s pacing clock and stops the run`() {
+        seed(session)
+        seed(other)
+        replayAnswers { realFailure() }
+
+        assertThat(coordinator.startAuto(journal.recoverableSessions())).isTrue()
+
+        // the first session failed with a real request — the second is not tried
+        assertThat(replayed).containsExactly(session)
+        assertThat(pacing.mayAttemptRealRequest()).isFalse()
+        // a second start inside the window is refused as a whole
+        assertThat(coordinator.startAuto(journal.recoverableSessions())).isFalse()
+        assertThat(replayed).containsExactly(session)
+        // exactly at 60 s the next run may start
+        pacingClock += RecoveryPacing.FAILED_REQUEST_SPACING_MS
+        assertThat(pacing.mayAttemptRealRequest()).isTrue()
+        assertThat(coordinator.startAuto(journal.recoverableSessions())).isTrue()
+    }
+
+    @Test
+    fun `the oldest zombie does not starve a younger healable session (#375 liveness)`() {
+        seed(session, failureClass = "TERMINAL")
+        seed(other, failureClass = "OFFLINE")
+        coEvery { replay.replay(session, any()) } coAnswers {
+            replayed += session
+            realFailure()
+        }
+        healable(other, "Junger Text")
+
+        // run 1: the zombie (oldest) is tried first, fails with a real request,
+        // paces the process and stops — the younger session is NOT reached yet.
+        assertThat(coordinator.startAuto(journal.recoverableSessions())).isTrue()
+        assertThat(replayed).containsExactly(session)
+        assertThat(coordinator.isRunning()).isFalse()
+
+        // the zombie is still a candidate — it was never excluded and its journal stays
+        assertThat(journal.sessionDir(session).exists()).isTrue()
+        assertThat(coordinator.shouldAutoRecover(summaryOf(session))).isTrue()
+
+        // after the pacing window the de-prioritised zombie moves behind the
+        // never-failed session: the younger one heals
+        pacingClock += RecoveryPacing.FAILED_REQUEST_SPACING_MS
+        assertThat(coordinator.startAuto(journal.recoverableSessions())).isTrue()
+
+        assertThat(allDictations().map { it.raw }).containsExactly("Junger Text")
+        assertThat(journal.sessionDir(other).exists()).isFalse()
+        // the run did reach the younger session first and only then the zombie again
+        assertThat(replayed.take(2)).containsExactly(session, other).inOrder()
+        assertThat(journal.sessionDir(session).exists()).isTrue()
+        assertThat(coordinator.shouldAutoRecover(summaryOf(session))).isTrue()
+    }
+
+    @Test
+    fun `two real-failed sessions rotate - the second paced run heals the other one (#375)`() {
+        val zombie = session   // older, fails deterministically (TERMINAL)
+        val auth = other       // younger, failed AUTH before the token was fixed
+        seed(zombie, failureClass = "TERMINAL")
+        seed(auth, failureClass = "AUTH")
+        coEvery { replay.replay(zombie, any()) } coAnswers {
+            replayed += zombie
+            realFailure()
+        }
+        coEvery { replay.replay(auth, any()) } coAnswers {
+            replayed += auth
+            if (tokenFixed) Result.success(JournalReplay.ReplayResult("geheilt", 1, 1))
+            else realFailure("fragment 0: HTTP 401", SttFailure.AUTH)
+        }
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success("Geheilt")
+
+        // run 1: the zombie fails with a real request
+        coordinator.startAuto(journal.recoverableSessions())
+        assertThat(replayed).containsExactly(zombie)
+
+        // run 2 (after the window): the never-failed AUTH session goes first and
+        // fails too (still the wrong token) — now both are in the rotation
+        pacingClock += RecoveryPacing.FAILED_REQUEST_SPACING_MS
+        coordinator.startAuto(journal.recoverableSessions())
+        assertThat(replayed).containsExactly(zombie, auth).inOrder()
+
+        // the user fixes the token
+        tokenFixed = true
+
+        // run 3 (after the window): least recently failed first → the zombie
+        pacingClock += RecoveryPacing.FAILED_REQUEST_SPACING_MS
+        coordinator.startAuto(journal.recoverableSessions())
+        assertThat(replayed).containsExactly(zombie, auth, zombie).inOrder()
+        assertThat(allDictations()).isEmpty()
+
+        // run 4 (after the window): the zombie moved to the tail after its
+        // failure, so the AUTH session is tried first and heals
+        pacingClock += RecoveryPacing.FAILED_REQUEST_SPACING_MS
+        coordinator.startAuto(journal.recoverableSessions())
+        assertThat(allDictations().map { it.raw }).containsExactly("Geheilt")
+        assertThat(journal.sessionDir(auth).exists()).isFalse()
+        assertThat(journal.sessionDir(zombie).exists()).isTrue()
+        assertThat(replayed.take(5)).containsExactly(zombie, auth, zombie, auth, zombie).inOrder()
+    }
+
+    @Test
+    fun `zero-request failures never pace and are retried on the very next wake (#375)`() {
+        seed(session, failureClass = "OFFLINE")
+        replayAnswers { gatedFailure(SttFailure.OFFLINE) }
+
+        // run 1: a zero-request attempt — no clock, no rotation entry
+        assertThat(coordinator.startAuto(journal.recoverableSessions())).isTrue()
+        assertThat(pacing.mayAttemptRealRequest()).isTrue()
+        assertThat(journal.recoverableSessions().single().lastReplayAttemptAtMs).isNotNull()
+
+        // the very next wake starts at once (no 60 s wait)
+        assertThat(coordinator.startAuto(journal.recoverableSessions())).isTrue()
+        assertThat(replayed).containsExactly(session, session).inOrder()
+    }
+
+    @Test
+    fun `a blocked replay never paces and is re-attempted immediately (#375)`() {
+        seed(session)
+        replayAnswers { Result.failure(JournalReplay.ReplayBlocked("STT provider not configured")) }
+
+        assertThat(coordinator.startAuto(journal.recoverableSessions())).isTrue()
+        assertThat(pacing.mayAttemptRealRequest()).isTrue()
+        assertThat(journal.readSession(session)!!.lastReplayAttemptAtMs).isNotNull()
+        assertThat(journal.sessionDir(session).exists()).isTrue()
+
+        assertThat(coordinator.startAuto(journal.recoverableSessions())).isTrue()
+        assertThat(replayed).containsExactly(session, session).inOrder()
+    }
+
+    @Test
+    fun `a zero-request failure neither sets the clock nor stops the run (#375)`() {
+        seed(session, failureClass = "OFFLINE")
+        seed(other, failureClass = "LOCAL_NETWORK")
+        seed(third, failureClass = "TRANSIENT")
+        coEvery { replay.replay(session, any()) } coAnswers {
+            replayed += session
+            gatedFailure(SttFailure.OFFLINE)
+        }
+        coEvery { replay.replay(other, any()) } coAnswers {
+            replayed += other
+            gatedFailure(SttFailure.LOCAL_NETWORK)
+        }
+        healable(third, "Dritter Text")
+
+        assertThat(coordinator.startAuto(journal.recoverableSessions())).isTrue()
+
+        // the two zero-request failures did not stop the loop: the third heals
+        assertThat(replayed).containsExactly(session, other, third).inOrder()
+        assertThat(allDictations().map { it.raw }).containsExactly("Dritter Text")
+        assertThat(pacing.mayAttemptRealRequest()).isTrue()
+    }
+
+    @Test
+    fun `markReplayAttempt is written before every replay - a blocked one included (#375)`() {
+        seed(session, failureClass = "AUTH")
+        replayAnswers { Result.failure(JournalReplay.ReplayBlocked("no fragments to replay")) }
+
+        coordinator.startAuto(listOf(summaryOf(session)))
+
+        val marker = journal.readSession(session)!!
+        assertThat(marker.lastReplayAttemptAtMs).isNotNull()
+        assertThat(journal.recoverableSessions().single().lastReplayAttemptAtMs).isNotNull()
+    }
+
+    @Test
+    fun `the run's ids are published while the run is active and cleared after (#375)`() {
+        seed(session)
+        seed(other)
+        val gate = CompletableDeferred<Unit>()
+        coEvery { replay.replay(session, any()) } coAnswers {
+            replayed += session
+            gate.await()
+            Result.success(JournalReplay.ReplayResult("text", 1, 1))
+        }
+        healable(other, "Zweiter Text")
+
+        coordinator.startAuto(listOf(summaryOf(session), summaryOf(other)))
+
+        assertThat(coordinator.activeRunSessionIds()).containsExactly(session, other)
+        gate.complete(Unit)
+        assertThat(coordinator.activeRunSessionIds()).isEmpty()
+        assertThat(allDictations()).hasSize(2)
+    }
+
+    @Test
+    fun `the run's candidates survive the FIFO enforcer called from its own store step (#375)`() {
+        seed(session)
+        seed(other)
+        val dismissedDuringRun = mutableListOf<String>()
+        lateinit var runCoordinator: RecoveryCoordinator
+        val fifo = com.georgernstgraf.polishedrecognition.dictation.WorkbenchFifoEnforcer(
+            store = dictations,
+            journal = journal,
+            cap = { 1 },
+            excluded = { runCoordinator.activeRunSessionIds() }
+        )
+        runCoordinator = RecoveryCoordinator(
+            journal = journal,
+            replay = replay,
+            pipeline = pipeline,
+            dictationStore = dictations,
+            controller = { controller },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            ioDispatcher = Dispatchers.Unconfined,
+            mainDispatcher = Dispatchers.Unconfined,
+            pacing = RecoveryPacing(now = { pacingClock }),
+            storeDictation = { text ->
+                fifo.enforce(1)
+                for (id in listOf(session, other)) {
+                    journal.readSession(id)?.dismissedAtMs?.let { dismissedDuringRun += id }
+                }
+                val created = dictations.append(text, prune = false)
+                fifo.enforce(0)
+                for (id in listOf(session, other)) {
+                    journal.readSession(id)?.dismissedAtMs?.let { dismissedDuringRun += id }
+                }
+                created
+            }
+        )
+        replayAnswers { Result.success(JournalReplay.ReplayResult("text", 1, 1)) }
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success("Text")
+
+        assertThat(runCoordinator.startAuto(journal.recoverableSessions())).isTrue()
+
+        // cap 1 with two candidates: the enforcer called from the run's store
+        // step never evicted the session being replayed or the one queued behind it
+        assertThat(dismissedDuringRun).isEmpty()
+        // the two healed dictations are ordinary dictations: cap 1 keeps the newest
+        assertThat(dictations.loadAll()).hasSize(1)
+        assertThat(journal.recoverableSessions()).isEmpty()
+        // both were HEALED (their dirs deleted), not tombstoned
+        assertThat(journal.sessionDir(session).exists()).isFalse()
+        assertThat(journal.sessionDir(other).exists()).isFalse()
+    }
+
+    @Test
+    fun `the healer's order puts undated sessions last and ties by session id (#375)`() {
+        fun s(id: String, at: Long?) = FragmentJournal.SessionSummary(
+            sessionId = id,
+            startedAtMs = at,
+            completed = false,
+            fragmentCount = 1,
+            doneCount = 0,
+            pendingCount = 1,
+            needsManualCount = 0,
+            durationMs = 0L,
+            totalBytes = 0L,
+            failureClass = null,
+            failureHttpCode = null
+        )
+        replayAnswers { Result.success(JournalReplay.ReplayResult("text", 1, 1)) }
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success("Text")
+
+        coordinator.startAuto(listOf(s("u", null), s("b", 100L), s("a", 100L), s("old", 50L)))
+
+        assertThat(replayed).containsExactly("old", "a", "b", "u").inOrder()
     }
 }

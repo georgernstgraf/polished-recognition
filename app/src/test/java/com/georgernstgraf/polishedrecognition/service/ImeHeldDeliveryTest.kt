@@ -7,6 +7,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.ImageButton
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
+import com.georgernstgraf.polishedrecognition.TestPolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.georgernstgraf.polishedrecognition.service.RotationGate.FieldId
 import com.georgernstgraf.polishedrecognition.testing.CaptureThreadGuard
@@ -108,6 +109,24 @@ class ImeHeldDeliveryTest {
     private fun clipboardText(): String? {
         val clip = app.getSystemService(ClipboardManager::class.java).primaryClip ?: return null
         return clip.getItemAt(0).text?.toString()
+    }
+
+    /**
+     * #375: a held delivery (`inserted == false`, the field was unreadable)
+     * still counts as a clean live delivery — STT and polish succeeded, so the
+     * healer wakes.
+     */
+    @Test
+    fun `a held delivery still wakes the healer (#375)`() {
+        val testApp = app as TestPolishedRecognitionApp
+        app.imeSessionField = FieldId("com.example.chat", 1)
+        service.readable = false
+        testApp.clearWakeTriggers()
+
+        service.handleCompletedSuccess("Hallo Welt", completed("Hallo Welt"))
+
+        assertThat(service.inserted).isEmpty()
+        assertThat(testApp.wakeTriggers).contains("ime-delivered")
     }
 
     /**

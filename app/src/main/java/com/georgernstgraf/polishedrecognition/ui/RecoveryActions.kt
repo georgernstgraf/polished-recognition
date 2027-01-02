@@ -1,37 +1,25 @@
 package com.georgernstgraf.polishedrecognition.ui
 
 /**
- * #185: which recovery actions a row may offer — the ONE place the enablement
- * rule lives (house pattern: [WorkbenchActions], `HeldDeliveryPolicy`).
+ * #185/#375: which recovery actions a row may offer — the ONE place the
+ * enablement rule lives (house pattern: [WorkbenchActions], `HeldDeliveryPolicy`).
  *
- * The asymmetry is deliberate:
+ * Since #375 the leftover page has no manual actions at all: an unfinished
+ * leftover shows the status block and heals by itself, and **restore** is the
+ * only remaining action — it exists for a COMPLETED session (every fragment
+ * already has its text, so a re-run would be a pointless upload) and is only
+ * blocked while a recovery run is under way.
  *
- * - **re-run** needs a provider, audio and an idle device: a second STT stream
- *   during a live dictation would compete with the latency-critical path.
- * - **restore** exists only for a COMPLETED session — every fragment already
- *   has its text, so a re-run would be a pointless upload.
- * - **share** needs audio, which a restored/completed session still has.
- * - **dismiss** is only blocked while this very session is being worked on —
- *   deleting audio under a running re-run would strand its writes.
+ * The damaged page (#339) keeps its fixed Dismiss / Restore-temp rules in the
+ * activity; they have no state opinion here.
  */
 object RecoveryActions {
 
     data class Actions(
-        val reRun: Boolean,
-        val restore: Boolean,
-        val share: Boolean,
-        val dismiss: Boolean
+        val restore: Boolean
     )
 
-    fun enabled(
-        completed: Boolean,
-        hasAudio: Boolean,
-        busy: Boolean,
-        providerConfigured: Boolean
-    ): Actions = Actions(
-        reRun = !completed && hasAudio && !busy && providerConfigured,
-        restore = completed && !busy,
-        share = hasAudio && !busy,
-        dismiss = !busy
+    fun enabled(completed: Boolean, busy: Boolean): Actions = Actions(
+        restore = completed && !busy
     )
 }

@@ -16,7 +16,7 @@ object RecoveryReason {
         /** Finished and delivered, but the journal dir survived (a failed delete). */
         COMPLETED,
 
-        /** 401/403 — the token is dead, waiting cannot heal it. */
+        /** 401/403 — the token is dead; the healer retries once the user fixed it. */
         AUTH,
 
         /** A 2xx without a usable transcript — needs a manual decision. */
@@ -29,8 +29,8 @@ object RecoveryReason {
         TERMINAL,
 
         /**
-         * #75: the provider's own spend/quota refusal. Retrying changes nothing
-         * — the user tops up or switches provider, then re-runs by hand.
+         * #75: the provider's own spend/quota refusal. The user tops up or
+         * switches provider and the next wake-up heals (#375).
          */
         BUDGET,
 
@@ -40,8 +40,7 @@ object RecoveryReason {
         /**
          * #186: recorded without a usable network — no request was made. Not
          * an error: the audio is kept and the session transcribes as soon as
-         * the network is back (reconnect in the Workbench, next entry, or the
-         * manual Retry STT).
+         * the network is back (the healer's wakes, #375).
          */
         OFFLINE,
 
@@ -68,29 +67,23 @@ object RecoveryReason {
     }
 
     /**
-     * #225: what the Workbench retries on its own when it is entered. The
-     * principle is "a fixed cause heals its own residue" (owner, 2026-11-29):
-     * a failure whose shape was our own shipped code — the #224 Groq 400s —
-     * is obsolete after the fix, so the session is replayed through the
-     * CURRENT code and settings instead of waiting for a manual Retry STT
-     * that leaves a standing banner behind. Only the real walls stay manual:
-     * `AUTH` (a rejected token — asking again is wrong) and `BUDGET` (#75 —
-     * asking again cannot fill the balance). `COMPLETED` is not a failure.
+     * #375: the ONE rule — every unfinished session is auto-retryable;
+     * `COMPLETED` is not a failure. This supersedes #225's AUTH/BUDGET wall
+     * (the healer no longer has a manual Retry STT to lean on): the user
+     * fixes the token or the budget in Settings and the next wake-up heals —
+     * asking again after a fix is exactly the point. The cost of asking while
+     * the cause still stands is bounded process-wide by
+     * `RecoveryPacing` (at most one failed real request per 60 s) and per
+     * process by the healer's rotation, never by excluding a session.
      *
-     * This is NOT a one-to-one retry. The per-request rule
-     * (`SttRequestRunner.attemptsFor`) is untouched: a 4xx costs exactly one
-     * request. The bound lives at the session level —
-     * `RecoveryCoordinator.autoAttempted` gives every session ONE auto
-     * attempt per process, so a genuinely still-broken request costs one
-     * replay per session per process and then re-records its class.
-     *
-     * #186: an OFFLINE session is the strongest case of "heals by waiting" —
-     * it never reached the provider at all — so it is auto-retryable like a
-     * network failure; the runner's gate keeps an attempt that happens while
-     * still offline at zero requests. #246: the same holds for
+     * #186: an OFFLINE session never reached the provider at all — the
+     * runner's gate keeps an attempt that happens while still offline at zero
+     * requests (and so outside the pacing). #246: the same holds for
      * `LOCAL_NETWORK` — a granted permission heals the state, and until then
      * the LAN gate keeps every attempt at zero requests.
+     *
+     * The per-request rule (`SttRequestRunner.attemptsFor`) is untouched: a
+     * 4xx still costs exactly one request.
      */
-    fun autoRetryable(kind: Kind): Boolean =
-        kind != Kind.AUTH && kind != Kind.BUDGET && kind != Kind.COMPLETED
+    fun autoRetryable(kind: Kind): Boolean = kind != Kind.COMPLETED
 }

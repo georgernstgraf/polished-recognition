@@ -60,7 +60,6 @@ class WorkbenchHandoverTest {
         sessionFile("session.meta").delete()
         // Blocked replays and the background recorder stay out of these tests.
         app.recoveryCoordinator.recordReplayFailures = false
-        app.backgroundRecoveryStarted = true
     }
 
     @After

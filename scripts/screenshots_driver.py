@@ -964,7 +964,8 @@ class Driver:
         self.launch_workbench()
         # The leftover is the newest page; the compose slot's prev lands there.
         self.tap_id("workbench_prev", settle=0.8)
-        self.wait_root("workbench_leftover_actions", timeout=12)
+        # #375: an unfinished leftover carries the status block, not the buttons.
+        self.wait_root("workbench_leftover_status", timeout=12)
         self.capture("workbench-leftover", mode)
 
     def capture_advanced_config(self, mode: str) -> None:

@@ -123,9 +123,11 @@ class FragmentJournal(
      *   delete failed or the process died in between. The recovery UI then
      *   offers the stored text instead of a pointless re-run — the marker is
      *   what makes the two cases distinguishable at all.
-     * - **dismissed** ([dismissedAtMs]/[dismissReason] set): the user threw
-     *   the audio away explicitly. Everything but this marker is already
-     *   gone; the tombstone keeps the "no silent drops" record.
+     * - **dismissed** ([dismissedAtMs]/[dismissReason] set): the audio was
+     *   thrown away — by an explicit user action (`user_discarded`) or by the
+     *   Workbench's FIFO cap (`fifo_evicted`, #375). Everything but this
+     *   marker is already gone; the tombstone keeps the "no silent drops"
+     *   record.
      */
     class SessionRecord(
         val sessionId: String,
@@ -134,7 +136,11 @@ class FragmentJournal(
         var completedAtMs: Long? = null,
         /** #185: explicit dismissal (tombstone — audio + records deleted). */
         var dismissedAtMs: Long? = null,
-        /** #185: why it was dismissed (`user_discarded`). */
+        /**
+         * #185/#375: why it was dismissed — `user_discarded` for an explicit
+         * user action, `fifo_evicted` for the Workbench's automatic cap
+         * ([REASON_FIFO_EVICTED]).
+         */
         var dismissReason: String? = null,
         /**
          * #226: the LAST replay failure that never reached a fragment record
@@ -144,7 +150,14 @@ class FragmentJournal(
          * heal). Latest win; cleared only by the session's delete.
          */
         var lastReplayFailure: String? = null,
-        var lastReplayFailureAtMs: Long? = null
+        var lastReplayFailureAtMs: Long? = null,
+        /**
+         * #375: when the recovery healer last TRIED this session — written by
+         * [markReplayAttempt] before every replay, so the Workbench's status
+         * block can say "last try: <time>" instead of guessing. Independent of
+         * [lastReplayFailureAtMs]: an attempt may succeed or fail.
+         */
+        var lastReplayAttemptAtMs: Long? = null
     )
 
     /**
@@ -172,7 +185,9 @@ class FragmentJournal(
          * fresher fact (a class says why the PROVIDER refused, this says why
          * the RE-RUN could not even ask).
          */
-        val lastReplayFailure: String? = null
+        val lastReplayFailure: String? = null,
+        /** #375: the instant of the last replay attempt, `null` = never tried. */
+        val lastReplayAttemptAtMs: Long? = null
     ) {
         /** Fragments without a stored transcript — what a re-run would send. */
         val unfinishedCount: Int get() = fragmentCount - doneCount
@@ -182,8 +197,16 @@ class FragmentJournal(
         /** #185: how many dismissal tombstones the root keeps (newest win). */
         const val MAX_TOMBSTONES = 50
 
-        /** #185: the only dismissal reason the UI writes. */
+        /** #185: the dismissal reason of an explicit user action. */
         const val REASON_USER_DISCARDED = "user_discarded"
+
+        /**
+         * #375: the dismissal reason the Workbench's FIFO cap writes when it
+         * evicts an unhealed leftover — the second, non-UI writer of a
+         * dismissal record ([REASON_USER_DISCARDED] stays reserved for the
+         * user).
+         */
+        const val REASON_FIFO_EVICTED = "fifo_evicted"
         /**
          * The journal's directory name under `filesDir`. Excluded from cloud
          * backup and device transfer in BOTH rule files — the journal holds
@@ -200,6 +223,17 @@ class FragmentJournal(
         private const val TEMP_SUFFIX = ".tmp"
         private const val COPY_BUFFER_BYTES = 64 * 1024
         private const val TAG = "FragmentJournal"
+
+        /**
+         * #375: the journal's session order — `startedAtMs` ascending, undated
+         * sessions LAST (the same rule as `WorkbenchPages`), ties by session
+         * id. Used by [recoverableSessions] and by the healer's ordering.
+         */
+        val SESSION_ORDER: Comparator<SessionSummary> = compareBy(
+            { it.startedAtMs == null },
+            { it.startedAtMs ?: 0L },
+            { it.sessionId }
+        )
 
         /** `fragment_0000.json` — the record of fragment [index]. */
         fun recordName(index: Int): String = "fragment_%04d.json".format(index)
@@ -406,6 +440,21 @@ class FragmentJournal(
         }
 
     /**
+     * #375: records that the healer TRIED this session — written before every
+     * replay, blocked attempts included, so the Workbench's status block can
+     * show the last-try instant. Touches [SessionRecord.lastReplayAttemptAtMs]
+     * only; the failure evidence stays whatever the replay writes. `@Synchronized`
+     * (#375 N4): the FIFO enforcer is a second concurrent writer of
+     * `session.json`, and a read-modify-write must not interleave with it.
+     *
+     * Best-effort like every journal write; `false` when the session has no
+     * marker or the write failed; never throws.
+     */
+    @Synchronized
+    fun markReplayAttempt(sessionId: String): Boolean =
+        updateSession(sessionId) { it.lastReplayAttemptAtMs = now() }
+
+    /**
      * #185: the explicit dismissal. The marker records WHY first (a dismissal
      * is never silent — the requirement is a RECORD before the delete), then
      * every fragment record and audio file is removed. The marker itself stays
@@ -434,10 +483,14 @@ class FragmentJournal(
     }
 
     /**
-     * #185: every session the recovery UI can act on, newest first — the
-     * unfinished ones (a re-run is possible: the audio of the missing
+     * #185/#375: every session the recovery UI can act on, **oldest first** —
+     * the unfinished ones (a re-run is possible: the audio of the missing
      * fragments is on disk) and the completed ones whose dir survived (the
      * stored text can be restored without a single request).
+     *
+     * Order: `startedAtMs` ascending, **undated sessions last**, ties by
+     * session id — the same rule the Workbench ring uses (`WorkbenchPages`),
+     * so the oldest unhealed dictation is the first one the healer sees.
      *
      * A session without any fragment record is debris from a crash between
      * `mkdirs` and the first write — there is nothing to recover, so it is
@@ -450,7 +503,7 @@ class FragmentJournal(
         rootDir.listFiles()
             ?.filter { it.isDirectory }
             ?.mapNotNull { dir -> summaryOf(dir) }
-            ?.sortedByDescending { it.startedAtMs ?: 0L }
+            ?.sortedWith(SESSION_ORDER)
             .orEmpty()
     } catch (_: Throwable) {
         emptyList()
@@ -482,7 +535,8 @@ class FragmentJournal(
                 totalBytes = sizeOf(dir),
                 failureClass = firstFailure?.failureClass,
                 failureHttpCode = firstFailure?.failureHttpCode,
-                lastReplayFailure = session.lastReplayFailure
+                lastReplayFailure = session.lastReplayFailure,
+                lastReplayAttemptAtMs = session.lastReplayAttemptAtMs
             )
         }
     } catch (_: Throwable) {

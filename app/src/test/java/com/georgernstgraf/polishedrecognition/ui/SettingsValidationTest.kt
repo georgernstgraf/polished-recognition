@@ -2,8 +2,10 @@ package com.georgernstgraf.polishedrecognition.ui
 
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.config.SettingsStore
+import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
 import com.georgernstgraf.polishedrecognition.pipeline.PromptStore
 import com.google.common.truth.Truth.assertThat
+import java.io.File
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -217,6 +219,42 @@ class SettingsValidationTest {
 
         assertThat(store.wrapWidth).isEqualTo(120)
         assertThat(store.workbenchFifoSize).isEqualTo(3) // the previous persisted value
+    }
+
+    /**
+     * #375: shrinking "Keep last N dictations" prunes through the app's mixed
+     * cap — unhealed leftovers count and are evicted too.
+     */
+    @Test
+    fun `a shrunk FIFO depth evicts unhealed leftovers too (#375)`() {
+        seedProviders()
+        val app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
+        val audio = File(app.cacheDir, "fifo-seed.wav").apply { writeBytes(ByteArray(64)) }
+        app.fragmentJournal.writePending(
+            "20250101-1200-aaaaaaaa",
+            FragmentJournal.FragmentRecord(index = 0),
+            audio
+        )
+        app.fragmentJournal.writePending(
+            "20250201-1200-bbbbbbbb",
+            FragmentJournal.FragmentRecord(index = 0),
+            audio
+        )
+        app.dictationStore.clear()
+        app.dictationStore.append("bleibt", prune = false)
+        SettingsDraft.workbenchFifoSize = "1"
+        SettingsDraft.wrapWidth = "120"
+
+        val failed = SettingsValidation.failedChecks(SettingsDraft, store)
+        assertThat(failed).doesNotContain(SettingsValidation.CHECK_WORKBENCH_FIFO_SIZE)
+        SettingsValidation.apply(
+            RuntimeEnvironment.getApplication(), SettingsDraft, store, promptStore, failed.toSet()
+        )
+
+        assertThat(store.workbenchFifoSize).isEqualTo(1)
+        // three pages, cap 1 → the two oldest unhealed leftovers are evicted
+        assertThat(app.fragmentJournal.recoverableSessions()).isEmpty()
+        assertThat(app.dictationStore.loadAll().map { it.raw }).containsExactly("bleibt")
     }
 
     @Test

@@ -1,27 +1,36 @@
 package com.georgernstgraf.polishedrecognition
 
+import android.os.Looper
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
 import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
+import com.georgernstgraf.polishedrecognition.ui.PermissionTrampolineActivity
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import java.io.File
 
 /**
- * #226: the process start is the FIRST recovery trigger — leftovers never
- * announce themselves, so healing must not depend on entering the Workbench.
- * The trigger shares the coordinator's `autoAttempted` set with the Workbench
- * path (one attempt per session per process across all triggers) and is fully
- * silent by construction (the app owns no toast surface).
+ * #375: the event-driven healer triggers — the app foreground entry (first
+ * Activity started) and the wake entry point itself.
+ *
+ * Every other surface's trigger is asserted in its own per-surface test
+ * (`ImePauseEntryTest` → `ime-bind`, `ImeAutoStartGateTest` → `ime-record`,
+ * `ImeCompletedHandoverTest` → `ime-delivered`, `WorkbenchActivityTest` →
+ * `workbench-delivered` / `workbench-rescan`, `PolishedRecognitionServiceTest`
+ * → `service-delivered`). The test application records every trigger and, by
+ * default, calls no super — the tests here that want the REAL healer set
+ * `wakeSuppressed = false`.
  */
 @RunWith(RobolectricTestRunner::class)
 class BackgroundRecoveryTriggerTest {
 
-    private val context get() = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
+    private val context get() = RuntimeEnvironment.getApplication() as TestPolishedRecognitionApp
     private val journal get() = context.fragmentJournal
 
     private val session = "20260101-1200-aaaaaaaa"
@@ -31,15 +40,15 @@ class BackgroundRecoveryTriggerTest {
         context.getSharedPreferences("polished_recognition_settings", 0).edit().clear().commit()
         File(context.filesDir, FragmentJournal.DIR_NAME).deleteRecursively()
         File(context.filesDir, DictationStore.DIR_NAME).deleteRecursively()
-        // the app's onCreate already fired the real trigger (against an empty
-        // journal); re-arm it so each test drives its own trigger
-        context.backgroundRecoveryStarted = false
+        context.clearWakeTriggers()
+        context.wakeSuppressed = true
     }
 
     @After
     fun tearDown() {
         File(context.filesDir, FragmentJournal.DIR_NAME).deleteRecursively()
         File(context.filesDir, DictationStore.DIR_NAME).deleteRecursively()
+        context.wakeSuppressed = true
     }
 
     /** An interrupted session heals by replay — auto-retryable since ever. */
@@ -49,61 +58,81 @@ class BackgroundRecoveryTriggerTest {
         journal.writePending(session, FragmentJournal.FragmentRecord(index = 0), audio)
     }
 
-    @Test
-    fun `the trigger fires exactly once`() {
-        context.startBackgroundRecovery()
-        context.startBackgroundRecovery()
+    // -------------------------------------------- the foreground wake (#375)
 
-        assertThat(context.backgroundRecoveryStarted).isTrue()
+    private fun startActivity() =
+        Robolectric.buildActivity(PermissionTrampolineActivity::class.java).create().start()
+
+    @Test
+    fun `the first started Activity fires one foreground wake (#375)`() {
+        val first = startActivity()
+
+        assertThat(context.wakeTriggers).containsExactly("foreground")
+
+        // a second Activity in the same foreground does not wake again
+        val second = startActivity()
+        assertThat(context.wakeTriggers).containsExactly("foreground")
+
+        // after both stopped, the next foreground entry fires again
+        first.pause().stop()
+        second.pause().stop()
+        assertThat(context.wakeTriggers).containsExactly("foreground")
+
+        val third = startActivity()
+        assertThat(context.wakeTriggers).containsExactly("foreground", "foreground")
+        third.pause().stop()
     }
 
     @Test
-    fun `a session the trigger attempted is not re-attempted by the Workbench path`() {
-        // the coordinator is a real one over the real journal; with no provider
-        // configured the replay fails EARLY (no request) — exactly the
-        // production shape, and enough for the attempt bookkeeping
+    fun `the default suppression records the trigger and never starts a run (#375)`() {
         seedInterrupted()
-        context.startBackgroundRecovery()
-        awaitAttempted(session)
 
-        val coordinator = context.recoveryCoordinator
-        val summary = journal.recoverableSessions().first { it.sessionId == session }
+        context.wakeRecovery("test")
+        Thread.sleep(200)
 
-        // the one attempt per process is consumed — the Workbench entry (and a
-        // second trigger) never re-asks in this process
-        assertThat(coordinator.shouldAutoRecover(summary)).isFalse()
-        assertThat(coordinator.startAuto(listOf(summary))).isFalse()
+        assertThat(context.wakeTriggers).containsExactly("test")
+        // no journal write, no coordinator run behind the test's back
+        assertThat(journal.readSession(session)!!.lastReplayAttemptAtMs).isNull()
+        assertThat(journal.readSession(session)!!.lastReplayFailure).isNull()
+        assertThat(context.recoveryCoordinator.isRunning()).isFalse()
     }
 
+    // ----------------------------------------- the real implementation (#375)
+
     @Test
-    fun `a blocked replay failure is recorded on the session - the page stops lying`() {
+    fun `the real wake records the attempt and the blocked failure on the session`() {
+        context.wakeSuppressed = false
         seedInterrupted()
-        context.startBackgroundRecovery()
+
+        context.wakeRecovery("test")
         awaitRecorded(session)
 
         val marker = journal.readSession(session)!!
+        assertThat(marker.lastReplayAttemptAtMs).isNotNull()
         assertThat(marker.lastReplayFailure).isNotNull()
         val summary = journal.recoverableSessions().first { it.sessionId == session }
+        assertThat(summary.lastReplayAttemptAtMs).isNotNull()
         assertThat(summary.lastReplayFailure).isNotNull()
+        assertThat(context.wakeTriggers).containsExactly("test")
     }
 
-    /** Waits until the trigger's run consumed the session's one auto-attempt. */
-    private fun awaitAttempted(sessionId: String) {
+    /**
+     * Waits until the run is over: the journal fact appeared, the coordinator
+     * reports no run in flight and the main looper is idled (`pitfalls/
+     * testing.md` #370: the app-scoped coordinator runs on Dispatchers.Default/
+     * Main under Robolectric).
+     */
+    private fun awaitRecorded(sessionId: String) {
         val coordinator = context.recoveryCoordinator
         val deadline = System.currentTimeMillis() + 10_000
         while (System.currentTimeMillis() < deadline) {
-            val summary = journal.recoverableSessions().firstOrNull { it.sessionId == sessionId }
-            if (summary == null || !coordinator.shouldAutoRecover(summary)) return
+            val marker = journal.readSession(sessionId)
+            if (marker != null && marker.lastReplayFailure != null && !coordinator.isRunning()) {
+                shadowOf(Looper.getMainLooper()).idle()
+                return
+            }
             Thread.sleep(25)
         }
-    }
-
-    /** Waits until the blocked replay failure is recorded on the session. */
-    private fun awaitRecorded(sessionId: String) {
-        val deadline = System.currentTimeMillis() + 10_000
-        while (System.currentTimeMillis() < deadline) {
-            if (journal.readSession(sessionId)?.lastReplayFailure != null) return
-            Thread.sleep(25)
-        }
+        throw AssertionError("the healer run did not finish within 10 s")
     }
 }

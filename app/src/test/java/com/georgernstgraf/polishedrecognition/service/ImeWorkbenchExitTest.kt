@@ -78,7 +78,6 @@ class ImeWorkbenchExitTest {
         app.imeConfigChangeMs = 0L
         app.imeLastField = null
         app.workbenchExitMs = 0L
-        app.backgroundRecoveryStarted = true
         app.getSharedPreferences("polished_recognition_settings", 0).edit().clear().commit()
         sessionFile("session.pcm").delete()
         sessionFile("session.meta").delete()

@@ -148,9 +148,14 @@ class DictationStore(
      * Creates a dictation for [raw] and prunes the FIFO to its configured
      * depth in the same call (D4: the entry exists as soon as the first
      * transcript arrives — or the compose slot is materialised, #173).
+     *
+     * #375: `prune = false` keeps the stored-only `pruneToSize` out of the
+     * write — the app's mixed cap ([com.georgernstgraf.polishedrecognition.dictation.WorkbenchFifoEnforcer],
+     * stored dictations AND unhealed leftovers) runs around the append and is
+     * the ONE rule then.
      */
     @Synchronized
-    fun append(raw: String): Dictation {
+    fun append(raw: String, prune: Boolean = true): Dictation {
         // Strictly increasing stamps: two dictations created in the same
         // millisecond must still have a stable FIFO order (the file id is
         // random), so the newest is always `max(now, newest + 1)`. The
@@ -169,7 +174,7 @@ class DictationStore(
         )
         ensureDir()
         write(dictation)
-        pruneToSize()
+        if (prune) pruneToSize()
         return dictation
     }
 
@@ -177,12 +182,26 @@ class DictationStore(
      * #341: the IME salvage write — [append] plus a read-back like the
      * recovery coordinator's, so a failed write is reported to the caller
      * instead of being assumed saved. Returns the created dictation only when
-     * it really landed in [loadAll]; `null` otherwise.
+     * it really landed in [loadAll]; `null` otherwise. #375: [prune] is
+     * forwarded to [append].
      */
     @Synchronized
-    fun appendVerified(raw: String): Dictation? {
-        val created = append(raw)
+    fun appendVerified(raw: String, prune: Boolean = true): Dictation? {
+        val created = append(raw, prune = prune)
         return created.takeIf { loadAll().any { it.id == created.id } }
+    }
+
+    /**
+     * #375: deletes ONE dictation by its id — the FIFO cap's eviction path
+     * for a stored page (the leftover path goes through the journal's
+     * `markDismissed`). Refuses unsafe ids (no path traversal) and returns
+     * `false` when the file is absent.
+     */
+    @Synchronized
+    fun deleteById(id: String): Boolean {
+        if (!SAFE_ID.matches(id) || id.contains("..")) return false
+        val file = fileFor(id)
+        return file.isFile && file.delete()
     }
 
     /**

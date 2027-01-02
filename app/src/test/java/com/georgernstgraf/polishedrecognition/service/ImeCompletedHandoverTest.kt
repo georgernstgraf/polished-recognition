@@ -8,6 +8,7 @@ import android.widget.ImageButton
 import android.widget.TextView
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
+import com.georgernstgraf.polishedrecognition.TestPolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.pipeline.SttFailure
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.georgernstgraf.polishedrecognition.service.AutoStartPolicy.EntryAction
@@ -162,6 +163,23 @@ class ImeCompletedHandoverTest {
         assertThat(service.inserted).containsExactly("Hallo Welt")
         assertThat(service.switchedTo).isEmpty()
         assertThat(service.hideCalls).isEqualTo(1)
+    }
+
+    /**
+     * #375: a clean successful live delivery wakes the healer; a raw-mode
+     * rescue (partial != null) does not.
+     */
+    @Test
+    fun `a clean send wakes the healer - a rescue does not (#375)`() {
+        val testApp = app as TestPolishedRecognitionApp
+        testApp.clearWakeTriggers()
+
+        service.handleCompletedSuccess("Hallo Welt", completed("Hallo Welt"))
+        assertThat(testApp.wakeTriggers).containsExactly("ime-delivered")
+
+        testApp.clearWakeTriggers()
+        service.handleCompletedSuccess("Teil", rescued("Teil"))
+        assertThat(testApp.wakeTriggers).isEmpty()
     }
 
     @Test

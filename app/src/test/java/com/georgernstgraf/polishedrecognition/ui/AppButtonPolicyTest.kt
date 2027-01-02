@@ -15,14 +15,14 @@ import javax.xml.parsers.SAXParserFactory
  *
  * Pinned:
  *  1. Every `<Button>` in `layout/` and `layout-land/` wears
- *     `style="@style/AppButton"`. The only documented exception is the five
- *     Workbench action-row buttons (`workbench_retry_stt`,
- *     `workbench_restore_text`, `workbench_restore_temp`, `workbench_share_audio`,
- *     `workbench_dismiss_leftover` in `activity_workbench.xml`; the fifth is
- *     the #339 Restore of an interrupted save): they sit in the
- *     `buttonBarStyle` row with `?android:attr/buttonBarButtonStyle`
- *     (#191, equal-weight action bar, GONE by default; pinned by
- *     `WorkbenchLayoutPolicyTest`).
+ *     `style="@style/AppButton"`. The only documented exception is the three
+ *     Workbench action-row buttons (`workbench_restore_text`,
+ *     `workbench_restore_temp`, `workbench_dismiss_damaged` in
+ *     `activity_workbench.xml` — #375 removed the retry / share / manual
+ *     dismiss leftovers; the other two are the #339 damaged-page actions):
+ *     they sit in the `buttonBarStyle` row with
+ *     `?android:attr/buttonBarButtonStyle` (#191, equal-weight action bar,
+ *     GONE by default; pinned by `WorkbenchLayoutPolicyTest`).
  *  2. `values/themes.xml` AppButton — branch A: `minWidth`/`minHeight` 0dp
  *     (overriding Widget.Material.Button's 88dp/48dp), 12dp padding on all
  *     four sides, `includeFontPadding=false`, background `@drawable/app_button_bg`;
@@ -36,8 +36,8 @@ import javax.xml.parsers.SAXParserFactory
  *     on the first three); `wrap_width_hint` marginBottom=8dp and
  *     `app_wrap_hint` marginTop=4dp (with the 4dp Forget wrapper
  *     marginBottom → 8dp total, #322).
- *  4. Vacuum guards: at least the 23 AppButton buttons, the five allow-listed
- *     leftover buttons and the four preset ids must actually be found.
+ *  4. Vacuum guards: at least the 23 AppButton buttons, the three allow-listed
+ *     leftover-row buttons and the four preset ids must actually be found.
  */
 class AppButtonPolicyTest {
 
@@ -119,13 +119,11 @@ class AppButtonPolicyTest {
     // ------------------------------------------------------------------ 1
 
     @Test
-    fun `every Button wears AppButton except the four Workbench leftover action buttons`() {
+    fun `every Button wears AppButton except the three Workbench action-row buttons`() {
         val allowedWithoutAppButton = setOf(
-            "workbench_retry_stt",
             "workbench_restore_text",
             "workbench_restore_temp",
-            "workbench_share_audio",
-            "workbench_dismiss_leftover",
+            "workbench_dismiss_damaged",
         )
         var buttons = 0
         var appButtons = 0
@@ -153,10 +151,10 @@ class AppButtonPolicyTest {
             "every text Button must wear @style/AppButton:\n" + violations.joinToString("\n")
         ).that(violations).isEmpty()
         assertWithMessage("the button scan collapsed — only $buttons Buttons found")
-            .that(buttons).isAtLeast(26)
+            .that(buttons).isAtLeast(24)
         assertWithMessage("expected at least the 23 AppButton buttons (17 + 5 category + 1 debugging explorer), found $appButtons")
             .that(appButtons).isAtLeast(23)
-        assertWithMessage("the five allow-listed Workbench action-row buttons must exist")
+        assertWithMessage("the three allow-listed Workbench action-row buttons must exist")
             .that(allowedSeen).containsExactlyElementsIn(allowedWithoutAppButton)
     }
 

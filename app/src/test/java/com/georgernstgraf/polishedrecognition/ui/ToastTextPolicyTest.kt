@@ -68,9 +68,6 @@ class ToastTextPolicyTest {
         "ime_delivery_salvaged",
         "config_export_failed",
         "config_import_failed",
-        "recovery_failed",
-        "recovery_busy",
-        "recovery_share_empty",
         "recovery_restored",
         "recovery_restore_empty",
         "recovery_store_failed",
@@ -112,8 +109,6 @@ class ToastTextPolicyTest {
         "config_imported_settings",
         "cancelled_dictation_saved",
         "models_fetched",
-        "recovery_recovered",
-        "recovery_still_pending",
         // #339 (F1): the one-time damaged-dictation notice on Workbench entry.
         "workbench_damaged_notice",
     )
@@ -198,7 +193,6 @@ class ToastTextPolicyTest {
         for (name in listOf(
             "config_export_failed",
             "config_import_failed",
-            "recovery_failed",
             "dictation_save_failed",
         )) {
             val value = all[name] ?: throw AssertionError("strings.xml declares no $name")
@@ -211,10 +205,15 @@ class ToastTextPolicyTest {
     fun `workbench and service toasts never put the raw failure cause in the text`() {
         val workbench = File(moduleDir(), "src/main/java/com/georgernstgraf/polishedrecognition/ui/WorkbenchActivity.kt")
             .readText()
-        assertWithMessage("WorkbenchActivity must use the short recovery_failed label")
-            .that(workbench).doesNotContain("R.string.recovery_failed,")
-        assertWithMessage("WorkbenchActivity must still show the short recovery_failed label")
-            .that(workbench).contains("getString(R.string.recovery_failed)")
+        // #375: the healer has no manual outcome toast any more — the failure
+        // reason lives in the leftover status block (`problem:`), never in a
+        // toast.
+        assertWithMessage("WorkbenchActivity must not toast a recovery outcome any more (#375)")
+            .that(workbench).doesNotContain("recovery_recovered")
+        assertWithMessage("WorkbenchActivity must not toast the re-run failure label (#375)")
+            .that(workbench).doesNotContain("R.string.recovery_failed)")
+        assertWithMessage("the recovery failure label is the status block's (#375)")
+            .that(workbench).contains("R.string.recovery_failed_reason")
 
         val serviceSrc = File(
             moduleDir(),
@@ -251,8 +250,8 @@ class ToastTextPolicyTest {
 
         val ime = File(moduleDir(), "src/main/java/com/georgernstgraf/polishedrecognition/service/PolishedVoiceInputIME.kt")
             .readText()
-        assertWithMessage("the IME salvage must read the append back")
-            .that(ime).contains("appendVerified(salvage)")
+        assertWithMessage("the IME salvage must read the append back (#375: through the app helper)")
+            .that(ime).contains("storeDictationVerified(salvage)")
         assertWithMessage("the IME salvage must show dictation_save_failed on a failed write")
             .that(ime).contains("R.string.dictation_save_failed")
         assertWithMessage("the IME salvage must no longer assume append landed")
