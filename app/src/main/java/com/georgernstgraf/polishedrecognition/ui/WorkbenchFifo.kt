@@ -13,8 +13,9 @@ import com.georgernstgraf.polishedrecognition.dictation.Dictation
  * leftovers never enter the ring cap and are never evicted by it — the owner
  * rejected the plan's Q2 ("unhealed leftovers count, oldest evicted") after
  * five unhealed leftovers from his offline tests consumed the cap and the FIFO
- * deleted one. Leftovers leave only by healing, Restore or an explicit
- * dismissal; the journal's own 256 MiB `prune` is their only automatic bound.
+ * deleted one. Leftovers leave by healing, Restore or the journal's own
+ * 256 MiB `prune` (their only automatic bound; no current code dismisses a
+ * leftover — the dismissal reasons are historical tombstone vocabulary only).
  *
  * ## Order
  *
