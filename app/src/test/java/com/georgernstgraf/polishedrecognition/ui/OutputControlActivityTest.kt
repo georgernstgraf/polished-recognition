@@ -32,6 +32,7 @@ class OutputControlActivityTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         store = (RuntimeEnvironment.getApplication() as PolishedRecognitionApp).settingsStore
         knownApps().edit().clear().commit()
         SettingsDraft.clear()

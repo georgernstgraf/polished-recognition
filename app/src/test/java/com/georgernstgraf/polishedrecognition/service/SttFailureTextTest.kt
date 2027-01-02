@@ -10,6 +10,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import com.georgernstgraf.polishedrecognition.ui.Toasts
 
 /**
  * #183: the failure class reaches the user as ACTION. "HTTP 401" alone was the
@@ -28,6 +29,7 @@ class SttFailureTextTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         RuntimeEnvironment.getApplication()
         service = Robolectric.buildService(Ime::class.java).create().get()
     }

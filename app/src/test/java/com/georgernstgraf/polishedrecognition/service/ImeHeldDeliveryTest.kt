@@ -21,6 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowToast
+import com.georgernstgraf.polishedrecognition.ui.Toasts
 
 /**
  * #207: a send whose field was unreadable (`outcome=UNREADABLE`) HOLDS its
@@ -88,6 +89,7 @@ class ImeHeldDeliveryTest {
         shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         service = Robolectric.buildService(HeldIme::class.java).create().get()
         ShadowToast.reset()
+        Toasts.cancelAll()
     }
 
     @After
@@ -146,7 +148,7 @@ class ImeHeldDeliveryTest {
 
         assertThat(service.inserted).isEmpty()
         assertThat(clipboardText()).isNull()
-        assertThat(ShadowToast.getTextOfLatestToast())
+        assertThat(Toasts.pendingTexts().lastOrNull().toString())
             .isEqualTo(app.getString(R.string.ime_delivery_pending))
         // #277: nothing was delivered, so nothing may close the keyboard —
         // the next readable moment (a bind, the new-take tap) has to come.
@@ -186,13 +188,14 @@ class ImeHeldDeliveryTest {
     fun `a held result is salvaged at a bind of a different field`() {
         holdViaUnreadableSend()
         ShadowToast.reset()
+        Toasts.cancelAll()
 
         service.readable = true
         service.onStartInputView(field(2), false)
 
         assertThat(service.inserted).isEmpty()
         assertThat(clipboardText()).isEqualTo("Hallo.")
-        assertThat(ShadowToast.getTextOfLatestToast())
+        assertThat(Toasts.pendingTexts().lastOrNull().toString())
             .isEqualTo(app.getString(R.string.ime_delivery_salvaged))
     }
 
@@ -218,12 +221,13 @@ class ImeHeldDeliveryTest {
     fun `a held result is salvaged when the instance is torn down`() {
         holdViaUnreadableSend()
         ShadowToast.reset()
+        Toasts.cancelAll()
 
         service.onDestroy()
 
         assertThat(service.inserted).isEmpty()
         assertThat(clipboardText()).isEqualTo("Hallo.")
-        assertThat(ShadowToast.getTextOfLatestToast())
+        assertThat(Toasts.pendingTexts().lastOrNull().toString())
             .isEqualTo(app.getString(R.string.ime_delivery_salvaged))
     }
 
@@ -232,6 +236,7 @@ class ImeHeldDeliveryTest {
     fun `a second unreadable send salvages the older hold first`() {
         holdViaUnreadableSend()
         ShadowToast.reset()
+        Toasts.cancelAll()
         service.readable = false
         service.handleCompletedSuccess("Zweiter.", completed("Zweiter."))
 
@@ -241,7 +246,7 @@ class ImeHeldDeliveryTest {
         // (No exact count: the #207 reshow chain of a pending toast re-shows
         // its own instance on a scheduler timer, which is display churn, not
         // a distinct message.)
-        assertThat(ShadowToast.getTextOfLatestToast())
+        assertThat(Toasts.pendingTexts().lastOrNull().toString())
             .isEqualTo(app.getString(R.string.ime_delivery_pending))
     }
 
@@ -257,7 +262,7 @@ class ImeHeldDeliveryTest {
         service.handleCompletedSuccess("Hallo.", completed("Hallo."))
 
         assertThat(service.inserted).containsExactly("Hallo.")
-        assertThat(ShadowToast.shownToastCount()).isEqualTo(0)
+        assertThat(Toasts.pendingTexts()).isEmpty()
         assertThat(service.hideCalls).isEqualTo(1)
     }
 }

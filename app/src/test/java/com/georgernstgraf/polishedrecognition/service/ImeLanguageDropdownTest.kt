@@ -27,6 +27,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import com.georgernstgraf.polishedrecognition.ui.Toasts
 
 /**
  * #308: the IME language field is the Workbench's fixed pattern — an
@@ -56,6 +57,7 @@ class ImeLanguageDropdownTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         SettingsStore(app).rawMode = false

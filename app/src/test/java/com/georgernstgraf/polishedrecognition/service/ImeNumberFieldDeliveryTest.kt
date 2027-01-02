@@ -22,6 +22,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.shadows.ShadowToast
 import java.io.File
+import com.georgernstgraf.polishedrecognition.ui.Toasts
 
 private const val SELF_IME_ID = "com.georgernstgraf.polishedrecognition/.service.PolishedVoiceInputIME"
 private const val TARGET_IME_ID = "com.android.inputmethod.latin/.LatinIME"
@@ -111,6 +112,7 @@ class ImeNumberFieldDeliveryTest {
         serviceController = Robolectric.buildService(RecordingIme::class.java).create()
         service = serviceController.get()
         ShadowToast.reset()
+        Toasts.cancelAll()
     }
 
     @After
@@ -169,12 +171,13 @@ class ImeNumberFieldDeliveryTest {
     fun `a send on a digit field holds the result instead of inserting and keeps the keyboard`() {
         bind(digitField())
         ShadowToast.reset()
+        Toasts.cancelAll()
 
         service.handleCompletedSuccess("Hallo.", completed("Hallo."))
 
         assertThat(service.inserted).isEmpty()
         assertThat(service.hideCalls).isEqualTo(0)
-        assertThat(ShadowToast.getTextOfLatestToast())
+        assertThat(Toasts.pendingTexts().lastOrNull().toString())
             .isEqualTo(app.getString(R.string.ime_delivery_pending))
         assertThat(traceFile().readLines().filter { it.contains("heldDelivery held") })
             .hasSize(1)
@@ -185,12 +188,13 @@ class ImeNumberFieldDeliveryTest {
         bind(digitField(1))
         service.handleCompletedSuccess("Hallo.", completed("Hallo."))
         ShadowToast.reset()
+        Toasts.cancelAll()
 
         bind(textField(fieldId = 2))
 
         assertThat(service.inserted).isEmpty()
         assertThat(clipboardText()).isEqualTo("Hallo.")
-        assertThat(ShadowToast.getTextOfLatestToast())
+        assertThat(Toasts.pendingTexts().lastOrNull().toString())
             .isEqualTo(app.getString(R.string.ime_delivery_salvaged))
         assertThat(traceFile().readLines().filter { it.contains("heldDelivery salvaged") })
             .hasSize(1)
@@ -204,7 +208,7 @@ class ImeNumberFieldDeliveryTest {
 
         assertThat(service.inserted).containsExactly("Hallo.")
         assertThat(service.hideCalls).isEqualTo(1)
-        assertThat(ShadowToast.shownToastCount()).isEqualTo(0)
+        assertThat(Toasts.pendingTexts()).isEmpty()
     }
 
     @Test
@@ -213,13 +217,14 @@ class ImeNumberFieldDeliveryTest {
         bind(digitField(1))
         service.handleCompletedSuccess("Hallo.", completed("Hallo."))
         ShadowToast.reset()
+        Toasts.cancelAll()
 
         bind(digitField(1))
 
         assertThat(service.switchedTo).isEmpty()
         assertThat(service.inserted).isEmpty()
         assertThat(clipboardText()).isNull()
-        assertThat(ShadowToast.shownToastCount()).isEqualTo(0)
+        assertThat(Toasts.pendingTexts()).isEmpty()
         assertThat(traceFile().readLines().filter { it.contains("heldDelivery keep trigger=bind") })
             .isNotEmpty()
     }
@@ -232,6 +237,7 @@ class ImeNumberFieldDeliveryTest {
         service.handleCompletedSuccess("Hallo.", completed("Hallo."))
         assertThat(service.inserted).isEmpty()
         ShadowToast.reset()
+        Toasts.cancelAll()
 
         idle()
         assertThat(service.switchedTo).containsExactly(TARGET_IME_ID)
@@ -240,7 +246,7 @@ class ImeNumberFieldDeliveryTest {
 
         assertThat(service.inserted).isEmpty()
         assertThat(clipboardText()).isEqualTo("Hallo.")
-        assertThat(ShadowToast.getTextOfLatestToast())
+        assertThat(Toasts.pendingTexts().lastOrNull().toString())
             .isEqualTo(app.getString(R.string.ime_delivery_salvaged))
         assertThat(traceFile().readLines().filter { it.contains("heldDelivery salvaged reason=destroy") })
             .hasSize(1)

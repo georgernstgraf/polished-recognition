@@ -6,6 +6,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import com.georgernstgraf.polishedrecognition.ui.Toasts
 
 /**
  * #161 — theme colour audit, LIGHT mode, numbers + mechanics. (#314)
@@ -28,6 +29,7 @@ class ThemeContrastAuditTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         ContrastMatrix.clearPrefs()
     }
 

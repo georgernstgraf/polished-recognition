@@ -31,6 +31,7 @@ class SettingsInsetsTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         SettingsDraft.clear()
     }
 

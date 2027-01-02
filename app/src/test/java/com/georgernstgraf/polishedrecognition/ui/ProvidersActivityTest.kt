@@ -50,6 +50,7 @@ class ProvidersActivityTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         store = (RuntimeEnvironment.getApplication() as PolishedRecognitionApp).settingsStore
         presets = (RuntimeEnvironment.getApplication() as PolishedRecognitionApp).providerPresetLoader
         prefs().edit().clear().commit()
@@ -381,6 +382,7 @@ class ProvidersActivityTest {
         val tokenField = activity.field(R.id.stt_token)
         tokenField.error = "stale error"
         ShadowToast.reset()
+        Toasts.cancelAll()
 
         activity.findViewById<Button>(R.id.validate_stt).performClick()
         awaitToast(activity.getString(R.string.model_list_unavailable, 404))
@@ -390,7 +392,8 @@ class ProvidersActivityTest {
         // The typed model name survives and the model cache stays empty.
         assertThat(activity.field(R.id.stt_model).text.toString()).isEqualTo("seed-model")
         assertThat(store.getSttModels("https://seed.example/v1")).isEmpty()
-        assertThat(ShadowToast.getTextOfLatestToast()).doesNotContain("seed-model")
+        assertThat(Toasts.pendingTexts().lastOrNull()).isNotNull()
+        assertThat(Toasts.pendingTexts().lastOrNull().toString()).doesNotContain("seed-model")
     }
 
     @Test
@@ -402,6 +405,7 @@ class ProvidersActivityTest {
         val activity = launch()
         val tokenField = activity.field(R.id.stt_token)
         ShadowToast.reset()
+        Toasts.cancelAll()
 
         val button = activity.findViewById<Button>(R.id.validate_stt)
         button.performClick()
@@ -420,6 +424,7 @@ class ProvidersActivityTest {
         val activity = launch()
         val tokenField = activity.field(R.id.llm_token)
         ShadowToast.reset()
+        Toasts.cancelAll()
 
         activity.findViewById<Button>(R.id.fetch_llm_models).performClick()
         awaitToast(activity.getString(R.string.model_list_unavailable, 404))
@@ -864,10 +869,10 @@ class ProvidersActivityTest {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-            if (ShadowToast.getTextOfLatestToast() == expected) return
+            if (Toasts.pendingTexts().lastOrNull()?.toString() == expected) return
             Thread.sleep(10)
         }
-        error("toast '$expected' never arrived; latest: ${ShadowToast.getTextOfLatestToast()}")
+        error("toast '$expected' never arrived; latest: ${Toasts.pendingTexts().lastOrNull()}")
     }
 
     /** Idles the main looper until the fetch coroutine re-enables the button. */

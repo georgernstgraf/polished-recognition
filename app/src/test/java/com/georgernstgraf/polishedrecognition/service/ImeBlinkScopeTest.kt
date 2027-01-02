@@ -23,6 +23,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import java.io.File
 import kotlin.math.roundToInt
+import com.georgernstgraf.polishedrecognition.ui.Toasts
 
 /**
  * #304/#334: the blink scope, reduced from #232. The IME bar stays NEUTRAL in
@@ -71,6 +72,7 @@ class ImeBlinkScopeTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         app.imeConfigChangeMs = 0L

@@ -38,6 +38,7 @@ class ThemeColorResolutionTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         prefs().edit().clear().commit()
         SettingsDraft.clear()
     }

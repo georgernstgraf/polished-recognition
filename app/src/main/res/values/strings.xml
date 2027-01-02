@@ -150,6 +150,10 @@
          the HTTP status instead of claiming "offline". -->
     <string name="settings_token_http_unverified">%1$s token not verified (HTTP %2$d) — saved</string>
     <string name="token_valid">Token valid</string>
+    <!-- #374: the dismiss button label of a persistent toast bubble (owner Q5:
+         the issue's first option, "until OK"); "Dismiss" is taken by the
+         Workbench damaged-page button. -->
+    <string name="toast_dismiss">OK</string>
     <string name="token_invalid">Invalid token or no access</string>
     <plurals name="models_fetched">
         <item quantity="one">%1$d model loaded</item>

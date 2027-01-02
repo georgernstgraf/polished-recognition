@@ -22,6 +22,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import java.io.File
+import com.georgernstgraf.polishedrecognition.ui.Toasts
 
 /**
  * #284: Back out of the Workbench may hand the keyboard back, but it must not
@@ -70,6 +71,7 @@ class ImeWorkbenchExitTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         // Hermetic (the `ImeWorkbenchHandoverTest` pattern): a rotation mark, a

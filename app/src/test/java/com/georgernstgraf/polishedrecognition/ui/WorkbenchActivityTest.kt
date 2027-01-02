@@ -65,6 +65,7 @@ class WorkbenchActivityTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         context.getSharedPreferences("polished_recognition_settings", 0).edit().clear().commit()
         File(context.filesDir, DictationStore.DIR_NAME).deleteRecursively()
         // #339 (F1): the damaged notice fires ONCE per process — reset the
@@ -1238,6 +1239,7 @@ class WorkbenchActivityTest {
             Result.success(TranscriptionPipeline.PolishResult("polished text", null))
         }
         org.robolectric.shadows.ShadowToast.reset()
+        Toasts.cancelAll()
 
         activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
         idle()
@@ -1653,13 +1655,14 @@ class WorkbenchActivityTest {
             .isEqualTo("Transcribed — restore the text to the Workbench.")
 
         org.robolectric.shadows.ShadowToast.reset()
+        Toasts.cancelAll()
         activity.click(R.id.workbench_restore_text)
         idle()
 
         assertThat(DictationStore(context).loadAll().map { it.raw }).containsExactly("fertiger Text")
         assertThat(activity.raw().text()).isEqualTo("fertiger Text")
         assertThat(journal.recoverableSessions()).isEmpty()
-        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+        assertThat(Toasts.pendingTexts().lastOrNull().toString())
             .isEqualTo("Text restored to the Workbench")
     }
 
@@ -1820,28 +1823,30 @@ class WorkbenchActivityTest {
         seedDamagedJson("20260101-1201-deadbeef.json")
         seedDamagedJson("20260101-1202-deadbeef.json")
         org.robolectric.shadows.ShadowToast.reset()
+        Toasts.cancelAll()
 
         launch()
 
-        assertThat(org.robolectric.shadows.ShadowToast.shownToastCount()).isEqualTo(1)
-        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
-            .isEqualTo("2 dictations could not be loaded")
+        assertThat(Toasts.pendingTexts())
+            .containsExactly("2 dictations could not be loaded")
 
         // a second entry in the same process stays silent
         org.robolectric.shadows.ShadowToast.reset()
+        Toasts.cancelAll()
         launch()
 
-        assertThat(org.robolectric.shadows.ShadowToast.shownToastCount()).isEqualTo(0)
+        assertThat(Toasts.pendingTexts()).isEmpty()
     }
 
     @Test
     fun `a single damaged file names the count in the singular`() {
         seedDamagedJson()
         org.robolectric.shadows.ShadowToast.reset()
+        Toasts.cancelAll()
 
         launch()
 
-        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+        assertThat(Toasts.pendingTexts().lastOrNull().toString())
             .isEqualTo("1 dictation could not be loaded")
     }
 
@@ -1850,11 +1855,12 @@ class WorkbenchActivityTest {
         val store = seed("kept text")
         store.updateRaw(store.loadAll().single().id, "")
         org.robolectric.shadows.ShadowToast.reset()
+        Toasts.cancelAll()
 
         val activity = launch()
         idle()
 
-        assertThat(org.robolectric.shadows.ShadowToast.shownToastCount()).isEqualTo(0)
+        assertThat(Toasts.pendingTexts()).isEmpty()
         assertThat(activity.position()).isEqualTo("new")
         assertThat(activity.visible(R.id.workbench_leftover_actions)).isFalse()
     }
@@ -1910,6 +1916,7 @@ class WorkbenchActivityTest {
         activity.showNewest()
 
         org.robolectric.shadows.ShadowToast.reset()
+        Toasts.cancelAll()
         context.recoveryCoordinator.onFinished!!.invoke(
             RecoveryCoordinator.Outcome(
                 recovered = 0,
@@ -1919,7 +1926,7 @@ class WorkbenchActivityTest {
         )
         idle()
 
-        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast()).isNull()
+        assertThat(Toasts.pendingTexts()).isEmpty()
         // the page the user was reading stays exactly where it is
         assertThat(activity.position()).isEqualTo("1 / 1")
     }
@@ -2476,21 +2483,23 @@ class WorkbenchActivityTest {
         blockDictationWrites()
         try {
             org.robolectric.shadows.ShadowToast.reset()
+            Toasts.cancelAll()
             activity.raw().setText("raw text, edited")
             idleFor(600)
             idle()
 
-            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            assertThat(Toasts.pendingTexts().lastOrNull().toString())
                 .isEqualTo("Could not save the dictation")
             // the write failed: the stored text is still the old one
             assertThat(store.loadAll().last().raw).isEqualTo("raw text")
 
             // a second failed save in the same visit stays silent
             org.robolectric.shadows.ShadowToast.reset()
+            Toasts.cancelAll()
             activity.raw().setText("raw text, edited again")
             idleFor(600)
             idle()
-            assertThat(org.robolectric.shadows.ShadowToast.shownToastCount()).isEqualTo(0)
+            assertThat(Toasts.pendingTexts()).isEmpty()
         } finally {
             unblockDictationWrites()
         }
@@ -2504,19 +2513,21 @@ class WorkbenchActivityTest {
         blockDictationWrites()
         try {
             org.robolectric.shadows.ShadowToast.reset()
+            Toasts.cancelAll()
             first.raw().setText("edited once")
             idleFor(600)
             idle()
-            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            assertThat(Toasts.pendingTexts().lastOrNull().toString())
                 .isEqualTo("Could not save the dictation")
 
             org.robolectric.shadows.ShadowToast.reset()
+            Toasts.cancelAll()
             val second = launch()
             second.showNewest()
             second.raw().setText("edited twice")
             idleFor(600)
             idle()
-            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            assertThat(Toasts.pendingTexts().lastOrNull().toString())
                 .isEqualTo("Could not save the dictation")
         } finally {
             unblockDictationWrites()
@@ -2534,10 +2545,11 @@ class WorkbenchActivityTest {
         blockDictationWrites()
         try {
             org.robolectric.shadows.ShadowToast.reset()
+            Toasts.cancelAll()
             activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_polish)
             idle()
 
-            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            assertThat(Toasts.pendingTexts().lastOrNull().toString())
                 .isEqualTo("Could not save the dictation")
             // the result still reached the clipboard, but the page reloaded
             // from disk without the polish
@@ -2557,11 +2569,12 @@ class WorkbenchActivityTest {
         blockDictationWrites()
         try {
             org.robolectric.shadows.ShadowToast.reset()
+            Toasts.cancelAll()
             activity.raw().setText("raw text, edited")
             activity.clickInBar(R.id.raw_bar_top, R.id.raw_bar_copy)
             idle()
 
-            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            assertThat(Toasts.pendingTexts().lastOrNull().toString())
                 .isEqualTo("Could not save the dictation")
         } finally {
             unblockDictationWrites()
@@ -2576,11 +2589,12 @@ class WorkbenchActivityTest {
         blockDictationWrites()
         try {
             org.robolectric.shadows.ShadowToast.reset()
+            Toasts.cancelAll()
             activity.click(R.id.workbench_restore_text)
             idle()
 
             assertThat(DictationStore(context).loadAll()).isEmpty()
-            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            assertThat(Toasts.pendingTexts().lastOrNull().toString())
                 .isEqualTo("Could not store the transcript")
         } finally {
             unblockDictationWrites()
@@ -2596,6 +2610,7 @@ class WorkbenchActivityTest {
         configureSttProvider()
         val activity = launch()
         org.robolectric.shadows.ShadowToast.reset()
+        Toasts.cancelAll()
 
         val handled = activity.newButton().performLongClick()
 
@@ -2604,7 +2619,7 @@ class WorkbenchActivityTest {
         assertThat(started.intent.action).isEqualTo(Intent.ACTION_OPEN_DOCUMENT)
         assertThat(started.intent.categories).contains(Intent.CATEGORY_OPENABLE)
         assertThat(started.intent.type).isEqualTo("audio/*")
-        assertThat(org.robolectric.shadows.ShadowToast.shownToastCount()).isEqualTo(0)
+        assertThat(Toasts.pendingTexts()).isEmpty()
     }
 
     @Test
@@ -2614,13 +2629,14 @@ class WorkbenchActivityTest {
         activity.newButton().performLongClick()
         val started = shadowOf(activity).nextStartedActivityForResult!!
         org.robolectric.shadows.ShadowToast.reset()
+        Toasts.cancelAll()
 
         shadowOf(activity).receiveResult(started.intent, Activity.RESULT_CANCELED, null)
         idle()
 
         assertThat(context.fileTranscriptionCoordinator.isRunning()).isFalse()
         assertThat(DictationStore(context).loadAll()).isEmpty()
-        assertThat(org.robolectric.shadows.ShadowToast.shownToastCount()).isEqualTo(0)
+        assertThat(Toasts.pendingTexts()).isEmpty()
     }
 
     @Test
@@ -2635,12 +2651,13 @@ class WorkbenchActivityTest {
             }
             assertThat(controller.state).isEqualTo(VoiceSessionController.State.RECORDING)
             org.robolectric.shadows.ShadowToast.reset()
+            Toasts.cancelAll()
 
             val handled = activity.newButton().performLongClick()
 
             assertThat(handled).isTrue()
             assertThat(shadowOf(activity).nextStartedActivityForResult).isNull()
-            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            assertThat(Toasts.pendingTexts().lastOrNull().toString())
                 .isEqualTo("Wait until the current dictation is done")
         } finally {
             controller.cancel()
@@ -2651,11 +2668,12 @@ class WorkbenchActivityTest {
     fun `long-press is refused without an STT provider`() {
         val activity = launch()
         org.robolectric.shadows.ShadowToast.reset()
+        Toasts.cancelAll()
 
         activity.newButton().performLongClick()
 
         assertThat(shadowOf(activity).nextStartedActivityForResult).isNull()
-        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+        assertThat(Toasts.pendingTexts().lastOrNull().toString())
             .isEqualTo("Configure an STT provider first")
     }
 
@@ -2672,6 +2690,7 @@ class WorkbenchActivityTest {
             } catch (_: Throwable) {
             }
             org.robolectric.shadows.ShadowToast.reset()
+            Toasts.cancelAll()
 
             shadowOf(activity).receiveResult(
                 started.intent,
@@ -2680,7 +2699,7 @@ class WorkbenchActivityTest {
             )
             idle()
 
-            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            assertThat(Toasts.pendingTexts().lastOrNull().toString())
                 .isEqualTo("Wait until the current dictation is done")
             assertThat(context.fileTranscriptionCoordinator.isRunning()).isFalse()
             assertThat(DictationStore(context).loadAll()).isEmpty()
@@ -2694,6 +2713,7 @@ class WorkbenchActivityTest {
         configureSttProvider()
         val activity = launch()
         org.robolectric.shadows.ShadowToast.reset()
+        Toasts.cancelAll()
 
         val claimed = context.fileTranscriptionCoordinator.onResult!!
             .invoke(FileTranscriptionCoordinator.Outcome.Success("file transcript"))
@@ -2707,7 +2727,7 @@ class WorkbenchActivityTest {
         assertThat(activity.raw().text()).isEqualTo("file transcript")
         assertThat(activity.polished().text.toString()).isEmpty()
         assertThat(clipboardText()).isEqualTo("file transcript")
-        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+        assertThat(Toasts.pendingTexts().lastOrNull().toString())
             .isEqualTo("Audio file transcribed")
     }
 
@@ -2717,6 +2737,7 @@ class WorkbenchActivityTest {
         val activity = launch()
         activity.raw().setText("typed draft")
         org.robolectric.shadows.ShadowToast.reset()
+        Toasts.cancelAll()
 
         context.fileTranscriptionCoordinator.onResult!!
             .invoke(FileTranscriptionCoordinator.Outcome.Success("file transcript"))
@@ -2733,6 +2754,7 @@ class WorkbenchActivityTest {
         configureSttProvider()
         val activity = launch()
         org.robolectric.shadows.ShadowToast.reset()
+        Toasts.cancelAll()
 
         val claimed = context.fileTranscriptionCoordinator.onResult!!
             .invoke(FileTranscriptionCoordinator.Outcome.NoSpeech)
@@ -2741,7 +2763,7 @@ class WorkbenchActivityTest {
         assertThat(claimed).isTrue()
         assertThat(DictationStore(context).loadAll()).isEmpty()
         assertThat(activity.position()).isEqualTo("new")
-        assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+        assertThat(Toasts.pendingTexts().lastOrNull().toString())
             .isEqualTo("No speech recognised — nothing stored")
     }
 
@@ -2795,6 +2817,7 @@ class WorkbenchActivityTest {
             assertThat(coordinator.isRunning()).isTrue()
             assertThat(activity.newButton().alpha).isEqualTo(0.4f)
             org.robolectric.shadows.ShadowToast.reset()
+            Toasts.cancelAll()
 
             // ＋ stays enabled for the normal tap while a file job runs.
             assertThat(activity.newButton().isEnabled).isTrue()
@@ -2805,7 +2828,7 @@ class WorkbenchActivityTest {
             // A second long-press is refused by the busy guard.
             activity.newButton().performLongClick()
             assertThat(shadowOf(activity).nextStartedActivityForResult).isNull()
-            assertThat(org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+            assertThat(Toasts.pendingTexts().lastOrNull().toString())
                 .isEqualTo("Wait until the current dictation is done")
         } finally {
             latch.countDown()

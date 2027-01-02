@@ -99,6 +99,7 @@ class DebuggingActivityTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         DebuggingActivity.testDirectoryResolvable = null
         app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         store = app.settingsStore

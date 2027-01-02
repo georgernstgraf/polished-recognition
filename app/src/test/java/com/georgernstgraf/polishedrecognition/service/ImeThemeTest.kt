@@ -25,6 +25,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
 import java.util.Locale
+import com.georgernstgraf.polishedrecognition.ui.Toasts
 
 /**
  * #314 wave 0: the keyboard gets the app theme (`setTheme` before
@@ -48,6 +49,7 @@ class ImeThemeTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         app.imeConfigChangeMs = 0L

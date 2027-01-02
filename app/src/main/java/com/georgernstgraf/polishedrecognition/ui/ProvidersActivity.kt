@@ -87,6 +87,7 @@ class ProvidersActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_providers)
         applyActivityInsets(findViewById(R.id.providers_root))
+        installToastBubbles()
 
         app = application as PolishedRecognitionApp
         settings = app.settingsStore

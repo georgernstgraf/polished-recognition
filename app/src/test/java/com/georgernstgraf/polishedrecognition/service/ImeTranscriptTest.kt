@@ -21,6 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import java.io.File
+import com.georgernstgraf.polishedrecognition.ui.Toasts
 
 /**
  * #229: the dictation transcript — the take's text grows in the keyboard bar
@@ -125,6 +126,7 @@ class ImeTranscriptTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         app.imeConfigChangeMs = 0L

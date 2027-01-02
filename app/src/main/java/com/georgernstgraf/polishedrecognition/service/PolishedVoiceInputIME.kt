@@ -42,6 +42,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.Insets as CoreInsets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import com.georgernstgraf.polishedrecognition.PolishedRecognitionApp
 import com.georgernstgraf.polishedrecognition.R
 import com.georgernstgraf.polishedrecognition.config.LanguageOptions
@@ -52,6 +53,7 @@ import com.georgernstgraf.polishedrecognition.pipeline.SttFailure
 import com.georgernstgraf.polishedrecognition.pipeline.SttRequestRunner
 import com.georgernstgraf.polishedrecognition.pipeline.TranscriptionPipeline
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
+import com.georgernstgraf.polishedrecognition.ui.ImeToastHost
 import com.georgernstgraf.polishedrecognition.ui.LanguageDropdownAdapter
 import com.georgernstgraf.polishedrecognition.ui.LanguageDropdownLayout
 import com.georgernstgraf.polishedrecognition.ui.PermissionTrampolineActivity
@@ -90,6 +92,8 @@ open class PolishedVoiceInputIME : InputMethodService() {
 
     private var rowTop: View? = null
     private var rowButtons: View? = null
+    /** #374: the IME's bubble host (docked first child of `ime_root`). */
+    private var toastHost: ImeToastHost? = null
     private var sendButton: ImageButton? = null
     private var pauseResumeButton: ImageButton? = null
     /** #304: the custom ring + inner-disc drawable shown in RECORDING/PAUSED. */
@@ -327,8 +331,20 @@ open class PolishedVoiceInputIME : InputMethodService() {
         // #314: fresh theme wrapper per view (see [uiContext]).
         val themed = ContextThemeWrapper(this, R.style.Theme_PolishedRecognition_Plain)
         uiContext = themed
+        // #374: a newly created input view replaces the old bubble host
+        // first — the old host is detached before its tree is orphaned.
+        toastHost?.detach()
+        toastHost = null
         val view = LayoutInflater.from(themed).inflate(R.layout.ime_voice_input, null)
         rootView = view.findViewById(R.id.ime_root)
+        // #374: the bubble column is the first child of ime_root, built with
+        // the fresh theme wrapper (#314) and moved to the top of the host
+        // stack as long as the input view is visible.
+        val host = ImeToastHost(themed, rootView as android.view.ViewGroup) {
+            applyTranscriptMaxHeight()
+        }
+        toastHost = host
+        host.attach()
         applyImeWindowInsets(rootView!!)
         // #165: the first DRAW of the input view is the only reliable "window
         // is on screen" signal — onWindowShown runs before mWindow.show() and
@@ -796,6 +812,9 @@ open class PolishedVoiceInputIME : InputMethodService() {
 
     override fun onStartInputView(info: android.view.inputmethod.EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        // #374: the input view is visible again — the IME host becomes the
+        // renderer (idempotent push; a newer input view detached the old host).
+        toastHost?.attach()
         // Rotation (#83 v3): same field, views rebuilt — freeze the session
         // in its state instead of tearing it down. `restarting` alone is
         // unreliable (Oplus rebinds with restarting=false on client-app
@@ -1039,9 +1058,8 @@ open class PolishedVoiceInputIME : InputMethodService() {
                                     .storeDictationVerified(salvage)
                             controller.cancel()
                             // #219: only with the keep ON — AFTER the cancel, so
-                            // this toast replaces the #113 salvage toast (a fresh
-                            // Toasts.show cancels the running chain) and owns the
-                            // single-toast surface.
+                            // this toast follows the #113 salvage toast (#374:
+                            // both stay as pending bubbles in the one queue).
                             // #341: a failed write shows the save-failure toast
                             // INSTEAD of the saved confirmation (never both).
                             if (keepInWorkbench) {
@@ -1160,6 +1178,10 @@ open class PolishedVoiceInputIME : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        // #374: the input view is going away — detach the IME host; the
+        // pending messages stay in the shared queue and the next host that
+        // attaches renders them again.
+        toastHost?.detach()
         // Rotation (#83): the AudioRecord thread is view-independent and keeps
         // capturing — pausing here would punch a hole into the recording.
         // The app-scoped gate covers service recreation (#83 follow-up).
@@ -1745,29 +1767,47 @@ open class PolishedVoiceInputIME : InputMethodService() {
      * scroller recomputes with its own display metrics.
      */
     private fun applyTranscriptMaxHeight() {
-        val scroll = transcriptScroll ?: return
         val root = rootView ?: return
-        val top = rowTop ?: return
-        // #308: portrait has two fixed rows (top + buttons); landscape has
-        // ONE row (`ime_row_top` carries all nine controls, `ime_row_buttons`
-        // is absent). A missing buttons row is the single-row structure, not
-        // an abort — measuring it twice must never double the cap.
-        val buttons = rowButtons?.takeIf { it !== top }
         val widthSpec = View.MeasureSpec.makeMeasureSpec(
-            resources.displayMetrics.widthPixels -
-                root.paddingLeft - root.paddingRight,
+            (resources.displayMetrics.widthPixels -
+                root.paddingLeft - root.paddingRight).coerceAtLeast(1),
             View.MeasureSpec.EXACTLY
         )
         val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        top.measure(widthSpec, heightSpec)
-        var fixedHeight = top.measuredHeight
-        if (buttons != null) {
-            buttons.measure(widthSpec, heightSpec)
-            fixedHeight += buttons.measuredHeight
+        val top = rowTop
+        var fixedHeight = 0
+        if (top != null) {
+            // #308: portrait has two fixed rows (top + buttons); landscape
+            // has ONE row (`ime_row_top` carries all nine controls,
+            // `ime_row_buttons` is absent). A missing buttons row is the
+            // single-row structure, not an abort — measuring it twice must
+            // never double the cap.
+            val buttons = rowButtons?.takeIf { it !== top }
+            top.measure(widthSpec, heightSpec)
+            fixedHeight += top.measuredHeight
+            if (buttons != null) {
+                buttons.measure(widthSpec, heightSpec)
+                fixedHeight += buttons.measuredHeight
+            }
         }
         val fixedRowsPx = root.paddingTop + root.paddingBottom + fixedHeight
+        val displayHeight = resources.displayMetrics.heightPixels
+        // #374: the bubble column is measured on demand and counted as a
+        // fixed row, so the transcript cap stays correct while bubbles are
+        // shown. N5: the column itself is capped at half of the remaining
+        // space (it scrolls beyond that instead of pushing the button row out).
+        var bubbleHeightPx = 0
+        toastHost?.scroll?.takeIf { it.isVisible }?.let { bubbles ->
+            bubbles.maxHeightPx = ImeTranscriptHeightPolicy
+                .maxHeight(displayHeight, fixedRowsPx)
+                .coerceAtLeast(1)
+            bubbles.measure(widthSpec, heightSpec)
+            bubbleHeightPx = bubbles.measuredHeight
+        }
+        if (top == null) return
+        val scroll = transcriptScroll ?: return
         scroll.maxHeightPx = ImeTranscriptHeightPolicy.maxHeight(
-            resources.displayMetrics.heightPixels, fixedRowsPx
+            displayHeight, fixedRowsPx + bubbleHeightPx
         )
     }
 
@@ -2491,9 +2531,13 @@ open class PolishedVoiceInputIME : InputMethodService() {
     }
 
     override fun onDestroy() {
+        // #374: detach the IME host only — the pending bubbles live in the
+        // shared in-memory queue and survive the window loss (the old
+        // `Toasts.cancelAll()` is gone on purpose).
+        toastHost?.detach()
+        toastHost = null
         breathAnimator?.cancel()
         breathAnimator = null
-        Toasts.cancelAll()
         recTickHandler.removeCallbacks(recTick)
         recTickHandler.removeCallbacks(micGuard)
         micGuardPending = false

@@ -24,6 +24,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowToast
 import java.io.File
+import com.georgernstgraf.polishedrecognition.ui.Toasts
 
 /**
  * #277: a successful send inserts the text once and then CLOSES the voice
@@ -85,6 +86,7 @@ class ImeCompletedHandoverTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         // #277: without the mic permission there is no auto-start at all, and
         // the auto-start tests would pass for the wrong reason. The F5 test
@@ -273,11 +275,12 @@ class ImeCompletedHandoverTest {
         shadowOf(app as Application).denyPermissions(Manifest.permission.RECORD_AUDIO)
         service.onCreateInputView()
         ShadowToast.reset()
+        Toasts.cancelAll()
 
         service.onStartInputView(field(), false)
 
         assertThat(service.lastEntryAction).isEqualTo(EntryAction.NONE)
-        assertThat(ShadowToast.getTextOfLatestToast().toString())
+        assertThat(Toasts.pendingTexts().lastOrNull().toString())
             .contains(app.getString(R.string.ime_mic_blocked))
     }
 
@@ -286,11 +289,12 @@ class ImeCompletedHandoverTest {
     fun `a bind with the microphone permission stays silent`() {
         service.onCreateInputView()
         ShadowToast.reset()
+        Toasts.cancelAll()
 
         service.onStartInputView(field(), false)
 
         assertThat(service.lastEntryAction).isEqualTo(EntryAction.FRESH_START)
-        assertThat(ShadowToast.getTextOfLatestToast()).isNull()
+        assertThat(Toasts.pendingTexts()).isEmpty()
     }
 
     /**
@@ -360,12 +364,13 @@ class ImeCompletedHandoverTest {
     @Test
     fun `an empty raw-mode rescue inserts nothing and tells the user where the audio is`() {
         ShadowToast.reset()
+        Toasts.cancelAll()
 
         service.handleCompletedSuccess("", rescued(""))
 
         assertThat(service.inserted).isEmpty()
-        assertThat(ShadowToast.shownToastCount()).isEqualTo(1)
-        val toast = ShadowToast.getTextOfLatestToast()
+        assertThat(Toasts.pendingTexts()).hasSize(1)
+        val toast = Toasts.pendingTexts().single().toString()
         // #333: the key line comes first, the short error-class label second;
         // the technical message is logged, never put into the system toast.
         assertThat(toast.lines().first()).isEqualTo(app.getString(R.string.ime_rescue_saved))
@@ -384,12 +389,13 @@ class ImeCompletedHandoverTest {
     @Test
     fun `a non-blank raw-mode rescue inserts the recovered text and the same Toast`() {
         ShadowToast.reset()
+        Toasts.cancelAll()
 
         service.handleCompletedSuccess("erster Teil", rescued("erster Teil"))
 
         assertThat(service.inserted).containsExactly("erster Teil")
-        assertThat(ShadowToast.shownToastCount()).isEqualTo(1)
-        val toast = ShadowToast.getTextOfLatestToast()
+        assertThat(Toasts.pendingTexts()).hasSize(1)
+        val toast = Toasts.pendingTexts().single().toString()
         assertThat(toast).contains(app.getString(R.string.ime_rescue_saved))
         assertThat(toast).doesNotContain("No usable network — saved for later")
         assertThat(toast.lines().size).isAtMost(2)

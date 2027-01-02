@@ -126,6 +126,7 @@ class DebuggingActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_debugging)
         applyActivityInsets(findViewById(R.id.debugging_root))
+        installToastBubbles()
 
         settings = (application as PolishedRecognitionApp).settingsStore
         sessionFilesPath.text = getString(

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  #374: one pending-toast bubble — the message text plus its OK button (a
+  real Button, not a corner ✕; the issue requires an explicit "until OK").
+  Theme roles only (XmlColorPolicyTest rules 1–7): text colour from the
+  system theme, background/toast_bubble_bg uses colorBackground + @color/line.
+  The OK button wears the app-wide AppButton style (AppButtonPolicyTest).
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="@drawable/toast_bubble_bg"
+    android:paddingStart="12dp"
+    android:paddingEnd="8dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+
+    <TextView
+        android:id="@+id/toast_bubble_text"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textSize="14sp" />
+
+    <Button
+        android:id="@+id/toast_bubble_ok"
+        style="@style/AppButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:text="@string/toast_dismiss" />
+
+</LinearLayout>

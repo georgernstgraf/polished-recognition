@@ -20,6 +20,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import java.io.File
+import com.georgernstgraf.polishedrecognition.ui.Toasts
 
 /**
  * #375: the event-driven healer triggers — the app foreground entry (first
@@ -43,6 +44,7 @@ class BackgroundRecoveryTriggerTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         context.getSharedPreferences("polished_recognition_settings", 0).edit().clear().commit()
         File(context.filesDir, FragmentJournal.DIR_NAME).deleteRecursively()
         File(context.filesDir, DictationStore.DIR_NAME).deleteRecursively()

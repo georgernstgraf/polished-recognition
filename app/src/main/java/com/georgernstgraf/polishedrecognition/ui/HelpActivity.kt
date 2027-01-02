@@ -42,6 +42,7 @@ class HelpActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_help)
         applyActivityInsets(findViewById(R.id.help_webview))
+        installToastBubbles()
         night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         val savedWebViewState = savedInstanceState?.getBundle(KEY_WEB_VIEW_STATE)

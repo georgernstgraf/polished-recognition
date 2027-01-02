@@ -23,6 +23,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowToast
 import java.io.File
+import com.georgernstgraf.polishedrecognition.ui.Toasts
 
 /**
  * #282: the top-row button (the old settings gear slot) opens the Workbench.
@@ -93,6 +94,7 @@ class ImeWorkbenchHandoverTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         // Hermetic: a rotation mark, a field or a snapshot from another test
@@ -288,6 +290,7 @@ class ImeWorkbenchHandoverTest {
     @Test
     fun `the long-press shows the hint toast and starts nothing`() {
         ShadowToast.reset()
+        Toasts.cancelAll()
         inputView()
 
         assertThat(button.performLongClick()).isTrue()
@@ -341,13 +344,14 @@ class ImeWorkbenchHandoverTest {
         pauseViaSnapshot("com.example.chat", durationMs = 3400, touched = false)
 
         ShadowToast.reset()
+        Toasts.cancelAll()
         val intent = tap()
 
         assertThat(intent.getBooleanExtra(WorkbenchActivity.EXTRA_CONTINUE_TAKE, false)).isTrue()
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.PAUSED)
         assertThat(controller.pausedPackage()).isEqualTo("com.example.chat")
         assertThat(service.kickedRecovery).isEmpty()
-        assertThat(ShadowToast.getTextOfLatestToast()).isNull()
+        assertThat(Toasts.pendingTexts()).isEmpty()
         // The take is intact (restore() consumed the snapshot pair into the
         // spool): its audio is still there, nothing was salvaged away.
         assertThat(controller.recordedDurationMs()).isEqualTo(3400)

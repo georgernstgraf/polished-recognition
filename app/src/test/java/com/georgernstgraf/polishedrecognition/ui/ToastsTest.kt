@@ -1,6 +1,5 @@
 package com.georgernstgraf.polishedrecognition.ui
 
-import android.widget.Toast
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Before
@@ -12,20 +11,29 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowToast
 
 /**
- * #207: the central toast policy. The chain math ([Toasts.reshows]) is pure;
- * the Robolectric cases pin the runtime contract: a chained toast re-shows
- * the SAME instance until the target elapses, a fresh show cancels the
- * previous chain (no old text resurrects), the trivial short variant is a
- * single unchained show, and the #88 hint stays a reused, cancellable
- * instance.
+ * #207/#374: the central toast facade. Every Robolectric case pins the
+ * runtime contract: [Toasts.show] raises a persistent bubble in the pending
+ * queue (no system toast, no chain), a message raised with no host is shown
+ * to the next attached host, only the top host renders, [Toasts.short] stays
+ * one unchanged LENGTH_SHORT system toast that leaves the queue alone, and
+ * the #88 hint stays a reused, cancellable system-toast instance.
  */
 @RunWith(RobolectricTestRunner::class)
 class ToastsTest {
+
+    private class RecordingHost : Toasts.ToastHost {
+        val renders = mutableListOf<List<ToastMessage>>()
+        override fun render(messages: List<ToastMessage>) {
+            renders += messages
+        }
+        val last: List<ToastMessage> get() = renders.last()
+    }
 
     @Before
     fun setUp() {
         ShadowToast.reset()
         Toasts.cancelAll()
+        ShadowToast.reset()
     }
 
     @After
@@ -35,75 +43,63 @@ class ToastsTest {
 
     private fun runToEnd() = shadowOf(android.os.Looper.getMainLooper()).runToEndOfTasks()
 
-    // ---- the pure chain policy ------------------------------------------
+    // ---- show: persistent bubbles, no system toast ------------------------
 
     @Test
-    fun `the default target chains exactly one re-show`() {
-        // 5.5 s over 3.5 s segments: the first display would end at 3.5 s
-        // (before the target), the re-show at 3.25 s covers until 6.75 s.
-        assertThat(Toasts.reshows(Toasts.DEFAULT_TARGET_MS)).containsExactly(3_250L)
-    }
-
-    @Test
-    fun `a target within one segment is unchained`() {
-        assertThat(Toasts.reshows(Toasts.SEGMENT_MS)).isEmpty()
-        assertThat(Toasts.reshows(3_000L)).isEmpty()
-        assertThat(Toasts.reshows(0L)).isEmpty()
-    }
-
-    @Test
-    fun `longer targets re-show uniformly until the target is covered`() {
-        // 7 s: re-shows at 3.25 s (covers to 6.75 s — still short) and
-        // 6.5 s (covers to 10 s — past the target).
-        assertThat(Toasts.reshows(7_000L)).containsExactly(3_250L, 6_500L).inOrder()
-        assertThat(Toasts.reshows(10_500L)).containsExactly(3_250L, 6_500L, 9_750L).inOrder()
-    }
-
-    @Test
-    fun `long chains re-show uniformly and the last segment covers the target`() {
-        val delays = Toasts.reshows(30_000L)
-        // The smallest chain whose last segment (re-show + 3.5 s) reaches 30 s.
-        assertThat(delays).hasSize(9)
-        assertThat(delays.first()).isEqualTo(3_250L)
-        assertThat(delays.windowed(2).map { (previous, next) -> next - previous }.toSet())
-            .containsExactly(3_250L)
-        assertThat(delays.last() + Toasts.SEGMENT_MS).isAtLeast(30_000L)
-    }
-
-    // ---- the runtime contract -------------------------------------------
-
-    @Test
-    fun `the default show chains to exactly two shows of the same text`() {
+    fun `show raises a bubble in the queue and no system toast`() {
         val context = RuntimeEnvironment.getApplication()
         Toasts.show(context, "one informative message")
         runToEnd()
 
-        assertThat(ShadowToast.shownToastCount()).isEqualTo(2)
-        assertThat(ShadowToast.getTextOfLatestToast()).isEqualTo("one informative message")
+        assertThat(ShadowToast.shownToastCount()).isEqualTo(0)
+        assertThat(Toasts.pendingTexts()).containsExactly("one informative message")
     }
 
     @Test
-    fun `the short variant is one unchained show`() {
+    fun `show keeps the order and stacks two messages as two entries`() {
         val context = RuntimeEnvironment.getApplication()
+        Toasts.show(context, "first message")
+        Toasts.show(context, "second message")
+
+        assertThat(Toasts.pendingTexts())
+            .containsExactly("first message", "second message").inOrder()
+    }
+
+    @Test
+    fun `show deduplicates an identical still-pending text`() {
+        val context = RuntimeEnvironment.getApplication()
+        Toasts.show(context, "No network")
+        Toasts.show(context, "No network")
+
+        assertThat(Toasts.pendingTexts()).containsExactly("No network")
+    }
+
+    @Test
+    fun `cancelAll dismisses every pending bubble`() {
+        val context = RuntimeEnvironment.getApplication()
+        Toasts.show(context, "first")
+        Toasts.show(context, "second")
+
+        Toasts.cancelAll()
+
+        assertThat(Toasts.pendingTexts()).isEmpty()
+    }
+
+    // ---- the short variant (unchanged system toast) -----------------------
+
+    @Test
+    fun `the short variant is one unchained system toast and leaves the queue untouched`() {
+        val context = RuntimeEnvironment.getApplication()
+        Toasts.show(context, "queued bubble")
         Toasts.short(context, "Saved")
         runToEnd()
 
         assertThat(ShadowToast.shownToastCount()).isEqualTo(1)
+        assertThat(ShadowToast.getTextOfLatestToast()).isEqualTo("Saved")
+        assertThat(Toasts.pendingTexts()).containsExactly("queued bubble")
     }
 
-    @Test
-    fun `a fresh show cancels the previous chain - no old text resurrects`() {
-        val context = RuntimeEnvironment.getApplication()
-        Toasts.show(context, "the first message")
-        Toasts.show(context, "the second message")
-        runToEnd()
-
-        // The second message's own chain = its initial show + one re-show;
-        // the first message contributes its initial show and NOTHING else —
-        // its cancelled chain never resurrects the old text.
-        assertThat(ShadowToast.shownToastCount()).isEqualTo(3)
-        assertThat(ShadowToast.getTextOfLatestToast()).isEqualTo("the second message")
-    }
+    // ---- the #88 hint (unchanged system toast) ----------------------------
 
     @Test
     fun `the hint reuses one instance and dismissHint cancels it`() {
@@ -129,23 +125,20 @@ class ToastsTest {
 
         Toasts.dismissHint()
 
-        assertThat(ShadowToast.getTextOfLatestToast()).isEqualTo("the delivery message")
+        assertThat(Toasts.pendingTexts()).containsExactly("the delivery message")
     }
 
-    /** Reads the private hint slot — the invariant "one toast alive" lives there. */
+    /** Reads the private hint slot — the reused #88 instance lives there. */
     private fun hintSlot(): Any? =
         Toasts::class.java.getDeclaredField("hint").apply { isAccessible = true }.get(Toasts)
 
     @Test
-    fun `a show dismisses a live hint - one surface at a time`() {
+    fun `a show dismisses a live hint - the hint slot is empty`() {
         val context = RuntimeEnvironment.getApplication()
         Toasts.hint(context, "long-press hint", 120)
         Toasts.show(context, "the delivery message")
 
-        // The hint slot is empty the moment a message takes over: a later
-        // dismissHint() can no longer touch anything.
         assertThat(hintSlot()).isNull()
-        assertThat(ShadowToast.getTextOfLatestToast()).isEqualTo("the delivery message")
     }
 
     @Test
@@ -165,5 +158,113 @@ class ToastsTest {
 
         // hint() must NOT churn the reused #88 instance away.
         assertThat(hintSlot()).isNotNull()
+    }
+
+    // ---- host attach / detach ---------------------------------------------
+
+    @Test
+    fun `a message raised with no host is shown to the next attached host`() {
+        val context = RuntimeEnvironment.getApplication()
+        Toasts.show(context, "while away")
+        val host = RecordingHost()
+
+        Toasts.attachHost(host)
+        try {
+            assertThat(host.last.map { it.text }).containsExactly("while away")
+        } finally {
+            Toasts.detachHost(host)
+        }
+    }
+
+    @Test
+    fun `only the most recently attached host renders the pending messages`() {
+        val context = RuntimeEnvironment.getApplication()
+        val older = RecordingHost()
+        val newer = RecordingHost()
+        Toasts.attachHost(older)
+        Toasts.attachHost(newer)
+        try {
+            Toasts.show(context, "hello")
+
+            assertThat(newer.last.map { it.text }).containsExactly("hello")
+            assertThat(older.last).isEmpty()
+        } finally {
+            Toasts.detachHost(newer)
+            Toasts.detachHost(older)
+        }
+    }
+
+    @Test
+    fun `detaching the top host hands the rendering back to the previous host`() {
+        val context = RuntimeEnvironment.getApplication()
+        val older = RecordingHost()
+        val newer = RecordingHost()
+        Toasts.attachHost(older)
+        Toasts.attachHost(newer)
+        try {
+            Toasts.show(context, "hello")
+            Toasts.detachHost(newer)
+
+            assertThat(older.last.map { it.text }).containsExactly("hello")
+        } finally {
+            Toasts.detachHost(older)
+        }
+    }
+
+    @Test
+    fun `detaching a host that is not the top removes it anywhere and is idempotent`() {
+        val context = RuntimeEnvironment.getApplication()
+        val older = RecordingHost()
+        val newer = RecordingHost()
+        Toasts.attachHost(older)
+        Toasts.attachHost(newer)
+        try {
+            // The bottom host may die while the top host is still alive.
+            Toasts.detachHost(older)
+            Toasts.detachHost(older) // idempotent
+
+            Toasts.show(context, "still rendered")
+            assertThat(newer.last.map { it.text }).containsExactly("still rendered")
+        } finally {
+            Toasts.detachHost(newer)
+        }
+    }
+
+    @Test
+    fun `re-attaching an already attached host moves it back to the top`() {
+        val context = RuntimeEnvironment.getApplication()
+        val ime = RecordingHost()
+        val activity = RecordingHost()
+        Toasts.attachHost(ime)
+        Toasts.attachHost(activity)
+        try {
+            Toasts.attachHost(ime) // e.g. the next onStartInputView
+
+            Toasts.show(context, "io")
+            assertThat(ime.last.map { it.text }).containsExactly("io")
+            assertThat(activity.last).isEmpty()
+        } finally {
+            Toasts.detachHost(ime)
+            Toasts.detachHost(activity)
+        }
+    }
+
+    @Test
+    fun `dismiss re-renders every attached host and removes the bubble everywhere`() {
+        val context = RuntimeEnvironment.getApplication()
+        val host = RecordingHost()
+        Toasts.attachHost(host)
+        try {
+            Toasts.show(context, "one")
+            Toasts.show(context, "two")
+            val firstId = ToastQueue.list().first().id
+
+            Toasts.dismiss(firstId)
+
+            assertThat(Toasts.pendingTexts()).containsExactly("two")
+            assertThat(host.last.map { it.text }).containsExactly("two")
+        } finally {
+            Toasts.detachHost(host)
+        }
     }
 }

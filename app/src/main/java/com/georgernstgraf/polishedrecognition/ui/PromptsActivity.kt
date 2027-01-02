@@ -34,6 +34,7 @@ class PromptsActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_prompts)
         applyActivityInsets(findViewById(R.id.prompts_root))
+        installToastBubbles()
 
         promptStore = (application as PolishedRecognitionApp).promptStore
 

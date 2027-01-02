@@ -73,6 +73,7 @@ class FileTranscriptionCoordinatorTest {
         )
         Toasts.cancelAll()
         ShadowToast.reset()
+        Toasts.cancelAll()
     }
 
     private class FakeSource(
@@ -236,7 +237,7 @@ class FileTranscriptionCoordinatorTest {
 
         assertThat(dictations.loadAll()).isEmpty()
         assertThat(leftoverDirs()).isEmpty()
-        assertThat(ShadowToast.getTextOfLatestToast())
+        assertThat(Toasts.pendingTexts().lastOrNull().toString())
             .isEqualTo("Could not transcribe the audio file")
     }
 
@@ -249,7 +250,7 @@ class FileTranscriptionCoordinatorTest {
 
         assertThat(dictations.loadAll()).isEmpty()
         assertThat(leftoverDirs()).isEmpty()
-        assertThat(ShadowToast.getTextOfLatestToast())
+        assertThat(Toasts.pendingTexts().lastOrNull().toString())
             .isEqualTo("Could not transcribe the audio file")
     }
 

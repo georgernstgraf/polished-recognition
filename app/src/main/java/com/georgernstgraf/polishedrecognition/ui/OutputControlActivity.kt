@@ -44,6 +44,7 @@ class OutputControlActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_output_control)
         applyActivityInsets(findViewById(R.id.output_control_root))
+        installToastBubbles()
 
         settings = (application as PolishedRecognitionApp).settingsStore
 

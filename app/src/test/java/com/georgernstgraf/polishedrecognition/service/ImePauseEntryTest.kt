@@ -25,6 +25,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowToast
 import java.io.File
+import com.georgernstgraf.polishedrecognition.ui.Toasts
 
 /**
  * #192: a paused take continues in the app it belongs to — and nowhere else.
@@ -103,6 +104,7 @@ class ImePauseEntryTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         // Hermetic: a rotation mark, a field or a snapshot from another test
@@ -246,6 +248,7 @@ class ImePauseEntryTest {
         pauseViaSnapshot("com.example.chat")
 
         ShadowToast.reset()
+        Toasts.cancelAll()
         service.onStartInputView(field(pkg = "com.example.mail"), false)
         assertThat(service.lastEntryAction).isEqualTo(EntryAction.FRESH_START)
         service.onInputViewDrawn()
@@ -270,7 +273,7 @@ class ImePauseEntryTest {
         // #219/#333: the confirmation is a system toast naming the app the
         // take was dictated into — raw package here (the shadow PM knows no
         // label).
-        assertThat(ShadowToast.getTextOfLatestToast().toString()).contains("com.example.chat")
+        assertThat(Toasts.pendingTexts().lastOrNull().toString()).contains("com.example.chat")
 
         journal.sessionDir(sid).deleteRecursively()
     }
@@ -319,6 +322,7 @@ class ImePauseEntryTest {
             pauseViaSnapshot("com.example.chat", durationMs = 7200)
 
             ShadowToast.reset()
+            Toasts.cancelAll()
             service.onStartInputView(field(pkg = "com.example.mail"), false)
             service.onInputViewDrawn()
 
@@ -327,7 +331,7 @@ class ImePauseEntryTest {
             assertThat(service.kickedRecovery).isEmpty()
             // #333 (Q6): the discard toast is a short system toast naming the
             // app and pointing at Advanced — no long checkbox name.
-            assertThat(ShadowToast.getTextOfLatestToast().toString())
+            assertThat(Toasts.pendingTexts().lastOrNull().toString())
                 .isEqualTo(app.getString(R.string.ime_leftover_discarded, "com.example.chat"))
         } finally {
             app.settingsStore.crossAppKeep = true
@@ -352,6 +356,7 @@ class ImePauseEntryTest {
         pauseViaSnapshot("com.example.chat", durationMs = 2320, touched = false)
 
         ShadowToast.reset()
+        Toasts.cancelAll()
         service.onStartInputView(field(pkg = "com.example.mail"), false)
         assertThat(service.lastEntryAction).isEqualTo(EntryAction.FRESH_START)
         service.onInputViewDrawn()
@@ -363,7 +368,7 @@ class ImePauseEntryTest {
 
         // SILENT: no leftover-saved toast, and (keep is ON here) no discard
         // toast either. Nothing fired at all.
-        assertThat(ShadowToast.getTextOfLatestToast()).isNull()
+        assertThat(Toasts.pendingTexts()).isEmpty()
 
         // No journal write for the zombie, and the snapshot died with it.
         assertThat(sessionFile("session.meta").exists()).isFalse()
@@ -393,13 +398,14 @@ class ImePauseEntryTest {
             pauseViaSnapshot("com.example.chat", durationMs = 2320, touched = false)
 
             ShadowToast.reset()
+            Toasts.cancelAll()
             service.onStartInputView(field(pkg = "com.example.mail"), false)
             service.onInputViewDrawn()
 
             assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
             assertThat(service.startCalls).isEqualTo(1)
             assertThat(service.kickedRecovery).isEmpty()
-            assertThat(ShadowToast.getTextOfLatestToast()).isNull()
+            assertThat(Toasts.pendingTexts()).isEmpty()
         } finally {
             app.settingsStore.crossAppKeep = true
         }
@@ -420,6 +426,7 @@ class ImePauseEntryTest {
         pauseViaSnapshot("com.example.chat", durationMs = 1000, touched = true)
 
         ShadowToast.reset()
+        Toasts.cancelAll()
         service.onStartInputView(field(pkg = "com.example.mail"), false)
         service.onInputViewDrawn()
 
@@ -427,7 +434,7 @@ class ImePauseEntryTest {
         assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
         assertThat(service.startCalls).isEqualTo(1)
         assertThat(service.kickedRecovery).isEmpty()
-        assertThat(ShadowToast.getTextOfLatestToast()).isNull()
+        assertThat(Toasts.pendingTexts()).isEmpty()
         assertThat(traceFile().readLines().filter { it.contains("cancelled-below-floor") })
             .hasSize(1)
     }
@@ -448,13 +455,14 @@ class ImePauseEntryTest {
             pauseViaSnapshot("com.example.chat", durationMs = 7200, touched = false)
 
             ShadowToast.reset()
+            Toasts.cancelAll()
             service.onStartInputView(field(pkg = "com.example.mail"), false)
             service.onInputViewDrawn()
 
             assertThat(controller.state).isEqualTo(VoiceSessionController.State.IDLE)
             assertThat(service.startCalls).isEqualTo(1)
             assertThat(service.kickedRecovery).isEmpty()
-            assertThat(ShadowToast.getTextOfLatestToast().toString())
+            assertThat(Toasts.pendingTexts().lastOrNull().toString())
                 .isEqualTo(app.getString(R.string.ime_leftover_discarded, "com.example.chat"))
         } finally {
             app.settingsStore.crossAppKeep = true

@@ -521,6 +521,7 @@ class WorkbenchActivity : Activity() {
         polishedPreview = findViewById(R.id.workbench_polished_preview)
 
         applyEdgeToEdgeInsets()
+        installToastBubbles()
         rawTop.bind(
             onToggle = { toggleSection(isRaw = true) },
             onPromote = ::promotePolished,

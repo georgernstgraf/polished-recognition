@@ -19,6 +19,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import com.georgernstgraf.polishedrecognition.ui.Toasts
 
 /**
  * #192 (owner): "fresh idle should advance to a parked at 00:00."
@@ -70,6 +71,7 @@ class ImeNoTakeBarTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         app.imeConfigChangeMs = 0L

@@ -35,6 +35,7 @@ class WorkbenchBarArrangementTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         context.getSharedPreferences("polished_recognition_settings", 0).edit().clear().commit()
         File(context.filesDir, DictationStore.DIR_NAME).deleteRecursively()
         File(context.filesDir, FragmentJournal.DIR_NAME).deleteRecursively()

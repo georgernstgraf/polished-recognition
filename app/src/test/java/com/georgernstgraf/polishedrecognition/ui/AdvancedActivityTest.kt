@@ -40,6 +40,7 @@ class AdvancedActivityTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         store = (RuntimeEnvironment.getApplication() as PolishedRecognitionApp).settingsStore
         prefs().edit().clear().commit()
         secretsPrefs().edit().clear().commit()

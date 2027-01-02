@@ -54,6 +54,7 @@ class AdvancedActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_advanced)
         applyActivityInsets(findViewById(R.id.advanced_root))
+        installToastBubbles()
 
         settings = (application as PolishedRecognitionApp).settingsStore
 

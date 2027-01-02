@@ -73,6 +73,7 @@ class ScrollStateRestoreTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         SettingsDraft.clear()
     }
 

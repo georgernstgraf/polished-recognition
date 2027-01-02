@@ -16,6 +16,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import com.georgernstgraf.polishedrecognition.ui.Toasts
 
 /**
  * #165: the IME must not start a capture before its window has been drawn —
@@ -38,6 +39,7 @@ class ImeAutoStartGateTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         shadowOf(RuntimeEnvironment.getApplication() as Application)
             .grantPermissions(Manifest.permission.RECORD_AUDIO)
         service = Robolectric.buildService(PolishedVoiceInputIME::class.java).create().get()

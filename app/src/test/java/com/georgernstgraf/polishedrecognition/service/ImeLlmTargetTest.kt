@@ -17,6 +17,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import com.georgernstgraf.polishedrecognition.ui.Toasts
 
 /**
  * #168 (epic #166 D7): inside our own app the IME renders the LLM toggle
@@ -35,6 +36,7 @@ class ImeLlmTargetTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         app.settingsStore.rawMode = false

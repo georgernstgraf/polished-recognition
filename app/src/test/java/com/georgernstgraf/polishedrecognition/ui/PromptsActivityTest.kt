@@ -29,6 +29,7 @@ class PromptsActivityTest {
         promptStore = (RuntimeEnvironment.getApplication() as PolishedRecognitionApp).promptStore
         SettingsDraft.clear()
         ShadowToast.reset()
+        Toasts.cancelAll()
     }
 
     @After

@@ -17,9 +17,13 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * #333 (owner Q6): Android 12+ caps text toasts at two lines, so EVERY toast
- * text the app shows is compressed to ONE short budget — the OS truncates
- * nothing, and the technical cause lives in the log only. This pin guards:
+ * #333 (owner Q6): Android 12+ caps system text toasts at two lines, so every
+ * SYSTEM-TOAST text the app shows (`Toasts.short` and the #88 `hint`) is
+ * compressed to ONE short budget — the OS truncates nothing, and the
+ * technical cause lives in the log only. #374's persistent `Toasts.show`
+ * bubbles are app-drawn and no longer constrained by that budget, but the
+ * texts stay as they are, so this pin still covers every string and plural
+ * that reaches a toast. This pin guards:
  *
  * 1. EVERY toast string and plural (including the token-rollback and recovery
  *    messages) resolves to ≤ [MAX_TOAST_CHARS] characters after representative
@@ -38,6 +42,7 @@ class ToastTextPolicyTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         service = Robolectric.buildService(Ime::class.java).create().get()
     }
 
@@ -374,7 +379,7 @@ class ToastTextPolicyTest {
     private fun moduleResDir(): java.nio.file.Path = File(moduleDir(), "src/main/res").toPath()
 
     private companion object {
-        /** One budget for every toast (string, plural or computed): two wrapped lines. */
+        /** One budget for every toast text (string, plural or computed): two wrapped system-toast lines (#333; the #374 bubbles are app-drawn). */
         const val MAX_TOAST_CHARS = 70
     }
 }

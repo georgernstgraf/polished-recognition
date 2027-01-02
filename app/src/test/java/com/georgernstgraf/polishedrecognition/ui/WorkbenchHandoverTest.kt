@@ -53,6 +53,7 @@ class WorkbenchHandoverTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         app.getSharedPreferences("polished_recognition_settings", 0).edit().clear().commit()
         File(app.filesDir, DictationStore.DIR_NAME).deleteRecursively()
         File(app.filesDir, FragmentJournal.DIR_NAME).deleteRecursively()

@@ -41,6 +41,7 @@ class SettingsActivityTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         store = app.settingsStore
         // Robolectric's sandbox shares the prefs across test methods (#142 lesson).
@@ -152,6 +153,7 @@ class SettingsActivityTest {
     @Test
     fun `backExit with no draft changes toasts saved and applies nothing`() {
         ShadowToast.reset()
+        Toasts.cancelAll()
         val activity = launch()
         activity.handleBackExit()
 
@@ -171,6 +173,7 @@ class SettingsActivityTest {
         store.setSttModels("https://seed.example/v1", listOf("other-model"))
         try {
             ShadowToast.reset()
+            Toasts.cancelAll()
             val activity = launch()
             activity.handleBackExit()
 
@@ -191,6 +194,7 @@ class SettingsActivityTest {
         assertThat(SettingsDraft.workbenchFifoSize).isEqualTo("4")
 
         ShadowToast.reset()
+        Toasts.cancelAll()
         val overview = launch()
         overview.handleBackExit()
 
@@ -210,12 +214,13 @@ class SettingsActivityTest {
         advanced.findViewById<android.widget.EditText>(R.id.workbench_fifo_size).setText("4")
 
         ShadowToast.reset()
+        Toasts.cancelAll()
         val overview = launch()
         overview.handleBackExit()
 
         // The screen still closes — leaving Settings never traps the user (#212).
         assertThat(overview.isFinishing).isTrue()
-        val toast = ShadowToast.getTextOfLatestToast()
+        val toast = Toasts.pendingTexts().lastOrNull().toString()
         assertThat(toast).contains("Not saved")
         assertThat(toast).contains("wrap-width")
         assertThat(logFile().readText()).contains("\"check\":\"wrap-width\"")
@@ -253,6 +258,7 @@ class SettingsActivityTest {
         }
         try {
             ShadowToast.reset()
+            Toasts.cancelAll()
             val overview = launch()
             overview.handleBackExit()
 
@@ -270,7 +276,7 @@ class SettingsActivityTest {
             // The evidence line never carries token material, only its length.
             assertThat(log).doesNotContain("typo-token")
             assertThat(log).contains("\"tokenLen\":10")
-            assertThat(ShadowToast.getTextOfLatestToast())
+            assertThat(Toasts.pendingTexts().lastOrNull().toString())
                 .isEqualTo(
                     RuntimeEnvironment.getApplication()
                         .getString(R.string.settings_token_rejected_reverted, "Transcription")
@@ -296,6 +302,7 @@ class SettingsActivityTest {
         SavedTokenGuard.testOverride = { SavedTokenGuard.Outcome.HTTP_ANSWERED(404) }
         try {
             ShadowToast.reset()
+            Toasts.cancelAll()
             val overview = launch()
             overview.handleBackExit()
 
@@ -309,7 +316,8 @@ class SettingsActivityTest {
             assertThat(log).contains("\"outcome\":\"HTTP_ANSWERED\"")
             assertThat(log).contains("\"httpStatus\":404")
             assertThat(log).doesNotContain("new-token")
-            assertThat(ShadowToast.getTextOfLatestToast()).doesNotContain("offline")
+            assertThat(Toasts.pendingTexts().lastOrNull()).isNotNull()
+            assertThat(Toasts.pendingTexts().lastOrNull().toString()).doesNotContain("offline")
         } finally {
             SavedTokenGuard.testOverride = null
         }
@@ -327,7 +335,7 @@ class SettingsActivityTest {
         while (System.currentTimeMillis() < deadline) {
             // Dispatchers.Main is the (paused) main looper under Robolectric.
             Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-            if (ShadowToast.getTextOfLatestToast() == expected) return
+            if (Toasts.pendingTexts().lastOrNull()?.toString() == expected) return
             Thread.sleep(10)
         }
         error("the token verdict toast never arrived; log: ${logFile().absolutePath}")
@@ -340,12 +348,13 @@ class SettingsActivityTest {
         SettingsDraft.sttModel = "typed-model"
         try {
             ShadowToast.reset()
+            Toasts.cancelAll()
             val overview = launch()
             overview.handleBackExit()
 
             assertThat(overview.isFinishing).isTrue()
             assertThat(store.sttProvider!!.model).isEqualTo("typed-model")
-            assertThat(ShadowToast.getTextOfLatestToast()).isEqualTo(
+            assertThat(Toasts.pendingTexts().lastOrNull().toString()).isEqualTo(
                 RuntimeEnvironment.getApplication().getString(
                     R.string.model_not_in_fetched_list_saved, "Transcription"
                 )
@@ -364,10 +373,11 @@ class SettingsActivityTest {
         SettingsDraft.wrapWidth = "5"
         try {
             ShadowToast.reset()
+            Toasts.cancelAll()
             val overview = launch()
             overview.handleBackExit()
 
-            val toast = ShadowToast.getTextOfLatestToast()
+            val toast = Toasts.pendingTexts().lastOrNull().toString()
             assertThat(toast).contains("Not saved")
             assertThat(toast).contains("wrap-width")
             assertThat(toast).doesNotContain("fetched list")

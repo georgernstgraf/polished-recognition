@@ -20,6 +20,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowToast
 import java.io.File
+import com.georgernstgraf.polishedrecognition.ui.Toasts
 
 /**
  * #290: a bind on a digit-only field hands the field back to the last-used
@@ -76,6 +77,7 @@ class ImeNumberFieldSwitchTest {
 
     @Before
     fun setUp() {
+        Toasts.cancelAll()
         app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         shadowOf(app as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
         app.imeConfigChangeMs = 0L
@@ -145,6 +147,7 @@ class ImeNumberFieldSwitchTest {
         service.target = null
         service.onCreateInputView()
         ShadowToast.reset()
+        Toasts.cancelAll()
         service.onStartInput(digitField(), false)
         service.onStartInputView(digitField(), false)
         idle()
@@ -155,7 +158,7 @@ class ImeNumberFieldSwitchTest {
         assertThat(service.lastEntryAction).isEqualTo(EntryAction.NONE)
         assertThat(traceFile().readLines().filter { it.contains("numberField switch=none") })
             .hasSize(1)
-        assertThat(ShadowToast.getTextOfLatestToast()).isNull()
+        assertThat(Toasts.pendingTexts()).isEmpty()
     }
 
     /**
