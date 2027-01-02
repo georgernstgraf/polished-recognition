@@ -666,8 +666,88 @@ class RecoveryCoordinatorTest {
         assertThat(wedgeCoordinator.shouldAutoRecover(summaryOf(session))).isTrue()
         // the pacing clock was never touched — the very next wake may try again
         assertThat(pacing.mayAttemptRealRequest()).isTrue()
+        // #375 fix round 2: the busy gate is NOT the session's problem record
+        assertThat(journal.readSession(session)!!.lastReplayFailure).isNull()
         io.mockk.coVerify(exactly = 0) {
             sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any())
         }
+    }
+
+    /**
+     * #375 fix round 2 (code review): a busy-gate run must leave the sticky
+     * session-level `lastReplayFailure` untouched — the healer never tried
+     * the session (the live path was busy), so the status block keeps the
+     * real reason (AUTH/OFFLINE). A LATER real outcome still lands: an OFFLINE
+     * fragment failure sets its class (the label becomes "offline"), and a
+     * non-busy blocked cause (missing journal audio, #226) is still recorded
+     * in `lastReplayFailure`.
+     */
+    @Test
+    fun `a busy gate leaves the session's real reason alone while other blocked causes still record (#375)`() {
+        seed(session, failureClass = "AUTH")
+        every { controller.state } returns VoiceSessionController.State.PROCESSING
+        val sttRunner = mockk<SttRequestRunner>()
+        every { sttRunner.startingShape(any(), any()) } returns SttRequestShape()
+        val gateClock = longArrayOf(0L)
+        val gatedReplay = JournalReplay(
+            journal = journal,
+            runner = sttRunner,
+            configProvider = {
+                SttProviderConfig(
+                    displayName = "LAN",
+                    baseUrl = "http://10.8.0.16:11437/v1/",
+                    apiToken = "token",
+                    model = "large-v3"
+                )
+            },
+            beforeFragment = {
+                LivePathGate(
+                    state = { controller.state },
+                    now = { gateClock[0] },
+                    sleep = { gateClock[0] += it }
+                ).await()
+            }
+        )
+        val gatedCoordinator = RecoveryCoordinator(
+            journal = journal,
+            replay = gatedReplay,
+            pipeline = pipeline,
+            dictationStore = dictations,
+            controller = { controller },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            ioDispatcher = Dispatchers.Unconfined,
+            mainDispatcher = Dispatchers.Unconfined,
+            pacing = pacing
+        )
+
+        // run 1: live path busy → blocked at the gate deadline, no problem record written
+        assertThat(gatedCoordinator.startAuto(journal.recoverableSessions())).isTrue()
+        assertThat(journal.readSession(session)!!.lastReplayFailure).isNull()
+        // the real reason (AUTH) is what the status block still resolves
+        assertThat(RecoveryReason.of(false, summaryOf(session).failureClass))
+            .isEqualTo(RecoveryReason.Kind.AUTH)
+
+        // run 2: controller idle, the provider answers OFFLINE — the fragment class
+        // becomes the fresh reason, still with no sticky replay-failure override
+        every { controller.state } returns VoiceSessionController.State.IDLE
+        coEvery { sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any()) } returns
+            Result.failure(
+                SttRequestRunner.SttRequestException(
+                    "fragment 0: OFFLINE",
+                    httpCode = null,
+                    failure = SttFailure.OFFLINE
+                )
+            )
+        assertThat(gatedCoordinator.startAuto(journal.recoverableSessions())).isTrue()
+        assertThat(journal.readSession(session)!!.lastReplayFailure).isNull()
+        assertThat(RecoveryReason.of(false, summaryOf(session).failureClass))
+            .isEqualTo(RecoveryReason.Kind.OFFLINE)
+        assertThat(pacing.mayAttemptRealRequest()).isTrue()
+
+        // run 3: a non-busy blocked cause (journal audio gone) IS recorded, as #226 requires
+        File(journal.sessionDir(session), "upload_000000.wav").delete()
+        assertThat(gatedCoordinator.startAuto(journal.recoverableSessions())).isTrue()
+        assertThat(journal.readSession(session)!!.lastReplayFailure)
+            .contains("journal audio is missing")
     }
 }

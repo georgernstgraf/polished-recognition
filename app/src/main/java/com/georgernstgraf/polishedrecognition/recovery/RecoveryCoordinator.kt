@@ -114,7 +114,15 @@ class RecoveryCoordinator(
              * #375: the replay really asked the provider and failed — the
              * pacing counts it and the loop stops the run.
              */
-            val realRequest: Boolean = false
+            val realRequest: Boolean = false,
+            /**
+             * #375 fix round 2: the replay was blocked by the yield gate's
+             * deadline (`LivePathBusyAfterDeadline`) — the live path was busy,
+             * the healer never tried THIS session. Not the session's problem
+             * record: [journal]`markReplayFailure` is skipped so the status
+             * block keeps showing the real reason (OFFLINE/AUTH/…).
+             */
+            val livePathBusy: Boolean = false
         ) : Single
         object Skipped : Single
     }
@@ -247,7 +255,17 @@ class RecoveryCoordinator(
                             // itself records the failure. A request failure
                             // already recorded its fresh class per fragment
                             // (markFailed) and needs no second fact.
-                            if (single.blocked && recordReplayFailures) {
+                            // #375 fix round 2: the busy-gate deadline is NOT
+                            // such a cause — the live path was busy, the healer
+                            // never tried this session. Writing "live path busy
+                            // after 30 s" into the sticky `lastReplayFailure`
+                            // (cleared only by the session's delete) would mask
+                            // the real reason (OFFLINE/AUTH) in the status block
+                            // forever. The failure still counts as blocked
+                            // (zero requests, outside the pacing, retried next
+                            // wake); only the session's problem record is left
+                            // untouched.
+                            if (single.blocked && !single.livePathBusy && recordReplayFailures) {
                                 journal.markReplayFailure(single.sessionId, single.message)
                             }
                             // #375: a real request failed — pace the process and
@@ -285,6 +303,16 @@ class RecoveryCoordinator(
         synchronized(realRequestFailed) { realRequestFailed.remove(sessionId) }
     }
 
+    /** #375 fix round 2: does the failure chain carry the yield gate's deadline? */
+    private fun Throwable?.isLivePathBusy(): Boolean {
+        var current = this
+        while (current != null) {
+            if (current is LivePathBusyAfterDeadline) return true
+            current = current.cause
+        }
+        return false
+    }
+
     private suspend fun recoverOne(sessionId: String): Single = withContext(ioDispatcher) {
         val replayed = replay.replay(sessionId)
         val result = replayed.getOrElse { error ->
@@ -292,7 +320,8 @@ class RecoveryCoordinator(
                 sessionId,
                 error.message ?: error.javaClass.simpleName,
                 blocked = error is JournalReplay.ReplayBlocked,
-                realRequest = RecoveryRequestPolicy.madeRealRequest(error)
+                realRequest = RecoveryRequestPolicy.madeRealRequest(error),
+                livePathBusy = error.isLivePathBusy()
             )
         }
         // #375: a post-replay failure ("empty transcript", "could not store
