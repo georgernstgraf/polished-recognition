@@ -1,5 +1,12 @@
 # Persistence Log
 
+## 2027-01-02 — #374 IMPLEMENTED, reviewed, release installed (owner device check pending)
+
+- Pipeline bookkeeping (orchestrator): triage plan adopted from the marker comment (label `open questions` → answered owner round: F2 bottom placement, F4 #373 unchanged, ride-on); plan comment updated in place (REST id 8297528448; the GraphQL node id `IC_…` 404s on the PATCH — the numeric database id is required); label flipped to `ready to ride on`. Plan review APPROVED round 2/5 (round 1: B1 `:app:test` rejects `--tests` → filtered runs via `:app:testDebugUnitTest` per `pitfalls/testing.md`, B2 per-test `Toasts.cancelAll()` queue isolation + re-pinned `shownToastCount()==0` guards). Code review APPROVED round 2/5 (round 1: B1 vacuous `ToastHostTest` insets/detach cases, B2 untested N5 cap arithmetic, B3 wrong report counts — fix `f415aad4`; corrected: 46 changed test files, 45 with `Toasts.cancelAll()`).
+- Worker commits: `f32cf373` (toast bubbles + hosts + tests), `e5fa132b` (docs/knowledge), `f415aad4` (review fixes). Verification: forced filtered `:app:testDebugUnitTest --tests "*Toast*" --tests "*Ime*"` green, full forced `./gradlew test lintDebug` green (2393 tests), `assembleRelease` warning-free, four docs gates green, pre-push active.
+- Orchestrator post-flight: forced filtered aggregate green against pushed `f415aad4` (34/34 executed); `ANDROID_SERIAL=d890cc9e ./gradlew installRelease` → "Installed on 1 device." (SM-G900F klte, Android 10, minSdk floor — only attached known serial); `owner-verdict` label + tester checklist comment on the ticket; pipeline state `closing`, archive waits for the owner device check (per plan §8).
+- Docs: [HANDOFF.md](HANDOFF.md) and [STATE.md](STATE.md) #374 entries → review results + install + closing position; the [FEATURES.md](../FEATURES.md) sentence drops its "owner device check pending" clause at the closing commit (N4); frontmatter bumps.
+
 ## 2027-01-01 — #343 CLOSED (owner device check passed; loopback-server knowledge recovered)
 
 - Owner verdict on the Pixel 10a `68251JEA307489`: all four tester-checklist checkpoints passed — public provider + airplane mode ⇒ immediate `OFFLINE` with zero uploads (VPN on and off), loopback `http://127.0.0.1:8178/v1/` with VPN + airplane delivers as usual (#337 unchanged), airplane off ⇒ online as before with automatic healing of the offline-saved dictations. `owner-verdict` removed, issue closed, pipeline state archived.
