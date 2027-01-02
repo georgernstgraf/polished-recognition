@@ -89,7 +89,9 @@ class JournalReplay(
      * written (a REQUEST failure records its class via [FragmentJournal.markFailed]),
      * so the coordinator records this ON the session instead — without it the
      * leftover page would keep its old reason forever and the recovery would
-     * look like it never ran.
+     * look like it never ran. Except the yield gate's deadline (#375 fix
+     * round 2 — RecoveryCoordinator skips the write): the live path was busy,
+     * the healer never tried the session, so the real reason stays.
      */
     class ReplayBlocked(message: String, cause: Throwable? = null) :
         IllegalStateException(message, cause)
