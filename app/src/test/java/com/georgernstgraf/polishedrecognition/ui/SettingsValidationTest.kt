@@ -222,11 +222,12 @@ class SettingsValidationTest {
     }
 
     /**
-     * #375: shrinking "Keep last N dictations" prunes through the app's mixed
-     * cap — unhealed leftovers count and are evicted too.
+     * #375: shrinking "Keep last N dictations" prunes through the app's cap —
+     * stored dictations only (fix round 1, owner override of Q2: unhealed
+     * leftovers never count and are never evicted).
      */
     @Test
-    fun `a shrunk FIFO depth evicts unhealed leftovers too (#375)`() {
+    fun `a shrunk FIFO depth evicts stored dictations only and keeps leftovers (#375)`() {
         seedProviders()
         val app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         val audio = File(app.cacheDir, "fifo-seed.wav").apply { writeBytes(ByteArray(64)) }
@@ -241,6 +242,8 @@ class SettingsValidationTest {
             audio
         )
         app.dictationStore.clear()
+        app.dictationStore.append("alt", prune = false)
+        app.dictationStore.append("mittel", prune = false)
         app.dictationStore.append("bleibt", prune = false)
         SettingsDraft.workbenchFifoSize = "1"
         SettingsDraft.wrapWidth = "120"
@@ -252,9 +255,11 @@ class SettingsValidationTest {
         )
 
         assertThat(store.workbenchFifoSize).isEqualTo(1)
-        // three pages, cap 1 → the two oldest unhealed leftovers are evicted
-        assertThat(app.fragmentJournal.recoverableSessions()).isEmpty()
+        // three dictations, cap 1 → only the newest dictation survives
         assertThat(app.dictationStore.loadAll().map { it.raw }).containsExactly("bleibt")
+        // the two unhealed leftovers never counted and are untouched
+        assertThat(app.fragmentJournal.recoverableSessions().map { it.sessionId })
+            .containsExactly("20250101-1200-aaaaaaaa", "20250201-1200-bbbbbbbb")
     }
 
     @Test

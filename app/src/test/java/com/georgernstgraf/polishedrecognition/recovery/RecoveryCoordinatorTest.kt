@@ -4,10 +4,12 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.georgernstgraf.polishedrecognition.dictation.Dictation
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
+import com.georgernstgraf.polishedrecognition.config.SttProviderConfig
 import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
 import com.georgernstgraf.polishedrecognition.pipeline.JournalReplay
 import com.georgernstgraf.polishedrecognition.pipeline.SttFailure
 import com.georgernstgraf.polishedrecognition.pipeline.SttRequestRunner
+import com.georgernstgraf.polishedrecognition.pipeline.SttRequestShape
 import com.georgernstgraf.polishedrecognition.pipeline.TranscriptionPipeline
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
 import com.google.common.truth.Truth.assertThat
@@ -453,9 +455,7 @@ class RecoveryCoordinatorTest {
         lateinit var runCoordinator: RecoveryCoordinator
         val fifo = com.georgernstgraf.polishedrecognition.dictation.WorkbenchFifoEnforcer(
             store = dictations,
-            journal = journal,
-            cap = { 1 },
-            excluded = { runCoordinator.activeRunSessionIds() }
+            cap = { 1 }
         )
         runCoordinator = RecoveryCoordinator(
             journal = journal,
@@ -485,8 +485,8 @@ class RecoveryCoordinatorTest {
 
         assertThat(runCoordinator.startAuto(journal.recoverableSessions())).isTrue()
 
-        // cap 1 with two candidates: the enforcer called from the run's store
-        // step never evicted the session being replayed or the one queued behind it
+        // the enforcer is dictations-only (fix round 1: leftovers never enter
+        // the cap), so it never dismisses a journal session during the run
         assertThat(dismissedDuringRun).isEmpty()
         // the two healed dictations are ordinary dictations: cap 1 keeps the newest
         assertThat(dictations.loadAll()).hasSize(1)
@@ -572,5 +572,102 @@ class RecoveryCoordinatorTest {
         coordinator.startAuto(listOf(s("u", null), s("b", 100L), s("a", 100L), s("old", 50L)))
 
         assertThat(replayed).containsExactly("old", "a", "b", "u").inOrder()
+    }
+
+    @Test
+    fun `runStartedAtMs is published while the run is active and cleared after (#375)`() {
+        seed(session)
+        val gate = CompletableDeferred<Unit>()
+        coEvery { replay.replay(session, any()) } coAnswers {
+            replayed += session
+            gate.await()
+            Result.success(JournalReplay.ReplayResult("text", 1, 1))
+        }
+        val clocked = RecoveryCoordinator(
+            journal = journal,
+            replay = replay,
+            pipeline = pipeline,
+            dictationStore = dictations,
+            controller = { controller },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            ioDispatcher = Dispatchers.Unconfined,
+            mainDispatcher = Dispatchers.Unconfined,
+            pacing = pacing,
+            now = { 12_345L }
+        )
+
+        assertThat(clocked.startAuto(listOf(summaryOf(session)))).isTrue()
+        assertThat(clocked.runStartedAtMs).isEqualTo(12_345L)
+        assertThat(clocked.isRunning()).isTrue()
+
+        gate.complete(Unit)
+        assertThat(clocked.isRunning()).isFalse()
+        assertThat(clocked.runStartedAtMs).isNull()
+    }
+
+    /**
+     * #375 fix round 1 (owner device check 2027-01-02): the gate deadline
+     * un-wedges the healer. A controller pinned in PROCESSING used to hang the
+     * run forever (auto-heal dead until process death); now the deadline turns
+     * the attempt into a BLOCKED failure — zero requests, pacing untouched,
+     * `running` false and the session still recoverable.
+     */
+    @Test
+    fun `a controller pinned in PROCESSING becomes a blocked failure at the gate deadline, not a hang (#375)`() {
+        seed(session)
+        every { controller.state } returns VoiceSessionController.State.PROCESSING
+        val sttRunner = mockk<SttRequestRunner>()
+        every { sttRunner.startingShape(any(), any()) } returns SttRequestShape()
+        val gateClock = longArrayOf(0L)
+        val realReplay = JournalReplay(
+            journal = journal,
+            runner = sttRunner,
+            configProvider = {
+                SttProviderConfig(
+                    displayName = "LAN",
+                    baseUrl = "http://10.8.0.16:11437/v1/",
+                    apiToken = "token",
+                    model = "large-v3"
+                )
+            },
+            beforeFragment = {
+                LivePathGate(
+                    state = { controller.state },
+                    now = { gateClock[0] },
+                    sleep = { gateClock[0] += it }
+                ).await()
+            }
+        )
+        val wedgeCoordinator = RecoveryCoordinator(
+            journal = journal,
+            replay = realReplay,
+            pipeline = pipeline,
+            dictationStore = dictations,
+            controller = { controller },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            ioDispatcher = Dispatchers.Unconfined,
+            mainDispatcher = Dispatchers.Unconfined,
+            pacing = pacing
+        )
+        val wedgeOutcomes = mutableListOf<RecoveryCoordinator.Outcome>()
+        wedgeCoordinator.onFinished = { wedgeOutcomes += it }
+
+        assertThat(wedgeCoordinator.startAuto(journal.recoverableSessions())).isTrue()
+
+        // no hang: the run ended through the gate deadline
+        assertThat(gateClock[0]).isEqualTo(LivePathGate.DEFAULT_DEADLINE_MS)
+        assertThat(wedgeCoordinator.isRunning()).isFalse()
+        assertThat(wedgeCoordinator.runStartedAtMs).isNull()
+        assertThat(wedgeOutcomes.single().failures.single().message)
+            .contains("live path busy after 30 s")
+        // blocked = zero requests: the session keeps its journal dir and stays a candidate
+        assertThat(journal.sessionDir(session).exists()).isTrue()
+        assertThat(journal.recoverableSessions().map { it.sessionId }).containsExactly(session)
+        assertThat(wedgeCoordinator.shouldAutoRecover(summaryOf(session))).isTrue()
+        // the pacing clock was never touched — the very next wake may try again
+        assertThat(pacing.mayAttemptRealRequest()).isTrue()
+        io.mockk.coVerify(exactly = 0) {
+            sttRunner.run(any(), any(), any(), any(), any(), any(), any(), any())
+        }
     }
 }

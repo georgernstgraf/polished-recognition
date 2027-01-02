@@ -800,9 +800,10 @@ class WorkbenchActivity : Activity() {
     private fun recoverLeftovers() {
         recoverRequests++
         scope.launch {
-            // #375: entering the Workbench enforces the mixed ring cap first
-            // (a shrunken cap or newly arriving leftovers evict on entry), then
-            // the scan shows where things stand.
+            // #375: entering the Workbench enforces the ring cap first (a
+            // shrunken cap evicts on entry; stored dictations only since fix
+            // round 1 — leftovers never enter the cap), then the scan shows
+            // where things stand.
             val scanned = withContext(ioDispatcher) {
                 app.workbenchFifo.enforce(0)
                 scanLeftovers()
@@ -854,8 +855,8 @@ class WorkbenchActivity : Activity() {
      */
     private fun refreshPages(select: (List<WorkbenchPage>) -> Selection) {
         scope.launch {
-            // #375: the mixed ring cap runs before the rescan (a new dictation
-            // can push an unhealed leftover over the cap).
+            // #375: the ring cap runs before the rescan (stored dictations
+            // only since fix round 1 — leftovers never enter the cap).
             leftovers = withContext(ioDispatcher) {
                 app.workbenchFifo.enforce(0)
                 scanLeftovers()
@@ -1960,8 +1961,16 @@ class WorkbenchActivity : Activity() {
         if (!completed) bindLeftoverStatus(page.summary)
     }
 
-    /** #375: the status block text of an unfinished leftover. */
+    /**
+     * #375: the status block text of an unfinished leftover — and (fix round
+     * 1, owner request 2027-01-02) the tap on the block: a forced heal
+     * try-round through the app's ONE wake entry, pacing still applying. The
+     * block is only bound for unfinished leftovers, so a completed/damaged
+     * page never carries the listener. While a run is in flight the wake is
+     * skipped by the (honest) in-flight branch — no UI state to manage.
+     */
     private fun bindLeftoverStatus(summary: FragmentJournal.SessionSummary) {
+        leftoverStatus.setOnClickListener { app.wakeRecovery("leftover-tap") }
         leftoverStatusTitle.text = getString(R.string.workbench_leftover_status_title)
         leftoverStatusBody.text = LeftoverStatus.body(
             template = getString(R.string.workbench_leftover_status_body),
@@ -2201,11 +2210,11 @@ class WorkbenchActivity : Activity() {
     // ------------------------------------------------------- compose slot
 
     /**
-     * #375: the ONE append of this screen — the app's mixed ring cap (stored
-     * dictations AND unhealed leftovers) runs around the write: `enforce(1)`
-     * before, the store's own `prune` stays off (`prune = false`), `enforce(0)`
-     * after. The activity keeps its own store instance so its #341
-     * save-failure listener stays attached.
+     * #375: the ONE append of this screen — the app's ring cap (stored
+     * dictations only since fix round 1; leftovers never enter the cap) runs
+     * around the write: `enforce(1)` before, the store's own `prune` stays off
+     * (`prune = false`), `enforce(0)` after. The activity keeps its own store
+     * instance so its #341 save-failure listener stays attached.
      */
     private fun appendDictation(raw: String): Dictation {
         app.workbenchFifo.enforce(1)

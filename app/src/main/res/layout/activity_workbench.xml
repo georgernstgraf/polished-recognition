@@ -196,13 +196,20 @@
               carries only seconds · fragment(s). Plain platform TextViews, no
               own colour and no surface (CONVENTIONS: a Workbench row never
               paints a surface of its own). Visible only while an unfinished
-              leftover is shown.
+              leftover is shown. #375 fix round 1 (owner request): a TAP on the
+              block triggers a heal try-round — the block is clickable and
+              carries the borderless platform ripple (the #213 icon-button
+              ripple; plain selectableItemBackground is the #173 night-theme
+              warning). No own colour, no surface.
             -->
             <LinearLayout
                 android:id="@+id/workbench_leftover_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
                 android:orientation="vertical"
                 android:visibility="gone">
 

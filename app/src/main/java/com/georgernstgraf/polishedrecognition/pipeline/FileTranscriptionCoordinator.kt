@@ -69,8 +69,8 @@ class FileTranscriptionCoordinator(
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
     /**
      * #375: the ONE dictation write — production passes the app's helper (the
-     * mixed ring cap runs around the append); the default is the plain
-     * verified store write for the tests.
+     * ring cap runs around the append, dictations only since fix round 1); the
+     * default is the plain verified store write for the tests.
      */
     private val storeDictation: (String) -> Dictation? = { text ->
         dictationStore.appendVerified(text)

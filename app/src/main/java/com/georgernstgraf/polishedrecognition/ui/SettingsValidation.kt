@@ -301,9 +301,9 @@ object SettingsValidation {
         }
 
         // #172 (epic #166 D2): persist the FIFO depth, then prune at once —
-        // a shrunk cap must not leave orphan dictation files. #375: the cap
-        // counts stored dictations AND unhealed leftovers, so the app's mixed
-        // enforcer does the pruning (it reads the just-written depth live).
+        // a shrunk cap must not leave orphan dictation files. #375: the app's
+        // enforcer does the pruning against the just-written depth (stored
+        // dictations only since fix round 1; leftovers never enter the cap).
         if (CHECK_WORKBENCH_FIFO_SIZE !in failed) {
             val fifoSize = fifoText(draft, store).trim().toIntOrNull()
             if (fifoSize != null) {

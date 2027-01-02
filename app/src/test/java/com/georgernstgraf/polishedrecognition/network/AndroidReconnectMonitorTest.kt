@@ -14,11 +14,13 @@ import org.robolectric.shadows.ShadowNetwork
 import org.robolectric.shadows.ShadowNetworkCapabilities
 
 /**
- * #343: the reconnect monitor must evaluate the SAME online predicate as the
- * runner gate, not the raw VALIDATED flag from the callback capabilities. A
- * stale VPN network in airplane mode reports VALIDATED; reacting to it would
- * fire a false reconnect on Workbench entry and swallow the real edge when
- * airplane mode is switched off.
+ * #343/#375 fix round 1: the reconnect monitor evaluates the GLOBAL online
+ * predicate (`status.isValidated()`, the #343 read the request gate uses) on
+ * every callback of BOTH registrations (default network + INTERNET underlay).
+ * Under the owner's always-on VPN the default callback reports only the VPN
+ * network whose capabilities can stay VALIDATED across a real wifi drop and
+ * return; the underlay callback delivers the wifi validation, so the true
+ * reconnect edge still fires — exactly once.
  */
 @RunWith(RobolectricTestRunner::class)
 class AndroidReconnectMonitorTest {
@@ -27,7 +29,9 @@ class AndroidReconnectMonitorTest {
     private lateinit var fakeStatus: FakeNetworkStatus
     private lateinit var monitor: AndroidReconnectMonitor
     private val vpnNetwork: Network = ShadowNetwork.newInstance(101)
-    private val validatedVpnCapabilities = vpnCapabilities()
+    private val wifiNetwork: Network = ShadowNetwork.newInstance(102)
+    private val validatedVpnCapabilities = capabilities(vpn = true, validated = true)
+    private val validatedWifiCapabilities = capabilities(vpn = false, validated = true)
 
     @Before
     fun setUp() {
@@ -38,81 +42,152 @@ class AndroidReconnectMonitorTest {
         monitor = AndroidReconnectMonitor(connectivity, fakeStatus)
     }
 
+    /** Both registrations stored: default callback first, underlay callback second. */
+    private fun callbacks(): List<ConnectivityManager.NetworkCallback> =
+        shadowOf(connectivity).networkCallbacks.toList()
+
+    private fun defaultCallback(): ConnectivityManager.NetworkCallback = callbacks().first()
+
+    private fun underlayCallback(): ConnectivityManager.NetworkCallback = callbacks().last()
+
     @Test
-    fun `a stale validated VPN callback does not fire a reconnect (#343)`() {
-        var fired = 0
-        monitor.start { fired++ }
+    fun `start registers both callbacks and stop unregisters both (#375)`() {
+        monitor.start { }
 
-        val callback = shadowOf(connectivity).networkCallbacks.single()
-        callback.onCapabilitiesChanged(vpnNetwork, validatedVpnCapabilities)
+        assertThat(callbacks()).hasSize(2)
 
-        assertThat(fired).isEqualTo(0)
-        assertThat(fakeStatus.lastEventNetwork).isEqualTo(vpnNetwork)
-        assertThat(fakeStatus.lastEventCapabilities).isEqualTo(validatedVpnCapabilities)
+        monitor.stop()
+
+        assertThat(callbacks()).isEmpty()
     }
 
     @Test
-    fun `a validated callback fires once and repeats do not fire again (#343)`() {
+    fun `a stale validated VPN callback does not fire while the global read is offline (#343)`() {
         fakeStatus.online = false
         var fired = 0
         monitor.start { fired++ }
-        val callback = shadowOf(connectivity).networkCallbacks.single()
 
-        // stale VPN: VALIDATED in the raw caps, but the gate says offline
-        callback.onCapabilitiesChanged(vpnNetwork, validatedVpnCapabilities)
+        defaultCallback().onCapabilitiesChanged(vpnNetwork, validatedVpnCapabilities)
+
+        assertThat(fired).isEqualTo(0)
+        // the monitor asks the GLOBAL predicate, never the per-event view
+        assertThat(fakeStatus.globalReads).isGreaterThan(0)
+        assertThat(fakeStatus.lastEventNetwork).isNull()
+        assertThat(fakeStatus.lastEventCapabilities).isNull()
+    }
+
+    @Test
+    fun `a validated underlay callback fires once and repeats do not fire again (#343)`() {
+        fakeStatus.online = false
+        var fired = 0
+        monitor.start { fired++ }
+
+        // stale VPN: VALIDATED in the raw caps, but the global gate says offline
+        defaultCallback().onCapabilitiesChanged(vpnNetwork, validatedVpnCapabilities)
         assertThat(fired).isEqualTo(0)
 
-        // airplane mode off: the gate now says online — the one real edge
+        // airplane mode off: the global gate is online — the one real edge
         fakeStatus.online = true
-        callback.onCapabilitiesChanged(vpnNetwork, validatedVpnCapabilities)
+        underlayCallback().onCapabilitiesChanged(wifiNetwork, validatedWifiCapabilities)
         assertThat(fired).isEqualTo(1)
 
-        // repeated onCapabilitiesChanged for the same network is not news
-        callback.onCapabilitiesChanged(vpnNetwork, validatedVpnCapabilities)
+        // repeated callbacks on either registration are not news
+        underlayCallback().onCapabilitiesChanged(wifiNetwork, validatedWifiCapabilities)
+        defaultCallback().onCapabilitiesChanged(vpnNetwork, validatedVpnCapabilities)
         assertThat(fired).isEqualTo(1)
     }
 
     @Test
-    fun `losing the network re-arms the edge (#343)`() {
-        fakeStatus.online = true
+    fun `airplane-mode start with a stale VPN arms false and the underlay edge fires once (#375)`() {
+        // airplane mode: the global read is offline although the VPN caps say VALIDATED
+        fakeStatus.online = false
         var fired = 0
         monitor.start { fired++ }
-        val callback = shadowOf(connectivity).networkCallbacks.single()
 
-        // start() seeded previouslyValidated = true; no edge yet
-        callback.onCapabilitiesChanged(vpnNetwork, validatedVpnCapabilities)
+        // the stale VPN default network reports VALIDATED — no edge, no arming to true
+        defaultCallback().onCapabilitiesChanged(vpnNetwork, validatedVpnCapabilities)
+        defaultCallback().onAvailable(vpnNetwork)
         assertThat(fired).isEqualTo(0)
 
-        callback.onLost(vpnNetwork)
-        callback.onCapabilitiesChanged(vpnNetwork, validatedVpnCapabilities)
+        // airplane mode off: the underlay validates and flips the GLOBAL read
+        fakeStatus.online = true
+        underlayCallback().onCapabilitiesChanged(wifiNetwork, validatedWifiCapabilities)
+        assertThat(fired).isEqualTo(1)
+
+        // a late repeat on the VPN registration does not double-fire
+        defaultCallback().onCapabilitiesChanged(vpnNetwork, validatedVpnCapabilities)
         assertThat(fired).isEqualTo(1)
     }
 
     @Test
-    fun `start seeds from the gate so an already-online start does not fire (#343)`() {
+    fun `a VPN default network whose caps never change fires when an underlay validates (#375)`() {
+        fakeStatus.online = false
+        var fired = 0
+        monitor.start { fired++ }
+
+        // the VPN is the default network; its callback arrives ONCE and never changes again
+        defaultCallback().onCapabilitiesChanged(vpnNetwork, validatedVpnCapabilities)
+        defaultCallback().onAvailable(vpnNetwork)
+        assertThat(fired).isEqualTo(0)
+
+        // the wifi underlay comes up later and the global read flips to online
+        fakeStatus.online = true
+        underlayCallback().onAvailable(wifiNetwork)
+        assertThat(fired).isEqualTo(1)
+    }
+
+    @Test
+    fun `losing a network recomputes the global read and re-arms only when offline (#343)`() {
         fakeStatus.online = true
         var fired = 0
         monitor.start { fired++ }
-        val callback = shadowOf(connectivity).networkCallbacks.single()
+        // start() seeded previouslyValidated = true from the global read
 
-        callback.onCapabilitiesChanged(vpnNetwork, validatedVpnCapabilities)
+        // one network (the VPN) drops while wifi stays validated: still online, no fire
+        defaultCallback().onLost(vpnNetwork)
+        assertThat(fired).isEqualTo(0)
+        fakeStatus.online = true
+        underlayCallback().onCapabilitiesChanged(wifiNetwork, validatedWifiCapabilities)
+        assertThat(fired).isEqualTo(0)
+
+        // now the device really goes offline, then comes back: one edge
+        fakeStatus.online = false
+        underlayCallback().onLost(wifiNetwork)
+        assertThat(fired).isEqualTo(0)
+        fakeStatus.online = true
+        underlayCallback().onCapabilitiesChanged(wifiNetwork, validatedWifiCapabilities)
+        assertThat(fired).isEqualTo(1)
+    }
+
+    @Test
+    fun `start seeds from the global gate so an already-online start does not fire (#343)`() {
+        fakeStatus.online = true
+        var fired = 0
+        monitor.start { fired++ }
+
+        defaultCallback().onCapabilitiesChanged(vpnNetwork, validatedVpnCapabilities)
+        underlayCallback().onCapabilitiesChanged(wifiNetwork, validatedWifiCapabilities)
         assertThat(fired).isEqualTo(0)
     }
 
-    private fun vpnCapabilities(): NetworkCapabilities {
+    private fun capabilities(vpn: Boolean, validated: Boolean): NetworkCapabilities {
         val capabilities = ShadowNetworkCapabilities.newInstance()
         val shadow = shadowOf(capabilities)
-        shadow.addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+        if (vpn) shadow.addTransportType(NetworkCapabilities.TRANSPORT_VPN)
         shadow.addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        shadow.addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        if (validated) shadow.addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         return capabilities
     }
 
     private class FakeNetworkStatus(var online: Boolean = false) : NetworkStatus {
+        var globalReads = 0
         var lastEventNetwork: Network? = null
         var lastEventCapabilities: NetworkCapabilities? = null
 
-        override fun isValidated(): Boolean = online
+        override fun isValidated(): Boolean {
+            globalReads++
+            return online
+        }
 
         override fun isValidated(
             network: Network,

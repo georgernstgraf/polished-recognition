@@ -26,7 +26,7 @@ sealed interface WorkbenchPage {
      *
      * [hasAudio] is the one fact the journal summary does not carry — the
      * caller decides it off the main thread. (Since #375 the leftover page has
-     * no manual actions; the fact stays for the page model and the FIFO.)
+     * no manual actions; the fact stays for the page model.)
      */
     data class Leftover(
         val summary: FragmentJournal.SessionSummary,

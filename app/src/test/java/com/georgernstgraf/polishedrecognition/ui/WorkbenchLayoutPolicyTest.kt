@@ -967,13 +967,21 @@ class WorkbenchLayoutPolicyTest {
     /**
      * #375: the status block is a plain pair of TextViews — no colour of its
      * own and no surface (CONVENTIONS: a Workbench row never paints a surface
-     * of its own).
+     * of its own). Fix round 1 (owner request): the block is TAPPABLE (heal
+     * try-round) and carries the borderless platform ripple — the one
+     * permitted background value (the #213 icon-button ripple; plain
+     * selectableItemBackground is the #173 night-theme warning).
      */
     @Test
     fun `the leftover status block is plain text without its own colour (#375)`() {
         val block = elementById("workbench_leftover_status")
-        assertWithMessage("the status block must declare no background")
-            .that(block.attributes.containsKey("android:background")).isFalse()
+        assertWithMessage("the status block must be clickable (tap = heal try-round, #375 fix round 1)")
+            .that(block.attributes["android:clickable"]).isEqualTo("true")
+        assertWithMessage("the status block must be focusable for the ripple")
+            .that(block.attributes["android:focusable"]).isEqualTo("true")
+        assertWithMessage("the status block may carry only the borderless ripple, never a surface")
+            .that(block.attributes["android:background"])
+            .isEqualTo("?android:attr/selectableItemBackgroundBorderless")
         for (id in listOf("workbench_leftover_status_title", "workbench_leftover_status_body")) {
             val view = elementById(id)
             assertWithMessage("$id must not declare a background")

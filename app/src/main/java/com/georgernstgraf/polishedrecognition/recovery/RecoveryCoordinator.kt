@@ -45,8 +45,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * The re-run's text takes the same road as a live dictation: the STT text is
  * polished through [TranscriptionPipeline.finishTranscription] with the
  * CURRENT settings (raw mode / LLM / line wrap), appended to the Workbench's
- * [DictationStore] (through [storeDictation], so the app can run the mixed
- * FIFO cap around the write), and only then is the journal session deleted.
+ * [DictationStore] (through [storeDictation], so the app can run the ring cap
+ * around the write), and only then is the journal session deleted.
  * If the polish fails, the RAW text is stored — the transcript is the
  * valuable half, and the journal must never be deleted before the text is
  * safe.
@@ -75,13 +75,15 @@ class RecoveryCoordinator(
     private val pacing: RecoveryPacing = RecoveryPacing(),
     /**
      * #375: the ONE dictation-store seam of the healer — the app runs the
-     * mixed FIFO cap (reserve → append → enforce) around the write. Defaults
-     * to the plain store write plus the read-back verification.
+     * ring cap (reserve → append → enforce) around the write. Defaults to the
+     * plain store write plus the read-back verification.
      */
     private val storeDictation: (String) -> Dictation? = { text ->
         val created = dictationStore.append(text)
         created.takeIf { dictationStore.loadAll().any { it.id == created.id } }
-    }
+    },
+    /** #375 fix round 1: the clock behind [runStartedAtMs] (injectable for tests). */
+    private val now: () -> Long = System::currentTimeMillis
 ) {
 
     /**
@@ -137,11 +139,23 @@ class RecoveryCoordinator(
         Collections.synchronizedSet(LinkedHashSet())
 
     /**
-     * #375: the ids of the run in flight — the FIFO enforcer must never evict
-     * a session the healer is replaying or one still queued behind it.
+     * #375: the ids of the run in flight (published before the coroutine
+     * starts, cleared in the `finally`). Since fix round 1 the FIFO enforcer
+     * no longer evicts leftovers at all (owner override of Q2), so the set is
+     * informational — kept as the coordinator's visible run state.
      */
     @Volatile
     private var runIds: Set<String> = emptySet()
+
+    /**
+     * #375 fix round 1 (owner device check 2027-01-02): the wall-clock start
+     * instant of the run in flight, published with [runIds] and cleared in the
+     * `finally`. `wakeRecovery`'s in-flight branch logs it instead of a fake
+     * `candidates=0` and warns when a run has been in flight for over ten
+     * minutes (the wedge signal on the owner's device).
+     */
+    @Volatile
+    var runStartedAtMs: Long? = null
 
     /** Called on the main thread after a run; the visible screen rescans. */
     @Volatile
@@ -199,6 +213,7 @@ class RecoveryCoordinator(
         // #375 N4: publish the run's ids BEFORE the coroutine starts, so a FIFO
         // enforcement triggered by the wake itself already spares them.
         runIds = ids.toSet()
+        runStartedAtMs = now()
         scope.launch {
             val recovered = mutableListOf<String>()
             val failed = mutableListOf<Failure>()
@@ -249,6 +264,7 @@ class RecoveryCoordinator(
                 }
             } finally {
                 runIds = emptySet()
+                runStartedAtMs = null
                 running.set(false)
             }
             withContext(mainDispatcher) {

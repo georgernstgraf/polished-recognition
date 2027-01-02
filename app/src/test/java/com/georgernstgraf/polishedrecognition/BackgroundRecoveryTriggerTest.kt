@@ -180,6 +180,42 @@ class BackgroundRecoveryTriggerTest {
     }
 
     /**
+     * #375 fix round 1: the in-flight wake branch logs the truth (the run's
+     * start instant) — the old hardcoded `candidates=0 started=false` line
+     * printed a lie and cost a full mis-debugging round on the owner's device.
+     * Pinned statically (the cheapest idiom for a log line): the fake line is
+     * gone, the honest line and the wedge hint exist, and the recovery yield
+     * gate is the deadline gate, not an unbounded while loop.
+     */
+    @Test
+    fun `the in-flight wake log names the run start instead of a fake candidate count (#375)`() {
+        val appSource = File(
+            moduleDir(),
+            "src/main/java/com/georgernstgraf/polishedrecognition/PolishedRecognitionApp.kt"
+        ).readText()
+
+        assertThat(appSource)
+            .contains("skipped: run in flight since=\$since")
+        assertThat(appSource).doesNotContain("candidates=0 started=false")
+        assertThat(appSource).contains("possible wedge")
+        assertThat(appSource)
+            .contains("LivePathGate(state = { voiceSessionController.state }).await()")
+        assertThat(appSource).doesNotContain("while (voiceSessionController.state")
+    }
+
+    private fun moduleDir(): File {
+        var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        while (dir != null) {
+            if (File(dir, "src/main/res/layout").isDirectory) return dir
+            dir = dir.parentFile
+        }
+        throw AssertionError(
+            "cannot locate the app module from " +
+                File(System.getProperty("user.dir") ?: ".").absolutePath
+        )
+    }
+
+    /**
      * Waits until the run is over: the journal fact appeared, the coordinator
      * reports no run in flight and the main looper is idled (`pitfalls/
      * testing.md` #370: the app-scoped coordinator runs on Dispatchers.Default/

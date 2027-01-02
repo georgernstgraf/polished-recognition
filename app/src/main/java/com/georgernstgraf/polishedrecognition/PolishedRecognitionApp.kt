@@ -41,6 +41,7 @@ import com.georgernstgraf.polishedrecognition.pipeline.SttEndpointTestOrchestrat
 import com.georgernstgraf.polishedrecognition.pipeline.SttRequestRunner
 import com.georgernstgraf.polishedrecognition.pipeline.TranscriptionPipeline
 import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
+import com.georgernstgraf.polishedrecognition.recovery.LivePathGate
 import com.georgernstgraf.polishedrecognition.recovery.RecoveryCoordinator
 import com.georgernstgraf.polishedrecognition.recovery.RecoveryPacing
 import com.georgernstgraf.polishedrecognition.ui.CrashDialogActivity
@@ -210,7 +211,22 @@ open class PolishedRecognitionApp : Application() {
         appScope.launch {
             val coordinator = recoveryCoordinator
             if (coordinator.isRunning()) {
-                Log.i(TAG, "recovery wake trigger=$trigger candidates=0 started=false")
+                // #375 fix round 1: log the TRUTH of the in-flight run (its
+                // start instant) — the old hardcoded `candidates=0` / `started=false`
+                // printed a lie and cost a full mis-debugging round on the
+                // owner's device. A run older than ten minutes gets a wedge
+                // warning (the wedge signal: a controller parked in PROCESSING).
+                val since = coordinator.runStartedAtMs
+                Log.i(TAG, "recovery wake trigger=$trigger skipped: run in flight since=$since")
+                if (since != null) {
+                    val ageMs = System.currentTimeMillis() - since
+                    if (ageMs > WEDGE_HINT_AFTER_MS) {
+                        Log.w(
+                            TAG,
+                            "recovery wake trigger=$trigger: run in flight for ${ageMs / 1_000}s — possible wedge"
+                        )
+                    }
+                }
                 return@launch
             }
             val recoverable = fragmentJournal.recoverableSessions()
@@ -442,19 +458,21 @@ open class PolishedRecognitionApp : Application() {
      * runner with the live path, uses the CURRENT provider config (never a
      * historical one) and pauses at fragment boundaries while a dictation is
      * recording or processing — a recovery must never compete with the
-     * latency-critical live path.
+     * latency-critical live path. Since #375 fix round 1 the yield gate has a
+     * 30-s deadline ([LivePathGate]): a live path parked in PROCESSING turns
+     * the attempt into a blocked replay failure instead of wedging the healer.
      */
     val journalReplay by lazy {
         JournalReplay(
             journal = fragmentJournal,
             runner = transcriptionPipeline.sttRequestRunner,
             configProvider = { settingsStore.sttProvider },
+            // #375 fix round 1: the yield gate has a 30-s deadline — a live
+            // path parked in PROCESSING must never wedge the healer for the
+            // rest of the process (the owner's device). On the deadline the
+            // gate throws; JournalReplay maps it to a blocked replay failure.
             beforeFragment = {
-                while (voiceSessionController.state == VoiceSessionController.State.RECORDING ||
-                    voiceSessionController.state == VoiceSessionController.State.PROCESSING
-                ) {
-                    kotlinx.coroutines.delay(250)
-                }
+                LivePathGate(state = { voiceSessionController.state }).await()
             }
         )
     }
@@ -477,29 +495,21 @@ open class PolishedRecognitionApp : Application() {
     val recoveryPacing = RecoveryPacing()
 
     /**
-     * #375: the Workbench's ring cap over stored dictations AND unhealed
-     * leftovers (Q2). Excluded from eviction: the live dictation's journal
-     * session and every session id of a recovery run in flight.
+     * #375: the Workbench's ring cap over stored dictations only (owner
+     * override of Q2, fix round 1: unhealed leftovers never enter the cap).
      */
     val workbenchFifo by lazy {
         WorkbenchFifoEnforcer(
             store = dictationStore,
-            journal = fragmentJournal,
-            cap = { settingsStore.workbenchFifoSize },
-            excluded = {
-                buildSet {
-                    voiceSessionController.activeSessionId()?.let(::add)
-                    addAll(recoveryCoordinator.activeRunSessionIds())
-                }
-            }
+            cap = { settingsStore.workbenchFifoSize }
         )
     }
 
     /**
-     * #375: the ONE dictation write of the app — the mixed ring cap runs
-     * around it: `enforce(1)` BEFORE the append (leaving room for it), the
-     * append with `prune = false` (the store's stored-only prune must not
-     * pre-empt the mixed rule), `enforce(0)` after.
+     * #375: the ONE dictation write of the app — the ring cap runs around it:
+     * `enforce(1)` BEFORE the append (leaving room for it), the append with
+     * `prune = false` (one rule at a time), `enforce(0)` after. Since fix
+     * round 1 the cap covers stored dictations only.
      */
     fun storeDictation(raw: String): Dictation {
         workbenchFifo.enforce(1)
@@ -548,7 +558,7 @@ open class PolishedRecognitionApp : Application() {
                     recoveryRunning = { recoveryCoordinator.isRunning() }
                 ).await()
             },
-            // #375: the background append runs the mixed ring cap too.
+            // #375: the background append runs the ring cap too (dictations only since fix round 1).
             storeDictation = { text -> storeDictationVerified(text) }
         )
     }
@@ -643,6 +653,12 @@ open class PolishedRecognitionApp : Application() {
     internal companion object {
         /** #198: logcat tag for the crash-handler line in [onCreate]. */
         private const val TAG = "PolishedRecognitionApp"
+
+        /**
+         * #375 fix round 1: a recovery run in flight for longer than this logs
+         * a wedge warning on the next wake (a healthy run takes seconds).
+         */
+        private const val WEDGE_HINT_AFTER_MS = 10 * 60_000L
 
         /**
          * #200: name of the startup maintenance thread (evidence eviction +

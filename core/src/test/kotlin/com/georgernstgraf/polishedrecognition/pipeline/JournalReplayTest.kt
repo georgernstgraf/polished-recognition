@@ -417,4 +417,34 @@ class JournalReplayTest {
             assertThat(sent).containsExactly(null)
             assertThat(result.text).isEqualTo("text")
         }
+
+    /**
+     * #375 fix round 1: the app's yield gate throws when the live path stays
+     * busy past its deadline. The exception must surface as a BLOCKED replay
+     * failure (never escape `replay`), with zero requests and the journal
+     * untouched — the session stays recoverable.
+     */
+    @Test
+    fun `a throwing before-fragment gate becomes a blocked replay with zero requests (#375)`() =
+        runBlocking {
+            pending(0)
+
+            val result = JournalReplay(
+                journal,
+                runner,
+                { config },
+                beforeFragment = { throw IllegalStateException("live path busy after 30 s") }
+            ).replay(session)
+
+            assertThat(result.isFailure).isTrue()
+            val error = result.exceptionOrNull()!!
+            assertThat(error).isInstanceOf(JournalReplay.ReplayBlocked::class.java)
+            assertThat(error.message).contains("fragment 0")
+            assertThat(error.message).contains("live path busy after 30 s")
+            assertThat(calls).isEmpty()
+            // nothing was flipped: the fragment stays pending and sends again next time
+            assertThat(journal.readRecords(session).single().state)
+                .isEqualTo(FragmentJournal.State.PENDING.name)
+            assertThat(journal.recoverableSessions().single().completed).isFalse()
+        }
 }

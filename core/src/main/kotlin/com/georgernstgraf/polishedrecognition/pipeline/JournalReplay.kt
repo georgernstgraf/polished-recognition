@@ -1,6 +1,7 @@
 package com.georgernstgraf.polishedrecognition.pipeline
 
 import com.georgernstgraf.polishedrecognition.config.SttProviderConfig
+import kotlinx.coroutines.CancellationException
 import java.io.File
 
 /**
@@ -41,6 +42,11 @@ import java.io.File
  * single fragment. An `AUTH` failure therefore ends the run immediately, and
  * every completed fragment keeps its durable `DONE` flip — a cancelled or
  * failed re-run resumes exactly where it stopped.
+ *
+ * A `beforeFragment` gate that THROWS (the app's yield gate has a 30-s
+ * deadline, #375 fix round 1) is mapped to a [ReplayBlocked] failure: zero
+ * requests went out, the journal is untouched and the session stays
+ * recoverable — the gate exception never escapes [replay].
  *
  * ## Known limitations (deliberate)
  *
@@ -85,7 +91,8 @@ class JournalReplay(
      * leftover page would keep its old reason forever and the recovery would
      * look like it never ran.
      */
-    class ReplayBlocked(message: String) : IllegalStateException(message)
+    class ReplayBlocked(message: String, cause: Throwable? = null) :
+        IllegalStateException(message, cause)
 
     /**
      * Re-runs [sessionId]. Never throws for a provider/IO problem — the
@@ -131,7 +138,23 @@ class JournalReplay(
                 record.stitched == false
             ) null else record.prompt
 
-            beforeFragment(record.index)
+            // #375 fix round 1: the yield gate may give up (the app's gate has
+            // a deadline and throws when the live path stays busy). An
+            // exception out of `beforeFragment` is a BLOCKED replay — zero
+            // requests went out, the journal stays as it is and the next wake
+            // retries the session. Cancellation still propagates.
+            try {
+                beforeFragment(record.index)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return Result.failure(
+                    ReplayBlocked(
+                        "fragment ${record.index}: ${e.message ?: e.javaClass.simpleName}",
+                        e
+                    )
+                )
+            }
             val attempt = runner.run(
                 audioFile = upload,
                 config = config,

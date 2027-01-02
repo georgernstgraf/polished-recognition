@@ -1538,6 +1538,37 @@ class WorkbenchActivityTest {
         assertThat(Regex("last try: \\d{2}:\\d{2},").containsMatchIn(activity.statusBody())).isTrue()
     }
 
+    /**
+     * #375 fix round 1 (owner request 2027-01-02): a tap on the leftover
+     * status block forces a heal try-round through the app's ONE wake entry —
+     * the block is clickable exactly where it is bound for an unfinished
+     * leftover; a completed leftover shows no block and has no listener.
+     */
+    @Test
+    fun `tapping the leftover status block wakes the healer once with leftover-tap (#375)`() {
+        val testApp = context as TestPolishedRecognitionApp
+        seedLeftover()
+        val activity = launch()
+        activity.showNewest()
+        testApp.clearWakeTriggers()
+
+        activity.click(R.id.workbench_leftover_status)
+
+        assertThat(testApp.wakeTriggers).containsExactly("leftover-tap")
+    }
+
+    @Test
+    fun `a completed leftover shows no status block and carries no tap target (#375)`() {
+        seedLeftover(completed = true)
+        val activity = launch()
+
+        activity.showNewest()
+
+        assertThat(activity.visible(R.id.workbench_leftover_status)).isFalse()
+        assertThat(activity.findViewById<View>(R.id.workbench_leftover_status).hasOnClickListeners())
+            .isFalse()
+    }
+
     @Test
     fun `navigating from a leftover to a stored page restores the editable field`() {
         // the leftover is seeded FIRST, so it is the older page (and its session

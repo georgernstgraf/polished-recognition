@@ -149,9 +149,9 @@ class DictationStore(
      * depth in the same call (D4: the entry exists as soon as the first
      * transcript arrives — or the compose slot is materialised, #173).
      *
-     * #375: `prune = false` keeps the stored-only `pruneToSize` out of the
-     * write — the app's mixed cap ([com.georgernstgraf.polishedrecognition.dictation.WorkbenchFifoEnforcer],
-     * stored dictations AND unhealed leftovers) runs around the append and is
+     * #375: `prune = false` keeps `pruneToSize` out of the write — the app's
+     * ring cap ([com.georgernstgraf.polishedrecognition.dictation.WorkbenchFifoEnforcer],
+     * stored dictations only since fix round 1) runs around the append and is
      * the ONE rule then.
      */
     @Synchronized

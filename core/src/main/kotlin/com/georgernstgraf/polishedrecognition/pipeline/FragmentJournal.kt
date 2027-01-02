@@ -138,8 +138,8 @@ class FragmentJournal(
         var dismissedAtMs: Long? = null,
         /**
          * #185/#375: why it was dismissed — `user_discarded` for an explicit
-         * user action, `fifo_evicted` for the Workbench's automatic cap
-         * ([REASON_FIFO_EVICTED]).
+         * user action, `fifo_evicted` for the Workbench's old automatic cap
+         * ([REASON_FIFO_EVICTED]; no writer since fix round 1).
          */
         var dismissReason: String? = null,
         /**
@@ -201,10 +201,13 @@ class FragmentJournal(
         const val REASON_USER_DISCARDED = "user_discarded"
 
         /**
-         * #375: the dismissal reason the Workbench's FIFO cap writes when it
-         * evicts an unhealed leftover — the second, non-UI writer of a
+         * #375: the dismissal reason the Workbench's FIFO cap wrote when it
+         * evicted an unhealed leftover — the second, non-UI writer of a
          * dismissal record ([REASON_USER_DISCARDED] stays reserved for the
-         * user).
+         * user). Kept as the tombstone vocabulary: tombstones with this reason
+         * exist on devices from the first #375 build; since #375 fix round 1
+         * (owner override of Q2) the FIFO never evicts a leftover, so no
+         * production code writes it any more.
          */
         const val REASON_FIFO_EVICTED = "fifo_evicted"
         /**

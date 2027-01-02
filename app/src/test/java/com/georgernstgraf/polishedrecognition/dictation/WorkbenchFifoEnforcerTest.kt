@@ -16,10 +16,10 @@ import org.robolectric.RuntimeEnvironment
 import java.io.File
 
 /**
- * #375: the mixed ring cap — stored dictations AND unhealed leftovers (Q2),
- * one comparator, visible eviction (tombstone `fifo_evicted` for a leftover,
- * `deleteById` for a stored page), the `excluded` set of the live dictation
- * and a running recovery, and the app's own `storeDictation` helper.
+ * #375: the ring cap over stored dictations ONLY (owner override of Q2,
+ * device check 2027-01-02): unhealed leftovers never count and are never
+ * evicted; a stored dictation goes via `deleteById` and is logged. The
+ * enforcer no longer reads the journal at all.
  */
 @RunWith(RobolectricTestRunner::class)
 class WorkbenchFifoEnforcerTest {
@@ -31,7 +31,6 @@ class WorkbenchFifoEnforcerTest {
     private lateinit var store: DictationStore
     private lateinit var journal: FragmentJournal
     private var cap = 2
-    private var excludedIds: Set<String> = emptySet()
     private lateinit var enforcer: WorkbenchFifoEnforcer
 
     private var journalClock = 1_000L
@@ -45,9 +44,7 @@ class WorkbenchFifoEnforcerTest {
         journal = FragmentJournal(tmp.newFolder("journal"), now = { journalClock++ })
         enforcer = WorkbenchFifoEnforcer(
             store = store,
-            journal = journal,
             cap = { cap },
-            excluded = { excludedIds },
             now = { 42L }
         )
     }
@@ -68,19 +65,74 @@ class WorkbenchFifoEnforcerTest {
     private fun seedDictation(raw: String): String = store.append(raw, prune = false).id
 
     @Test
-    fun `nothing is evicted while the pages fit the cap`() {
+    fun `nothing is evicted while the dictations fit the cap`() {
         seedDictation("eins")
-        seedLeftover("20260101-1200-aaaaaaaa")
+        seedDictation("zwei")
         cap = 2
 
         enforcer.enforce(0)
 
-        assertThat(store.loadAll()).hasSize(1)
-        assertThat(journal.recoverableSessions()).hasSize(1)
+        assertThat(store.loadAll()).hasSize(2)
     }
 
     @Test
-    fun `a completed leftover never counts and survives the cap (#375 Q2)`() {
+    fun `unhealed leftovers never count and are never evicted (#375 owner override of Q2)`() {
+        val dictation = seedDictation("bleibt")
+        val leftover = "20250101-1200-aaaaaaaa"
+        seedLeftover(leftover)
+        cap = 1
+
+        enforcer.enforce(0)
+
+        // one stored dictation with cap 1: nothing to evict, the leftover untouched
+        assertThat(store.loadAll().map { it.id }).containsExactly(dictation)
+        assertThat(journal.recoverableSessions().map { it.sessionId }).containsExactly(leftover)
+        assertThat(journal.readSession(leftover)!!.dismissReason).isNull()
+    }
+
+    @Test
+    fun `an older stored dictation is evicted by id while a newer leftover survives`() {
+        val oldDictation = seedDictation("alt")
+        seedDictation("neu")
+        // the leftover starts AFTER both dictations — it still does not count
+        journalClock = 9_000L
+        val leftover = "20260101-1200-aaaaaaaa"
+        seedLeftover(leftover)
+        cap = 1
+
+        enforcer.enforce(0)
+
+        assertThat(store.loadAll().map { it.id }).doesNotContain(oldDictation)
+        assertThat(store.loadAll()).hasSize(1)
+        assertThat(journal.recoverableSessions().map { it.sessionId }).containsExactly(leftover)
+    }
+
+    @Test
+    fun `an evicted stored dictation is removed by id and keeps no tombstone`() {
+        val old = seedDictation("alt")
+        val new = seedDictation("neu")
+        cap = 1
+
+        enforcer.enforce(0)
+
+        assertThat(store.loadAll().map { it.id }).containsExactly(new)
+        assertThat(store.deleteById(old)).isFalse()
+    }
+
+    @Test
+    fun `the reserve leaves room for the write that is about to happen`() {
+        seedDictation("alt")
+        seedDictation("neu")
+        cap = 2
+
+        // enforce(1): cap - 1 = 1, two dictations → the oldest goes
+        enforcer.enforce(1)
+
+        assertThat(store.loadAll().map { it.raw }).containsExactly("neu")
+    }
+
+    @Test
+    fun `a completed leftover never counts and survives the cap (#375)`() {
         val dictation = seedDictation("eins")
         seedLeftover("20260101-1200-aaaaaaaa", completed = true)
         cap = 1
@@ -92,93 +144,32 @@ class WorkbenchFifoEnforcerTest {
     }
 
     @Test
-    fun `an evicted leftover keeps its tombstone with the fifo reason (#375 Q3)`() {
-        val dictation = seedDictation("neu")
-        val leftover = "20250101-1200-aaaaaaaa"
-        seedLeftover(leftover)
-        cap = 1
-
-        enforcer.enforce(0)
-
-        // the stored dictation is newer and survives
-        assertThat(store.loadAll().map { it.id }).containsExactly(dictation)
-        // the leftover is gone with the automatic reason and keeps only its marker
-        assertThat(journal.recoverableSessions()).isEmpty()
-        val marker = journal.readSession(leftover)!!
-        assertThat(marker.dismissReason).isEqualTo(FragmentJournal.REASON_FIFO_EVICTED)
-        assertThat(marker.dismissedAtMs).isNotNull()
-        assertThat(journal.sessionDir(leftover).listFiles()!!.map { it.name })
-            .containsExactly(FragmentJournal.SESSION_FILE)
-    }
-
-    @Test
-    fun `an older stored dictation is evicted by id and the newer leftover survives`() {
-        val oldDictation = seedDictation("alt")
-        // the leftover starts AFTER the dictation (journalClock starts at 1000,
-        // dictationClock at 5000 — pull the leftover past it)
-        journalClock = 9_000L
-        seedLeftover("20260101-1200-aaaaaaaa")
-        cap = 1
-
-        enforcer.enforce(0)
-
-        assertThat(store.loadAll().map { it.id }).doesNotContain(oldDictation)
-        assertThat(journal.recoverableSessions()).hasSize(1)
-    }
-
-    @Test
-    fun `the excluded sessions survive the enforcer (#375)`() {
-        journalClock = 1_000L
-        seedLeftover("old")
-        journalClock = 2_000L
-        seedLeftover("new")
-        cap = 1
-        excludedIds = setOf("old")
-
-        enforcer.enforce(0)
-
-        // only the excluded one counts toward the cap here → nothing evicted
-        assertThat(journal.recoverableSessions().map { it.sessionId })
-            .containsExactly("old", "new")
-    }
-
-    @Test
-    fun `the reserve leaves room for the write that is about to happen`() {
-        val old = seedDictation("alt")
-        journalClock = 9_000L
-        seedLeftover("leftover-new")
-        cap = 2
-
-        // enforce(1): cap - 1 = 1, two pages → the oldest (the stored one) goes
-        enforcer.enforce(1)
-
-        assertThat(store.loadAll()).isEmpty()
-        assertThat(store.deleteById(old)).isFalse()
-        assertThat(journal.recoverableSessions()).hasSize(1)
-    }
-
-    @Test
-    fun `the app's storeDictation runs the mixed cap around the append (#375)`() {
+    fun `the app's storeDictation runs the dictations-only cap around the append (#375)`() {
         val app = RuntimeEnvironment.getApplication() as PolishedRecognitionApp
         File(context.filesDir, DictationStore.DIR_NAME).deleteRecursively()
         File(context.filesDir, FragmentJournal.DIR_NAME).deleteRecursively()
         SettingsStore(context).workbenchFifoSize = 2
-        // an OLD leftover in the app's journal
+        // an OLD leftover in the app's journal — it must never consume the cap
         val oldJournal = FragmentJournal(File(context.filesDir, FragmentJournal.DIR_NAME), now = { 1_000L })
         val audio = tmp.newFile("app-leftover.wav").apply { writeBytes(ByteArray(64)) }
         oldJournal.writePending("20250101-1200-aaaaaaaa", FragmentJournal.FragmentRecord(index = 0), audio)
-        // a NEWER stored dictation in the app's store
-        DictationStore(context, fifoSize = { 100 }, now = { 5_000L }).append("stored-new", prune = false)
+        // a stored dictation in the app's store
+        DictationStore(context, fifoSize = { 100 }, now = { 5_000L }).append("stored", prune = false)
 
         app.storeDictation("neu")
 
-        // cap 2 with pages [leftover-old, stored-new] → appending evicts the
-        // leftover-old (the stored-only pruneToSize must not pre-empt that)
-        assertThat(app.fragmentJournal.recoverableSessions()).isEmpty()
-        assertThat(app.fragmentJournal.readSession("20250101-1200-aaaaaaaa")!!.dismissReason)
-            .isEqualTo(FragmentJournal.REASON_FIFO_EVICTED)
+        // dictations only: [stored, neu] fits cap 2, the leftover is not touched
+        assertThat(app.fragmentJournal.recoverableSessions().map { it.sessionId })
+            .containsExactly("20250101-1200-aaaaaaaa")
+        assertThat(app.fragmentJournal.readSession("20250101-1200-aaaaaaaa")!!.dismissReason).isNull()
         assertThat(app.dictationStore.loadAll().map { it.raw })
-            .containsExactly("stored-new", "neu").inOrder()
+            .containsExactly("stored", "neu").inOrder()
+
+        // a third dictation overflows cap 2: the oldest STORED one goes
+        app.storeDictation("dritter")
+        assertThat(app.dictationStore.loadAll().map { it.raw })
+            .containsExactly("neu", "dritter").inOrder()
+        assertThat(app.fragmentJournal.recoverableSessions()).hasSize(1)
     }
 
     @Test
