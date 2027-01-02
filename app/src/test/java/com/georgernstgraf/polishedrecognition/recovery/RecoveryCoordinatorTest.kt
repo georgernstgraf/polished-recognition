@@ -496,6 +496,61 @@ class RecoveryCoordinatorTest {
         assertThat(journal.sessionDir(other).exists()).isFalse()
     }
 
+    /** A coordinator whose one store seam reports a failed write (`null`). */
+    private fun coordinatorWithNullStore(): RecoveryCoordinator =
+        RecoveryCoordinator(
+            journal = journal,
+            replay = replay,
+            pipeline = pipeline,
+            dictationStore = dictations,
+            controller = { controller },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            ioDispatcher = Dispatchers.Unconfined,
+            mainDispatcher = Dispatchers.Unconfined,
+            pacing = pacing,
+            storeDictation = { null }
+        ).also { it.onFinished = { outcome -> outcomes += outcome } }
+
+    @Test
+    fun `a failed dictation store keeps the journal - a spliced-only replay does not pace (#375)`() {
+        seed(session)
+        seed(other)
+        val nullStore = coordinatorWithNullStore()
+        replayAnswers { Result.success(JournalReplay.ReplayResult("text", 2, 0)) }
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success("Text")
+
+        assertThat(nullStore.startAuto(journal.recoverableSessions())).isTrue()
+
+        // zero-request heal: neither session paced, both attempted, both journals kept
+        assertThat(replayed).containsExactly(session, other).inOrder()
+        assertThat(allDictations()).isEmpty()
+        assertThat(journal.sessionDir(session).exists()).isTrue()
+        assertThat(journal.sessionDir(other).exists()).isTrue()
+        assertThat(journal.recoverableSessions().map { it.sessionId }).containsExactly(session, other)
+        assertThat(outcomes.single().failures.map { it.message })
+            .containsExactly("could not store the transcript", "could not store the transcript")
+        assertThat(pacing.mayAttemptRealRequest()).isTrue()
+    }
+
+    @Test
+    fun `a failed dictation store keeps the journal - an uploaded replay paces (#375)`() {
+        seed(session)
+        seed(other)
+        val nullStore = coordinatorWithNullStore()
+        replayAnswers { Result.success(JournalReplay.ReplayResult("text", 2, 1)) }
+        coEvery { pipeline.finishTranscription(any(), any()) } returns Result.success("Text")
+
+        assertThat(nullStore.startAuto(journal.recoverableSessions())).isTrue()
+
+        // the replay really uploaded fragments: a real-request failure paces and stops the run
+        assertThat(replayed).containsExactly(session)
+        assertThat(allDictations()).isEmpty()
+        assertThat(journal.sessionDir(session).exists()).isTrue()
+        assertThat(journal.recoverableSessions().first { it.sessionId == session }.completed).isFalse()
+        assertThat(outcomes.single().failures.single().message).isEqualTo("could not store the transcript")
+        assertThat(pacing.mayAttemptRealRequest()).isFalse()
+    }
+
     @Test
     fun `the healer's order puts undated sessions last and ties by session id (#375)`() {
         fun s(id: String, at: Long?) = FragmentJournal.SessionSummary(

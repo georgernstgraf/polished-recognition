@@ -524,7 +524,7 @@ open class PolishedRecognitionApp : Application() {
             controller = { voiceSessionController },
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
             pacing = recoveryPacing,
-            storeDictation = { text -> storeDictation(text) }
+            storeDictation = { text -> storeDictationVerified(text) }
         )
     }
 

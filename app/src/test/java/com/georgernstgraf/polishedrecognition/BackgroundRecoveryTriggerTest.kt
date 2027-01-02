@@ -1,8 +1,14 @@
 package com.georgernstgraf.polishedrecognition
 
+import android.Manifest
+import android.app.Application
 import android.os.Looper
+import android.view.inputmethod.EditorInfo
 import com.georgernstgraf.polishedrecognition.dictation.DictationStore
 import com.georgernstgraf.polishedrecognition.pipeline.FragmentJournal
+import com.georgernstgraf.polishedrecognition.pipeline.VoiceSessionController
+import com.georgernstgraf.polishedrecognition.service.PolishedVoiceInputIME
+import com.georgernstgraf.polishedrecognition.testing.CaptureThreadGuard
 import com.georgernstgraf.polishedrecognition.ui.PermissionTrampolineActivity
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
@@ -49,6 +55,8 @@ class BackgroundRecoveryTriggerTest {
         File(context.filesDir, FragmentJournal.DIR_NAME).deleteRecursively()
         File(context.filesDir, DictationStore.DIR_NAME).deleteRecursively()
         context.wakeSuppressed = true
+        // #198/#269: the guard is installed fork-wide; a throwable it captured fails THIS test.
+        CaptureThreadGuard.restoreAndFail()
     }
 
     /** An interrupted session heals by replay — auto-retryable since ever. */
@@ -95,6 +103,61 @@ class BackgroundRecoveryTriggerTest {
         assertThat(journal.readSession(session)!!.lastReplayAttemptAtMs).isNull()
         assertThat(journal.readSession(session)!!.lastReplayFailure).isNull()
         assertThat(context.recoveryCoordinator.isRunning()).isFalse()
+    }
+
+    /**
+     * #375 §6: a seeded unfinished session stays untouched through the REAL
+     * IME hooks — bind (`onStartInputView`), the real start/record path
+     * (`onInputViewDrawn` → `startIfPermitted` → `controller.start`) and a
+     * clean completion (`handleCompletedSuccess`). The default suppression
+     * records the three triggers and starts no healer run: no journal write,
+     * no attempt/failure marker, and the session files stay byte-identical.
+     */
+    @Test
+    fun `an IME bind record and completion with a seeded session writes nothing (#375)`() {
+        seedInterrupted()
+        val sessionDir = journal.sessionDir(session)
+        val before = sessionDir.listFiles()!!.associate { it.name to it.readBytes() }
+        shadowOf(context as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        context.clearWakeTriggers()
+
+        val service = Robolectric.buildService(PolishedVoiceInputIME::class.java).create().get()
+        try {
+            service.onCreateInputView()
+            service.onStartInputView(
+                EditorInfo().apply {
+                    packageName = "com.example.chat"
+                    fieldId = 1
+                },
+                false
+            )
+            // the real record path: the window draws, startIfPermitted starts
+            // a live take (stopped at once — a Robolectric recorder runs at CPU speed)
+            service.onInputViewDrawn()
+            assertThat(context.voiceSessionController.state)
+                .isEqualTo(VoiceSessionController.State.RECORDING)
+            context.voiceSessionController.cancel()
+            service.handleCompletedSuccess(
+                "Hallo Welt",
+                VoiceSessionController.Event.Completed(result = Result.success("Hallo Welt"))
+            )
+            // give a suppressed-lost coroutine time to show up, if one existed
+            Thread.sleep(200)
+
+            assertThat(context.wakeTriggers)
+                .containsAtLeast("ime-bind", "ime-record", "ime-delivered")
+            assertThat(journal.readSession(session)!!.lastReplayAttemptAtMs).isNull()
+            assertThat(journal.readSession(session)!!.lastReplayFailure).isNull()
+            assertThat(context.recoveryCoordinator.isRunning()).isFalse()
+            val after = sessionDir.listFiles()!!.associate { it.name to it.readBytes() }
+            assertThat(after.keys).isEqualTo(before.keys)
+            before.forEach { (name, bytes) -> assertThat(after[name]).isEqualTo(bytes) }
+        } finally {
+            if (context.voiceSessionController.state != VoiceSessionController.State.IDLE) {
+                context.voiceSessionController.cancel()
+            }
+            service.onDestroy()
+        }
     }
 
     // ----------------------------------------- the real implementation (#375)
